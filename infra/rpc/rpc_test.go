@@ -1,0 +1,70 @@
+package rpc
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net"
+	"testing"
+	"time"
+
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+	rpcerror "github.com/nyan233/littlerpc/core/protocol/error"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+type loopbackRPC struct{}
+
+func (*loopbackRPC) Empty(_ *lrpcctx.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+	if req == nil {
+		return nil, errors.New("expected an empty message")
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (*loopbackRPC) Echo(_ *lrpcctx.Context, req *wrapperspb.UInt64Value) (*wrapperspb.UInt64Value, error) {
+	return req, nil
+}
+
+func TestLoopbackPBAndJSON(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	done := make(chan error, 1)
+	go func() { done <- serve(ctx, addr, "loopback", &loopbackRPC{}, "", nil) }()
+	t.Cleanup(func() {
+		stop()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("server did not stop")
+		}
+	})
+
+	for {
+		err := Call(ctx, addr, "loopback", "Empty", &emptypb.Empty{}, &emptypb.Empty{})
+		if err == nil {
+			break
+		}
+		var status rpcerror.LErrorDesc
+		if !errors.As(err, &status) || status.Code() != rpcerror.ConnectionErr {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	body := []byte(`{"value":18446744073709551614}`)
+	result, err := CallJSON(ctx, addr, "loopback", "Echo", body)
+	if err != nil || !bytes.Equal(result, body) {
+		t.Fatalf("JSON echo = %s, %v; want %s", result, err, body)
+	}
+}

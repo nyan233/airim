@@ -1,0 +1,112 @@
+name: airim
+
+x-build: &build
+  context: ../..
+  dockerfile: infra/deploy/Dockerfile
+
+x-env: &env
+  AIRIM_SERVICES_FILE: /etc/airim/services.json
+  AIRIM_DATA_DIR: /var/lib/airim
+
+x-service: &service
+  restart: unless-stopped
+  configs:
+    - source: registry
+      target: /etc/airim/services.json
+  stop_grace_period: 30s
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 5s
+
+services:
+  metakv:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}metakv:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: metakv}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: metakv
+    volumes: [metakv-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, metakv, rpc]
+
+  nameserver:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}nameserver:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: nameserver}
+    depends_on:
+      metakv: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: nameserver
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, nameserver, rpc]
+
+  database:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}database:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: database}
+    depends_on:
+      nameserver: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: database
+      AIRIM_DATABASE_RAW_TOKEN: ${AIRIM_DATABASE_RAW_TOKEN:-}
+    volumes: [database-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, database, rpc]
+
+  storage:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}storage:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: storage}
+    depends_on:
+      nameserver: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: storage
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+    ports: ["${AIRIM_STORAGE_HTTP_BIND:-127.0.0.1:8081}:8081"]
+    volumes: [storage-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
+
+  gateway:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: gateway}
+    depends_on:
+      nameserver: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_GATEWAY_METHODS: ${AIRIM_GATEWAY_METHODS:-storage/ApplyUpload}
+    ports: ["${AIRIM_GATEWAY_HTTP_BIND:-127.0.0.1:8080}:8080"]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
+
+configs:
+  registry:
+    file: ../../services.json
+volumes:
+  database-data: {}
+  metakv-data: {}
+  storage-data: {}

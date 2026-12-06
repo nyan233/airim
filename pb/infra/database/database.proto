@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package airim.database;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nyan233/airim/infra/service/database/client/pb";
+
+service database {
+  rpc Insert(InsertRequest) returns (MutationResponse);
+  rpc Update(UpdateRequest) returns (MutationResponse);
+  rpc Delete(DeleteRequest) returns (MutationResponse);
+  rpc Select(SelectRequest) returns (SelectResponse);
+  rpc Begin(BeginRequest) returns (BeginResponse);
+  rpc Commit(EndRequest) returns (EndResponse);
+  rpc Rollback(EndRequest) returns (EndResponse);
+  rpc Raw(RawRequest) returns (MutationResponse);
+}
+
+message Value {
+  enum Null {
+    NULL = 0;
+  }
+  oneof kind {
+    Null null_value = 1;
+    int64 integer_value = 2;
+    double real_value = 3;
+    string text_value = 4;
+    bool boolean_value = 5;
+    bytes blob_value = 6;
+    google.protobuf.Timestamp time_value = 7;
+  }
+}
+
+message Assignment {
+  string column = 1;
+  Value value = 2;
+}
+
+enum Comparison {
+  COMPARISON_UNSPECIFIED = 0;
+  EQUAL = 1;
+  NOT_EQUAL = 2;
+  LESS = 3;
+  LESS_OR_EQUAL = 4;
+  GREATER = 5;
+  GREATER_OR_EQUAL = 6;
+  IS_NULL = 7;
+  IS_NOT_NULL = 8;
+}
+
+message Condition {
+  string column = 1;
+  Comparison comparison = 2;
+  Value value = 3;
+}
+
+message Order {
+  string column = 1;
+  bool descending = 2;
+}
+
+message Transaction {
+  bytes id = 1;
+  bytes owner = 2;
+}
+
+message Failure {
+  enum Code {
+    CODE_UNSPECIFIED = 0;
+    INVALID_ARGUMENT = 1;
+    TRANSACTION_EXPIRED = 2;
+    PERMISSION_DENIED = 3;
+    SQL_ERROR = 4;
+  }
+  Code code = 1;
+  string message = 2;
+}
+
+message InsertRequest {
+  string table = 1;
+  // An empty list uses table defaults.
+  repeated Assignment values = 2;
+  Transaction transaction = 3;
+}
+
+message UpdateRequest {
+  string table = 1;
+  repeated Assignment values = 2;
+  // Conditions are joined with AND. At least one is required.
+  repeated Condition where = 3;
+  Transaction transaction = 4;
+}
+
+message DeleteRequest {
+  string table = 1;
+  // Conditions are joined with AND. At least one is required.
+  repeated Condition where = 2;
+  Transaction transaction = 3;
+}
+
+message MutationResponse {
+  int64 rows_affected = 1;
+  int64 last_insert_id = 2;
+  Failure failure = 3;
+}
+
+message SelectRequest {
+  string table = 1;
+  // An empty list selects all columns of the table.
+  repeated string columns = 2;
+  repeated Condition where = 3;
+  repeated Order order = 4;
+  optional uint32 limit = 5;
+  Transaction transaction = 6;
+}
+
+message Row {
+  repeated Value values = 1;
+}
+
+message SelectResponse {
+  repeated string columns = 1;
+  repeated Row rows = 2;
+  Failure failure = 3;
+}
+
+message BeginRequest {
+  // A client-generated, cryptographically random 32-byte owner credential.
+  bytes owner = 1;
+  bool read_only = 2;
+}
+
+message BeginResponse {
+  bytes transaction_id = 1;
+  Failure failure = 2;
+}
+
+message EndRequest {
+  Transaction transaction = 1;
+}
+
+message EndResponse {
+  Failure failure = 1;
+}
+
+message RawRequest {
+  string operator_token = 1;
+  string sql = 2;
+  repeated Value arguments = 3;
+}

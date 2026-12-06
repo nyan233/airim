@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package airim.storage;
+
+option go_package = "github.com/nyan233/airim/infra/service/storage/client/pb;pb";
+
+service storage {
+  rpc ApplyUpload(ApplyUploadRequest) returns (ApplyUploadResponse);
+}
+
+message ApplyUploadRequest {
+  int64 size = 1;
+  string media_type = 2;
+  string apply_token = 3;
+}
+
+message ApplyUploadResponse {
+  string upload_url = 1;
+  int64 expires_at = 2; // Unix time in seconds.
+}

@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package airim;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/nyan233/airim/infra/pb/options;options";
+
+extend google.protobuf.MethodOptions {
+  string impl_file = 51001;
+}

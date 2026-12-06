@@ -1,0 +1,51 @@
+[
+  {
+    "service": "metakv",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 6469
+      }
+    ]
+  },
+  {
+    "service": "nameserver",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 16966
+      }
+    ]
+  },
+  {
+    "service": "database",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 12522
+      }
+    ]
+  },
+  {
+    "service": "gateway",
+    "ports": [
+      {
+        "kind": "http",
+        "port": 8080
+      }
+    ]
+  },
+  {
+    "service": "storage",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 5538
+      },
+      {
+        "kind": "http",
+        "port": 8081
+      }
+    ]
+  }
+]

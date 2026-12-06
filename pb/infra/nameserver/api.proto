@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package airim.nameserver;
+
+option go_package = "github.com/nyan233/airim/infra/service/nameserver/client/pb";
+
+service nameserver {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Unregister(UnregisterRequest) returns (UnregisterResponse);
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse);
+}
+
+message RegisterRequest {
+  string service = 1;
+  string node_id = 2;
+  string address = 3;
+}
+
+message RegisterResponse {}
+
+message UnregisterRequest {
+  string service = 1;
+  string node_id = 2;
+  // When supplied, the node is removed only if this address still matches.
+  string address = 3;
+}
+
+message UnregisterResponse {}
+
+message DiscoverRequest {
+  string service = 1;
+}
+
+message Node {
+  string node_id = 1;
+  string address = 2;
+}
+
+message DiscoverResponse {
+  repeated Node nodes = 1;
+}

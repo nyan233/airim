@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package airim.metakv;
+
+option go_package = "github.com/nyan233/airim/infra/service/metakv/client/pb";
+
+service metakv {
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Put(PutRequest) returns (WriteResponse);
+  rpc Delete(DeleteRequest) returns (WriteResponse);
+  rpc Watch(WatchRequest) returns (WatchResponse);
+}
+
+message GetRequest {
+  string key = 1;
+}
+
+message GetResponse {
+  bool exists = 1;
+  bytes value = 2;
+  uint64 version = 3;
+}
+
+message PutRequest {
+  string key = 1;
+  bytes value = 2;
+  optional uint64 version = 3;
+}
+
+message DeleteRequest {
+  string key = 1;
+  optional uint64 version = 2;
+}
+
+message WriteResponse {
+  uint64 version = 1;
+  // On conflict, version is the current version rather than the requested one.
+  bool conflict = 2;
+}
+
+message WatchRequest {
+  string key = 1;
+  uint64 after_version = 2;
+  uint32 max_wait_ms = 3;
+}
+
+message Event {
+  uint64 version = 1;
+  bool deleted = 2;
+  bytes value = 3;
+}
+
+message WatchResponse {
+  repeated Event events = 1;
+  // Nonzero when the next requested event is outside the history window.
+  uint64 compacted_before = 2;
+  // Retry after a delay if all long-poll slots are currently occupied.
+  bool busy = 3;
+}

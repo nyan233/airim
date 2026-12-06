@@ -1,0 +1,131 @@
+package main
+
+import (
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestRegenerateSelectedService(t *testing.T) {
+	for _, tool := range []string{"protoc", "protoc-gen-go"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is required to exercise service generation", tool)
+		}
+	}
+	root := t.TempDir()
+	read := func(name string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	write := func(name, data string) {
+		t.Helper()
+		filename := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filename, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, source := range map[string]string{
+		"infra/go.mod": "../../go.mod", "infra/go.sum": "../../go.sum",
+		"pb/options/method.proto": "../../../pb/options/method.proto",
+	} {
+		data, err := os.ReadFile(filepath.FromSlash(source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(name, string(data))
+	}
+	write("pb/unrelated.proto", "this intentionally fails protoc")
+	const input = "profile/api.proto"
+	writeMethods := func(methods string) {
+		write("pb/"+input, `syntax = "proto3";
+package example.profile;
+import "options/method.proto";
+message Query {}
+message Other {}
+message Reply { string label = 1; }
+service profile {`+methods+`}
+`)
+	}
+	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; }`
+	const second = `rpc List(Query) returns (Reply) { option (airim.impl_file) = "users.go"; }`
+	writeMethods(first)
+	gen := func() {
+		t.Helper()
+		if err := generate(root, []string{input}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gen()
+	const users = "service/profile/users.go"
+	const moved = "service/profile/handled.go"
+	const bindings = "service/profile/registration_gen.go"
+	implementation := strings.Replace(read(users), "return nil, ErrUnimplemented", `return &pb.Reply{Label: "handwritten"}, nil`, 1)
+	write(moved, implementation)
+	if err := os.Remove(filepath.Join(root, users)); err != nil {
+		t.Fatal(err)
+	}
+	writeMethods(strings.Replace(first, "users.go", "other.go", 1) + second)
+	gen()
+	if read(moved) != implementation || !strings.Contains(read(users), "func (s *Server) List(") {
+		t.Fatal("generation did not preserve the moved method and add the new method")
+	}
+	if _, err := os.Stat(filepath.Join(root, "service/profile/other.go")); !os.IsNotExist(err) {
+		t.Fatalf("existing Get was emitted at a changed impl_file path: %v", err)
+	}
+	snapshot := func() map[string]string {
+		t.Helper()
+		result := make(map[string]string)
+		err := filepath.WalkDir(root, func(filename string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			name, err := filepath.Rel(root, filename)
+			if err != nil {
+				return err
+			}
+			result[name] = read(name)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	before := snapshot()
+	gen()
+	if !maps.Equal(before, snapshot()) {
+		t.Fatal("regenerating the same input changed files")
+	}
+	writeMethods(strings.Replace(first, "Get(Query)", "Get(Other)", 1) + second)
+	before = snapshot()
+	if err := generate(root, []string{input}); err == nil || !strings.Contains(err.Error(), "conflicts with Server.Get at service/profile/handled.go") {
+		t.Fatalf("expected a located signature conflict, got %v", err)
+	}
+	if !maps.Equal(before, snapshot()) {
+		t.Fatal("a signature conflict left partial output")
+	}
+	writeMethods(second)
+	gen()
+	if read(moved) != implementation || strings.Contains(read(bindings), "func (m *rpcMethods) Get(") {
+		t.Fatal("dropping the RPC failed to preserve the implementation and remove the registration")
+	}
+	write("pb/other/duplicate.proto", `syntax = "proto3"; package example.other; service profile {}`)
+	before = snapshot()
+	if err := generate(root, []string{"other/duplicate.proto"}); err == nil || !strings.Contains(err.Error(), "declared in both pb/profile/api.proto and pb/other/duplicate.proto") {
+		t.Fatalf("expected a duplicate service conflict, got %v", err)
+	}
+	if !maps.Equal(before, snapshot()) {
+		t.Fatal("a second service declaration changed the original binding")
+	}
+}

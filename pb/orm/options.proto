@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package airim.orm;
+
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nyan233/airim/infra/pb/orm";
+
+message Table {
+  string name = 1;
+  repeated Index indexes = 2;
+}
+
+message Index {
+  string name = 1;
+  // SQL column names in index order.
+  repeated string columns = 2;
+  bool unique = 3;
+}
+
+enum SQLType {
+  SQL_TYPE_UNSPECIFIED = 0;
+  INTEGER = 1;
+  REAL = 2;
+  TEXT = 3;
+  BOOLEAN = 4;
+  BLOB = 5;
+  TIMESTAMP = 6;
+  DATETIME = 7;
+  DATE = 8;
+}
+
+message Default {
+  oneof value {
+    google.protobuf.NullValue null_value = 1;
+    int64 integer_value = 2;
+    double real_value = 3;
+    string text_value = 4;
+    bool boolean_value = 5;
+    bytes blob_value = 6;
+    google.protobuf.Timestamp time_value = 7;
+  }
+}
+
+message Column {
+  string name = 1;
+  SQLType type = 2;
+  bool primary_key = 3;
+  bool auto_increment = 4;
+  optional bool nullable = 5;
+  Default default_value = 6;
+  // When set, creates a single-column index with this name.
+  string index = 7;
+  bool unique = 8;
+}
+
+extend google.protobuf.MessageOptions {
+  Table table = 51002;
+}
+
+extend google.protobuf.FieldOptions {
+  Column column = 51003;
+}
