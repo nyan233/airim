@@ -1,7 +1,12 @@
 **
 !infra/
-!infra/**/
+!infra/**
 !infra/**/*.go
 !infra/go.mod
 !infra/go.sum
 !infra/deploy/healthcheck.sh
+!service/
+!service/**
+!service/**/*.go
+!service/*/go.mod
+!service/*/go.sum

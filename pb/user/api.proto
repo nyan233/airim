@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package airim.user;
+
+option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
+
+// user 提供账号注册、登录、会话管理以及用户资料维护。
+service user {
+  rpc Register(RegisterRequest) returns (AuthResponse);
+  rpc Login(LoginRequest) returns (AuthResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  rpc GetProfile(GetProfileRequest) returns (ProfileResponse);
+  rpc GetMyProfile(GetMyProfileRequest) returns (MyProfileResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (ProfileResponse);
+  rpc ApplyAvatarUpload(ApplyAvatarUploadRequest) returns (ApplyAvatarUploadResponse);
+  rpc SetAvatar(SetAvatarRequest) returns (ProfileResponse);
+}
+
+// Profile 是对外可见的用户资料。
+message Profile {
+  int64 id = 1;
+  string name = 2;
+  string avatar_url = 3;
+  // gender is one of "", "male", "female", "other".
+  string gender = 4;
+  string signature = 5;
+  string mood = 6;
+  // Unix time in seconds.
+  int64 created_at = 7;
+  // Unix time in seconds.
+  int64 updated_at = 8;
+}
+
+message RegisterRequest {
+  string account = 1;
+  string password = 2;
+  // name is optional; an empty value defaults to account.
+  string name = 3;
+}
+
+message LoginRequest {
+  string account = 1;
+  string password = 2;
+}
+
+// AuthResponse 是注册和登录的共同结果。
+message AuthResponse {
+  string session_token = 1;
+  // Unix time in seconds.
+  int64 expires_at = 2;
+  Profile profile = 3;
+}
+
+message LogoutRequest {
+  string session_token = 1;
+}
+
+message LogoutResponse {}
+
+message GetProfileRequest {
+  int64 user_id = 1;
+}
+
+message ProfileResponse {
+  Profile profile = 1;
+}
+
+message GetMyProfileRequest {
+  string session_token = 1;
+}
+
+message MyProfileResponse {
+  string account = 1;
+  Profile profile = 2;
+}
+
+message UpdateProfileRequest {
+  string session_token = 1;
+  // Unset fields keep their current values.
+  optional string name = 2;
+  // Expected values: "male", "female", "other" or "" to clear.
+  optional string gender = 3;
+  optional string signature = 4;
+  optional string mood = 5;
+}
+
+message ApplyAvatarUploadRequest {
+  string session_token = 1;
+  int64 size = 2;
+  string media_type = 3;
+}
+
+message ApplyAvatarUploadResponse {
+  string upload_url = 1;
+  // Unix time in seconds.
+  int64 expires_at = 2;
+}
+
+message SetAvatarRequest {
+  string session_token = 1;
+  // avatar_url must be empty or a resource URL produced by storage.
+  string avatar_url = 2;
+}

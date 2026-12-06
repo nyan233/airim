@@ -188,11 +188,11 @@ import (
 )
 
 func main() {
-	rpc.Main(func(ctx context.Context) error {
+	rpc.Main(%q, func(ctx context.Context) error {
 		return %s(ctx, &%sServer{})
 	})
 }
-`, imports.String(), serve, prefix)))
+`, imports.String(), service.name, serve, prefix)))
 	if err != nil {
 		return err
 	}

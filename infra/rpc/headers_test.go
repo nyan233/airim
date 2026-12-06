@@ -116,6 +116,29 @@ func TestHeadersAcrossRPC(t *testing.T) {
 	}
 }
 
+func TestOutgoingCallsUseLocalServiceAsCaller(t *testing.T) {
+	previous := localService
+	localService = "profile"
+	t.Cleanup(func() { localService = previous })
+
+	base, addr := startLoopback(t, &headerRPC{})
+	ctx := WithHeaders(base, Headers{FromService: "gateway", ReqID: "req-local"})
+	reply := new(wrapperspb.StringValue)
+	if err := Call(ctx, addr, "loopback", "Inspect", wrapperspb.String(""), reply); err != nil {
+		t.Fatal(err)
+	}
+	var received Headers
+	if err := jsoncodec.Unmarshal([]byte(reply.Value), &received); err != nil {
+		t.Fatal(err)
+	}
+	if received.FromService != "profile" {
+		t.Fatalf("from_service = %q, want the immediate caller", received.FromService)
+	}
+	if received.ReqID != "req-local" {
+		t.Fatalf("req_id = %q", received.ReqID)
+	}
+}
+
 func TestInvalidCallID(t *testing.T) {
 	for _, value := range []string{"invalid", "-1", "18446744073709551616"} {
 		wire := lrpcctx.NewContext(context.Background())

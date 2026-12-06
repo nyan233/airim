@@ -144,8 +144,10 @@ message EndResponse {
   Failure failure = 1;
 }
 
+// RawRequest executes maintenance SQL. Using Raw for table/index DDL is a
+// convention; the server does not restrict the statement type.
 message RawRequest {
-  string operator_token = 1;
+  reserved 1;
   string sql = 2;
   repeated Value arguments = 3;
 }

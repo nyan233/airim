@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package airim.user;
+
+import "orm/options.proto";
+
+option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
+
+// ModelUser 映射账号、凭证和资料列。password_hash 不属于对外 Profile。
+message ModelUser {
+  option (airim.orm.table) = {
+    name: "users"
+    indexes: { name: "users_account" columns: ["account"] unique: true }
+  };
+  int64 id = 1 [(airim.orm.column) = { primary_key: true auto_increment: true }];
+  string account = 2 [(airim.orm.column) = { name: "account" }];
+  string password_hash = 3 [(airim.orm.column) = { name: "password_hash" }];
+  string name = 4 [(airim.orm.column) = { name: "name" }];
+  string avatar_url = 5 [(airim.orm.column) = { name: "avatar_url" }];
+  string gender = 6 [(airim.orm.column) = { name: "gender" }];
+  string signature = 7 [(airim.orm.column) = { name: "signature" }];
+  string mood = 8 [(airim.orm.column) = { name: "mood" }];
+  int64 created_at = 9 [(airim.orm.column) = { name: "created_at" }];
+  int64 updated_at = 10 [(airim.orm.column) = { name: "updated_at" }];
+}
+
+// ModelSession 把登录会话持久化在 database 服务中；token_hash 是会话令牌的
+// SHA-256 十六进制摘要，数据库泄露时不会直接暴露可用令牌。
+message ModelSession {
+  option (airim.orm.table) = {
+    name: "user_sessions"
+    indexes: { name: "user_sessions_user" columns: ["user_id"] }
+    indexes: { name: "user_sessions_expires" columns: ["expires_at"] }
+  };
+  string token_hash = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 created_at = 3 [(airim.orm.column) = { name: "created_at" }];
+  int64 expires_at = 4 [(airim.orm.column) = { name: "expires_at" }];
+}

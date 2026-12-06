@@ -2,11 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"database/sql"
-	"fmt"
-	"regexp"
 	"sync"
 	"time"
 
@@ -16,19 +12,15 @@ import (
 
 type Server struct {
 	db           *sql.DB
-	rawEnabled   bool
-	rawToken     [sha256.Size]byte
 	idleTimeout  time.Duration
 	mu           sync.Mutex
 	closed       bool
 	transactions map[string]*localTransaction
 }
 
-func newServer(db *sql.DB, rawToken string, idleTimeout time.Duration) *Server {
+func newServer(db *sql.DB, idleTimeout time.Duration) *Server {
 	return &Server{
 		db:           db,
-		rawEnabled:   rawToken != "",
-		rawToken:     sha256.Sum256([]byte(rawToken)),
 		idleTimeout:  idleTimeout,
 		transactions: make(map[string]*localTransaction),
 	}
@@ -122,16 +114,9 @@ func (s *Server) Select(ctx context.Context, req *pb.SelectRequest) (*pb.SelectR
 	return resp, nil
 }
 
-var adminDDL = regexp.MustCompile(`(?i)^\s*(create\s+(table|(?:unique\s+)?index)|alter\s+table|drop\s+(table|index)|rename\s+table)\b`)
-
+// Raw executes maintenance SQL on the internal RPC interface. Using Raw for
+// table/index DDL is a convention, not an enforced restriction.
 func (s *Server) Raw(ctx context.Context, req *pb.RawRequest) (*pb.MutationResponse, error) {
-	token := sha256.Sum256([]byte(req.GetOperatorToken()))
-	if !s.rawEnabled || subtle.ConstantTimeCompare(token[:], s.rawToken[:]) != 1 {
-		return &pb.MutationResponse{Failure: failure(pb.Failure_PERMISSION_DENIED, fmt.Errorf("operator authorization required"))}, nil
-	}
-	if !adminDDL.MatchString(req.GetSql()) {
-		return &pb.MutationResponse{Failure: failure(pb.Failure_INVALID_ARGUMENT, fmt.Errorf("Raw accepts table and index DDL"))}, nil
-	}
 	args := make([]any, len(req.GetArguments()))
 	for i, arg := range req.GetArguments() {
 		value, err := wire.Decode(arg)

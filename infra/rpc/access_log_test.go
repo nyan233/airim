@@ -1,0 +1,193 @@
+package rpc
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/nyan233/airim/infra/logging"
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+type loggingRPC struct{}
+
+func (*loggingRPC) Empty(_ *lrpcctx.Context, _ *emptypb.Empty) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (*loggingRPC) Echo(_ *lrpcctx.Context, req *wrapperspb.StringValue) (*wrapperspb.StringValue, error) {
+	if req.GetValue() == "fail" {
+		return nil, errors.New("boom")
+	}
+	return req, nil
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(logging.New(&buf, slog.LevelDebug))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &buf
+}
+
+func decodeLogRecords(t *testing.T, data []byte) []map[string]any {
+	t.Helper()
+	var records []map[string]any
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		var record map[string]any
+		if err := json.Unmarshal(line, &record); err != nil {
+			t.Fatalf("log line %q is not JSON: %v", line, err)
+		}
+		records = append(records, record)
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return records
+}
+
+func findRPCRecord(t *testing.T, data []byte, method string) map[string]any {
+	t.Helper()
+	for _, record := range decodeLogRecords(t, data) {
+		if record["rpc_method"] == method && record["msg"] == "rpc" {
+			return record
+		}
+	}
+	t.Fatalf("no access log record for %s in:\n%s", method, data)
+	return nil
+}
+
+func TestRPCAccessLogRecordsRequestAndResponse(t *testing.T) {
+	buf := captureLogs(t)
+	ctx, addr := startLoopback(t, &loggingRPC{})
+	ctx = WithHeaders(ctx, Headers{FromService: "gateway", ReqID: "req-log"})
+
+	reply := new(wrapperspb.StringValue)
+	if err := Call(ctx, addr, "loopback", "Echo", wrapperspb.String("hello"), reply); err != nil {
+		t.Fatal(err)
+	}
+
+	record := findRPCRecord(t, buf.Bytes(), "loopback.Echo")
+	if record["status"] != "ok" || record["module"] != "rpc" {
+		t.Fatalf("unexpected status/module: %#v", record)
+	}
+	if record["from_service"] != "gateway" || record["req_id"] != "req-log" {
+		t.Fatalf("missing request headers in log: %#v", record)
+	}
+	if _, ok := record["call_id"].(string); !ok {
+		t.Fatalf("call_id is not a decimal string: %#v", record["call_id"])
+	}
+	if _, ok := record["duration_ms"].(float64); !ok {
+		t.Fatalf("duration_ms is not a number: %#v", record["duration_ms"])
+	}
+	// wrapperspb.StringValue is a well-known protobuf type, so protojson
+	// encodes it as a JSON string instead of an object.
+	request, _ := record["req"].(string)
+	if request != `"hello"` {
+		t.Fatalf("request snapshot = %q", request)
+	}
+	response, _ := record["rsp"].(string)
+	if response != `"hello"` {
+		t.Fatalf("response snapshot = %q", response)
+	}
+	if strings.Contains(request, "[REDACTED]") {
+		t.Fatalf("non-sensitive request was redacted: %q", request)
+	}
+}
+
+func TestRPCAccessLogLimitsPayloadSize(t *testing.T) {
+	buf := captureLogs(t)
+	if err := ConfigureRPCLogging(RPCLogConfig{RequestMaxBytes: 8, ResponseMaxBytes: 8}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := ConfigureRPCLogging(RPCLogConfig{
+			RequestMaxBytes:  defaultPayloadBytes,
+			ResponseMaxBytes: defaultPayloadBytes,
+		}); err != nil {
+			t.Errorf("restore RPC log config: %v", err)
+		}
+	})
+
+	ctx, addr := startLoopback(t, &loggingRPC{})
+	reply := new(wrapperspb.StringValue)
+	if err := Call(ctx, addr, "loopback", "Echo", wrapperspb.String("a lengthy request body"), reply); err != nil {
+		t.Fatal(err)
+	}
+
+	record := findRPCRecord(t, buf.Bytes(), "loopback.Echo")
+	request, _ := record["req"].(string)
+	if len(request) != 8 {
+		t.Fatalf("request snapshot length = %d, want 8: %q", len(request), request)
+	}
+	if record["req_truncated"] != true {
+		t.Fatalf("req_truncated = %#v", record["req_truncated"])
+	}
+	originalBytes, ok := record["req_bytes"].(float64)
+	if !ok || originalBytes <= 8 {
+		t.Fatalf("req_bytes = %#v", record["req_bytes"])
+	}
+	response, _ := record["rsp"].(string)
+	if len(response) > 8 {
+		t.Fatalf("response snapshot length = %d, want <= 8", len(response))
+	}
+}
+
+func TestRPCAccessLogRecordsErrors(t *testing.T) {
+	buf := captureLogs(t)
+	ctx, addr := startLoopback(t, &loggingRPC{})
+	reply := new(wrapperspb.StringValue)
+	if err := Call(ctx, addr, "loopback", "Echo", wrapperspb.String("fail"), reply); err == nil {
+		t.Fatal("expected the RPC to fail")
+	}
+
+	record := findRPCRecord(t, buf.Bytes(), "loopback.Echo")
+	if record["status"] != "error" || record["level"] != "error" {
+		t.Fatalf("unexpected status/level: %#v", record)
+	}
+	if record["error"] != "boom" {
+		t.Fatalf("error field = %#v", record["error"])
+	}
+}
+
+func TestRedactPayloadMasksCredentialKeys(t *testing.T) {
+	data := []byte(`{"apply_token":"secret","nested":{"password":"hunter2","safe":"ok"},"list":[{"operator_token":"x"}]}`)
+	redacted := string(redactPayload(data))
+	for _, want := range []string{`"apply_token":"[REDACTED]"`, `"password":"[REDACTED]"`, `"operator_token":"[REDACTED]"`, `"safe":"ok"`} {
+		if !strings.Contains(redacted, want) {
+			t.Fatalf("redacted payload %q does not contain %q", redacted, want)
+		}
+	}
+	for _, secret := range []string{"secret", "hunter2", `"x"`} {
+		if strings.Contains(redacted, secret) {
+			t.Fatalf("redacted payload %q still contains %q", redacted, secret)
+		}
+	}
+}
+
+func TestTruncateUTF8KeepsValidBoundaries(t *testing.T) {
+	input := []byte("日志-infrastructure")
+	for _, limit := range []int{1, 4, 8, 12, len(input)} {
+		got := truncateUTF8(input, limit)
+		if !utf8.Valid(got) {
+			t.Fatalf("truncateUTF8(%d) produced invalid UTF-8: %q", limit, got)
+		}
+		if limit >= len(truncationMarker) && len(got) > limit {
+			t.Fatalf("truncateUTF8(%d) returned %d bytes", limit, len(got))
+		}
+	}
+}

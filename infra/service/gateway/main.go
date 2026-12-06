@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	rpc.Main(run)
+	rpc.Main("gateway", run)
 }
 
 func run(ctx context.Context) error {

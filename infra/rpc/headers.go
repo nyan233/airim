@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/nyan233/airim/infra/logging"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
 
@@ -30,9 +31,12 @@ type Headers struct {
 type headersKey struct{}
 
 // WithHeaders returns a context with the supplied headers, replacing any
-// inherited headers. It does not modify ctx.
+// inherited headers. It does not modify ctx. The same values are attached as
+// logging request fields, so logs written with the returned context carry the
+// caller identity and call IDs automatically.
 func WithHeaders(ctx context.Context, headers Headers) context.Context {
-	return context.WithValue(ctx, headersKey{}, headers)
+	ctx = context.WithValue(ctx, headersKey{}, headers)
+	return logging.WithRequest(ctx, requestInfo(headers))
 }
 
 // HeadersFromContext returns the received or explicitly supplied headers.
@@ -42,8 +46,16 @@ func HeadersFromContext(ctx context.Context) Headers {
 	return headers
 }
 
+// localService is the service name of the running process, configured once by
+// Main. Outgoing calls use it as from_service so that downstream services can
+// apply caller-based policies and logs attribute the immediate caller.
+var localService string
+
 func writeHeaders(ctx context.Context, wire *lrpcctx.Context) {
 	headers := HeadersFromContext(ctx)
+	if localService != "" {
+		headers.FromService = localService
+	}
 	if headers.FromService != "" {
 		wire.Header.Store(HeaderFromService, headers.FromService)
 	}
@@ -73,11 +85,22 @@ func readHeaders(wire *lrpcctx.Context) error {
 	}
 	wire.Header.Store(HeaderCallFromID, strconv.FormatUint(parent, 10))
 	wire.Header.Store(HeaderCallID, strconv.FormatUint(id, 10))
-	wire.SetValue(headersKey{}, Headers{
+	headers := Headers{
 		FromService: wire.Header.Load(HeaderFromService),
 		CallFromID:  parent,
 		CallID:      id,
 		ReqID:       wire.Header.Load(HeaderReqID),
-	})
+	}
+	wire.SetValue(headersKey{}, headers)
+	logging.WithRequest(wire, requestInfo(headers))
 	return nil
+}
+
+func requestInfo(headers Headers) logging.RequestInfo {
+	return logging.RequestInfo{
+		FromService: headers.FromService,
+		CallFromID:  headers.CallFromID,
+		CallID:      headers.CallID,
+		ReqID:       headers.ReqID,
+	}
 }

@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	rpc.Main(func(ctx context.Context) error {
+	rpc.Main("metakvctl", func(ctx context.Context) error {
 		err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 		if errors.Is(err, flag.ErrHelp) || errors.Is(err, context.Canceled) {
 			return nil

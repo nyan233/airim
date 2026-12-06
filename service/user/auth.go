@@ -1,0 +1,155 @@
+package user
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/nyan233/airim/service/user/client/model"
+	"github.com/nyan233/airim/service/user/client/pb"
+)
+
+// Register creates an account and logs the new user in immediately.
+func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
+	account, err := normalizeAccount(req.GetAccount())
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePassword(req.GetPassword()); err != nil {
+		return nil, err
+	}
+	name, err := normalizeName(req.GetName(), account)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.store.UserByAccount(ctx, account); err == nil {
+		return nil, fmt.Errorf("%w: account already exists", ErrConflict)
+	} else if !errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("look up account: %w", err)
+	}
+	passwordHash, err := hashPassword(req.GetPassword())
+	if err != nil {
+		return nil, err
+	}
+	now := s.now().Unix()
+	user := &model.User{
+		Account:      account,
+		PasswordHash: passwordHash,
+		Name:         name,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	id, err := s.store.InsertUser(ctx, user)
+	if err != nil {
+		if isDuplicateError(err) {
+			return nil, fmt.Errorf("%w: account already exists", ErrConflict)
+		}
+		return nil, fmt.Errorf("create user: %w", err)
+	}
+	user.Id = id
+	return s.issueSession(ctx, user, now)
+}
+
+// Login verifies the password and creates a new session.
+func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.AuthResponse, error) {
+	account, err := normalizeAccount(req.GetAccount())
+	if err != nil {
+		return nil, errInvalidCredentials
+	}
+	if req.GetPassword() == "" {
+		return nil, errInvalidCredentials
+	}
+	user, err := s.store.UserByAccount(ctx, account)
+	if errors.Is(err, ErrNotFound) {
+		return nil, errInvalidCredentials
+	}
+	if err != nil {
+		return nil, fmt.Errorf("look up account: %w", err)
+	}
+	if !verifyPassword(user.PasswordHash, req.GetPassword()) {
+		return nil, errInvalidCredentials
+	}
+	return s.issueSession(ctx, user, s.now().Unix())
+}
+
+// Logout deletes the session associated with the token. It is idempotent so a
+// stale token does not turn a client-side logout into an error.
+func (s *Server) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+	token := strings.TrimSpace(req.GetSessionToken())
+	if token == "" {
+		return &pb.LogoutResponse{}, nil
+	}
+	if err := s.store.DeleteSession(ctx, hashSessionToken(token)); err != nil {
+		return nil, fmt.Errorf("delete session: %w", err)
+	}
+	return &pb.LogoutResponse{}, nil
+}
+
+func (s *Server) issueSession(ctx context.Context, user *model.User, now int64) (*pb.AuthResponse, error) {
+	token, expiresAt, err := s.createSession(ctx, user.Id, now)
+	if err != nil {
+		return nil, fmt.Errorf("create session: %w", err)
+	}
+	return &pb.AuthResponse{
+		SessionToken: token,
+		ExpiresAt:    expiresAt,
+		Profile:      s.toProfile(user),
+	}, nil
+}
+
+func (s *Server) createSession(ctx context.Context, userID, now int64) (string, int64, error) {
+	// Expired sessions are useless; drop them opportunistically so the table
+	// does not grow without bound. Failure here must not block a login.
+	if err := s.store.DeleteExpiredSessions(ctx, userID, now); err != nil {
+		slog.Warn("delete expired sessions failed", "user_id", userID, "error", err)
+	}
+	token, err := newSessionToken()
+	if err != nil {
+		return "", 0, err
+	}
+	expiresAt := now + int64(s.config.sessionTTL/time.Second)
+	session := &model.Session{
+		TokenHash: hashSessionToken(token),
+		UserId:    userID,
+		CreatedAt: now,
+		ExpiresAt: expiresAt,
+	}
+	if err := s.store.InsertSession(ctx, session); err != nil {
+		return "", 0, err
+	}
+	return token, expiresAt, nil
+}
+
+// sessionUser resolves a session token to the owning user and rejects expired
+// sessions.
+func (s *Server) sessionUser(ctx context.Context, token string) (*model.User, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, fmt.Errorf("%w: session token is required", ErrUnauthenticated)
+	}
+	tokenHash := hashSessionToken(token)
+	session, err := s.store.SessionByHash(ctx, tokenHash)
+	if errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("%w: invalid session token", ErrUnauthenticated)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("look up session: %w", err)
+	}
+	if session.ExpiresAt <= s.now().Unix() {
+		if err := s.store.DeleteSession(ctx, tokenHash); err != nil {
+			slog.Warn("delete expired session failed", "error", err)
+		}
+		return nil, fmt.Errorf("%w: session expired", ErrUnauthenticated)
+	}
+	user, err := s.store.UserByID(ctx, session.UserId)
+	if errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("%w: user no longer exists", ErrUnauthenticated)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("look up user: %w", err)
+	}
+	return user, nil
+}

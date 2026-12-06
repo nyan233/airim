@@ -1,0 +1,287 @@
+package rpc
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"reflect"
+	"strconv"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/nyan233/airim/infra/logging"
+	jjs "github.com/nyan233/jjs-go"
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+	"github.com/nyan233/littlerpc/core/middle/plugin"
+	rpcerror "github.com/nyan233/littlerpc/core/protocol/error"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+)
+
+const (
+	requestPayloadBytesEnv  = "AIRIM_RPC_LOG_REQ_MAX_BYTES"
+	responsePayloadBytesEnv = "AIRIM_RPC_LOG_RSP_MAX_BYTES"
+	defaultPayloadBytes     = 4096
+)
+
+// RPCLogConfig limits request and response snapshots in RPC access logs. The
+// limits count bytes of the serialized JSON snapshot before the record is
+// written. Zero disables the corresponding snapshot; negative values are
+// rejected.
+type RPCLogConfig struct {
+	RequestMaxBytes  int
+	ResponseMaxBytes int
+}
+
+var rpcLogConfig atomic.Pointer[RPCLogConfig]
+
+func init() {
+	rpcLogConfig.Store(&RPCLogConfig{
+		RequestMaxBytes:  defaultPayloadBytes,
+		ResponseMaxBytes: defaultPayloadBytes,
+	})
+}
+
+// ConfigureRPCLogging updates the snapshot limits for subsequent calls.
+// In-flight calls keep the limits captured when they started.
+func ConfigureRPCLogging(config RPCLogConfig) error {
+	if config.RequestMaxBytes < 0 || config.ResponseMaxBytes < 0 {
+		return fmt.Errorf("RPC payload log limits must be nonnegative")
+	}
+	rpcLogConfig.Store(&config)
+	return nil
+}
+
+func loadRPCLogConfig() error {
+	config := *rpcLogConfig.Load()
+	for name, target := range map[string]*int{
+		requestPayloadBytesEnv:  &config.RequestMaxBytes,
+		responsePayloadBytesEnv: &config.ResponseMaxBytes,
+	} {
+		raw, ok := os.LookupEnv(name)
+		if !ok {
+			continue
+		}
+		value, err := strconv.Atoi(raw)
+		if err != nil {
+			return fmt.Errorf("invalid %s: %w", name, err)
+		}
+		*target = value
+	}
+	return ConfigureRPCLogging(config)
+}
+
+// accessLog writes one structured record per RPC call with optional truncated
+// request and response snapshots.
+type accessLog struct {
+	plugin.AbstractServer
+}
+
+type rpcCallState struct {
+	callCtx *lrpcctx.Context
+	method  string
+	started time.Time
+	request []slog.Attr
+}
+
+type rpcCallStateKey struct{}
+
+func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+	if incoming != nil || pctx == nil || len(args) == 0 {
+		return nil
+	}
+	callCtx, ok := args[0].Interface().(*lrpcctx.Context)
+	if !ok {
+		return nil
+	}
+	logger := slog.Default()
+	if !logger.Enabled(callCtx, slog.LevelInfo) && !logger.Enabled(callCtx, slog.LevelError) {
+		return nil
+	}
+	state := &rpcCallState{
+		callCtx: callCtx,
+		method:  pctx.ServiceName,
+		started: time.Now(),
+	}
+	if config := *rpcLogConfig.Load(); config.RequestMaxBytes > 0 && len(args) > 1 {
+		state.request = payloadAttrs("req", args[1:], config.RequestMaxBytes)
+	}
+	pctx.SetValue(rpcCallStateKey{}, state)
+	return nil
+}
+
+func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value, callErr rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+	if ctx == nil {
+		return nil
+	}
+	state, _ := ctx.Value(rpcCallStateKey{}).(*rpcCallState)
+	ctx.SetValue(rpcCallStateKey{}, nil)
+	if state == nil {
+		return nil
+	}
+
+	attrs := make([]slog.Attr, 0, len(state.request)+8)
+	attrs = append(attrs, state.request...)
+	attrs = append(attrs,
+		slog.String("module", "rpc"),
+		slog.String("rpc_method", state.method),
+		slog.Float64("duration_ms", float64(time.Since(state.started))/float64(time.Millisecond)),
+	)
+	if remote := state.callCtx.RemoteAddr; remote != nil {
+		attrs = append(attrs, slog.String("remote_addr", remote.String()))
+	}
+
+	if config := *rpcLogConfig.Load(); config.ResponseMaxBytes > 0 {
+		response := results
+		if n := len(response); n > 0 && isErrorValue(response[n-1]) {
+			response = response[:n-1]
+		}
+		if len(response) > 0 {
+			attrs = append(attrs, payloadAttrs("rsp", response, config.ResponseMaxBytes)...)
+		}
+	}
+
+	failure := callFailure(results, callErr)
+	status := "ok"
+	level := slog.LevelInfo
+	if failure != nil {
+		status = "error"
+		level = slog.LevelError
+		attrs = append(attrs, slog.String("error", failure.Error()))
+	}
+	attrs = append(attrs, slog.String("status", status))
+	slog.Default().LogAttrs(state.callCtx, level, "rpc", attrs...)
+	return nil
+}
+
+func callFailure(results []reflect.Value, callErr rpcerror.LErrorDesc) error {
+	if callErr != nil {
+		return callErr
+	}
+	if len(results) == 0 || !isErrorValue(results[len(results)-1]) {
+		return nil
+	}
+	failure, _ := results[len(results)-1].Interface().(error)
+	return failure
+}
+
+var errorType = reflect.TypeOf((*error)(nil)).Elem()
+
+func isErrorValue(value reflect.Value) bool {
+	return value.IsValid() && value.Type().Implements(errorType)
+}
+
+// payloadAttrs serializes one or more values, redacts credential-looking keys
+// and truncates the JSON snapshot to limit bytes.
+func payloadAttrs(prefix string, values []reflect.Value, limit int) []slog.Attr {
+	data := make([]byte, 0, 256)
+	switch len(values) {
+	case 0:
+		return nil
+	case 1:
+		snapshot, ok := marshalPayload(values[0].Interface())
+		if !ok {
+			return nil
+		}
+		data = append(data, redactPayload(snapshot)...)
+	default:
+		data = append(data, '[')
+		for i, value := range values {
+			if i > 0 {
+				data = append(data, ',')
+			}
+			snapshot, ok := marshalPayload(value.Interface())
+			if !ok {
+				return nil
+			}
+			data = append(data, redactPayload(snapshot)...)
+		}
+		data = append(data, ']')
+	}
+	original := len(data)
+	if original > limit {
+		data = truncateUTF8(data, limit)
+	}
+	attrs := []slog.Attr{
+		slog.String(prefix, string(data)),
+		slog.Int(prefix+"_bytes", original),
+	}
+	if original > limit {
+		attrs = append(attrs, slog.Bool(prefix+"_truncated", true))
+	}
+	return attrs
+}
+
+func marshalPayload(value any) ([]byte, bool) {
+	if value == nil {
+		return []byte("null"), true
+	}
+	if message, ok := value.(proto.Message); ok {
+		if !message.ProtoReflect().IsValid() {
+			return []byte("null"), true
+		}
+		data, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(message)
+		if err != nil {
+			return []byte(fmt.Sprintf("<%T: %v>", value, err)), true
+		}
+		return data, true
+	}
+	data, err := jjs.Marshal(value)
+	if err != nil {
+		return []byte(fmt.Sprintf("<%T: %v>", value, err)), true
+	}
+	return data, true
+}
+
+func redactPayload(data []byte) []byte {
+	var value any
+	if err := jjs.Unmarshal(data, &value); err != nil {
+		return data
+	}
+	redacted, err := jjs.Marshal(redactValue(value))
+	if err != nil {
+		return data
+	}
+	return redacted
+}
+
+func redactValue(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, child := range v {
+			if logging.IsSensitiveKey(key) {
+				v[key] = "[REDACTED]"
+				continue
+			}
+			v[key] = redactValue(child)
+		}
+		return v
+	case []any:
+		for i, child := range v {
+			v[i] = redactValue(child)
+		}
+		return v
+	default:
+		return value
+	}
+}
+
+const truncationMarker = "...(truncated)"
+
+func truncateUTF8(data []byte, limit int) []byte {
+	if len(data) <= limit {
+		return data
+	}
+	available := limit - len(truncationMarker)
+	if available <= 0 {
+		return []byte(truncationMarker[:limit])
+	}
+	cut := available
+	for cut > 0 && !utf8.RuneStart(data[cut]) {
+		cut--
+	}
+	result := make([]byte, 0, cut+len(truncationMarker))
+	result = append(result, data[:cut]...)
+	return append(result, truncationMarker...)
+}

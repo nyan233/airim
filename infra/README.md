@@ -10,9 +10,13 @@
 pb/                            所有服务共享的 .proto 源文件，按服务或公共用途分目录
 services.json                  全局服务及端口描述
 service/
-  <业务服务>/go.mod
+  user/                        账号、会话、用户资料与头像上传服务
+    go.mod
+    client/                    生成的 RPC 客户端、PB 与 ORM 模型
+    cmd/main.go                进程入口
 infra/
   go.mod
+  logging.md                   日志基础设施设计（JSON 日志与 VictoriaLogs）
   service/
     database/
       client/                  Go ORM 客户端
@@ -56,19 +60,21 @@ infra/
 
 | 头字段 | Go 字段 | 用途 |
 | --- | --- | --- |
-| `from_service` | `FromService` | 调用方提供的服务名 |
+| `from_service` | `FromService` | 直接调用方服务名；客户端自动填当前进程服务名 |
 | `call_from_id` | `CallFromID` | 上一次调用的 `call_id`，Go 类型为 `uint64` |
 | `call_id` | `CallID` | 服务端接收请求时生成的 64 位随机调用标识，Go 类型为 `uint64` |
 | `req_id` | `ReqID` | 请求标识 |
 
 调用前用 `rpc.WithHeaders` 创建 context，再传给 RPC 客户端。服务端方法通过 `rpc.HeadersFromContext(ctx)` 读取头。初始请求的 `call_id` 缺省为 0，接收方设置 `call_from_id=0` 并生成新的 `call_id`。继续将收到的 context 或其派生 context 传给下游时，下游将传入的 `call_id` 设为自己的 `call_from_id`，再生成新的 `call_id`。例如，A 收到初始请求后为 `(0, 123)`，B 收到 A 的调用后为 `(123, 456)`。随机值由 `crypto/rand` 生成，取非零值并保证与本次父调用标识不同，通过 RPC 元数据以十进制字符串传输。
 
-`from_service` 和 `req_id` 由调用方提供并继续传播。调用下游需要更新来源服务时，先读取已有头、修改 `FromService`，再调用 `WithHeaders`。该函数替换完整头结构并保留原 context 的其他值。
+`from_service` 由 RPC 客户端自动填为当前进程的服务名（由 `rpc.Main(service, ...)` 配置），因此下游看到的是直接调用方，而不是最初入口。`req_id` 由入口服务生成并沿调用链继续传播，用来关联一次外部请求。调用下游不需要手工修改 `from_service`；如果确实需要覆盖，可在调用前自行 `WithHeaders`，但当前实现总是以本进程服务名发送。
+
+服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认给 metakv、database、storage 设置 `gateway`，这样经网关转发的外部调用即使绕过了网关白名单也会被拒绝；nameserver 需要被网关用于服务发现，不设置该变量。`from_service` 不是认证信息，该策略只作为内网边界和误配置防护，不能阻止内网调用方伪造头。
 
 ```go
+// from_service 由客户端自动附带；调用方只需要提供入口生成的 req_id。
 ctx = rpc.WithHeaders(ctx, rpc.Headers{
-    FromService: "profile",
-    ReqID:       "req-789",
+    ReqID: "req-789",
 })
 reply, err := client.GetUser(ctx, request)
 ```
@@ -129,7 +135,7 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 
 ## Docker Compose 部署与运维
 
-所有基础设施服务和业务服务统一通过 Docker Compose 部署。当前部署清单包含 database、metakv、nameserver、gateway 和 storage。镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。新增业务服务发布时，将其镜像加入同一清单的默认启动集合。首次部署使用同一版本的清单和仓库根目录的 `services.json`，保留它们的相对路径。[部署清单](deploy/compose.yaml)
+所有基础设施服务和业务服务统一通过 Docker Compose 部署。当前部署清单包含 database、metakv、nameserver、gateway、storage 和 user 业务服务。镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。新增业务服务发布时，将其镜像加入同一清单的默认启动集合。首次部署使用同一版本的清单和仓库根目录的 `services.json`，保留它们的相对路径。[部署清单](deploy/compose.yaml)
 
 ### 首次部署
 
@@ -156,10 +162,11 @@ database 保持单实例。database 和 metakv 分别使用独立的命名卷保
 
 | 配置 | 用途 |
 | --- | --- |
-| `AIRIM_DATABASE_RAW_TOKEN` | 运维调用 `database.Raw` 时在 `operator_token` 字段提供此凭证。留空时该接口拒绝请求。 |
 | `AIRIM_STORAGE_APPLY_TOKEN` | 可信调用方申请上传通道时在 `apply_token` 字段提供此凭证。终端上传文件只需要业务后端转交的临时上传地址。 |
 | `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。Compose 本地默认值为 `http://localhost:8081`，对外部署时指向 HTTPS 入口。 |
-| `AIRIM_GATEWAY_METHODS` | 允许从网关访问的 `服务/方法` 列表，逗号分隔，Compose 默认开放 `storage/ApplyUpload`。 |
+| `AIRIM_GATEWAY_METHODS` | 允许从网关访问的 `服务/方法` 列表，逗号分隔，Compose 默认只开放 user 服务的注册、登录、资料、头像接口。 |
+| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、database、storage 设置 `gateway`，拒绝经网关转发的外部调用；nameserver 因网关服务发现需要而不设置。 |
+| `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
 
 源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，可将 `AIRIM_METAKV_HOST`、`AIRIM_NAMESERVER_HOST` 和 `AIRIM_ADVERTISE_HOST` 设为 `127.0.0.1`。
 
@@ -174,9 +181,9 @@ database 是单实例 SQL 服务。它持有 sokv 数据，通过 `sokv/sql` 执
 | `Delete` | 应用 | 指定表和筛选条件，返回影响行数 |
 | `Select` | 应用 | 指定表、投影列和筛选条件，可指定排序及数量限制，返回行集 |
 | `Begin`、`Commit`、`Rollback` | 应用 | 开启、提交或回滚一个显式事务 |
-| `Raw` | 运维 | 提交底层方言支持的管理语句，用于表和索引的维护 |
+| `Raw` | 维护 | 执行内网维护 SQL；建表、改表、建索引是约定用法，服务端不限制语句类型 |
 
-四个应用方法使用结构化 PB 请求，一次操作一张表。条件由列、比较运算和值组成，多个条件按 AND 组合。`Update` 和 `Delete` 至少需要一个条件。服务端校验标识符，使用绑定参数传值，并拒绝 JOIN、子查询和原始 SQL 片段。这条约束对直接发起 RPC 的调用方同样有效。`Raw` 通过独立凭证执行表和索引的 DDL。[database 契约](../pb/infra/database/database.proto)
+四个应用方法使用结构化 PB 请求，一次操作一张表。条件由列、比较运算和值组成，多个条件按 AND 组合。`Update` 和 `Delete` 至少需要一个条件。服务端校验标识符，使用绑定参数传值，并拒绝 JOIN、子查询和原始 SQL 片段。这条约束对直接发起 RPC 的调用方同样有效。`Raw` 在内网执行维护 SQL，不校验语句类型；用 Raw 建表、改表和建索引是调用方的约定，服务端不做强制。[database 契约](../pb/infra/database/database.proto)
 
 默认一次应用调用完成一次操作。需要让多次操作一起提交时，`Begin` 返回事务标识，后续请求携带该标识。服务端将它关联到同一个底层 SQL 事务，`Commit` 或 `Rollback` 后释放。建议事务绑定调用方并设置空闲超时；底层回滚、超时或服务重启后，再使用旧标识应返回事务已失效。客户端不得将这类操作自动重放到新事务。
 
@@ -188,7 +195,7 @@ database 是单实例 SQL 服务。它持有 sokv 数据，通过 `sokv/sql` 执
 
 字段规则以所选 `sokv/sql` 版本为准。在提交 `a7c3465` 中，支持的列类型包括 `INTEGER`、`REAL`、`TEXT`、`BOOLEAN`、`BLOB`、`TIMESTAMP`、`DATETIME` 和 `DATE`。表可声明单列主键、二级索引、唯一约束、非空约束和常量默认值。例如，`ModelUser` 可以将 `int64 id` 声明为 `INTEGER PRIMARY KEY AUTO_INCREMENT`，为 `string name` 声明 `TEXT` 列和二级索引。生成器只应接受整数主键上的自增选项。可空列需要能表达缺值的 Go 类型。具体 option 名称、编号和完整类型映射在定义 PB 时确定。[sokv/sql 方言说明](https://github.com/nyan233/sokv/blob/a7c3465061d676d108807953d9fa31865b1a6133/sql/README.md)
 
-运维 `Raw` 的建表、改表和删表可分别使用 `CREATE TABLE`、`ALTER TABLE` 和 `DROP TABLE`。例如，为用户表添加状态列可执行 `ALTER TABLE users ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`。该版本也实现了删除列、重命名列、修改列定义、调整默认值、重命名表，以及增删和重命名索引。具体操作遵循底层约束。[sokv/sql 改表实现](https://github.com/nyan233/sokv/blob/a7c3465061d676d108807953d9fa31865b1a6133/sql/alter.go)
+运维通过 `Raw` 建表、改表和删表时，可分别使用 `CREATE TABLE`、`ALTER TABLE` 和 `DROP TABLE`（Raw 本身不强制语句类型）。例如，为用户表添加状态列可执行 `ALTER TABLE users ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`。该版本也实现了删除列、重命名列、修改列定义、调整默认值、重命名表，以及增删和重命名索引。具体操作遵循底层约束。[sokv/sql 改表实现](https://github.com/nyan233/sokv/blob/a7c3465061d676d108807953d9fa31865b1a6133/sql/alter.go)
 
 ## metakv
 
@@ -228,21 +235,13 @@ storage 为消息附件、头像和业务产生的二进制数据提供上传服
 
 建议首版使用 HTTPS 上传通道。以发送一张图片为例，调用过程如下。
 
-1. **申请通道。** 调用方提交内容长度和媒体类型，调用 `storage.ApplyUpload`。外部客户端可从 gateway 的 `POST /api/storage/ApplyUpload` 申请，内部服务可直接使用 Go RPC 客户端。storage 校验上传权限和大小限制，返回临时上传地址 `upload_url` 和到期时间 `expires_at`。
+1. **申请通道。** 调用方提交内容长度和媒体类型，调用 `storage.ApplyUpload`。storage 仅在内网可达，外部客户端不直接调用；业务服务（例如 user 的头像上传）在自己的 RPC 中用服务端持有 `AIRIM_STORAGE_APPLY_TOKEN` 代申请，再把临时上传地址交给客户端。storage 校验上传权限和大小限制，返回临时上传地址 `upload_url` 和到期时间 `expires_at`。
 2. **直传内容。** 客户端对 `upload_url` 发起 `POST`，请求体为原始字节。上传地址携带仅对本次上传有效的凭据。storage 验证凭据，流式写入并核对实际字节数。文件和任意二进制数据使用同一流程。
 3. **取得资源 URL。** 内容完整写入并持久化后，上传响应以 JSON 返回 `url`。例如，消息服务在附件字段中保存这个 URL。上传中断时，未完成的内容不可读取；通道过期后可重新申请。若内容已提交但成功响应丢失，建议在通道有效期内重试时返回同一个资源 URL，避免重复创建文件。
 
 **部署。** storage 与其他服务一并通过 Docker Compose 拉取和启动。内网 RPC 和上传 HTTP 监听端口分别登记在 `services.json`。首版使用专用命名卷保存文件和上传通道元数据，支持单实例运行。通道有效期为 15 分钟，每次申请最多 100 MiB。上传成功后，持有资源 URL 的调用方可以读取该文件，资源 URL 不随上传通道过期。部署配置为客户端提供可达的外部基址。
 
-在本机部署中，可用以下命令验证完整链路。运行示例的 shell 和 storage 容器需配置相同的 `AIRIM_STORAGE_APPLY_TOKEN`。以下示例使用 curl 和 jq。
-
-```sh
-upload_url=$(jq -nc '{size:5, media_type:"text/plain", apply_token:env.AIRIM_STORAGE_APPLY_TOKEN}' |
-  curl -fsS -H 'Content-Type: application/json' --data-binary @- http://localhost:8080/api/storage/ApplyUpload |
-  jq -er '.upload_url')
-resource_url=$(printf 'hello' | curl -fsS -H 'Content-Type: text/plain' --data-binary @- "$upload_url" | jq -er '.url')
-curl -fsS "$resource_url"
-```
+Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，可临时清空该变量并在网关白名单中加入 `storage/ApplyUpload`，或编写 Go 客户端直接调用；上传地址本身仍然是客户端可访问的 HTTP URL。
 
 ## HTTP gateway
 
@@ -254,4 +253,10 @@ curl -fsS "$resource_url"
 2. 网关将请求体作为一个已编码的 JSON 参数调用 `GetUser`。例如，HTTP 请求体 `{"id":42}` 在 RPC 负载中仍是 JSON 对象。转发时须保留数值精度，并避免将整个对象再次编码为字符串或 Base64。
 3. 下游 JSON 编解码器将请求读入方法声明的 Go 请求类型，将处理结果编码为 JSON。网关取出响应负载，以 `application/json` 返回给 HTTP 调用方。
 
-对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，具体 HTTP 状态码和错误体待定义。只有显式开放的方法进入网关路由，database 的运维 `Raw` 留在内网。
+对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，具体 HTTP 状态码和错误体待定义。只有显式开放的方法进入网关路由，database 的运维 `Raw` 留在内网。infra 服务默认通过 `AIRIM_RPC_DENY_FROM_SERVICE=gateway` 拒绝经网关转发的调用（nameserver 因网关服务发现需要除外），因此即使网关白名单误配，外部也到不了 database、metakv 和 storage。
+
+## 日志
+
+基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、Compose 集成、查询示例与保留策略见[日志基础设施设计](logging.md)。
+
+当前已实现 `infra/logging` 日志包、RPC 访问日志（含 req/rsp 快照与大小限制）、gateway 的 `req_id`/访问日志；Vector + VictoriaLogs 的 Compose 集成与冒烟验证尚未实施。

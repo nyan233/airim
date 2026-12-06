@@ -1,0 +1,139 @@
+# user 用户服务
+
+提供账号注册、登录、登出、会话管理、用户资料（昵称、头像、性别、签名、心情）以及头像上传通道。用户和会话数据都持久化在 database 服务中，不依赖 Redis。
+
+目录：
+
+```text
+service/user/
+  client/           生成的 Go RPC 客户端和 PB/ORM 模型
+  cmd/main.go       进程入口
+  server.go         Server 类型、配置与公共辅助
+  auth.go           注册/登录/登出/会话
+  profile.go        资料查询与更新
+  avatar.go         头像上传通道与头像设置
+  store.go          database 存储接口、ORM 实现、建表 DDL
+  password.go       密码哈希与会话令牌
+  validate.go       字段校验
+```
+
+## RPC 方法
+
+| 方法 | 鉴权 | 说明 |
+| --- | --- | --- |
+| `user.Register` | 无 | 账号 + 密码注册，成功后直接返回会话令牌和资料 |
+| `user.Login` | 无 | 账号 + 密码登录，返回新会话令牌 |
+| `user.Logout` | 会话令牌 | 删除会话，幂等 |
+| `user.GetProfile` | 无 | 按用户 ID 查询公开资料 |
+| `user.GetMyProfile` | 会话令牌 | 查询自己的资料和账号 |
+| `user.UpdateProfile` | 会话令牌 | 局部更新昵称/性别/签名/心情 |
+| `user.ApplyAvatarUpload` | 会话令牌 | 由服务端代申请 storage 上传通道 |
+| `user.SetAvatar` | 会话令牌 | 把已上传的 storage URL 设置为头像；空串清除 |
+
+账号规则：3–32 位字母、数字或下划线，保存时统一转小写；密码 8–72 字节（bcrypt 上限）。
+
+## 存储设计
+
+启动时通过 database 服务的 `Raw` 接口执行幂等 DDL（Raw 是内网维护接口，不限制语句类型）：
+
+```sql
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTO_INCREMENT,
+  account TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  name TEXT NOT NULL,
+  avatar_url TEXT NOT NULL DEFAULT '',
+  gender TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL DEFAULT '',
+  mood TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX users_account ON users(account);
+
+CREATE TABLE user_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX user_sessions_user ON user_sessions(user_id);
+CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
+```
+
+- 密码使用 bcrypt 哈希，数据库不保存明文。
+- 会话令牌是 32 字节随机数的十六进制串，数据库只保存其 SHA-256 摘要；泄露数据库不会直接得到可用令牌。
+- 会话默认 30 天（`AIRIM_SESSION_TTL`），过期后在鉴权时拒绝，登录时会机会式清理该用户的过期会话。
+- 时间字段均为 Unix 秒。
+
+## 头像上传流程
+
+1. 客户端登录，拿到 `session_token`。
+2. 调用 `user.ApplyAvatarUpload(session_token, size, media_type)`，user 服务用自己持有的 `AIRIM_STORAGE_APPLY_TOKEN` 调 storage 的 `ApplyUpload`，返回临时 `upload_url`。
+3. 客户端向 `upload_url` POST 图片字节。
+4. storage 返回资源 URL，例如 `http://localhost:8081/objects/<id>`。
+5. 客户端调用 `user.SetAvatar(session_token, avatar_url)` 保存头像。
+
+`SetAvatar` 只接受 `AIRIM_STORAGE_PUBLIC_URL` 下 `/objects/...` 的 URL（空串表示清除），避免把资料指向任意外部地址。当前实现不校验对象是否真实存在。
+
+storage 仅在内网可达：Compose 对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，外部客户端不能直接调用 `storage.ApplyUpload`，头像等上传由 user 服务代申请通道。
+
+## Gateway 调用示例
+
+外部客户端通过 gateway 的 `POST /api/user/<Method>` 访问；请求/响应字段为 JSON（snake_case）。
+
+```sh
+# 注册（也返回会话）
+curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Register \
+  -d '{"account":"alice_1","password":"password123","name":"Alice"}'
+
+# 登录
+curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Login \
+  -d '{"account":"alice_1","password":"password123"}'
+
+# 更新资料
+curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/UpdateProfile \
+  -d '{"session_token":"<token>","gender":"female","signature":"hi","mood":"happy"}'
+
+# 申请头像上传通道
+curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/ApplyAvatarUpload \
+  -d '{"session_token":"<token>","size":1024,"media_type":"image/png"}'
+```
+
+gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../../infra/deploy/compose.yaml)，可通过环境变量覆盖。
+
+## 环境变量
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `AIRIM_DATABASE_ADDR` | 空（服务发现） | database 服务地址，空时经 nameserver 发现 |
+| `AIRIM_STORAGE_ADDR` | 空（服务发现） | storage RPC 地址 |
+| `AIRIM_STORAGE_PUBLIC_URL` | `http://localhost:8081` | 头像 URL 的允许基址，与 storage 配置一致 |
+| `AIRIM_STORAGE_APPLY_TOKEN` | 空 | 代用户申请上传通道的凭证；为空时禁用头像上传 |
+| `AIRIM_SESSION_TTL` | `720h` | 会话有效期 |
+| `AIRIM_LOG_LEVEL` | `info` | 日志级别（由 `rpc.Main` 读取） |
+
+## 构建与测试
+
+```sh
+go -C service/user test ./...
+go -C service/user build ./...
+```
+
+测试使用内存 fake store/uploader 覆盖注册、登录、会话过期、资料局部更新、头像校验等逻辑，并用 `sokv/sql` 直接执行生产建表语句，验证 DDL 语法和幂等性。另有 JSON 契约测试固定 gateway 请求/响应形状。
+
+集成测试（真实 metakv/nameserver/database/storage/user 栈）带 `integration` build tag；先启动完整服务，再执行：
+
+```sh
+AIRIM_INTEGRATION=1 AIRIM_NAMESERVER_HOST=127.0.0.1 \
+  go -C service/user test -tags integration -run TestUserServiceIntegration -v
+```
+
+集成测试覆盖注册、登录、资料更新、头像上传通道、直传存储、设置头像、登出和会话失效。
+
+## 当前限制 / 后续
+
+- 只实现账号 + 密码，没有 OAuth、邮箱/短信验证、密码找回和修改密码。
+- 没有登录限流、失败次数锁定和验证码。
+- 会话表没有“下线所有设备”接口；过期清理只在登录时机会式触发。
+- 头像对象存在性、图片内容校验由后续接入；当前仅校验 URL 域和路径前缀。

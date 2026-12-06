@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	rpc.Main(run)
+	rpc.Main("storage", run)
 }
 
 func run(ctx context.Context) error {

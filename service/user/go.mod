@@ -1,0 +1,36 @@
+module github.com/nyan233/airim/service/user
+
+go 1.24.0
+
+toolchain go1.24.6
+
+require (
+	github.com/nyan233/airim/infra v0.0.0
+	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
+	github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6
+	github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6
+	golang.org/x/crypto v0.0.0-20210513122933-cd7d49e622d5
+	google.golang.org/protobuf v1.36.6
+)
+
+require (
+	github.com/lafikl/consistent v0.0.0-20220512074542-bdd3606bfc3e // indirect
+	github.com/lesismal/llib v1.2.5 // indirect
+	github.com/lesismal/nbio v1.7.2 // indirect
+	github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 // indirect
+	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 // indirect
+	github.com/pingcap/errors v0.11.5-0.20240311024730-e056997136bb // indirect
+	github.com/pingcap/failpoint v0.0.0-20240528011301-b51a646c7c86 // indirect
+	github.com/pingcap/log v1.1.0 // indirect
+	github.com/pingcap/tidb/pkg/parser v0.0.0-20251126154744-e4e814fdc0af // indirect
+	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
+	github.com/zbh255/bilog v0.3.4 // indirect
+	go.uber.org/atomic v1.11.0 // indirect
+	go.uber.org/multierr v1.11.0 // indirect
+	go.uber.org/zap v1.27.0 // indirect
+	golang.org/x/sys v0.35.0 // indirect
+	golang.org/x/text v0.20.0 // indirect
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
+)
+
+replace github.com/nyan233/airim/infra => ../../infra

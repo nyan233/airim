@@ -31,6 +31,13 @@ services:
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: metakv
+      # KV values may contain arbitrary application data; RPC payload snapshots
+      # stay off by default and can be re-enabled for troubleshooting.
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+      # Infra services are internal-only; calls forwarded by the gateway carry
+      # from_service=gateway and are rejected.
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
     volumes: [metakv-data:/var/lib/airim]
     healthcheck:
       <<: *health
@@ -62,7 +69,11 @@ services:
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: database
-      AIRIM_DATABASE_RAW_TOKEN: ${AIRIM_DATABASE_RAW_TOKEN:-}
+      # Database rows contain application data; disable RPC payload snapshots by
+      # default and enable them only for short troubleshooting sessions.
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
     volumes: [database-data:/var/lib/airim]
     healthcheck:
       <<: *health
@@ -81,11 +92,32 @@ services:
       AIRIM_ADVERTISE_HOST: storage
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
     ports: ["${AIRIM_STORAGE_HTTP_BIND:-127.0.0.1:8081}:8081"]
     volumes: [storage-data:/var/lib/airim]
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
+
+  user:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}user:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: user}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      storage: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: user
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+      AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
 
   gateway:
     <<: *service
@@ -97,7 +129,7 @@ services:
       nameserver: {condition: service_healthy}
     environment:
       <<: *env
-      AIRIM_GATEWAY_METHODS: ${AIRIM_GATEWAY_METHODS:-storage/ApplyUpload}
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar}"
     ports: ["${AIRIM_GATEWAY_HTTP_BIND:-127.0.0.1:8080}:8080"]
     healthcheck:
       <<: *health

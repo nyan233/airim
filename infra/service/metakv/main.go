@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	rpc.Main(func(ctx context.Context) (err error) {
+	rpc.Main("metakv", func(ctx context.Context) (err error) {
 		dir := os.Getenv("AIRIM_DATA_DIR")
 		if dir == "" {
 			dir = "data/metakv"

@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strconv"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/nyan233/airim/infra/logging"
 	nameserverpb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	lrpcLogger "github.com/nyan233/littlerpc/core/common/logger"
 	"github.com/nyan233/littlerpc/core/common/transport"
 	"github.com/nyan233/littlerpc/core/server"
 )
@@ -50,12 +53,35 @@ func init() {
 	})
 }
 
-// Main runs a service until SIGINT or SIGTERM and reports process failures.
-func Main(run func(context.Context) error) {
+// Main configures structured logging for service, runs the service until
+// SIGINT or SIGTERM, and reports process failures. Panics are logged with a
+// stack trace before the process exits with a non-zero code.
+func Main(service string, run func(context.Context) error) {
+	localService = service
+	if err := logging.Configure(service, os.Getenv("AIRIM_LOG_LEVEL")); err != nil {
+		fmt.Fprintln(os.Stderr, "airim:", err)
+		os.Exit(1)
+	}
+	if err := loadRPCLogConfig(); err != nil {
+		fmt.Fprintln(os.Stderr, "airim:", err)
+		os.Exit(1)
+	}
+	// littlerpc's default logger writes free-form text to stdout, which would
+	// make the container output non-JSON. It is replaced by logging adapter
+	// instances where needed.
+	lrpcLogger.SetOpenLogger(false)
+
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.Error("service panicked", "error", fmt.Sprint(recovered), "stack", string(debug.Stack()))
+			os.Exit(1)
+		}
+	}()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		log.Print(err)
+		slog.Error("service exited with error", "error", err)
 		os.Exit(1)
 	}
 }
@@ -98,8 +124,27 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 		return fmt.Errorf("already creating an RPC listener on %s", bind)
 	}
 	active := newDrain()
-	s := server.New(server.WithNetwork(listenNetwork), server.WithAddressServer(bind),
-		server.WithExecPoolArgument(64, 512, 2048), server.WithPlugin(active))
+	options := []server.Option{
+		server.WithNetwork(listenNetwork),
+		server.WithAddressServer(bind),
+		server.WithExecPoolArgument(64, 512, 2048),
+	}
+	callerPolicy, err := permissionFromEnv()
+	if err != nil {
+		return err
+	}
+	// The caller policy must run before the drain plugin: rejected calls never
+	// reach the call handler, and drain's in-flight accounting is only completed
+	// on the success/error paths after a call was admitted.
+	if callerPolicy != nil {
+		options = append(options, server.WithPlugin(callerPolicy))
+	}
+	options = append(options,
+		server.WithPlugin(active),
+		server.WithPlugin(&accessLog{}),
+		server.WithLogger(logging.NewLittlerpcLogger()),
+	)
+	s := server.New(options...)
 	pendingListeners.Delete(bind)
 	if err := s.RegisterClass(service, handler, nil); err != nil {
 		return fmt.Errorf("register RPC methods for %s: %w", service, err)
@@ -135,7 +180,7 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 		err := post(removeCtx, bootstrap, "nameserver", "Unregister", "pb", remove, &nameserverpb.UnregisterResponse{})
 		cancel()
 		if err != nil {
-			log.Printf("unregister %s node %s: %v", service, registration.NodeId, err)
+			slog.Warn("unregister node failed", "service", service, "node", registration.NodeId, "error", err)
 		}
 	}
 	active.wait(20 * time.Second)
@@ -155,7 +200,7 @@ func registerNode(ctx context.Context, bootstrap string, request *nameserverpb.R
 			return
 		}
 		if delay == 250*time.Millisecond && ctx.Err() == nil {
-			log.Printf("register %s node %s: %v", request.Service, request.NodeId, err)
+			slog.Warn("register node failed", "service", request.Service, "node", request.NodeId, "error", err)
 		}
 		timer := time.NewTimer(delay)
 		select {

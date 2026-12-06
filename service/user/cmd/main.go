@@ -1,0 +1,18 @@
+package main
+
+import (
+	"context"
+
+	"github.com/nyan233/airim/infra/rpc"
+	service "github.com/nyan233/airim/service/user"
+)
+
+func main() {
+	rpc.Main("user", func(ctx context.Context) error {
+		server, err := service.NewFromEnv(ctx)
+		if err != nil {
+			return err
+		}
+		return service.Serve(ctx, server)
+	})
+}

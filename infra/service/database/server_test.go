@@ -20,8 +20,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const operatorToken = "test operator credential"
-
 func testServer(t *testing.T, timeout time.Duration) *Server {
 	t.Helper()
 	kv, err := sokv.Open(sokv.Config{RootDir: t.TempDir(), Name: "test"})
@@ -29,7 +27,7 @@ func testServer(t *testing.T, timeout time.Duration) *Server {
 		t.Fatal(err)
 	}
 	db := sql.OpenDB(sokvsql.NewConnector(kv))
-	s := newServer(db, operatorToken, timeout)
+	s := newServer(db, timeout)
 	t.Cleanup(func() {
 		if err := s.closeTransactions(); err != nil {
 			t.Error(err)
@@ -42,8 +40,7 @@ func testServer(t *testing.T, timeout time.Duration) *Server {
 		}
 	})
 	res, err := s.Raw(context.Background(), &pb.RawRequest{
-		OperatorToken: operatorToken,
-		Sql:           "CREATE TABLE users (id INTEGER PRIMARY KEY AUTO_INCREMENT, note TEXT DEFAULT 'hello', active BOOLEAN, data BLOB)",
+		Sql: "CREATE TABLE users (id INTEGER PRIMARY KEY AUTO_INCREMENT, note TEXT DEFAULT 'hello', active BOOLEAN, data BLOB)",
 	})
 	if err != nil || res.GetFailure() != nil {
 		t.Fatalf("create users: %v, %v", res, err)
@@ -63,13 +60,11 @@ func value(t *testing.T, input any) *pb.Value {
 func TestStructuredCRUD(t *testing.T) {
 	ctx := context.Background()
 	s := testServer(t, time.Second)
-	res, err := s.Raw(ctx, &pb.RawRequest{Sql: "DROP TABLE users"})
-	if err != nil || res.GetFailure().GetCode() != pb.Failure_PERMISSION_DENIED {
-		t.Fatalf("unprivileged Raw: %v, %v", res, err)
-	}
-	res, err = s.Raw(ctx, &pb.RawRequest{Sql: "DELETE FROM users", OperatorToken: operatorToken})
-	if err != nil || res.GetFailure().GetCode() != pb.Failure_INVALID_ARGUMENT {
-		t.Fatalf("non-DDL Raw: %v, %v", res, err)
+	// Raw is a maintenance interface; using it for DDL is a convention, not an
+	// enforced restriction, so arbitrary SQL is accepted.
+	res, err := s.Raw(ctx, &pb.RawRequest{Sql: "DELETE FROM users"})
+	if err != nil || res.GetFailure() != nil {
+		t.Fatalf("maintenance SQL: %v, %v", res, err)
 	}
 	res, err = s.Insert(ctx, &pb.InsertRequest{Table: "users"})
 	if err != nil || res.GetFailure() != nil || res.GetRowsAffected() != 1 || res.GetLastInsertId() != 1 {

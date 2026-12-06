@@ -38,11 +38,11 @@ func run(ctx context.Context) (err error) {
 	if err := db.PingContext(ctx); err != nil {
 		return err
 	}
-	server := newServer(db, os.Getenv("AIRIM_DATABASE_RAW_TOKEN"), idleTimeout)
+	server := newServer(db, idleTimeout)
 	defer func() { err = errors.Join(err, server.closeTransactions()) }()
 	return serve(ctx, server)
 }
 
 func main() {
-	rpc.Main(run)
+	rpc.Main("database", run)
 }

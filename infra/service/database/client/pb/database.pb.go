@@ -1250,9 +1250,10 @@ func (x *EndResponse) GetFailure() *Failure {
 	return nil
 }
 
+// RawRequest executes maintenance SQL. Using Raw for table/index DDL is a
+// convention; the server does not restrict the statement type.
 type RawRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	OperatorToken string                 `protobuf:"bytes,1,opt,name=operator_token,json=operatorToken,proto3" json:"operator_token,omitempty"`
 	Sql           string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
 	Arguments     []*Value               `protobuf:"bytes,3,rep,name=arguments,proto3" json:"arguments,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1287,13 +1288,6 @@ func (x *RawRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RawRequest.ProtoReflect.Descriptor instead.
 func (*RawRequest) Descriptor() ([]byte, []int) {
 	return file_infra_database_database_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *RawRequest) GetOperatorToken() string {
-	if x != nil {
-		return x.OperatorToken
-	}
-	return ""
 }
 
 func (x *RawRequest) GetSql() string {
@@ -1399,12 +1393,11 @@ const file_infra_database_database_proto_rawDesc = "" +
 	"EndRequest\x12=\n" +
 	"\vtransaction\x18\x01 \x01(\v2\x1b.airim.database.TransactionR\vtransaction\"@\n" +
 	"\vEndResponse\x121\n" +
-	"\afailure\x18\x01 \x01(\v2\x17.airim.database.FailureR\afailure\"z\n" +
+	"\afailure\x18\x01 \x01(\v2\x17.airim.database.FailureR\afailure\"Y\n" +
 	"\n" +
-	"RawRequest\x12%\n" +
-	"\x0eoperator_token\x18\x01 \x01(\tR\roperatorToken\x12\x10\n" +
+	"RawRequest\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x123\n" +
-	"\targuments\x18\x03 \x03(\v2\x15.airim.database.ValueR\targuments*\xa0\x01\n" +
+	"\targuments\x18\x03 \x03(\v2\x15.airim.database.ValueR\targumentsJ\x04\b\x01\x10\x02*\xa0\x01\n" +
 	"\n" +
 	"Comparison\x12\x1a\n" +
 	"\x16COMPARISON_UNSPECIFIED\x10\x00\x12\t\n" +

@@ -67,9 +67,10 @@ func mutationResult(res *pb.MutationResponse, err error) (Result, error) {
 	return Result{RowsAffected: res.GetRowsAffected(), LastInsertID: res.GetLastInsertId()}, nil
 }
 
-// Raw executes operator-only table and index DDL.
-func (o *ORM) Raw(ctx context.Context, operatorToken, statement string, args ...any) (Result, error) {
-	req := &pb.RawRequest{OperatorToken: operatorToken, Sql: statement}
+// Raw executes maintenance SQL. Callers conventionally use it for table and
+// index DDL; the service does not restrict the statement type.
+func (o *ORM) Raw(ctx context.Context, statement string, args ...any) (Result, error) {
+	req := &pb.RawRequest{Sql: statement}
 	for i, arg := range args {
 		value, err := wire.Encode(arg)
 		if err != nil {

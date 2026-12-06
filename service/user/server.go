@@ -1,0 +1,132 @@
+package user
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"time"
+
+	database "github.com/nyan233/airim/infra/service/database/client"
+	storage "github.com/nyan233/airim/infra/service/storage/client"
+	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
+	"github.com/nyan233/airim/service/user/client/model"
+	"github.com/nyan233/airim/service/user/client/pb"
+)
+
+const (
+	defaultSessionTTL   = 30 * 24 * time.Hour
+	defaultStorageURL   = "http://localhost:8081"
+	maxAvatarBytes      = 5 << 20
+	maxAvatarURLBytes   = 2048
+	sessionTokenEntropy = 32
+)
+
+var (
+	// ErrInvalidArgument reports a request rejected before touching storage.
+	ErrInvalidArgument = errors.New("invalid argument")
+	// ErrNotFound reports a missing user record.
+	ErrNotFound = errors.New("not found")
+	// ErrUnauthenticated reports a missing, invalid or expired session token.
+	ErrUnauthenticated = errors.New("unauthenticated")
+	// ErrConflict reports a uniqueness conflict such as a duplicate account.
+	ErrConflict = errors.New("conflict")
+)
+
+type avatarUploader interface {
+	ApplyUpload(context.Context, *storagepb.ApplyUploadRequest) (*storagepb.ApplyUploadResponse, error)
+}
+
+type serverConfig struct {
+	sessionTTL        time.Duration
+	storageApplyToken string
+	avatarBase        *url.URL
+	maxAvatarBytes    int64
+}
+
+// Server implements the user RPC methods. Create it with NewFromEnv or the
+// package-internal constructor used by tests.
+type Server struct {
+	store    Store
+	uploader avatarUploader
+	config   serverConfig
+	now      func() time.Time
+}
+
+func newServer(store Store, uploader avatarUploader, config serverConfig) *Server {
+	return &Server{store: store, uploader: uploader, config: config, now: time.Now}
+}
+
+// NewFromEnv builds the production server from environment variables, applies
+// the database schema through database.Raw and returns the handler ready for
+// Serve.
+func NewFromEnv(ctx context.Context) (*Server, error) {
+	sessionTTL, err := sessionTTLFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	avatarBase, err := storageBaseURL(os.Getenv("AIRIM_STORAGE_PUBLIC_URL"))
+	if err != nil {
+		return nil, err
+	}
+	config := serverConfig{
+		sessionTTL:        sessionTTL,
+		storageApplyToken: os.Getenv("AIRIM_STORAGE_APPLY_TOKEN"),
+		avatarBase:        avatarBase,
+		maxAvatarBytes:    maxAvatarBytes,
+	}
+	orm := database.NewORM(os.Getenv("AIRIM_DATABASE_ADDR"))
+	if err := migrate(ctx, orm); err != nil {
+		return nil, fmt.Errorf("migrate user schema: %w", err)
+	}
+	store := &databaseStore{orm: orm}
+	// An empty address uses service discovery through nameserver.
+	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
+	return newServer(store, uploader, config), nil
+}
+
+func sessionTTLFromEnv() (time.Duration, error) {
+	raw := os.Getenv("AIRIM_SESSION_TTL")
+	if raw == "" {
+		return defaultSessionTTL, nil
+	}
+	ttl, err := time.ParseDuration(raw)
+	if err != nil || ttl <= 0 {
+		return 0, fmt.Errorf("invalid AIRIM_SESSION_TTL %q", raw)
+	}
+	return ttl, nil
+}
+
+func storageBaseURL(raw string) (*url.URL, error) {
+	if raw == "" {
+		raw = defaultStorageURL
+	}
+	base, err := url.Parse(raw)
+	if err != nil || base.Hostname() == "" || (base.Scheme != "http" && base.Scheme != "https") ||
+		base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" {
+		return nil, fmt.Errorf("AIRIM_STORAGE_PUBLIC_URL must be an HTTP or HTTPS base URL")
+	}
+	base.Path = trimTrailingSlash(base.Path)
+	return base, nil
+}
+
+func trimTrailingSlash(value string) string {
+	for len(value) > 0 && value[len(value)-1] == '/' {
+		value = value[:len(value)-1]
+	}
+	return value
+}
+
+func (s *Server) toProfile(user *model.User) *pb.Profile {
+	return &pb.Profile{
+		Id:        user.Id,
+		Name:      user.Name,
+		AvatarUrl: user.AvatarUrl,
+		Gender:    user.Gender,
+		Signature: user.Signature,
+		Mood:      user.Mood,
+		CreatedAt: user.CreatedAt,
+		UpdatedAt: user.UpdatedAt,
+	}
+}

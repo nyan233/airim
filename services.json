@@ -47,5 +47,14 @@
         "port": 8081
       }
     ]
+  },
+  {
+    "service": "user",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 8132
+      }
+    ]
   }
 ]

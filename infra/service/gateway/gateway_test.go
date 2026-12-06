@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
 )
 
@@ -51,5 +52,29 @@ func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatalf("upstream called %d times", calls)
+	}
+}
+
+func TestGatewayPropagatesRequestID(t *testing.T) {
+	const requestID = "test-request-id"
+	var forwarded rpc.Headers
+	g, err := newGateway("storage/ApplyUpload", func(_ context.Context, _ *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
+		return &pb.DiscoverResponse{Nodes: []*pb.Node{{Address: "storage:5538"}}}, nil
+	}, func(ctx context.Context, _, _, _ string, data []byte) ([]byte, error) {
+		forwarded = rpc.HeadersFromContext(ctx)
+		return data, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/storage/ApplyUpload", strings.NewReader(`{"size":5}`))
+	request.Header.Set("X-Request-ID", requestID)
+	response := httptest.NewRecorder()
+	g.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	if forwarded.FromService != "gateway" || forwarded.ReqID != requestID {
+		t.Fatalf("forwarded headers = %+v", forwarded)
 	}
 }

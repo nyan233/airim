@@ -1,11 +1,19 @@
 FROM golang:1.24.6-bookworm AS build
-WORKDIR /src/infra
-COPY infra/go.mod infra/go.sum ./
-RUN go mod download
-COPY infra/ ./
+WORKDIR /src
+COPY infra/go.mod infra/go.sum ./infra/
+COPY service/user/go.mod service/user/go.sum ./service/user/
+RUN go -C infra mod download && \
+    go -C service/user mod download
+COPY infra/ ./infra/
+COPY service/ ./service/
 ARG SERVICE
-RUN CGO_ENABLED=0 go build -trimpath -o /out/airim ./service/${SERVICE} && \
-    if [ "${SERVICE}" = metakv ]; then CGO_ENABLED=0 go build -trimpath -o /out/metakvctl ./cmd/metakvctl; fi
+RUN set -eux; \
+    if [ -d "service/${SERVICE}" ]; then \
+        CGO_ENABLED=0 go -C "service/${SERVICE}" build -trimpath -o /out/airim ./cmd; \
+    else \
+        CGO_ENABLED=0 go -C infra build -trimpath -o /out/airim ./service/${SERVICE}; \
+    fi; \
+    if [ "${SERVICE}" = metakv ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/metakvctl ./cmd/metakvctl; fi
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates jq netcat-openbsd && \
