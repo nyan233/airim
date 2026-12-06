@@ -29,6 +29,10 @@ func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpc
 	if incoming != nil {
 		return nil
 	}
+	call := args[0].Interface().(*lrpcctx.Context)
+	if err := readHeaders(call); err != nil {
+		return rpcerror.LNewStdError(rpcerror.ServerError, err.Error())
+	}
 	d.mu.Lock()
 	if d.closing {
 		d.mu.Unlock()
@@ -37,7 +41,6 @@ func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpc
 	d.active++
 	d.mu.Unlock()
 
-	call := args[0].Interface().(*lrpcctx.Context)
 	cancel := func() {}
 	if raw := call.Header.Load(deadlineHeader); raw != "" {
 		if unixNano, err := strconv.ParseInt(raw, 10, 64); err == nil {

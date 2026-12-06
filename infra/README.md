@@ -50,6 +50,29 @@ infra/
 
 端口号在整个数组中唯一，包括同一服务的不同用途。加载时检查服务名、端口用途、端口范围和重复分配；冲突应指出两处申请者。服务启动时按服务名和用途读取端口，成功监听后才向 nameserver 注册可达地址。端口文件描述静态分配，nameserver 记录运行中的节点；同一服务部署到不同主机时可以沿用它申请的端口。
 
+## RPC 公共头
+
+公共调用头通过 littlerpc 元数据传递，适用于默认 PB 调用、JSON 调用和生成的类型化客户端。
+
+| 头字段 | Go 字段 | 用途 |
+| --- | --- | --- |
+| `from_service` | `FromService` | 调用方提供的服务名 |
+| `call_from_id` | `CallFromID` | 上一次调用的 `call_id`，Go 类型为 `uint64` |
+| `call_id` | `CallID` | 服务端接收请求时生成的 64 位随机调用标识，Go 类型为 `uint64` |
+| `req_id` | `ReqID` | 请求标识 |
+
+调用前用 `rpc.WithHeaders` 创建 context，再传给 RPC 客户端。服务端方法通过 `rpc.HeadersFromContext(ctx)` 读取头。初始请求的 `call_id` 缺省为 0，接收方设置 `call_from_id=0` 并生成新的 `call_id`。继续将收到的 context 或其派生 context 传给下游时，下游将传入的 `call_id` 设为自己的 `call_from_id`，再生成新的 `call_id`。例如，A 收到初始请求后为 `(0, 123)`，B 收到 A 的调用后为 `(123, 456)`。随机值由 `crypto/rand` 生成，取非零值并保证与本次父调用标识不同，通过 RPC 元数据以十进制字符串传输。
+
+`from_service` 和 `req_id` 由调用方提供并继续传播。调用下游需要更新来源服务时，先读取已有头、修改 `FromService`，再调用 `WithHeaders`。该函数替换完整头结构并保留原 context 的其他值。
+
+```go
+ctx = rpc.WithHeaders(ctx, rpc.Headers{
+    FromService: "profile",
+    ReqID:       "req-789",
+})
+reply, err := client.GetUser(ctx, request)
+```
+
 ## service-gen
 
 `service-gen` 面向在仓库内开发服务的人。一个服务 proto 最多声明一个 `service`，其中可以有多个 `rpc` 方法。例如，`service profile { rpc GetUser(GetUserRequest) returns (GetUserResponse); }` 的服务名是 `profile`，方法名是 `GetUser`。生成器使用声明中的服务名定位目录、注册 RPC 和构造客户端。修改 proto 文件名不影响服务名。

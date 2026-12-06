@@ -103,6 +103,7 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 		return err
 	}
 	wireCtx := lrpcctx.NewContext(ctx)
+	writeHeaders(ctx, wireCtx)
 	if deadline, ok := ctx.Deadline(); ok {
 		wireCtx.Header.Store(deadlineHeader, strconv.FormatInt(deadline.UnixNano(), 10))
 	}

@@ -27,7 +27,8 @@ func (*loopbackRPC) Echo(_ *lrpcctx.Context, req *wrapperspb.UInt64Value) (*wrap
 	return req, nil
 }
 
-func TestLoopbackPBAndJSON(t *testing.T) {
+func startLoopback(t *testing.T, handler any) (context.Context, string) {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func TestLoopbackPBAndJSON(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, addr, "loopback", &loopbackRPC{}, "", nil) }()
+	go func() { done <- serve(ctx, addr, "loopback", handler, "", nil) }()
 	t.Cleanup(func() {
 		stop()
 		select {
@@ -62,6 +63,11 @@ func TestLoopbackPBAndJSON(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	return ctx, addr
+}
+
+func TestLoopbackPBAndJSON(t *testing.T) {
+	ctx, addr := startLoopback(t, &loopbackRPC{})
 	body := []byte(`{"value":18446744073709551614}`)
 	result, err := CallJSON(ctx, addr, "loopback", "Echo", body)
 	if err != nil || !bytes.Equal(result, body) {
