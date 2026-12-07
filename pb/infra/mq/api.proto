@@ -1,0 +1,193 @@
+syntax = "proto3";
+package airim.mq;
+option go_package = "github.com/nyan233/airim/infra/service/mq/client/pb";
+
+enum ErrorCode {
+  MQ_SUCCESS = 0;
+  MQ_SYSTEM_ERROR = -1;
+  MQ_INVALID_ARGUMENT = 10000;
+  MQ_NOT_FOUND = 10001;
+  MQ_VERSION_CONFLICT = 10002;
+  MQ_BUSY = 10003;
+  MQ_PAUSED = 10004;
+  MQ_CAPACITY_EXCEEDED = 10005;
+  MQ_ORDER_CONFLICT = 10006;
+  MQ_HISTORY_LOST = 10007;
+  MQ_PERMISSION_DENIED = 10008;
+}
+enum DeliveryMode { DELIVERY_MODE_UNSPECIFIED = 0; ORDERED = 1; CONCURRENT = 2; }
+enum DeliveryState { PENDING = 0; INFLIGHT = 1; RETRY = 2; BLOCKED = 3; COMPLETED = 4; }
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+message HeaderKeyValue { string key = 1; string value = 2; }
+message Message {
+  string event_id = 1;
+  string topic = 2;
+  string partition_key = 3;
+  string event_type = 4;
+  uint32 schema_version = 5;
+  bytes payload = 6;
+  int64 created_at_ms = 7;
+  repeated HeaderKeyValue headers = 8;
+}
+message Topic {
+  string name = 1;
+  uint32 partitions = 2;
+  DeliveryMode mode = 3;
+  uint32 max_inflight_per_partition = 4;
+  uint64 max_bytes = 5;
+  bool publish_paused = 6;
+  uint64 version = 7;
+}
+message ReplayRange { uint32 partition = 1; uint64 start_offset = 2; uint64 end_offset = 3; }
+message Subscription {
+  string id = 1;
+  string topic = 2;
+  string target_service = 3;
+  string target_method = 4;
+  uint32 timeout_ms = 5;
+  uint32 retry_interval_ms = 6;
+  uint32 max_attempts = 7;
+  bool paused = 8;
+  repeated uint32 paused_partitions = 9;
+  uint64 version = 10;
+  repeated ReplayRange replay_ranges = 11;
+}
+message Location { string topic = 1; uint32 partition = 2; uint64 offset = 3; }
+message PublishRequest { Message message = 1; }
+message PublishResponse { Status status = 1; Location location = 2; bool duplicate = 3; }
+message PublishBatchRequest { repeated Message messages = 1; }
+message PublishBatchResponse { repeated PublishResponse results = 1; Status status = 2; }
+message DeliveryRequest {
+  Message message = 1;
+  string subscription_id = 2;
+  uint32 partition = 3;
+  uint64 offset = 4;
+  uint32 attempt = 5;
+  uint64 owner_epoch = 6;
+}
+// Only code=0 acknowledges a message. retryable governs automatic retries;
+// other failures retain the message for operator recovery.
+message DeliveryResponse { Status status = 1; bool retryable = 2; }
+message Delivery {
+  Location location = 1;
+  string subscription_id = 2;
+  string event_id = 3;
+  DeliveryState state = 4;
+  uint32 attempts = 5;
+  int64 next_retry_at_ms = 6;
+  Status last_error = 7;
+  uint64 owner_epoch = 8;
+}
+message PartitionStats {
+  uint32 partition = 1;
+  uint64 next_offset = 2;
+  uint64 completed_through = 3;
+  bool has_completed = 4;
+  uint64 pending = 5;
+  uint64 inflight = 6;
+  uint64 retry = 7;
+  uint64 blocked = 8;
+  uint64 completed_out_of_order = 9;
+  int64 oldest_pending_at_ms = 10;
+  string subscription_id = 11;
+}
+message Node {
+  string id = 1;
+  bool ready = 2;
+  bool draining = 3;
+  uint64 applied_version = 4;
+  uint64 owner_epoch = 5;
+  uint64 inflight = 6;
+  string error = 7;
+}
+message Operation {
+  string id = 1;
+  string action = 2;
+  string actor = 3;
+  string reason = 4;
+  string target = 5;
+  string state = 6;
+  int64 created_at_ms = 7;
+  repeated HeaderKeyValue headers = 8;
+  bytes request_hash = 9;
+  uint64 config_version = 10;
+  repeated uint32 partitions = 11;
+}
+// Shared request shape for administration; only fields relevant to each method
+// are accepted. page_token is an opaque decimal index into a stable sort order.
+message AdminRequest {
+  string topic = 1;
+  string subscription_id = 2;
+  Topic topic_config = 3;
+  Subscription subscription_config = 4;
+  uint64 expected_version = 5;
+  string operation_id = 6;
+  string reason = 7;
+  repeated uint32 partitions = 8;
+  uint32 partition = 9;
+  uint64 offset = 10;
+  uint32 page_size = 11;
+  string page_token = 12;
+  string node_id = 13;
+  repeated ReplayRange replay_ranges = 14;
+  string replay_subscription_id = 15;
+}
+message AdminResponse {
+  Status status = 1;
+  repeated Topic topics = 2;
+  repeated Subscription subscriptions = 3;
+  repeated Message messages = 4;
+  repeated Delivery deliveries = 5;
+  repeated PartitionStats partitions = 6;
+  repeated Node nodes = 7;
+  repeated Operation operations = 8;
+  string next_page_token = 9;
+  uint64 desired_version = 10;
+  uint64 applied_version = 11;
+  uint64 stored_bytes = 12;
+  int64 collected_at_ms = 13;
+  bool complete = 14;
+}
+// Internal durable metadata; the catalog is one versioned metakv value so
+// configuration, audit and operation idempotency commit atomically.
+message Catalog { repeated Topic topics = 1; repeated Subscription subscriptions = 2; repeated Operation operations = 3; }
+message EpochRecord { uint64 owner_epoch = 1; }
+message PublishIndex { bytes hash = 1; Location location = 2; }
+// Runtime records are appended atomically to the retained nsqd state journal.
+// A batch can commit delivery completion and channel cursor progress together.
+message StateEntry { string key = 1; bytes value = 2; }
+message StateBatch { repeated StateEntry updates = 1; }
+
+service mq {
+  rpc Publish(PublishRequest) returns (PublishResponse);
+  rpc PublishBatch(PublishBatchRequest) returns (PublishBatchResponse);
+  rpc CreateTopic(AdminRequest) returns (AdminResponse);
+  rpc GetTopic(AdminRequest) returns (AdminResponse);
+  rpc ListTopics(AdminRequest) returns (AdminResponse);
+  rpc UpdateTopic(AdminRequest) returns (AdminResponse);
+  rpc DeleteTopic(AdminRequest) returns (AdminResponse);
+  rpc CreateSubscription(AdminRequest) returns (AdminResponse);
+  rpc GetSubscription(AdminRequest) returns (AdminResponse);
+  rpc ListSubscriptions(AdminRequest) returns (AdminResponse);
+  rpc UpdateSubscription(AdminRequest) returns (AdminResponse);
+  rpc DeleteSubscription(AdminRequest) returns (AdminResponse);
+  rpc GetTopicStats(AdminRequest) returns (AdminResponse);
+  rpc ListPartitions(AdminRequest) returns (AdminResponse);
+  rpc GetSubscriptionStats(AdminRequest) returns (AdminResponse);
+  rpc ListDeliveries(AdminRequest) returns (AdminResponse);
+  rpc GetDelivery(AdminRequest) returns (AdminResponse);
+  rpc GetMessage(AdminRequest) returns (AdminResponse);
+  rpc ListMessages(AdminRequest) returns (AdminResponse);
+  rpc PausePublish(AdminRequest) returns (AdminResponse);
+  rpc ResumePublish(AdminRequest) returns (AdminResponse);
+  rpc PauseDelivery(AdminRequest) returns (AdminResponse);
+  rpc ResumeDelivery(AdminRequest) returns (AdminResponse);
+  rpc RetryDelivery(AdminRequest) returns (AdminResponse);
+  rpc CreateReplay(AdminRequest) returns (AdminResponse);
+  rpc GetOperation(AdminRequest) returns (AdminResponse);
+  rpc ListOperations(AdminRequest) returns (AdminResponse);
+  rpc ListAdminOperations(AdminRequest) returns (AdminResponse);
+  rpc ListNodes(AdminRequest) returns (AdminResponse);
+  rpc GetNodeStatus(AdminRequest) returns (AdminResponse);
+  rpc DrainNode(AdminRequest) returns (AdminResponse);
+}

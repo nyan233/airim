@@ -89,6 +89,20 @@ func Main(service string, run func(context.Context) error) {
 // Serve publishes the methods on a protocol binding, registers the bound node,
 // and drains requests after removing it from discovery.
 func Serve(ctx context.Context, service string, handler any) error {
+	return ServeWithLifecycle(ctx, service, handler, Lifecycle{})
+}
+
+// Lifecycle connects resource recovery and background work to discovery. Hooks
+// run outside the registration goroutine except Registered, which must not block.
+type Lifecycle struct {
+	Registered       func()
+	BeforeUnregister func()
+	AfterUnregister  func(context.Context) error
+}
+
+// requiredDenied adds service-level caller restrictions to the configured perm
+// plugin policy, including when the environment deny list is empty.
+func ServeWithLifecycle(ctx context.Context, service string, handler any, lifecycle Lifecycle, requiredDenied ...string) error {
 	port, err := Port(service, "rpc")
 	if err != nil {
 		return err
@@ -112,10 +126,14 @@ func Serve(ctx context.Context, service string, handler any) error {
 		node = address
 	}
 	registration := &nameserverpb.RegisterRequest{Service: service, NodeId: node, Address: address}
-	return serve(ctx, bind, service, handler, bootstrap, registration)
+	return serveWithLifecycle(ctx, bind, service, handler, bootstrap, registration, lifecycle, requiredDenied...)
 }
 
 func serve(ctx context.Context, bind, service string, handler any, bootstrap string, registration *nameserverpb.RegisterRequest) error {
+	return serveWithLifecycle(ctx, bind, service, handler, bootstrap, registration, Lifecycle{})
+}
+
+func serveWithLifecycle(ctx context.Context, bind, service string, handler any, bootstrap string, registration *nameserverpb.RegisterRequest, lifecycle Lifecycle, requiredDenied ...string) error {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -129,7 +147,7 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 		server.WithAddressServer(bind),
 		server.WithExecPoolArgument(64, 512, 2048),
 	}
-	callerPolicy, err := permissionFromEnv()
+	callerPolicy, err := permissionFromEnv(requiredDenied...)
 	if err != nil {
 		return err
 	}
@@ -163,7 +181,7 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 	go func() {
 		defer close(registrationDone)
 		if registration != nil {
-			registerNode(registerCtx, bootstrap, registration)
+			registerNodeWithReady(registerCtx, bootstrap, registration, lifecycle.Registered)
 		}
 	}()
 
@@ -174,6 +192,9 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 	}
 	cancelRegister()
 	<-registrationDone
+	if lifecycle.BeforeUnregister != nil {
+		lifecycle.BeforeUnregister()
+	}
 	if registration != nil {
 		removeCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		remove := &nameserverpb.UnregisterRequest{Service: registration.Service, NodeId: registration.NodeId, Address: registration.Address}
@@ -183,12 +204,22 @@ func serve(ctx context.Context, bind, service string, handler any, bootstrap str
 			slog.Warn("unregister node failed", "service", service, "node", registration.NodeId, "error", err)
 		}
 	}
+	var lifecycleErr error
+	if lifecycle.AfterUnregister != nil {
+		drainCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		lifecycleErr = lifecycle.AfterUnregister(drainCtx)
+		cancel()
+	}
 	active.wait(20 * time.Second)
 	stopErr := s.Stop()
-	return errors.Join(stopErr, <-done)
+	return errors.Join(lifecycleErr, stopErr, <-done)
 }
 
 func registerNode(ctx context.Context, bootstrap string, request *nameserverpb.RegisterRequest) {
+	registerNodeWithReady(ctx, bootstrap, request, nil)
+}
+
+func registerNodeWithReady(ctx context.Context, bootstrap string, request *nameserverpb.RegisterRequest, registered func()) {
 	delay := 250 * time.Millisecond
 	for ctx.Err() == nil {
 		// Let a registration already sent to nameserver finish before shutdown
@@ -197,6 +228,9 @@ func registerNode(ctx context.Context, bootstrap string, request *nameserverpb.R
 		err := post(callCtx, bootstrap, "nameserver", "Register", "pb", request, &nameserverpb.RegisterResponse{})
 		cancel()
 		if err == nil {
+			if registered != nil {
+				registered()
+			}
 			return
 		}
 		if delay == 250*time.Millisecond && ctx.Err() == nil {

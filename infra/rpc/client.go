@@ -63,6 +63,9 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 	}
 	proto.Reset(resp)
 	proto.Merge(resp, reply)
+	if result, ok := resp.(interface{ RPCError() error }); ok {
+		return result.RPCError()
+	}
 	return nil
 }
 
@@ -135,7 +138,7 @@ func resolveAddress(ctx context.Context, addr, service string) (string, error) {
 	}
 	var reply nameserverpb.DiscoverResponse
 	if err := post(ctx, bootstrap, "nameserver", "Discover", "pb", &nameserverpb.DiscoverRequest{Service: service}, &reply); err != nil {
-		return "", fmt.Errorf("discover %s: %w", service, err)
+		return "", &DiscoveryError{Service: service, Cause: err}
 	}
 	if len(reply.Nodes) == 0 {
 		return "", fmt.Errorf("%w for %s", ErrNoNodes, service)

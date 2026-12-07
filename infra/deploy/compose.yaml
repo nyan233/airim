@@ -58,6 +58,29 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, nameserver, rpc]
 
+  mq:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}mq:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: mq}
+    depends_on:
+      metakv: {condition: service_healthy}
+      nameserver: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: mq
+      AIRIM_NODE_ID: mq-single
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
+    volumes: [mq-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, mq, rpc]
+      start_period: 30s
+    stop_grace_period: 90s
+
   database:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}database:${AIRIM_VERSION:-dev}
@@ -139,6 +162,7 @@ configs:
   registry:
     file: ../../services.json
 volumes:
+  mq-data: {}
   database-data: {}
   metakv-data: {}
   storage-data: {}

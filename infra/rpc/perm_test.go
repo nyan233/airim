@@ -29,6 +29,23 @@ func TestPermissionRejectsDeniedCaller(t *testing.T) {
 }
 
 func TestPermissionFromEnv(t *testing.T) {
+	t.Run("required denied callers", func(t *testing.T) {
+		for _, configured := range []string{"", "other-service"} {
+			t.Setenv(denyFromEnv, configured)
+			policy, err := permissionFromEnv("gateway")
+			if err != nil || policy == nil {
+				t.Fatalf("policy: %v %v", policy, err)
+			}
+			if _, denied := policy.denied["gateway"]; !denied {
+				t.Fatal("required gateway restriction removed")
+			}
+			if configured != "" {
+				if _, denied := policy.denied[configured]; !denied {
+					t.Fatal("configured restriction lost")
+				}
+			}
+		}
+	})
 	t.Run("empty", func(t *testing.T) {
 		t.Setenv(denyFromEnv, "")
 		policy, err := permissionFromEnv()

@@ -17,6 +17,8 @@ service/
 infra/
   go.mod
   logging.md                   日志基础设施设计（JSON 日志与 VictoriaLogs）
+  mqtt.md                      MQTT 设备接入与事件通知设计
+  mq.md                        MQ 投递模式、管理与运维 RPC 设计
   service/
     database/
       client/                  Go ORM 客户端
@@ -31,8 +33,15 @@ infra/
     storage/
       client/                  上传通道 RPC 客户端
       main.go                  storage 进程入口
+    mqtt/                      规划中的设备接入与事件通知服务
+      client/
+      main.go
+    mq/                        持久化消息与 RPC 投递服务
+      client/
+      main.go
   cmd/
     metakvctl/                 KV 命令行客户端
+    mqctl/                     MQ 管理与运维工具
     orm-model-gen/             从 PB 表模型生成 Go 代码
     service-gen/               从服务 proto 生成或补齐 Go 服务骨架
   deploy/
@@ -242,6 +251,24 @@ storage 为消息附件、头像和业务产生的二进制数据提供上传服
 **部署。** storage 与其他服务一并通过 Docker Compose 拉取和启动。内网 RPC 和上传 HTTP 监听端口分别登记在 `services.json`。首版使用专用命名卷保存文件和上传通道元数据，支持单实例运行。通道有效期为 15 分钟，每次申请最多 100 MiB。上传成功后，持有资源 URL 的调用方可以读取该文件，资源 URL 不随上传通道过期。部署配置为客户端提供可达的外部基址。
 
 Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，可临时清空该变量并在网关白名单中加入 `storage/ApplyUpload`，或编写 Go 客户端直接调用；上传地址本身仍然是客户端可访问的 HTTP URL。
+
+## MQTT
+
+新增 MQTT 基础设施服务，目录为 `infra/service/mqtt/`，负责设备上线与下线、准入认证、订阅权限和业务事件推送。服务的内部管理与发布接口使用 littlerpc，所有客户端统一通过 MQTT over WebSocket 接收通知，加密部署使用 WSS。设备同步游标、账号级已读和消息权限由对应业务服务维护，通知提交后发布，设备通过接口补拉正文与状态。
+
+MQTT 采用 Mochi MQTT Go 库。内部 `Register` 登记 `device_id + device_key`，`Unregister` 注销设备并使凭证失效。终端通过密钥、nonce 和 timestamp 的 SHA-256 系列签名申请连接。设备凭证和状态保存在 database 服务的表中，未登记设备或签名错误均拒绝接入。完整接入契约、HMAC-SHA256 提案和验收场景见 [MQTT 设计](mqtt.md)，消息业务约束见[消息架构参考](../docs/im-message-architecture.md)。本节记录规划，协议参数待实现时确定。
+
+设备上线和下线通过逻辑 MQ topic `airim.mqtt.device.presence.v1` 通知业务服务，按 `device_id` 固定分片，分片内严格按序处理。前一事件失败时持续阻塞该分片，允许其他设备一起等待；重启后从持久化进度恢复。状态、分片序号与待发布事件通过 database 同事务提交。MQ 接入及消费 API 待基础设施加入后落实。
+
+## MQ
+
+MQ 服务基于 nsqd 服务端代码裁剪改造的 Topic/Channel 和磁盘队列，通过 littlerpc 接收消息，并按 topic 和订阅配置调用业务服务。topic 配置保存在 metakv，支持 `ordered` 分片内串行和 `concurrent` 分片内并发两种投递模式。设备上下线使用有序模式，前序失败保留分片阻塞；图片审核等独立任务允许并发及独立重试。首版为单节点嵌入式核心，业务消息保留在分片日志中，完成状态与消费进度通过 PB 状态日志原子提交。
+
+MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册，正常下线先排空并摘除节点，再保存进度和关闭引擎。生产者、Go 客户端、mqctl 和综合管理平台通过服务发现调用 MQ；MQ 投递时按订阅中的服务名发现消费者实例。配置服务名和方法即可，无需固定 MQ 或消费者的实例地址。多节点消息归属与异常节点清理的边界见 [MQ 服务生命周期](mq.md#服务注册发现与生命周期)。
+
+所有 topic 共用 PB `Message`，使用 header 键值列表遍历保存和恢复 littlerpc 的公共头，新增普通 header 无须修改消息 PB 或 MQ 的逐字段代码。投递器从快照恢复 ctx 及日志字段，沿用 req_id，发送时设置 from_service=mq；消费者按现有规则将传入 call_id 作为 call_from_id 并生成新的 call_id。outbox 同样保存业务上下文，重试、重启和多订阅均可关联原始链路。消费尝试使用自己的超时与取消生命周期，旧的传输控制字段由 RPC 层覆盖。
+
+管理与运维接口同样通过 littlerpc 提供，供 Go 客户端、`mqctl` 和综合管理平台共用，覆盖 topic/订阅配置、积压和失败查询、消息检查、暂停恢复、重试、历史重放、节点排空与操作审计。所有 MQ RPC 统一使用公共 perm 插件拒绝 `from_service=gateway`，内部服务和工具直接调用。配置更新使用版本校验，耗时操作返回可查询的操作 ID；运维不能绕过有序消息的未完成位置。启动、调用方权限、CLI 和消费接口示例见 [MQ 服务说明](service/mq/README.md)，目标设计见 [MQ 设计](mq.md)。
 
 ## HTTP gateway
 

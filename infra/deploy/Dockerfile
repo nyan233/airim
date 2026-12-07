@@ -13,7 +13,8 @@ RUN set -eux; \
     else \
         CGO_ENABLED=0 go -C infra build -trimpath -o /out/airim ./service/${SERVICE}; \
     fi; \
-    if [ "${SERVICE}" = metakv ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/metakvctl ./cmd/metakvctl; fi
+    if [ "${SERVICE}" = metakv ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/metakvctl ./cmd/metakvctl; fi; \
+    if [ "${SERVICE}" = mq ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/mqctl ./cmd/mqctl; fi
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates jq netcat-openbsd && \

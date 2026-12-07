@@ -56,5 +56,14 @@
         "port": 8132
       }
     ]
+  },
+  {
+    "service": "mq",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 18431
+      }
+    ]
   }
 ]

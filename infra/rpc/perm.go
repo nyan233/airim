@@ -32,12 +32,15 @@ func newPermission(denied []string) *permission {
 	return p
 }
 
-func permissionFromEnv() (*permission, error) {
+func permissionFromEnv(requiredDenied ...string) (*permission, error) {
 	raw := strings.TrimSpace(os.Getenv(denyFromEnv))
 	if raw == "" {
+		if len(requiredDenied) > 0 {
+			return newPermission(requiredDenied), nil
+		}
 		return nil, nil
 	}
-	var denied []string
+	denied := append([]string(nil), requiredDenied...)
 	for _, item := range strings.Split(raw, ",") {
 		service := strings.TrimSpace(item)
 		if service == "" {
