@@ -1,0 +1,49 @@
+syntax = "proto3";
+package airim.infra.mqtt;
+option go_package = "github.com/nyan233/airim/infra/service/mqtt/client/pb;pb";
+
+enum ErrorCode {
+  MQTT_SUCCESS = 0;
+  MQTT_SYSTEM_ERROR = -1;
+  MQTT_INVALID_ARGUMENT = 10001;
+  MQTT_NOT_FOUND = 10002;
+  MQTT_FORBIDDEN = 10003;
+  MQTT_DEVICE_INACTIVE = 10004;
+  MQTT_AUTH_FAILED = 10005;
+  MQTT_REPLAY = 10006;
+  MQTT_OFFLINE = 10007;
+  MQTT_BUSY = 10008;
+  MQTT_VERSION_CONFLICT = 10009;
+}
+enum DeviceStatus { DEVICE_UNSPECIFIED = 0; DEVICE_ACTIVE = 1; DEVICE_REVOKED = 2; DEVICE_UNREGISTERED = 3; }
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+message Device {
+  string device_id = 1; int64 user_id = 2; DeviceStatus status = 3;
+  int64 key_version = 4; bool online = 5; string connection_id = 6;
+  string node_id = 7; int64 presence_version = 8;
+  int64 created_at_ms = 9; int64 updated_at_ms = 10; int64 last_seen_at_ms = 11;
+}
+message RegisterRequest { int64 user_id = 1; string registration_id = 2; }
+message RegisterResponse { Status status = 1; Device device = 2; string device_key = 3; string topic = 4; }
+message DeviceRequest { int64 user_id = 1; string device_id = 2; string connection_id = 3; }
+message DeviceResponse { Status status = 1; Device device = 2; }
+message ListDevicesRequest { int64 user_id = 1; string after_device_id = 2; uint32 limit = 3; }
+message ListDevicesResponse { Status status = 1; repeated Device devices = 2; string next_after_device_id = 3; }
+message Notification {
+  string event_id = 1; string event_type = 2; uint32 schema_version = 3;
+  bytes payload = 4; int64 created_at_ms = 5;
+}
+message PublishRequest { int64 user_id = 1; repeated string device_ids = 2; Notification notification = 3; }
+message PublishResult { string device_id = 1; Status status = 2; }
+message PublishResponse { Status status = 1; repeated PublishResult results = 2; }
+message NodeStatusRequest {}
+message NodeStatusResponse { Status status = 1; bool ready = 2; string node_id = 3; uint64 online_devices = 4; string presence_topic = 5; uint32 presence_partitions = 6; }
+service mqtt {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Unregister(DeviceRequest) returns (DeviceResponse);
+  rpc RevokeDevice(DeviceRequest) returns (DeviceResponse);
+  rpc DisconnectDevice(DeviceRequest) returns (DeviceResponse);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  rpc Publish(PublishRequest) returns (PublishResponse);
+  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse);
+}

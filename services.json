@@ -65,5 +65,18 @@
         "port": 18431
       }
     ]
+  },
+  {
+    "service": "mqtt",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 16711
+      },
+      {
+        "kind": "mqtt_ws",
+        "port": 17748
+      }
+    ]
   }
 ]

@@ -7,4 +7,7 @@ fi
 if [ "$1" = mq ]; then
     exec mqctl -addr "127.0.0.1:$port" ready
 fi
+if [ "$1" = mqtt ]; then
+    exec mqttcheck -addr "127.0.0.1:$port"
+fi
 exec nc -z -w 2 127.0.0.1 "$port"

@@ -1,6 +1,6 @@
 # MQTT 服务设计
 
-本文根据[消息架构](../docs/im-message-architecture.md)定义 infra 中 MQTT 服务的职责和业务服务接入方式。设备连接、准入和通知投递属于 MQTT 服务。消息发送、持久化、同步和可见性规则由业务服务维护。本文是实现设计，接口名、topic 和 QoS 标为建议的部分可在实现时调整。
+本文根据[消息架构](../docs/im-message-architecture.md)定义 infra 中 MQTT 服务的职责和业务服务接入方式。设备连接、准入和通知投递属于 MQTT 服务。消息发送、持久化、同步和可见性规则由业务服务维护。当前已实现单节点服务、设备管理 RPC、Mochi WebSocket 接入、database 事务 outbox 和 MQ 有序事件发布。实际启动方式、固定连接协议和当前边界见 [MQTT 服务说明](service/mqtt/README.md)。下文保留完整设计，其中业务消息同步行为仍由业务服务实现。
 
 ## 目录与部署
 
@@ -8,7 +8,7 @@
 
 `services.json` 为服务登记各自唯一的 `rpc` 和 `mqtt_ws` 端口。RPC 用于内部发布和设备连接管理，WebSocket listener 接受客户端的 MQTT 连接。部署加入现有 Compose 清单，nameserver 登记内部 RPC 节点。外部 WebSocket 地址由部署配置统一提供给所有客户端，端口号来自全局服务描述。
 
-所有客户端统一采用 MQTT over WebSocket，包括原生客户端和浏览器。加密部署统一使用 WSS，客户端校验证书链及连接主机的 SAN，符合消息架构的部署 CA 约定。底层 broker 采用 Mochi MQTT，作为 Go 库嵌入服务。MQTT 协议版本及持久会话策略在实现时确定。
+所有客户端统一采用 MQTT over WebSocket，包括原生客户端和浏览器。加密部署统一使用 WSS，客户端校验证书链及连接主机的 SAN，符合消息架构的部署 CA 约定。底层 broker 采用 Mochi MQTT，作为 Go 库嵌入服务。首版支持 MQTT 3.1.1 和 MQTT 5，使用 clean session/start，session expiry 为 0；完整连接限制见服务说明。
 
 ## 职责与数据归属
 
@@ -91,14 +91,14 @@ signature = lowercase_hex(HMAC-SHA256(device_key, message))
 
 ### MQ 设备状态事件
 
-先约定 MQ 事件契约，供后续 infra MQ 接入。建议上线和下线使用同一个逻辑 topic `airim.mqtt.device.presence.v1`，由 MQTT 服务生产，业务服务订阅。该 topic 显式配置为 `ordered`，按 `device_id` 固定分片，各业务对同一分片串行处理。顺序是强制要求，同一分片的其他设备允许一起等待。其他业务可按 [MQ 设计](mq.md) 选择并发投递模式。
+上线和下线使用同一个逻辑 MQ topic `airim.mqtt.device.presence.v1`，由 MQTT 服务生产，业务服务订阅。该 topic 显式配置为 `ordered`，按 `device_id` 固定分片，各业务对同一分片串行处理。顺序是强制要求，同一分片的其他设备允许一起等待。其他业务可按 [MQ 设计](mq.md) 选择并发投递模式。
 
 | 事件类型 | 触发时机 |
 | --- | --- |
 | `DEVICE_ONLINE` | 签名和权限校验通过、连接已建立，设备在线状态提交后 |
 | `DEVICE_OFFLINE` | 当前有效连接断开、超时或被注销/吊销摘除，设备离线状态提交后 |
 
-建议事件的 PB 定义归入 `pb/infra/mqtt/events.proto`，枚举描述状态和原因，字段契约如下。实际 MQ 编码沿用后续 MQ 模块的统一约定；JSON 表示中的标识符及 64 位状态版本使用十进制字符串或对应字符串 ID。
+建议事件的 PB 定义归入 `pb/infra/mqtt/events.proto`，枚举描述状态和原因，字段契约如下。实际 MQ 编码使用现有 MQ Message envelope，业务 payload 为事件 PB；JSON 表示中的标识符及 64 位状态版本使用十进制字符串或对应字符串 ID。
 
 | 字段 | 语义 |
 | --- | --- |
@@ -110,7 +110,7 @@ signature = lowercase_hex(HMAC-SHA256(device_key, message))
 | `shard_id`、`shard_seq` | 分片标识及该分片提交事件的连续序号，用于校验分片处理顺序 |
 | `occurred_at_ms` | 该状态变化的服务端 Unix 毫秒时间，重试保留原值 |
 | `reason` | 如 CONNECTED、DISCONNECTED、KEEPALIVE_TIMEOUT、REPLACED、UNREGISTERED、REVOKED、NODE_RESTART |
-| `req_id`、`call_id`、`call_from_id` | 由 RPC 操作触发时关联原调用；自主连接或断开事件可缺省 |
+| `Message.headers` | 通用 header 键值列表保存调用上下文，沿用 RPC 链路规则；自主连接事件创建 req_id，不在事件 PB 中固定 header 字段 |
 
 发布流程将设备状态、状态版本、分片序号及 MQ outbox 记录在 database 的同一事务中提交，之后按分片序号依次发布。前一条发布尚未确认时，该分片的后续发布等待。MQ 不可用时保留 outbox 并重试，收到符合选定持久化策略的接收确认后才标记发布完成。
 
@@ -122,7 +122,7 @@ signature = lowercase_hex(HMAC-SHA256(device_key, message))
 
 连接替换后，旧连接的延迟回调不会修改设备状态，也不产生覆盖新状态的离线事件。新连接产生更高版本的上线事件，reason 可为 REPLACED。设备原本离线时执行重复注销或吊销，保留离线状态，业务凭证变更按设备管理规则处理。进程重启后对账遗留在线记录，按连接代次条件更新为离线并产生 NODE_RESTART 事件，避免重连后的新状态被覆盖。
 
-MQ 事件面向内部业务消费。终端设备继续订阅前文规划的 MQTT WebSocket 通知入口。MQ 组件、消费 API、重试和死信配置待 MQ 基础设施加入后对接。
+MQ 事件面向内部业务消费。终端设备继续订阅前文规划的 MQTT WebSocket 通知入口。MQ 已接入，业务通过独立订阅消费；失败时保留顺序阻塞，首版不自动丢弃或转死信。
 
 ## 内部 RPC
 

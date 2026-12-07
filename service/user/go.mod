@@ -10,7 +10,7 @@ require (
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
 	github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6
 	github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6
-	golang.org/x/crypto v0.0.0-20220112180741-5e0467b6c7ce
+	golang.org/x/crypto v0.31.0
 	google.golang.org/protobuf v1.36.6
 )
 
@@ -29,7 +29,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.0 // indirect
 	golang.org/x/sys v0.35.0 // indirect
-	golang.org/x/text v0.20.0 // indirect
+	golang.org/x/text v0.21.0 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 )
 

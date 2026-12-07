@@ -81,6 +81,30 @@ services:
       start_period: 30s
     stop_grace_period: 90s
 
+  mqtt:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}mqtt:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: mqtt}
+    depends_on:
+      database: {condition: service_healthy}
+      mq: {condition: service_healthy}
+      nameserver: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: mqtt
+      AIRIM_NODE_ID: mqtt-single
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
+    ports: ["${AIRIM_MQTT_WS_PORT:-17748}:17748"]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, mqtt, rpc]
+      start_period: 30s
+    stop_grace_period: 90s
+
   database:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}database:${AIRIM_VERSION:-dev}

@@ -1,0 +1,42 @@
+syntax = "proto3";
+package airim.infra.mqtt;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/infra/service/mqtt/client/pb;pb";
+
+message ModelDevice {
+  option (airim.orm.table) = { name: "mqtt_devices"
+    indexes: { name: "mqtt_device_registration" columns: ["user_id", "registration_id"] unique: true }
+    indexes: { name: "mqtt_device_user" columns: ["user_id"] }
+    indexes: { name: "mqtt_device_online" columns: ["online"] }
+  };
+  string device_id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 user_id = 2; bytes device_key = 3; int32 status = 4; int64 key_version = 5;
+  string registration_id = 6; string connection_id = 7; string node_id = 8;
+  bool online = 9; int64 presence_version = 10;
+  int64 created_at_ms = 11; int64 updated_at_ms = 12; int64 last_seen_at_ms = 13;
+}
+message ModelNonce {
+  option (airim.orm.table) = { name: "mqtt_nonces"
+    indexes: { name: "mqtt_nonce_expiry" columns: ["expires_at"] }
+  };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 expires_at = 2;
+}
+message ModelRuntime {
+  option (airim.orm.table) = { name: "mqtt_runtime" };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 epoch = 2; int64 partitions = 3;
+}
+message ModelShard {
+  option (airim.orm.table) = { name: "mqtt_presence_shards" };
+  int64 id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 sequence = 2;
+}
+message ModelOutbox {
+  option (airim.orm.table) = { name: "mqtt_presence_outbox"
+    indexes: { name: "mqtt_outbox_sequence" columns: ["shard_id", "shard_seq"] unique: true }
+    indexes: { name: "mqtt_outbox_pending" columns: ["shard_id", "published", "shard_seq"] }
+  };
+  string event_id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 shard_id = 2; int64 shard_seq = 3; bytes message = 4; bool published = 5;
+}

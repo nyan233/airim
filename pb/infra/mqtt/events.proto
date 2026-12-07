@@ -1,0 +1,15 @@
+syntax = "proto3";
+package airim.infra.mqtt;
+option go_package = "github.com/nyan233/airim/infra/service/mqtt/client/pb;pb";
+
+enum PresenceType { PRESENCE_UNSPECIFIED = 0; DEVICE_ONLINE = 1; DEVICE_OFFLINE = 2; }
+enum PresenceReason {
+  REASON_UNSPECIFIED = 0; CONNECTED = 1; DISCONNECTED = 2; KEEPALIVE_TIMEOUT = 3;
+  REPLACED = 4; UNREGISTERED = 5; REVOKED = 6; NODE_RESTART = 7; SERVER_SHUTDOWN = 8; ADMIN_DISCONNECT = 9;
+}
+message DevicePresenceEvent {
+  string event_id = 1; PresenceType event_type = 2; int64 user_id = 3; string device_id = 4;
+  string connection_id = 5; string node_id = 6; int64 presence_version = 7;
+  uint32 shard_id = 8; int64 shard_seq = 9; int64 occurred_at_ms = 10; PresenceReason reason = 11;
+}
+// Trace headers live in the containing MQ Message.headers, not in fixed fields.

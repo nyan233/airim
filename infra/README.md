@@ -33,7 +33,7 @@ infra/
     storage/
       client/                  上传通道 RPC 客户端
       main.go                  storage 进程入口
-    mqtt/                      规划中的设备接入与事件通知服务
+    mqtt/                      设备准入、WebSocket 通知与 MQ 上下线事件服务
       client/
       main.go
     mq/                        持久化消息与 RPC 投递服务
@@ -259,6 +259,10 @@ Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此�
 MQTT 采用 Mochi MQTT Go 库。内部 `Register` 登记 `device_id + device_key`，`Unregister` 注销设备并使凭证失效。终端通过密钥、nonce 和 timestamp 的 SHA-256 系列签名申请连接。设备凭证和状态保存在 database 服务的表中，未登记设备或签名错误均拒绝接入。完整接入契约、HMAC-SHA256 提案和验收场景见 [MQTT 设计](mqtt.md)，消息业务约束见[消息架构参考](../docs/im-message-architecture.md)。本节记录规划，协议参数待实现时确定。
 
 设备上线和下线通过逻辑 MQ topic `airim.mqtt.device.presence.v1` 通知业务服务，按 `device_id` 固定分片，分片内严格按序处理。前一事件失败时持续阻塞该分片，允许其他设备一起等待；重启后从持久化进度恢复。状态、分片序号与待发布事件通过 database 同事务提交。MQ 接入及消费 API 待基础设施加入后落实。
+
+## MQTT
+
+MQTT 服务使用 Mochi 提供统一 WebSocket 接入，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 database 持久化。设备上下线与 MQ outbox 同事务提交，通过有序 topic 按 device_id 分片通知业务服务。内部 RPC 接入 nameserver 和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
 
 ## MQ
 

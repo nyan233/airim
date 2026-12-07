@@ -165,14 +165,14 @@ func TestRPCAccessLogRecordsErrors(t *testing.T) {
 }
 
 func TestRedactPayloadMasksCredentialKeys(t *testing.T) {
-	data := []byte(`{"apply_token":"secret","nested":{"password":"hunter2","safe":"ok"},"list":[{"operator_token":"x"}]}`)
+	data := []byte(`{"apply_token":"secret","device_key":"device-secret","signature":"signed-proof","nested":{"password":"hunter2","safe":"ok"},"list":[{"operator_token":"x"}]}`)
 	redacted := string(redactPayload(data))
-	for _, want := range []string{`"apply_token":"[REDACTED]"`, `"password":"[REDACTED]"`, `"operator_token":"[REDACTED]"`, `"safe":"ok"`} {
+	for _, want := range []string{`"apply_token":"[REDACTED]"`, `"device_key":"[REDACTED]"`, `"signature":"[REDACTED]"`, `"password":"[REDACTED]"`, `"operator_token":"[REDACTED]"`, `"safe":"ok"`} {
 		if !strings.Contains(redacted, want) {
 			t.Fatalf("redacted payload %q does not contain %q", redacted, want)
 		}
 	}
-	for _, secret := range []string{"secret", "hunter2", `"x"`} {
+	for _, secret := range []string{"secret", "device-secret", "signed-proof", "hunter2", `"x"`} {
 		if strings.Contains(redacted, secret) {
 			t.Fatalf("redacted payload %q still contains %q", redacted, secret)
 		}
