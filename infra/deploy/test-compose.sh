@@ -50,7 +50,7 @@ curl --fail --silent --show-error --location --max-time 30 --retry 2 \
     --output "$profile_dir/default.json"
 (
     cd "$profile_dir"
-    printf '%s  default.json\n' 3320527d4568265ac97a077609b1bfd4cf0d789eeb9239b7e094b1526675406 | sha256sum --check --status
+    printf '%s  default.json\n' 3320527d4568265ac97a077609b1bfd4cfd0d789eeb9239b7e094b1526675406 | sha256sum --check --status
 )
 jq '.syscalls += [
     {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
