@@ -1,0 +1,30 @@
+syntax = "proto3";
+package airim.user;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
+
+message ModelSessionDevice {
+  option (airim.orm.table) = {
+    name: "user_session_devices"
+    indexes: { name: "user_session_devices_expiry" columns: ["expires_at"] }
+    indexes: { name: "user_session_devices_active" columns: ["device_id", "expires_at"] }
+  };
+  string token_hash = 1 [(airim.orm.column) = { name: "token_hash" primary_key: true }];
+  string device_id = 2 [(airim.orm.column) = { name: "device_id" }];
+  int64 expires_at = 3 [(airim.orm.column) = { name: "expires_at" }];
+}
+
+message ModelPreference {
+  option (airim.orm.table) = {
+    name: "user_conversation_preferences"
+
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
+  bool pinned = 4 [(airim.orm.column) = { name: "pinned" }];
+  bool muted = 5 [(airim.orm.column) = { name: "muted" }];
+  bool hidden = 6 [(airim.orm.column) = { name: "hidden" }];
+  bool blocked = 7 [(airim.orm.column) = { name: "blocked" }];
+  bool share_read_receipts = 8 [(airim.orm.column) = { name: "share_read_receipts" }];
+}

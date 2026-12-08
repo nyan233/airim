@@ -1,11 +1,13 @@
 syntax = "proto3";
 
 package airim.user;
+import "options/method.proto";
 
 option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
 
 // user 提供账号注册、登录、会话管理以及用户资料维护。
 service user {
+  option (airim.map_status_errors) = true;
   rpc Register(RegisterRequest) returns (AuthResponse);
   rpc Login(LoginRequest) returns (AuthResponse);
   rpc Logout(LogoutRequest) returns (LogoutResponse);
@@ -14,6 +16,12 @@ service user {
   rpc UpdateProfile(UpdateProfileRequest) returns (ProfileResponse);
   rpc ApplyAvatarUpload(ApplyAvatarUploadRequest) returns (ApplyAvatarUploadResponse);
   rpc SetAvatar(SetAvatarRequest) returns (ProfileResponse);
+  rpc InspectSession(InspectSessionRequest) returns (InspectSessionResponse);
+  rpc ListActiveSessionDevices(ActiveSessionDevicesRequest) returns (ActiveSessionDevicesResponse);
+  rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse);
+  rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse);
+  rpc SetConversationPreferences(SetConversationPreferencesRequest) returns (PreferencesResponse);
+  rpc GetChatPolicy(ChatPolicyRequest) returns (ChatPolicyResponse);
 }
 
 // Profile 是对外可见的用户资料。
@@ -36,11 +44,13 @@ message RegisterRequest {
   string password = 2;
   // name is optional; an empty value defaults to account.
   string name = 3;
+  string device_instance_id = 4;
 }
 
 message LoginRequest {
   string account = 1;
   string password = 2;
+  string device_instance_id = 3;
 }
 
 // AuthResponse 是注册和登录的共同结果。
@@ -49,13 +59,18 @@ message AuthResponse {
   // Unix time in seconds.
   int64 expires_at = 2;
   Profile profile = 3;
+  Status status = 4;
+  string device_id = 5;
+  string device_key = 6;
+  string mqtt_topic = 7;
+  string mqtt_url = 8;
 }
 
 message LogoutRequest {
   string session_token = 1;
 }
 
-message LogoutResponse {}
+message LogoutResponse { Status status = 1; }
 
 message GetProfileRequest {
   int64 user_id = 1;
@@ -63,6 +78,7 @@ message GetProfileRequest {
 
 message ProfileResponse {
   Profile profile = 1;
+  Status status = 2;
 }
 
 message GetMyProfileRequest {
@@ -72,6 +88,7 @@ message GetMyProfileRequest {
 message MyProfileResponse {
   string account = 1;
   Profile profile = 2;
+  Status status = 3;
 }
 
 message UpdateProfileRequest {
@@ -94,6 +111,7 @@ message ApplyAvatarUploadResponse {
   string upload_url = 1;
   // Unix time in seconds.
   int64 expires_at = 2;
+  Status status = 3;
 }
 
 message SetAvatarRequest {
@@ -101,3 +119,51 @@ message SetAvatarRequest {
   // avatar_url must be empty or a resource URL produced by storage.
   string avatar_url = 2;
 }
+
+enum ErrorCode {
+  USER_SUCCESS = 0;
+  USER_SYSTEM = -1;
+  USER_INVALID_ARGUMENT = 10000;
+  USER_UNAUTHENTICATED = 10001;
+  USER_NOT_FOUND = 10002;
+  USER_CONFLICT = 10003;
+  USER_FORBIDDEN = 10004;
+}
+
+// code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
+message Status {
+  string source = 1;
+  ErrorCode code = 2;
+  string message = 3;
+}
+
+message RefreshSessionRequest { string session_token = 1; }
+message InspectSessionRequest { string session_token = 1; }
+message InspectSessionResponse {
+  Status status = 1;
+  int64 user_id = 2;
+  string device_id = 3;
+}
+message ActiveSessionDevicesRequest { repeated string device_ids = 1; }
+message ActiveSessionDevicesResponse { Status status = 1; repeated string device_ids = 2; }
+
+message ConversationPreferences {
+  bool pinned = 1;
+  bool muted = 2;
+  bool hidden = 3;
+  bool blocked = 4;
+  bool share_read_receipts = 5;
+}
+message GetConversationPreferencesRequest { string session_token = 1; int64 peer_id = 2; }
+message SetConversationPreferencesRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  optional bool pinned = 3;
+  optional bool muted = 4;
+  optional bool hidden = 5;
+  optional bool blocked = 6;
+  optional bool share_read_receipts = 7;
+}
+message PreferencesResponse { Status status = 1; ConversationPreferences preferences = 2; }
+message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
+message ChatPolicyResponse { Status status = 1; bool blocked = 2; bool share_read_receipts = 3; }

@@ -1,0 +1,30 @@
+package pb
+
+import "github.com/nyan233/airim/infra/rpc"
+
+func (r *ActiveSessionDevicesResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *ActiveSessionDevicesResponse) SetStatus(s *Status) { r.Status = s }
+
+func statusError(s *Status) error {
+	if s.GetCode() == ErrorCode_USER_SUCCESS {
+		return nil
+	}
+	return &rpc.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
+}
+
+func (r *InspectSessionResponse) RPCError() error        { return statusError(r.GetStatus()) }
+func (r *InspectSessionResponse) SetStatus(s *Status)    { r.Status = s }
+func (r *AuthResponse) RPCError() error                  { return statusError(r.GetStatus()) }
+func (r *AuthResponse) SetStatus(s *Status)              { r.Status = s }
+func (r *PreferencesResponse) RPCError() error           { return statusError(r.GetStatus()) }
+func (r *PreferencesResponse) SetStatus(s *Status)       { r.Status = s }
+func (r *ChatPolicyResponse) RPCError() error            { return statusError(r.GetStatus()) }
+func (r *ChatPolicyResponse) SetStatus(s *Status)        { r.Status = s }
+func (r *LogoutResponse) RPCError() error                { return statusError(r.GetStatus()) }
+func (r *LogoutResponse) SetStatus(s *Status)            { r.Status = s }
+func (r *ProfileResponse) RPCError() error               { return statusError(r.GetStatus()) }
+func (r *ProfileResponse) SetStatus(s *Status)           { r.Status = s }
+func (r *MyProfileResponse) RPCError() error             { return statusError(r.GetStatus()) }
+func (r *MyProfileResponse) SetStatus(s *Status)         { r.Status = s }
+func (r *ApplyAvatarUploadResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *ApplyAvatarUploadResponse) SetStatus(s *Status) { r.Status = s }

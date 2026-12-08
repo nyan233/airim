@@ -26,35 +26,73 @@ func serve(ctx context.Context, server *Server) error {
 }
 
 func (m *rpcMethods) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
-	return m.server.Register(ctx, req)
+	response, err := m.server.Register(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.AuthResponse, error) {
-	return m.server.Login(ctx, req)
+	response, err := m.server.Login(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) Logout(ctx *lrpcctx.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
-	return m.server.Logout(ctx, req)
+	response, err := m.server.Logout(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) GetProfile(ctx *lrpcctx.Context, req *pb.GetProfileRequest) (*pb.ProfileResponse, error) {
-	return m.server.GetProfile(ctx, req)
+	response, err := m.server.GetProfile(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) GetMyProfile(ctx *lrpcctx.Context, req *pb.GetMyProfileRequest) (*pb.MyProfileResponse, error) {
-	return m.server.GetMyProfile(ctx, req)
+	response, err := m.server.GetMyProfile(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) UpdateProfile(ctx *lrpcctx.Context, req *pb.UpdateProfileRequest) (*pb.ProfileResponse, error) {
-	return m.server.UpdateProfile(ctx, req)
+	response, err := m.server.UpdateProfile(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) ApplyAvatarUpload(ctx *lrpcctx.Context, req *pb.ApplyAvatarUploadRequest) (*pb.ApplyAvatarUploadResponse, error) {
-	return m.server.ApplyAvatarUpload(ctx, req)
+	response, err := m.server.ApplyAvatarUpload(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcMethods) SetAvatar(ctx *lrpcctx.Context, req *pb.SetAvatarRequest) (*pb.ProfileResponse, error) {
-	return m.server.SetAvatar(ctx, req)
+	response, err := m.server.SetAvatar(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) InspectSession(ctx *lrpcctx.Context, req *pb.InspectSessionRequest) (*pb.InspectSessionResponse, error) {
+	response, err := m.server.InspectSession(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) ListActiveSessionDevices(ctx *lrpcctx.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
+	response, err := m.server.ListActiveSessionDevices(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) RefreshSession(ctx *lrpcctx.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
+	response, err := m.server.RefreshSession(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) GetConversationPreferences(ctx *lrpcctx.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+	response, err := m.server.GetConversationPreferences(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) SetConversationPreferences(ctx *lrpcctx.Context, req *pb.SetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+	response, err := m.server.SetConversationPreferences(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) GetChatPolicy(ctx *lrpcctx.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
+	response, err := m.server.GetChatPolicy(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 // Serve starts the service using its registered RPC port.

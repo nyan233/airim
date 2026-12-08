@@ -26,7 +26,7 @@ Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `
 
 首版只支持一个有效 MQTT 运行进程。每次启动递增 database 中的运行代次，所有状态事务和后台 outbox 操作校验代次；新进程接管后旧进程检测到代次变化会停止。这个机制用于避免旧进程继续改状态，不提供多节点设备路由、租约或负载均衡。请勿将独立 MQTT 副本作为集群扩容。
 
-正式部署使用 [Docker Swarm](../../deploy/README.md)，上述 Compose 用于本地开发和单机联调。MQTT 在 Swarm 中保持一个副本。新版消息架构中的统一入口、多实例设备路由、定向投递和跨节点重连见 [MQTT 多实例设计](../../mqtt.md#多实例目标统一入口与设备路由)。目前登录响应尚未提供统一 MQTT 入口。
+正式部署使用 [Docker Swarm](../../deploy/README.md)，上述 Compose 用于本地开发和单机联调。MQTT 在 Swarm 中保持一个副本。设备登录返回 `AIRIM_MQTT_PUBLIC_URL` 配置的入口及设备凭证。多实例设备路由、定向投递和跨节点重连见 [MQTT 多实例设计](../../mqtt.md#多实例目标统一入口与设备路由)。
 
 ## 注册、连接与权限
 

@@ -29,8 +29,27 @@ service/user/
 | `user.UpdateProfile` | 会话令牌 | 局部更新昵称/性别/签名/心情 |
 | `user.ApplyAvatarUpload` | 会话令牌 | 由服务端代申请 storage 上传通道 |
 | `user.SetAvatar` | 会话令牌 | 把已上传的 storage URL 设置为头像；空串清除 |
+| `user.RefreshSession` | 会话令牌 | 原子轮换令牌，保留原会话的设备绑定 |
+| `user.GetConversationPreferences` | 会话令牌 | 读取本人对指定私聊的会话设置 |
+| `user.SetConversationPreferences` | 会话令牌 | 局部更新置顶、免打扰、隐藏、拉黑和已读公开设置 |
 
 账号规则：3–32 位字母、数字或下划线，保存时统一转小写；密码 8–72 字节（bcrypt 上限）。
+
+## 设备登录与会话偏好
+
+注册或登录时可传入 `device_instance_id`。客户端为每次独立安装生成并保存 8–100 字符的随机标识，首字符为字母或数字，其余字符可以使用字母、数字或 `_.-`。重复登录沿用该标识，获得同一个 MQTT `device_id`。登录响应返回 `mqtt_url`、`mqtt_topic` 和 `device_key`，客户端按 MQTT 连接协议建立 WebSocket 连接。不同设备应使用不同的标识。省略标识时，签发可用于账号与普通业务 API 的会话令牌。[MQTT 连接协议](../../infra/service/mqtt/README.md#注册连接与权限)
+
+账号创建与 MQTT 设备注册跨服务执行。如果账号已创建而设备注册失败，可在 MQTT 恢复后使用原账号和设备标识登录。
+
+刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，消息 outbox 向仍持有有效会话的设备发送新通知。
+
+私聊偏好按本人及对方的 `peer_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与消息发送。公开已读需双方均开启。
+
+`InspectSession`、`ListActiveSessionDevices` 和 `GetChatPolicy` 供服务间调用。
+
+## 业务错误
+
+网关转发业务响应时，客户端读取 JSON 的 `status.source`、`status.code` 和 `status.message`。成功响应可省略 `status`。Go 客户端用 `errors.As` 提取 `*rpc.RemoteError`，按 `Source` 选用对应服务的 PB enum。调用跨服务接口产生的业务错误沿用源服务，例如无效会话由 `user` 返回 `USER_UNAUTHENTICATED`。
 
 ## 存储设计
 
@@ -111,6 +130,7 @@ gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../.
 | `AIRIM_STORAGE_PUBLIC_URL` | `http://localhost:8081` | 头像 URL 的允许基址，与 storage 配置一致 |
 | `AIRIM_STORAGE_APPLY_TOKEN` | 空 | 代用户申请上传通道的凭证；为空时禁用头像上传 |
 | `AIRIM_SESSION_TTL` | `720h` | 会话有效期 |
+| `AIRIM_MQTT_PUBLIC_URL` | 空 | 设备登录使用的客户端可访问地址，正式部署使用 `wss://`。Compose 默认使用 `ws://localhost:17748/mqtt` |
 | `AIRIM_LOG_LEVEL` | `info` | 日志级别（由 `rpc.Main` 读取） |
 
 ## 构建与测试

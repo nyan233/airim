@@ -94,3 +94,51 @@ func (c *Client) SetAvatar(ctx context.Context, req *pb.SetAvatarRequest) (*pb.P
 	}
 	return response, nil
 }
+
+func (c *Client) InspectSession(ctx context.Context, req *pb.InspectSessionRequest) (*pb.InspectSessionResponse, error) {
+	response := new(pb.InspectSessionResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "InspectSession", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
+	response := new(pb.ActiveSessionDevicesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ListActiveSessionDevices", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) RefreshSession(ctx context.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
+	response := new(pb.AuthResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "RefreshSession", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetConversationPreferences(ctx context.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+	response := new(pb.PreferencesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetConversationPreferences", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SetConversationPreferences(ctx context.Context, req *pb.SetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+	response := new(pb.PreferencesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "SetConversationPreferences", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
+	response := new(pb.ChatPolicyResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetChatPolicy", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

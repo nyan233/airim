@@ -8,12 +8,19 @@ import (
 	"strings"
 	"time"
 
+	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
 // Register creates an account and logs the new user in immediately.
 func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
+	if err := validateDeviceInstance(req.GetDeviceInstanceId()); err != nil {
+		return nil, err
+	}
+	if req.GetDeviceInstanceId() != "" && s.mqttURL == "" {
+		return nil, fmt.Errorf("%w: device login requires a configured MQTT URL", ErrInvalidArgument)
+	}
 	account, err := normalizeAccount(req.GetAccount())
 	if err != nil {
 		return nil, err
@@ -50,11 +57,14 @@ func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Aut
 		return nil, fmt.Errorf("create user: %w", err)
 	}
 	user.Id = id
-	return s.issueSession(ctx, user, now)
+	return s.issueDeviceSession(ctx, user, now, req.GetDeviceInstanceId())
 }
 
 // Login verifies the password and creates a new session.
 func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (_ *pb.AuthResponse, resultErr error) {
+	if err := validateDeviceInstance(req.GetDeviceInstanceId()); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if errors.Is(resultErr, errInvalidCredentials) {
 			s.loginRejected.Add(1)
@@ -77,7 +87,7 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (_ *pb.AuthRes
 	if !verifyPassword(user.PasswordHash, req.GetPassword()) {
 		return nil, errInvalidCredentials
 	}
-	return s.issueSession(ctx, user, s.now().Unix())
+	return s.issueDeviceSession(ctx, user, s.now().Unix(), req.GetDeviceInstanceId())
 }
 
 // Logout deletes the session associated with the token. It is idempotent so a
@@ -86,6 +96,12 @@ func (s *Server) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutR
 	token := strings.TrimSpace(req.GetSessionToken())
 	if token == "" {
 		return &pb.LogoutResponse{}, nil
+	}
+	if s.orm != nil {
+		err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+			return removeSession(ctx, tx, hashSessionToken(token))
+		})
+		return &pb.LogoutResponse{}, err
 	}
 	if err := s.store.DeleteSession(ctx, hashSessionToken(token)); err != nil {
 		return nil, fmt.Errorf("delete session: %w", err)

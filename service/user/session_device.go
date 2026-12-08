@@ -1,0 +1,165 @@
+package user
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/nyan233/airim/infra/rpc"
+	db "github.com/nyan233/airim/infra/service/database/client"
+	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
+	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	"github.com/nyan233/airim/service/user/client/model"
+	"github.com/nyan233/airim/service/user/client/pb"
+)
+
+var deviceInstancePattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_.-]{7,99}$")
+
+func inspectBinding(ctx context.Context, tx *db.Tx, tokenHash string) (string, error) {
+	var devices []model.SessionDevice
+	err := tx.Select(ctx, &devices, db.Query{Where: []db.Where{equals("token_hash", tokenHash)}, Limit: limitOne()})
+	if err != nil || len(devices) == 0 {
+		return "", err
+	}
+	return devices[0].DeviceId, nil
+}
+
+func (s *Server) InspectSession(ctx context.Context, req *pb.InspectSessionRequest) (*pb.InspectSessionResponse, error) {
+	if rpc.HeadersFromContext(ctx).FromService == "gateway" {
+		return nil, reject(pb.ErrorCode_USER_FORBIDDEN, "internal method")
+	}
+	token := strings.TrimSpace(req.GetSessionToken())
+	result := &pb.InspectSessionResponse{}
+	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		session, err := activeSession(ctx, tx, token, s.now().Unix())
+		if err != nil {
+			return err
+		}
+		result.UserId = session.UserId
+		result.DeviceId, err = inspectBinding(ctx, tx, session.TokenHash)
+		return err
+	})
+	return result, err
+}
+
+func activeSession(ctx context.Context, tx *db.Tx, token string, now int64) (*model.Session, error) {
+	var sessions []model.Session
+	if token == "" {
+		return nil, ErrUnauthenticated
+	}
+	err := tx.Select(ctx, &sessions, db.Query{Where: []db.Where{equals("token_hash", hashSessionToken(token))}, Limit: limitOne()})
+	if err != nil {
+		return nil, err
+	}
+	if len(sessions) == 0 || sessions[0].ExpiresAt <= now {
+		return nil, ErrUnauthenticated
+	}
+	return &sessions[0], nil
+}
+
+// ListActiveSessionDevices filters candidate MQTT targets by login lifetime.
+func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
+	if rpc.HeadersFromContext(ctx).FromService == "gateway" {
+		return nil, reject(pb.ErrorCode_USER_FORBIDDEN, "internal method")
+	}
+	if len(req.GetDeviceIds()) > 100 {
+		return nil, ErrInvalidArgument
+	}
+	for _, id := range req.GetDeviceIds() {
+		if !mqtt.DeviceIDPattern.MatchString(id) {
+			return nil, ErrInvalidArgument
+		}
+	}
+	result := &pb.ActiveSessionDevicesResponse{}
+	now := s.now().Unix()
+	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		for _, id := range req.GetDeviceIds() {
+			session, err := db.First[model.SessionDevice](ctx, tx, equals("device_id", id),
+				db.Where{Column: "expires_at", Comparison: db.Greater, Value: now})
+			if err != nil {
+				return err
+			}
+			if session != nil {
+				result.DeviceIds = append(result.DeviceIds, id)
+			}
+		}
+		return nil
+	})
+	return result, err
+}
+
+// RefreshSession rotates the token atomically and preserves the MQTT device.
+func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
+	token, err := newSessionToken()
+	if err != nil {
+		return nil, err
+	}
+	now := s.now().Unix()
+	expires := now + int64(s.config.sessionTTL.Seconds())
+	response := &pb.AuthResponse{SessionToken: token, ExpiresAt: expires}
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		old, err := activeSession(ctx, tx, strings.TrimSpace(req.GetSessionToken()), now)
+		if err != nil {
+			return err
+		}
+		deviceID, err := inspectBinding(ctx, tx, old.TokenHash)
+		if err != nil {
+			return err
+		}
+		var users []model.User
+		err = tx.Select(ctx, &users, db.Query{Where: []db.Where{equals("id", old.UserId)}, Limit: limitOne()})
+		if err != nil {
+			return err
+		}
+		if len(users) == 0 {
+			return ErrUnauthenticated
+		}
+		if err := removeSession(ctx, tx, old.TokenHash); err != nil {
+			return err
+		}
+		session := &model.Session{TokenHash: hashSessionToken(token), UserId: old.UserId, CreatedAt: now, ExpiresAt: expires}
+		if err := insertBoundSession(ctx, tx, session, deviceID); err != nil {
+			return err
+		}
+		response.DeviceId, response.Profile = deviceID, s.toProfile(&users[0])
+		if deviceID != "" {
+			response.MqttUrl = s.mqttURL
+		}
+		return nil
+	})
+	if err == nil {
+		s.sessionsIssued.Add(1)
+	}
+	return response, err
+}
+
+func insertBoundSession(ctx context.Context, tx *db.Tx, session *model.Session, deviceID string) error {
+	if _, err := tx.Insert(ctx, session); err != nil || deviceID == "" {
+		return err
+	}
+	_, err := tx.Insert(ctx, &model.SessionDevice{TokenHash: session.TokenHash, DeviceId: deviceID, ExpiresAt: session.ExpiresAt})
+	return err
+}
+
+func removeSession(ctx context.Context, tx *db.Tx, tokenHash string) error {
+	if _, err := tx.Delete(ctx, &model.SessionDevice{}, equals("token_hash", tokenHash)); err != nil {
+		return err
+	}
+	_, err := tx.Delete(ctx, &model.Session{}, equals("token_hash", tokenHash))
+	return err
+}
+
+func (s *Server) registerDevice(ctx context.Context, userID int64, instanceID string) (*mqttpb.RegisterResponse, error) {
+	if s.mqttURL == "" {
+		return nil, fmt.Errorf("%w: device login requires a configured MQTT URL", ErrInvalidArgument)
+	}
+	return s.mqtt.Register(ctx, &mqttpb.RegisterRequest{UserId: userID, RegistrationId: instanceID})
+}
+
+func validateDeviceInstance(id string) error {
+	if id != "" && !deviceInstancePattern.MatchString(id) {
+		return fmt.Errorf("%w: invalid device_instance_id", ErrInvalidArgument)
+	}
+	return nil
+}

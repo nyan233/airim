@@ -146,13 +146,18 @@ var schemaStatements = []string{
 	)`,
 	`CREATE INDEX IF NOT EXISTS user_sessions_user ON user_sessions(user_id)`,
 	`CREATE INDEX IF NOT EXISTS user_sessions_expires ON user_sessions(expires_at)`,
+	`CREATE TABLE IF NOT EXISTS user_session_devices (
+		token_hash TEXT PRIMARY KEY, device_id TEXT NOT NULL, expires_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS user_session_devices_expiry ON user_session_devices(expires_at)`,
+	`CREATE INDEX IF NOT EXISTS user_session_devices_active ON user_session_devices(device_id, expires_at)`,
+	`CREATE TABLE IF NOT EXISTS user_conversation_preferences (
+		record_key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL,
+		pinned BOOLEAN NOT NULL, muted BOOLEAN NOT NULL, hidden BOOLEAN NOT NULL,
+		blocked BOOLEAN NOT NULL, share_read_receipts BOOLEAN NOT NULL
+	)`,
 }
 
 func migrate(ctx context.Context, orm *database.ORM) error {
-	for _, statement := range schemaStatements {
-		if _, err := orm.Raw(ctx, statement); err != nil {
-			return err
-		}
-	}
-	return nil
+	return orm.Migrate(ctx, schemaStatements...)
 }

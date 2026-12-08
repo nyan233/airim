@@ -11,6 +11,7 @@ import (
 
 	"github.com/nyan233/airim/infra/metrics"
 	database "github.com/nyan233/airim/infra/service/database/client"
+	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/service/user/client/model"
@@ -51,6 +52,9 @@ type serverConfig struct {
 // package-internal constructor used by tests.
 type Server struct {
 	store          Store
+	orm            *database.ORM
+	mqtt           *mqtt.Client
+	mqttURL        string
 	uploader       avatarUploader
 	config         serverConfig
 	now            func() time.Time
@@ -81,6 +85,14 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		maxAvatarBytes:    maxAvatarBytes,
 	}
 	orm := database.NewORM(os.Getenv("AIRIM_DATABASE_ADDR"))
+	mqttURL := os.Getenv("AIRIM_MQTT_PUBLIC_URL")
+	if mqttURL != "" {
+		endpoint, err := url.Parse(mqttURL)
+		if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Fragment != "" ||
+			(endpoint.Scheme != "ws" && endpoint.Scheme != "wss") {
+			return nil, fmt.Errorf("AIRIM_MQTT_PUBLIC_URL must be a ws or wss URL")
+		}
+	}
 	if err := migrate(ctx, orm); err != nil {
 		return nil, fmt.Errorf("migrate user schema: %w", err)
 	}
@@ -88,6 +100,9 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	// An empty address uses service discovery through nameserver.
 	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
 	server := newServer(store, uploader, config)
+	server.orm = orm
+	server.mqttURL = mqttURL
+	server.mqtt = mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))
 	metrics.Register(ctx,
 		metrics.Counter("user_sessions_issued_total", "Session tokens issued after registration or login.", func() float64 { return float64(server.sessionsIssued.Load()) }),
 		metrics.Counter("user_login_rejected_total", "Logins rejected for invalid credentials.", func() float64 { return float64(server.loginRejected.Load()) }),

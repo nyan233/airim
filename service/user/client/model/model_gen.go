@@ -62,3 +62,51 @@ var tableForSession = database.Table{
 }
 
 func (Session) DatabaseTable() *database.Table { return &tableForSession }
+
+type SessionDevice struct {
+	TokenHash string
+	DeviceId  string
+	ExpiresAt int64
+}
+
+var tableForSessionDevice = database.Table{
+	Name: "user_session_devices",
+	Columns: []database.Column{
+		{Name: "token_hash", Field: "TokenHash", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "device_id", Field: "DeviceId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "expires_at", Field: "ExpiresAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "user_session_devices_expiry", Columns: []string{"expires_at"}, Unique: false},
+		{Name: "user_session_devices_active", Columns: []string{"device_id", "expires_at"}, Unique: false},
+	},
+}
+
+func (SessionDevice) DatabaseTable() *database.Table { return &tableForSessionDevice }
+
+type Preference struct {
+	Key               string
+	UserId            int64
+	PeerId            int64
+	Pinned            bool
+	Muted             bool
+	Hidden            bool
+	Blocked           bool
+	ShareReadReceipts bool
+}
+
+var tableForPreference = database.Table{
+	Name: "user_conversation_preferences",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "Key", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "peer_id", Field: "PeerId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "pinned", Field: "Pinned", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "muted", Field: "Muted", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "hidden", Field: "Hidden", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "blocked", Field: "Blocked", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "share_read_receipts", Field: "ShareReadReceipts", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (Preference) DatabaseTable() *database.Table { return &tableForPreference }
