@@ -70,6 +70,16 @@ func (m *rpcMethods) ListConversations(ctx *lrpcctx.Context, req *pb.ListRequest
 	return rpcResult(ctx, response, err)
 }
 
+func (m *rpcMethods) ListGroupConversations(ctx *lrpcctx.Context, req *pb.ListGroupConversationsRequest) (*pb.ListGroupConversationsResponse, error) {
+	response, err := m.server.ListGroupConversations(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
+	response, err := m.server.AuthorizeMedia(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
 // Serve starts the service using its registered RPC port.
 func Serve(ctx context.Context, server *Server) error {
 	return serve(ctx, server)

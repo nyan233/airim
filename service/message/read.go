@@ -49,24 +49,27 @@ func (s *Server) receiptsAllowed(ctx context.Context, owner, peer int64) (bool, 
 }
 
 func (s *Server) GetReadState(ctx context.Context, req *pb.ConversationRequest) (*pb.ReadResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	owner, peer := identity.UserId, req.GetPeerId()
-	share, err := s.receiptsAllowed(ctx, owner, peer)
-	if err != nil {
-		return nil, err
+	owner, peer := target.owner, target.peer
+	var share bool
+	if target.group == "" {
+		share, err = s.receiptsAllowed(ctx, owner, peer)
+		if err != nil {
+			return nil, err
+		}
 	}
 	res := &pb.ReadResponse{Own: &pb.ReadState{}}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, owner, peer)
+		c, err := target.find(ctx, tx)
 		if c == nil || err != nil {
 			return err
 		}
-		res.Own, _, err = readState(ctx, tx, c.Id, owner)
+		res.Own, _, err = readState(ctx, tx, c.id, owner)
 		if err == nil && share {
-			res.Peer, _, err = readState(ctx, tx, c.Id, peer)
+			res.Peer, _, err = readState(ctx, tx, c.id, peer)
 		}
 		return err
 	})
@@ -74,38 +77,41 @@ func (s *Server) GetReadState(ctx context.Context, req *pb.ConversationRequest) 
 }
 
 func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.ReadResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	if len(req.GetRanges()) > 100 || req.GetReadThrough() < 0 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid read ranges")
 	}
-	owner, peer := identity.UserId, req.GetPeerId()
-	share, err := s.receiptsAllowed(ctx, owner, peer)
-	if err != nil {
-		return nil, err
+	owner, peer := target.owner, target.peer
+	var share bool
+	if target.group == "" {
+		share, err = s.receiptsAllowed(ctx, owner, peer)
+		if err != nil {
+			return nil, err
+		}
 	}
 	res := &pb.ReadResponse{}
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, owner, peer)
+		c, err := target.find(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if c == nil || req.ReadThrough > c.LatestMsgId {
+		if c == nil || req.ReadThrough > c.latest {
 			return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "read cursor exceeds latest message")
 		}
 		for _, span := range req.Ranges {
-			if span.GetFirst() <= 0 || span.GetLast() < span.GetFirst() || span.GetLast() > c.LatestMsgId {
+			if span.GetFirst() <= 0 || span.GetLast() < span.GetFirst() || span.GetLast() > c.latest {
 				return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid read range")
 			}
 		}
-		previous, exists, err := readState(ctx, tx, c.Id, owner)
+		previous, exists, err := readState(ctx, tx, c.id, owner)
 		if err != nil {
 			return err
 		}
 		if share {
-			res.Peer, _, err = readState(ctx, tx, c.Id, peer)
+			res.Peer, _, err = readState(ctx, tx, c.id, peer)
 			if err != nil {
 				return err
 			}
@@ -118,13 +124,13 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 		if err != nil {
 			return err
 		}
-		id := key(c.Id, owner)
+		id := key(c.id, owner)
 		if exists {
 			_, err = tx.Update(ctx, &model.Read{}, db.Set{"state": data}, eq("record_key", id))
 		} else {
 			_, err = tx.Insert(ctx, &model.Read{Key: id, State: data})
 		}
-		if err != nil {
+		if err != nil || target.group != "" {
 			return err
 		}
 		var nonce [16]byte

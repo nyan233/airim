@@ -8,10 +8,11 @@ require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
-	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
 	google.golang.org/protobuf v1.36.8
 )
+
+require github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
@@ -21,6 +22,9 @@ require (
 	github.com/lesismal/nbio v1.7.2 // indirect
 	github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
+	github.com/nyan233/airim/service/group v0.0.0
+	github.com/nyan233/airim/service/key v0.0.0
+	github.com/nyan233/airim/service/media v0.0.0
 	github.com/prometheus/client_golang v1.23.2 // indirect
 	github.com/prometheus/client_model v0.6.2 // indirect
 	github.com/prometheus/common v0.66.1 // indirect
@@ -37,5 +41,9 @@ replace github.com/nyan233/airim/infra => ../../infra
 replace github.com/nyan233/airim/service/user => ../user
 
 replace github.com/nyan233/airim/service/contact => ../contact
+
+replace github.com/nyan233/airim/service/key => ../key
+
+replace github.com/nyan233/airim/service/media => ../media
 
 replace github.com/nyan233/airim/service/group => ../group

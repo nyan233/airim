@@ -96,6 +96,8 @@ const (
 	Kind_KIND_AUDIO       Kind = 4
 	Kind_KIND_VIDEO       Kind = 5
 	Kind_KIND_FILE        Kind = 6
+	Kind_KIND_LINK        Kind = 7
+	Kind_KIND_ENCRYPTED   Kind = 8
 )
 
 // Enum value maps for Kind.
@@ -108,6 +110,8 @@ var (
 		4: "KIND_AUDIO",
 		5: "KIND_VIDEO",
 		6: "KIND_FILE",
+		7: "KIND_LINK",
+		8: "KIND_ENCRYPTED",
 	}
 	Kind_value = map[string]int32{
 		"KIND_UNSPECIFIED": 0,
@@ -117,6 +121,8 @@ var (
 		"KIND_AUDIO":       4,
 		"KIND_VIDEO":       5,
 		"KIND_FILE":        6,
+		"KIND_LINK":        7,
+		"KIND_ENCRYPTED":   8,
 	}
 )
 
@@ -208,13 +214,516 @@ func (x *Status) GetMessage() string {
 	return ""
 }
 
+type TextContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TextContent) Reset() {
+	*x = TextContent{}
+	mi := &file_message_api_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TextContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TextContent) ProtoMessage() {}
+
+func (x *TextContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TextContent.ProtoReflect.Descriptor instead.
+func (*TextContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TextContent) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type RichTextNode struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	MentionUserId int64                  `protobuf:"varint,2,opt,name=mention_user_id,json=mentionUserId,proto3" json:"mention_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RichTextNode) Reset() {
+	*x = RichTextNode{}
+	mi := &file_message_api_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RichTextNode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RichTextNode) ProtoMessage() {}
+
+func (x *RichTextNode) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RichTextNode.ProtoReflect.Descriptor instead.
+func (*RichTextNode) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RichTextNode) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *RichTextNode) GetMentionUserId() int64 {
+	if x != nil {
+		return x.MentionUserId
+	}
+	return 0
+}
+
+type RichTextContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Nodes         []*RichTextNode        `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RichTextContent) Reset() {
+	*x = RichTextContent{}
+	mi := &file_message_api_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RichTextContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RichTextContent) ProtoMessage() {}
+
+func (x *RichTextContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RichTextContent.ProtoReflect.Descriptor instead.
+func (*RichTextContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RichTextContent) GetNodes() []*RichTextNode {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+type MediaContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ResourceId    string                 `protobuf:"bytes,1,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	Caption       string                 `protobuf:"bytes,2,opt,name=caption,proto3" json:"caption,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaContent) Reset() {
+	*x = MediaContent{}
+	mi := &file_message_api_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaContent) ProtoMessage() {}
+
+func (x *MediaContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaContent.ProtoReflect.Descriptor instead.
+func (*MediaContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *MediaContent) GetResourceId() string {
+	if x != nil {
+		return x.ResourceId
+	}
+	return ""
+}
+
+func (x *MediaContent) GetCaption() string {
+	if x != nil {
+		return x.Caption
+	}
+	return ""
+}
+
+type LinkContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkContent) Reset() {
+	*x = LinkContent{}
+	mi := &file_message_api_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkContent) ProtoMessage() {}
+
+func (x *LinkContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkContent.ProtoReflect.Descriptor instead.
+func (*LinkContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *LinkContent) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *LinkContent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LinkContent) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type EncryptedContent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Each opaque envelope is produced by the sender's selected client protocol.
+	Protocol      string            `protobuf:"bytes,1,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	Envelopes     []*DeviceEnvelope `protobuf:"bytes,2,rep,name=envelopes,proto3" json:"envelopes,omitempty"`
+	ResourceIds   []string          `protobuf:"bytes,3,rep,name=resource_ids,json=resourceIds,proto3" json:"resource_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EncryptedContent) Reset() {
+	*x = EncryptedContent{}
+	mi := &file_message_api_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EncryptedContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EncryptedContent) ProtoMessage() {}
+
+func (x *EncryptedContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EncryptedContent.ProtoReflect.Descriptor instead.
+func (*EncryptedContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EncryptedContent) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *EncryptedContent) GetEnvelopes() []*DeviceEnvelope {
+	if x != nil {
+		return x.Envelopes
+	}
+	return nil
+}
+
+func (x *EncryptedContent) GetResourceIds() []string {
+	if x != nil {
+		return x.ResourceIds
+	}
+	return nil
+}
+
+type DeviceEnvelope struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Ciphertext    []byte                 `protobuf:"bytes,2,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	BundleVersion int64                  `protobuf:"varint,3,opt,name=bundle_version,json=bundleVersion,proto3" json:"bundle_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceEnvelope) Reset() {
+	*x = DeviceEnvelope{}
+	mi := &file_message_api_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceEnvelope) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceEnvelope) ProtoMessage() {}
+
+func (x *DeviceEnvelope) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceEnvelope.ProtoReflect.Descriptor instead.
+func (*DeviceEnvelope) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DeviceEnvelope) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *DeviceEnvelope) GetCiphertext() []byte {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return nil
+}
+
+func (x *DeviceEnvelope) GetBundleVersion() int64 {
+	if x != nil {
+		return x.BundleVersion
+	}
+	return 0
+}
+
+type MessageContent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*MessageContent_Text
+	//	*MessageContent_RichText
+	//	*MessageContent_Media
+	//	*MessageContent_Link
+	//	*MessageContent_Encrypted
+	Body          isMessageContent_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageContent) Reset() {
+	*x = MessageContent{}
+	mi := &file_message_api_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageContent) ProtoMessage() {}
+
+func (x *MessageContent) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageContent.ProtoReflect.Descriptor instead.
+func (*MessageContent) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *MessageContent) GetBody() isMessageContent_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *MessageContent) GetText() *TextContent {
+	if x != nil {
+		if x, ok := x.Body.(*MessageContent_Text); ok {
+			return x.Text
+		}
+	}
+	return nil
+}
+
+func (x *MessageContent) GetRichText() *RichTextContent {
+	if x != nil {
+		if x, ok := x.Body.(*MessageContent_RichText); ok {
+			return x.RichText
+		}
+	}
+	return nil
+}
+
+func (x *MessageContent) GetMedia() *MediaContent {
+	if x != nil {
+		if x, ok := x.Body.(*MessageContent_Media); ok {
+			return x.Media
+		}
+	}
+	return nil
+}
+
+func (x *MessageContent) GetLink() *LinkContent {
+	if x != nil {
+		if x, ok := x.Body.(*MessageContent_Link); ok {
+			return x.Link
+		}
+	}
+	return nil
+}
+
+func (x *MessageContent) GetEncrypted() *EncryptedContent {
+	if x != nil {
+		if x, ok := x.Body.(*MessageContent_Encrypted); ok {
+			return x.Encrypted
+		}
+	}
+	return nil
+}
+
+type isMessageContent_Body interface {
+	isMessageContent_Body()
+}
+
+type MessageContent_Text struct {
+	Text *TextContent `protobuf:"bytes,1,opt,name=text,proto3,oneof"`
+}
+
+type MessageContent_RichText struct {
+	RichText *RichTextContent `protobuf:"bytes,2,opt,name=rich_text,json=richText,proto3,oneof"`
+}
+
+type MessageContent_Media struct {
+	Media *MediaContent `protobuf:"bytes,3,opt,name=media,proto3,oneof"`
+}
+
+type MessageContent_Link struct {
+	Link *LinkContent `protobuf:"bytes,4,opt,name=link,proto3,oneof"`
+}
+
+type MessageContent_Encrypted struct {
+	Encrypted *EncryptedContent `protobuf:"bytes,5,opt,name=encrypted,proto3,oneof"`
+}
+
+func (*MessageContent_Text) isMessageContent_Body() {}
+
+func (*MessageContent_RichText) isMessageContent_Body() {}
+
+func (*MessageContent_Media) isMessageContent_Body() {}
+
+func (*MessageContent_Link) isMessageContent_Body() {}
+
+func (*MessageContent_Encrypted) isMessageContent_Body() {}
+
 type Entry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MsgId         int64                  `protobuf:"varint,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
 	SenderId      int64                  `protobuf:"varint,2,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
 	ClientMsgId   string                 `protobuf:"bytes,3,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
 	Kind          Kind                   `protobuf:"varint,4,opt,name=kind,proto3,enum=airim.message.Kind" json:"kind,omitempty"`
-	Content       string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
+	Content       *MessageContent        `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
 	SentAtMs      int64                  `protobuf:"varint,6,opt,name=sent_at_ms,json=sentAtMs,proto3" json:"sent_at_ms,omitempty"`
 	RevokedAtMs   int64                  `protobuf:"varint,7,opt,name=revoked_at_ms,json=revokedAtMs,proto3" json:"revoked_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -223,7 +732,7 @@ type Entry struct {
 
 func (x *Entry) Reset() {
 	*x = Entry{}
-	mi := &file_message_api_proto_msgTypes[1]
+	mi := &file_message_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -235,7 +744,7 @@ func (x *Entry) String() string {
 func (*Entry) ProtoMessage() {}
 
 func (x *Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[1]
+	mi := &file_message_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -248,7 +757,7 @@ func (x *Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Entry.ProtoReflect.Descriptor instead.
 func (*Entry) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{1}
+	return file_message_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Entry) GetMsgId() int64 {
@@ -279,11 +788,11 @@ func (x *Entry) GetKind() Kind {
 	return Kind_KIND_UNSPECIFIED
 }
 
-func (x *Entry) GetContent() string {
+func (x *Entry) GetContent() *MessageContent {
 	if x != nil {
 		return x.Content
 	}
-	return ""
+	return nil
 }
 
 func (x *Entry) GetSentAtMs() int64 {
@@ -306,14 +815,15 @@ type SendRequest struct {
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	ClientMsgId   string                 `protobuf:"bytes,3,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
 	Kind          Kind                   `protobuf:"varint,4,opt,name=kind,proto3,enum=airim.message.Kind" json:"kind,omitempty"`
-	Content       string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
+	Content       *MessageContent        `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
+	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SendRequest) Reset() {
 	*x = SendRequest{}
-	mi := &file_message_api_proto_msgTypes[2]
+	mi := &file_message_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -325,7 +835,7 @@ func (x *SendRequest) String() string {
 func (*SendRequest) ProtoMessage() {}
 
 func (x *SendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[2]
+	mi := &file_message_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +848,7 @@ func (x *SendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendRequest.ProtoReflect.Descriptor instead.
 func (*SendRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{2}
+	return file_message_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SendRequest) GetSessionToken() string {
@@ -369,9 +879,16 @@ func (x *SendRequest) GetKind() Kind {
 	return Kind_KIND_UNSPECIFIED
 }
 
-func (x *SendRequest) GetContent() string {
+func (x *SendRequest) GetContent() *MessageContent {
 	if x != nil {
 		return x.Content
+	}
+	return nil
+}
+
+func (x *SendRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
 	}
 	return ""
 }
@@ -381,13 +898,14 @@ type MessageRequest struct {
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	MsgId         int64                  `protobuf:"varint,3,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MessageRequest) Reset() {
 	*x = MessageRequest{}
-	mi := &file_message_api_proto_msgTypes[3]
+	mi := &file_message_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -399,7 +917,7 @@ func (x *MessageRequest) String() string {
 func (*MessageRequest) ProtoMessage() {}
 
 func (x *MessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[3]
+	mi := &file_message_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -412,7 +930,7 @@ func (x *MessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageRequest.ProtoReflect.Descriptor instead.
 func (*MessageRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{3}
+	return file_message_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *MessageRequest) GetSessionToken() string {
@@ -436,17 +954,25 @@ func (x *MessageRequest) GetMsgId() int64 {
 	return 0
 }
 
+func (x *MessageRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type ConversationRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConversationRequest) Reset() {
 	*x = ConversationRequest{}
-	mi := &file_message_api_proto_msgTypes[4]
+	mi := &file_message_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +984,7 @@ func (x *ConversationRequest) String() string {
 func (*ConversationRequest) ProtoMessage() {}
 
 func (x *ConversationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[4]
+	mi := &file_message_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +997,7 @@ func (x *ConversationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationRequest.ProtoReflect.Descriptor instead.
 func (*ConversationRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{4}
+	return file_message_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ConversationRequest) GetSessionToken() string {
@@ -488,6 +1014,13 @@ func (x *ConversationRequest) GetPeerId() int64 {
 	return 0
 }
 
+func (x *ConversationRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type MessageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -498,7 +1031,7 @@ type MessageResponse struct {
 
 func (x *MessageResponse) Reset() {
 	*x = MessageResponse{}
-	mi := &file_message_api_proto_msgTypes[5]
+	mi := &file_message_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -510,7 +1043,7 @@ func (x *MessageResponse) String() string {
 func (*MessageResponse) ProtoMessage() {}
 
 func (x *MessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[5]
+	mi := &file_message_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -523,7 +1056,7 @@ func (x *MessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageResponse.ProtoReflect.Descriptor instead.
 func (*MessageResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{5}
+	return file_message_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *MessageResponse) GetStatus() *Status {
@@ -546,13 +1079,14 @@ type SyncRequest struct {
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	After         *int64                 `protobuf:"varint,3,opt,name=after,proto3,oneof" json:"after,omitempty"`
 	Limit         uint32                 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	GroupId       string                 `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SyncRequest) Reset() {
 	*x = SyncRequest{}
-	mi := &file_message_api_proto_msgTypes[6]
+	mi := &file_message_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -564,7 +1098,7 @@ func (x *SyncRequest) String() string {
 func (*SyncRequest) ProtoMessage() {}
 
 func (x *SyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[6]
+	mi := &file_message_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -577,7 +1111,7 @@ func (x *SyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncRequest.ProtoReflect.Descriptor instead.
 func (*SyncRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{6}
+	return file_message_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SyncRequest) GetSessionToken() string {
@@ -608,19 +1142,27 @@ func (x *SyncRequest) GetLimit() uint32 {
 	return 0
 }
 
+func (x *SyncRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type HistoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	BeforeMsgId   int64                  `protobuf:"varint,3,opt,name=before_msg_id,json=beforeMsgId,proto3" json:"before_msg_id,omitempty"`
 	Limit         uint32                 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	GroupId       string                 `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HistoryRequest) Reset() {
 	*x = HistoryRequest{}
-	mi := &file_message_api_proto_msgTypes[7]
+	mi := &file_message_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +1174,7 @@ func (x *HistoryRequest) String() string {
 func (*HistoryRequest) ProtoMessage() {}
 
 func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[7]
+	mi := &file_message_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +1187,7 @@ func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryRequest.ProtoReflect.Descriptor instead.
 func (*HistoryRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{7}
+	return file_message_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *HistoryRequest) GetSessionToken() string {
@@ -676,6 +1218,13 @@ func (x *HistoryRequest) GetLimit() uint32 {
 	return 0
 }
 
+func (x *HistoryRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type PageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -688,7 +1237,7 @@ type PageResponse struct {
 
 func (x *PageResponse) Reset() {
 	*x = PageResponse{}
-	mi := &file_message_api_proto_msgTypes[8]
+	mi := &file_message_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -700,7 +1249,7 @@ func (x *PageResponse) String() string {
 func (*PageResponse) ProtoMessage() {}
 
 func (x *PageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[8]
+	mi := &file_message_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -713,7 +1262,7 @@ func (x *PageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageResponse.ProtoReflect.Descriptor instead.
 func (*PageResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{8}
+	return file_message_api_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PageResponse) GetStatus() *Status {
@@ -749,13 +1298,14 @@ type ConfirmSyncRequest struct {
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	SyncedThrough int64                  `protobuf:"varint,3,opt,name=synced_through,json=syncedThrough,proto3" json:"synced_through,omitempty"`
+	GroupId       string                 `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfirmSyncRequest) Reset() {
 	*x = ConfirmSyncRequest{}
-	mi := &file_message_api_proto_msgTypes[9]
+	mi := &file_message_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +1317,7 @@ func (x *ConfirmSyncRequest) String() string {
 func (*ConfirmSyncRequest) ProtoMessage() {}
 
 func (x *ConfirmSyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[9]
+	mi := &file_message_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +1330,7 @@ func (x *ConfirmSyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmSyncRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmSyncRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{9}
+	return file_message_api_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ConfirmSyncRequest) GetSessionToken() string {
@@ -804,6 +1354,13 @@ func (x *ConfirmSyncRequest) GetSyncedThrough() int64 {
 	return 0
 }
 
+func (x *ConfirmSyncRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type CursorResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -814,7 +1371,7 @@ type CursorResponse struct {
 
 func (x *CursorResponse) Reset() {
 	*x = CursorResponse{}
-	mi := &file_message_api_proto_msgTypes[10]
+	mi := &file_message_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +1383,7 @@ func (x *CursorResponse) String() string {
 func (*CursorResponse) ProtoMessage() {}
 
 func (x *CursorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[10]
+	mi := &file_message_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +1396,7 @@ func (x *CursorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CursorResponse.ProtoReflect.Descriptor instead.
 func (*CursorResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{10}
+	return file_message_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CursorResponse) GetStatus() *Status {
@@ -861,13 +1418,14 @@ type CheckStatusRequest struct {
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	MsgIds        []int64                `protobuf:"varint,3,rep,packed,name=msg_ids,json=msgIds,proto3" json:"msg_ids,omitempty"`
+	GroupId       string                 `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CheckStatusRequest) Reset() {
 	*x = CheckStatusRequest{}
-	mi := &file_message_api_proto_msgTypes[11]
+	mi := &file_message_api_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +1437,7 @@ func (x *CheckStatusRequest) String() string {
 func (*CheckStatusRequest) ProtoMessage() {}
 
 func (x *CheckStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[11]
+	mi := &file_message_api_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +1450,7 @@ func (x *CheckStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckStatusRequest.ProtoReflect.Descriptor instead.
 func (*CheckStatusRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{11}
+	return file_message_api_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CheckStatusRequest) GetSessionToken() string {
@@ -916,6 +1474,13 @@ func (x *CheckStatusRequest) GetMsgIds() []int64 {
 	return nil
 }
 
+func (x *CheckStatusRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type EntryStatus struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MsgId         int64                  `protobuf:"varint,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
@@ -926,7 +1491,7 @@ type EntryStatus struct {
 
 func (x *EntryStatus) Reset() {
 	*x = EntryStatus{}
-	mi := &file_message_api_proto_msgTypes[12]
+	mi := &file_message_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -938,7 +1503,7 @@ func (x *EntryStatus) String() string {
 func (*EntryStatus) ProtoMessage() {}
 
 func (x *EntryStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[12]
+	mi := &file_message_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -951,7 +1516,7 @@ func (x *EntryStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntryStatus.ProtoReflect.Descriptor instead.
 func (*EntryStatus) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{12}
+	return file_message_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *EntryStatus) GetMsgId() int64 {
@@ -979,7 +1544,7 @@ type StatusResponse struct {
 
 func (x *StatusResponse) Reset() {
 	*x = StatusResponse{}
-	mi := &file_message_api_proto_msgTypes[13]
+	mi := &file_message_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1556,7 @@ func (x *StatusResponse) String() string {
 func (*StatusResponse) ProtoMessage() {}
 
 func (x *StatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[13]
+	mi := &file_message_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1569,7 @@ func (x *StatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResponse.ProtoReflect.Descriptor instead.
 func (*StatusResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{13}
+	return file_message_api_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StatusResponse) GetStatus() *Status {
@@ -1038,7 +1603,7 @@ type ReadRange struct {
 
 func (x *ReadRange) Reset() {
 	*x = ReadRange{}
-	mi := &file_message_api_proto_msgTypes[14]
+	mi := &file_message_api_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1615,7 @@ func (x *ReadRange) String() string {
 func (*ReadRange) ProtoMessage() {}
 
 func (x *ReadRange) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[14]
+	mi := &file_message_api_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1628,7 @@ func (x *ReadRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRange.ProtoReflect.Descriptor instead.
 func (*ReadRange) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{14}
+	return file_message_api_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReadRange) GetFirst() int64 {
@@ -1086,13 +1651,14 @@ type MarkReadRequest struct {
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	Ranges        []*ReadRange           `protobuf:"bytes,3,rep,name=ranges,proto3" json:"ranges,omitempty"`
 	ReadThrough   int64                  `protobuf:"varint,4,opt,name=read_through,json=readThrough,proto3" json:"read_through,omitempty"`
+	GroupId       string                 `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MarkReadRequest) Reset() {
 	*x = MarkReadRequest{}
-	mi := &file_message_api_proto_msgTypes[15]
+	mi := &file_message_api_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1670,7 @@ func (x *MarkReadRequest) String() string {
 func (*MarkReadRequest) ProtoMessage() {}
 
 func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[15]
+	mi := &file_message_api_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1683,7 @@ func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkReadRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{15}
+	return file_message_api_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MarkReadRequest) GetSessionToken() string {
@@ -1148,6 +1714,13 @@ func (x *MarkReadRequest) GetReadThrough() int64 {
 	return 0
 }
 
+func (x *MarkReadRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type ReadState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ReadThrough   int64                  `protobuf:"varint,1,opt,name=read_through,json=readThrough,proto3" json:"read_through,omitempty"`
@@ -1158,7 +1731,7 @@ type ReadState struct {
 
 func (x *ReadState) Reset() {
 	*x = ReadState{}
-	mi := &file_message_api_proto_msgTypes[16]
+	mi := &file_message_api_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1743,7 @@ func (x *ReadState) String() string {
 func (*ReadState) ProtoMessage() {}
 
 func (x *ReadState) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[16]
+	mi := &file_message_api_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1756,7 @@ func (x *ReadState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadState.ProtoReflect.Descriptor instead.
 func (*ReadState) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{16}
+	return file_message_api_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ReadState) GetReadThrough() int64 {
@@ -1211,7 +1784,7 @@ type ReadResponse struct {
 
 func (x *ReadResponse) Reset() {
 	*x = ReadResponse{}
-	mi := &file_message_api_proto_msgTypes[17]
+	mi := &file_message_api_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1796,7 @@ func (x *ReadResponse) String() string {
 func (*ReadResponse) ProtoMessage() {}
 
 func (x *ReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[17]
+	mi := &file_message_api_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1809,7 @@ func (x *ReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadResponse.ProtoReflect.Descriptor instead.
 func (*ReadResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{17}
+	return file_message_api_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ReadResponse) GetStatus() *Status {
@@ -1271,7 +1844,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_message_api_proto_msgTypes[18]
+	mi := &file_message_api_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1283,7 +1856,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[18]
+	mi := &file_message_api_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1296,7 +1869,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{18}
+	return file_message_api_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListRequest) GetSessionToken() string {
@@ -1327,13 +1900,14 @@ type Conversation struct {
 	LatestMsgId   int64                  `protobuf:"varint,3,opt,name=latest_msg_id,json=latestMsgId,proto3" json:"latest_msg_id,omitempty"`
 	SyncedThrough int64                  `protobuf:"varint,4,opt,name=synced_through,json=syncedThrough,proto3" json:"synced_through,omitempty"`
 	OwnRead       *ReadState             `protobuf:"bytes,5,opt,name=own_read,json=ownRead,proto3" json:"own_read,omitempty"`
+	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
 	*x = Conversation{}
-	mi := &file_message_api_proto_msgTypes[19]
+	mi := &file_message_api_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1919,7 @@ func (x *Conversation) String() string {
 func (*Conversation) ProtoMessage() {}
 
 func (x *Conversation) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[19]
+	mi := &file_message_api_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1932,7 @@ func (x *Conversation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Conversation.ProtoReflect.Descriptor instead.
 func (*Conversation) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{19}
+	return file_message_api_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Conversation) GetId() int64 {
@@ -1396,6 +1970,13 @@ func (x *Conversation) GetOwnRead() *ReadState {
 	return nil
 }
 
+func (x *Conversation) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type ListResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Status             *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -1407,7 +1988,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_message_api_proto_msgTypes[20]
+	mi := &file_message_api_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +2000,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[20]
+	mi := &file_message_api_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +2013,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{20}
+	return file_message_api_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListResponse) GetStatus() *Status {
@@ -1461,13 +2042,14 @@ type NotificationHint struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PeerId        int64                  `protobuf:"varint,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	MsgId         int64                  `protobuf:"varint,2,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NotificationHint) Reset() {
 	*x = NotificationHint{}
-	mi := &file_message_api_proto_msgTypes[21]
+	mi := &file_message_api_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +2061,7 @@ func (x *NotificationHint) String() string {
 func (*NotificationHint) ProtoMessage() {}
 
 func (x *NotificationHint) ProtoReflect() protoreflect.Message {
-	mi := &file_message_api_proto_msgTypes[21]
+	mi := &file_message_api_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +2074,7 @@ func (x *NotificationHint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotificationHint.ProtoReflect.Descriptor instead.
 func (*NotificationHint) Descriptor() ([]byte, []int) {
-	return file_message_api_proto_rawDescGZIP(), []int{21}
+	return file_message_api_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *NotificationHint) GetPeerId() int64 {
@@ -1509,6 +2091,261 @@ func (x *NotificationHint) GetMsgId() int64 {
 	return 0
 }
 
+func (x *NotificationHint) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+type ListGroupConversationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	AfterGroupId  string                 `protobuf:"bytes,2,opt,name=after_group_id,json=afterGroupId,proto3" json:"after_group_id,omitempty"`
+	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupConversationsRequest) Reset() {
+	*x = ListGroupConversationsRequest{}
+	mi := &file_message_api_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupConversationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupConversationsRequest) ProtoMessage() {}
+
+func (x *ListGroupConversationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupConversationsRequest.ProtoReflect.Descriptor instead.
+func (*ListGroupConversationsRequest) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ListGroupConversationsRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *ListGroupConversationsRequest) GetAfterGroupId() string {
+	if x != nil {
+		return x.AfterGroupId
+	}
+	return ""
+}
+
+func (x *ListGroupConversationsRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListGroupConversationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Conversations []*Conversation        `protobuf:"bytes,2,rep,name=conversations,proto3" json:"conversations,omitempty"`
+	NextGroupId   string                 `protobuf:"bytes,3,opt,name=next_group_id,json=nextGroupId,proto3" json:"next_group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupConversationsResponse) Reset() {
+	*x = ListGroupConversationsResponse{}
+	mi := &file_message_api_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupConversationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupConversationsResponse) ProtoMessage() {}
+
+func (x *ListGroupConversationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupConversationsResponse.ProtoReflect.Descriptor instead.
+func (*ListGroupConversationsResponse) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListGroupConversationsResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *ListGroupConversationsResponse) GetConversations() []*Conversation {
+	if x != nil {
+		return x.Conversations
+	}
+	return nil
+}
+
+func (x *ListGroupConversationsResponse) GetNextGroupId() string {
+	if x != nil {
+		return x.NextGroupId
+	}
+	return ""
+}
+
+type AuthorizeMediaRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MsgId         int64                  `protobuf:"varint,4,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	ResourceId    string                 `protobuf:"bytes,5,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeMediaRequest) Reset() {
+	*x = AuthorizeMediaRequest{}
+	mi := &file_message_api_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeMediaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeMediaRequest) ProtoMessage() {}
+
+func (x *AuthorizeMediaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeMediaRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizeMediaRequest) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *AuthorizeMediaRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *AuthorizeMediaRequest) GetPeerId() int64 {
+	if x != nil {
+		return x.PeerId
+	}
+	return 0
+}
+
+func (x *AuthorizeMediaRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *AuthorizeMediaRequest) GetMsgId() int64 {
+	if x != nil {
+		return x.MsgId
+	}
+	return 0
+}
+
+func (x *AuthorizeMediaRequest) GetResourceId() string {
+	if x != nil {
+		return x.ResourceId
+	}
+	return ""
+}
+
+type AuthorizeMediaResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Allowed       bool                   `protobuf:"varint,2,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeMediaResponse) Reset() {
+	*x = AuthorizeMediaResponse{}
+	mi := &file_message_api_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeMediaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeMediaResponse) ProtoMessage() {}
+
+func (x *AuthorizeMediaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_message_api_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeMediaResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizeMediaResponse) Descriptor() ([]byte, []int) {
+	return file_message_api_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *AuthorizeMediaResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *AuthorizeMediaResponse) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
 var File_message_api_proto protoreflect.FileDescriptor
 
 const file_message_api_proto_rawDesc = "" +
@@ -1517,59 +2354,98 @@ const file_message_api_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12,\n" +
 	"\x04code\x18\x02 \x01(\x0e2\x18.airim.message.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xe4\x01\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"!\n" +
+	"\vTextContent\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"J\n" +
+	"\fRichTextNode\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12&\n" +
+	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"D\n" +
+	"\x0fRichTextContent\x121\n" +
+	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\"I\n" +
+	"\fMediaContent\x12\x1f\n" +
+	"\vresource_id\x18\x01 \x01(\tR\n" +
+	"resourceId\x12\x18\n" +
+	"\acaption\x18\x02 \x01(\tR\acaption\"W\n" +
+	"\vLinkContent\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x8e\x01\n" +
+	"\x10EncryptedContent\x12\x1a\n" +
+	"\bprotocol\x18\x01 \x01(\tR\bprotocol\x12;\n" +
+	"\tenvelopes\x18\x02 \x03(\v2\x1d.airim.message.DeviceEnvelopeR\tenvelopes\x12!\n" +
+	"\fresource_ids\x18\x03 \x03(\tR\vresourceIds\"t\n" +
+	"\x0eDeviceEnvelope\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\x02 \x01(\fR\n" +
+	"ciphertext\x12%\n" +
+	"\x0ebundle_version\x18\x03 \x01(\x03R\rbundleVersion\"\xb1\x02\n" +
+	"\x0eMessageContent\x120\n" +
+	"\x04text\x18\x01 \x01(\v2\x1a.airim.message.TextContentH\x00R\x04text\x12=\n" +
+	"\trich_text\x18\x02 \x01(\v2\x1e.airim.message.RichTextContentH\x00R\brichText\x123\n" +
+	"\x05media\x18\x03 \x01(\v2\x1b.airim.message.MediaContentH\x00R\x05media\x120\n" +
+	"\x04link\x18\x04 \x01(\v2\x1a.airim.message.LinkContentH\x00R\x04link\x12?\n" +
+	"\tencrypted\x18\x05 \x01(\v2\x1f.airim.message.EncryptedContentH\x00R\tencryptedB\x06\n" +
+	"\x04body\"\x83\x02\n" +
 	"\x05Entry\x12\x15\n" +
 	"\x06msg_id\x18\x01 \x01(\x03R\x05msgId\x12\x1b\n" +
 	"\tsender_id\x18\x02 \x01(\x03R\bsenderId\x12\"\n" +
 	"\rclient_msg_id\x18\x03 \x01(\tR\vclientMsgId\x12'\n" +
-	"\x04kind\x18\x04 \x01(\x0e2\x13.airim.message.KindR\x04kind\x12\x18\n" +
-	"\acontent\x18\x05 \x01(\tR\acontent\x12\x1c\n" +
+	"\x04kind\x18\x04 \x01(\x0e2\x13.airim.message.KindR\x04kind\x127\n" +
+	"\acontent\x18\x05 \x01(\v2\x1d.airim.message.MessageContentR\acontent\x12\x1c\n" +
 	"\n" +
 	"sent_at_ms\x18\x06 \x01(\x03R\bsentAtMs\x12\"\n" +
-	"\rrevoked_at_ms\x18\a \x01(\x03R\vrevokedAtMs\"\xb2\x01\n" +
+	"\rrevoked_at_ms\x18\a \x01(\x03R\vrevokedAtMs\"\xec\x01\n" +
 	"\vSendRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
 	"\rclient_msg_id\x18\x03 \x01(\tR\vclientMsgId\x12'\n" +
-	"\x04kind\x18\x04 \x01(\x0e2\x13.airim.message.KindR\x04kind\x12\x18\n" +
-	"\acontent\x18\x05 \x01(\tR\acontent\"e\n" +
+	"\x04kind\x18\x04 \x01(\x0e2\x13.airim.message.KindR\x04kind\x127\n" +
+	"\acontent\x18\x05 \x01(\v2\x1d.airim.message.MessageContentR\acontent\x12\x19\n" +
+	"\bgroup_id\x18\x06 \x01(\tR\agroupId\"\x80\x01\n" +
 	"\x0eMessageRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x15\n" +
-	"\x06msg_id\x18\x03 \x01(\x03R\x05msgId\"S\n" +
+	"\x06msg_id\x18\x03 \x01(\x03R\x05msgId\x12\x19\n" +
+	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"n\n" +
 	"\x13ConversationRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
-	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\"p\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\tR\agroupId\"p\n" +
 	"\x0fMessageResponse\x12-\n" +
 	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x12.\n" +
-	"\amessage\x18\x02 \x01(\v2\x14.airim.message.EntryR\amessage\"\x86\x01\n" +
+	"\amessage\x18\x02 \x01(\v2\x14.airim.message.EntryR\amessage\"\xa1\x01\n" +
 	"\vSyncRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\x05after\x18\x03 \x01(\x03H\x00R\x05after\x88\x01\x01\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limitB\b\n" +
-	"\x06_after\"\x88\x01\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\x12\x19\n" +
+	"\bgroup_id\x18\x05 \x01(\tR\agroupIdB\b\n" +
+	"\x06_after\"\xa3\x01\n" +
 	"\x0eHistoryRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
 	"\rbefore_msg_id\x18\x03 \x01(\x03R\vbeforeMsgId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\"\xa2\x01\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\x12\x19\n" +
+	"\bgroup_id\x18\x05 \x01(\tR\agroupId\"\xa2\x01\n" +
 	"\fPageResponse\x12-\n" +
 	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x120\n" +
 	"\bmessages\x18\x02 \x03(\v2\x14.airim.message.EntryR\bmessages\x12\x16\n" +
 	"\x06cursor\x18\x03 \x01(\x03R\x06cursor\x12\x19\n" +
-	"\bhas_more\x18\x04 \x01(\bR\ahasMore\"y\n" +
+	"\bhas_more\x18\x04 \x01(\bR\ahasMore\"\x94\x01\n" +
 	"\x12ConfirmSyncRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12%\n" +
-	"\x0esynced_through\x18\x03 \x01(\x03R\rsyncedThrough\"f\n" +
+	"\x0esynced_through\x18\x03 \x01(\x03R\rsyncedThrough\x12\x19\n" +
+	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"f\n" +
 	"\x0eCursorResponse\x12-\n" +
 	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x12%\n" +
-	"\x0esynced_through\x18\x02 \x01(\x03R\rsyncedThrough\"k\n" +
+	"\x0esynced_through\x18\x02 \x01(\x03R\rsyncedThrough\"\x86\x01\n" +
 	"\x12CheckStatusRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x17\n" +
-	"\amsg_ids\x18\x03 \x03(\x03R\x06msgIds\"H\n" +
+	"\amsg_ids\x18\x03 \x03(\x03R\x06msgIds\x12\x19\n" +
+	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"H\n" +
 	"\vEntryStatus\x12\x15\n" +
 	"\x06msg_id\x18\x01 \x01(\x03R\x05msgId\x12\"\n" +
 	"\rrevoked_at_ms\x18\x02 \x01(\x03R\vrevokedAtMs\"\x9b\x01\n" +
@@ -1579,12 +2455,13 @@ const file_message_api_proto_rawDesc = "" +
 	"\rchecked_at_ms\x18\x03 \x01(\x03R\vcheckedAtMs\"5\n" +
 	"\tReadRange\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\x03R\x05first\x12\x12\n" +
-	"\x04last\x18\x02 \x01(\x03R\x04last\"\xa4\x01\n" +
+	"\x04last\x18\x02 \x01(\x03R\x04last\"\xbf\x01\n" +
 	"\x0fMarkReadRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x120\n" +
 	"\x06ranges\x18\x03 \x03(\v2\x18.airim.message.ReadRangeR\x06ranges\x12!\n" +
-	"\fread_through\x18\x04 \x01(\x03R\vreadThrough\"^\n" +
+	"\fread_through\x18\x04 \x01(\x03R\vreadThrough\x12\x19\n" +
+	"\bgroup_id\x18\x05 \x01(\tR\agroupId\"^\n" +
 	"\tReadState\x12!\n" +
 	"\fread_through\x18\x01 \x01(\x03R\vreadThrough\x12.\n" +
 	"\x05extra\x18\x02 \x03(\v2\x18.airim.message.ReadRangeR\x05extra\"\x97\x01\n" +
@@ -1595,20 +2472,40 @@ const file_message_api_proto_rawDesc = "" +
 	"\vListRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x122\n" +
 	"\x15after_conversation_id\x18\x02 \x01(\x03R\x13afterConversationId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xb7\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xd2\x01\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
 	"\rlatest_msg_id\x18\x03 \x01(\x03R\vlatestMsgId\x12%\n" +
 	"\x0esynced_through\x18\x04 \x01(\x03R\rsyncedThrough\x123\n" +
-	"\bown_read\x18\x05 \x01(\v2\x18.airim.message.ReadStateR\aownRead\"\xb2\x01\n" +
+	"\bown_read\x18\x05 \x01(\v2\x18.airim.message.ReadStateR\aownRead\x12\x19\n" +
+	"\bgroup_id\x18\x06 \x01(\tR\agroupId\"\xb2\x01\n" +
 	"\fListResponse\x12-\n" +
 	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x12A\n" +
 	"\rconversations\x18\x02 \x03(\v2\x1b.airim.message.ConversationR\rconversations\x120\n" +
-	"\x14next_conversation_id\x18\x03 \x01(\x03R\x12nextConversationId\"B\n" +
+	"\x14next_conversation_id\x18\x03 \x01(\x03R\x12nextConversationId\"]\n" +
 	"\x10NotificationHint\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x15\n" +
-	"\x06msg_id\x18\x02 \x01(\x03R\x05msgId*\xea\x01\n" +
+	"\x06msg_id\x18\x02 \x01(\x03R\x05msgId\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\tR\agroupId\"\x80\x01\n" +
+	"\x1dListGroupConversationsRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
+	"\x0eafter_group_id\x18\x02 \x01(\tR\fafterGroupId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xb6\x01\n" +
+	"\x1eListGroupConversationsResponse\x12-\n" +
+	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x12A\n" +
+	"\rconversations\x18\x02 \x03(\v2\x1b.airim.message.ConversationR\rconversations\x12\"\n" +
+	"\rnext_group_id\x18\x03 \x01(\tR\vnextGroupId\"\xa8\x01\n" +
+	"\x15AuthorizeMediaRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12\x15\n" +
+	"\x06msg_id\x18\x04 \x01(\x03R\x05msgId\x12\x1f\n" +
+	"\vresource_id\x18\x05 \x01(\tR\n" +
+	"resourceId\"a\n" +
+	"\x16AuthorizeMediaResponse\x12-\n" +
+	"\x06status\x18\x01 \x01(\v2\x15.airim.message.StatusR\x06status\x12\x18\n" +
+	"\aallowed\x18\x02 \x01(\bR\aallowed*\xea\x01\n" +
 	"\tErrorCode\x12\x13\n" +
 	"\x0fMESSAGE_SUCCESS\x10\x00\x12\x1b\n" +
 	"\x0eMESSAGE_SYSTEM\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12\x1d\n" +
@@ -1617,7 +2514,7 @@ const file_message_api_proto_rawDesc = "" +
 	"\x11MESSAGE_FORBIDDEN\x10\x92N\x12!\n" +
 	"\x1cMESSAGE_IDEMPOTENCY_CONFLICT\x10\x93N\x12\x1b\n" +
 	"\x16MESSAGE_REVOKE_EXPIRED\x10\x94N\x12\x1c\n" +
-	"\x17MESSAGE_DEVICE_REQUIRED\x10\x95N*~\n" +
+	"\x17MESSAGE_DEVICE_REQUIRED\x10\x95N*\xa1\x01\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tKIND_TEXT\x10\x01\x12\x12\n" +
@@ -1628,7 +2525,9 @@ const file_message_api_proto_rawDesc = "" +
 	"KIND_AUDIO\x10\x04\x12\x0e\n" +
 	"\n" +
 	"KIND_VIDEO\x10\x05\x12\r\n" +
-	"\tKIND_FILE\x10\x062\xae\x05\n" +
+	"\tKIND_FILE\x10\x06\x12\r\n" +
+	"\tKIND_LINK\x10\a\x12\x12\n" +
+	"\x0eKIND_ENCRYPTED\x10\b2\x84\a\n" +
 	"\amessage\x12B\n" +
 	"\x04Send\x12\x1a.airim.message.SendRequest\x1a\x1e.airim.message.MessageResponse\x12G\n" +
 	"\x06Revoke\x12\x1d.airim.message.MessageRequest\x1a\x1e.airim.message.MessageResponse\x12?\n" +
@@ -1638,7 +2537,9 @@ const file_message_api_proto_rawDesc = "" +
 	"\vCheckStatus\x12!.airim.message.CheckStatusRequest\x1a\x1d.airim.message.StatusResponse\x12G\n" +
 	"\bMarkRead\x12\x1e.airim.message.MarkReadRequest\x1a\x1b.airim.message.ReadResponse\x12O\n" +
 	"\fGetReadState\x12\".airim.message.ConversationRequest\x1a\x1b.airim.message.ReadResponse\x12L\n" +
-	"\x11ListConversations\x12\x1a.airim.message.ListRequest\x1a\x1b.airim.message.ListResponse\x1a\x04\xe0\xf3\x18\x01B7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
+	"\x11ListConversations\x12\x1a.airim.message.ListRequest\x1a\x1b.airim.message.ListResponse\x12u\n" +
+	"\x16ListGroupConversations\x12,.airim.message.ListGroupConversationsRequest\x1a-.airim.message.ListGroupConversationsResponse\x12]\n" +
+	"\x0eAuthorizeMedia\x12$.airim.message.AuthorizeMediaRequest\x1a%.airim.message.AuthorizeMediaResponse\x1a\x04\xe0\xf3\x18\x01B7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
 
 var (
 	file_message_api_proto_rawDescOnce sync.Once
@@ -1653,75 +2554,103 @@ func file_message_api_proto_rawDescGZIP() []byte {
 }
 
 var file_message_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_message_api_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_message_api_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_message_api_proto_goTypes = []any{
-	(ErrorCode)(0),              // 0: airim.message.ErrorCode
-	(Kind)(0),                   // 1: airim.message.Kind
-	(*Status)(nil),              // 2: airim.message.Status
-	(*Entry)(nil),               // 3: airim.message.Entry
-	(*SendRequest)(nil),         // 4: airim.message.SendRequest
-	(*MessageRequest)(nil),      // 5: airim.message.MessageRequest
-	(*ConversationRequest)(nil), // 6: airim.message.ConversationRequest
-	(*MessageResponse)(nil),     // 7: airim.message.MessageResponse
-	(*SyncRequest)(nil),         // 8: airim.message.SyncRequest
-	(*HistoryRequest)(nil),      // 9: airim.message.HistoryRequest
-	(*PageResponse)(nil),        // 10: airim.message.PageResponse
-	(*ConfirmSyncRequest)(nil),  // 11: airim.message.ConfirmSyncRequest
-	(*CursorResponse)(nil),      // 12: airim.message.CursorResponse
-	(*CheckStatusRequest)(nil),  // 13: airim.message.CheckStatusRequest
-	(*EntryStatus)(nil),         // 14: airim.message.EntryStatus
-	(*StatusResponse)(nil),      // 15: airim.message.StatusResponse
-	(*ReadRange)(nil),           // 16: airim.message.ReadRange
-	(*MarkReadRequest)(nil),     // 17: airim.message.MarkReadRequest
-	(*ReadState)(nil),           // 18: airim.message.ReadState
-	(*ReadResponse)(nil),        // 19: airim.message.ReadResponse
-	(*ListRequest)(nil),         // 20: airim.message.ListRequest
-	(*Conversation)(nil),        // 21: airim.message.Conversation
-	(*ListResponse)(nil),        // 22: airim.message.ListResponse
-	(*NotificationHint)(nil),    // 23: airim.message.NotificationHint
+	(ErrorCode)(0),                         // 0: airim.message.ErrorCode
+	(Kind)(0),                              // 1: airim.message.Kind
+	(*Status)(nil),                         // 2: airim.message.Status
+	(*TextContent)(nil),                    // 3: airim.message.TextContent
+	(*RichTextNode)(nil),                   // 4: airim.message.RichTextNode
+	(*RichTextContent)(nil),                // 5: airim.message.RichTextContent
+	(*MediaContent)(nil),                   // 6: airim.message.MediaContent
+	(*LinkContent)(nil),                    // 7: airim.message.LinkContent
+	(*EncryptedContent)(nil),               // 8: airim.message.EncryptedContent
+	(*DeviceEnvelope)(nil),                 // 9: airim.message.DeviceEnvelope
+	(*MessageContent)(nil),                 // 10: airim.message.MessageContent
+	(*Entry)(nil),                          // 11: airim.message.Entry
+	(*SendRequest)(nil),                    // 12: airim.message.SendRequest
+	(*MessageRequest)(nil),                 // 13: airim.message.MessageRequest
+	(*ConversationRequest)(nil),            // 14: airim.message.ConversationRequest
+	(*MessageResponse)(nil),                // 15: airim.message.MessageResponse
+	(*SyncRequest)(nil),                    // 16: airim.message.SyncRequest
+	(*HistoryRequest)(nil),                 // 17: airim.message.HistoryRequest
+	(*PageResponse)(nil),                   // 18: airim.message.PageResponse
+	(*ConfirmSyncRequest)(nil),             // 19: airim.message.ConfirmSyncRequest
+	(*CursorResponse)(nil),                 // 20: airim.message.CursorResponse
+	(*CheckStatusRequest)(nil),             // 21: airim.message.CheckStatusRequest
+	(*EntryStatus)(nil),                    // 22: airim.message.EntryStatus
+	(*StatusResponse)(nil),                 // 23: airim.message.StatusResponse
+	(*ReadRange)(nil),                      // 24: airim.message.ReadRange
+	(*MarkReadRequest)(nil),                // 25: airim.message.MarkReadRequest
+	(*ReadState)(nil),                      // 26: airim.message.ReadState
+	(*ReadResponse)(nil),                   // 27: airim.message.ReadResponse
+	(*ListRequest)(nil),                    // 28: airim.message.ListRequest
+	(*Conversation)(nil),                   // 29: airim.message.Conversation
+	(*ListResponse)(nil),                   // 30: airim.message.ListResponse
+	(*NotificationHint)(nil),               // 31: airim.message.NotificationHint
+	(*ListGroupConversationsRequest)(nil),  // 32: airim.message.ListGroupConversationsRequest
+	(*ListGroupConversationsResponse)(nil), // 33: airim.message.ListGroupConversationsResponse
+	(*AuthorizeMediaRequest)(nil),          // 34: airim.message.AuthorizeMediaRequest
+	(*AuthorizeMediaResponse)(nil),         // 35: airim.message.AuthorizeMediaResponse
 }
 var file_message_api_proto_depIdxs = []int32{
 	0,  // 0: airim.message.Status.code:type_name -> airim.message.ErrorCode
-	1,  // 1: airim.message.Entry.kind:type_name -> airim.message.Kind
-	1,  // 2: airim.message.SendRequest.kind:type_name -> airim.message.Kind
-	2,  // 3: airim.message.MessageResponse.status:type_name -> airim.message.Status
-	3,  // 4: airim.message.MessageResponse.message:type_name -> airim.message.Entry
-	2,  // 5: airim.message.PageResponse.status:type_name -> airim.message.Status
-	3,  // 6: airim.message.PageResponse.messages:type_name -> airim.message.Entry
-	2,  // 7: airim.message.CursorResponse.status:type_name -> airim.message.Status
-	2,  // 8: airim.message.StatusResponse.status:type_name -> airim.message.Status
-	14, // 9: airim.message.StatusResponse.messages:type_name -> airim.message.EntryStatus
-	16, // 10: airim.message.MarkReadRequest.ranges:type_name -> airim.message.ReadRange
-	16, // 11: airim.message.ReadState.extra:type_name -> airim.message.ReadRange
-	2,  // 12: airim.message.ReadResponse.status:type_name -> airim.message.Status
-	18, // 13: airim.message.ReadResponse.own:type_name -> airim.message.ReadState
-	18, // 14: airim.message.ReadResponse.peer:type_name -> airim.message.ReadState
-	18, // 15: airim.message.Conversation.own_read:type_name -> airim.message.ReadState
-	2,  // 16: airim.message.ListResponse.status:type_name -> airim.message.Status
-	21, // 17: airim.message.ListResponse.conversations:type_name -> airim.message.Conversation
-	4,  // 18: airim.message.message.Send:input_type -> airim.message.SendRequest
-	5,  // 19: airim.message.message.Revoke:input_type -> airim.message.MessageRequest
-	8,  // 20: airim.message.message.Sync:input_type -> airim.message.SyncRequest
-	9,  // 21: airim.message.message.History:input_type -> airim.message.HistoryRequest
-	11, // 22: airim.message.message.ConfirmSync:input_type -> airim.message.ConfirmSyncRequest
-	13, // 23: airim.message.message.CheckStatus:input_type -> airim.message.CheckStatusRequest
-	17, // 24: airim.message.message.MarkRead:input_type -> airim.message.MarkReadRequest
-	6,  // 25: airim.message.message.GetReadState:input_type -> airim.message.ConversationRequest
-	20, // 26: airim.message.message.ListConversations:input_type -> airim.message.ListRequest
-	7,  // 27: airim.message.message.Send:output_type -> airim.message.MessageResponse
-	7,  // 28: airim.message.message.Revoke:output_type -> airim.message.MessageResponse
-	10, // 29: airim.message.message.Sync:output_type -> airim.message.PageResponse
-	10, // 30: airim.message.message.History:output_type -> airim.message.PageResponse
-	12, // 31: airim.message.message.ConfirmSync:output_type -> airim.message.CursorResponse
-	15, // 32: airim.message.message.CheckStatus:output_type -> airim.message.StatusResponse
-	19, // 33: airim.message.message.MarkRead:output_type -> airim.message.ReadResponse
-	19, // 34: airim.message.message.GetReadState:output_type -> airim.message.ReadResponse
-	22, // 35: airim.message.message.ListConversations:output_type -> airim.message.ListResponse
-	27, // [27:36] is the sub-list for method output_type
-	18, // [18:27] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	4,  // 1: airim.message.RichTextContent.nodes:type_name -> airim.message.RichTextNode
+	9,  // 2: airim.message.EncryptedContent.envelopes:type_name -> airim.message.DeviceEnvelope
+	3,  // 3: airim.message.MessageContent.text:type_name -> airim.message.TextContent
+	5,  // 4: airim.message.MessageContent.rich_text:type_name -> airim.message.RichTextContent
+	6,  // 5: airim.message.MessageContent.media:type_name -> airim.message.MediaContent
+	7,  // 6: airim.message.MessageContent.link:type_name -> airim.message.LinkContent
+	8,  // 7: airim.message.MessageContent.encrypted:type_name -> airim.message.EncryptedContent
+	1,  // 8: airim.message.Entry.kind:type_name -> airim.message.Kind
+	10, // 9: airim.message.Entry.content:type_name -> airim.message.MessageContent
+	1,  // 10: airim.message.SendRequest.kind:type_name -> airim.message.Kind
+	10, // 11: airim.message.SendRequest.content:type_name -> airim.message.MessageContent
+	2,  // 12: airim.message.MessageResponse.status:type_name -> airim.message.Status
+	11, // 13: airim.message.MessageResponse.message:type_name -> airim.message.Entry
+	2,  // 14: airim.message.PageResponse.status:type_name -> airim.message.Status
+	11, // 15: airim.message.PageResponse.messages:type_name -> airim.message.Entry
+	2,  // 16: airim.message.CursorResponse.status:type_name -> airim.message.Status
+	2,  // 17: airim.message.StatusResponse.status:type_name -> airim.message.Status
+	22, // 18: airim.message.StatusResponse.messages:type_name -> airim.message.EntryStatus
+	24, // 19: airim.message.MarkReadRequest.ranges:type_name -> airim.message.ReadRange
+	24, // 20: airim.message.ReadState.extra:type_name -> airim.message.ReadRange
+	2,  // 21: airim.message.ReadResponse.status:type_name -> airim.message.Status
+	26, // 22: airim.message.ReadResponse.own:type_name -> airim.message.ReadState
+	26, // 23: airim.message.ReadResponse.peer:type_name -> airim.message.ReadState
+	26, // 24: airim.message.Conversation.own_read:type_name -> airim.message.ReadState
+	2,  // 25: airim.message.ListResponse.status:type_name -> airim.message.Status
+	29, // 26: airim.message.ListResponse.conversations:type_name -> airim.message.Conversation
+	2,  // 27: airim.message.ListGroupConversationsResponse.status:type_name -> airim.message.Status
+	29, // 28: airim.message.ListGroupConversationsResponse.conversations:type_name -> airim.message.Conversation
+	2,  // 29: airim.message.AuthorizeMediaResponse.status:type_name -> airim.message.Status
+	12, // 30: airim.message.message.Send:input_type -> airim.message.SendRequest
+	13, // 31: airim.message.message.Revoke:input_type -> airim.message.MessageRequest
+	16, // 32: airim.message.message.Sync:input_type -> airim.message.SyncRequest
+	17, // 33: airim.message.message.History:input_type -> airim.message.HistoryRequest
+	19, // 34: airim.message.message.ConfirmSync:input_type -> airim.message.ConfirmSyncRequest
+	21, // 35: airim.message.message.CheckStatus:input_type -> airim.message.CheckStatusRequest
+	25, // 36: airim.message.message.MarkRead:input_type -> airim.message.MarkReadRequest
+	14, // 37: airim.message.message.GetReadState:input_type -> airim.message.ConversationRequest
+	28, // 38: airim.message.message.ListConversations:input_type -> airim.message.ListRequest
+	32, // 39: airim.message.message.ListGroupConversations:input_type -> airim.message.ListGroupConversationsRequest
+	34, // 40: airim.message.message.AuthorizeMedia:input_type -> airim.message.AuthorizeMediaRequest
+	15, // 41: airim.message.message.Send:output_type -> airim.message.MessageResponse
+	15, // 42: airim.message.message.Revoke:output_type -> airim.message.MessageResponse
+	18, // 43: airim.message.message.Sync:output_type -> airim.message.PageResponse
+	18, // 44: airim.message.message.History:output_type -> airim.message.PageResponse
+	20, // 45: airim.message.message.ConfirmSync:output_type -> airim.message.CursorResponse
+	23, // 46: airim.message.message.CheckStatus:output_type -> airim.message.StatusResponse
+	27, // 47: airim.message.message.MarkRead:output_type -> airim.message.ReadResponse
+	27, // 48: airim.message.message.GetReadState:output_type -> airim.message.ReadResponse
+	30, // 49: airim.message.message.ListConversations:output_type -> airim.message.ListResponse
+	33, // 50: airim.message.message.ListGroupConversations:output_type -> airim.message.ListGroupConversationsResponse
+	35, // 51: airim.message.message.AuthorizeMedia:output_type -> airim.message.AuthorizeMediaResponse
+	41, // [41:52] is the sub-list for method output_type
+	30, // [30:41] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_message_api_proto_init() }
@@ -1729,14 +2658,21 @@ func file_message_api_proto_init() {
 	if File_message_api_proto != nil {
 		return
 	}
-	file_message_api_proto_msgTypes[6].OneofWrappers = []any{}
+	file_message_api_proto_msgTypes[8].OneofWrappers = []any{
+		(*MessageContent_Text)(nil),
+		(*MessageContent_RichText)(nil),
+		(*MessageContent_Media)(nil),
+		(*MessageContent_Link)(nil),
+		(*MessageContent_Encrypted)(nil),
+	}
+	file_message_api_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_message_api_proto_rawDesc), len(file_message_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   22,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

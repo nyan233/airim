@@ -8,16 +8,23 @@ import (
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	contact "github.com/nyan233/airim/service/contact/client"
+	group "github.com/nyan233/airim/service/group/client"
+	keyclient "github.com/nyan233/airim/service/key/client"
+	media "github.com/nyan233/airim/service/media/client"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 type Server struct {
 	db       *db.ORM
 	users    *user.Client
 	contacts *contact.Client
+	groups   *group.Client
+	keys     *keyclient.Client
+	media    *media.Client
 	mqtt     *mqtt.Client
 }
 
@@ -25,6 +32,8 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	s := &Server{
 		db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		contacts: contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
+		groups: group.NewClient(os.Getenv("AIRIM_GROUP_ADDR")), keys: keyclient.NewClient(os.Getenv("AIRIM_KEY_ADDR")),
+		media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")),
 	}
 	err := s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS message_conversations (
@@ -40,7 +49,16 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS message_sequence ON message_meta(conversation_id, msg_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS message_retry ON message_meta(conversation_id, sender_id, client_msg_id)`,
-		`CREATE TABLE IF NOT EXISTS message_content (record_key TEXT PRIMARY KEY, content TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS message_payloads (record_key TEXT PRIMARY KEY, data BLOB NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS message_group_streams (
+			id INTEGER PRIMARY KEY AUTO_INCREMENT, group_id TEXT NOT NULL, latest_msg_id INTEGER NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS message_group_id ON message_group_streams(group_id)`,
+		`CREATE TABLE IF NOT EXISTS message_group_outbox (
+			id TEXT PRIMARY KEY, group_id TEXT NOT NULL, msg_id INTEGER NOT NULL, event_type TEXT NOT NULL,
+			due_at_ms INTEGER NOT NULL, after_user_id INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS message_group_due ON message_group_outbox(due_at_ms)`,
 		`CREATE TABLE IF NOT EXISTS message_device_cursors (record_key TEXT PRIMARY KEY, synced_through INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS message_read_state (record_key TEXT PRIMARY KEY, state BLOB NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS message_outbox (
@@ -73,7 +91,7 @@ func (s *Server) identity(ctx context.Context, token string, peer int64) (*userp
 	return identity, nil
 }
 
-func getEntry(ctx context.Context, tx db.Selector, viewer int64, row *model.Meta) (*pb.Entry, error) {
+func getEntry(ctx context.Context, tx db.Selector, viewer int64, device string, row *model.Meta) (*pb.Entry, error) {
 	entry := &pb.Entry{
 		MsgId: row.MsgId, SenderId: row.SenderId, SentAtMs: row.SentAtMs, RevokedAtMs: row.RevokedAtMs,
 	}
@@ -83,13 +101,17 @@ func getEntry(ctx context.Context, tx db.Selector, viewer int64, row *model.Meta
 	if row.RevokedAtMs != 0 {
 		return entry, nil
 	}
-	body, err := db.First[model.Body](ctx, tx, eq("record_key", row.Key))
+	body, err := db.First[model.Payload](ctx, tx, eq("record_key", row.Key))
 	if err != nil {
 		return nil, err
 	}
 	if body == nil {
 		return nil, fmt.Errorf("message %s has no content", row.Key)
 	}
-	entry.Kind, entry.Content = pb.Kind(row.Kind), body.Content
+	content := &pb.MessageContent{}
+	if err := proto.Unmarshal(body.Data, content); err != nil {
+		return nil, fmt.Errorf("decode message %s: %w", row.Key, err)
+	}
+	entry.Kind, entry.Content = pb.Kind(row.Kind), contentForDevice(content, device)
 	return entry, nil
 }

@@ -198,28 +198,28 @@ func (x *ModelMeta) GetRevokedAtMs() int64 {
 	return 0
 }
 
-type ModelBody struct {
+type ModelPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ModelBody) Reset() {
-	*x = ModelBody{}
+func (x *ModelPayload) Reset() {
+	*x = ModelPayload{}
 	mi := &file_message_model_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ModelBody) String() string {
+func (x *ModelPayload) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ModelBody) ProtoMessage() {}
+func (*ModelPayload) ProtoMessage() {}
 
-func (x *ModelBody) ProtoReflect() protoreflect.Message {
+func (x *ModelPayload) ProtoReflect() protoreflect.Message {
 	mi := &file_message_model_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -231,23 +231,167 @@ func (x *ModelBody) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ModelBody.ProtoReflect.Descriptor instead.
-func (*ModelBody) Descriptor() ([]byte, []int) {
+// Deprecated: Use ModelPayload.ProtoReflect.Descriptor instead.
+func (*ModelPayload) Descriptor() ([]byte, []int) {
 	return file_message_model_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ModelBody) GetKey() string {
+func (x *ModelPayload) GetKey() string {
 	if x != nil {
 		return x.Key
 	}
 	return ""
 }
 
-func (x *ModelBody) GetContent() string {
+func (x *ModelPayload) GetData() []byte {
 	if x != nil {
-		return x.Content
+		return x.Data
+	}
+	return nil
+}
+
+type ModelGroupStream struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	LatestMsgId   int64                  `protobuf:"varint,3,opt,name=latest_msg_id,json=latestMsgId,proto3" json:"latest_msg_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelGroupStream) Reset() {
+	*x = ModelGroupStream{}
+	mi := &file_message_model_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelGroupStream) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelGroupStream) ProtoMessage() {}
+
+func (x *ModelGroupStream) ProtoReflect() protoreflect.Message {
+	mi := &file_message_model_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelGroupStream.ProtoReflect.Descriptor instead.
+func (*ModelGroupStream) Descriptor() ([]byte, []int) {
+	return file_message_model_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ModelGroupStream) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ModelGroupStream) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
 	}
 	return ""
+}
+
+func (x *ModelGroupStream) GetLatestMsgId() int64 {
+	if x != nil {
+		return x.LatestMsgId
+	}
+	return 0
+}
+
+type ModelGroupHint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MsgId         int64                  `protobuf:"varint,3,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	EventType     string                 `protobuf:"bytes,4,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
+	DueAtMs       int64                  `protobuf:"varint,5,opt,name=due_at_ms,json=dueAtMs,proto3" json:"due_at_ms,omitempty"`
+	AfterUserId   int64                  `protobuf:"varint,6,opt,name=after_user_id,json=afterUserId,proto3" json:"after_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelGroupHint) Reset() {
+	*x = ModelGroupHint{}
+	mi := &file_message_model_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelGroupHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelGroupHint) ProtoMessage() {}
+
+func (x *ModelGroupHint) ProtoReflect() protoreflect.Message {
+	mi := &file_message_model_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelGroupHint.ProtoReflect.Descriptor instead.
+func (*ModelGroupHint) Descriptor() ([]byte, []int) {
+	return file_message_model_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ModelGroupHint) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelGroupHint) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *ModelGroupHint) GetMsgId() int64 {
+	if x != nil {
+		return x.MsgId
+	}
+	return 0
+}
+
+func (x *ModelGroupHint) GetEventType() string {
+	if x != nil {
+		return x.EventType
+	}
+	return ""
+}
+
+func (x *ModelGroupHint) GetDueAtMs() int64 {
+	if x != nil {
+		return x.DueAtMs
+	}
+	return 0
+}
+
+func (x *ModelGroupHint) GetAfterUserId() int64 {
+	if x != nil {
+		return x.AfterUserId
+	}
+	return 0
 }
 
 type ModelCursor struct {
@@ -260,7 +404,7 @@ type ModelCursor struct {
 
 func (x *ModelCursor) Reset() {
 	*x = ModelCursor{}
-	mi := &file_message_model_proto_msgTypes[3]
+	mi := &file_message_model_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -272,7 +416,7 @@ func (x *ModelCursor) String() string {
 func (*ModelCursor) ProtoMessage() {}
 
 func (x *ModelCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[3]
+	mi := &file_message_model_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,7 +429,7 @@ func (x *ModelCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelCursor.ProtoReflect.Descriptor instead.
 func (*ModelCursor) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{3}
+	return file_message_model_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ModelCursor) GetKey() string {
@@ -312,7 +456,7 @@ type ModelRead struct {
 
 func (x *ModelRead) Reset() {
 	*x = ModelRead{}
-	mi := &file_message_model_proto_msgTypes[4]
+	mi := &file_message_model_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -324,7 +468,7 @@ func (x *ModelRead) String() string {
 func (*ModelRead) ProtoMessage() {}
 
 func (x *ModelRead) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[4]
+	mi := &file_message_model_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -337,7 +481,7 @@ func (x *ModelRead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelRead.ProtoReflect.Descriptor instead.
 func (*ModelRead) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{4}
+	return file_message_model_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ModelRead) GetKey() string {
@@ -368,7 +512,7 @@ type ModelOutbox struct {
 
 func (x *ModelOutbox) Reset() {
 	*x = ModelOutbox{}
-	mi := &file_message_model_proto_msgTypes[5]
+	mi := &file_message_model_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -380,7 +524,7 @@ func (x *ModelOutbox) String() string {
 func (*ModelOutbox) ProtoMessage() {}
 
 func (x *ModelOutbox) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[5]
+	mi := &file_message_model_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -393,7 +537,7 @@ func (x *ModelOutbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelOutbox.ProtoReflect.Descriptor instead.
 func (*ModelOutbox) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{5}
+	return file_message_model_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ModelOutbox) GetId() string {
@@ -481,14 +625,44 @@ const file_message_model_proto_rawDesc = "" +
 	"\rrevoked_at_msR\vrevokedAtMs:\x7f\xd2\xf3\x18{\n" +
 	"\fmessage_meta\x12-\n" +
 	"\x10message_sequence\x12\x0fconversation_id\x12\x06msg_id\x18\x01\x12<\n" +
-	"\rmessage_retry\x12\x0fconversation_id\x12\tsender_id\x12\rclient_msg_id\x18\x01\"q\n" +
-	"\tModelBody\x12$\n" +
+	"\rmessage_retry\x12\x0fconversation_id\x12\tsender_id\x12\rclient_msg_id\x18\x01\"l\n" +
+	"\fModelPayload\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
-	"record_key\x18\x01R\x03key\x12'\n" +
-	"\acontent\x18\x02 \x01(\tB\r\xda\xf3\x18\t\n" +
-	"\acontentR\acontent:\x15\xd2\xf3\x18\x11\n" +
-	"\x0fmessage_content\"\x8e\x01\n" +
+	"record_key\x18\x01R\x03key\x12\x1e\n" +
+	"\x04data\x18\x02 \x01(\fB\n" +
+	"\xda\xf3\x18\x06\n" +
+	"\x04dataR\x04data:\x16\xd2\xf3\x18\x12\n" +
+	"\x10message_payloads\"\xd1\x01\n" +
+	"\x10ModelGroupStream\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\x03B\f\xda\xf3\x18\b\n" +
+	"\x02id\x18\x01 \x01R\x02id\x12)\n" +
+	"\bgroup_id\x18\x02 \x01(\tB\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bgroup_idR\agroupId\x127\n" +
+	"\rlatest_msg_id\x18\x03 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rlatest_msg_idR\vlatestMsgId:;\xd2\xf3\x187\n" +
+	"\x15message_group_streams\x12\x1e\n" +
+	"\x10message_group_id\x12\bgroup_id\x18\x01\"\xcf\x02\n" +
+	"\x0eModelGroupHint\x12\x1a\n" +
+	"\x02id\x18\x01 \x01(\tB\n" +
+	"\xda\xf3\x18\x06\n" +
+	"\x02id\x18\x01R\x02id\x12)\n" +
+	"\bgroup_id\x18\x02 \x01(\tB\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bgroup_idR\agroupId\x12#\n" +
+	"\x06msg_id\x18\x03 \x01(\x03B\f\xda\xf3\x18\b\n" +
+	"\x06msg_idR\x05msgId\x12/\n" +
+	"\n" +
+	"event_type\x18\x04 \x01(\tB\x10\xda\xf3\x18\f\n" +
+	"\n" +
+	"event_typeR\teventType\x12+\n" +
+	"\tdue_at_ms\x18\x05 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
+	"\tdue_at_msR\adueAtMs\x127\n" +
+	"\rafter_user_id\x18\x06 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rafter_user_idR\vafterUserId::\xd2\xf3\x186\n" +
+	"\x14message_group_outbox\x12\x1e\n" +
+	"\x11message_group_due\x12\tdue_at_ms\"\x8e\x01\n" +
 	"\vModelCursor\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
@@ -534,14 +708,16 @@ func file_message_model_proto_rawDescGZIP() []byte {
 	return file_message_model_proto_rawDescData
 }
 
-var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_message_model_proto_goTypes = []any{
 	(*ModelConversation)(nil), // 0: airim.message.ModelConversation
 	(*ModelMeta)(nil),         // 1: airim.message.ModelMeta
-	(*ModelBody)(nil),         // 2: airim.message.ModelBody
-	(*ModelCursor)(nil),       // 3: airim.message.ModelCursor
-	(*ModelRead)(nil),         // 4: airim.message.ModelRead
-	(*ModelOutbox)(nil),       // 5: airim.message.ModelOutbox
+	(*ModelPayload)(nil),      // 2: airim.message.ModelPayload
+	(*ModelGroupStream)(nil),  // 3: airim.message.ModelGroupStream
+	(*ModelGroupHint)(nil),    // 4: airim.message.ModelGroupHint
+	(*ModelCursor)(nil),       // 5: airim.message.ModelCursor
+	(*ModelRead)(nil),         // 6: airim.message.ModelRead
+	(*ModelOutbox)(nil),       // 7: airim.message.ModelOutbox
 }
 var file_message_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -562,7 +738,7 @@ func file_message_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_message_model_proto_rawDesc), len(file_message_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

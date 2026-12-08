@@ -43,26 +43,26 @@ func deviceRequired(device string) error {
 }
 
 func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.PageResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	if err := deviceRequired(identity.DeviceId); err != nil {
+	if err := deviceRequired(target.device); err != nil {
 		return nil, err
 	}
-	return s.page(ctx, identity.UserId, identity.DeviceId, req.GetPeerId(), req.After, req.GetLimit(), false)
+	return s.page(ctx, target, req.After, req.GetLimit(), false)
 }
 
 func (s *Server) History(ctx context.Context, req *pb.HistoryRequest) (*pb.PageResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	before := req.GetBeforeMsgId()
-	return s.page(ctx, identity.UserId, "", req.GetPeerId(), &before, req.GetLimit(), true)
+	return s.page(ctx, target, &before, req.GetLimit(), true)
 }
 
-func (s *Server) page(ctx context.Context, owner int64, device string, peer int64, bound *int64, requestedLimit uint32, history bool) (*pb.PageResponse, error) {
+func (s *Server) page(ctx context.Context, target conversationTarget, bound *int64, requestedLimit uint32, history bool) (*pb.PageResponse, error) {
 	limit, err := pageLimit(requestedLimit)
 	if err != nil {
 		return nil, err
@@ -73,7 +73,7 @@ func (s *Server) page(ctx context.Context, owner int64, device string, peer int6
 	size := limit + 1
 	res := &pb.PageResponse{}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, owner, peer)
+		c, err := target.find(ctx, tx)
 		if err != nil || c == nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func (s *Server) page(ctx context.Context, owner int64, device string, peer int6
 		if bound != nil {
 			position = *bound
 		} else {
-			previous, err := cursor(ctx, tx, c.Id, owner, device)
+			previous, err := cursor(ctx, tx, c.id, target.owner, target.device)
 			if err != nil {
 				return err
 			}
@@ -89,13 +89,13 @@ func (s *Server) page(ctx context.Context, owner int64, device string, peer int6
 				position = previous.SyncedThrough
 			}
 		}
-		where := []db.Where{eq("conversation_id", c.Id)}
+		where := []db.Where{eq("conversation_id", c.id)}
 		if history {
 			if position > 0 {
 				where = append(where, rangeWhere("msg_id", db.Less, position))
 			}
 		} else {
-			if position > c.LatestMsgId {
+			if position > c.latest {
 				return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "cursor exceeds latest message")
 			}
 			where = append(where, rangeWhere("msg_id", db.Greater, position))
@@ -112,7 +112,7 @@ func (s *Server) page(ctx context.Context, owner int64, device string, peer int6
 			rows = rows[:limit]
 		}
 		for i := range rows {
-			entry, err := getEntry(ctx, tx, owner, &rows[i])
+			entry, err := getEntry(ctx, tx, target.owner, target.device, &rows[i])
 			if err != nil {
 				return err
 			}
@@ -125,11 +125,11 @@ func (s *Server) page(ctx context.Context, owner int64, device string, peer int6
 }
 
 func (s *Server) ConfirmSync(ctx context.Context, req *pb.ConfirmSyncRequest) (*pb.CursorResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	if err := deviceRequired(identity.DeviceId); err != nil {
+	if err := deviceRequired(target.device); err != nil {
 		return nil, err
 	}
 	position := req.GetSyncedThrough()
@@ -138,20 +138,20 @@ func (s *Server) ConfirmSync(ctx context.Context, req *pb.ConfirmSyncRequest) (*
 	}
 	res := &pb.CursorResponse{}
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, identity.UserId, req.PeerId)
+		c, err := target.find(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if c == nil || position > c.LatestMsgId {
+		if c == nil || position > c.latest {
 			return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "cursor exceeds latest message")
 		}
-		old, err := cursor(ctx, tx, c.Id, identity.UserId, identity.DeviceId)
+		old, err := cursor(ctx, tx, c.id, target.owner, target.device)
 		if err != nil {
 			return err
 		}
 		res.SyncedThrough = position
 		if old == nil {
-			_, err = tx.Insert(ctx, &model.Cursor{Key: cursorKey(c.Id, identity.UserId, identity.DeviceId), SyncedThrough: position})
+			_, err = tx.Insert(ctx, &model.Cursor{Key: cursorKey(c.id, target.owner, target.device), SyncedThrough: position})
 		} else if position > old.SyncedThrough {
 			_, err = tx.Update(ctx, old, db.Set{"synced_through": position}, eq("record_key", old.Key))
 		} else {
@@ -163,7 +163,7 @@ func (s *Server) ConfirmSync(ctx context.Context, req *pb.ConfirmSyncRequest) (*
 }
 
 func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*pb.StatusResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	target, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 	}
 	res := &pb.StatusResponse{CheckedAtMs: time.Now().UnixMilli() - 1}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, identity.UserId, req.PeerId)
+		c, err := target.find(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -180,7 +180,7 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
 		}
 		for _, id := range req.MsgIds {
-			row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.Id, id)))
+			row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.id, id)))
 			if err != nil {
 				return err
 			}

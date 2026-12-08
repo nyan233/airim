@@ -63,20 +63,66 @@ var tableForMeta = database.Table{
 
 func (Meta) DatabaseTable() *database.Table { return &tableForMeta }
 
-type Body struct {
-	Key     string
-	Content string
+type Payload struct {
+	Key  string
+	Data []byte
 }
 
-var tableForBody = database.Table{
-	Name: "message_content",
+var tableForPayload = database.Table{
+	Name: "message_payloads",
 	Columns: []database.Column{
 		{Name: "record_key", Field: "Key", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "content", Field: "Content", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "data", Field: "Data", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 }
 
-func (Body) DatabaseTable() *database.Table { return &tableForBody }
+func (Payload) DatabaseTable() *database.Table { return &tableForPayload }
+
+type GroupStream struct {
+	Id          int64
+	GroupId     string
+	LatestMsgId int64
+}
+
+var tableForGroupStream = database.Table{
+	Name: "message_group_streams",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "INTEGER", PrimaryKey: true, AutoIncrement: true, Nullable: false},
+		{Name: "group_id", Field: "GroupId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "latest_msg_id", Field: "LatestMsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "message_group_id", Columns: []string{"group_id"}, Unique: true},
+	},
+}
+
+func (GroupStream) DatabaseTable() *database.Table { return &tableForGroupStream }
+
+type GroupHint struct {
+	Id          string
+	GroupId     string
+	MsgId       int64
+	EventType   string
+	DueAtMs     int64
+	AfterUserId int64
+}
+
+var tableForGroupHint = database.Table{
+	Name: "message_group_outbox",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "group_id", Field: "GroupId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "after_user_id", Field: "AfterUserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "message_group_due", Columns: []string{"due_at_ms"}, Unique: false},
+	},
+}
+
+func (GroupHint) DatabaseTable() *database.Table { return &tableForGroupHint }
 
 type Cursor struct {
 	Key           string

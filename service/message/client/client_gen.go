@@ -102,3 +102,19 @@ func (c *Client) ListConversations(ctx context.Context, req *pb.ListRequest) (*p
 	}
 	return response, nil
 }
+
+func (c *Client) ListGroupConversations(ctx context.Context, req *pb.ListGroupConversationsRequest) (*pb.ListGroupConversationsResponse, error) {
+	response := new(pb.ListGroupConversationsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "ListGroupConversations", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AuthorizeMedia(ctx context.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
+	response := new(pb.AuthorizeMediaResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "AuthorizeMedia", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

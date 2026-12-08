@@ -33,13 +33,33 @@ message ModelMeta {
   int64 revoked_at_ms = 9 [(airim.orm.column) = { name: "revoked_at_ms" }];
 }
 
-message ModelBody {
-  option (airim.orm.table) = {
-    name: "message_content"
-
-  };
+message ModelPayload {
+  option (airim.orm.table) = { name: "message_payloads" };
   string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
-  string content = 2 [(airim.orm.column) = { name: "content" }];
+  bytes data = 2 [(airim.orm.column) = { name: "data" }];
+}
+
+message ModelGroupStream {
+  option (airim.orm.table) = {
+    name: "message_group_streams"
+    indexes: { name: "message_group_id" columns: ["group_id"] unique: true }
+  };
+  int64 id = 1 [(airim.orm.column) = { name: "id" primary_key: true auto_increment: true }];
+  string group_id = 2 [(airim.orm.column) = { name: "group_id" }];
+  int64 latest_msg_id = 3 [(airim.orm.column) = { name: "latest_msg_id" }];
+}
+
+message ModelGroupHint {
+  option (airim.orm.table) = {
+    name: "message_group_outbox"
+    indexes: { name: "message_group_due" columns: ["due_at_ms"] }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  string group_id = 2 [(airim.orm.column) = { name: "group_id" }];
+  int64 msg_id = 3 [(airim.orm.column) = { name: "msg_id" }];
+  string event_type = 4 [(airim.orm.column) = { name: "event_type" }];
+  int64 due_at_ms = 5 [(airim.orm.column) = { name: "due_at_ms" }];
+  int64 after_user_id = 6 [(airim.orm.column) = { name: "after_user_id" }];
 }
 
 message ModelCursor {

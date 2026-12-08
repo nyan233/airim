@@ -2,6 +2,11 @@ package pb
 
 import "github.com/nyan233/airim/infra/rpc"
 
+func (r *ListGroupConversationsResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *ListGroupConversationsResponse) SetStatus(s *Status) { r.Status = s }
+func (r *AuthorizeMediaResponse) RPCError() error             { return statusError(r.GetStatus()) }
+func (r *AuthorizeMediaResponse) SetStatus(s *Status)         { r.Status = s }
+
 func statusError(s *Status) error {
 	if s.GetCode() == ErrorCode_MESSAGE_SUCCESS {
 		return nil

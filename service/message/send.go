@@ -4,71 +4,32 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"regexp"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
-	jjs "github.com/nyan233/jjs-go"
 )
-
-var clientIDPattern = regexp.MustCompile("^[A-Za-z0-9_.-]{1,100}$")
 
 const revokeWindow = 5 * time.Minute
 
-type richNode struct {
-	Type   string `json:"type"`
-	Text   string `json:"text"`
-	UserID int64  `json:"user_id"`
-}
-
-func validateContent(req *pb.SendRequest, sender int64) error {
-	content := req.GetContent()
-	if !clientIDPattern.MatchString(req.GetClientMsgId()) || len(content) > 8192 || strings.TrimSpace(content) == "" || !utf8.ValidString(content) {
-		return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid client_msg_id or content")
-	}
-	switch req.GetKind() {
-	case pb.Kind_KIND_TEXT:
-		return nil
-	case pb.Kind_KIND_RICH_TEXT:
-		var nodes []richNode
-		if err := jjs.Unmarshal([]byte(content), &nodes); err != nil || len(nodes) == 0 || len(nodes) > 128 {
-			return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid rich text nodes")
-		}
-		for _, node := range nodes {
-			switch node.Type {
-			case "text":
-				if node.Text == "" || node.UserID != 0 {
-					return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid text node")
-				}
-			case "mention":
-				if node.Text == "" || (node.UserID != sender && node.UserID != req.PeerId) {
-					return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "mention must refer to a conversation participant")
-				}
-			default:
-				return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unknown rich text node")
-			}
+func (s *Server) sendAllowed(ctx context.Context, t conversationTarget) error {
+	if t.group != "" {
+		if !t.canSend {
+			return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "group speaking permission required")
 		}
 		return nil
-	default:
-		return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unsupported message kind")
 	}
-}
-
-func (s *Server) sendAllowed(ctx context.Context, sender, peer int64) error {
-	allowed, err := s.contacts.CheckRelationship(ctx, &contactpb.RelationshipRequest{UserId: sender, PeerId: peer})
+	allowed, err := s.contacts.CheckRelationship(ctx, &contactpb.RelationshipRequest{UserId: t.owner, PeerId: t.peer})
 	if err != nil {
 		return err
 	}
 	if !allowed.Accepted {
 		return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "only contacts may exchange new messages")
 	}
-	policy, err := s.users.GetChatPolicy(ctx, &userpb.ChatPolicyRequest{UserId: sender, PeerId: peer})
+	policy, err := s.users.GetChatPolicy(ctx, &userpb.ChatPolicyRequest{UserId: t.owner, PeerId: t.peer})
 	if err != nil {
 		return err
 	}
@@ -78,39 +39,38 @@ func (s *Server) sendAllowed(ctx context.Context, sender, peer int64) error {
 	return nil
 }
 
-func priorSend(ctx context.Context, tx *db.Tx, conversation *model.Conversation, sender int64, clientID, fingerprint string) (*pb.Entry, error) {
+func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversationTarget, clientID, fingerprint string) (*pb.Entry, error) {
 	if conversation == nil {
 		return nil, nil
 	}
-	row, err := db.First[model.Meta](ctx, tx, eq("conversation_id", conversation.Id), eq("sender_id", sender), eq("client_msg_id", clientID))
+	row, err := db.First[model.Meta](ctx, tx, eq("conversation_id", conversation.id), eq("sender_id", t.owner), eq("client_msg_id", clientID))
 	if row == nil || err != nil {
 		return nil, err
 	}
 	if row.Fingerprint != fingerprint {
 		return nil, reject(pb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT, "client_msg_id was used for different content")
 	}
-	return getEntry(ctx, tx, sender, row)
+	return getEntry(ctx, tx, t.owner, t.device, row)
 }
 
 func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
-	peer := req.GetPeerId()
-	identity, err := s.identity(ctx, req.GetSessionToken(), peer)
+	t, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	sender := identity.UserId
-	if err := validateContent(req, sender); err != nil {
+	data, err := checkedContent(req)
+	if err != nil {
 		return nil, err
 	}
-	digest := sha256.Sum256(append([]byte{byte(req.Kind)}, req.Content...))
+	digest := sha256.Sum256(append([]byte{byte(req.Kind)}, data...))
 	fingerprint := hex.EncodeToString(digest[:])
 	response := &pb.MessageResponse{}
-	findPrior := func(tx *db.Tx) (*model.Conversation, error) {
-		c, err := findConversation(ctx, tx, sender, peer)
+	findPrior := func(tx *db.Tx) (*stream, error) {
+		c, err := t.find(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		response.Message, err = priorSend(ctx, tx, c, sender, req.ClientMsgId, fingerprint)
+		response.Message, err = priorSend(ctx, tx, c, t, req.ClientMsgId, fingerprint)
 		return c, err
 	}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
@@ -120,7 +80,10 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 	if err != nil || response.Message != nil {
 		return response, err
 	}
-	if err := s.sendAllowed(ctx, sender, peer); err != nil {
+	if err := s.sendAllowed(ctx, t); err != nil {
+		return nil, err
+	}
+	if err := s.validateDeliveryContent(ctx, t, req); err != nil {
 		return nil, err
 	}
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
@@ -129,39 +92,34 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 			return err
 		}
 		if c == nil {
-			c = &model.Conversation{LowId: min(sender, peer), HighId: max(sender, peer)}
-			inserted, err := tx.Insert(ctx, c, "low_id", "high_id", "latest_msg_id")
+			c, err = t.create(ctx, tx)
 			if err != nil {
 				return err
 			}
-			c.Id = inserted.LastInsertID
 		}
-		c.LatestMsgId++
-		row := &model.Meta{
-			Key: key(c.Id, c.LatestMsgId), ConversationId: c.Id, MsgId: c.LatestMsgId,
-			SenderId: sender, ClientMsgId: req.ClientMsgId, Kind: int64(req.Kind),
-			Fingerprint: fingerprint, SentAtMs: time.Now().UnixMilli(),
-		}
-		if _, err := tx.Update(ctx, c, db.Set{"latest_msg_id": c.LatestMsgId}, eq("id", c.Id)); err != nil {
+		if err := c.advance(ctx, tx); err != nil {
 			return err
 		}
+		row := &model.Meta{Key: key(c.id, c.latest), ConversationId: c.id, MsgId: c.latest, SenderId: t.owner, ClientMsgId: req.ClientMsgId,
+			Kind: int64(req.Kind), Fingerprint: fingerprint, SentAtMs: time.Now().UnixMilli()}
 		if _, err := tx.Insert(ctx, row); err != nil {
 			return err
 		}
-		if _, err := tx.Insert(ctx, &model.Body{Key: row.Key, Content: req.Content}); err != nil {
+		if _, err := tx.Insert(ctx, &model.Payload{Key: row.Key, Data: data}); err != nil {
 			return err
 		}
-		if err := enqueueBoth(ctx, tx, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
+		if err := t.enqueueMessage(ctx, tx, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
 			return err
 		}
-		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: sender, ClientMsgId: req.ClientMsgId, Kind: req.Kind, Content: req.Content, SentAtMs: row.SentAtMs}
+		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
+			Content: contentForDevice(req.Content, t.device), SentAtMs: row.SentAtMs}
 		return nil
 	})
 	return response, err
 }
 
 func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.MessageResponse, error) {
-	identity, err := s.identity(ctx, req.GetSessionToken(), req.GetPeerId())
+	t, err := s.target(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -170,21 +128,21 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 	}
 	result := &pb.MessageResponse{}
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
-		c, err := findConversation(ctx, tx, identity.UserId, req.PeerId)
+		c, err := t.find(ctx, tx)
 		if err != nil {
 			return err
 		}
 		if c == nil {
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
 		}
-		row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.Id, req.MsgId)))
+		row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.id, req.MsgId)))
 		if err != nil {
 			return err
 		}
 		if row == nil {
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
 		}
-		if row.SenderId != identity.UserId {
+		if row.SenderId != t.owner {
 			return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "only the sender may revoke this message")
 		}
 		if row.RevokedAtMs == 0 {
@@ -196,14 +154,14 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			if _, err := tx.Update(ctx, row, db.Set{"revoked_at_ms": now}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if _, err := tx.Delete(ctx, &model.Body{}, eq("record_key", row.Key)); err != nil {
+			if _, err := tx.Delete(ctx, &model.Payload{}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if err := enqueueBoth(ctx, tx, c, row.MsgId, "message.revoked", now); err != nil {
+			if err := t.enqueueMessage(ctx, tx, c, row.MsgId, "message.revoked", now); err != nil {
 				return err
 			}
 		}
-		result.Message, err = getEntry(ctx, tx, identity.UserId, row)
+		result.Message, err = getEntry(ctx, tx, t.owner, t.device, row)
 		return err
 	})
 	return result, err
