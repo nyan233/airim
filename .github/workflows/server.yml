@@ -1,0 +1,40 @@
+name: Server CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux Go tests and Docker integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: infra/go.mod
+          cache-dependency-path: |
+            infra/go.sum
+            service/*/go.sum
+
+      - name: Test Go modules
+        run: |
+          for module in infra service/*/go.mod; do
+            go -C "${module%/go.mod}" test ./...
+          done
+
+      - name: Test the Docker Compose stack
+        run: bash infra/deploy/test-compose.sh

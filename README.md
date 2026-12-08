@@ -29,6 +29,20 @@ docker compose exec metakv metakvctl get greeting
 
 ## 开发与部署
 
+### 服务端集成测试
+
+GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket 和 storage HTTP 入口验证私聊、群聊、附件授权、设备密钥和头像上传。测试失败时输出容器状态和日志。
+
+在装有 Go、Docker Compose 和 OpenSSL 的 Linux 环境下，从仓库根目录运行。
+
+```sh
+bash infra/deploy/test-compose.sh
+```
+
+测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage 和 MQTT 端口分别为 18080、18081 和 17749，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT` 和 `AIRIM_CI_MQTT_PORT` 覆盖。
+
+### 构建与发布
+
 - 在仓库根目录运行 `go -C infra test ./...` 执行基础设施 Go 测试；业务服务（如 user）运行 `go -C service/<服务名> test ./...`。编译服务可直接使用仓库中的 PB 生成物。修改 proto 并重新生成时需要 `protoc` 和 `protoc-gen-go`。
 - 正式部署使用 Docker Swarm stack。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。Compose 用于本地开发联调，本地构建的默认镜像标签为 `airim/<服务名>:dev`。
 - 维护 SQL 通过内网 `database.Raw` 执行（服务端不限制语句类型，建表/改表是约定用法）；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
