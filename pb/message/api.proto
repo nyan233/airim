@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package airim.message;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/message/client/pb;pb";
+
+service message {
+  option (airim.map_status_errors) = true;
+  rpc Send(SendRequest) returns (MessageResponse);
+  rpc Revoke(MessageRequest) returns (MessageResponse);
+  rpc Sync(SyncRequest) returns (PageResponse);
+  rpc History(HistoryRequest) returns (PageResponse);
+  rpc ConfirmSync(ConfirmSyncRequest) returns (CursorResponse);
+  rpc CheckStatus(CheckStatusRequest) returns (StatusResponse);
+  rpc MarkRead(MarkReadRequest) returns (ReadResponse);
+  rpc GetReadState(ConversationRequest) returns (ReadResponse);
+  rpc ListConversations(ListRequest) returns (ListResponse);
+}
+
+enum ErrorCode {
+  MESSAGE_SUCCESS = 0;
+  MESSAGE_SYSTEM = -1;
+  MESSAGE_INVALID_ARGUMENT = 10000;
+  MESSAGE_NOT_FOUND = 10001;
+  MESSAGE_FORBIDDEN = 10002;
+  MESSAGE_IDEMPOTENCY_CONFLICT = 10003;
+  MESSAGE_REVOKE_EXPIRED = 10004;
+  MESSAGE_DEVICE_REQUIRED = 10005;
+}
+
+// code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
+message Status {
+  string source = 1;
+  ErrorCode code = 2;
+  string message = 3;
+}
+
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_TEXT = 1;
+  KIND_RICH_TEXT = 2;
+  KIND_IMAGE = 3;
+  KIND_AUDIO = 4;
+  KIND_VIDEO = 5;
+  KIND_FILE = 6;
+}
+message Entry {
+  int64 msg_id = 1;
+  int64 sender_id = 2;
+  string client_msg_id = 3;
+  Kind kind = 4;
+  string content = 5;
+  int64 sent_at_ms = 6;
+  int64 revoked_at_ms = 7;
+}
+message SendRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  string client_msg_id = 3;
+  Kind kind = 4;
+  string content = 5;
+}
+message MessageRequest { string session_token = 1; int64 peer_id = 2; int64 msg_id = 3; }
+message ConversationRequest { string session_token = 1; int64 peer_id = 2; }
+message MessageResponse { Status status = 1; Entry message = 2; }
+message SyncRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  optional int64 after = 3;
+  uint32 limit = 4;
+}
+message HistoryRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  int64 before_msg_id = 3;
+  uint32 limit = 4;
+}
+message PageResponse {
+  Status status = 1;
+  repeated Entry messages = 2;
+  int64 cursor = 3;
+  bool has_more = 4;
+}
+message ConfirmSyncRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  int64 synced_through = 3;
+}
+message CursorResponse { Status status = 1; int64 synced_through = 2; }
+message CheckStatusRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  repeated int64 msg_ids = 3;
+}
+message EntryStatus { int64 msg_id = 1; int64 revoked_at_ms = 2; }
+message StatusResponse {
+  Status status = 1;
+  repeated EntryStatus messages = 2;
+  int64 checked_at_ms = 3;
+}
+message ReadRange { int64 first = 1; int64 last = 2; }
+message MarkReadRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  repeated ReadRange ranges = 3;
+  int64 read_through = 4;
+}
+message ReadState { int64 read_through = 1; repeated ReadRange extra = 2; }
+message ReadResponse { Status status = 1; ReadState own = 2; ReadState peer = 3; }
+message ListRequest { string session_token = 1; int64 after_conversation_id = 2; uint32 limit = 3; }
+message Conversation {
+  int64 id = 1;
+  int64 peer_id = 2;
+  int64 latest_msg_id = 3;
+  int64 synced_through = 4;
+  ReadState own_read = 5;
+}
+message ListResponse { Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
+
+// Payload of MQTT notifications. Clients pull authoritative message and read state through the API.
+message NotificationHint { int64 peer_id = 1; int64 msg_id = 2; }

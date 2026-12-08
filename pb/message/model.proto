@@ -1,0 +1,74 @@
+syntax = "proto3";
+package airim.message;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/message/client/pb;pb";
+
+message ModelConversation {
+  option (airim.orm.table) = {
+    name: "message_conversations"
+    indexes: { name: "message_pair" columns: ["low_id", "high_id"] unique: true }
+    indexes: { name: "message_high" columns: ["high_id", "id"] }
+    indexes: { name: "message_low" columns: ["low_id", "id"] }
+  };
+  int64 id = 1 [(airim.orm.column) = { name: "id" primary_key: true auto_increment: true }];
+  int64 low_id = 2 [(airim.orm.column) = { name: "low_id" }];
+  int64 high_id = 3 [(airim.orm.column) = { name: "high_id" }];
+  int64 latest_msg_id = 4 [(airim.orm.column) = { name: "latest_msg_id" }];
+}
+
+message ModelMeta {
+  option (airim.orm.table) = {
+    name: "message_meta"
+    indexes: { name: "message_sequence" columns: ["conversation_id", "msg_id"] unique: true }
+    indexes: { name: "message_retry" columns: ["conversation_id", "sender_id", "client_msg_id"] unique: true }
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 conversation_id = 2 [(airim.orm.column) = { name: "conversation_id" }];
+  int64 msg_id = 3 [(airim.orm.column) = { name: "msg_id" }];
+  int64 sender_id = 4 [(airim.orm.column) = { name: "sender_id" }];
+  string client_msg_id = 5 [(airim.orm.column) = { name: "client_msg_id" }];
+  int64 kind = 6 [(airim.orm.column) = { name: "kind" }];
+  string fingerprint = 7 [(airim.orm.column) = { name: "fingerprint" }];
+  int64 sent_at_ms = 8 [(airim.orm.column) = { name: "sent_at_ms" }];
+  int64 revoked_at_ms = 9 [(airim.orm.column) = { name: "revoked_at_ms" }];
+}
+
+message ModelBody {
+  option (airim.orm.table) = {
+    name: "message_content"
+
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string content = 2 [(airim.orm.column) = { name: "content" }];
+}
+
+message ModelCursor {
+  option (airim.orm.table) = {
+    name: "message_device_cursors"
+
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 synced_through = 2 [(airim.orm.column) = { name: "synced_through" }];
+}
+
+message ModelRead {
+  option (airim.orm.table) = {
+    name: "message_read_state"
+
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  bytes state = 2 [(airim.orm.column) = { name: "state" }];
+}
+
+message ModelOutbox {
+  option (airim.orm.table) = {
+    name: "message_outbox"
+    indexes: { name: "message_outbox_due" columns: ["due_at_ms"] }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
+  int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
+  string event_type = 5 [(airim.orm.column) = { name: "event_type" }];
+  int64 due_at_ms = 6 [(airim.orm.column) = { name: "due_at_ms" }];
+}

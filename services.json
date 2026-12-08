@@ -105,5 +105,14 @@
         "port": 15093
       }
     ]
+  },
+  {
+    "service": "message",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 16458
+      }
+    ]
   }
 ]
