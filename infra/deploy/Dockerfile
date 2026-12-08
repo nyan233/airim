@@ -2,8 +2,12 @@ FROM golang:1.24.6-bookworm AS build
 WORKDIR /src
 COPY infra/go.mod infra/go.sum ./infra/
 COPY service/user/go.mod service/user/go.sum ./service/user/
+COPY service/contact/go.mod service/contact/go.sum ./service/contact/
+COPY service/message/go.mod service/message/go.sum ./service/message/
 RUN go -C infra mod download && \
-    go -C service/user mod download
+    go -C service/user mod download && \
+    go -C service/contact mod download && \
+    go -C service/message mod download
 COPY infra/ ./infra/
 COPY service/ ./service/
 ARG SERVICE

@@ -160,9 +160,32 @@ services:
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:?set the client-facing storage URL}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
+      AIRIM_MQTT_PUBLIC_URL: ${AIRIM_MQTT_PUBLIC_URL:-}
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
+
+  contact:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}contact:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
+
+  message:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}message:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
 
   gateway:
     <<: *service
@@ -171,7 +194,7 @@ services:
       <<: *env
       AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
       AIRIM_GATEWAY_METRICS: "1"
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar}"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations}"
     ports:
       - target: 8080
         published: ${AIRIM_GATEWAY_PORT:-8080}
