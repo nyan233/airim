@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package airim.media;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
+
+service media {
+  option (airim.map_status_errors) = true;
+  rpc BeginUpload(BeginUploadRequest) returns (UploadResponse);
+  rpc UploadChunk(UploadChunkRequest) returns (UploadResponse);
+  rpc CompleteUpload(CompleteUploadRequest) returns (UploadResponse);
+  rpc Get(DownloadRequest) returns (AssetResponse);
+  rpc DownloadChunk(DownloadChunkRequest) returns (ChunkResponse);
+  rpc CheckAttachment(CheckAttachmentRequest) returns (AssetResponse);
+}
+
+enum ErrorCode {
+  MEDIA_SUCCESS = 0;
+  MEDIA_SYSTEM = -1;
+  MEDIA_INVALID_ARGUMENT = 10000;
+  MEDIA_FORBIDDEN = 10001;
+  MEDIA_NOT_FOUND = 10002;
+  MEDIA_CONFLICT = 10003;
+  MEDIA_UNAVAILABLE = 10004;
+}
+
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+
+enum Mode { MODE_UNSPECIFIED = 0; MODE_SERVER_ENCRYPTED = 1; MODE_CLIENT_ENCRYPTED = 2; }
+message Asset {
+  string resource_id = 1;
+  int64 size = 2;
+  string media_type = 3;
+  string filename = 4;
+  Mode mode = 5;
+  bool ready = 6;
+  int64 chunk_size = 7;
+}
+message BeginUploadRequest {
+  string session_token = 1;
+  string request_id = 2;
+  int64 size = 3;
+  string media_type = 4;
+  string filename = 5;
+  Mode mode = 6;
+}
+message UploadChunkRequest { string session_token = 1; string resource_id = 2; int64 index = 3; bytes data = 4; }
+message CompleteUploadRequest { string session_token = 1; string resource_id = 2; }
+message UploadResponse { Status status = 1; Asset asset = 2; int64 next_chunk = 3; }
+message DownloadRequest {
+  string session_token = 1; string resource_id = 2;
+  int64 peer_id = 3; string group_id = 4; int64 msg_id = 5;
+}
+message DownloadChunkRequest { DownloadRequest resource = 1; int64 index = 2; }
+message AssetResponse { Status status = 1; Asset asset = 2; }
+message ChunkResponse { Status status = 1; bytes data = 2; }
+message CheckAttachmentRequest { string resource_id = 1; int64 user_id = 2; }

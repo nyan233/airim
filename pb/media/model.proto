@@ -1,0 +1,30 @@
+syntax = "proto3";
+package airim.media;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
+
+message ModelAsset {
+  option (airim.orm.table) = {
+    name: "media_assets"
+    indexes: { name: "media_upload_operation" columns: ["owner_id", "request_id"] unique: true }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  int64 owner_id = 2 [(airim.orm.column) = { name: "owner_id" }];
+  string request_id = 3 [(airim.orm.column) = { name: "request_id" }];
+  int64 size = 4 [(airim.orm.column) = { name: "size" }];
+  string media_type = 5 [(airim.orm.column) = { name: "media_type" }];
+  string filename = 6 [(airim.orm.column) = { name: "filename" }];
+  int64 mode = 7 [(airim.orm.column) = { name: "mode" }];
+  int64 next_chunk = 8 [(airim.orm.column) = { name: "next_chunk" }];
+  bool ready = 9 [(airim.orm.column) = { name: "ready" }];
+  string key_id = 10 [(airim.orm.column) = { name: "key_id" }];
+}
+
+message ModelChunk {
+  option (airim.orm.table) = {
+    name: "media_chunks"
+
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  bytes data = 2 [(airim.orm.column) = { name: "data" }];
+}
