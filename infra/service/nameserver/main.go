@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	rpc.Main("nameserver", func(ctx context.Context) error {
+	rpc.Main(ServiceName, func(ctx context.Context) error {
 		addr, err := rpc.Addr("metakv", "rpc")
 		if err != nil {
 			return err

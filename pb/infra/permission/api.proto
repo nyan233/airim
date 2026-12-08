@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package airim.infra.permission;
+option go_package = "github.com/nyan233/airim/infra/service/permission/client/pb;pb";
+
+enum ErrorCode {
+  PERMISSION_SUCCESS = 0;
+  PERMISSION_SYSTEM_ERROR = -1;
+  PERMISSION_INVALID_ARGUMENT = 10001;
+  PERMISSION_NOT_FOUND = 10002;
+  PERMISSION_VERSION_CONFLICT = 10003;
+  PERMISSION_BUILTIN_ROLE = 10004;
+  PERMISSION_ROLE_IN_USE = 10005;
+  PERMISSION_DENIED = 10006;
+}
+
+message Status {
+  string source = 1;
+  ErrorCode code = 2;
+  string message = 3;
+}
+
+// Permission names are exact matches. Only the built-in superadmin may use "*".
+message PermissionSet { repeated string permissions = 1; }
+
+message Role {
+  string role_id = 1;
+  string name = 2;
+  repeated string permissions = 3;
+  bool builtin = 4;
+  int64 version = 5;
+  bool deleted = 6;
+  int64 created_at_ms = 7;
+  int64 updated_at_ms = 8;
+}
+
+// Version 0 creates a role. Updates and revivals require its current version.
+message PutRoleRequest {
+  string role_id = 1;
+  string name = 2;
+  repeated string permissions = 3;
+  int64 expected_version = 4;
+}
+message GetRoleRequest { string role_id = 1; }
+message RoleResponse { Status status = 1; Role role = 2; }
+message DeleteRoleRequest { string role_id = 1; int64 expected_version = 2; }
+message ListRolesRequest {
+  string after_role_id = 1;
+  uint32 limit = 2;
+  bool include_deleted = 3;
+}
+message ListRolesResponse {
+  Status status = 1;
+  repeated Role roles = 2;
+  string next_after_role_id = 3;
+}
+
+// A key is an opaque subject identifier, not necessarily a user ID.
+message Subject {
+  string key = 1;
+  string role_id = 2;
+  int64 version = 3;
+  int64 updated_at_ms = 4;
+}
+// Replaces the single role atomically. An empty role_id revokes the binding.
+message SetSubjectRoleRequest {
+  string key = 1;
+  string role_id = 2;
+  int64 expected_version = 3;
+}
+message GetSubjectRequest { string key = 1; }
+message SubjectResponse { Status status = 1; Subject subject = 2; }
+message ListSubjectsRequest { string after_key = 1; uint32 limit = 2; }
+message ListSubjectsResponse {
+  Status status = 1;
+  repeated Subject subjects = 2;
+  string next_after_key = 3;
+}
+
+message CheckRequest { string key = 1; repeated string permissions = 2; }
+message Decision {
+  string permission = 1;
+  bool allowed = 2;
+  string matched_role_id = 3;
+}
+// A denied decision is a successful check, not a storage or RPC error.
+message CheckResponse {
+  Status status = 1;
+  repeated Decision decisions = 2;
+  bool all_allowed = 3;
+  int64 subject_version = 4;
+}
+message NodeStatusRequest {}
+message NodeStatusResponse { Status status = 1; bool ready = 2; }
+
+service permission {
+  rpc PutRole(PutRoleRequest) returns (RoleResponse);
+  rpc GetRole(GetRoleRequest) returns (RoleResponse);
+  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse);
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+  rpc SetSubjectRole(SetSubjectRoleRequest) returns (SubjectResponse);
+  rpc GetSubject(GetSubjectRequest) returns (SubjectResponse);
+  rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse);
+  rpc Check(CheckRequest) returns (CheckResponse);
+  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse);
+}

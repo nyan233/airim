@@ -16,6 +16,7 @@ service/
     cmd/main.go                进程入口
 infra/
   go.mod
+  config/                       服务配置库，支持 TOML 和 metakv JSON
   logging.md                   日志基础设施设计（JSON 日志与 VictoriaLogs）
   mqtt.md                      MQTT 设备接入与事件通知设计
   mq.md                        MQ 投递模式、管理与运维 RPC 设计
@@ -39,13 +40,19 @@ infra/
     mq/                        持久化消息与 RPC 投递服务
       client/
       main.go
+    permission/                通用 key 的单角色 RBAC 权限服务
+      client/
+      main.go
   cmd/
     metakvctl/                 KV 命令行客户端
+    configctl/                 读取、修改和删除 metakv 配置
     mqctl/                     MQ 管理与运维工具
+    permissioncheck/           权限服务及 database 就绪检查
     orm-model-gen/             从 PB 表模型生成 Go 代码
     service-gen/               从服务 proto 生成或补齐 Go 服务骨架
   deploy/
-    compose.yaml               建议的全量部署入口，覆盖 infra 服务和业务服务
+    README.md                  Swarm 正式部署目标、扩容边界与迁移验收
+    compose.yaml               本地开发和单机联调入口，覆盖 infra 与业务服务
 ```
 
 ## 公共资源
@@ -119,7 +126,7 @@ service/profile/
     pb/                 protoc 生成的请求、响应等 Go 类型
     model/              orm-model-gen 为本服务的 Model* 消息生成的 ORM 类型
     client_gen.go       类型化 RPC 客户端和 NewClient 构造函数
-  configs/              服务配置骨架
+  config/config.toml    服务 TOML 配置模板
   cmd/main.go           服务启动入口
   server.go             Server 类型和默认的 UnImpl 方法桩
 ```
@@ -142,13 +149,13 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 
 服务骨架采用只增策略。配置和启动入口首次创建后由开发者维护。PB 类型、ORM 类型、类型化客户端和注册绑定属于可再生文件，建议用标准生成标记明确归属，随当前契约重新生成。生成器应先检查目标包、签名和文件归属，再写入产物，避免一次冲突留下半套新绑定。
 
-## Docker Compose 部署与运维
+## Docker Swarm 部署与运维
 
-所有基础设施服务和业务服务统一通过 Docker Compose 部署。当前部署清单包含 database、metakv、nameserver、gateway、storage 和 user 业务服务。镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。新增业务服务发布时，将其镜像加入同一清单的默认启动集合。首次部署使用同一版本的清单和仓库根目录的 `services.json`，保留它们的相对路径。[部署清单](deploy/compose.yaml)
+所有基础设施服务和业务服务的正式部署目标统一改为 Docker Swarm，使用 `docker stack deploy` 管理副本、调度、网络和滚动更新。Compose 保留为本地开发和单机联调入口。当前可运行清单仍是 [compose.yaml](deploy/compose.yaml)，包含 database、metakv、nameserver、gateway、storage、user、mq、mqtt 和 permission；Swarm stack 清单及运行适配尚待实现。服务扩容边界和具体迁移顺序见 [Swarm 部署设计](deploy/README.md)。
 
-### 首次部署
+### 本地开发与单机联调
 
-发布清单和镜像就绪后，在包含 `compose.yaml` 的目录执行以下命令。先核对服务列表，再一次拉取全部镜像。拉取成功后启动并检查每个服务的状态。[Compose 镜像拉取](https://docs.docker.com/reference/cli/docker/compose/pull/) · [Compose 启动命令](https://docs.docker.com/reference/cli/docker/compose/up/)
+在 `infra/deploy/` 执行以下命令，核对服务后拉取已发布镜像并启动。本地源码构建可用 `docker compose build` 代替拉取；镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。[Compose 镜像拉取](https://docs.docker.com/reference/cli/docker/compose/pull/) · [Compose 启动命令](https://docs.docker.com/reference/cli/docker/compose/up/)
 
 ```sh
 docker compose config --services
@@ -157,17 +164,16 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-建议把同一版本的 `services.json` 只读挂载到服务容器。metakv 先打开自己的 sokv 数据卷并监听 RPC，nameserver 通过 Compose 服务名 `metakv` 和登记的 RPC 端口访问它。nameserver 就绪后，其他服务通过 `nameserver` 和对应端口注册，公布容器网络内可达的地址。metakv 的就绪检查只依赖本地存储和 RPC，便于 nameserver 启动后再补注册。清单通过 `healthcheck` 和 `depends_on.condition: service_healthy` 表达启动依赖。内部 RPC 走 Compose 网络，按需将 gateway HTTP 等对外入口映射到宿主机。[Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)
+本地 Compose 挂载同一版本的 `services.json`，通过 `healthcheck` 和 `depends_on.condition: service_healthy` 表达启动依赖。metakv 监听后，nameserver 通过 `metakv` 和登记的 RPC 端口访问它，其余服务通过 `nameserver` 注册。Swarm 不沿用此启动依赖机制，需通过重试和重启策略恢复，内部引导地址与具体实例地址分开维护。[Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)
 
-### 日常运维
+### 正式部署与扩容约定
 
-| 操作 | 在部署目录执行 |
-| --- | --- |
-| 检查运行状态和日志 | `docker compose ps -a` 检查退出或未就绪的服务，`docker compose logs --tail=100 -f gateway` 跟踪网关日志 |
-| 更新单个服务 | 例如更新 gateway，先将部署清单切到目标镜像版本，执行 `docker compose pull gateway`，再执行 `docker compose up -d --no-deps --wait gateway` |
-| 停机维护与恢复 | `docker compose stop` 触发正常停机，服务按下架流程退出。维护完成后执行 `docker compose up -d --wait` |
+- 镜像预先构建并推送至所有节点可访问的仓库；Swarm 清单使用版本化 config 挂载 `services.json`，敏感文件使用 secrets。Swarm 不负责构建镜像。
+- gateway 和无状态业务服务优先开放多副本；nameserver 的多副本共享 metakv。每个 RPC 实例登记自身可达地址，补齐租约及异常失效清理后再验收扩容。
+- database、metakv、mq、当前 mqtt 和 storage 保持一个副本。MQTT 多实例需先实现共享设备路由与指定实例投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
+- 持久化服务使用独立数据卷并固定数据节点，默认 local volume 不会随任务跨节点迁移。更新采用 `stop-first`；存储格式变更前正常停机并备份，恢复时使用与备份格式兼容的镜像。
 
-database 保持单实例。database 和 metakv 分别使用独立的命名卷保存 sokv 数据，容器更新时沿用各自的数据卷。涉及存储格式变更时，先让对应服务正常停机并备份完整数据卷，记录配套镜像版本；恢复时使用与备份格式兼容的镜像。
+正式运维使用 `docker stack services`、`docker stack ps`、`docker service logs`、`docker service scale` 和 `docker service rollback`；清单、镜像及配置版本保持一致。具体命令与迁移验收见 [Swarm 部署设计](deploy/README.md)。
 
 | 配置 | 用途 |
 | --- | --- |
@@ -285,6 +291,16 @@ MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册
 3. 下游 JSON 编解码器将请求读入方法声明的 Go 请求类型，将处理结果编码为 JSON。网关取出响应负载，以 `application/json` 返回给 HTTP 调用方。
 
 对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，具体 HTTP 状态码和错误体待定义。只有显式开放的方法进入网关路由，database 的运维 `Raw` 留在内网。infra 服务默认通过 `AIRIM_RPC_DENY_FROM_SERVICE=gateway` 拒绝经网关转发的调用（nameserver 因网关服务发现需要除外），因此即使网关白名单误配，外部也到不了 database、metakv 和 storage。
+
+## 服务配置
+
+每个服务提供包级 `ServiceName`，声明值取自 proto 的 service name，供 RPC 注册、MQ 和配置等调用方复用。HTTP gateway 单独定义名称。service-gen 会生成该变量及 `config/config.toml`，保留已有的 TOML 内容。
+
+服务通过 `NewTomlConfig` 指定文件路径，或向 `NewJsonConfig` 分别传入服务名和配置名。配置库使用固定的 `config` 桶，通过 `atomic.Value` 发布内存快照。外部工具 `configctl` 使用 `服务名/配置名`，提供读取、版本校验写入和删除。用法见[服务配置说明](config/README.md)。
+
+## RBAC 权限服务
+
+permission 使用 database 保存角色权限及 `key → role_id` 绑定。key 为通用主体标识，每个 key 只绑定一个角色；内置用户、运营、运维、管理员、超管五种角色，普通角色显式配置权限，超管拥有全部权限。支持自定义角色、版本校验的绑定/撤权、批量权限检查和分页管理查询，所有 RPC 始终拒绝 gateway 直调。业务在认证主体后使用 Go 客户端 `Allowed` / `Require` 接入。接口、管理边界与部署见 [permission 服务说明](service/permission/README.md)。
 
 ## 日志
 

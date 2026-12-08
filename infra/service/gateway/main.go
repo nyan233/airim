@@ -13,12 +13,15 @@ import (
 	nameserver "github.com/nyan233/airim/infra/service/nameserver/client"
 )
 
+// ServiceName identifies the HTTP gateway, which has no protobuf service.
+var ServiceName = "gateway"
+
 func main() {
-	rpc.Main("gateway", run)
+	rpc.Main(ServiceName, run)
 }
 
 func run(ctx context.Context) error {
-	port, err := rpc.Port("gateway", "http")
+	port, err := rpc.Port(ServiceName, "http")
 	if err != nil {
 		return err
 	}

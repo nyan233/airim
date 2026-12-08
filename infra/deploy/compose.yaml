@@ -166,6 +166,26 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
 
+  permission:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}permission:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: permission}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: permission
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, permission, rpc]
+      start_period: 30s
+
   gateway:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}

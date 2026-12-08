@@ -11,6 +11,9 @@ import (
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
 
+// ServiceName is the service name declared in protobuf.
+var ServiceName = "user"
+
 // ErrUnimplemented is returned by service method stubs.
 var ErrUnimplemented = errors.New("RPC method is unimplemented")
 
@@ -19,7 +22,7 @@ type rpcMethods struct {
 }
 
 func serve(ctx context.Context, server *Server) error {
-	return rpc.Serve(ctx, "user", &rpcMethods{server: server})
+	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
 func (m *rpcMethods) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {

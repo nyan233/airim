@@ -42,7 +42,8 @@ func planService(plan *writePlan, service serviceDefinition, packages map[string
 	if err := plan.generated(registrationPath, registration, generatedMarker); err != nil {
 		return err
 	}
-	if err := plan.create(path.Join(service.dir, "configs/.gitkeep"), []byte{}); err != nil {
+	configTemplate := fmt.Appendf(nil, "# %s service configuration.\n# Add fields matching your Go config type's TOML tags.\n", service.name)
+	if err := plan.create(path.Join(service.dir, "config/config.toml"), configTemplate); err != nil {
 		return err
 	}
 	return planEntrypoint(plan, service, dependencies)
@@ -136,7 +137,10 @@ func renderRegistration(service serviceDefinition) ([]byte, error) {
 		imports.use(rpcContext, "lrpcctx")
 	}
 	var body bytes.Buffer
-	fmt.Fprintf(&body, `// ErrUnimplemented is returned by service method stubs.
+	fmt.Fprintf(&body, `// ServiceName is the service name declared in protobuf.
+var ServiceName = %q
+
+// ErrUnimplemented is returned by service method stubs.
 var ErrUnimplemented = errors.New("RPC method is unimplemented")
 
 type rpcMethods struct {
@@ -144,7 +148,7 @@ type rpcMethods struct {
 }
 
 func serve(ctx context.Context, server *Server) error {
-	return rpc.Serve(ctx, %q, &rpcMethods{server: server})
+	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 `, service.name)
 	for _, m := range service.methods {
@@ -188,11 +192,11 @@ import (
 )
 
 func main() {
-	rpc.Main(%q, func(ctx context.Context) error {
+	rpc.Main(%sServiceName, func(ctx context.Context) error {
 		return %s(ctx, &%sServer{})
 	})
 }
-`, imports.String(), service.name, serve, prefix)))
+`, imports.String(), prefix, serve, prefix)))
 	if err != nil {
 		return err
 	}

@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	rpc.Main("user", func(ctx context.Context) error {
+	rpc.Main(service.ServiceName, func(ctx context.Context) error {
 		server, err := service.NewFromEnv(ctx)
 		if err != nil {
 			return err

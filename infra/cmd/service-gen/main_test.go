@@ -67,6 +67,13 @@ service profile {`+methods+`}
 		}
 	}
 	gen()
+	const configPath = "service/profile/config/config.toml"
+	if !strings.Contains(read(configPath), "profile service configuration") ||
+		!strings.Contains(read("service/profile/cmd/main.go"), "rpc.Main(service.ServiceName") ||
+		!strings.Contains(read("service/profile/registration_gen.go"), `var ServiceName = "profile"`) {
+		t.Fatal("missing configuration template or protobuf ServiceName")
+	}
+	write(configPath, "enabled = true\n")
 	const users = "service/profile/users.go"
 	const moved = "service/profile/handled.go"
 	const bindings = "service/profile/registration_gen.go"
@@ -77,6 +84,9 @@ service profile {`+methods+`}
 	}
 	writeMethods(strings.Replace(first, "users.go", "other.go", 1) + second)
 	gen()
+	if read(configPath) != "enabled = true\n" {
+		t.Fatal("regeneration overwrote the service's TOML file")
+	}
 	if read(moved) != implementation || !strings.Contains(read(users), "func (s *Server) List(") {
 		t.Fatal("generation did not preserve the moved method and add the new method")
 	}

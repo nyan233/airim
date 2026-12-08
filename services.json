@@ -78,5 +78,14 @@
         "port": 17748
       }
     ]
+  },
+  {
+    "service": "permission",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 9072
+      }
+    ]
   }
 ]

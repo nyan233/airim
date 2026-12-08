@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	rpc.Main("mq", func(ctx context.Context) (err error) {
+	rpc.Main(ServiceName, func(ctx context.Context) (err error) {
 		dir := os.Getenv("AIRIM_DATA_DIR")
 		if dir == "" {
 			dir = "data/mq"
@@ -44,7 +44,7 @@ func main() {
 			}
 			watchDone <- watchErr
 		}()
-		err = rpc.ServeWithLifecycle(runCtx, "mq", &rpcMethods{server: s}, rpc.Lifecycle{
+		err = rpc.ServeWithLifecycle(runCtx, ServiceName, &rpcMethods{server: s}, rpc.Lifecycle{
 			Registered: func() {
 				s.mu.Lock()
 				if !s.draining {

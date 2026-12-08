@@ -44,5 +44,5 @@ func run(ctx context.Context) (err error) {
 }
 
 func main() {
-	rpc.Main("database", run)
+	rpc.Main(ServiceName, run)
 }

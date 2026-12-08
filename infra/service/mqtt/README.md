@@ -1,6 +1,6 @@
 # MQTT 服务
 
-本服务通过 Mochi MQTT v2.7.9 提供 MQTT over WebSocket，内部设备管理和业务通知使用 littlerpc。设备凭证、nonce 防重放、在线状态和 presence outbox 都存于 database。设备上下线通过现有 MQ 的有序 topic 通知业务服务。完整协议见 [PB](../../../../pb/infra/mqtt/api.proto) 和 [presence 事件](../../../../pb/infra/mqtt/events.proto)，设计背景见 [MQTT 设计](../../mqtt.md)。
+本服务通过 Mochi MQTT v2.7.9 提供 MQTT over WebSocket，内部设备管理和业务通知使用 littlerpc。设备凭证、nonce 防重放、在线状态和 presence outbox 都存于 database。设备上下线通过现有 MQ 的有序 topic 通知业务服务。完整协议见 [PB](../../../pb/infra/mqtt/api.proto) 和 [presence 事件](../../../pb/infra/mqtt/events.proto)，设计背景见 [MQTT 设计](../../mqtt.md)。
 
 ## 启动与部署
 
@@ -25,6 +25,8 @@ Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `
 默认 WS 用于本地开发；加密部署使用 WSS。可通过 Compose override 挂载证书和私钥，并设置上述两个文件路径；证书必须覆盖实际连接地址的 DNS/IP SAN。也可以由受信反向代理终止 WSS，后端的 WS 网络需受部署保护。客户端应信任部署 CA 并验证主机名，禁止忽略验证。实现测试覆盖受信证书、未知 CA 和主机名不匹配。
 
 首版只支持一个有效 MQTT 运行进程。每次启动递增 database 中的运行代次，所有状态事务和后台 outbox 操作校验代次；新进程接管后旧进程检测到代次变化会停止。这个机制用于避免旧进程继续改状态，不提供多节点设备路由、租约或负载均衡。请勿将独立 MQTT 副本作为集群扩容。
+
+正式部署目标改为 [Docker Swarm](../../deploy/README.md)，上述 Compose 用于本地开发和单机联调。当前尚未交付 Swarm stack；迁移首版 MQTT 仍保持一个副本。新版消息架构中的统一入口、多实例设备路由、定向投递和跨节点重连属于后续实现目标，详见 [MQTT 多实例设计](../../mqtt.md#多实例目标统一入口与设备路由)。目前登录响应尚未提供统一 MQTT 入口。
 
 ## 注册、连接与权限
 

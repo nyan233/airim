@@ -21,7 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func main() { rpc.Main("mqtt", run) }
+func main() { rpc.Main(ServiceName, run) }
 
 func mqttTLS() (*tls.Config, error) {
 	certPath, keyPath := os.Getenv("AIRIM_MQTT_TLS_CERT_FILE"), os.Getenv("AIRIM_MQTT_TLS_KEY_FILE")
@@ -39,7 +39,7 @@ func mqttTLS() (*tls.Config, error) {
 }
 
 func run(ctx context.Context) error {
-	port, err := rpc.Port("mqtt", "mqtt_ws")
+	port, err := rpc.Port(ServiceName, "mqtt_ws")
 	if err != nil {
 		return err
 	}
@@ -118,7 +118,7 @@ func run(ctx context.Context) error {
 			s.mu.Unlock()
 		}
 	}()
-	err = rpc.ServeWithLifecycle(runCtx, "mqtt", &rpcMethods{server: s}, rpc.Lifecycle{
+	err = rpc.ServeWithLifecycle(runCtx, ServiceName, &rpcMethods{server: s}, rpc.Lifecycle{
 		Registered: func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()

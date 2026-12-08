@@ -11,6 +11,9 @@ import (
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
 
+// ServiceName is the service name declared in protobuf.
+var ServiceName = "storage"
+
 // ErrUnimplemented is returned by service method stubs.
 var ErrUnimplemented = errors.New("RPC method is unimplemented")
 
@@ -19,7 +22,7 @@ type rpcMethods struct {
 }
 
 func serve(ctx context.Context, server *Server) error {
-	return rpc.Serve(ctx, "storage", &rpcMethods{server: server})
+	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
 func (m *rpcMethods) ApplyUpload(ctx *lrpcctx.Context, req *pb.ApplyUploadRequest) (*pb.ApplyUploadResponse, error) {

@@ -13,11 +13,11 @@ import (
 )
 
 func main() {
-	rpc.Main("storage", run)
+	rpc.Main(ServiceName, run)
 }
 
 func run(ctx context.Context) error {
-	port, err := rpc.Port("storage", "http")
+	port, err := rpc.Port(ServiceName, "http")
 	if err != nil {
 		return err
 	}

@@ -13,6 +13,7 @@ require (
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
 	github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6
 	github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6
+	github.com/pelletier/go-toml/v2 v2.3.1
 	google.golang.org/protobuf v1.36.6
 )
 
