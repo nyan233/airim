@@ -30,6 +30,14 @@ var file_options_method_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "bytes,51001,opt,name=impl_file",
 		Filename:      "options/method.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.ServiceOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51004,
+		Name:          "airim.map_status_errors",
+		Tag:           "varint,51004,opt,name=map_status_errors",
+		Filename:      "options/method.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -38,22 +46,33 @@ var (
 	E_ImplFile = &file_options_method_proto_extTypes[0]
 )
 
+// Extension fields to descriptorpb.ServiceOptions.
+var (
+	// Wrap generated RPC handlers with the service package's rpcResult function.
+	//
+	// optional bool map_status_errors = 51004;
+	E_MapStatusErrors = &file_options_method_proto_extTypes[1]
+)
+
 var File_options_method_proto protoreflect.FileDescriptor
 
 const file_options_method_proto_rawDesc = "" +
 	"\n" +
 	"\x14options/method.proto\x12\x05airim\x1a google/protobuf/descriptor.proto:=\n" +
-	"\timpl_file\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\tR\bimplFileB3Z1github.com/nyan233/airim/infra/pb/options;optionsb\x06proto3"
+	"\timpl_file\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\tR\bimplFile:M\n" +
+	"\x11map_status_errors\x12\x1f.google.protobuf.ServiceOptions\x18\xbc\x8e\x03 \x01(\bR\x0fmapStatusErrorsB3Z1github.com/nyan233/airim/infra/pb/options;optionsb\x06proto3"
 
 var file_options_method_proto_goTypes = []any{
-	(*descriptorpb.MethodOptions)(nil), // 0: google.protobuf.MethodOptions
+	(*descriptorpb.MethodOptions)(nil),  // 0: google.protobuf.MethodOptions
+	(*descriptorpb.ServiceOptions)(nil), // 1: google.protobuf.ServiceOptions
 }
 var file_options_method_proto_depIdxs = []int32{
 	0, // 0: airim.impl_file:extendee -> google.protobuf.MethodOptions
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	0, // [0:1] is the sub-list for extension extendee
+	1, // 1: airim.map_status_errors:extendee -> google.protobuf.ServiceOptions
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	0, // [0:2] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
 }
 
@@ -69,7 +88,7 @@ func file_options_method_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_options_method_proto_rawDesc), len(file_options_method_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   0,
-			NumExtensions: 1,
+			NumExtensions: 2,
 			NumServices:   0,
 		},
 		GoTypes:           file_options_method_proto_goTypes,

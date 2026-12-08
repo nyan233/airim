@@ -152,11 +152,15 @@ func serve(ctx context.Context, server *Server) error {
 }
 `, service.name)
 	for _, m := range service.methods {
+		call := fmt.Sprintf("return m.server.%s(ctx, req)", m.name)
+		if service.mapErrors {
+			call = fmt.Sprintf("response, err := m.server.%s(ctx, req)\n\treturn rpcResult(ctx, response, err)", m.name)
+		}
 		fmt.Fprintf(&body, `
 func (m *rpcMethods) %s(ctx *lrpcctx.Context, req *%s) (*%s, error) {
-	return m.server.%s(ctx, req)
+	%s
 }
-`, m.name, qualify(imports, m.input), qualify(imports, m.output), m.name)
+`, m.name, qualify(imports, m.input), qualify(imports, m.output), call)
 	}
 	if !service.isInfra {
 		body.WriteString(`

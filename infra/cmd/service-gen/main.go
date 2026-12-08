@@ -32,6 +32,7 @@ type serviceDefinition struct {
 	dir         string // Repository relative, slash separated.
 	packageName string
 	isInfra     bool
+	mapErrors   bool
 	methods     []method
 }
 
@@ -221,6 +222,9 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			pkg = "service_" + pkg
 		}
 		def := serviceDefinition{name: service, protoFile: name, dir: dir, packageName: pkg, isInfra: isInfra}
+		if opts, ok := s.Desc.Options().(*descriptorpb.ServiceOptions); ok {
+			def.mapErrors = proto.GetExtension(opts, options.E_MapStatusErrors).(bool)
+		}
 		names := make(map[string]string)
 		for _, m := range s.Methods {
 			location := file.Desc.SourceLocations().ByDescriptor(m.Desc)

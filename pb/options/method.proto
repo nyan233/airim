@@ -9,3 +9,8 @@ option go_package = "github.com/nyan233/airim/infra/pb/options;options";
 extend google.protobuf.MethodOptions {
   string impl_file = 51001;
 }
+
+extend google.protobuf.ServiceOptions {
+  // Wrap generated RPC handlers with the service package's rpcResult function.
+  bool map_status_errors = 51004;
+}
