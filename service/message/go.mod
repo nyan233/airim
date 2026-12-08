@@ -12,7 +12,16 @@ require (
 	google.golang.org/protobuf v1.36.8
 )
 
-require github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
+require (
+	github.com/eclipse/paho.mqtt.golang v1.4.3
+	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
+)
+
+require (
+	github.com/gorilla/websocket v1.5.3 // indirect
+	golang.org/x/net v0.43.0 // indirect
+	golang.org/x/sync v0.16.0 // indirect
+)
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
