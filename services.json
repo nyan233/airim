@@ -114,5 +114,14 @@
         "port": 16458
       }
     ]
+  },
+  {
+    "service": "group",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 15141
+      }
+    ]
   }
 ]

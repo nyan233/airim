@@ -1,0 +1,32 @@
+syntax = "proto3";
+package airim.group;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/group/client/pb;pb";
+
+message ModelGroup {
+  option (airim.orm.table) = {
+    name: "groups_info"
+    indexes: { name: "groups_create" columns: ["owner_id", "request_id"] unique: true }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  string name = 2 [(airim.orm.column) = { name: "name" }];
+  string description = 3 [(airim.orm.column) = { name: "description" }];
+  int64 owner_id = 4 [(airim.orm.column) = { name: "owner_id" }];
+  int64 member_count = 5 [(airim.orm.column) = { name: "member_count" }];
+  bool muted = 6 [(airim.orm.column) = { name: "muted" }];
+  string request_id = 7 [(airim.orm.column) = { name: "request_id" }];
+  string fingerprint = 8 [(airim.orm.column) = { name: "fingerprint" }];
+}
+
+message ModelMember {
+  option (airim.orm.table) = {
+    name: "group_members"
+    indexes: { name: "group_roster" columns: ["group_id", "user_id"] unique: true }
+    indexes: { name: "group_user" columns: ["user_id", "group_id"] }
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string group_id = 2 [(airim.orm.column) = { name: "group_id" }];
+  int64 user_id = 3 [(airim.orm.column) = { name: "user_id" }];
+  int64 role = 4 [(airim.orm.column) = { name: "role" }];
+  bool muted = 5 [(airim.orm.column) = { name: "muted" }];
+}

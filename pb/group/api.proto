@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package airim.group;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/group/client/pb;pb";
+
+service group {
+  option (airim.map_status_errors) = true;
+  rpc Create(CreateRequest) returns (GroupResponse);
+  rpc Get(GroupRequest) returns (GroupResponse);
+  rpc Update(UpdateRequest) returns (GroupResponse);
+  rpc AddMember(MemberRequest) returns (MemberResponse);
+  rpc RemoveMember(MemberRequest) returns (MemberResponse);
+  rpc SetMember(SetMemberRequest) returns (MemberResponse);
+  rpc ListMembers(ListMembersRequest) returns (MembersResponse);
+  rpc ListMyGroups(ListMyGroupsRequest) returns (GroupsResponse);
+  rpc CheckAccess(AccessRequest) returns (AccessResponse);
+  rpc ListDeliveryMembers(DeliveryRequest) returns (DeliveryResponse);
+}
+
+enum ErrorCode {
+  GROUP_SUCCESS = 0;
+  GROUP_SYSTEM = -1;
+  GROUP_INVALID_ARGUMENT = 10000;
+  GROUP_FORBIDDEN = 10001;
+  GROUP_NOT_FOUND = 10002;
+  GROUP_FULL = 10003;
+}
+
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+
+enum Role { ROLE_UNSPECIFIED = 0; ROLE_MEMBER = 1; ROLE_ADMIN = 2; ROLE_OWNER = 3; }
+message Group {
+  string group_id = 1;
+  string name = 2;
+  string description = 3;
+  int64 owner_id = 4;
+  int64 member_count = 5;
+  bool muted = 6;
+}
+message Member { int64 user_id = 1; Role role = 2; bool muted = 3; }
+message CreateRequest { string session_token = 1; string name = 2; string description = 3; string request_id = 4; }
+message GroupRequest { string session_token = 1; string group_id = 2; }
+message UpdateRequest {
+  string session_token = 1; string group_id = 2;
+  optional string name = 3;
+  optional string description = 4;
+  optional bool muted = 5;
+}
+message GroupResponse { Status status = 1; Group group = 2; }
+message MemberRequest { string session_token = 1; string group_id = 2; int64 user_id = 3; }
+message SetMemberRequest {
+  string session_token = 1; string group_id = 2; int64 user_id = 3;
+  optional Role role = 4;
+  optional bool muted = 5;
+}
+message MemberResponse { Status status = 1; Member member = 2; }
+message ListMembersRequest { string session_token = 1; string group_id = 2; int64 after_user_id = 3; uint32 limit = 4; }
+message MembersResponse { Status status = 1; repeated Member members = 2; int64 next_user_id = 3; }
+message ListMyGroupsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
+message GroupsResponse { Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
+message AccessRequest { string group_id = 1; int64 user_id = 2; }
+message AccessResponse { Status status = 1; bool can_read = 2; bool can_send = 3; }
+message DeliveryRequest { string group_id = 1; int64 after_user_id = 2; uint32 limit = 3; }
+message DeliveryResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }

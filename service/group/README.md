@@ -1,0 +1,17 @@
+# group 群组服务
+
+群组使用随机生成的 `g_` 标识。成员关系、资料、角色和禁言状态保存在 database 中。每群最多 100,000 个成员。
+
+| 网关方法 | 用途 |
+| --- | --- |
+| `group/Create` | 创建群组，创建者成为群主。重试使用相同的 `request_id`。 |
+| `group/Get`、`group/Update` | 成员可读资料，群主与管理员可改名、修改描述和设置全群禁言。 |
+| `group/AddMember`、`group/RemoveMember` | 群主及管理员添加成员，按角色移除成员。普通成员及管理员可退出。 |
+| `group/SetMember` | 群主管理管理员角色，群主及管理员可禁言低于自身角色的成员。 |
+| `group/ListMembers`、`group/ListMyGroups` | 分页读取成员及当前账号加入的群组。 |
+
+普通成员在全群禁言时只能读，群主和未被单独禁言的管理员仍可发言。当前群主保留所有权。首版群组由管理员直接加人，现有成员可以读完整群历史，退群后失去群历史和相关附件的访问资格。
+
+`message` 通过内网 `CheckAccess` 验证发言和历史读取权限，通过 `ListDeliveryMembers` 分页投递通知。业务调用传入 `group_id` 就能使用共享消息流。个人置顶、免打扰和隐藏使用 `user` 的会话偏好接口。
+
+[群组 PB](../../pb/group/api.proto) · [消息服务](../message/README.md)

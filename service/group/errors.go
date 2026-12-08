@@ -1,0 +1,25 @@
+package group
+
+import (
+	"context"
+
+	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/service/group/client/pb"
+)
+
+func reject(code pb.ErrorCode, message string) error {
+	return &rpc.RemoteError{Source: ServiceName, Code: int32(code), Message: message}
+}
+
+func rpcResult[T any, P interface {
+	*T
+	SetStatus(*pb.Status)
+}](ctx context.Context, response P, err error) (P, error) {
+	if err == nil {
+		return response, nil
+	}
+	remote := rpc.PublicError(ctx, ServiceName, err)
+	response = new(T)
+	response.SetStatus(&pb.Status{Source: remote.Source, Code: pb.ErrorCode(remote.Code), Message: remote.Message})
+	return response, nil
+}
