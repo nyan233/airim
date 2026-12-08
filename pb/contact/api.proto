@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package airim.contact;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/contact/client/pb;pb";
+
+service contact {
+  option (airim.map_status_errors) = true;
+  rpc Apply(PeerRequest) returns (ContactResponse);
+  rpc Respond(RespondRequest) returns (ContactResponse);
+  rpc Remove(PeerRequest) returns (ContactResponse);
+  rpc Update(UpdateRequest) returns (ContactResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc CheckRelationship(RelationshipRequest) returns (RelationshipResponse);
+}
+
+enum ErrorCode {
+  CONTACT_SUCCESS = 0;
+  CONTACT_SYSTEM = -1;
+  CONTACT_INVALID_ARGUMENT = 10000;
+  CONTACT_NOT_FOUND = 10001;
+  CONTACT_CONFLICT = 10002;
+  CONTACT_FORBIDDEN = 10003;
+}
+
+// code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
+message Status {
+  string source = 1;
+  ErrorCode code = 2;
+  string message = 3;
+}
+
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  STATE_PENDING = 1;
+  STATE_ACCEPTED = 2;
+  STATE_DECLINED = 3;
+  STATE_REMOVED = 4;
+}
+
+message Contact {
+  int64 peer_id = 1;
+  int64 requested_by = 2;
+  int64 application_version = 3;
+  State state = 4;
+  string remark = 5;
+  string label = 6;
+}
+message PeerRequest { string session_token = 1; int64 peer_id = 2; }
+message RespondRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  int64 application_version = 3;
+  bool accept = 4;
+}
+message UpdateRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  optional string remark = 3;
+  optional string label = 4;
+}
+message ContactResponse { Status status = 1; Contact contact = 2; }
+message ListRequest {
+  string session_token = 1;
+  State state = 2;
+  int64 after_peer_id = 3;
+  uint32 limit = 4;
+}
+message ListResponse { Status status = 1; repeated Contact contacts = 2; int64 next_peer_id = 3; }
+message RelationshipRequest { int64 user_id = 1; int64 peer_id = 2; }
+message RelationshipResponse { Status status = 1; bool accepted = 2; }

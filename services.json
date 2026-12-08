@@ -96,5 +96,14 @@
         "port": 9464
       }
     ]
+  },
+  {
+    "service": "contact",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 15093
+      }
+    ]
   }
 ]

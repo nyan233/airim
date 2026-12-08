@@ -1,0 +1,22 @@
+syntax = "proto3";
+package airim.contact;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/contact/client/pb;pb";
+
+message ModelPair {
+  option (airim.orm.table) = {
+    name: "contact_pairs"
+    indexes: { name: "contact_low" columns: ["low_id", "state", "high_id"] }
+    indexes: { name: "contact_high" columns: ["high_id", "state", "low_id"] }
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 low_id = 2 [(airim.orm.column) = { name: "low_id" }];
+  int64 high_id = 3 [(airim.orm.column) = { name: "high_id" }];
+  int64 requested_by = 4 [(airim.orm.column) = { name: "requested_by" }];
+  int64 application_version = 5 [(airim.orm.column) = { name: "application_version" }];
+  int64 state = 6 [(airim.orm.column) = { name: "state" }];
+  string low_remark = 7 [(airim.orm.column) = { name: "low_remark" }];
+  string low_label = 8 [(airim.orm.column) = { name: "low_label" }];
+  string high_remark = 9 [(airim.orm.column) = { name: "high_remark" }];
+  string high_label = 10 [(airim.orm.column) = { name: "high_label" }];
+}
