@@ -125,6 +125,15 @@
     ]
   },
   {
+    "service": "media",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 9821
+      }
+    ]
+  },
+  {
     "service": "key",
     "ports": [
       {
