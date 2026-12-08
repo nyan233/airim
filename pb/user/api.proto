@@ -154,7 +154,7 @@ message ConversationPreferences {
   bool blocked = 4;
   bool share_read_receipts = 5;
 }
-message GetConversationPreferencesRequest { string session_token = 1; int64 peer_id = 2; }
+message GetConversationPreferencesRequest { string session_token = 1; int64 peer_id = 2; string group_id = 3; }
 message SetConversationPreferencesRequest {
   string session_token = 1;
   int64 peer_id = 2;
@@ -163,6 +163,7 @@ message SetConversationPreferencesRequest {
   optional bool hidden = 5;
   optional bool blocked = 6;
   optional bool share_read_receipts = 7;
+  string group_id = 8;
 }
 message PreferencesResponse { Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }

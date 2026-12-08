@@ -6,6 +6,7 @@ import (
 
 	"github.com/nyan233/airim/infra/rpc"
 	db "github.com/nyan233/airim/infra/service/database/client"
+	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
@@ -14,11 +15,12 @@ func equals(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}
 }
 
-func preferenceKey(owner, peer int64) string { return fmt.Sprintf("%d:%d", owner, peer) }
-
-func loadPreference(ctx context.Context, tx *db.Tx, userID, peerID int64) (model.Preference, bool, error) {
+func loadPreference(ctx context.Context, tx *db.Tx, userID, peerID int64, groupID string) (model.Preference, bool, error) {
 	var rows []model.Preference
-	key := preferenceKey(userID, peerID)
+	key := fmt.Sprintf("%d:%d", userID, peerID)
+	if groupID != "" {
+		key = fmt.Sprintf("%d:%s", userID, groupID)
+	}
 	err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{equals("record_key", key)}, Limit: limitOne()})
 	if len(rows) != 0 {
 		return rows[0], true, err
@@ -32,10 +34,23 @@ func publicPreference(p model.Preference) *pb.PreferencesResponse {
 	}}
 }
 
-func (s *Server) preferencePair(ctx context.Context, token string, peer int64) (int64, error) {
+func (s *Server) preferenceTarget(ctx context.Context, token string, peer int64, groupID string) (int64, error) {
 	user, err := s.sessionUser(ctx, token)
 	if err != nil {
 		return 0, err
+	}
+	if groupID != "" {
+		if peer != 0 {
+			return 0, fmt.Errorf("%w: choose one conversation target", ErrInvalidArgument)
+		}
+		access, err := s.groups.CheckAccess(ctx, &grouppb.AccessRequest{GroupId: groupID, UserId: user.Id})
+		if err != nil {
+			return 0, err
+		}
+		if !access.CanRead {
+			return 0, reject(pb.ErrorCode_USER_FORBIDDEN, "group membership required")
+		}
+		return user.Id, nil
 	}
 	if peer <= 0 || user.Id == peer {
 		return 0, fmt.Errorf("%w: invalid peer_id", ErrInvalidArgument)
@@ -45,26 +60,29 @@ func (s *Server) preferencePair(ctx context.Context, token string, peer int64) (
 }
 
 func (s *Server) GetConversationPreferences(ctx context.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
-	owner, err := s.preferencePair(ctx, req.GetSessionToken(), req.GetPeerId())
+	owner, err := s.preferenceTarget(ctx, req.GetSessionToken(), req.GetPeerId(), req.GetGroupId())
 	if err != nil {
 		return nil, err
 	}
 	var prefs model.Preference
 	err = s.orm.Transact(ctx, true, func(tx *db.Tx) error {
-		prefs, _, err = loadPreference(ctx, tx, owner, req.GetPeerId())
+		prefs, _, err = loadPreference(ctx, tx, owner, req.GetPeerId(), req.GetGroupId())
 		return err
 	})
 	return publicPreference(prefs), err
 }
 
 func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
-	owner, err := s.preferencePair(ctx, req.GetSessionToken(), req.GetPeerId())
+	if req.GetGroupId() != "" && (req.Blocked != nil || req.ShareReadReceipts != nil) {
+		return nil, fmt.Errorf("%w: blocked and share_read_receipts are private conversation settings", ErrInvalidArgument)
+	}
+	owner, err := s.preferenceTarget(ctx, req.GetSessionToken(), req.GetPeerId(), req.GetGroupId())
 	if err != nil {
 		return nil, err
 	}
 	var prefs model.Preference
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-		row, exists, err := loadPreference(ctx, tx, owner, req.GetPeerId())
+		row, exists, err := loadPreference(ctx, tx, owner, req.GetPeerId(), req.GetGroupId())
 		if err != nil {
 			return err
 		}
@@ -111,11 +129,11 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	}
 	res := &pb.ChatPolicyResponse{}
 	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
-		a, _, err := loadPreference(ctx, tx, first, second)
+		a, _, err := loadPreference(ctx, tx, first, second, "")
 		if err != nil {
 			return err
 		}
-		b, _, err := loadPreference(ctx, tx, second, first)
+		b, _, err := loadPreference(ctx, tx, second, first, "")
 		if err != nil {
 			return err
 		}

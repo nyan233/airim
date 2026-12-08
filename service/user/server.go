@@ -14,6 +14,7 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
+	group "github.com/nyan233/airim/service/group/client"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
@@ -54,6 +55,7 @@ type Server struct {
 	store          Store
 	orm            *database.ORM
 	mqtt           *mqtt.Client
+	groups         *group.Client
 	mqttURL        string
 	uploader       avatarUploader
 	config         serverConfig
@@ -103,6 +105,7 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	server.orm = orm
 	server.mqttURL = mqttURL
 	server.mqtt = mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))
+	server.groups = group.NewClient(os.Getenv("AIRIM_GROUP_ADDR"))
 	metrics.Register(ctx,
 		metrics.Counter("user_sessions_issued_total", "Session tokens issued after registration or login.", func() float64 { return float64(server.sessionsIssued.Load()) }),
 		metrics.Counter("user_login_rejected_total", "Logins rejected for invalid credentials.", func() float64 { return float64(server.loginRejected.Load()) }),

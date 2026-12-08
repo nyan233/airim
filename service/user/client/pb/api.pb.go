@@ -1343,6 +1343,7 @@ type GetConversationPreferencesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1391,6 +1392,13 @@ func (x *GetConversationPreferencesRequest) GetPeerId() int64 {
 	return 0
 }
 
+func (x *GetConversationPreferencesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 type SetConversationPreferencesRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken      string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
@@ -1400,6 +1408,7 @@ type SetConversationPreferencesRequest struct {
 	Hidden            *bool                  `protobuf:"varint,5,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
 	Blocked           *bool                  `protobuf:"varint,6,opt,name=blocked,proto3,oneof" json:"blocked,omitempty"`
 	ShareReadReceipts *bool                  `protobuf:"varint,7,opt,name=share_read_receipts,json=shareReadReceipts,proto3,oneof" json:"share_read_receipts,omitempty"`
+	GroupId           string                 `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1481,6 +1490,13 @@ func (x *SetConversationPreferencesRequest) GetShareReadReceipts() bool {
 		return *x.ShareReadReceipts
 	}
 	return false
+}
+
+func (x *SetConversationPreferencesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
 }
 
 type PreferencesResponse struct {
@@ -1751,10 +1767,11 @@ const file_user_api_proto_rawDesc = "" +
 	"\x05muted\x18\x02 \x01(\bR\x05muted\x12\x16\n" +
 	"\x06hidden\x18\x03 \x01(\bR\x06hidden\x12\x18\n" +
 	"\ablocked\x18\x04 \x01(\bR\ablocked\x12.\n" +
-	"\x13share_read_receipts\x18\x05 \x01(\bR\x11shareReadReceipts\"a\n" +
+	"\x13share_read_receipts\x18\x05 \x01(\bR\x11shareReadReceipts\"|\n" +
 	"!GetConversationPreferencesRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
-	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\"\xce\x02\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
+	"\bgroup_id\x18\x03 \x01(\tR\agroupId\"\xe9\x02\n" +
 	"!SetConversationPreferencesRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x1b\n" +
@@ -1762,7 +1779,8 @@ const file_user_api_proto_rawDesc = "" +
 	"\x05muted\x18\x04 \x01(\bH\x01R\x05muted\x88\x01\x01\x12\x1b\n" +
 	"\x06hidden\x18\x05 \x01(\bH\x02R\x06hidden\x88\x01\x01\x12\x1d\n" +
 	"\ablocked\x18\x06 \x01(\bH\x03R\ablocked\x88\x01\x01\x123\n" +
-	"\x13share_read_receipts\x18\a \x01(\bH\x04R\x11shareReadReceipts\x88\x01\x01B\t\n" +
+	"\x13share_read_receipts\x18\a \x01(\bH\x04R\x11shareReadReceipts\x88\x01\x01\x12\x19\n" +
+	"\bgroup_id\x18\b \x01(\tR\agroupIdB\t\n" +
 	"\a_pinnedB\b\n" +
 	"\x06_mutedB\t\n" +
 	"\a_hiddenB\n" +

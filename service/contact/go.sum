@@ -21,8 +21,6 @@ github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 h1:lYpkrQH5ajf0
 github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1/go.mod h1:pD8RvIylQ358TN4wwqatJ8rNavkEINozVn9DtGI3dfQ=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
-github.com/nyan233/airim/service/user v0.0.0-20261208151658-96cff1e68766 h1:bW6RMe5lrQ+SGGTBUtMWq3nXpoI+3PjiTHO3Fl2yprA=
-github.com/nyan233/airim/service/user v0.0.0-20261208151658-96cff1e68766/go.mod h1:v/ybzrZ7upeorkGQSx4OndNczPYhdSz99h6VIt6gn2U=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 h1:iZt2+MFiClVeCBgO1nFcMjwNlvsY673UdPo1JgfpUGQ=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1/go.mod h1:NZCBvDdUkk5VIaa5DFSucQV+BhllNBFu0CsQKSSNaTk=
 github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c h1:ES2dse60PNF+o4EZQIO7tDLmWpB9xFO7wyxAGq8YPhs=

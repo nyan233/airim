@@ -30,8 +30,8 @@ service/user/
 | `user.ApplyAvatarUpload` | 会话令牌 | 由服务端代申请 storage 上传通道 |
 | `user.SetAvatar` | 会话令牌 | 把已上传的 storage URL 设置为头像；空串清除 |
 | `user.RefreshSession` | 会话令牌 | 原子轮换令牌，保留原会话的设备绑定 |
-| `user.GetConversationPreferences` | 会话令牌 | 读取本人对指定私聊的会话设置 |
-| `user.SetConversationPreferences` | 会话令牌 | 局部更新置顶、免打扰、隐藏、拉黑和已读公开设置 |
+| `user.GetConversationPreferences` | 会话令牌 | 读取本人对指定私聊或群聊的会话设置 |
+| `user.SetConversationPreferences` | 会话令牌 | 局部更新置顶、免打扰、隐藏，以及私聊的拉黑和已读公开设置 |
 
 账号规则：3–32 位字母、数字或下划线，保存时统一转小写；密码 8–72 字节（bcrypt 上限）。
 
@@ -43,7 +43,7 @@ service/user/
 
 刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，消息 outbox 向仍持有有效会话的设备发送新通知。
 
-私聊偏好按本人及对方的 `peer_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与消息发送。公开已读需双方均开启。
+私聊偏好按本人及对方的 `peer_id` 保存，群聊偏好按本人及 `group_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与私聊消息发送。私聊公开已读需双方均开启。
 
 `InspectSession`、`ListActiveSessionDevices` 和 `GetChatPolicy` 供服务间调用。
 

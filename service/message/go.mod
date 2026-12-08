@@ -37,3 +37,5 @@ replace github.com/nyan233/airim/infra => ../../infra
 replace github.com/nyan233/airim/service/user => ../user
 
 replace github.com/nyan233/airim/service/contact => ../contact
+
+replace github.com/nyan233/airim/service/group => ../group
