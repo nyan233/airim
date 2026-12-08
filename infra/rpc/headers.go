@@ -176,13 +176,9 @@ func readHeaders(wire *lrpcctx.Context) error {
 			return fmt.Errorf("invalid %s: %w", HeaderCallID, err)
 		}
 	}
-	var id uint64
-	for id == 0 || id == parent {
-		var data [8]byte
-		if _, err := rand.Read(data[:]); err != nil {
-			return fmt.Errorf("generate call_id: %w", err)
-		}
-		id = binary.LittleEndian.Uint64(data[:])
+	id, err := nextCallID(parent)
+	if err != nil {
+		return err
 	}
 	wire.Header.Store(HeaderCallFromID, strconv.FormatUint(parent, 10))
 	wire.Header.Store(HeaderCallID, strconv.FormatUint(id, 10))
@@ -196,6 +192,28 @@ func readHeaders(wire *lrpcctx.Context) error {
 	wire.SetValue(headerValuesKey{}, SnapshotHeaders(wire))
 	logging.WithRequest(wire, requestInfo(headers))
 	return nil
+}
+
+// StartRootCall starts a trace at an entry point outside the RPC transport.
+func StartRootCall(ctx context.Context, service, requestID string) (context.Context, error) {
+	id, err := nextCallID(0)
+	if err != nil {
+		return nil, err
+	}
+	return WithHeaders(ctx, Headers{FromService: service, ReqID: requestID, CallID: id}), nil
+}
+
+func nextCallID(parent uint64) (uint64, error) {
+	for {
+		var data [8]byte
+		if _, err := rand.Read(data[:]); err != nil {
+			return 0, fmt.Errorf("generate call_id: %w", err)
+		}
+		id := binary.LittleEndian.Uint64(data[:])
+		if id != 0 && id != parent {
+			return id, nil
+		}
+	}
 }
 
 func requestInfo(headers Headers) logging.RequestInfo {

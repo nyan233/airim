@@ -5,12 +5,21 @@ services:
 
   rpc-metrics:
     image: ${AIRIM_IMAGE_PREFIX:-airim/}rpc-metrics:${AIRIM_VERSION:-dev}
+    labels:
+      io.airim.collect-logs: "true"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     build:
       context: ../..
       dockerfile: infra/deploy/Dockerfile
       args: {SERVICE: rpc-metrics}
     environment:
       AIRIM_SERVICES_FILE: /etc/airim/services.json
+      AIRIM_ENV: ${AIRIM_ENV:-dev}
+      AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
     configs:
       - source: registry
         target: /etc/airim/services.json

@@ -7,9 +7,18 @@ x-build: &build
 x-env: &env
   AIRIM_SERVICES_FILE: /etc/airim/services.json
   AIRIM_DATA_DIR: /var/lib/airim
+  AIRIM_ENV: ${AIRIM_ENV:-dev}
+  AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
 
 x-service: &service
   restart: unless-stopped
+  labels:
+    io.airim.collect-logs: "true"
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
   configs:
     - source: registry
       target: /etc/airim/services.json

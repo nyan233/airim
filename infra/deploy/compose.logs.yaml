@@ -1,0 +1,47 @@
+services:
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.55.0
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/victoria-logs-data
+      - -retentionPeriod=${AIRIM_LOGS_RETENTION:-30d}
+      - -retention.maxDiskUsagePercent=${AIRIM_LOGS_MAX_DISK_PERCENT:-80}
+      - -httpListenAddr=:9428
+      - -loggerFormat=json
+    ports: ["127.0.0.1:${AIRIM_LOGS_PORT:-9428}:9428"]
+    volumes: [victorialogs-data:/victoria-logs-data]
+    healthcheck:
+      test: [CMD, /victoria-logs-prod, -healthcheck, "-httpListenAddr=:9428"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging: &collector-logging
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  vector:
+    image: timberio/vector:0.63.0-alpine
+    command: ["--config-yaml", "/etc/vector/airim.yaml"]
+    restart: unless-stopped
+    environment:
+      AIRIM_LOGS_PROJECT: ${COMPOSE_PROJECT_NAME:-airim}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - vector-data:/var/lib/vector
+    configs:
+      - source: vector-config
+        target: /etc/vector/airim.yaml
+    depends_on:
+      victorialogs: {condition: service_healthy}
+    logging: *collector-logging
+
+configs:
+  vector-config:
+    file: ./vector.yaml
+
+volumes:
+  vector-data: {}
+  victorialogs-data: {}

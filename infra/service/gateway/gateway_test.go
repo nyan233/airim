@@ -74,7 +74,10 @@ func TestGatewayPropagatesRequestID(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
 	}
-	if forwarded.FromService != "gateway" || forwarded.ReqID != requestID {
+	if response.Header().Get("X-Request-ID") != requestID {
+		t.Fatalf("missing response request ID")
+	}
+	if forwarded.FromService != "gateway" || forwarded.ReqID != requestID || forwarded.CallID == 0 || forwarded.CallFromID != 0 {
 		t.Fatalf("forwarded headers = %+v", forwarded)
 	}
 }

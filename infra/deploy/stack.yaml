@@ -1,0 +1,257 @@
+version: "3.8"
+
+x-env: &env
+  AIRIM_SERVICES_FILE: /etc/airim/services.json
+  AIRIM_DATA_DIR: /var/lib/airim
+  AIRIM_ENV: ${AIRIM_ENV:-production}
+  AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
+
+x-rpc-env: &rpc-env
+  <<: *env
+  AIRIM_ADVERTISE_HOST: "{{.Task.Name}}"
+  AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
+
+x-internal-env: &internal-env
+  <<: *rpc-env
+  AIRIM_RPC_DENY_FROM_SERVICE: gateway
+  AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+  AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-deploy: &deploy
+  placement:
+    constraints: ["node.platform.os == linux"]
+  restart_policy:
+    condition: any
+    delay: 5s
+  update_config:
+    parallelism: 1
+    order: stop-first
+    failure_action: rollback
+    monitor: 45s
+  rollback_config:
+    order: stop-first
+
+x-data-deploy: &data-deploy
+  <<: *deploy
+  replicas: 1
+  placement:
+    constraints:
+      - "node.platform.os == linux"
+      - "node.id == ${AIRIM_DATA_NODE:?set AIRIM_DATA_NODE to the Swarm storage node ID}"
+
+x-service: &service
+  configs:
+    - source: registry
+      target: /etc/airim/services.json
+  labels:
+    io.airim.collect-logs: "true"
+    io.airim.logs.stack: ${AIRIM_STACK_NAME:-airim}
+  logging: *logging
+  stop_grace_period: 30s
+  deploy: *deploy
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+services:
+  metakv:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}metakv:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *internal-env
+      AIRIM_NODE_ID: "metakv:6469"
+    deploy: *data-deploy
+    volumes: [metakv-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, metakv, rpc]
+
+  nameserver:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}nameserver:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment: *rpc-env
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, nameserver, rpc]
+
+  database:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}database:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *internal-env
+      AIRIM_NODE_ID: "database:12522"
+    deploy: *data-deploy
+    volumes: [database-data:/var/lib/airim]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, database, rpc]
+
+  mq:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}mq:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *internal-env
+      AIRIM_NODE_ID: mq-single
+    deploy: *data-deploy
+    volumes: [mq-data:/var/lib/airim]
+    stop_grace_period: 90s
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, mq, rpc]
+
+  mqtt:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}mqtt:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *internal-env
+      AIRIM_NODE_ID: mqtt-single
+    stop_grace_period: 90s
+    ports:
+      - target: 17748
+        published: ${AIRIM_MQTT_WS_PORT:-17748}
+        protocol: tcp
+        mode: ingress
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, mqtt, rpc]
+
+  storage:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}storage:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_NODE_ID: "storage:5538"
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:?set the client-facing storage URL}
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+    deploy: *data-deploy
+    volumes: [storage-data:/var/lib/airim]
+    ports:
+      - target: 8081
+        published: ${AIRIM_STORAGE_PORT:-8081}
+        protocol: tcp
+        mode: ingress
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
+
+  permission:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}permission:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment: *internal-env
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, permission, rpc]
+
+  user:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}user:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:?set the client-facing storage URL}
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+      AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
+
+  gateway:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}gateway:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *env
+      AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
+      AIRIM_GATEWAY_METRICS: "1"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar}"
+    ports:
+      - target: 8080
+        published: ${AIRIM_GATEWAY_PORT:-8080}
+        protocol: tcp
+        mode: ingress
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
+
+  rpc-metrics:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}rpc-metrics:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment: *env
+
+  prometheus:
+    image: prom/prometheus:v3.13.6-distroless
+    deploy: *data-deploy
+    logging: *logging
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/airim.yml
+    command:
+      - --config.file=/etc/prometheus/airim.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes: [prometheus-data:/prometheus]
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.55.0
+    deploy: *data-deploy
+    logging: *logging
+    command:
+      - -storageDataPath=/victoria-logs-data
+      - -retentionPeriod=${AIRIM_LOGS_RETENTION:-30d}
+      - -retention.maxDiskUsagePercent=${AIRIM_LOGS_MAX_DISK_PERCENT:-80}
+      - -httpListenAddr=:9428
+      - -loggerFormat=json
+    volumes: [victorialogs-data:/victoria-logs-data]
+    healthcheck:
+      <<: *health
+      test: [CMD, /victoria-logs-prod, -healthcheck, "-httpListenAddr=:9428"]
+
+  vector:
+    image: timberio/vector:0.63.0-alpine
+    deploy:
+      <<: *deploy
+      mode: global
+    logging: *logging
+    command: ["--config-yaml", "/etc/vector/airim.yaml"]
+    environment:
+      AIRIM_LOGS_MODE: swarm
+      AIRIM_LOGS_PROJECT: ${AIRIM_STACK_NAME:-airim}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - vector-data:/var/lib/vector
+    configs:
+      - source: vector
+        target: /etc/vector/airim.yaml
+
+networks:
+  default:
+    driver: overlay
+
+configs:
+  registry:
+    name: "${AIRIM_STACK_NAME:-airim}_registry_${AIRIM_CONFIG_REVISION:-1}"
+    file: ../../services.json
+  prometheus:
+    name: "${AIRIM_STACK_NAME:-airim}_prometheus_${AIRIM_CONFIG_REVISION:-1}"
+    file: ./prometheus.swarm.yml
+  vector:
+    name: "${AIRIM_STACK_NAME:-airim}_vector_${AIRIM_CONFIG_REVISION:-1}"
+    file: ./vector.yaml
+
+volumes:
+  metakv-data: {}
+  database-data: {}
+  mq-data: {}
+  storage-data: {}
+  prometheus-data: {}
+  victorialogs-data: {}
+  vector-data: {}

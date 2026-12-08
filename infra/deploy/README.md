@@ -1,6 +1,40 @@
-# Swarm 部署与扩容设计
+# Swarm 部署与扩容
 
-正式部署目标改为 Docker Swarm，使用 Docker Engine 内置的 Swarm mode，通过 `docker stack deploy` 管理服务；`compose.yaml` 保留为本地开发和单机联调入口。当前仓库尚未提供经过验证的 Swarm stack 清单，现有 Compose 清单不能直接当作生产 Swarm 清单使用。本文约定迁移时的部署行为和验收条件。
+正式部署使用 [stack.yaml](stack.yaml)，包含所有业务服务和基础设施，以及 Prometheus、Vector 和 VictoriaLogs。`compose.yaml` 用于本地开发和单机联调。
+
+## 发布与启动
+
+在已初始化的 Linux Swarm 上运行以下流程。镜像仓库需要能从所有工作节点访问。构建平台按集群节点架构设置。
+
+```sh
+export AIRIM_STACK_NAME=airim
+export AIRIM_IMAGE_PREFIX=registry.example.com/airim/
+export AIRIM_VERSION=your-release-tag
+export AIRIM_DATA_NODE=your-swarm-node-id
+export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
+export AIRIM_CONFIG_REVISION=1
+
+# 在镜像构建环境执行。
+for service in metakv nameserver database mq mqtt storage permission user gateway rpc-metrics; do
+  docker buildx build --platform linux/amd64 --push \
+    --build-arg SERVICE="$service" \
+    -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
+done
+
+# 在 Swarm manager 使用同一套变量和仓库版本执行。
+docker stack config -c infra/deploy/stack.yaml
+docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml "$AIRIM_STACK_NAME"
+docker stack services "$AIRIM_STACK_NAME"
+docker stack ps "$AIRIM_STACK_NAME" --no-trunc
+```
+
+用 `docker node ls` 获取数据节点 ID。清单将 database、metakv、MQ、storage、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
+
+同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+
+## 日志与指标
+
+Vector 以 `global` 模式在每个可调度的 Linux 节点运行，从该节点的 Docker socket 收集当前 stack 标记的容器日志，通过 overlay 发送给 VictoriaLogs。综合管理平台后端在同一内部网络使用 `http://victorialogs:9428` 和 `http://prometheus:9090`。RPC 指标经现有 RPC 端口按实例采集，gateway 指标由 Prometheus 通过 `tasks.gateway` 逐任务采集。 [日志查询](../logging.md) · [指标说明](../metrics/README.md)
 
 ## 编排与服务发现
 
@@ -8,7 +42,7 @@ Swarm 负责节点调度、声明的副本数、故障任务重启、滚动更�
 
 所有服务通过内部 overlay 网络通信，只发布 gateway HTTP、storage HTTP 和 MQTT WebSocket 等客户端入口。统一入口使用 `mode: ingress`，由 routing mesh 将新连接交给一个任务；已建立的 WebSocket 连接由对应任务持有。WSS 接入和跨实例 MQTT 路由见 [MQTT 设计](../mqtt.md#多实例目标统一入口与设备路由)。入口主机名及证书必须统一，入口节点故障后的地址可达性由部署提供。[Routing mesh](https://docs.docker.com/engine/swarm/ingress/)
 
-Swarm 的服务名/VIP 可作为 metakv、nameserver 等引导地址。向 nameserver 登记一个服务的多个实例时，每个实例必须有独立的节点标识和可直达的任务地址；不能让所有实例都登记同一个服务 VIP。MQTT 指定实例投递必须绕开 VIP 的随机分流。`services.json` 继续定义容器内监听端口，同服务各副本复用自己的已登记端口，发布端口的部署映射另行配置。[Swarm 网络与服务发现](https://docs.docker.com/engine/swarm/networking/)
+metakv、nameserver 的引导请求使用 Swarm 服务名。RPC 注册地址使用实际任务名 `{{.Task.Name}}`。可扩容服务用服务名和副本槽位作为节点标识，单实例服务使用稳定节点标识。任务替换后，新的任务地址可以覆盖旧登记。MQTT 指定实例投递仍属于后续多实例工作。`services.json` 继续定义容器内监听端口，同一服务的各副本共用端口定义。 [Swarm 网络与服务发现](https://docs.docker.com/engine/swarm/networking/)
 
 当前 nameserver 在正常停机时下架节点，尚无节点租约和过期摘除。迁移时需补充心跳/租约及异常失效清理，防止任务崩溃、缩容或迁移后残留不可达节点。Swarm 的任务健康状态不会自动清理 nameserver 里的登记。单实例服务使用稳定逻辑节点标识，MQ 的持久化所有者标识在重建任务后保持一致；多实例服务的节点标识需区分各个有效实例，旧实例退出不能下架新实例。
 
@@ -36,20 +70,15 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 - 同一版本的 `services.json` 作为 Swarm config 挂载，容器内路径仍为 `/etc/airim/services.json`。内容变更时创建新版本的 config 并更新引用；服务镜像、清单和端口文件一起发布。私钥等敏感文件通过 secrets 挂载，服务配置须指向对应文件路径。
 - Swarm 不按 Compose 的 `depends_on.condition: service_healthy` 排列启动。启动阶段依靠服务端重试、注册重试及 `deploy.restart_policy` 最终就绪。运行期依赖中断由调用方处理，不能只依赖容器重启。健康检查区分端口监听与业务可用；现有部分检查仅探测端口，需要在迁移验收中补齐。
 - 默认采用 `stop-first` 更新和回滚，持久化服务保持一个副本，避免同一数据卷被并发打开。无状态服务满足就绪与排空条件后可采用 `start-first`。配置更新监控窗口及失败回滚策略；涉及存储格式变更时仍需显式备份和恢复流程。
-- gateway、storage、MQTT 的发布端口使用长格式明确 `target`、`published`、`protocol: tcp` 和 `mode: ingress`。Swarm ingress 会在各节点提供发布端口，不能照搬 Compose 的 `127.0.0.1:端口` 暴露假设；正式入口和可达范围由部署网络配置。
+- gateway、storage、MQTT 的 ingress 发布端口默认为 8080、8081 和 17748，可通过 `AIRIM_GATEWAY_PORT`、`AIRIM_STORAGE_PORT` 和 `AIRIM_MQTT_WS_PORT` 配置。生产入口由 HTTPS/WSS 反向代理接入，并通过防火墙将直连发布端口限制在可信网络。gateway 的 `/metrics` 留给内部采集。日志、指标查询和业务 RPC 端口都留在 overlay 网络。
 
 ## 运维约定
 
 初期可用单节点 Swarm 建立部署流程；需要管理平面容错时使用三个 manager，并按容量加入 worker。管理平面可用性与 database、metakv、MQ 的数据可用性分别评估。[Manager 容错与多数派](https://docs.docker.com/engine/swarm/admin_guide/)
 
-以下为目标 stack 交付后的操作方式；`stack.yaml` 尚待迁移实现，命令不适用于当前 `compose.yaml`。
+服务默认各运行一个副本，Vector 在每个可调度 Linux 节点运行一个任务。
 
 ```sh
-# 在 manager 上发布已构建并推送的镜像。
-docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml airim
-docker stack services airim
-docker stack ps airim --no-trunc
-
 # 扩容已完成多副本验收的服务，同时将目标副本数写回部署清单。
 docker service scale airim_gateway=3
 docker service logs --tail 100 -f airim_gateway
@@ -62,8 +91,17 @@ docker service rollback airim_gateway
 
 ## 迁移顺序与验收
 
-1. 准备镜像发布流程、Swarm stack 清单、overlay 网络、版本化 config、持久卷放置约束和重启/更新策略，以一个副本部署所有服务。保留 Compose 开发入口。
+1. 发布镜像并部署 stack，验证各任务收敛、HTTP 请求能到达 user、MQTT 能完成接入。用请求 ID 在 VictoriaLogs 查到跨任务日志，并在 Prometheus 核对各 RPC 节点及 gateway 任务的 `up`。
 2. 补齐实例地址配置、nameserver 租约/异常摘除和业务就绪检查；验证启动依赖暂不可用时能最终恢复，正常退出和强制退出都不会长期残留旧节点。
 3. 扩容 gateway 和无状态业务服务，验证请求分流、并发操作、缩容排空、滚动更新及回滚；无状态任务跨节点重建后能继续工作。
 4. 按 MQTT 多实例设计实现设备路由，再验证跨实例接管和节点故障补同步。旧节点的延迟断开不能覆盖新连接，新路由必须持续收到通知。
 5. 模拟数据节点离线，确认持久化服务不会以空数据卷在其他节点继续运行；通过既定恢复流程恢复原有数据及 MQ 消费进度。
+
+首次上线时，通过以下命令检查每个 Linux 节点上的 Vector 任务和采集错误。按 [日志查询示例](../logging.md#63-管理平台查询) 验证一次请求的父子调用。
+
+```sh
+docker service ps --filter desired-state=running "${AIRIM_STACK_NAME}_vector"
+docker service logs --since 10m "${AIRIM_STACK_NAME}_vector"
+```
+
+仓库验证使用 Docker CLI 的 `docker stack config` 校验渲染，使用 `vector validate` 和 `promtool check config` 校验采集配置。已用 Docker API 测试替身验证真实 Vector 到 VictoriaLogs 的采集和查询，并验证 Swarm 标签过滤。实际集群中的任务 DNS、跨节点网络、Docker socket 挂载和卷恢复需按上面的上线步骤验收。

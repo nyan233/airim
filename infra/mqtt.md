@@ -6,7 +6,7 @@
 
 服务实现放在 `infra/service/mqtt/`，入口为该目录的 `main.go`，Go 客户端放在 `client/`，共用 `infra/go.mod`。内部控制接口定义在 `pb/infra/mqtt/`，由 `service-gen` 生成骨架、客户端和 RPC 端口记录。
 
-`services.json` 为服务登记各自唯一的 `rpc` 和 `mqtt_ws` 端口。RPC 用于内部发布和设备连接管理，WebSocket listener 接受客户端的 MQTT 连接。正式部署目标采用 [Docker Swarm](deploy/README.md)，Compose 保留为本地开发入口；当前已交付的是 Compose 单节点清单。nameserver 登记内部 RPC 节点，外部 WebSocket 地址由部署配置统一提供给所有客户端，端口号来自全局服务描述。
+`services.json` 为服务登记各自唯一的 `rpc` 和 `mqtt_ws` 端口。RPC 用于内部发布和设备连接管理，WebSocket listener 接受客户端的 MQTT 连接。正式部署使用 [Docker Swarm](deploy/README.md)，Compose 用于本地开发，两种清单均运行一个 MQTT 实例。nameserver 登记内部 RPC 节点，外部 WebSocket 地址由部署配置统一提供给所有客户端，端口号来自全局服务描述。
 
 所有客户端统一采用 MQTT over WebSocket，包括原生客户端和浏览器。加密部署统一使用 WSS，客户端校验证书链及连接主机的 SAN，符合消息架构的部署 CA 约定。底层 broker 采用 Mochi MQTT，作为 Go 库嵌入服务。首版支持 MQTT 3.1.1 和 MQTT 5，使用 clean session/start，session expiry 为 0；完整连接限制见服务说明。
 
@@ -91,7 +91,7 @@ signature = lowercase_hex(HMAC-SHA256(device_key, message))
 
 ### 多实例目标：统一入口与设备路由
 
-消息架构新增多实例接入与故障恢复要求，正式部署目标采用 Swarm。以下为待实现设计；当前已交付的 Compose 部署仍只运行一个有效 MQTT 进程，迁入 Swarm 的首版也保持一个副本。
+消息架构定义了多实例接入与故障恢复要求。当前 Swarm 清单保持一个 MQTT 副本，多实例能力按以下设计实现。
 
 - 登录响应返回部署配置的统一入口主机名（示例字段 `mqtt_host`），所有客户端继续通过 WS/WSS 接入，端口来自 `services.json` 和部署映射。Swarm 目标部署以 `mode: ingress` 发布 WebSocket 底层 TCP 端口，每条新连接交给一个实例。入口高可用还要求主机名在某个入口节点失效后能够到达健康节点。
 - 设备连接所在实例登记 `(user_id, device_id) → (instance_id, connection_id)`。实例标识关联 nameserver 中可直达的内部 RPC 节点；设备路由与节点存活分别维护。路由写入、替换及清理使用持久化事务和连接代次条件，不能只靠各进程的本地连接表。

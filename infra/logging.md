@@ -4,9 +4,7 @@
 
 ## 当前实现状态
 
-- **已实现（2026-12-07）**：`infra/logging` 日志包（JSON 输出、级别、UTC、请求头字段、脱敏、littlerpc 适配器）；`rpc.Main` 初始化与 panic 记录；RPC 访问日志（req/rsp 快照、按字节限制、脱敏、错误/耗时字段）；gateway 的 `req_id` 生成/透传与 HTTP 访问日志；littlerpc 默认文本日志关闭。`go -C infra test ./...` 全绿。
-- **待实施**：`infra/deploy` 的 Vector + VictoriaLogs Compose 集成、Grafana/vmalert、业务服务日志规范。
-- 代码入口：[infra/logging/logging.go](logging/logging.go)、[infra/rpc/access_log.go](rpc/access_log.go)、[infra/rpc/server.go](rpc/server.go)、[infra/service/gateway/gateway.go](service/gateway/gateway.go)。
+仓库已实现结构化 JSON 日志、RPC 访问日志及报文脱敏、gateway 请求关联。Vector 和 VictoriaLogs 随 [Swarm stack](deploy/stack.yaml) 部署。综合管理平台后端可使用 [infra/logquery](logquery/client.go) 按请求和父调用查询。
 
 ## 结论先行
 
@@ -21,9 +19,9 @@
 ### 1.1 目标
 
 1. 所有基础设施服务和后续业务服务使用同一套结构化 JSON 日志字段，不再出现标准库 `log` 文本、littlerpc 内部 bilog 文本混写 stdout 的情况。
-2. 在单机 Docker Compose 部署内提供集中式日志存储和查询，不引入 Elasticsearch/Kafka 等重组件。
+2. 在 Swarm 部署中提供集中式日志存储和查询。本地 Compose 可以启用同一套采集配置。
 3. 能按服务、级别、时间、调用链路字段过滤、聚合和 live tail，支持排障和基础趋势分析。
-4. 资源占用可控：日志组件作为普通 Compose 服务运行，数据落本地卷，默认保留期和磁盘上限可配置。
+4. Vector 使用各节点自己的缓冲卷，VictoriaLogs 保存集中历史，默认保留期和磁盘阈值可配置。
 
 ### 1.2 首版不做
 
@@ -33,17 +31,9 @@
 - 审计级日志（不可篡改、精确一次投递）与合规导出。
 - 日志内容采样、脱敏审计流程之外的复杂治理。
 
-## 2. 现状与差距
+## 2. 链路边界
 
-| 位置 | 现状 | 问题 |
-| --- | --- | --- |
-| [infra/rpc/server.go](rpc/server.go) | 使用标准库 `log.Print` 输出启动/注册失败信息 | 无字段、无级别，混入 stdout 的非 JSON 行 |
-| littlerpc 客户端 | [infra/rpc/client.go](rpc/client.go) 显式传入 `logger.NilLogger{}` | 客户端内部日志被静默，排障缺少信息 |
-| littlerpc 服务端 | 默认 `logger.DefaultLogger` 经 bilog 输出文本到 stdout | 与统一 JSON 冲突；bilog 不支持 JSON 输出 |
-| 各服务实现 | 错误直接返回调用方，基本没有访问日志 | 无法统计 RPC 耗时、错误分布、调用链 |
-| gateway | 无请求 ID，转发下游时未设置 `from_service`/`req_id` | 一次 HTTP 请求无法跨服务关联 |
-| RPC 公共头 | 已有 `from_service`、`call_id`、`call_from_id`、`req_id` | 能力已具备，但尚未写入日志 |
-| Compose | 只有业务/基础设施容器，无日志采集与存储 | 只能 `docker compose logs`，无法检索历史 |
+gateway 接收 HTTP 请求时创建根调用，响应通过 `X-Request-ID` 返回查询所需的请求 ID。每个接收 RPC 的服务各自创建本跳调用 ID。查询按 `req_id` 归集日志，再用 `call_from_id` 指向父调用的 `call_id`，不依赖日志到达顺序。MQ 等异步调用沿用已经保存的请求上下文。
 
 ## 3. 日志格式
 
@@ -205,7 +195,7 @@ func IsSensitiveKey(key string) bool
 1. `rpc.readHeaders` 在设置 `Headers` 的同时调用 `logging.WithRequest(wire, ...)`，把同一组值写入 littlerpc 上下文。
 2. `rpc.writeHeaders` 保持从上下文读取 `Headers`，同时 `logging` 包直接从同一上下文读取 `RequestInfo`，两边共用一份状态，避免日志与 RPC 头不一致。
 3. RPC 访问日志通过 littlerpc 插件钩子实现（与现有 [drain.go](rpc/drain.go) 的 `Call4S`/`AfterCall4S` 同一机制）：进入方法时记录开始时间和请求快照，方法返回后按 info 级别输出一条 `msg=rpc` 日志，字段为 `rpc_method`、`from_service`、`call_id`、`call_from_id`、`req_id`、`duration_ms`、`status`、`req`/`rsp` 及其字节数与截断标记，失败时附 `error`。方法内部的实际错误由调用点按需记录，避免重复 error 噪音。
-4. gateway 是外部请求入口：从 `X-Request-ID` 读取并校验（`[A-Za-z0-9._-]{8,128}`）或自行生成 16 字节随机十六进制 `req_id`；在调用下游前 `ctx = rpc.WithHeaders(ctx, rpc.Headers{FromService: "gateway", ReqID: reqID})`。之后 gateway 访问日志和下游 RPC 访问日志共用同一个 `req_id`。
+4. gateway 从合法的 `X-Request-ID` 取请求 ID，或生成新的随机 ID，并在响应中返回它。入口的 `call_from_id` 为 `0`。gateway 通过 `rpc.StartRootCall` 生成根 `call_id`，再把上下文传给服务发现和业务 RPC。
 5. 未来的业务入口（桌面客户端接入层、WebSocket 网关等）遵循同样规则：入口生成/透传 `req_id` 并设置 `from_service`。
 
 **关于 RPC 报文快照**：默认记录 req/rsp 快照，单条快照上限 4096 字节，可用 `AIRIM_RPC_LOG_REQ_MAX_BYTES`、`AIRIM_RPC_LOG_RSP_MAX_BYTES` 调整，设 0 关闭对应快照。快照使用 protobuf 的 JSON 表示（非 PB 参数用 `jjs-go`），截断在 UTF-8 边界并追加 `...(truncated)`，同时记录 `req_bytes`/`rsp_bytes` 与 `req_truncated`/`rsp_truncated`。序列化后会对 JSON 内命中脱敏名单的字段（如 `password`、`password_hash`、`token_hash`、`upload_url`、`apply_token`）替换为 `[REDACTED]`。RPC 负载仍可能包含其他敏感信息，生产环境如不需要排障可把上限设为 0。
@@ -251,16 +241,13 @@ Handler 对 key 名称做大小写无关的匹配，命中则替换为 `[REDACTE
 ### 5.1 架构
 
 ```text
-┌──────────────── Docker Compose 网络 ────────────────┐
-│  应用容器（stdout JSON）                             │
-│   metakv / nameserver / database / storage / gateway │
-│                │  json-file driver（轮转上限）        │
-│                ▼                                     │
-│   Vector（docker_logs）──NDJSON──▶ VictoriaLogs      │
-│                                  （单节点 + 数据卷）  │
-│                                      │               │
-│                         Web UI / HTTP API ◀── 开发者  │
-└──────────────────────────────────────────────────────┘
+应用任务（stdout JSON） → 所在节点的 Vector
+                              │
+                         Swarm overlay
+                              ▼
+                        VictoriaLogs + 持久卷
+                              ▲
+                  综合管理平台后端（HTTP 查询）
 ```
 
 本地 `go run` / `go test`：日志直接打印到终端；不启动日志后端也能开发。`docker compose logs <service>` 仍然读取 Docker 本地日志，作为采集链路的旁路。
@@ -284,144 +271,21 @@ Fluentd 与 Fluent Bit 是同一生态下两个不同项目（Fluentd 是 Ruby �
 - Vector `0.63.0`，镜像 `timberio/vector:0.63.0-alpine`。
 - 两者都固定版本，不使用 `latest`；升级前阅读 changelog。Vector 自 0.57 起默认禁用配置文件中的环境变量插值，采集配置不要依赖 `${VAR}`。
 
-### 5.3 Compose 变更（示意）
+### 5.3 启动日志链路
 
-在 [infra/deploy/compose.yaml](deploy/compose.yaml) 上做增量修改，示意如下（不是最终文件）：
+正式环境通过 [Swarm 部署说明](deploy/README.md) 启动。Vector 以全局模式在每个 Linux 节点读取本地 Docker 日志，VictoriaLogs 固定在数据节点。查询端口位于 stack 的内部网络。
 
-```yaml
-x-logging: &logging
-  driver: json-file
-  options:
-    max-size: "20m"
-    max-file: "5"
+本地联调可从仓库根目录执行以下命令。日志清单也可与 `compose.metrics.yaml` 一起使用。
 
-x-env: &env
-  AIRIM_SERVICES_FILE: /etc/airim/services.json
-  AIRIM_DATA_DIR: /var/lib/airim
-  AIRIM_ENV: ${AIRIM_ENV:-dev}
-  AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
-
-x-service: &service
-  restart: unless-stopped
-  logging: *logging
-  # 其余字段保持现状：configs / environment / stop_grace_period
-
-services:
-  # 已有 metakv / nameserver / database / storage / gateway 不变
-
-  victorialogs:
-    image: victoriametrics/victoria-logs:v1.55.0
-    container_name: airim-victorialogs
-    restart: unless-stopped
-    logging: *logging
-    command:
-      - -storageDataPath=/victoria-logs-data
-      - -retentionPeriod=${AIRIM_LOGS_RETENTION:-30d}
-      - -retention.maxDiskUsagePercent=${AIRIM_LOGS_MAX_DISK_PERCENT:-80}
-      - -httpListenAddr=:9428
-      - -loggerFormat=json
-    ports:
-      - "${AIRIM_LOGS_BIND:-127.0.0.1:9428}:9428"
-    volumes:
-      - victorialogs-data:/victoria-logs-data
-    healthcheck:
-      test: ["CMD", "/victoria-logs-prod", "-healthcheck"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
-  vector:
-    image: timberio/vector:0.63.0-alpine
-    container_name: airim-vector
-    restart: unless-stopped
-    logging: *logging
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./vector.yaml:/etc/vector/vector.yaml:ro
-      - vector-data:/var/lib/vector
-    depends_on:
-      victorialogs: {condition: service_healthy}
-
-volumes:
-  victorialogs-data: {}
-  vector-data: {}
+```sh
+docker compose -f infra/deploy/compose.yaml -f infra/deploy/compose.logs.yaml up -d --build --wait
 ```
 
-说明：
+使用 [日志 Compose 清单](deploy/compose.logs.yaml)。VictoriaLogs 的内部地址为 `http://victorialogs:9428`，宿主机端口只绑定回环地址。应用容器使用带轮转的 `json-file` 驱动，VictoriaLogs 和 Vector 的缓存分别保存在命名卷。
 
-- `x-logging` 统一开启 json-file 轮转，避免应用日志无限占用宿主磁盘；不影响 `docker compose logs`。
-- VictoriaLogs 的 HTTP 只映射到宿主机回环地址，采集走 Compose 内部网络；不把 `/insert/*` 暴露到外部。
-- VictoriaLogs 自身和 Vector 自身不参与采集（`exclude_containers` 中排除），避免自环；它们的日志仍可通过 `docker compose logs victorialogs` / `vector` 查看。
-- `services.json` 只登记 airim 的 Go 服务及其端口，日志组件端口固定为 9428/内部网络，不加入该文件。
+### 5.4 Vector 采集和字段映射
 
-### 5.4 Vector 配置（草案）
-
-新增 `infra/deploy/vector.yaml`：
-
-```yaml
-data_dir: /var/lib/vector
-
-sources:
-  docker:
-    type: docker_logs
-    exclude_containers:
-      - airim-vector
-      - airim-victorialogs
-
-transforms:
-  normalize:
-    type: remap
-    inputs: [docker]
-    source: |
-      container = .container_name
-      output_stream = .stream
-      docker_host = .host
-      docker_time = .timestamp
-      compose_service = .label."com.docker.compose.service"
-
-      parsed, err = parse_json(.message)
-      if err == null && is_object(parsed) {
-        . = parsed
-      } else {
-        . = {"msg": .message, "unparsed": true}
-      }
-
-      if !exists(.service) { .service = compose_service }
-      if !exists(.service) { .service = "unknown" }
-      if !exists(.env) { .env = "unknown" }
-      if !exists(.level) { .level = "info" }
-      if !exists(.msg) { .msg = "" }
-      .container = container
-      .output_stream = output_stream
-      .host = docker_host
-      if !exists(.time) { .time = docker_time }
-      if !exists(.time) { .time = now() }
-
-sinks:
-  victorialogs:
-    type: http
-    inputs: [normalize]
-    uri: "http://victorialogs:9428/insert/jsonline?_stream_fields=service,env&_msg_field=msg&_time_field=time"
-    method: post
-    compression: gzip
-    encoding:
-      codec: json
-    framing:
-      method: newline_delimited
-    healthcheck:
-      enabled: false
-    buffer:
-      type: disk
-      max_size: 268435488
-      when_full: block
-```
-
-注意：
-
-- 以上 VRL/配置是草案，实施时用 `vector validate --config-yaml infra/deploy/vector.yaml`（或容器内等价命令）验证；`docker_logs` 的默认 `auto_partial_merge=true` 会把 Docker 拆分的超长行重新拼合。
-- `docker_logs` 采集是所有容器，因此新增服务/客户端容器默认也会被采集；如果某些容器不需要日志，用 `exclude_containers` 排除。
-- 采集器只做解析、补齐和丢弃，不做业务级转换；字段增删在应用侧完成。
+[Vector 配置](deploy/vector.yaml) 使用 Docker 容器标签开启采集，再校验 Swarm stack 或 Compose 项目，避免采集同一 Docker Engine 上其他部署的日志。Vector 解析应用 JSON，将 `time` 和 `msg` 映射为 VictoriaLogs 的 `_time` 和 `_msg`。`service,env` 是流字段，`req_id`、`call_id` 和 `call_from_id` 保留为普通字符串字段。非 JSON 行保留为 `unparsed` 日志。VictoriaLogs 短时不可用时，Vector 使用磁盘缓冲重试。
 
 ### 5.5 VictoriaLogs 配置
 
@@ -451,30 +315,16 @@ sinks:
 - VictoriaLogs 有约 1 秒的内存缓冲才可见；冒烟测试可调用 `POST /internal/force_flush`，日常查询不必。
 - 应用侧截断 + 采集侧兜底处理非 JSON 行；若应用意外输出多行文本，Vector 会逐行转发并标记 `unparsed=true`，排障时优先修复应用而不是依赖采集器修复。
 
-### 5.7 对现有启动/运维命令的影响
+### 5.7 部署参数
 
-- Compose 新增两个镜像，[infra/README.md](README.md) 与根 [README.md](../README.md) 的启动命令需要补一步拉取：
-
-  ```sh
-  docker compose build
-  docker compose pull victorialogs vector
-  docker compose up -d --pull never --wait
-  ```
-
-  （当前 README 的 `docker compose build && docker compose up -d --pull never --wait` 不会构建/拉取这两个外部镜像，直接执行会因为缺少镜像失败。）
-- 新增可选环境变量（写入 README 的配置表）：
-
-| 变量 | 默认值 | 作用 |
+| 变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `AIRIM_ENV` | `dev` | 日志 `env` 字段与 stream 维度 |
-| `AIRIM_LOG_LEVEL` | `info` | 应用日志级别 |
-| `AIRIM_RPC_LOG_REQ_MAX_BYTES` | `4096` | RPC 请求快照上限（0=关闭，见 4.2） |
-| `AIRIM_RPC_LOG_RSP_MAX_BYTES` | `4096` | RPC 响应快照上限（0=关闭，见 4.2） |
-| `AIRIM_LOGS_BIND` | `127.0.0.1:9428` | VictoriaLogs HTTP 绑定地址 |
+| `AIRIM_LOGS_PORT` | `9428` | 本地 Compose 的宿主机回环端口 |
 | `AIRIM_LOGS_RETENTION` | `30d` | 日志保留期 |
-| `AIRIM_LOGS_MAX_DISK_PERCENT` | `80` | 磁盘占用上限（与固定字节上限二选一） |
-
-- 新增端口：`9428`（VictoriaLogs HTTP/UI），只绑定回环地址；内部 `vector → victorialogs` 走 Compose 网络。
+| `AIRIM_LOGS_MAX_DISK_PERCENT` | `80` | 文件系统使用率达到此值时回收较旧分区 |
+| `AIRIM_ENV` | `dev` | 服务日志中的部署环境，用作流字段 |
+| `AIRIM_LOG_LEVEL` | `info` | 服务环境中的日志级别 |
+| `AIRIM_RPC_LOG_REQ_MAX_BYTES`、`AIRIM_RPC_LOG_RSP_MAX_BYTES` | `4096` | 服务环境中的请求及响应快照上限，0 表示关闭；数据和权限等服务按清单配置 |
 
 ## 6. 查询与排障
 
@@ -503,30 +353,38 @@ sinks:
 
 说明：LogsQL 的过滤语法和 pipes 以 VictoriaLogs 文档为准；上表中的查询在实施时纳入冒烟脚本。
 
-### 6.3 HTTP API 与冒烟测试
+### 6.3 管理平台查询
 
-```sh
-# 基础连通性（VL 自身 health）
-curl -fsS http://127.0.0.1:9428/health
+管理平台后端在完成自身的访问授权后，使用固定的 VictoriaLogs 内部地址建立客户端。保留调用 ID 的字符串形式，避免浏览器转换为 JavaScript Number 后丢失精度。
 
-# 查询最近一小时的 gateway 日志（NDJSON 响应）
-curl -fsS http://127.0.0.1:9428/select/logsql/query \
-  -d 'query={service="gateway"} _time:1h' -d 'limit=20'
-
-# 调用一次业务接口，然后按 req_id 验证链路
-# 1) 以 gateway 访问日志里的 req_id 为线索
-# 2) 确认 gateway 与下游同名 req_id 出现，且 call_id/call_from_id 能串起来
+```go
+logs, err := logquery.NewClient("http://victorialogs:9428")
+if err != nil {
+    return err
+}
+trace, err := logs.ByRequest(ctx, reqID, logquery.Options{})
+if err != nil {
+    return err
+}
+// trace.Calls 以 call_from_id 连接父调用，EntryIndexes 引用 trace.Entries。
 ```
 
-验收清单（全部通过才算日志基础设施完成）：
+`ByRequest` 返回按时间排序的日志和调用节点。默认查最近 24 小时、最多 500 条；可指定开始和结束时间，单次最多 2000 条。超过条数上限时 `truncated` 为 true。采集缺行或时间窗截断时，找不到的父调用由 `parent_missing` 标记；`Children(ctx, reqID, callID, opts)` 可查询该请求下指定调用的直接子调用日志。
 
-1. `docker compose up -d --wait` 后，`victorialogs` 和 `vector` 都是 healthy/running，`curl /health` 返回 OK。
-2. 任意服务重启后，`docker compose logs --no-log-prefix <服务> | jq -e .` 每行都能解析为 JSON（panic 被捕获后也成立）。
-3. 通过 gateway 发一个 `POST /api/storage/ApplyUpload`，按 `req_id` 能查到 gateway 和 storage 的日志，`call_id`/`call_from_id` 关系正确。
-4. 人为触发一次错误（例如停止 nameserver 后请求），能看到 `level=error` 且带 `error` 字段，不包含 token/密码等敏感值。
-5. 重启 `victorialogs` 后历史日志仍可查询（数据卷持久化）。
-6. 日志级别设为 `error` 后，info 日志不再输出；改回 `info` 恢复。
-7. 生产关闭 debug；默认保留期和磁盘保护参数生效。
+也可直接调用 [VictoriaLogs 查询 API](https://docs.victoriametrics.com/victorialogs/querying/)。在 Swarm overlay 内使用 `http://victorialogs:9428`，本地 Compose 使用宿主机回环地址。请求 ID 取自业务响应的 `X-Request-ID`，父调用 ID 取自上一次查询结果。
+
+```sh
+LOGS_URL=http://victorialogs:9428
+curl -fsS "$LOGS_URL/health"
+curl -fsS "$LOGS_URL/select/logsql/query" \
+  --data-urlencode 'query=req_id:="example-request-id" | sort by (_time) limit 100' \
+  --data-urlencode 'start=1h'
+curl -fsS "$LOGS_URL/select/logsql/query" \
+  --data-urlencode 'query=req_id:="example-request-id" call_from_id:="14325678901234567890"' \
+  --data-urlencode 'start=1h' --data-urlencode 'limit=100'
+```
+
+冒烟时通过 gateway 调用 `POST /api/user/GetProfile` 查询已有用户；按响应的请求 ID 查到 gateway、nameserver、user 和 database，核对 gateway 为根、user 的父 ID 指向 gateway、database 的父 ID 指向对应 user 调用。重启 VictoriaLogs 后可用同一请求 ID 查询已持久化历史。
 
 ### 6.4 后续可视化与告警
 
@@ -544,53 +402,9 @@ curl -fsS http://127.0.0.1:9428/select/logsql/query \
 - **隐私**：日志可包含 user/message ID 和远端 IP，属内部运维数据；按保留期自动清理。VictoriaLogs 的删除 API（`-delete.enable`）默认关闭，仅在需要删除敏感误写内容时临时开启并记录操作。
 - **多租户/权限**：当前单租户、单团队；未来用 vmauth 或 `extra_filters`/`hidden_fields_filters` 做查询侧访问控制。
 
-## 8. 实施计划
+## 8. 验证方式
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| M0 | 本文评审，确认采集器/字段/端口/保留期 | 已完成（实现按评审结论调整） |
-| M1 | 新增 `infra/logging`：JSON handler、jjs-go 编码、级别、UTC、脱敏、`RequestInfo` 上下文；单元测试覆盖字段/金样本/脱敏 | **已完成** |
-| M2 | 接入 `infra/rpc` 与全部 infra 服务：`rpc.Main` 初始化、RPC 访问日志（req/rsp 快照与大小限制）、panic 捕获、关闭 littlerpc 文本日志；gateway 生成 `req_id`/访问日志 | **已完成** |
-| M3 | 部署：`compose.yaml` 增加 `victorialogs`/`vector`，新增 `vector.yaml`，验证 `vector validate` 与 `docker compose config`；更新 README/启动命令 | 待实施 |
-| M4 | 冒烟与回归：完成 6.3 验收清单；`go -C infra test ./...` 全绿；更新文档 | 代码测试已完成，部署冒烟待实施 |
-| M5（可选） | Grafana 看板、vmalert 告警、业务服务接入规范、日志采样 | 后续提案 |
-
-截至 2026-12-07，M1/M2 已实现并通过 `go -C infra test ./...`；M3/M4 的 Compose 集成尚未做，本文档中的 Vector/VictoriaLogs 配置仍属待实施部分。
-
-实现涉及的文件：
-
-| 文件/目录 | 变更 | 状态 |
-| --- | --- | --- |
-| `infra/logging/logging.go`（新增） | JSON Handler、jjs-go 编码、UTC/小写级别、请求上下文字段、脱敏、级别过滤 | 已完成 |
-| `infra/logging/littlerpc.go`（新增） | littlerpc `logger.LLogger` → slog 适配器 | 已完成 |
-| `infra/logging/logging_test.go`（新增） | 字段/级别/上下文/脱敏/分组/并发测试 | 已完成 |
-| [infra/rpc/access_log.go](rpc/access_log.go)（新增） | RPC 访问日志插件、req/rsp 快照、字节限制、JSON 脱敏 | 已完成 |
-| [infra/rpc/access_log_test.go](rpc/access_log_test.go)（新增） | 访问日志、错误、截断、脱敏测试 | 已完成 |
-| [infra/rpc/server.go](rpc/server.go) | `rpc.Main(service, ...)`、logger 初始化、panic 记录、littlerpc 文本日志关闭、访问日志插件 | 已完成 |
-| [infra/rpc/headers.go](rpc/headers.go) | 公共头同时写入日志请求信息 | 已完成 |
-| `infra/service/*/main.go` | 传入服务名 | 已完成 |
-| [infra/cmd/service-gen/bindings.go](cmd/service-gen/bindings.go) | 新服务入口模板使用 `rpc.Main(service, ...)` | 已完成 |
-| [infra/service/gateway/gateway.go](service/gateway/gateway.go) | `req_id` 生成/透传、HTTP 访问日志、状态记录 | 已完成 |
-| [infra/rpc/client.go](rpc/client.go) | 保持 littlerpc 客户端 `NilLogger`，不额外输出协议层日志 | 未改动 |
-| [infra/deploy/compose.yaml](deploy/compose.yaml)、`infra/deploy/vector.yaml` | 采集/存储集成 | 待实施 |
-| [README.md](../README.md)、[infra/README.md](README.md) | 启动命令、环境变量、日志使用入口 | 部分待实施 |
-
-验收标准：
-
-- `go -C infra test ./...` 全部通过，新增测试覆盖 JSON 字段、脱敏、上下文传播、访问日志。
-- 6.3 的 7 项冒烟全部通过。
-- code review 检查：没有应用代码直接写 stdout 的非 JSON 输出；没有把敏感字段带入日志；stream 字段只有 `service,env`。
-
-## 9. 待确认事项
-
-1. **采集器**：是否接受 Vector + Docker socket 的方案？若希望零 socket 权限，可改用宿主机 Vector 文件采集或应用直推，但会牺牲容器元数据和可靠性。
-2. **是否默认启动日志组件**：`docker compose up` 默认带 VictoriaLogs+Vector，还是用 Compose `profiles: ["logs"]` 按需启用？默认启动更符合“基础设施”定位，但本地开发资源占用略增。
-3. **字段命名**：应用输出 `time/msg`，由采集侧映射为 VictoriaLogs 的 `_time/_msg`（本文推荐，保持应用日志可移植）；还是应用直接输出 `_time/_msg`（少一层映射，但日志格式绑定 VictoriaLogs）。
-4. **RPC 报文快照默认值**：当前默认记录并截断到 4 KiB（`AIRIM_RPC_LOG_REQ_MAX_BYTES`/`AIRIM_RPC_LOG_RSP_MAX_BYTES`，0 关闭）。如果生产更看重隐私或日志体积，可改成默认关闭、按需开启；需要确认默认值。
-5. **保留期与磁盘**：默认 30d + 磁盘 80% 是否合适？生产机器大致日志量和磁盘预算需要维护者确认。
-6. **VictoriaLogs 版本**：提案使用 `v1.55.0`；是否跟踪最新 stable 并固定到该版本？
-7. **Grafana/vmalert**：本阶段是否一并部署，还是等日志链路稳定后再加？
-8. **业务服务接入**：业务服务各自独立 go.mod，需要 `require` infra module 才能复用 `infra/logging`；是否接受该依赖方向（与现有客户端依赖一致）？
+运行 `go -C infra test ./...` 检查日志与请求关联、查询客户端和脱敏。运行 `vector validate --no-environment --config-yaml infra/deploy/vector.yaml` 校验 Vector 配置。在 Swarm manager 运行 `docker stack config -c infra/deploy/stack.yaml` 检查清单，部署后通过 6.3 的查询确认跨节点采集和调用关联。
 
 ## 10. 参考
 

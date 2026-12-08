@@ -151,7 +151,7 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 
 ## Docker Swarm 部署与运维
 
-所有基础设施服务和业务服务的正式部署目标统一改为 Docker Swarm，使用 `docker stack deploy` 管理副本、调度、网络和滚动更新。Compose 保留为本地开发和单机联调入口。当前可运行清单仍是 [compose.yaml](deploy/compose.yaml)，包含 database、metakv、nameserver、gateway、storage、user、mq、mqtt 和 permission；Swarm stack 清单及运行适配尚待实现。服务扩容边界和具体迁移顺序见 [Swarm 部署设计](deploy/README.md)。
+基础设施和业务服务统一通过 [Swarm stack](deploy/stack.yaml) 正式部署，清单包含 Prometheus、Vector 和 VictoriaLogs。Compose 用于本地开发和单机联调。发布、扩容边界和迁移验收见 [Swarm 部署说明](deploy/README.md)。
 
 ### 本地开发与单机联调
 
@@ -310,4 +310,4 @@ RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 nam
 
 基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、Compose 集成、查询示例与保留策略见[日志基础设施设计](logging.md)。
 
-当前已实现 `infra/logging` 日志包、RPC 访问日志（含 req/rsp 快照与大小限制）、gateway 的 `req_id`/访问日志；Vector + VictoriaLogs 的 Compose 集成与冒烟验证尚未实施。
+Swarm stack 默认部署 Vector 和 VictoriaLogs。本地联调可以用 [日志 Compose 清单](deploy/compose.logs.yaml) 启用。综合管理平台后端使用 `infra/logquery` 按 `req_id` 查询请求，再通过 `call_from_id` 连接各跳调用。

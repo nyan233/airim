@@ -55,7 +55,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	responder := &statusWriter{ResponseWriter: w}
 	requestID := requestID(r)
-	ctx := rpc.WithHeaders(r.Context(), rpc.Headers{FromService: "gateway", ReqID: requestID})
+	responder.Header().Set("X-Request-ID", requestID)
+	ctx, err := rpc.StartRootCall(r.Context(), ServiceName, requestID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "start gateway trace", "req_id", requestID, "error", err)
+		writeError(responder, http.StatusInternalServerError, "could not start request")
+		return
+	}
 
 	service, method := "", ""
 	metricRoute := "unmatched"

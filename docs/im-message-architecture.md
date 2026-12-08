@@ -53,7 +53,7 @@
 
 ### MQTT 统一入口与设备路由
 
-登录响应提供部署配置的统一 MQTT 主机名（示例字段 `mqtt_host`）。所有客户端统一使用 WebSocket，端口由 `services.json` 及部署映射确定。正式部署目标采用 Docker Swarm，以 `mode: ingress` 发布 WebSocket 所用的 TCP 端口，由 routing mesh 将每条新连接转发到一个 MQTT 实例。WSS 客户端校验统一入口主机名对应的 TLS 证书。若要求入口高可用，该地址须在个别入口主机失效后仍能到达健康节点。Compose 保留为本地开发入口；Swarm 部署及 MQTT 多实例待按[部署设计](../infra/deploy/README.md)实施。
+登录响应提供部署配置的统一 MQTT 主机名（示例字段 `mqtt_host`）。所有客户端统一使用 WebSocket，端口由 `services.json` 及部署映射确定。正式部署使用 Docker Swarm，以 `mode: ingress` 发布 WebSocket 所用的 TCP 端口，由 routing mesh 将每条新连接转发到一个 MQTT 实例。WSS 客户端校验统一入口主机名对应的 TLS 证书。若要求入口高可用，该地址须在个别入口主机失效后仍能到达健康节点。当前 [Swarm 清单](../infra/deploy/stack.yaml) 运行一个 MQTT 实例。
 
 设备认证成功后，实际持有连接的 MQTT 实例登记 `(user_id, device_id) → (instance_id, connection_id)`。向账号发送事件时，根据账号关联的设备查找在线路由，按实例分组，由内部通道把事件和目标设备列表定向交给对应实例。统一入口仅用于设备接入；内部投递到指定实例时应避免再次经由统一入口分流。设备专属事件只发给符合条件的设备。
 

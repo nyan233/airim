@@ -4,7 +4,7 @@
 
 `rpc-metrics` 从 `services.json` 取得 RPC 服务列表，再通过 nameserver 找到实例。Prometheus 通过 HTTP 发现实例，每次采集都由 `rpc-metrics` 直连指定节点的 littlerpc 方法，以 `service` 和 `instance` 区分时序。某个实例采集失败时，只有该实例的 `up` 变为 0。nameserver 一次刷新失败时沿用上次发现结果。部署时让每个副本公布实例自身可达的地址。
 
-gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集器可以调用 `GET /metrics`。示例清单按当前 Compose 单实例 gateway 采集。对外部署时仅在监控可达的网络启用该路径，公网入口只转发业务请求。gateway 扩为多个副本时，Prometheus 应按各副本地址抓取。
+gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集器可以调用 `GET /metrics`。Swarm 配置通过 `tasks.gateway` 发现各副本地址，本地 Compose 采集单个 gateway。公网入口只转发业务请求，直接访问发布端口限制在可信网络。
 
 所有 RPC 服务都有 Go 运行时和进程指标，以及带方法标签的 RPC 请求量、延迟分布和处理中请求数。请求结果标签为 `ok` 或 `error`。权限拒绝、版本冲突等以成功响应返回的业务结果由对应服务单独计数。服务指标使用低基数标签。
 
@@ -24,10 +24,10 @@ gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集
 
 ## 部署和查询
 
-在仓库根目录启用可选的 Compose 监控清单，Prometheus 使用独立数据卷，默认保留 15 天，磁盘块保留目标为 2 GB。
+正式部署随 [Swarm stack](../deploy/stack.yaml) 启动，本地从仓库根目录可用下面的 Compose 命令。Prometheus 使用独立数据卷，默认保留 15 天，磁盘块保留目标为 2 GB。
 
 ```sh
 docker compose -f infra/deploy/compose.yaml -f infra/deploy/compose.metrics.yaml up -d --build
 ```
 
-本机可以通过 `127.0.0.1:9090` 查看 Prometheus UI。综合管理平台后端通过内部地址 `http://prometheus:9090` 查询，当前值使用 `/api/v1/query`，趋势使用 `/api/v1/query_range`。例如查询 `up{job="airim-rpc"}` 检查 RPC 实例，查询 `airim_mq_subscription_cursor_lag_messages` 看 MQ 积压。 [Prometheus 查询 API](https://prometheus.io/docs/prometheus/latest/querying/api/)
+本地 Compose 可通过 `127.0.0.1:9090` 查看 Prometheus UI。Swarm 中综合管理平台后端通过内部地址 `http://prometheus:9090` 查询，当前值使用 `/api/v1/query`，趋势使用 `/api/v1/query_range`。例如查询 `up{job="airim-rpc"}` 检查 RPC 实例，查询 `airim_mq_subscription_cursor_lag_messages` 看 MQ 积压。 [Prometheus 查询 API](https://prometheus.io/docs/prometheus/latest/querying/api/)
