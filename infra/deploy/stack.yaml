@@ -176,6 +176,40 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
+  group:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}group:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, group, rpc]
+
+  media:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}media:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_MEDIA_STORAGE_KEY: ${AIRIM_MEDIA_STORAGE_KEY:-}
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, media, rpc]
+
+  key:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}key:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, key, rpc]
+
   message:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}message:${AIRIM_VERSION:?set AIRIM_VERSION}
@@ -194,7 +228,7 @@ services:
       <<: *env
       AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
       AIRIM_GATEWAY_METRICS: "1"
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations}"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations,group/Create,group/Get,group/Update,group/AddMember,group/RemoveMember,group/SetMember,group/ListMembers,group/ListMyGroups,media/BeginUpload,media/UploadChunk,media/CompleteUpload,media/Get,media/DownloadChunk,key/Publish,key/Revoke,key/List,message/ListGroupConversations}"
     ports:
       - target: 8080
         published: ${AIRIM_GATEWAY_PORT:-8080}

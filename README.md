@@ -1,6 +1,6 @@
 # airim
 
-airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact` 和私聊 `message`。
+airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、群组 `group`、媒体 `media` 和设备公开密钥 `key`。
 
 ## 本地开发启动
 
@@ -13,7 +13,7 @@ docker compose up -d --pull never --wait
 docker compose ps
 ```
 
-默认网关在 `127.0.0.1:8080`，storage 在 `127.0.0.1:8081`，MQTT WebSocket 在 `localhost:17748/mqtt`。网关开放账号、联系人和私聊的客户端 API，内部 RPC 在 Compose 网络内监听。注册示例使用设备标识以启用 MQTT 和消息补拉。
+默认网关在 `127.0.0.1:8080`，storage 在 `127.0.0.1:8081`，MQTT WebSocket 在 `localhost:17748/mqtt`。业务 API 通过网关提供，内部 RPC 在 Compose 网络内监听。注册示例使用设备标识以启用 MQTT 和消息补拉。
 
 ```sh
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Register \
@@ -33,4 +33,4 @@ docker compose exec metakv metakvctl get greeting
 - 正式部署使用 Docker Swarm stack。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。Compose 用于本地开发联调，本地构建的默认镜像标签为 `airim/<服务名>:dev`。
 - 维护 SQL 通过内网 `database.Raw` 执行（服务端不限制语句类型，建表/改表是约定用法）；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
 
-目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md) 和 [services.json](services.json)。
+目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md) 和 [services.json](services.json)。

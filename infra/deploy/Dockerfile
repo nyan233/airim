@@ -4,10 +4,16 @@ COPY infra/go.mod infra/go.sum ./infra/
 COPY service/user/go.mod service/user/go.sum ./service/user/
 COPY service/contact/go.mod service/contact/go.sum ./service/contact/
 COPY service/message/go.mod service/message/go.sum ./service/message/
+COPY service/group/go.mod service/group/go.sum ./service/group/
+COPY service/media/go.mod service/media/go.sum ./service/media/
+COPY service/key/go.mod service/key/go.sum ./service/key/
 RUN go -C infra mod download && \
     go -C service/user mod download && \
     go -C service/contact mod download && \
-    go -C service/message mod download
+    go -C service/message mod download && \
+    go -C service/group mod download && \
+    go -C service/media mod download && \
+    go -C service/key mod download
 COPY infra/ ./infra/
 COPY service/ ./service/
 ARG SERVICE

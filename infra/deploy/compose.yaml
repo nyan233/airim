@@ -215,6 +215,65 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
+  group:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}group:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: group}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      user: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: group
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, group, rpc]
+
+  media:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}media:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: media}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      user: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: media
+      AIRIM_MEDIA_STORAGE_KEY: ${AIRIM_MEDIA_STORAGE_KEY:-}
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, media, rpc]
+
+  key:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}key:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: key}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      user: {condition: service_healthy}
+      contact: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: key
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, key, rpc]
+
   message:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}message:${AIRIM_VERSION:-dev}
@@ -227,6 +286,9 @@ services:
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
       mqtt: {condition: service_healthy}
+      group: {condition: service_healthy}
+      media: {condition: service_healthy}
+      key: {condition: service_healthy}
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: message
@@ -246,7 +308,7 @@ services:
       nameserver: {condition: service_healthy}
     environment:
       <<: *env
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations}"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations,group/Create,group/Get,group/Update,group/AddMember,group/RemoveMember,group/SetMember,group/ListMembers,group/ListMyGroups,media/BeginUpload,media/UploadChunk,media/CompleteUpload,media/Get,media/DownloadChunk,key/Publish,key/Revoke,key/List,message/ListGroupConversations}"
     ports: ["${AIRIM_GATEWAY_HTTP_BIND:-127.0.0.1:8080}:8080"]
     healthcheck:
       <<: *health
