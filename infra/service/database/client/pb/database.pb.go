@@ -135,28 +135,31 @@ func (Value_Null) EnumDescriptor() ([]byte, []int) {
 type Failure_Code int32
 
 const (
-	Failure_CODE_UNSPECIFIED    Failure_Code = 0
-	Failure_INVALID_ARGUMENT    Failure_Code = 1
-	Failure_TRANSACTION_EXPIRED Failure_Code = 2
-	Failure_PERMISSION_DENIED   Failure_Code = 3
-	Failure_SQL_ERROR           Failure_Code = 4
+	Failure_CODE_UNSPECIFIED     Failure_Code = 0
+	Failure_INVALID_ARGUMENT     Failure_Code = 1
+	Failure_TRANSACTION_EXPIRED  Failure_Code = 2
+	Failure_PERMISSION_DENIED    Failure_Code = 3
+	Failure_SQL_ERROR            Failure_Code = 4
+	Failure_TRANSACTION_CONFLICT Failure_Code = 10000
 )
 
 // Enum value maps for Failure_Code.
 var (
 	Failure_Code_name = map[int32]string{
-		0: "CODE_UNSPECIFIED",
-		1: "INVALID_ARGUMENT",
-		2: "TRANSACTION_EXPIRED",
-		3: "PERMISSION_DENIED",
-		4: "SQL_ERROR",
+		0:     "CODE_UNSPECIFIED",
+		1:     "INVALID_ARGUMENT",
+		2:     "TRANSACTION_EXPIRED",
+		3:     "PERMISSION_DENIED",
+		4:     "SQL_ERROR",
+		10000: "TRANSACTION_CONFLICT",
 	}
 	Failure_Code_value = map[string]int32{
-		"CODE_UNSPECIFIED":    0,
-		"INVALID_ARGUMENT":    1,
-		"TRANSACTION_EXPIRED": 2,
-		"PERMISSION_DENIED":   3,
-		"SQL_ERROR":           4,
+		"CODE_UNSPECIFIED":     0,
+		"INVALID_ARGUMENT":     1,
+		"TRANSACTION_EXPIRED":  2,
+		"PERMISSION_DENIED":    3,
+		"SQL_ERROR":            4,
+		"TRANSACTION_CONFLICT": 10000,
 	}
 )
 
@@ -1342,16 +1345,17 @@ const file_infra_database_database_proto_rawDesc = "" +
 	"descending\"3\n" +
 	"\vTransaction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x14\n" +
-	"\x05owner\x18\x02 \x01(\fR\x05owner\"\xc8\x01\n" +
+	"\x05owner\x18\x02 \x01(\fR\x05owner\"\xe4\x01\n" +
 	"\aFailure\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.airim.database.Failure.CodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"q\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\x8c\x01\n" +
 	"\x04Code\x12\x14\n" +
 	"\x10CODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10INVALID_ARGUMENT\x10\x01\x12\x17\n" +
 	"\x13TRANSACTION_EXPIRED\x10\x02\x12\x15\n" +
 	"\x11PERMISSION_DENIED\x10\x03\x12\r\n" +
-	"\tSQL_ERROR\x10\x04\"\x98\x01\n" +
+	"\tSQL_ERROR\x10\x04\x12\x19\n" +
+	"\x14TRANSACTION_CONFLICT\x10\x90N\"\x98\x01\n" +
 	"\rInsertRequest\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x122\n" +
 	"\x06values\x18\x02 \x03(\v2\x1a.airim.database.AssignmentR\x06values\x12=\n" +

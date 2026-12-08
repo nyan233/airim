@@ -72,6 +72,7 @@ message Failure {
     TRANSACTION_EXPIRED = 2;
     PERMISSION_DENIED = 3;
     SQL_ERROR = 4;
+    TRANSACTION_CONFLICT = 10000;
   }
   Code code = 1;
   string message = 2;

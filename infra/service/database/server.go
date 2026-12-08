@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/nyan233/airim/infra/service/database/client/pb"
 	"github.com/nyan233/airim/infra/service/database/internal/wire"
+	"github.com/nyan233/sokv"
 )
 
 type Server struct {
@@ -27,6 +29,9 @@ func newServer(db *sql.DB, idleTimeout time.Duration) *Server {
 }
 
 func failure(code pb.Failure_Code, err error) *pb.Failure {
+	if code == pb.Failure_SQL_ERROR && errors.Is(err, sokv.ErrConflict) {
+		code = pb.Failure_TRANSACTION_CONFLICT
+	}
 	return &pb.Failure{Code: code, Message: err.Error()}
 }
 

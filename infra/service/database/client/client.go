@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/database/client/pb"
 	"github.com/nyan233/airim/infra/service/database/internal/wire"
 )
 
 var ErrTransactionExpired = errors.New("database transaction expired")
+var ErrTransactionConflict = errors.New("database transaction conflict")
 
 // OperationError reports a failure returned by the database service.
 type OperationError struct {
@@ -25,7 +27,15 @@ func (e *OperationError) Error() string {
 }
 
 func (e *OperationError) Is(target error) bool {
-	return target == ErrTransactionExpired && e.Code == pb.Failure_TRANSACTION_EXPIRED
+	return (target == ErrTransactionExpired && e.Code == pb.Failure_TRANSACTION_EXPIRED) ||
+		(target == ErrTransactionConflict && e.Code == pb.Failure_TRANSACTION_CONFLICT)
+}
+
+func (e *OperationError) Unwrap() error {
+	if e.Code == pb.Failure_TRANSACTION_CONFLICT {
+		return &rpc.RemoteError{Source: "database", Code: int32(e.Code), Message: e.Message}
+	}
+	return nil
 }
 
 // Result reports the number of changed rows and any generated primary key.

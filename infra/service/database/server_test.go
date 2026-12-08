@@ -57,6 +57,31 @@ func value(t *testing.T, input any) *pb.Value {
 	return v
 }
 
+func TestConflictingWriteReportsTypedFailure(t *testing.T) {
+	ctx := context.Background()
+	s := testServer(t, time.Second)
+	begin := func(ownerByte byte) *pb.Transaction {
+		owner := bytes.Repeat([]byte{ownerByte}, secretSize)
+		res, err := s.Begin(ctx, &pb.BeginRequest{Owner: owner})
+		if err != nil || res.GetFailure() != nil {
+			t.Fatalf("begin: %v, %v", res, err)
+		}
+		return &pb.Transaction{Id: res.GetTransactionId(), Owner: owner}
+	}
+	first, competing := begin(1), begin(2)
+	res, err := s.Insert(ctx, &pb.InsertRequest{Table: "users", Transaction: first})
+	if err != nil || res.GetFailure() != nil {
+		t.Fatalf("first write: %v, %v", res, err)
+	}
+	res, err = s.Insert(ctx, &pb.InsertRequest{Table: "users", Transaction: competing})
+	if err != nil || res.GetFailure().GetCode() != pb.Failure_TRANSACTION_CONFLICT {
+		t.Fatalf("competing write: %v, %v", res, err)
+	}
+	if res, err := s.Commit(ctx, &pb.EndRequest{Transaction: first}); err != nil || res.GetFailure() != nil {
+		t.Fatalf("commit first write: %v, %v", res, err)
+	}
+}
+
 func TestStructuredCRUD(t *testing.T) {
 	ctx := context.Background()
 	s := testServer(t, time.Second)
