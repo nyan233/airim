@@ -88,7 +88,7 @@ type rpcCallState struct {
 type rpcCallStateKey struct{}
 
 func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
-	if incoming != nil || pctx == nil || len(args) == 0 {
+	if incoming != nil || pctx == nil || pctx.ServiceName == metricsRPC || len(args) == 0 {
 		return nil
 	}
 	callCtx, ok := args[0].Interface().(*lrpcctx.Context)

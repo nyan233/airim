@@ -32,6 +32,7 @@ func main() {
 			return err
 		}
 		defer func() { err = errors.Join(err, s.Close()) }()
+		s.registerMetrics(ctx)
 		runCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		s.stop = cancel

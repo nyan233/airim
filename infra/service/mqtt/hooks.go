@@ -35,7 +35,12 @@ func (h *deviceHook) OnConnect(cl *mochi.Client, pk packets.Packet) error {
 	}
 	return nil
 }
-func (h *deviceHook) OnConnectAuthenticate(cl *mochi.Client, pk packets.Packet) bool {
+func (h *deviceHook) OnConnectAuthenticate(cl *mochi.Client, pk packets.Packet) (accepted bool) {
+	defer func() {
+		if !accepted {
+			h.s.authRejected.Add(1)
+		}
+	}()
 	w, ok := cl.Net.Conn.(*wsConn)
 	if !ok {
 		return false

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqclient "github.com/nyan233/airim/infra/service/mq/client"
@@ -78,6 +79,16 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	metrics.Register(ctx,
+		metrics.Gauge("mqtt_ready", "Whether this node accepts device connections.", func() float64 { return metrics.Bool(s.ready.Load()) }),
+		metrics.Gauge("mqtt_online_devices", "Active local device connections.", func() float64 {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return float64(len(s.active))
+		}),
+		metrics.Counter("mqtt_auth_rejections_total", "MQTT CONNECT authentication rejections.", func() float64 { return float64(s.authRejected.Load()) }),
+		metrics.Counter("mqtt_notifications_dropped_total", "Notifications dropped by the broker.", func() float64 { return float64(s.dropped.Load()) }),
+	)
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	s.stop = stop

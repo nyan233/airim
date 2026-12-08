@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/sokv"
 	sokvsql "github.com/nyan233/sokv/sql"
@@ -39,6 +40,15 @@ func run(ctx context.Context) (err error) {
 		return err
 	}
 	server := newServer(db, idleTimeout)
+	metrics.Register(ctx,
+		metrics.Gauge("database_open_transactions", "Active explicit SQL transactions.", func() float64 {
+			server.mu.Lock()
+			defer server.mu.Unlock()
+			return float64(len(server.transactions))
+		}),
+		metrics.Gauge("database_sql_connections_in_use", "SQL connections in use.", func() float64 { return float64(db.Stats().InUse) }),
+		metrics.Counter("database_sql_connection_waits_total", "Times SQL waited for a connection.", func() float64 { return float64(db.Stats().WaitCount) }),
+	)
 	defer func() { err = errors.Join(err, server.closeTransactions()) }()
 	return serve(ctx, server)
 }

@@ -1,0 +1,33 @@
+# 服务指标与 Prometheus
+
+每个通过公共 `rpc.Serve` 或 `rpc.ServeWithLifecycle` 启动的服务会在原有 littlerpc 监听器注册 `prometheus.Metrics`。它以 `google.protobuf.Empty` 为输入，返回 `google.protobuf.BytesValue`，其中包含 Prometheus 文本快照。内部 Go 调用方使用 `rpc.FetchMetrics(ctx, nodeAddr)`，`nodeAddr` 为 nameserver 发现的具体节点地址。接口拒绝 gateway 转发，采集响应不进入 RPC 请求及响应日志。
+
+`rpc-metrics` 从 `services.json` 取得 RPC 服务列表，再通过 nameserver 找到实例。Prometheus 通过 HTTP 发现实例，每次采集都由 `rpc-metrics` 直连指定节点的 littlerpc 方法，以 `service` 和 `instance` 区分时序。某个实例采集失败时，只有该实例的 `up` 变为 0。nameserver 一次刷新失败时沿用上次发现结果。部署时让每个副本公布实例自身可达的地址。
+
+gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集器可以调用 `GET /metrics`。示例清单按当前 Compose 单实例 gateway 采集。对外部署时仅在监控可达的网络启用该路径，公网入口只转发业务请求。gateway 扩为多个副本时，Prometheus 应按各副本地址抓取。
+
+所有 RPC 服务都有 Go 运行时和进程指标，以及带方法标签的 RPC 请求量、延迟分布和处理中请求数。请求结果标签为 `ok` 或 `error`。权限拒绝、版本冲突等以成功响应返回的业务结果由对应服务单独计数。服务指标使用低基数标签。
+
+| 服务 | 首版专属指标 |
+| --- | --- |
+| database | 活动显式事务、使用中的 SQL 连接、SQL 连接等待次数 |
+| metakv | 长轮询占用数、版本写冲突、Watch 忙碌拒绝次数 |
+| nameserver | 服务登记更新时的 metakv 版本冲突 |
+| MQ | 就绪状态、投递在途数、阻塞头分片数、订阅游标积压量、保留的消息字节数 |
+| MQTT | 就绪状态、在线设备数、CONNECT 认证拒绝、通知丢弃 |
+| storage | 上传在途数、已提交的新文件字节数 |
+| permission | 权限检查允许和拒绝次数 |
+| user | 会话签发数、凭据不合法导致的登录拒绝次数 |
+| gateway | 按已配置路由统计请求量、HTTP 状态和耗时，未匹配请求统一归类 |
+
+业务可以通过 `metrics.Register(ctx, collectors...)` 注册新指标，使用 `rpc.Main` 传入的服务 context。采集回调读取内存状态，避免在抓取时访问 database 或其他远程服务。累计计数随进程重启重置，历史样本保留在 Prometheus。
+
+## 部署和查询
+
+在仓库根目录启用可选的 Compose 监控清单，Prometheus 使用独立数据卷，默认保留 15 天，磁盘块保留目标为 2 GB。
+
+```sh
+docker compose -f infra/deploy/compose.yaml -f infra/deploy/compose.metrics.yaml up -d --build
+```
+
+本机可以通过 `127.0.0.1:9090` 查看 Prometheus UI。综合管理平台后端通过内部地址 `http://prometheus:9090` 查询，当前值使用 `/api/v1/query`，趋势使用 `/api/v1/query_range`。例如查询 `up{job="airim-rpc"}` 检查 RPC 实例，查询 `airim_mq_subscription_cursor_lag_messages` 看 MQ 积压。 [Prometheus 查询 API](https://prometheus.io/docs/prometheus/latest/querying/api/)

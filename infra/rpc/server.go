@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/logging"
+	"github.com/nyan233/airim/infra/metrics"
 	nameserverpb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	lrpcLogger "github.com/nyan233/littlerpc/core/common/logger"
 	"github.com/nyan233/littlerpc/core/common/transport"
@@ -80,7 +81,7 @@ func Main(service string, run func(context.Context) error) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	if err := run(metrics.WithRegistry(ctx)); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("service exited with error", "error", err)
 		os.Exit(1)
 	}
@@ -137,6 +138,23 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	if ctx.Err() != nil {
 		return nil
 	}
+	registry := metrics.Registry(ctx)
+	if registry == nil {
+		registry = metrics.Registry(metrics.WithRegistry(ctx))
+	}
+	instrumentation := newRPCMetrics()
+	if err := registry.Register(instrumentation.calls); err != nil {
+		return err
+	}
+	if err := registry.Register(instrumentation.latency); err != nil {
+		return err
+	}
+	if err := registry.Register(instrumentation.active); err != nil {
+		return err
+	}
+	defer registry.Unregister(instrumentation.calls)
+	defer registry.Unregister(instrumentation.latency)
+	defer registry.Unregister(instrumentation.active)
 	ready := make(chan struct{})
 	if _, loaded := pendingListeners.LoadOrStore(bind, ready); loaded {
 		return fmt.Errorf("already creating an RPC listener on %s", bind)
@@ -159,6 +177,7 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	}
 	options = append(options,
 		server.WithPlugin(active),
+		server.WithPlugin(instrumentation),
 		server.WithPlugin(&accessLog{}),
 		server.WithLogger(logging.NewLittlerpcLogger()),
 	)
@@ -166,6 +185,9 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	pendingListeners.Delete(bind)
 	if err := s.RegisterClass(service, handler, nil); err != nil {
 		return fmt.Errorf("register RPC methods for %s: %w", service, err)
+	}
+	if err := s.RegisterClass(metricsService, &prometheusMethods{registry: registry}, nil); err != nil {
+		return fmt.Errorf("register metrics RPC for %s: %w", service, err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Service() }()

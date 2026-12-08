@@ -302,6 +302,10 @@ MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册
 
 permission 使用 database 保存角色权限及 `key → role_id` 绑定。key 为通用主体标识，每个 key 只绑定一个角色；内置用户、运营、运维、管理员、超管五种角色，普通角色显式配置权限，超管拥有全部权限。支持自定义角色、版本校验的绑定/撤权、批量权限检查和分页管理查询，所有 RPC 始终拒绝 gateway 直调。业务在认证主体后使用 Go 客户端 `Allowed` / `Require` 接入。接口、管理边界与部署见 [permission 服务说明](service/permission/README.md)。
 
+## 指标监控
+
+RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 nameserver 发现的节点抓取，Prometheus 持久化历史时序供综合管理平台查询。公共 RPC 指标和各服务专属指标见 [服务监控说明](metrics/README.md)。
+
 ## 日志
 
 基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、Compose 集成、查询示例与保留策略见[日志基础设施设计](logging.md)。

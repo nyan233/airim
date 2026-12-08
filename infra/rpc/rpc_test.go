@@ -74,3 +74,24 @@ func TestLoopbackPBAndJSON(t *testing.T) {
 		t.Fatalf("JSON echo = %s, %v; want %s", result, err, body)
 	}
 }
+
+func TestMetricsRPCUsesExistingListener(t *testing.T) {
+	ctx, addr := startLoopback(t, &loopbackRPC{})
+	body, err := FetchMetrics(ctx, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"go_goroutines ",
+		`airim_rpc_requests_total{method="loopback.Empty",result="ok"} 1`,
+		`airim_rpc_request_duration_seconds_count{method="loopback.Empty"} 1`,
+	} {
+		if !bytes.Contains(body, []byte(want)) {
+			t.Errorf("metrics snapshot does not contain %q", want)
+		}
+	}
+	gateway := WithHeaders(ctx, Headers{FromService: "gateway"})
+	if _, err := FetchMetrics(gateway, addr); err == nil {
+		t.Fatal("gateway was allowed to fetch internal metrics")
+	}
+}

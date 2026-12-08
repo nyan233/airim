@@ -22,17 +22,18 @@ import (
 var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
 type Server struct {
-	mu         sync.Mutex
-	store      *databaseStore
-	broker     *mochi.Server
-	nodeID     string
-	active     map[string]*wsConn
-	pending    map[string]*wsConn
-	handshakes chan struct{}
-	ready      atomic.Bool
-	dropped    atomic.Uint64
-	fatal      error
-	stop       context.CancelFunc
+	mu           sync.Mutex
+	store        *databaseStore
+	broker       *mochi.Server
+	nodeID       string
+	active       map[string]*wsConn
+	pending      map[string]*wsConn
+	handshakes   chan struct{}
+	ready        atomic.Bool
+	dropped      atomic.Uint64
+	authRejected atomic.Uint64
+	fatal        error
+	stop         context.CancelFunc
 }
 
 func newServer(store *databaseStore, nodeID string) (*Server, error) {

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"sync/atomic"
 	"time"
 
+	"github.com/nyan233/airim/infra/metrics"
 	database "github.com/nyan233/airim/infra/service/database/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
@@ -48,10 +50,12 @@ type serverConfig struct {
 // Server implements the user RPC methods. Create it with NewFromEnv or the
 // package-internal constructor used by tests.
 type Server struct {
-	store    Store
-	uploader avatarUploader
-	config   serverConfig
-	now      func() time.Time
+	store          Store
+	uploader       avatarUploader
+	config         serverConfig
+	now            func() time.Time
+	sessionsIssued atomic.Uint64
+	loginRejected  atomic.Uint64
 }
 
 func newServer(store Store, uploader avatarUploader, config serverConfig) *Server {
@@ -83,7 +87,12 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	store := &databaseStore{orm: orm}
 	// An empty address uses service discovery through nameserver.
 	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
-	return newServer(store, uploader, config), nil
+	server := newServer(store, uploader, config)
+	metrics.Register(ctx,
+		metrics.Counter("user_sessions_issued_total", "Session tokens issued after registration or login.", func() float64 { return float64(server.sessionsIssued.Load()) }),
+		metrics.Counter("user_login_rejected_total", "Logins rejected for invalid credentials.", func() float64 { return float64(server.loginRejected.Load()) }),
+	)
+	return server, nil
 }
 
 func sessionTTLFromEnv() (time.Duration, error) {

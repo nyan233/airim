@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/infra/service/metakv/client/pb"
@@ -29,11 +30,13 @@ type notification struct {
 }
 
 type Server struct {
-	db         *sokv.DB
-	writes     chan struct{}
-	watchSlots chan struct{}
-	mu         sync.Mutex
-	signals    map[string]*notification
+	db             *sokv.DB
+	writes         chan struct{}
+	watchSlots     chan struct{}
+	writeConflicts atomic.Uint64
+	watchBusy      atomic.Uint64
+	mu             sync.Mutex
+	signals        map[string]*notification
 }
 
 func openServer(dir string) (*Server, error) {
@@ -115,6 +118,7 @@ func (s *Server) write(ctx context.Context, key string, requested *uint64, value
 	}
 	next := current + 1
 	if requested != nil && *requested != next {
+		s.writeConflicts.Add(1)
 		return &pb.WriteResponse{Version: current, Conflict: true}, nil
 	}
 	if _, err := tx.Put(stateKey(key), binary.BigEndian.AppendUint64(nil, next)); err != nil {
@@ -180,6 +184,7 @@ func (s *Server) Watch(ctx context.Context, req *pb.WatchRequest) (*pb.WatchResp
 				waiting = true
 				defer func() { <-s.watchSlots }()
 			default:
+				s.watchBusy.Add(1)
 				return &pb.WatchResponse{Busy: true}, nil
 			}
 		}

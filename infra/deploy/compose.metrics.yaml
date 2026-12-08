@@ -1,0 +1,40 @@
+services:
+  gateway:
+    environment:
+      AIRIM_GATEWAY_METRICS: "1"
+
+  rpc-metrics:
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}rpc-metrics:${AIRIM_VERSION:-dev}
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile
+      args: {SERVICE: rpc-metrics}
+    environment:
+      AIRIM_SERVICES_FILE: /etc/airim/services.json
+    configs:
+      - source: registry
+        target: /etc/airim/services.json
+    depends_on:
+      nameserver: {condition: service_healthy}
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.13.6-distroless
+    command:
+      - --config.file=/etc/prometheus/airim.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    configs:
+      - source: prometheus-config
+        target: /etc/prometheus/airim.yml
+    volumes: [prometheus-data:/prometheus]
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+configs:
+  prometheus-config:
+    file: ./prometheus.yml
+
+volumes:
+  prometheus-data: {}

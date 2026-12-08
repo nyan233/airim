@@ -33,9 +33,14 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	proxy.registerMetrics(ctx)
+	var handler http.Handler = proxy
+	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {
+		handler = proxy.monitoredHandler(ctx)
+	}
 	server := &http.Server{
 		Addr:              net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)),
-		Handler:           proxy,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

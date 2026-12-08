@@ -54,7 +54,12 @@ func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Aut
 }
 
 // Login verifies the password and creates a new session.
-func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.AuthResponse, error) {
+func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (_ *pb.AuthResponse, resultErr error) {
+	defer func() {
+		if errors.Is(resultErr, errInvalidCredentials) {
+			s.loginRejected.Add(1)
+		}
+	}()
 	account, err := normalizeAccount(req.GetAccount())
 	if err != nil {
 		return nil, errInvalidCredentials
@@ -93,6 +98,7 @@ func (s *Server) issueSession(ctx context.Context, user *model.User, now int64) 
 	if err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
+	s.sessionsIssued.Add(1)
 	return &pb.AuthResponse{
 		SessionToken: token,
 		ExpiresAt:    expiresAt,

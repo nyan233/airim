@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/infra/service/storage/client/pb"
@@ -29,11 +30,13 @@ const (
 )
 
 type Server struct {
-	channels   string
-	objects    string
-	publicURL  *url.URL
-	applyToken *[sha256.Size]byte
-	active     sync.Map
+	channels        string
+	objects         string
+	publicURL       *url.URL
+	applyToken      *[sha256.Size]byte
+	active          sync.Map
+	uploadsInFlight atomic.Int64
+	uploadBytes     atomic.Uint64
 }
 
 type uploadChannel struct {
@@ -189,6 +192,8 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.active.Delete(id)
+	s.uploadsInFlight.Add(1)
+	defer s.uploadsInFlight.Add(-1)
 	response := struct {
 		URL string `json:"url"`
 	}{URL: channel.URL}
@@ -215,6 +220,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if checkRead(w, r, err) {
+		s.uploadBytes.Add(uint64(channel.Size))
 		writeJSON(w, http.StatusCreated, response)
 	}
 }

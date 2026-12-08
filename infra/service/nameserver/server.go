@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	kvpb "github.com/nyan233/airim/infra/service/metakv/client/pb"
@@ -26,7 +27,8 @@ type metadataClient interface {
 }
 
 type Server struct {
-	kv metadataClient
+	kv        metadataClient
+	conflicts atomic.Uint64
 }
 
 func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
@@ -121,6 +123,7 @@ func (s *Server) update(ctx context.Context, service string, change func(*pb.Dis
 		if err != nil || !result.Conflict {
 			return err
 		}
+		s.conflicts.Add(1)
 		timer := time.NewTimer(delay)
 		select {
 		case <-timer.C:

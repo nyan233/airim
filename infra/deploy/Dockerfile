@@ -8,7 +8,9 @@ COPY infra/ ./infra/
 COPY service/ ./service/
 ARG SERVICE
 RUN set -eux; \
-    if [ -d "service/${SERVICE}" ]; then \
+    if [ "${SERVICE}" = rpc-metrics ]; then \
+        CGO_ENABLED=0 go -C infra build -trimpath -o /out/airim ./cmd/rpc-metrics; \
+    elif [ -d "service/${SERVICE}" ]; then \
         CGO_ENABLED=0 go -C "service/${SERVICE}" build -trimpath -o /out/airim ./cmd; \
     else \
         CGO_ENABLED=0 go -C infra build -trimpath -o /out/airim ./service/${SERVICE}; \

@@ -29,8 +29,10 @@ func (f *fault) Error() string                       { return f.message }
 func reject(code pb.ErrorCode, message string) error { return &fault{code, message} }
 
 type Server struct {
-	store *databaseStore
-	ready atomic.Bool
+	store         *databaseStore
+	ready         atomic.Bool
+	deniedChecks  atomic.Uint64
+	allowedChecks atomic.Uint64
 }
 
 func resultStatus(err error) *pb.Status {
@@ -217,6 +219,10 @@ func (s *Server) Check(ctx context.Context, req *pb.CheckRequest) (*pb.CheckResp
 	}
 	if err != nil {
 		res = &pb.CheckResponse{}
+	} else if res.AllAllowed {
+		s.allowedChecks.Add(1)
+	} else {
+		s.deniedChecks.Add(1)
 	}
 	res.Status = resultStatus(err)
 	return res, nil

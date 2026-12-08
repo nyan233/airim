@@ -87,5 +87,14 @@
         "port": 9072
       }
     ]
+  },
+  {
+    "service": "rpc-metrics",
+    "ports": [
+      {
+        "kind": "http",
+        "port": 9464
+      }
+    ]
   }
 ]

@@ -33,6 +33,7 @@ type gateway struct {
 	discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error)
 	call     func(context.Context, string, string, string, []byte) ([]byte, error)
 	next     atomic.Uint64
+	metrics  *gatewayMetrics
 }
 
 func newGateway(methods string, discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
@@ -42,7 +43,7 @@ func newGateway(methods string, discover func(context.Context, *pb.DiscoverReque
 	}
 	for _, method := range strings.Split(methods, ",") {
 		method := strings.TrimSpace(method)
-		if !methodPath.MatchString(method) || method == "database/Raw" {
+		if !methodPath.MatchString(method) || method == "database/Raw" || method == "prometheus/Metrics" {
 			return nil, fmt.Errorf("invalid gateway method %q", method)
 		}
 		g.methods[method] = struct{}{}
@@ -57,8 +58,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := rpc.WithHeaders(r.Context(), rpc.Headers{FromService: "gateway", ReqID: requestID})
 
 	service, method := "", ""
+	metricRoute := "unmatched"
 	var logErr error
 	defer func() {
+		g.metrics.observe(metricRoute, responder.statusCode(), time.Since(started))
 		attrs := []any{
 			"module", "http",
 			"http_method", r.Method,
@@ -82,6 +85,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusNotFound, "route not found")
 		return
 	}
+	metricRoute = route
 	if r.Method != http.MethodPost {
 		responder.Header().Set("Allow", http.MethodPost)
 		writeError(responder, http.StatusMethodNotAllowed, "method must be POST")

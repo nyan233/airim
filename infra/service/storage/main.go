@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
 )
 
@@ -33,6 +34,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	metrics.Register(ctx,
+		metrics.Gauge("storage_uploads_in_flight", "Uploads holding an upload channel.", func() float64 { return float64(storage.uploadsInFlight.Load()) }),
+		metrics.Counter("storage_upload_bytes_total", "Bytes committed as new objects.", func() float64 { return float64(storage.uploadBytes.Load()) }),
+	)
 	listener, err := net.Listen("tcp", net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)))
 	if err != nil {
 		return err
