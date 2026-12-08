@@ -33,13 +33,15 @@ docker compose exec metakv metakvctl get greeting
 
 GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket 和 storage HTTP 入口验证私聊、群聊、附件授权、设备密钥和头像上传。测试失败时输出容器状态和日志。
 
-在装有 Go、Docker Compose 和 OpenSSL 的 Linux 环境下，从仓库根目录运行。
+在装有 Go、Docker Compose、OpenSSL、curl 和 jq 的 Linux 环境下，从仓库根目录运行。
 
 ```sh
 bash infra/deploy/test-compose.sh
 ```
 
 测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage 和 MQTT 端口分别为 18080、18081 和 17749，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT` 和 `AIRIM_CI_MQTT_PORT` 覆盖。
+
+sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 和 `database` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
 
 ### 构建与发布
 

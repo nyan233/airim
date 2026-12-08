@@ -1,0 +1,7 @@
+services:
+  metakv:
+    security_opt:
+      - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"
+  database:
+    security_opt:
+      - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"

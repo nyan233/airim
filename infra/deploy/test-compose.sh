@@ -3,7 +3,8 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 project="airim-ci-$(date +%s)-$$"
-compose=(docker compose --project-name "$project" --file "$root/infra/deploy/compose.yaml")
+compose=(docker compose --project-name "$project"
+    --file "$root/infra/deploy/compose.yaml" --file "$root/infra/deploy/compose.ci.yaml")
 
 export AIRIM_ENV=test
 export AIRIM_IMAGE_PREFIX=airim-ci/
@@ -21,6 +22,8 @@ AIRIM_MEDIA_STORAGE_KEY=$(openssl rand -base64 32)
 unset AIRIM_GATEWAY_METHODS
 
 docker compose version
+profile_dir=$(mktemp -d)
+export AIRIM_CI_SOKV_SECCOMP_PROFILE="$profile_dir/sokv.json"
 
 cleanup() {
     local result=$?
@@ -32,11 +35,26 @@ cleanup() {
     if ! "${compose[@]}" down --volumes --remove-orphans --rmi all --timeout 10 && (( result == 0 )); then
         result=1
     fi
+    rm -f -- "$profile_dir/default.json" "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
+    rmdir -- "$profile_dir"
     exit "$result"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+# sokv requires Linux io_uring. Keep the pinned Moby default rules and allow
+# only its three queue syscalls for the two storage containers in this stack.
+curl --fail --silent --show-error --location --max-time 30 --retry 2 \
+    https://raw.githubusercontent.com/moby/profiles/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json \
+    --output "$profile_dir/default.json"
+(
+    cd "$profile_dir"
+    printf '%s  default.json\n' 3320527d4568265ac97a077609b1bfd4cf0d789eeb9239b7e094b1526675406 | sha256sum --check --status
+)
+jq '.syscalls += [
+    {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
+]' "$profile_dir/default.json" > "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
 
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
