@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package airim.key;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/key/client/pb;pb";
+
+service key {
+  option (airim.map_status_errors) = true;
+  rpc Publish(PublishRequest) returns (BundleResponse);
+  rpc Revoke(RevokeRequest) returns (BundleResponse);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc CheckRecipients(CheckRecipientsRequest) returns (CheckRecipientsResponse);
+}
+
+enum ErrorCode {
+  KEY_SUCCESS = 0;
+  KEY_SYSTEM = -1;
+  KEY_INVALID_ARGUMENT = 10000;
+  KEY_FORBIDDEN = 10001;
+  KEY_NOT_FOUND = 10002;
+  KEY_VERSION_CONFLICT = 10003;
+  KEY_RECIPIENT_OFFLINE = 10004;
+}
+
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+
+message Bundle {
+  int64 user_id = 1;
+  string device_id = 2;
+  int64 version = 3;
+  bytes identity_public_key = 4; // Ed25519
+  bytes agreement_public_key = 5; // X25519
+  bytes signature = 6;
+  bytes fingerprint = 7; // SHA-256 of identity_public_key
+  bool revoked = 8;
+  bool online = 9;
+}
+message PublishRequest {
+  string session_token = 1;
+  int64 expected_version = 2;
+  bytes identity_public_key = 3;
+  bytes agreement_public_key = 4;
+  bytes signature = 5;
+}
+message RevokeRequest { string session_token = 1; int64 expected_version = 2; }
+message ListRequest { string session_token = 1; int64 user_id = 2; string after_device_id = 3; uint32 limit = 4; }
+message BundleResponse { Status status = 1; Bundle bundle = 2; }
+message ListResponse { Status status = 1; repeated Bundle bundles = 2; string next_device_id = 3; }
+message Recipient { string device_id = 1; int64 bundle_version = 2; }
+message CheckRecipientsRequest { int64 sender_id = 1; int64 peer_id = 2; repeated Recipient recipients = 3; }
+message CheckRecipientsResponse { Status status = 1; }

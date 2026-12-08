@@ -123,5 +123,14 @@
         "port": 15141
       }
     ]
+  },
+  {
+    "service": "key",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 5736
+      }
+    ]
   }
 ]

@@ -1,0 +1,18 @@
+syntax = "proto3";
+package airim.key;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/key/client/pb;pb";
+
+message ModelBundle {
+  option (airim.orm.table) = {
+    name: "key_device_bundles"
+    indexes: { name: "key_user_devices" columns: ["user_id", "revoked", "device_id"] }
+  };
+  string device_id = 1 [(airim.orm.column) = { name: "device_id" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 version = 3 [(airim.orm.column) = { name: "version" }];
+  bytes identity_key = 4 [(airim.orm.column) = { name: "identity_key" }];
+  bytes agreement_key = 5 [(airim.orm.column) = { name: "agreement_key" }];
+  bytes signature = 6 [(airim.orm.column) = { name: "signature" }];
+  bool revoked = 7 [(airim.orm.column) = { name: "revoked" }];
+}
