@@ -7,13 +7,15 @@ COPY service/message/go.mod service/message/go.sum ./service/message/
 COPY service/group/go.mod service/group/go.sum ./service/group/
 COPY service/media/go.mod service/media/go.sum ./service/media/
 COPY service/key/go.mod service/key/go.sum ./service/key/
+COPY service/admin/go.mod service/admin/go.sum ./service/admin/
 RUN go -C infra mod download && \
     go -C service/user mod download && \
     go -C service/contact mod download && \
     go -C service/message mod download && \
     go -C service/group mod download && \
     go -C service/media mod download && \
-    go -C service/key mod download
+    go -C service/key mod download && \
+    go -C service/admin mod download
 COPY infra/ ./infra/
 COPY service/ ./service/
 ARG SERVICE
@@ -33,10 +35,14 @@ RUN set -eux; \
     if [ "${SERVICE}" = mqtt ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/mqttcheck ./cmd/mqttcheck; fi; \
     if [ "${SERVICE}" = permission ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/permissioncheck ./cmd/permissioncheck; fi
 
+RUN mkdir -p /out-adminweb; \
+    if [ "${SERVICE}" = gateway ]; then cp -R service/adminweb/web/. /out-adminweb/; fi
+
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates jq netcat-openbsd && \
     adduser -D -u 10001 airim && mkdir -p /var/lib/airim && chown airim /var/lib/airim
 COPY --from=build /out/ /usr/local/bin/
+COPY --from=build /out-adminweb/ /usr/local/share/airim/adminweb/
 COPY infra/deploy/healthcheck.sh /usr/local/bin/airim-health
 USER airim
 ENTRYPOINT ["/usr/local/bin/airim"]

@@ -38,6 +38,12 @@ func run(ctx context.Context) error {
 	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {
 		handler = proxy.monitoredHandler(ctx)
 	}
+	if directory := os.Getenv("AIRIM_GATEWAY_ADMINWEB_DIR"); directory != "" {
+		handler, err = withAdminWeb(handler, os.DirFS(directory))
+		if err != nil {
+			return err
+		}
+	}
 	server := &http.Server{
 		Addr:              net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)),
 		Handler:           handler,

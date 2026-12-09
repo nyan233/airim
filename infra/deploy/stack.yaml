@@ -221,6 +221,30 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
 
+  admin:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}admin:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
+      AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-http://victorialogs:9428}
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
+
+  admin-gateway:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}gateway:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *env
+      AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
+      AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
+
   gateway:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}gateway:${AIRIM_VERSION:?set AIRIM_VERSION}

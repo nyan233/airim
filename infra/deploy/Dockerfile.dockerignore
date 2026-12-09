@@ -10,3 +10,6 @@
 !service/**/*.go
 !service/*/go.mod
 !service/*/go.sum
+!service/adminweb/web/*.html
+!service/adminweb/web/*.css
+!service/adminweb/web/*.js

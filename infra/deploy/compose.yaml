@@ -298,6 +298,43 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
 
+  admin:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}admin:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: admin}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      permission: {condition: service_healthy}
+      user: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: admin
+      AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
+      AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-}
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
+
+  admin-gateway:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      admin: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
+      AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig"
+    ports: ["127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}:8080"]
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
+
   gateway:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}
