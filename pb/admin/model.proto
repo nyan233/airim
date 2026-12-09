@@ -1,0 +1,29 @@
+syntax = "proto3";
+package airim.admin;
+
+import "orm/options.proto";
+
+option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
+
+message ModelAccount {
+  option (airim.orm.table) = {
+    name: "admin_accounts"
+    indexes: { name: "admin_account_name" columns: ["account"] unique: true }
+  };
+  int64 id = 1 [(airim.orm.column) = {primary_key: true auto_increment: true}];
+  string account = 2 [(airim.orm.column) = {name: "account"}];
+  string password_hash = 3 [(airim.orm.column) = {name: "password_hash"}];
+  bool must_change_password = 4 [(airim.orm.column) = {name: "must_change_password"}];
+  bool disabled = 5 [(airim.orm.column) = {name: "disabled"}];
+  int64 auth_version = 6 [(airim.orm.column) = {name: "auth_version"}];
+}
+message ModelSession {
+  option (airim.orm.table) = {
+    name: "admin_sessions"
+    indexes: { name: "admin_sessions_account" columns: ["account_id", "expires_at"] }
+  };
+  string token_hash = 1 [(airim.orm.column) = {primary_key: true}];
+  int64 account_id = 2 [(airim.orm.column) = {name: "account_id"}];
+  int64 expires_at = 3 [(airim.orm.column) = {name: "expires_at"}];
+  int64 account_version = 4 [(airim.orm.column) = {name: "account_version"}];
+}

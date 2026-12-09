@@ -79,6 +79,15 @@ func ValidateServices(services []Service) error {
 	return nil
 }
 
+// LoadServices reads the registry for the current process.
+func LoadServices() ([]Service, error) {
+	path, err := registryPath()
+	if err != nil {
+		return nil, err
+	}
+	return ReadServices(path)
+}
+
 // Port returns the assigned port for a service and listener kind.
 func Port(service, kind string) (int, error) {
 	path, err := registryPath()

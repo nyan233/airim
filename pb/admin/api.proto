@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package airim.admin;
+import "options/method.proto";
+import "user/api.proto";
+import "infra/permission/api.proto";
+import "infra/mq/api.proto";
+import "infra/mqtt/api.proto";
+import "infra/nameserver/api.proto";
+
+option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
+
+service admin {
+  option (airim.map_status_errors) = true;
+  rpc Login(LoginRequest) returns (SessionResponse);
+  rpc ChangePassword(ChangePasswordRequest) returns (SessionResponse);
+  rpc Logout(SessionRequest) returns (EmptyResponse);
+  rpc Me(SessionRequest) returns (AccountResponse);
+  rpc CreateAccount(CreateAccountRequest) returns (AccountResponse);
+  rpc ListAccounts(ListAccountsRequest) returns (AccountsResponse);
+  rpc SetAccountDisabled(SetAccountDisabledRequest) returns (AccountResponse);
+  rpc GetUser(UserRequest) returns (UserResponse);
+  rpc ListUsers(ListUsersRequest) returns (UsersResponse);
+  rpc UpdateUser(UpdateUserRequest) returns (UserResponse);
+  rpc GetRole(GetRoleRequest) returns (RoleResponse);
+  rpc ListRoles(ListRolesRequest) returns (RolesResponse);
+  rpc PutRole(PutRoleRequest) returns (RoleResponse);
+  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse);
+  rpc GetAccountRole(AccountRoleRequest) returns (AccountRoleResponse);
+  rpc SetAccountRole(SetAccountRoleRequest) returns (AccountRoleResponse);
+  rpc ListServices(SessionRequest) returns (ServicesResponse);
+  rpc DiscoverService(DiscoverServiceRequest) returns (NodesResponse);
+  rpc GetNodeMetrics(NodeMetricsRequest) returns (NodeMetricsResponse);
+  rpc ListMQTopics(MQRequest) returns (MQResponse);
+  rpc GetMQTopicStats(MQRequest) returns (MQResponse);
+  rpc ListMQTTDevices(MQTTDevicesRequest) returns (MQTTDevicesResponse);
+  rpc GetMQTTStatus(SessionRequest) returns (MQTTStatusResponse);
+  rpc GetPermissionStatus(SessionRequest) returns (PermissionStatusResponse);
+  rpc QueryRequestLogs(LogsRequest) returns (LogsResponse);
+  rpc GetServiceConfig(GetServiceConfigRequest) returns (ServiceConfigResponse);
+  rpc PutServiceConfig(PutServiceConfigRequest) returns (ServiceConfigResponse);
+}
+
+enum ErrorCode {
+  ADMIN_SUCCESS = 0;
+  ADMIN_SYSTEM = -1;
+  ADMIN_INVALID_ARGUMENT = 10000;
+  ADMIN_UNAUTHENTICATED = 10001;
+  ADMIN_FORBIDDEN = 10002;
+  ADMIN_NOT_FOUND = 10003;
+  ADMIN_CONFLICT = 10004;
+  ADMIN_PASSWORD_CHANGE_REQUIRED = 10005;
+  ADMIN_UNAVAILABLE = 10006;
+}
+
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+message EmptyResponse { Status status = 1; }
+message LoginRequest { string account = 1; string password = 2; }
+message SessionRequest { string session_token = 1; }
+message ChangePasswordRequest {
+  string session_token = 1;
+  string current_password = 2;
+  string new_password = 3;
+}
+message Account {
+  int64 id = 1;
+  string account = 2;
+  bool root = 3;
+  bool disabled = 4;
+  bool must_change_password = 5;
+}
+message SessionResponse { Status status = 1; string session_token = 2; int64 expires_at = 3; Account account = 4; }
+message CreateAccountRequest { string session_token = 1; string account = 2; string password = 3; }
+message ListAccountsRequest { string session_token = 1; int64 after_id = 2; uint32 limit = 3; }
+message SetAccountDisabledRequest { string session_token = 1; int64 account_id = 2; bool disabled = 3; string reason = 4; }
+message AccountResponse { Status status = 1; Account account = 2; }
+message AccountsResponse { Status status = 1; repeated Account accounts = 2; int64 next_after_id = 3; }
+message UserRequest { string session_token = 1; int64 user_id = 2; }
+message ListUsersRequest { string session_token = 1; int64 after_id = 2; uint32 limit = 3; string account = 4; }
+message UpdateUserRequest {
+  string session_token = 1;
+  int64 user_id = 2;
+  optional string name = 3;
+  optional bool disabled = 4;
+  bool revoke_sessions = 5;
+  string reason = 6;
+}
+message UserResponse { Status status = 1; airim.user.ManagedUser user = 2; }
+message UsersResponse { Status status = 1; repeated airim.user.ManagedUser users = 2; int64 next_after_id = 3; }
+
+message GetRoleRequest { string session_token = 1; string role_id = 2; }
+message ListRolesRequest { string session_token = 1; airim.infra.permission.ListRolesRequest options = 2; }
+message PutRoleRequest { string session_token = 1; airim.infra.permission.PutRoleRequest role = 2; string reason = 3; }
+message DeleteRoleRequest { string session_token = 1; airim.infra.permission.DeleteRoleRequest role = 2; string reason = 3; }
+message RoleResponse { Status status = 1; airim.infra.permission.Role role = 2; }
+message RolesResponse { Status status = 1; repeated airim.infra.permission.Role roles = 2; string next_after_role_id = 3; }
+message AccountRoleRequest { string session_token = 1; int64 account_id = 2; }
+message SetAccountRoleRequest {
+  string session_token = 1; int64 account_id = 2; string role_id = 3; int64 expected_version = 4; string reason = 5;
+}
+message AccountRoleResponse {
+  Status status = 1;
+  int64 account_id = 2;
+  string role_id = 3;
+  int64 version = 4;
+}
+
+message ServicePort { string kind = 1; uint32 port = 2; }
+message Service { string name = 1; repeated ServicePort ports = 2; }
+message ServicesResponse { Status status = 1; repeated Service services = 2; }
+message DiscoverServiceRequest { string session_token = 1; string service = 2; }
+message NodesResponse { Status status = 1; repeated airim.nameserver.Node nodes = 2; }
+message NodeMetricsRequest { string session_token = 1; string service = 2; string node_id = 3; }
+message NodeMetricsResponse { Status status = 1; string prometheus_text = 2; }
+message MQRequest { string session_token = 1; string topic = 2; string cursor = 3; uint32 limit = 4; }
+message MQResponse { Status status = 1; airim.mq.AdminResponse result = 2; }
+message MQTTDevicesRequest { string session_token = 1; airim.infra.mqtt.ListDevicesRequest options = 2; }
+message MQTTDevicesResponse { Status status = 1; repeated airim.infra.mqtt.Device devices = 2; string next_after_device_id = 3; }
+message MQTTStatusResponse { Status status = 1; airim.infra.mqtt.NodeStatusResponse node = 2; }
+message PermissionStatusResponse { Status status = 1; bool ready = 2; }
+message LogsRequest { string session_token = 1; string request_id = 2; uint32 limit = 3; }
+message LogEntry { map<string,string> fields = 1; }
+message LogCall {
+  string call_id = 1; string call_from_id = 2; string service = 3;
+  bool parent_missing = 4; repeated uint32 entry_indexes = 5;
+}
+message LogsResponse { Status status = 1; repeated LogEntry entries = 2; repeated LogCall calls = 3; bool truncated = 4; }
+message GetServiceConfigRequest { string session_token = 1; string service = 2; string name = 3; }
+message PutServiceConfigRequest {
+  string session_token = 1; string service = 2; string name = 3;
+  string json = 4;
+  optional uint64 expected_version = 5;
+  string reason = 6;
+}
+message ServiceConfigResponse { Status status = 1; bool exists = 2; uint64 version = 3; string json = 4; }

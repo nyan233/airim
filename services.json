@@ -141,5 +141,14 @@
         "port": 5736
       }
     ]
+  },
+  {
+    "service": "admin",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 15669
+      }
+    ]
   }
 ]

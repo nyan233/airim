@@ -1,0 +1,92 @@
+package admin
+
+import (
+	"context"
+	"os"
+	"regexp"
+	"strings"
+
+	"github.com/nyan233/airim/infra/logquery"
+	"github.com/nyan233/airim/infra/rpc"
+	db "github.com/nyan233/airim/infra/service/database/client"
+	metakv "github.com/nyan233/airim/infra/service/metakv/client"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
+	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
+	nameserver "github.com/nyan233/airim/infra/service/nameserver/client"
+	permission "github.com/nyan233/airim/infra/service/permission/client"
+	"github.com/nyan233/airim/service/admin/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
+)
+
+const rootAccount = "root"
+const initialPassword = "123456"
+
+type Server struct {
+	db          *db.ORM
+	users       *user.Client
+	permissions *permission.Client
+	nameserver  *nameserver.Client
+	mq          *mq.Client
+	mqtt        *mqtt.Client
+	configs     *metakv.Client
+	logs        *logquery.Client
+	registry    []rpc.Service
+}
+
+func NewFromEnv(ctx context.Context) (*Server, error) {
+	registry, err := rpc.LoadServices()
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
+		permissions: permission.NewClient(os.Getenv("AIRIM_PERMISSION_ADDR")), registry: registry,
+		nameserver: nameserver.NewClient(os.Getenv("AIRIM_NAMESERVER_ADDR")),
+		mq:         mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
+		configs: metakv.NewClient(os.Getenv("AIRIM_METAKV_ADDR")),
+	}
+	if endpoint := os.Getenv("AIRIM_VICTORIALOGS_URL"); endpoint != "" {
+		s.logs, err = logquery.NewClient(endpoint)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := s.db.Migrate(ctx,
+		`CREATE TABLE IF NOT EXISTS admin_accounts (
+			id INTEGER PRIMARY KEY AUTO_INCREMENT, account TEXT NOT NULL, password_hash TEXT NOT NULL,
+			must_change_password BOOLEAN NOT NULL, disabled BOOLEAN NOT NULL, auth_version INTEGER NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS admin_account_name ON admin_accounts(account)`,
+		`CREATE TABLE IF NOT EXISTS admin_sessions (
+			token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, account_version INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS admin_sessions_account ON admin_sessions(account_id, expires_at)`,
+	); err != nil {
+		return nil, err
+	}
+	return s, s.bootstrap(ctx)
+}
+
+func eq(column string, value any) db.Where {
+	return db.Where{Column: column, Comparison: db.Equal, Value: value}
+}
+
+var accountPattern = regexp.MustCompile("^[a-z0-9_]{3,32}$")
+
+func accountName(raw string) string {
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+func validReason(reason string) bool {
+	return len(reason) <= 512 && strings.TrimSpace(reason) != ""
+}
+
+func pageLimit(input uint32, after int64) (uint32, error) {
+	if input > 100 || after < 0 {
+		return 0, reject(pb.ErrorCode_ADMIN_INVALID_ARGUMENT, "invalid cursor or limit")
+	}
+	if input == 0 {
+		return 25, nil
+	}
+	return input, nil
+}
