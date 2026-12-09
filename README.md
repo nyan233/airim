@@ -1,6 +1,6 @@
 # airim
 
-airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、群组 `group`、媒体 `media` 和设备公开密钥 `key`。
+airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、群组 `group`、媒体 `media`、设备公开密钥 `key` 和管理服务 `admin`。
 
 ## 本地开发启动
 
@@ -29,9 +29,11 @@ docker compose exec metakv metakvctl get greeting
 
 ## 开发与部署
 
+管理台页面由管理网关提供。启动 Compose 后访问 [http://127.0.0.1:8082/admin/](http://127.0.0.1:8082/admin/)。[adminweb 前端与发布说明](service/adminweb/README.md)
+
 ### 服务端集成测试
 
-GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket 和 storage HTTP 入口验证私聊、群聊、附件授权、设备密钥和头像上传。测试失败时输出容器状态和日志。
+GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket、storage HTTP 和独立管理网关验证私聊、群聊、附件授权、设备密钥、头像上传及管理操作。测试失败时输出容器状态和日志。
 
 在装有 Go、Docker Compose、OpenSSL、curl 和 jq 的 Linux 环境下，从仓库根目录运行。
 
@@ -39,7 +41,7 @@ GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启
 bash infra/deploy/test-compose.sh
 ```
 
-测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage 和 MQTT 端口分别为 18080、18081 和 17749，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT` 和 `AIRIM_CI_MQTT_PORT` 覆盖。
+测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和管理网关端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
 
 sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 和 `database` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
 
@@ -49,4 +51,4 @@ sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 se
 - 正式部署使用 Docker Swarm stack。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。Compose 用于本地开发联调，本地构建的默认镜像标签为 `airim/<服务名>:dev`。
 - 维护 SQL 通过内网 `database.Raw` 执行（服务端不限制语句类型，建表/改表是约定用法）；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
 
-目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md) 和 [services.json](services.json)。
+目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md)、[admin](service/admin/README.md) 和 [services.json](services.json)。

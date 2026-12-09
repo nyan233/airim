@@ -1,0 +1,31 @@
+# admin 管理服务
+
+`admin` 使用独立的 `admin_accounts` 和 `admin_sessions` 表。管理员密码使用 bcrypt，会话令牌只保存 SHA-256 摘要。管理员账号与 IM 用户可以同名，会话各自鉴权。
+
+## 登录与入口
+
+首次启动创建 `root`，默认密码为 `123456`。使用 `Login` 取得会话后，先调用 `ChangePassword` 设置 12–72 字节的新密码。改密返回新会话并使此前的会话失效。可通过 `AIRIM_ADMIN_BOOTSTRAP_PASSWORD` 为新环境指定初始密码，重启沿用数据库中的账号。
+
+Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，同一网关的 `/api/admin/` 提供管理接口，端口通过 `AIRIM_ADMIN_HTTP_PORT` 配置。Swarm 的 `admin-gateway:8080` 是 overlay 网络内的管理入口，可接到受限的 HTTPS 反向代理。普通业务网关使用自己的路由表。[前端发布说明](../adminweb/README.md)
+
+## 可用功能
+
+| 功能 | 方法 | 所需权限 |
+| --- | --- | --- |
+| 会话 | `Login`、`Me`、`ChangePassword`、`Logout` | 登录后的会话用于查看账号、改密和登出 |
+| 管理员账号 | `CreateAccount`、`ListAccounts`、`SetAccountDisabled` | root |
+| IM 用户 | `GetUser`、`ListUsers` | `admin.users.read` |
+| IM 用户修改 | `UpdateUser` | `admin.users.write` |
+| 角色查询 | `GetRole`、`ListRoles`、`GetAccountRole` | `admin.roles.read` |
+| 角色与绑定变更 | `PutRole`、`DeleteRole`、`SetAccountRole` | root |
+| 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
+| 请求日志 | `QueryRequestLogs` | `admin.infra.logs.read` |
+| JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
+
+除登录外，请求携带 `session_token`。root 在改密后拥有全部管理权限，root 账号和角色绑定受保护。其他管理员的身份映射为 `admin:<id>`，由 permission 检查精确权限。新建管理员首次登录后须改密，授权变更在下一次权限检查时生效。角色写入、删除和授权绑定使用 permission 的版本校验。撤销绑定时传入空 `role_id` 并携带当前版本。
+
+IM 用户管理可以按账号或游标查询、改昵称、禁用与恢复、撤销现有会话。禁用时 `user` 在同一数据库事务中删除会话和设备通知绑定。恢复后用户重新登录。控制的是账号及业务会话，MQTT 的连接和设备凭证由 MQTT 服务管理。
+
+配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。日志查询按请求 ID 返回最近 24 小时内的调用链，需配置 `AIRIM_VICTORIALOGS_URL`。
+
+网关响应保留源服务、错误码和说明。Go 调用方可用 `errors.As` 取出 `*rpc.RemoteError`。接口字段见 [admin PB](../../pb/admin/api.proto)。

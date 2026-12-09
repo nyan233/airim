@@ -15,7 +15,7 @@ export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
 export AIRIM_CONFIG_REVISION=1
 
 # 在镜像构建环境执行。
-for service in metakv nameserver database mq mqtt storage permission user contact group media key message gateway rpc-metrics; do
+for service in metakv nameserver database mq mqtt storage permission user contact group media key message admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
