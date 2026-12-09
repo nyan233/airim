@@ -1,0 +1,256 @@
+//go:build integration
+
+package admin_test
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nyan233/airim/infra/rpc"
+	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
+	"github.com/nyan233/airim/service/admin/client/pb"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
+	jjs "github.com/nyan233/jjs-go"
+	"google.golang.org/protobuf/proto"
+)
+
+type response interface{ RPCError() error }
+
+type gateway struct {
+	base string
+	http *http.Client
+}
+
+func endpoint(t *testing.T, env string) gateway {
+	t.Helper()
+	value := strings.TrimRight(os.Getenv(env), "/")
+	if value == "" {
+		t.Fatalf("%s must point to a test gateway", env)
+	}
+	return gateway{base: value, http: &http.Client{Timeout: 12 * time.Second}}
+}
+
+func (g gateway) post(t *testing.T, route string, req any, out response) (int, error) {
+	t.Helper()
+	data, err := jjs.Marshal(req)
+	if err != nil {
+		return 0, err
+	}
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, g.base+"/api/"+route, bytes.NewReader(data))
+	if err != nil {
+		return 0, err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	res, err := g.http.Do(request)
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return res.StatusCode, fmt.Errorf("%s: HTTP %d (request ID %s)", route, res.StatusCode, res.Header.Get("X-Request-ID"))
+	}
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		return res.StatusCode, err
+	}
+	if err := jjs.Unmarshal(body, out); err != nil {
+		return res.StatusCode, err
+	}
+	return res.StatusCode, out.RPCError()
+}
+
+func ok(t *testing.T, g gateway, route string, req any, out response) {
+	t.Helper()
+	if _, err := g.post(t, route, req, out); err != nil {
+		t.Fatalf("%s: %v", route, err)
+	}
+}
+
+func rejected(t *testing.T, g gateway, route string, req any, out response, source string, code int32) {
+	t.Helper()
+	_, err := g.post(t, route, req, out)
+	var remote *rpc.RemoteError
+	if !errors.As(err, &remote) || remote.Source != source || remote.Code != code {
+		t.Fatalf("%s: got %v, want %s code %d", route, err, source, code)
+	}
+}
+
+func login(t *testing.T, g gateway, account, password string) *pb.SessionResponse {
+	t.Helper()
+	session := &pb.SessionResponse{}
+	ok(t, g, "admin/Login", &pb.LoginRequest{Account: account, Password: password}, session)
+	if !strings.HasPrefix(session.SessionToken, "adm_") || session.GetAccount().GetId() <= 0 {
+		t.Fatal("admin did not return an independent session")
+	}
+	return session
+}
+
+func changePassword(t *testing.T, g gateway, token, old, new string) *pb.SessionResponse {
+	t.Helper()
+	session := &pb.SessionResponse{}
+	ok(t, g, "admin/ChangePassword", &pb.ChangePasswordRequest{SessionToken: token, CurrentPassword: old, NewPassword: new}, session)
+	if session.SessionToken == "" || session.SessionToken == token || session.GetAccount().GetMustChangePassword() {
+		t.Fatal("password change did not rotate session")
+	}
+	return session
+}
+
+func TestComposeAdminWeb(t *testing.T) {
+	admin := endpoint(t, "AIRIM_TEST_ADMIN_URL")
+	business := endpoint(t, "AIRIM_TEST_GATEWAY_URL")
+	assets := []struct {
+		gateway     gateway
+		path        string
+		status      int
+		contentType string
+	}{
+		{admin, "/admin/", http.StatusOK, "text/html"},
+		{admin, "/admin/style.css", http.StatusOK, "text/css"},
+		{admin, "/admin/app.js", http.StatusOK, "text/javascript"},
+		{admin, "/admin/ui.js", http.StatusOK, "text/javascript"},
+		{admin, "/admin/manage.js", http.StatusOK, "text/javascript"},
+		{admin, "/admin/ops.js", http.StatusOK, "text/javascript"},
+		{business, "/admin/", http.StatusNotFound, ""},
+	}
+	for _, asset := range assets {
+		address := asset.gateway.base + asset.path
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := asset.gateway.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != asset.status {
+			t.Errorf("%s: HTTP %d, want %d", address, res.StatusCode, asset.status)
+		}
+		if contentType := res.Header.Get("Content-Type"); asset.contentType != "" && !strings.HasPrefix(contentType, asset.contentType) {
+			t.Errorf("%s: Content-Type %q, want %s", address, contentType, asset.contentType)
+		}
+	}
+}
+
+func TestComposeAdminManagement(t *testing.T) {
+	admin := endpoint(t, "AIRIM_TEST_ADMIN_URL")
+	business := endpoint(t, "AIRIM_TEST_GATEWAY_URL")
+	initial := &pb.LoginRequest{Account: "root", Password: "123456"}
+	if status, _ := business.post(t, "admin/Login", initial, &pb.SessionResponse{}); status != http.StatusNotFound {
+		t.Fatalf("public gateway admin route returned HTTP %d", status)
+	}
+	im := &userpb.AuthResponse{}
+	const imPassword = "independent-im-password"
+	ok(t, business, "user/Register", &userpb.RegisterRequest{
+		Account: "root", Password: imPassword, DeviceInstanceId: "ci-admin-im-root",
+	}, im)
+	rejected(t, admin, "admin/Login", &pb.LoginRequest{Account: "root", Password: imPassword}, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+
+	bootstrap := login(t, admin, "root", "123456")
+	if !bootstrap.GetAccount().GetRoot() || !bootstrap.GetAccount().GetMustChangePassword() {
+		t.Fatal("root must change the bootstrap password")
+	}
+	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: bootstrap.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
+	root := changePassword(t, admin, bootstrap.SessionToken, "123456", "ci-root-replacement-password")
+	rootToken := root.SessionToken
+	rejected(t, admin, "admin/Login", initial, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: bootstrap.SessionToken}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: rootToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+
+	staff := &pb.AccountResponse{}
+	const tempPassword = "ci-staff-temporary-password"
+	ok(t, admin, "admin/CreateAccount", &pb.CreateAccountRequest{SessionToken: rootToken, Account: "ci_staff", Password: tempPassword}, staff)
+	staffID := staff.GetAccount().GetId()
+	if staffID == root.Account.Id || staffID <= 0 {
+		t.Fatal("staff account was not created")
+	}
+	staffSession := login(t, admin, "ci_staff", tempPassword)
+	staffToken := changePassword(t, admin, staffSession.SessionToken, tempPassword, "ci-staff-replacement-password").SessionToken
+	listUsers := &pb.ListUsersRequest{SessionToken: staffToken, Account: "root"}
+	rejected(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+
+	role := &pb.PutRoleRequest{SessionToken: rootToken, Reason: "integration test role",
+		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read"}},
+	}
+	ok(t, admin, "admin/PutRole", role, &pb.RoleResponse{})
+	rejected(t, admin, "admin/PutRole", role, &pb.RoleResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_VERSION_CONFLICT))
+	rejected(t, admin, "admin/PutRole", &pb.PutRoleRequest{SessionToken: staffToken, Role: role.Role, Reason: role.Reason}, &pb.RoleResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
+	binding := &pb.AccountRoleResponse{}
+	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID, RoleId: role.Role.RoleId, Reason: "allow queries"}, binding)
+	users := &pb.UsersResponse{}
+	ok(t, admin, "admin/ListUsers", listUsers, users)
+	if len(users.Users) != 1 || users.Users[0].GetProfile().GetId() != im.GetProfile().GetId() {
+		t.Fatal("staff query did not return the IM user")
+	}
+
+	userID := im.Profile.Id
+	disable := &pb.UpdateUserRequest{SessionToken: staffToken, UserId: userID, Disabled: proto.Bool(true), Reason: "test suspension"}
+	rejected(t, admin, "admin/UpdateUser", disable, &pb.UserResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	disable.SessionToken = rootToken
+	disabled := &pb.UserResponse{}
+	ok(t, admin, "admin/UpdateUser", disable, disabled)
+	if !disabled.GetUser().GetDisabled() {
+		t.Fatal("IM account was not disabled")
+	}
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	rejected(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{}, "user", int32(userpb.ErrorCode_USER_ACCOUNT_DISABLED))
+	disable.Disabled = proto.Bool(false)
+	ok(t, admin, "admin/UpdateUser", disable, &pb.UserResponse{})
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	ok(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{})
+
+	nodes := &pb.NodesResponse{}
+	ok(t, admin, "admin/DiscoverService", &pb.DiscoverServiceRequest{SessionToken: staffToken, Service: "user"}, nodes)
+	if len(nodes.Nodes) == 0 {
+		t.Fatal("nameserver did not return the user node")
+	}
+	metrics := &pb.NodeMetricsResponse{}
+	ok(t, admin, "admin/GetNodeMetrics", &pb.NodeMetricsRequest{
+		SessionToken: staffToken, Service: "user", NodeId: nodes.Nodes[0].NodeId,
+	}, metrics)
+	if !strings.Contains(metrics.PrometheusText, "user_sessions_issued_total") {
+		t.Fatal("discovered user node did not return its expected metric")
+	}
+	devices := &pb.MQTTDevicesResponse{}
+	ok(t, admin, "admin/ListMQTTDevices", &pb.MQTTDevicesRequest{SessionToken: staffToken,
+		Options: &mqttpb.ListDevicesRequest{UserId: userID}}, devices)
+	if len(devices.Devices) != 1 || devices.Devices[0].DeviceId != im.DeviceId {
+		t.Fatal("MQTT returned the wrong user device")
+	}
+	topics := &pb.MQResponse{}
+	ok(t, admin, "admin/ListMQTopics", &pb.MQRequest{SessionToken: staffToken}, topics)
+	if len(topics.GetResult().GetTopics()) == 0 {
+		t.Fatal("MQ returned no topics")
+	}
+	config := &pb.PutServiceConfigRequest{SessionToken: rootToken, Service: "user", Name: "ci-admin-config",
+		Json: `{"enabled":true}`, ExpectedVersion: proto.Uint64(0), Reason: "test CAS"}
+	created := &pb.ServiceConfigResponse{}
+	ok(t, admin, "admin/PutServiceConfig", config, created)
+	if created.Version != 1 {
+		t.Fatal("config did not receive its first version")
+	}
+	rejected(t, admin, "admin/PutServiceConfig", config, &pb.ServiceConfigResponse{}, "admin", int32(pb.ErrorCode_ADMIN_CONFLICT))
+	current := &pb.ServiceConfigResponse{}
+	ok(t, admin, "admin/GetServiceConfig", &pb.GetServiceConfigRequest{SessionToken: rootToken, Service: config.Service, Name: config.Name}, current)
+	if current.Json != config.Json || current.Version != created.Version {
+		t.Fatal("config read did not return saved document and version")
+	}
+
+	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID,
+		ExpectedVersion: binding.Version, Reason: "revoke read access"}, &pb.AccountRoleResponse{})
+	rejected(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	rejected(t, admin, "admin/SetAccountDisabled", &pb.SetAccountDisabledRequest{SessionToken: rootToken,
+		AccountId: root.Account.Id, Disabled: true, Reason: "root protection test"}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
+	ok(t, admin, "admin/SetAccountDisabled", &pb.SetAccountDisabledRequest{SessionToken: rootToken,
+		AccountId: staffID, Disabled: true, Reason: "disable test account"}, &pb.AccountResponse{})
+	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: staffToken}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+}

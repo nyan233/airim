@@ -13,6 +13,8 @@ export AIRIM_GATEWAY_HTTP_BIND="127.0.0.1:${AIRIM_CI_GATEWAY_PORT:-18080}"
 export AIRIM_STORAGE_HTTP_BIND="127.0.0.1:${AIRIM_CI_STORAGE_PORT:-18081}"
 export AIRIM_MQTT_WS_PORT="${AIRIM_CI_MQTT_PORT:-17749}"
 export AIRIM_TEST_GATEWAY_URL="http://$AIRIM_GATEWAY_HTTP_BIND"
+export AIRIM_ADMIN_HTTP_PORT="${AIRIM_CI_ADMIN_PORT:-18082}"
+export AIRIM_TEST_ADMIN_URL="http://127.0.0.1:$AIRIM_ADMIN_HTTP_PORT"
 export AIRIM_STORAGE_PUBLIC_URL="http://$AIRIM_STORAGE_HTTP_BIND"
 export AIRIM_MQTT_PUBLIC_URL="ws://127.0.0.1:$AIRIM_MQTT_WS_PORT/mqtt"
 export AIRIM_STORAGE_APPLY_TOKEN
@@ -20,6 +22,7 @@ export AIRIM_MEDIA_STORAGE_KEY
 AIRIM_STORAGE_APPLY_TOKEN=$(openssl rand -hex 32)
 AIRIM_MEDIA_STORAGE_KEY=$(openssl rand -base64 32)
 unset AIRIM_GATEWAY_METHODS
+unset AIRIM_ADMIN_BOOTSTRAP_PASSWORD
 
 docker compose version
 profile_dir=$(mktemp -d)
@@ -59,3 +62,4 @@ jq '.syscalls += [
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
 go -C "$root/service/message" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
+go -C "$root/service/admin" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
