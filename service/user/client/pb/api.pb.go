@@ -32,6 +32,7 @@ const (
 	ErrorCode_USER_NOT_FOUND        ErrorCode = 10002
 	ErrorCode_USER_CONFLICT         ErrorCode = 10003
 	ErrorCode_USER_FORBIDDEN        ErrorCode = 10004
+	ErrorCode_USER_ACCOUNT_DISABLED ErrorCode = 10005
 )
 
 // Enum value maps for ErrorCode.
@@ -44,6 +45,7 @@ var (
 		10002: "USER_NOT_FOUND",
 		10003: "USER_CONFLICT",
 		10004: "USER_FORBIDDEN",
+		10005: "USER_ACCOUNT_DISABLED",
 	}
 	ErrorCode_value = map[string]int32{
 		"USER_SUCCESS":          0,
@@ -53,6 +55,7 @@ var (
 		"USER_NOT_FOUND":        10002,
 		"USER_CONFLICT":         10003,
 		"USER_FORBIDDEN":        10004,
+		"USER_ACCOUNT_DISABLED": 10005,
 	}
 )
 
@@ -1663,6 +1666,350 @@ func (x *ChatPolicyResponse) GetShareReadReceipts() bool {
 	return false
 }
 
+type ManagedUser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Profile       *Profile               `protobuf:"bytes,2,opt,name=profile,proto3" json:"profile,omitempty"`
+	Disabled      bool                   `protobuf:"varint,3,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManagedUser) Reset() {
+	*x = ManagedUser{}
+	mi := &file_user_api_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagedUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagedUser) ProtoMessage() {}
+
+func (x *ManagedUser) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagedUser.ProtoReflect.Descriptor instead.
+func (*ManagedUser) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ManagedUser) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ManagedUser) GetProfile() *Profile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+func (x *ManagedUser) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
+}
+
+type AdminGetUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetUserRequest) Reset() {
+	*x = AdminGetUserRequest{}
+	mi := &file_user_api_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetUserRequest) ProtoMessage() {}
+
+func (x *AdminGetUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetUserRequest.ProtoReflect.Descriptor instead.
+func (*AdminGetUserRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *AdminGetUserRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+type AdminListUsersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AfterId       int64                  `protobuf:"varint,1,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`
+	Limit         uint32                 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Account       string                 `protobuf:"bytes,3,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminListUsersRequest) Reset() {
+	*x = AdminListUsersRequest{}
+	mi := &file_user_api_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminListUsersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminListUsersRequest) ProtoMessage() {}
+
+func (x *AdminListUsersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminListUsersRequest.ProtoReflect.Descriptor instead.
+func (*AdminListUsersRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *AdminListUsersRequest) GetAfterId() int64 {
+	if x != nil {
+		return x.AfterId
+	}
+	return 0
+}
+
+func (x *AdminListUsersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *AdminListUsersRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+type AdminUpdateUserRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	UserId         int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Name           *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Disabled       *bool                  `protobuf:"varint,3,opt,name=disabled,proto3,oneof" json:"disabled,omitempty"`
+	RevokeSessions bool                   `protobuf:"varint,4,opt,name=revoke_sessions,json=revokeSessions,proto3" json:"revoke_sessions,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AdminUpdateUserRequest) Reset() {
+	*x = AdminUpdateUserRequest{}
+	mi := &file_user_api_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminUpdateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminUpdateUserRequest) ProtoMessage() {}
+
+func (x *AdminUpdateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminUpdateUserRequest.ProtoReflect.Descriptor instead.
+func (*AdminUpdateUserRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *AdminUpdateUserRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *AdminUpdateUserRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *AdminUpdateUserRequest) GetDisabled() bool {
+	if x != nil && x.Disabled != nil {
+		return *x.Disabled
+	}
+	return false
+}
+
+func (x *AdminUpdateUserRequest) GetRevokeSessions() bool {
+	if x != nil {
+		return x.RevokeSessions
+	}
+	return false
+}
+
+type AdminUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	User          *ManagedUser           `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminUserResponse) Reset() {
+	*x = AdminUserResponse{}
+	mi := &file_user_api_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminUserResponse) ProtoMessage() {}
+
+func (x *AdminUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminUserResponse.ProtoReflect.Descriptor instead.
+func (*AdminUserResponse) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AdminUserResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *AdminUserResponse) GetUser() *ManagedUser {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type AdminUsersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Users         []*ManagedUser         `protobuf:"bytes,2,rep,name=users,proto3" json:"users,omitempty"`
+	NextAfterId   int64                  `protobuf:"varint,3,opt,name=next_after_id,json=nextAfterId,proto3" json:"next_after_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminUsersResponse) Reset() {
+	*x = AdminUsersResponse{}
+	mi := &file_user_api_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminUsersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminUsersResponse) ProtoMessage() {}
+
+func (x *AdminUsersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminUsersResponse.ProtoReflect.Descriptor instead.
+func (*AdminUsersResponse) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *AdminUsersResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *AdminUsersResponse) GetUsers() []*ManagedUser {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+func (x *AdminUsersResponse) GetNextAfterId() int64 {
+	if x != nil {
+		return x.NextAfterId
+	}
+	return 0
+}
+
 var File_user_api_proto protoreflect.FileDescriptor
 
 const file_user_api_proto_rawDesc = "" +
@@ -1796,7 +2143,31 @@ const file_user_api_proto_rawDesc = "" +
 	"\x12ChatPolicyResponse\x12*\n" +
 	"\x06status\x18\x01 \x01(\v2\x12.airim.user.StatusR\x06status\x12\x18\n" +
 	"\ablocked\x18\x02 \x01(\bR\ablocked\x12.\n" +
-	"\x13share_read_receipts\x18\x03 \x01(\bR\x11shareReadReceipts*\xac\x01\n" +
+	"\x13share_read_receipts\x18\x03 \x01(\bR\x11shareReadReceipts\"r\n" +
+	"\vManagedUser\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12-\n" +
+	"\aprofile\x18\x02 \x01(\v2\x13.airim.user.ProfileR\aprofile\x12\x1a\n" +
+	"\bdisabled\x18\x03 \x01(\bR\bdisabled\".\n" +
+	"\x13AdminGetUserRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\"b\n" +
+	"\x15AdminListUsersRequest\x12\x19\n" +
+	"\bafter_id\x18\x01 \x01(\x03R\aafterId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\x12\x18\n" +
+	"\aaccount\x18\x03 \x01(\tR\aaccount\"\xaa\x01\n" +
+	"\x16AdminUpdateUserRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1f\n" +
+	"\bdisabled\x18\x03 \x01(\bH\x01R\bdisabled\x88\x01\x01\x12'\n" +
+	"\x0frevoke_sessions\x18\x04 \x01(\bR\x0erevokeSessionsB\a\n" +
+	"\x05_nameB\v\n" +
+	"\t_disabled\"l\n" +
+	"\x11AdminUserResponse\x12*\n" +
+	"\x06status\x18\x01 \x01(\v2\x12.airim.user.StatusR\x06status\x12+\n" +
+	"\x04user\x18\x02 \x01(\v2\x17.airim.user.ManagedUserR\x04user\"\x93\x01\n" +
+	"\x12AdminUsersResponse\x12*\n" +
+	"\x06status\x18\x01 \x01(\v2\x12.airim.user.StatusR\x06status\x12-\n" +
+	"\x05users\x18\x02 \x03(\v2\x17.airim.user.ManagedUserR\x05users\x12\"\n" +
+	"\rnext_after_id\x18\x03 \x01(\x03R\vnextAfterId*\xc8\x01\n" +
 	"\tErrorCode\x12\x10\n" +
 	"\fUSER_SUCCESS\x10\x00\x12\x18\n" +
 	"\vUSER_SYSTEM\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12\x1a\n" +
@@ -1804,7 +2175,8 @@ const file_user_api_proto_rawDesc = "" +
 	"\x14USER_UNAUTHENTICATED\x10\x91N\x12\x13\n" +
 	"\x0eUSER_NOT_FOUND\x10\x92N\x12\x12\n" +
 	"\rUSER_CONFLICT\x10\x93N\x12\x13\n" +
-	"\x0eUSER_FORBIDDEN\x10\x94N2\xa4\t\n" +
+	"\x0eUSER_FORBIDDEN\x10\x94N\x12\x1a\n" +
+	"\x15USER_ACCOUNT_DISABLED\x10\x95N2\x9f\v\n" +
 	"\x04user\x12A\n" +
 	"\bRegister\x12\x1b.airim.user.RegisterRequest\x1a\x18.airim.user.AuthResponse\x12;\n" +
 	"\x05Login\x12\x18.airim.user.LoginRequest\x1a\x18.airim.user.AuthResponse\x12?\n" +
@@ -1820,7 +2192,10 @@ const file_user_api_proto_rawDesc = "" +
 	"\x0eRefreshSession\x12!.airim.user.RefreshSessionRequest\x1a\x18.airim.user.AuthResponse\x12l\n" +
 	"\x1aGetConversationPreferences\x12-.airim.user.GetConversationPreferencesRequest\x1a\x1f.airim.user.PreferencesResponse\x12l\n" +
 	"\x1aSetConversationPreferences\x12-.airim.user.SetConversationPreferencesRequest\x1a\x1f.airim.user.PreferencesResponse\x12N\n" +
-	"\rGetChatPolicy\x12\x1d.airim.user.ChatPolicyRequest\x1a\x1e.airim.user.ChatPolicyResponse\x1a\x04\xe0\xf3\x18\x01B4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
+	"\rGetChatPolicy\x12\x1d.airim.user.ChatPolicyRequest\x1a\x1e.airim.user.ChatPolicyResponse\x12N\n" +
+	"\fAdminGetUser\x12\x1f.airim.user.AdminGetUserRequest\x1a\x1d.airim.user.AdminUserResponse\x12S\n" +
+	"\x0eAdminListUsers\x12!.airim.user.AdminListUsersRequest\x1a\x1e.airim.user.AdminUsersResponse\x12T\n" +
+	"\x0fAdminUpdateUser\x12\".airim.user.AdminUpdateUserRequest\x1a\x1d.airim.user.AdminUserResponse\x1a\x04\xe0\xf3\x18\x01B4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
 
 var (
 	file_user_api_proto_rawDescOnce sync.Once
@@ -1835,7 +2210,7 @@ func file_user_api_proto_rawDescGZIP() []byte {
 }
 
 var file_user_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_user_api_proto_goTypes = []any{
 	(ErrorCode)(0),                            // 0: airim.user.ErrorCode
 	(*Profile)(nil),                           // 1: airim.user.Profile
@@ -1864,6 +2239,12 @@ var file_user_api_proto_goTypes = []any{
 	(*PreferencesResponse)(nil),               // 24: airim.user.PreferencesResponse
 	(*ChatPolicyRequest)(nil),                 // 25: airim.user.ChatPolicyRequest
 	(*ChatPolicyResponse)(nil),                // 26: airim.user.ChatPolicyResponse
+	(*ManagedUser)(nil),                       // 27: airim.user.ManagedUser
+	(*AdminGetUserRequest)(nil),               // 28: airim.user.AdminGetUserRequest
+	(*AdminListUsersRequest)(nil),             // 29: airim.user.AdminListUsersRequest
+	(*AdminUpdateUserRequest)(nil),            // 30: airim.user.AdminUpdateUserRequest
+	(*AdminUserResponse)(nil),                 // 31: airim.user.AdminUserResponse
+	(*AdminUsersResponse)(nil),                // 32: airim.user.AdminUsersResponse
 }
 var file_user_api_proto_depIdxs = []int32{
 	1,  // 0: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
@@ -1880,39 +2261,50 @@ var file_user_api_proto_depIdxs = []int32{
 	15, // 11: airim.user.PreferencesResponse.status:type_name -> airim.user.Status
 	21, // 12: airim.user.PreferencesResponse.preferences:type_name -> airim.user.ConversationPreferences
 	15, // 13: airim.user.ChatPolicyResponse.status:type_name -> airim.user.Status
-	2,  // 14: airim.user.user.Register:input_type -> airim.user.RegisterRequest
-	3,  // 15: airim.user.user.Login:input_type -> airim.user.LoginRequest
-	5,  // 16: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
-	7,  // 17: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
-	9,  // 18: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
-	11, // 19: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
-	12, // 20: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
-	14, // 21: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
-	17, // 22: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
-	19, // 23: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
-	16, // 24: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
-	22, // 25: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
-	23, // 26: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
-	25, // 27: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
-	4,  // 28: airim.user.user.Register:output_type -> airim.user.AuthResponse
-	4,  // 29: airim.user.user.Login:output_type -> airim.user.AuthResponse
-	6,  // 30: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
-	8,  // 31: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
-	10, // 32: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
-	8,  // 33: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
-	13, // 34: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
-	8,  // 35: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
-	18, // 36: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
-	20, // 37: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
-	4,  // 38: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
-	24, // 39: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	24, // 40: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	26, // 41: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
-	28, // [28:42] is the sub-list for method output_type
-	14, // [14:28] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	1,  // 14: airim.user.ManagedUser.profile:type_name -> airim.user.Profile
+	15, // 15: airim.user.AdminUserResponse.status:type_name -> airim.user.Status
+	27, // 16: airim.user.AdminUserResponse.user:type_name -> airim.user.ManagedUser
+	15, // 17: airim.user.AdminUsersResponse.status:type_name -> airim.user.Status
+	27, // 18: airim.user.AdminUsersResponse.users:type_name -> airim.user.ManagedUser
+	2,  // 19: airim.user.user.Register:input_type -> airim.user.RegisterRequest
+	3,  // 20: airim.user.user.Login:input_type -> airim.user.LoginRequest
+	5,  // 21: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
+	7,  // 22: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
+	9,  // 23: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
+	11, // 24: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
+	12, // 25: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
+	14, // 26: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
+	17, // 27: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
+	19, // 28: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
+	16, // 29: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
+	22, // 30: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
+	23, // 31: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
+	25, // 32: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
+	28, // 33: airim.user.user.AdminGetUser:input_type -> airim.user.AdminGetUserRequest
+	29, // 34: airim.user.user.AdminListUsers:input_type -> airim.user.AdminListUsersRequest
+	30, // 35: airim.user.user.AdminUpdateUser:input_type -> airim.user.AdminUpdateUserRequest
+	4,  // 36: airim.user.user.Register:output_type -> airim.user.AuthResponse
+	4,  // 37: airim.user.user.Login:output_type -> airim.user.AuthResponse
+	6,  // 38: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
+	8,  // 39: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
+	10, // 40: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
+	8,  // 41: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
+	13, // 42: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
+	8,  // 43: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
+	18, // 44: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
+	20, // 45: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
+	4,  // 46: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
+	24, // 47: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	24, // 48: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	26, // 49: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
+	31, // 50: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
+	32, // 51: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
+	31, // 52: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
+	36, // [36:53] is the sub-list for method output_type
+	19, // [19:36] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_user_api_proto_init() }
@@ -1922,13 +2314,14 @@ func file_user_api_proto_init() {
 	}
 	file_user_api_proto_msgTypes[10].OneofWrappers = []any{}
 	file_user_api_proto_msgTypes[22].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[29].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_api_proto_rawDesc), len(file_user_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   26,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -24,6 +24,9 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 	session := &model.Session{TokenHash: hashSessionToken(token), UserId: user.Id, CreatedAt: now, ExpiresAt: expires}
 	deviceID := device.GetDevice().GetDeviceId()
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		if err := fenceSessionIssuance(ctx, tx, user.Id); err != nil {
+			return err
+		}
 		if _, err := tx.Delete(ctx, &model.SessionDevice{}, db.Where{Column: "expires_at", Comparison: db.LessOrEqual, Value: now}); err != nil {
 			return err
 		}

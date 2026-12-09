@@ -151,6 +151,7 @@ var schemaStatements = []string{
 	)`,
 	`CREATE INDEX IF NOT EXISTS user_session_devices_expiry ON user_session_devices(expires_at)`,
 	`CREATE INDEX IF NOT EXISTS user_session_devices_active ON user_session_devices(device_id, expires_at)`,
+	`CREATE TABLE IF NOT EXISTS user_account_controls (user_id INTEGER PRIMARY KEY, disabled BOOLEAN NOT NULL, version INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS user_conversation_preferences (
 		record_key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL,
 		pinned BOOLEAN NOT NULL, muted BOOLEAN NOT NULL, hidden BOOLEAN NOT NULL,

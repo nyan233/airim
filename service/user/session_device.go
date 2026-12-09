@@ -55,6 +55,9 @@ func activeSession(ctx context.Context, tx *db.Tx, token string, now int64) (*mo
 	if len(sessions) == 0 || sessions[0].ExpiresAt <= now {
 		return nil, ErrUnauthenticated
 	}
+	if err := requireActiveAccount(ctx, tx, sessions[0].UserId); err != nil {
+		return nil, err
+	}
 	return &sessions[0], nil
 }
 
@@ -114,6 +117,9 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 		}
 		if len(users) == 0 {
 			return ErrUnauthenticated
+		}
+		if err := fenceSessionIssuance(ctx, tx, old.UserId); err != nil {
+			return err
 		}
 		if err := removeSession(ctx, tx, old.TokenHash); err != nil {
 			return err

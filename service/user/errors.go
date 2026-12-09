@@ -15,6 +15,8 @@ func userError(err error) error {
 		code = pb.ErrorCode_USER_INVALID_ARGUMENT
 	case errors.Is(err, ErrUnauthenticated):
 		code = pb.ErrorCode_USER_UNAUTHENTICATED
+	case errors.Is(err, ErrAccountDisabled):
+		code = pb.ErrorCode_USER_ACCOUNT_DISABLED
 	case errors.Is(err, ErrNotFound):
 		code = pb.ErrorCode_USER_NOT_FOUND
 	case errors.Is(err, ErrConflict):

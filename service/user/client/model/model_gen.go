@@ -6,6 +6,23 @@ import (
 	database "github.com/nyan233/airim/infra/service/database/client"
 )
 
+type AccountControl struct {
+	UserId   int64
+	Disabled bool
+	Version  int64
+}
+
+var tableForAccountControl = database.Table{
+	Name: "user_account_controls",
+	Columns: []database.Column{
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "disabled", Field: "Disabled", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "version", Field: "Version", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (AccountControl) DatabaseTable() *database.Table { return &tableForAccountControl }
+
 type User struct {
 	Id           int64
 	Account      string

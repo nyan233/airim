@@ -2,6 +2,11 @@ package pb
 
 import "github.com/nyan233/airim/infra/rpc"
 
+func (r *AdminUserResponse) RPCError() error      { return statusError(r.GetStatus()) }
+func (r *AdminUserResponse) SetStatus(s *Status)  { r.Status = s }
+func (r *AdminUsersResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *AdminUsersResponse) SetStatus(s *Status) { r.Status = s }
+
 func (r *ActiveSessionDevicesResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *ActiveSessionDevicesResponse) SetStatus(s *Status) { r.Status = s }
 

@@ -142,3 +142,27 @@ func (c *Client) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	}
 	return response, nil
 }
+
+func (c *Client) AdminGetUser(ctx context.Context, req *pb.AdminGetUserRequest) (*pb.AdminUserResponse, error) {
+	response := new(pb.AdminUserResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminGetUser", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AdminListUsers(ctx context.Context, req *pb.AdminListUsersRequest) (*pb.AdminUsersResponse, error) {
+	response := new(pb.AdminUsersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminListUsers", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AdminUpdateUser(ctx context.Context, req *pb.AdminUpdateUserRequest) (*pb.AdminUserResponse, error) {
+	response := new(pb.AdminUserResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminUpdateUser", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

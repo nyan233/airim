@@ -95,6 +95,21 @@ func (m *rpcMethods) GetChatPolicy(ctx *lrpcctx.Context, req *pb.ChatPolicyReque
 	return rpcResult(ctx, response, err)
 }
 
+func (m *rpcMethods) AdminGetUser(ctx *lrpcctx.Context, req *pb.AdminGetUserRequest) (*pb.AdminUserResponse, error) {
+	response, err := m.server.AdminGetUser(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) AdminListUsers(ctx *lrpcctx.Context, req *pb.AdminListUsersRequest) (*pb.AdminUsersResponse, error) {
+	response, err := m.server.AdminListUsers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) AdminUpdateUser(ctx *lrpcctx.Context, req *pb.AdminUpdateUserRequest) (*pb.AdminUserResponse, error) {
+	response, err := m.server.AdminUpdateUser(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
 // Serve starts the service using its registered RPC port.
 func Serve(ctx context.Context, server *Server) error {
 	return serve(ctx, server)

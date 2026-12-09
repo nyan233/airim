@@ -87,6 +87,11 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (_ *pb.AuthRes
 	if !verifyPassword(user.PasswordHash, req.GetPassword()) {
 		return nil, errInvalidCredentials
 	}
+	if s.orm != nil {
+		if err := requireActiveAccount(ctx, s.orm, user.Id); err != nil {
+			return nil, err
+		}
+	}
 	return s.issueDeviceSession(ctx, user, s.now().Unix(), req.GetDeviceInstanceId())
 }
 
@@ -139,8 +144,19 @@ func (s *Server) createSession(ctx context.Context, userID, now int64) (string, 
 		CreatedAt: now,
 		ExpiresAt: expiresAt,
 	}
-	if err := s.store.InsertSession(ctx, session); err != nil {
-		return "", 0, err
+	var insertErr error
+	if s.orm == nil {
+		insertErr = s.store.InsertSession(ctx, session)
+	} else {
+		insertErr = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+			if err := fenceSessionIssuance(ctx, tx, userID); err != nil {
+				return err
+			}
+			return insertBoundSession(ctx, tx, session, "")
+		})
+	}
+	if insertErr != nil {
+		return "", 0, insertErr
 	}
 	return token, expiresAt, nil
 }
@@ -151,6 +167,21 @@ func (s *Server) sessionUser(ctx context.Context, token string) (*model.User, er
 	token = strings.TrimSpace(token)
 	if token == "" {
 		return nil, fmt.Errorf("%w: session token is required", ErrUnauthenticated)
+	}
+	if s.orm != nil {
+		var user *model.User
+		err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+			session, err := activeSession(ctx, tx, token, s.now().Unix())
+			if err != nil {
+				return err
+			}
+			user, err = db.First[model.User](ctx, tx, equals("id", session.UserId))
+			if err == nil && user == nil {
+				return ErrUnauthenticated
+			}
+			return err
+		})
+		return user, err
 	}
 	tokenHash := hashSessionToken(token)
 	session, err := s.store.SessionByHash(ctx, tokenHash)

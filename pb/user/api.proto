@@ -22,6 +22,9 @@ service user {
   rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse);
   rpc SetConversationPreferences(SetConversationPreferencesRequest) returns (PreferencesResponse);
   rpc GetChatPolicy(ChatPolicyRequest) returns (ChatPolicyResponse);
+  rpc AdminGetUser(AdminGetUserRequest) returns (AdminUserResponse);
+  rpc AdminListUsers(AdminListUsersRequest) returns (AdminUsersResponse);
+  rpc AdminUpdateUser(AdminUpdateUserRequest) returns (AdminUserResponse);
 }
 
 // Profile 是对外可见的用户资料。
@@ -128,6 +131,7 @@ enum ErrorCode {
   USER_NOT_FOUND = 10002;
   USER_CONFLICT = 10003;
   USER_FORBIDDEN = 10004;
+  USER_ACCOUNT_DISABLED = 10005;
 }
 
 // code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
@@ -168,3 +172,15 @@ message SetConversationPreferencesRequest {
 message PreferencesResponse { Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
 message ChatPolicyResponse { Status status = 1; bool blocked = 2; bool share_read_receipts = 3; }
+
+message ManagedUser { string account = 1; Profile profile = 2; bool disabled = 3; }
+message AdminGetUserRequest { int64 user_id = 1; }
+message AdminListUsersRequest { int64 after_id = 1; uint32 limit = 2; string account = 3; }
+message AdminUpdateUserRequest {
+  int64 user_id = 1;
+  optional string name = 2;
+  optional bool disabled = 3;
+  bool revoke_sessions = 4;
+}
+message AdminUserResponse { Status status = 1; ManagedUser user = 2; }
+message AdminUsersResponse { Status status = 1; repeated ManagedUser users = 2; int64 next_after_id = 3; }
