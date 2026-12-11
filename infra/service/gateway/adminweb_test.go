@@ -15,9 +15,13 @@ func TestAdminWebServesAssetsAndLeavesAPIOnTheGateway(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 	})
 	handler, err := withAdminWeb(api, fstest.MapFS{
-		"index.html":  {Data: []byte("<title>airim Admin</title>")},
-		"app.js":      {Data: []byte("export {};")},
-		"private.txt": {Data: []byte("private")},
+		"index.html":         {Data: []byte("<title>airim Admin</title>")},
+		"app.js":             {Data: []byte("export {};")},
+		"private.txt":        {Data: []byte("private")},
+		"assets/app.js":      {Data: []byte("export {}; ")},
+		"assets/theme.css":   {Data: []byte("body {}")},
+		"assets/icons.woff":  {Data: []byte("font")},
+		"assets/private.map": {Data: []byte("source")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +34,11 @@ func TestAdminWebServesAssetsAndLeavesAPIOnTheGateway(t *testing.T) {
 		{http.MethodGet, "/admin/", http.StatusOK},
 		{http.MethodGet, "/admin/app.js", http.StatusOK},
 		{http.MethodGet, "/admin/private.txt", http.StatusNotFound},
+		{http.MethodGet, "/admin/assets/app.js", http.StatusOK},
+		{http.MethodGet, "/admin/assets/theme.css", http.StatusOK},
+		{http.MethodGet, "/admin/assets/icons.woff", http.StatusOK},
+		{http.MethodGet, "/admin/assets/private.map", http.StatusNotFound},
+		{http.MethodGet, "/admin/assets/", http.StatusNotFound},
 		{http.MethodGet, "/admin/subdir/", http.StatusNotFound},
 		{http.MethodPost, "/admin/", http.StatusNotFound},
 		{http.MethodPost, "/api/admin/ListUsers", http.StatusAccepted},

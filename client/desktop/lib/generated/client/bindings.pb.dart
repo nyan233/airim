@@ -1,0 +1,242 @@
+// This is a generated file - do not edit.
+//
+// Generated from client/bindings.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+
+import 'dart:core' as $core;
+
+import 'package:fixnum/fixnum.dart' as $fixnum;
+import 'package:protobuf/protobuf.dart' as $pb;
+
+export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+class RuntimeCredentials extends $pb.GeneratedMessage {
+  factory RuntimeCredentials({
+    $core.String? account,
+    $core.String? password,
+    $core.String? name,
+  }) {
+    final result = RuntimeCredentials._();
+    if (account != null) result.account = account;
+    if (password != null) result.password = password;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  RuntimeCredentials._();
+
+  factory RuntimeCredentials.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeCredentials()..mergeFromBuffer(data, registry);
+  factory RuntimeCredentials.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeCredentials()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeCredentials',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeCredentials.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'account')
+    ..aOS(2, _omitFieldNames ? '' : 'password')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeCredentials clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeCredentials copyWith(void Function(RuntimeCredentials) updates) =>
+      super.copyWith((message) => updates(message as RuntimeCredentials))
+          as RuntimeCredentials;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RuntimeCredentials() / RuntimeCredentials.new instead')
+  static RuntimeCredentials create() => RuntimeCredentials._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeCredentials._();
+  @$core.override
+  RuntimeCredentials createEmptyInstance() => RuntimeCredentials._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeCredentials getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeCredentials>(
+          RuntimeCredentials.$_createMessage);
+  static RuntimeCredentials? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get account => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set account($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccount() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccount() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get password => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set password($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPassword() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPassword() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+}
+
+class RuntimeSendText extends $pb.GeneratedMessage {
+  factory RuntimeSendText({
+    $fixnum.Int64? peerId,
+    $core.String? groupId,
+    $core.String? text,
+  }) {
+    final result = RuntimeSendText._();
+    if (peerId != null) result.peerId = peerId;
+    if (groupId != null) result.groupId = groupId;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  RuntimeSendText._();
+
+  factory RuntimeSendText.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeSendText()..mergeFromBuffer(data, registry);
+  factory RuntimeSendText.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeSendText()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeSendText',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeSendText.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeSendText clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeSendText copyWith(void Function(RuntimeSendText) updates) =>
+      super.copyWith((message) => updates(message as RuntimeSendText))
+          as RuntimeSendText;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RuntimeSendText() / RuntimeSendText.new instead')
+  static RuntimeSendText create() => RuntimeSendText._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeSendText._();
+  @$core.override
+  RuntimeSendText createEmptyInstance() => RuntimeSendText._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeSendText getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RuntimeSendText>(
+          RuntimeSendText.$_createMessage);
+  static RuntimeSendText? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class RuntimeActive extends $pb.GeneratedMessage {
+  factory RuntimeActive({
+    $core.bool? active,
+  }) {
+    final result = RuntimeActive._();
+    if (active != null) result.active = active;
+    return result;
+  }
+
+  RuntimeActive._();
+
+  factory RuntimeActive.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeActive()..mergeFromBuffer(data, registry);
+  factory RuntimeActive.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeActive()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeActive',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeActive.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'active')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeActive clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeActive copyWith(void Function(RuntimeActive) updates) =>
+      super.copyWith((message) => updates(message as RuntimeActive))
+          as RuntimeActive;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RuntimeActive() / RuntimeActive.new instead')
+  static RuntimeActive create() => RuntimeActive._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeActive._();
+  @$core.override
+  RuntimeActive createEmptyInstance() => RuntimeActive._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeActive getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RuntimeActive>(
+          RuntimeActive.$_createMessage);
+  static RuntimeActive? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get active => $_getBF(0);
+  @$pb.TagNumber(1)
+  set active($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasActive() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearActive() => $_clearField(1);
+}
+
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

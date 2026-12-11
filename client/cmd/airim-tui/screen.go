@@ -15,6 +15,7 @@ import (
 type screenUpdate struct {
 	text   string
 	header bool
+	prefix string
 }
 
 type chatScreen struct {
@@ -48,6 +49,7 @@ func runScreen(parent context.Context, client *terminal) error {
 		}
 	}
 	client.out = func(text string) { publish(screenUpdate{text: text}) }
+	client.replace = func(prefix, text string) { publish(screenUpdate{text: text, prefix: prefix}) }
 	client.status = func(text string) { publish(screenUpdate{text: text, header: true}) }
 	done := make(chan struct{})
 	var loopError error
@@ -69,7 +71,9 @@ func runScreen(parent context.Context, client *terminal) error {
 		case <-done:
 			return loopError
 		case update := <-updates:
-			if update.header {
+			if update.prefix != "" {
+				view.replace(update.prefix, update.text)
+			} else if update.header {
 				view.header = update.text
 			} else {
 				view.append(update.text)
@@ -243,4 +247,13 @@ func tailWithin(value string, width int) (string, int) {
 		}
 	}
 	return "", 0
+}
+
+// replace scrubs all displayed copies, including earlier /history output.
+func (v *chatScreen) replace(prefix, text string) {
+	for i, line := range v.messages {
+		if strings.HasPrefix(line, prefix) {
+			v.messages[i] = text
+		}
+	}
 }

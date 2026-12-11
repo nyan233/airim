@@ -78,3 +78,16 @@ func screenLine(screen tcell.SimulationScreen, row int) string {
 	}
 	return line.String()
 }
+
+func TestRevocationScrubsEveryDisplayedCopy(t *testing.T) {
+	view := chatScreen{messages: []string{"[peer 7 #5] 6: secret", "[peer 8 #5] 6: unrelated", "[peer 7 #5] 6: secret"}}
+	view.replace("[peer 7 #5] ", "[peer 7 #5] 6: [revoked]")
+	for _, line := range view.messages {
+		if strings.Contains(line, "secret") {
+			t.Fatal("revoked content remains displayed")
+		}
+	}
+	if view.messages[1] != "[peer 8 #5] 6: unrelated" {
+		t.Fatal("changed another conversation")
+	}
+}

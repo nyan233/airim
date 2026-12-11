@@ -1,0 +1,74 @@
+// This is a generated file - do not edit.
+//
+// Generated from user/model.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
+
+import 'dart:convert' as $convert;
+import 'dart:core' as $core;
+import 'dart:typed_data' as $typed_data;
+
+@$core.Deprecated('Use modelUserDescriptor instead')
+const ModelUser$json = {
+  '1': 'ModelUser',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 3, '8': {}, '10': 'id'},
+    {'1': 'account', '3': 2, '4': 1, '5': 9, '8': {}, '10': 'account'},
+    {
+      '1': 'password_hash',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '8': {},
+      '10': 'passwordHash'
+    },
+    {'1': 'name', '3': 4, '4': 1, '5': 9, '8': {}, '10': 'name'},
+    {'1': 'avatar_url', '3': 5, '4': 1, '5': 9, '8': {}, '10': 'avatarUrl'},
+    {'1': 'gender', '3': 6, '4': 1, '5': 9, '8': {}, '10': 'gender'},
+    {'1': 'signature', '3': 7, '4': 1, '5': 9, '8': {}, '10': 'signature'},
+    {'1': 'mood', '3': 8, '4': 1, '5': 9, '8': {}, '10': 'mood'},
+    {'1': 'created_at', '3': 9, '4': 1, '5': 3, '8': {}, '10': 'createdAt'},
+    {'1': 'updated_at', '3': 10, '4': 1, '5': 3, '8': {}, '10': 'updatedAt'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelUser`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelUserDescriptor = $convert.base64Decode(
+    'CglNb2RlbFVzZXISGAoCaWQYASABKANCCNrzGAQYASABUgJpZBInCgdhY2NvdW50GAIgASgJQg'
+    '3a8xgJCgdhY2NvdW50UgdhY2NvdW50EjgKDXBhc3N3b3JkX2hhc2gYAyABKAlCE9rzGA8KDXBh'
+    'c3N3b3JkX2hhc2hSDHBhc3N3b3JkSGFzaBIeCgRuYW1lGAQgASgJQgra8xgGCgRuYW1lUgRuYW'
+    '1lEi8KCmF2YXRhcl91cmwYBSABKAlCENrzGAwKCmF2YXRhcl91cmxSCWF2YXRhclVybBIkCgZn'
+    'ZW5kZXIYBiABKAlCDNrzGAgKBmdlbmRlclIGZ2VuZGVyEi0KCXNpZ25hdHVyZRgHIAEoCUIP2v'
+    'MYCwoJc2lnbmF0dXJlUglzaWduYXR1cmUSHgoEbW9vZBgIIAEoCUIK2vMYBgoEbW9vZFIEbW9v'
+    'ZBIvCgpjcmVhdGVkX2F0GAkgASgDQhDa8xgMCgpjcmVhdGVkX2F0UgljcmVhdGVkQXQSLwoKdX'
+    'BkYXRlZF9hdBgKIAEoA0IQ2vMYDAoKdXBkYXRlZF9hdFIJdXBkYXRlZEF0OifS8xgjCgV1c2Vy'
+    'cxIaCg11c2Vyc19hY2NvdW50EgdhY2NvdW50GAE=');
+
+@$core.Deprecated('Use modelSessionDescriptor instead')
+const ModelSession$json = {
+  '1': 'ModelSession',
+  '2': [
+    {'1': 'token_hash', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'tokenHash'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'userId'},
+    {'1': 'created_at', '3': 3, '4': 1, '5': 3, '8': {}, '10': 'createdAt'},
+    {'1': 'expires_at', '3': 4, '4': 1, '5': 3, '8': {}, '10': 'expiresAt'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelSession`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelSessionDescriptor = $convert.base64Decode(
+    'CgxNb2RlbFNlc3Npb24SJQoKdG9rZW5faGFzaBgBIAEoCUIG2vMYAhgBUgl0b2tlbkhhc2gSJg'
+    'oHdXNlcl9pZBgCIAEoA0IN2vMYCQoHdXNlcl9pZFIGdXNlcklkEi8KCmNyZWF0ZWRfYXQYAyAB'
+    'KANCENrzGAwKCmNyZWF0ZWRfYXRSCWNyZWF0ZWRBdBIvCgpleHBpcmVzX2F0GAQgASgDQhDa8x'
+    'gMCgpleHBpcmVzX2F0UglleHBpcmVzQXQ6V9LzGFMKDXVzZXJfc2Vzc2lvbnMSHQoSdXNlcl9z'
+    'ZXNzaW9uc191c2VyEgd1c2VyX2lkEiMKFXVzZXJfc2Vzc2lvbnNfZXhwaXJlcxIKZXhwaXJlc1'
+    '9hdA==');

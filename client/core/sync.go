@@ -42,6 +42,11 @@ func mergeEntries(conversation *clientpb.ConversationState, entries ...*messagep
 	}
 	for _, entry := range entries {
 		if entry.GetMsgId() > 0 {
+			previous := byID[entry.GetMsgId()]
+			// A delayed response must never resurrect a revoked message.
+			if previous.GetRevokedAtMs() > 0 && entry.GetRevokedAtMs() == 0 {
+				continue
+			}
 			byID[entry.GetMsgId()] = entry
 		}
 	}

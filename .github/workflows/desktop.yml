@@ -1,0 +1,65 @@
+name: Desktop client
+on:
+  push:
+    paths: ['client/**', 'pb/**', 'infra/**', 'service/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['client/**', 'pb/**', 'infra/**', 'service/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: '**/go.sum'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Windows C toolchain
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+      - name: Configure GCC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
+          'CC=C:\msys64\mingw64\bin\gcc.exe' >> $env:GITHUB_ENV
+      - run: flutter pub get
+        working-directory: client/desktop
+      - run: flutter analyze
+        working-directory: client/desktop
+      - run: flutter test
+        working-directory: client/desktop
+      - name: Build macOS
+        if: runner.os == 'macOS'
+        run: bash client/desktop/tool/build_macos.sh
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./client/desktop/tool/build_windows.ps1
+      - name: macOS native ABI
+        if: runner.os == 'macOS'
+        working-directory: client/desktop
+        run: dart run tool/native_abi_smoke.dart native/libairim.dylib
+      - name: Windows native ABI
+        if: runner.os == 'Windows'
+        working-directory: client/desktop
+        run: dart run tool/native_abi_smoke.dart native/airim.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: airim-${{ runner.os }}
+          path: |
+            client/desktop/build/macos/Build/Products/Release/*.app
+            client/desktop/build/windows/x64/runner/Release/
+          if-no-files-found: error

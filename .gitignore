@@ -36,3 +36,10 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Admin frontend
+/service/adminweb/node_modules/
+/service/adminweb/dist/
+/service/adminweb/test-results/
+/service/adminweb/playwright-report/
+/infra/deploy/.swarm-local.env

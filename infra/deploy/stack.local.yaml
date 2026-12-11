@@ -1,0 +1,46 @@
+# Single-node local testing. Keep production stack.yaml unchanged.
+version: "3.8"
+services:
+  storage:
+    environment:
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL}
+    ports:
+      - target: 8081
+        published: 8081
+        protocol: tcp
+        mode: host
+  user:
+    environment:
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL}
+  admin-gateway:
+    ports:
+      - target: 8080
+        published: 8082
+        protocol: tcp
+        mode: host
+  gateway:
+    ports:
+      - target: 8080
+        published: 8080
+        protocol: tcp
+        mode: host
+  mqtt:
+    ports:
+      - target: 17748
+        published: 17748
+        protocol: tcp
+        mode: host
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/airim.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+      - --storage.tsdb.retention.size=512MB
+  victorialogs:
+    command:
+      - -storageDataPath=/victoria-logs-data
+      - -retentionPeriod=3d
+      - -retention.maxDiskSpaceUsageBytes=1GB
+      - -httpListenAddr=:9428
+      - -loggerFormat=json

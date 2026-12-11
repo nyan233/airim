@@ -18,6 +18,8 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 
 交互终端上方显示账号和会话，中间显示消息，下方输入命令或聊天内容。`Page Up` 和 `Page Down` 滚动消息，`Enter` 提交输入。登录和注册命令中的密码在输入栏中显示为星号。重定向标准输入或输出时，客户端使用逐行模式。
 
+撤回当前会话中的消息使用 `/revoke MESSAGE_ID`，例如 `/revoke 3`；消息行中的 `#3` 就是该会话内的 ID。私聊和群聊均支持，由服务端检查是否为发送者及是否仍在发送后五分钟内。成功后本地缓存保存撤回占位，交互终端替换已经显示的正文；逐行输出模式会输出撤回占位，已输出到外部终端或文件的文字无法收回。设备重连后会复查缓存消息的撤回状态。
+
 为不同客户端实例选择独立的状态文件。文件内包含会话凭据、消息缓存及待发送消息。使用 `-state ""` 可以在进程内临时保存状态。
 
 ## Go 库
@@ -43,6 +45,8 @@ if runtime.Snapshot().GetSession() == nil {
 }
 return runtime.Send(ctx, peerID, "你好")
 ```
+
+`Runtime.RevokeMessage(ctx, request)` 撤回指定会话和消息 ID，成功后持久化占位并产生 `MESSAGE_REVOKED` 事件。跨语言宿主通过 `message/Revoke` 路由使用同一流程；重复请求可安全重试。
 
 `Runtime.Events()` 提供实时事件，`Runtime.Snapshot()` 提供本地状态。使用 `SendMessage` 发送任意受支持的消息内容，并可提供自己的 `client_msg_id`。使用 `Runtime.Invoke(ctx, request, "group/ListMyGroups")` 等方法执行其他公共操作，运行时为支持该字段且未填写的请求补入当前 `session_token`。用 `errors.As` 提取服务类型化错误，再按源服务和 PB 错误码处理。
 
@@ -127,3 +131,7 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 - iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 五个 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
 
 将状态文件放在宿主应用的私有持久化目录。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
+
+## Flutter 桌面客户端
+
+Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回及离线恢复。构建和测试步骤见该目录说明。

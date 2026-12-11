@@ -74,9 +74,22 @@ func TestComposeGroupMedia(t *testing.T) {
 		SessionToken: outsider.SessionToken, GroupId: groupID, MsgId: 1, ResourceId: asset.ResourceId,
 	}, &mediapb.AssetResponse{}, "message", int32(pb.ErrorCode_MESSAGE_FORBIDDEN))
 
-	issue(t, g, "message/Revoke", &pb.MessageRequest{
-		SessionToken: owner.SessionToken, GroupId: groupID, MsgId: 1,
-	}, &pb.MessageResponse{})
+	reject(t, g, "message/Revoke", &pb.MessageRequest{
+		SessionToken: member.SessionToken, GroupId: groupID, MsgId: 1,
+	}, &pb.MessageResponse{}, "message", int32(pb.ErrorCode_MESSAGE_FORBIDDEN))
+	revoked := &pb.MessageResponse{}
+	request := &pb.MessageRequest{SessionToken: owner.SessionToken, GroupId: groupID, MsgId: 1}
+	issue(t, g, "message/Revoke", request, revoked)
+	repeated := &pb.MessageResponse{}
+	issue(t, g, "message/Revoke", request, repeated)
+	if revoked.GetMessage().GetRevokedAtMs() == 0 || !proto.Equal(revoked, repeated) {
+		t.Fatal("repeated revocation did not retain the same placeholder")
+	}
+	status := &pb.StatusResponse{}
+	issue(t, g, "message/CheckStatus", &pb.CheckStatusRequest{SessionToken: member.SessionToken, GroupId: groupID, MsgIds: []int64{1}}, status)
+	if len(status.Messages) != 1 || status.Messages[0].RevokedAtMs != revoked.Message.RevokedAtMs {
+		t.Fatal("status check did not report the revocation")
+	}
 	reject(t, g, "media/Get", download, &mediapb.AssetResponse{}, "media", int32(mediapb.ErrorCode_MEDIA_FORBIDDEN))
 	history := &pb.PageResponse{}
 	issue(t, g, "message/History", &pb.HistoryRequest{SessionToken: member.SessionToken, GroupId: groupID}, history)

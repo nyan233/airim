@@ -1,0 +1,418 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/protobuf.dart';
+
+import '../generated/client/bindings.pb.dart';
+import '../generated/client/runtime.pb.dart';
+import '../generated/google/protobuf/empty.pb.dart';
+import '../generated/message/api.pb.dart' as msg;
+import '../generated/contact/api.pb.dart' as contact;
+import '../generated/group/api.pb.dart' as group;
+import '../generated/user/api.pb.dart' as user;
+import 'native_core.dart';
+
+String conversationKey(Int64 peer, String group) =>
+    group.isEmpty ? 'p:$peer' : 'g:$group';
+String messageText(msg.Entry e) {
+  if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+  if (e.content.hasText()) return e.content.text.text;
+  if (e.content.hasRichText()) {
+    return e.content.richText.nodes.map((n) => n.text).join();
+  }
+  if (e.content.hasLink()) {
+    return '${e.content.link.title}\n${e.content.link.url}';
+  }
+  return '[${{msg.Kind.KIND_IMAGE: '图片', msg.Kind.KIND_AUDIO: '语音', msg.Kind.KIND_VIDEO: '视频', msg.Kind.KIND_FILE: '文件', msg.Kind.KIND_ENCRYPTED: '加密消息'}[e.kind] ?? '消息'}]';
+}
+
+class ChatModel extends ChangeNotifier {
+  final ClientCore core;
+  RuntimeState state = RuntimeState();
+  List<contact.Contact> contacts = [];
+  List<group.Group> groups = [];
+  final Map<String, user.Profile> profiles = {};
+  final Map<String, List<msg.Entry>> _history = {};
+  final Map<String, bool> historyMore = {};
+  final Map<String, String> _groupRequests = {};
+  String? selected;
+  String? error;
+  bool busy = false;
+  bool online = false;
+  bool disposed = false;
+  Timer? _refreshTimer;
+  bool _directoryDirty = false;
+  late final StreamSubscription<RuntimeEvent> _events;
+  Future<void>? _refreshing;
+  ChatModel(this.core) {
+    _events = core.events.listen((event) {
+      if (event.kind == EventKind.CONNECTED) online = true;
+      if (event.kind == EventKind.DISCONNECTED) online = false;
+      if (event.kind == EventKind.ERROR) {
+        error = event.hasError()
+            ? '${event.error.message} (${event.error.source} / ${event.error.code})'
+            : event.detail;
+      }
+      _directoryDirty = _directoryDirty || event.kind == EventKind.NOTIFICATION;
+      _refreshTimer ??= Timer(const Duration(milliseconds: 150), () {
+        _refreshTimer = null;
+        final directory = _directoryDirty;
+        _directoryDirty = false;
+        unawaited(run(() => refresh(directory: directory)));
+      });
+      _notify();
+    });
+  }
+  bool get loggedIn =>
+      state.hasSession() && state.session.sessionToken.isNotEmpty;
+  Int64 get myId => state.session.profile.id;
+  String get myName => state.session.profile.name;
+  void _notify() {
+    if (!disposed) notifyListeners();
+  }
+
+  void dismissError() {
+    error = null;
+    _notify();
+  }
+
+  Future<T> call<T>(
+    String route,
+    GeneratedMessage input,
+    T Function(List<int>) decode,
+  ) async => decode(await core.invoke(route, input));
+  Future<bool> run(Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      error = e.toString();
+      _notify();
+      return false;
+    }
+  }
+
+  Future<void> refresh({bool directory = false}) async {
+    if (_refreshing != null) {
+      await _refreshing;
+      if (!directory) return;
+    }
+    final future = _load(directory);
+    _refreshing = future;
+    try {
+      await future;
+    } finally {
+      _refreshing = null;
+    }
+  }
+
+  Future<void> _load(bool directory) async {
+    state = await call('runtime/Snapshot', Empty(), RuntimeState.fromBuffer);
+    if (directory && loggedIn) {
+      final allContacts = <contact.Contact>[];
+      for (final filter in [
+        contact.State.STATE_ACCEPTED,
+        contact.State.STATE_PENDING,
+      ]) {
+        var after = Int64.ZERO;
+        do {
+          final page = await call(
+            'contact/List',
+            contact.ListRequest(state: filter, afterPeerId: after, limit: 100),
+            contact.ListResponse.fromBuffer,
+          );
+          allContacts.addAll(page.contacts);
+          after = page.nextPeerId;
+        } while (after != Int64.ZERO);
+      }
+      contacts = allContacts;
+      final allGroups = <group.Group>[];
+      var afterGroup = '';
+      do {
+        final page = await call(
+          'group/ListMyGroups',
+          group.ListMyGroupsRequest(afterGroupId: afterGroup, limit: 100),
+          group.GroupsResponse.fromBuffer,
+        );
+        allGroups.addAll(page.groups);
+        afterGroup = page.nextGroupId;
+      } while (afterGroup.isNotEmpty);
+      groups = allGroups;
+      final ids = {
+        ...contacts.map((c) => c.peerId),
+        ...state.conversations
+            .where((c) => c.groupId.isEmpty)
+            .map((c) => c.peerId),
+      };
+      for (final id in ids) {
+        if (!profiles.containsKey('$id')) {
+          try {
+            profiles['$id'] = (await call(
+              'user/GetProfile',
+              user.GetProfileRequest(userId: id),
+              user.ProfileResponse.fromBuffer,
+            )).profile;
+          } catch (_) {
+            /* Name lookup must not hide a conversation. */
+          }
+        }
+      }
+    }
+    _notify();
+  }
+
+  Future<void> authenticate(
+    String account,
+    String password,
+    String name,
+    bool register,
+  ) async {
+    busy = true;
+    error = null;
+    _notify();
+    try {
+      await core.invoke(
+        register ? 'runtime/Register' : 'runtime/Login',
+        RuntimeCredentials(account: account, password: password, name: name),
+      );
+      await refresh(directory: true);
+    } finally {
+      busy = false;
+      _notify();
+    }
+  }
+
+  Future<void> logout() async {
+    await core.invoke('runtime/Logout', Empty());
+    state = RuntimeState();
+    selected = null;
+    contacts = [];
+    groups = [];
+    profiles.clear();
+    _history.clear();
+    historyMore.clear();
+    online = false;
+    _notify();
+  }
+
+  String title(ConversationState c) {
+    if (c.groupId.isNotEmpty) {
+      for (final g in groups) {
+        if (g.groupId == c.groupId) return g.name;
+      }
+      return '群聊 ${c.groupId}';
+    }
+    for (final p in contacts) {
+      if (p.peerId == c.peerId && p.remark.isNotEmpty) return p.remark;
+    }
+    return profiles['${c.peerId}']?.name ?? '用户 ${c.peerId}';
+  }
+
+  List<ConversationState> get conversations {
+    final values = {
+      for (final c in state.conversations)
+        conversationKey(c.peerId, c.groupId): c,
+    };
+    for (final p in contacts.where(
+      (p) => p.state == contact.State.STATE_ACCEPTED,
+    )) {
+      values.putIfAbsent(
+        conversationKey(p.peerId, ''),
+        () => ConversationState(peerId: p.peerId),
+      );
+    }
+    for (final g in groups) {
+      values.putIfAbsent(
+        'g:${g.groupId}',
+        () => ConversationState(groupId: g.groupId),
+      );
+    }
+    final result = values.values.toList();
+    result.sort(
+      (a, b) => (b.messages.isEmpty ? Int64.ZERO : b.messages.last.sentAtMs)
+          .compareTo(
+            a.messages.isEmpty ? Int64.ZERO : a.messages.last.sentAtMs,
+          ),
+    );
+    return result;
+  }
+
+  ConversationState? get active {
+    for (final c in conversations) {
+      if (conversationKey(c.peerId, c.groupId) == selected) return c;
+    }
+    return null;
+  }
+
+  List<msg.Entry> messages(ConversationState c) {
+    final key = conversationKey(c.peerId, c.groupId);
+    final entries = {
+      for (final e in _history[key] ?? <msg.Entry>[]) e.msgId: e,
+    };
+    for (final e in c.messages) {
+      if ((entries[e.msgId]?.revokedAtMs ?? Int64.ZERO) > Int64.ZERO &&
+          e.revokedAtMs == Int64.ZERO) {
+        continue;
+      }
+      entries[e.msgId] = e;
+    }
+    return entries.values.toList()..sort((a, b) => a.msgId.compareTo(b.msgId));
+  }
+
+  int unread(ConversationState c) => c.messages
+      .where(
+        (e) =>
+            e.senderId != myId &&
+            e.msgId > c.ownRead.readThrough &&
+            !c.ownRead.extra.any(
+              (r) => e.msgId >= r.first && e.msgId <= r.last,
+            ),
+      )
+      .length;
+  Future<void> select(ConversationState c) async {
+    selected = conversationKey(c.peerId, c.groupId);
+    _notify();
+    await markRead(c);
+  }
+
+  Future<void> markRead(ConversationState c) async {
+    if (c.messages.isEmpty || unread(c) == 0) return;
+    await core.invoke(
+      'message/MarkRead',
+      msg.MarkReadRequest(
+        peerId: c.peerId,
+        groupId: c.groupId,
+        readThrough: c.messages.last.msgId,
+      ),
+    );
+    await core.invoke('runtime/Sync', Empty());
+    await refresh();
+  }
+
+  Future<void> send(
+    ConversationState c,
+    String text,
+    String clientMsgId,
+  ) async {
+    await core.invoke(
+      'runtime/Send',
+      msg.SendRequest(
+        peerId: c.peerId,
+        groupId: c.groupId,
+        clientMsgId: clientMsgId,
+        kind: msg.Kind.KIND_TEXT,
+        content: msg.MessageContent(text: msg.TextContent(text: text)),
+      ),
+    );
+    await refresh();
+  }
+
+  Future<void> sync() async {
+    await core.invoke('runtime/Sync', Empty());
+    await refresh(directory: true);
+  }
+
+  Future<void> history(ConversationState c) async {
+    final current = messages(c);
+    final page = await call(
+      'message/History',
+      msg.HistoryRequest(
+        peerId: c.peerId,
+        groupId: c.groupId,
+        beforeMsgId: current.isEmpty ? Int64.ZERO : current.first.msgId,
+        limit: 50,
+      ),
+      msg.PageResponse.fromBuffer,
+    );
+    final key = conversationKey(c.peerId, c.groupId);
+    _history[key] = [...page.messages, ...?_history[key]];
+    historyMore[key] = page.hasMore;
+    _notify();
+  }
+
+  Future<void> revoke(ConversationState c, msg.Entry e) async {
+    final result = await call(
+      'message/Revoke',
+      msg.MessageRequest(peerId: c.peerId, groupId: c.groupId, msgId: e.msgId),
+      msg.MessageResponse.fromBuffer,
+    );
+    final key = conversationKey(c.peerId, c.groupId);
+    _history[key] = [
+      ...?_history[key]?.where((m) => m.msgId != e.msgId),
+      result.message,
+    ];
+    await refresh();
+  }
+
+  Future<void> apply(String id) async {
+    final peer = Int64.parseInt(id);
+    if (peer <= Int64.ZERO || peer == myId) {
+      throw ArgumentError('请输入其他用户的有效 ID');
+    }
+    await core.invoke('contact/Apply', contact.PeerRequest(peerId: peer));
+    await refresh(directory: true);
+  }
+
+  Future<void> respond(contact.Contact c, bool accept) async {
+    await core.invoke(
+      'contact/Respond',
+      contact.RespondRequest(
+        peerId: c.peerId,
+        applicationVersion: c.applicationVersion,
+        accept: accept,
+      ),
+    );
+    await refresh(directory: true);
+  }
+
+  Future<void> createGroup(String name) async {
+    final result = await call(
+      'group/Create',
+      group.CreateRequest(
+        name: name,
+        requestId: _groupRequests.putIfAbsent(
+          name,
+          () => List.generate(
+            16,
+            (_) =>
+                Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ).join(),
+        ),
+      ),
+      group.GroupResponse.fromBuffer,
+    );
+    await refresh(directory: true);
+    _groupRequests.remove(name);
+    selected = 'g:${result.group.groupId}';
+    _notify();
+  }
+
+  Future<void> invite(ConversationState c, String id) async {
+    await core.invoke(
+      'group/AddMember',
+      group.MemberRequest(groupId: c.groupId, userId: Int64.parseInt(id)),
+    );
+    await refresh(directory: true);
+  }
+
+  Future<void> setActive(bool active) async {
+    await core.invoke('runtime/SetActive', RuntimeActive(active: active));
+  }
+
+  Future<void> shutdown() async {
+    disposed = true;
+    _refreshTimer?.cancel();
+    await _events.cancel();
+    await core.close();
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+    _refreshTimer?.cancel();
+    unawaited(_events.cancel());
+    super.dispose();
+  }
+}

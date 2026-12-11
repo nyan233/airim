@@ -1,0 +1,204 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/runtime.pb.dart';
+import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/ui/app.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/protobuf.dart';
+
+class FakeCore implements ClientCore {
+  final controller = StreamController<RuntimeEvent>.broadcast();
+  final List<String> routes = [];
+  final List<msg.SendRequest> sends = [];
+  RuntimeState snapshot = RuntimeState();
+  bool fail = false;
+  @override
+  Stream<RuntimeEvent> get events => controller.stream;
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    routes.add(route);
+    if (route == 'runtime/Send') {
+      sends.add(msg.SendRequest.fromBuffer(input.writeToBuffer()));
+    }
+    if (fail) throw CoreException('message', 10002, '无法发送消息');
+    if (route == 'runtime/Snapshot') return snapshot.writeToBuffer();
+    return [];
+  }
+
+  @override
+  Future<void> close() => controller.close();
+}
+
+Future<void> loadFonts() async {
+  final fonts = <String, String>{
+    'Roboto': '/System/Library/Fonts/Supplemental/Arial.ttf',
+    'PingFang SC':
+        Platform.environment['AIRIM_TEST_CJK_FONT'] ??
+        '/System/Library/Fonts/PingFang.ttc',
+    'MaterialIcons': Platform.environment['AIRIM_TEST_ICON_FONT'] ?? '',
+  };
+  for (final entry in fonts.entries) {
+    if (entry.value.isNotEmpty && File(entry.value).existsSync()) {
+      final loader = FontLoader(entry.key);
+      loader.addFont(
+        Future.value(ByteData.sublistView(File(entry.value).readAsBytesSync())),
+      );
+      await loader.load();
+    }
+  }
+}
+
+Future<void> capture(WidgetTester tester, String name) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(const ValueKey('capture')),
+  );
+  final image = (await tester.runAsync(() => boundary.toImage()))!;
+  final data = await tester.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.png),
+  );
+  await tester.runAsync(() async {
+    await Directory('test-artifacts').create(recursive: true);
+    await File(
+      'test-artifacts/$name.png',
+    ).writeAsBytes(data!.buffer.asUint8List());
+  });
+  image.dispose();
+}
+
+void main() {
+  testWidgets('Login and registration fit minimum desktop width', (
+    tester,
+  ) async {
+    await tester.runAsync(loadFonts);
+    tester.view.physicalSize = const Size(760, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final core = FakeCore();
+    final model = ChatModel(core);
+    await tester.pumpWidget(
+      AirimApp(model: model, gateway: 'http://localhost:8080'),
+    );
+    await tester.tap(find.text('还没有账号？立即注册'));
+    await tester.pumpAndSettle();
+    expect(find.text('创建你的账号'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
+  testWidgets('Chat sends via runtime and preserves draft on failure', (
+    tester,
+  ) async {
+    await tester.runAsync(loadFonts);
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final core = FakeCore();
+    final peer = Int64(42);
+    final c = ConversationState(
+      peerId: peer,
+      ownRead: msg.ReadState(readThrough: Int64(3)),
+      messages: [
+        msg.Entry(
+          msgId: Int64(1),
+          senderId: peer,
+          sentAtMs: Int64(DateTime.now().millisecondsSinceEpoch),
+          content: msg.MessageContent(
+            text: msg.TextContent(text: '下午一起讨论一下新的客户端？'),
+          ),
+        ),
+        msg.Entry(
+          msgId: Int64(2),
+          senderId: Int64(7),
+          sentAtMs: Int64(DateTime.now().millisecondsSinceEpoch),
+          content: msg.MessageContent(
+            text: msg.TextContent(text: '好呀，桌面端已经可以聊天了。'),
+          ),
+        ),
+        msg.Entry(
+          msgId: Int64(3),
+          senderId: peer,
+          sentAtMs: Int64(DateTime.now().millisecondsSinceEpoch),
+          content: msg.MessageContent(
+            text: msg.TextContent(text: '收到！我们三点见 😊'),
+          ),
+        ),
+      ],
+    );
+    core.snapshot = RuntimeState(
+      session: user.AuthResponse(
+        sessionToken: 'fixture-only',
+        profile: user.Profile(id: Int64(7), name: '林间'),
+      ),
+      conversations: [c],
+    );
+    final model = ChatModel(core)
+      ..state = core.snapshot
+      ..selected = 'p:42'
+      ..online = true;
+    model.profiles['42'] = user.Profile(id: peer, name: '小雨');
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('capture'),
+        child: AirimApp(model: model, gateway: 'http://localhost:8080'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'chat');
+    final input = find.byType(TextField).last;
+    await tester.enterText(input, '测试发送');
+    await tester.tap(find.text('发送'));
+    await tester.pumpAndSettle();
+    expect(core.routes, contains('runtime/Send'));
+    expect((tester.widget<TextField>(input)).controller!.text, isEmpty);
+    core.fail = true;
+    await tester.enterText(input, '保留草稿');
+    await tester.tap(find.text('发送'));
+    await tester.pumpAndSettle();
+    expect((tester.widget<TextField>(input)).controller!.text, '保留草稿');
+    expect(model.error, contains('message / 10002'));
+    final retryId = core.sends.last.clientMsgId;
+    await tester.tap(find.text('发送'));
+    await tester.pumpAndSettle();
+    expect(core.sends.last.clientMsgId, retryId);
+    core.fail = false;
+    tester.view.physicalSize = const Size(760, 560);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
+  testWidgets('Desktop login visual', (tester) async {
+    await tester.runAsync(loadFonts);
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final core = FakeCore();
+    final model = ChatModel(core);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('capture'),
+        child: AirimApp(model: model, gateway: 'http://localhost:8080'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await capture(tester, 'login');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
+}
