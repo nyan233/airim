@@ -63,6 +63,8 @@ x-service: &service
   configs:
     - source: registry
       target: /etc/airim/services.json
+  security_opt:
+    - seccomp=unconfined
   labels:
     io.airim.collect-logs: "true"
     io.airim.logs.stack: ${AIRIM_STACK_NAME:-airim}
@@ -145,7 +147,7 @@ services:
       <<: *rpc-env
       AIRIM_NODE_ID: "storage:5538"
       AIRIM_RPC_DENY_FROM_SERVICE: gateway
-      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:?set the client-facing storage URL}
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
     deploy: *data-deploy
     volumes: [storage-data:/var/lib/airim]
@@ -171,7 +173,7 @@ services:
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}user:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
       <<: *rpc-env
-      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:?set the client-facing storage URL}
+      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
       AIRIM_MQTT_PUBLIC_URL: ${AIRIM_MQTT_PUBLIC_URL:-}
