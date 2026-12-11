@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package airim.client;
+option go_package = "github.com/nyan233/airim/client/pb;pb";
+
+message RuntimeCredentials {
+  string account = 1;
+  string password = 2;
+  string name = 3;
+}
+
+message RuntimeSendText {
+  int64 peer_id = 1;
+  string group_id = 2;
+  string text = 3;
+}
+
+message RuntimeActive {
+  bool active = 1;
+}

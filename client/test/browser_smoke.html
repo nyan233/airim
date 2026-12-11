@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="wasm_exec.js"></script>
+<script type="module">
+  async function test() {
+    const go = new Go();
+    const {instance} = await WebAssembly.instantiateStreaming(fetch("airim.wasm"), go.importObject);
+    go.run(instance);
+    const field = (tag, bytes) => [tag, bytes.length, ...bytes];
+    const utf8 = value => new TextEncoder().encode(value);
+    const any = field(10, utf8("type.googleapis.com/google.protobuf.Empty"));
+    const snapshot = new Uint8Array([...field(10, utf8("runtime/Snapshot")), ...field(18, any)]);
+    let first;
+    for (let i = 0; i < 2; i++) {
+      const handle = await airim.open(location.origin, "smoke");
+      try {
+        const state = await airim.call(handle, snapshot);
+        if (!new TextDecoder().decode(state).includes("type.googleapis.com/airim.client.RuntimeState")) {
+          throw new Error("unexpected snapshot reply");
+        }
+        if (i === 0) first = state;
+        else if (first.toString() !== state.toString()) throw new Error("device state lost");
+        await airim.nextEvent(handle, 0);
+      } finally {
+        await airim.close(handle);
+      }
+    }
+  }
+  try {
+    await test();
+    await fetch("/result", {method: "POST", body: "pass"});
+  } catch (e) {
+    await fetch("/result", {method: "POST", body: String(e.stack || e)});
+  }
+</script>
