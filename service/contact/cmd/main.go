@@ -13,6 +13,7 @@ func main() {
 		if err != nil {
 			return err
 		}
+		server.StartDelivery(ctx)
 		return service.Serve(ctx, server)
 	})
 }

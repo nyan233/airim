@@ -1,6 +1,8 @@
 // Opt-in check: creates two test accounts and retains their data.
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
+import 'package:airim_desktop/core/privacy.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
@@ -10,6 +12,16 @@ import 'package:airim_desktop/generated/group/api.pb.dart' as group;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
+
+class MemorySecrets implements SecretStore {
+  final values = <String, String>{};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+}
 
 Future<T> call<T>(
   ClientCore c,
@@ -64,7 +76,17 @@ Future<void> main(List<String> args) async {
       RuntimeState.fromBuffer,
     );
     final aid = sa.session.profile.id, bid = sb.session.profile.id;
+    final contactEvent = Completer<void>();
+    final contactSubscription = b.events.listen((event) {
+      if (event.notification.eventType == 'contact.changed' &&
+          !contactEvent.isCompleted) {
+        contactEvent.complete();
+      }
+    });
     await a.invoke('contact/Apply', contact.PeerRequest(peerId: bid));
+    await contactEvent.future.timeout(const Duration(seconds: 15));
+    await contactSubscription.cancel();
+
     final pending = await call(
       b,
       'contact/List',
@@ -173,10 +195,108 @@ Future<void> main(List<String> args) async {
       'runtime/SendText',
       RuntimeSendText(groupId: g.group.groupId, text: '群聊已连接'),
     );
+    final secretsA = MemorySecrets(), secretsB = MemorySecrets();
+    final privacyA = PrivacyController(a, secretsA),
+        privacyB = PrivacyController(b, secretsB);
+    await privacyA.initialize(sa);
+    await privacyB.initialize(sb);
+    final devices = await privacyA.devices(sa, bid);
+    final chosen = devices
+        .where((device) => device.deviceId == sb.session.deviceId)
+        .single;
+    final reverse = (await privacyB.devices(
+      sb,
+      aid,
+    )).singleWhere((device) => device.deviceId == sa.session.deviceId);
+    check(
+      privacyA.securityCode(chosen) == privacyB.securityCode(reverse),
+      'symmetric safety code',
+    );
+    await privacyA.trust(chosen, true);
+    await privacyB.trust(reverse, true);
+    final encrypted = await privacyA.seal(
+      sa,
+      bid,
+      'private-$stamp',
+      '这条消息只有两台设备能解密 🔐',
+      {chosen.deviceId},
+    );
+    final retried = await privacyA.seal(
+      sa,
+      bid,
+      'private-$stamp',
+      '这条消息只有两台设备能解密 🔐',
+      {chosen.deviceId},
+    );
+    check(
+      base64Encode(encrypted.writeToBuffer()) ==
+          base64Encode(retried.writeToBuffer()),
+      'private retries preserve bytes and recipients',
+    );
+    final sealedResponse = await call(
+      a,
+      'runtime/Send',
+      encrypted,
+      msg.MessageResponse.fromBuffer,
+    );
+    check(
+      sealedResponse.message.kind == msg.Kind.KIND_ENCRYPTED &&
+          !sealedResponse.message.content.hasText(),
+      'wire payload is encrypted',
+    );
+    await b.invoke('runtime/Sync', Empty());
+    final encryptedState = await call(
+      b,
+      'runtime/Snapshot',
+      Empty(),
+      RuntimeState.fromBuffer,
+    );
+    final encryptedConversation = encryptedState.conversations.singleWhere(
+      (c) => c.peerId == aid,
+    );
+    await privacyB.decrypt(
+      encryptedState,
+      encryptedConversation,
+      encryptedConversation.messages,
+    );
+    check(
+      privacyB.cleartext.values.contains('这条消息只有两台设备能解密 🔐'),
+      'private recipient decrypts',
+    );
+    privacyA.record['seen'][privacyA.deviceKey(chosen)] = 'changed-identity';
+    try {
+      await privacyA.seal(sa, bid, 'changed-$stamp', 'blocked', {
+        chosen.deviceId,
+      });
+      throw StateError('identity change accepted');
+    } on StateError catch (e) {
+      check(
+        e.message.contains('身份发生变化'),
+        'changed identity blocks private send',
+      );
+    }
+    privacyA.record['seen'][privacyA.deviceKey(chosen)] = privacyA.fingerprint(
+      chosen,
+    );
+    await privacyA.save();
     await subscription.cancel();
     subscription = null;
     await b.close();
     b = null;
+    for (var retry = 0; retry < 20; retry++) {
+      final current = await privacyA.devices(sa, bid);
+      if (current.every((device) => !device.online)) break;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    try {
+      await privacyA.seal(sa, bid, 'offline-$stamp', 'must not downgrade', {
+        chosen.deviceId,
+      });
+      throw StateError('offline encryption accepted');
+    } on StateError catch (e) {
+      check(e.message.contains('不在线'), 'offline recipient fails closed');
+    }
+
     await a.invoke(
       'runtime/SendText',
       RuntimeSendText(peerId: bid, text: '离线恢复测试'),
@@ -190,9 +310,23 @@ Future<void> main(List<String> args) async {
       RuntimeState.fromBuffer,
     );
     check(snapshot.session.profile.id == bid, 'session restoration');
+    final restoredPrivacy = PrivacyController(b, secretsB);
+    final privateConversation = snapshot.conversations.singleWhere(
+      (c) => c.peerId == aid,
+    );
+    await restoredPrivacy.decrypt(
+      snapshot,
+      privateConversation,
+      privateConversation.messages,
+    );
+    check(
+      restoredPrivacy.cleartext.values.contains('这条消息只有两台设备能解密 🔐'),
+      'private keys restore and decrypt history',
+    );
+
     final direct = snapshot.conversations.singleWhere((c) => c.peerId == aid);
     check(
-      direct.messages.length == 2 &&
+      direct.messages.length == 3 &&
           direct.messages.last.content.text.text == '离线恢复测试',
       'offline recovery without duplicates',
     );
@@ -214,7 +348,7 @@ Future<void> main(List<String> args) async {
       check(e.source == 'message' && e.code == 10002, 'typed service error');
     }
     stdout.writeln(
-      'PASS: FFI, register, contacts, realtime UTF-8, idempotency, read, revoke, groups, restart/offline recovery, typed errors.',
+      'PASS: FFI, contact push, text, read, revoke, groups, authenticated E2EE, safety codes, identity-change blocking, encrypted retries and restart recovery.',
     );
     stdout.writeln('Test state retained at ${directory.path}');
   } finally {

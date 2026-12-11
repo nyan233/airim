@@ -53,3 +53,22 @@ final $typed_data.Uint8List modelPairDescriptor = $convert.base64Decode(
     'aWdoX2xhYmVsGAogASgJQhDa8xgMCgpoaWdoX2xhYmVsUgloaWdoTGFiZWw6YtLzGF4KDWNvbn'
     'RhY3RfcGFpcnMSJQoLY29udGFjdF9sb3cSBmxvd19pZBIFc3RhdGUSB2hpZ2hfaWQSJgoMY29u'
     'dGFjdF9oaWdoEgdoaWdoX2lkEgVzdGF0ZRIGbG93X2lk');
+
+@$core.Deprecated('Use modelOutboxDescriptor instead')
+const ModelOutbox$json = {
+  '1': 'ModelOutbox',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'id'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'userId'},
+    {'1': 'peer_id', '3': 3, '4': 1, '5': 3, '8': {}, '10': 'peerId'},
+    {'1': 'due_at_ms', '3': 4, '4': 1, '5': 3, '8': {}, '10': 'dueAtMs'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelOutbox`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelOutboxDescriptor = $convert.base64Decode(
+    'CgtNb2RlbE91dGJveBIaCgJpZBgBIAEoCUIK2vMYBgoCaWQYAVICaWQSJgoHdXNlcl9pZBgCIA'
+    'EoA0IN2vMYCQoHdXNlcl9pZFIGdXNlcklkEiYKB3BlZXJfaWQYAyABKANCDdrzGAkKB3BlZXJf'
+    'aWRSBnBlZXJJZBIrCglkdWVfYXRfbXMYBCABKANCD9rzGAsKCWR1ZV9hdF9tc1IHZHVlQXRNcz'
+    'o10vMYMQoOY29udGFjdF9vdXRib3gSHwoSY29udGFjdF9vdXRib3hfZHVlEglkdWVfYXRfbXM=');

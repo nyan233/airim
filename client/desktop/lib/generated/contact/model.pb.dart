@@ -181,6 +181,100 @@ class ModelPair extends $pb.GeneratedMessage {
   void clearHighLabel() => $_clearField(10);
 }
 
+/// Transactional hints are retried with a stable event ID until publication succeeds.
+class ModelOutbox extends $pb.GeneratedMessage {
+  factory ModelOutbox({
+    $core.String? id,
+    $fixnum.Int64? userId,
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? dueAtMs,
+  }) {
+    final result = ModelOutbox._();
+    if (id != null) result.id = id;
+    if (userId != null) result.userId = userId;
+    if (peerId != null) result.peerId = peerId;
+    if (dueAtMs != null) result.dueAtMs = dueAtMs;
+    return result;
+  }
+
+  ModelOutbox._();
+
+  factory ModelOutbox.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelOutbox()..mergeFromBuffer(data, registry);
+  factory ModelOutbox.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelOutbox()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelOutbox',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: ModelOutbox.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aInt64(2, _omitFieldNames ? '' : 'userId')
+    ..aInt64(3, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(4, _omitFieldNames ? '' : 'dueAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelOutbox clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelOutbox copyWith(void Function(ModelOutbox) updates) =>
+      super.copyWith((message) => updates(message as ModelOutbox))
+          as ModelOutbox;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelOutbox() / ModelOutbox.new instead')
+  static ModelOutbox create() => ModelOutbox._();
+  static $pb.GeneratedMessage $_createMessage() => ModelOutbox._();
+  @$core.override
+  ModelOutbox createEmptyInstance() => ModelOutbox._();
+  @$core.pragma('dart2js:noInline')
+  static ModelOutbox getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelOutbox>(
+          ModelOutbox.$_createMessage);
+  static ModelOutbox? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get userId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set userId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get peerId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set peerId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPeerId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPeerId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get dueAtMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set dueAtMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDueAtMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDueAtMs() => $_clearField(4);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

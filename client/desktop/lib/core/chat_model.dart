@@ -13,6 +13,8 @@ import '../generated/contact/api.pb.dart' as contact;
 import '../generated/group/api.pb.dart' as group;
 import '../generated/user/api.pb.dart' as user;
 import 'native_core.dart';
+import 'privacy.dart';
+import 'platform_secret_store.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -30,6 +32,23 @@ String messageText(msg.Entry e) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  late final PrivacyController privacy;
+  String? privacyProblem;
+  final Map<String, user.ConversationPreferences> preferences = {};
+  late final Timer _autoTimer;
+  int get totalUnread => conversations.fold(0, (count, c) => count + unread(c));
+  int get pendingApplications => contacts
+      .where(
+        (c) => c.state == contact.State.STATE_PENDING && c.requestedBy != myId,
+      )
+      .length;
+  String displayText(ConversationState c, msg.Entry e) {
+    if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+    if (e.kind != msg.Kind.KIND_ENCRYPTED) return messageText(e);
+    final key = privacy.cacheKey(c, e);
+    return privacy.cleartext[key] ?? privacy.failures[key] ?? '[正在解密私密消息…]';
+  }
+
   RuntimeState state = RuntimeState();
   List<contact.Contact> contacts = [];
   List<group.Group> groups = [];
@@ -46,7 +65,11 @@ class ChatModel extends ChangeNotifier {
   bool _directoryDirty = false;
   late final StreamSubscription<RuntimeEvent> _events;
   Future<void>? _refreshing;
-  ChatModel(this.core) {
+  ChatModel(this.core, {SecretStore? secretStore}) {
+    privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
+    _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (loggedIn) unawaited(run(sync));
+    });
     _events = core.events.listen((event) {
       if (event.kind == EventKind.CONNECTED) online = true;
       if (event.kind == EventKind.DISCONNECTED) online = false;
@@ -55,7 +78,10 @@ class ChatModel extends ChangeNotifier {
             ? '${event.error.message} (${event.error.source} / ${event.error.code})'
             : event.detail;
       }
-      _directoryDirty = _directoryDirty || event.kind == EventKind.NOTIFICATION;
+      _directoryDirty =
+          _directoryDirty ||
+          event.kind == EventKind.NOTIFICATION ||
+          event.kind == EventKind.CONNECTED;
       _refreshTimer ??= Timer(const Duration(milliseconds: 150), () {
         _refreshTimer = null;
         final directory = _directoryDirty;
@@ -160,7 +186,42 @@ class ChatModel extends ChangeNotifier {
         }
       }
     }
+    if (loggedIn) {
+      try {
+        await privacy.initialize(state);
+        privacyProblem = null;
+      } catch (e) {
+        privacyProblem = e.toString();
+      }
+      for (final c in state.conversations) {
+        await privacy.decrypt(state, c, messages(c));
+      }
+    }
     _notify();
+  }
+
+  Future<void> loadPreferences(ConversationState c) async {
+    preferences[conversationKey(c.peerId, c.groupId)] = (await call(
+      'user/GetConversationPreferences',
+      user.GetConversationPreferencesRequest(
+        peerId: c.peerId,
+        groupId: c.groupId,
+      ),
+      user.PreferencesResponse.fromBuffer,
+    )).preferences;
+    _notify();
+  }
+
+  Future<void> shareReceipts(ConversationState c, bool share) async {
+    await core.invoke(
+      'user/SetConversationPreferences',
+      user.SetConversationPreferencesRequest(
+        peerId: c.peerId,
+        shareReadReceipts: share,
+      ),
+    );
+    await loadPreferences(c);
+    await sync();
   }
 
   Future<void> authenticate(
@@ -191,6 +252,10 @@ class ChatModel extends ChangeNotifier {
     contacts = [];
     groups = [];
     profiles.clear();
+    privacy.clear();
+    preferences.clear();
+    privacyProblem = null;
+    _groupRequests.clear();
     _history.clear();
     historyMore.clear();
     online = false;
@@ -278,15 +343,34 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> markRead(ConversationState c) async {
-    if (c.messages.isEmpty || unread(c) == 0) return;
-    await core.invoke(
-      'message/MarkRead',
-      msg.MarkReadRequest(
-        peerId: c.peerId,
-        groupId: c.groupId,
-        readThrough: c.messages.last.msgId,
-      ),
-    );
+    final ranges = <msg.ReadRange>[];
+    for (final e in c.messages) {
+      if (e.msgId <= c.ownRead.readThrough ||
+          c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last)) {
+        continue;
+      }
+      if (e.kind == msg.Kind.KIND_ENCRYPTED &&
+          e.revokedAtMs == Int64.ZERO &&
+          !privacy.cleartext.containsKey(privacy.cacheKey(c, e))) {
+        continue;
+      }
+      if (ranges.isNotEmpty && ranges.last.last + Int64.ONE == e.msgId) {
+        ranges.last.last = e.msgId;
+      } else {
+        ranges.add(msg.ReadRange(first: e.msgId, last: e.msgId));
+      }
+    }
+    if (ranges.isEmpty) return;
+    for (var offset = 0; offset < ranges.length; offset += 100) {
+      await core.invoke(
+        'message/MarkRead',
+        msg.MarkReadRequest(
+          peerId: c.peerId,
+          groupId: c.groupId,
+          ranges: ranges.skip(offset).take(100),
+        ),
+      );
+    }
     await core.invoke('runtime/Sync', Empty());
     await refresh();
   }
@@ -294,22 +378,53 @@ class ChatModel extends ChangeNotifier {
   Future<void> send(
     ConversationState c,
     String text,
-    String clientMsgId,
-  ) async {
+    String clientMsgId, {
+    Set<String>? encryptedDevices,
+  }) async {
     await core.invoke(
       'runtime/Send',
-      msg.SendRequest(
-        peerId: c.peerId,
-        groupId: c.groupId,
-        clientMsgId: clientMsgId,
-        kind: msg.Kind.KIND_TEXT,
-        content: msg.MessageContent(text: msg.TextContent(text: text)),
-      ),
+      encryptedDevices != null
+          ? await privacy.seal(
+              state,
+              c.peerId,
+              clientMsgId,
+              text,
+              encryptedDevices,
+            )
+          : msg.SendRequest(
+              peerId: c.peerId,
+              groupId: c.groupId,
+              clientMsgId: clientMsgId,
+              kind: msg.Kind.KIND_TEXT,
+              content: msg.MessageContent(text: msg.TextContent(text: text)),
+            ),
     );
+    if (encryptedDevices != null) {
+      try {
+        await privacy.acknowledged(clientMsgId);
+      } catch (e) {
+        privacyProblem = e.toString();
+      }
+    }
     await refresh();
   }
 
+  Future<void>? _syncing;
   Future<void> sync() async {
+    if (_syncing != null) {
+      await _syncing;
+      return;
+    }
+    final operation = _sync();
+    _syncing = operation;
+    try {
+      await operation;
+    } finally {
+      _syncing = null;
+    }
+  }
+
+  Future<void> _sync() async {
     await core.invoke('runtime/Sync', Empty());
     await refresh(directory: true);
   }
@@ -328,6 +443,7 @@ class ChatModel extends ChangeNotifier {
     );
     final key = conversationKey(c.peerId, c.groupId);
     _history[key] = [...page.messages, ...?_history[key]];
+    await privacy.decrypt(state, c, messages(c));
     historyMore[key] = page.hasMore;
     _notify();
   }
@@ -389,20 +505,45 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> invite(ConversationState c, String id) async {
+  Future<Set<Int64>> groupMemberIds(String groupId) async {
+    final ids = <Int64>{};
+    var after = Int64.ZERO;
+    do {
+      final page = await call(
+        'group/ListMembers',
+        group.ListMembersRequest(
+          groupId: groupId,
+          afterUserId: after,
+          limit: 100,
+        ),
+        group.MembersResponse.fromBuffer,
+      );
+      ids.addAll(page.members.map((member) => member.userId));
+      after = page.nextUserId;
+    } while (after != Int64.ZERO);
+    return ids;
+  }
+
+  Future<void> invite(
+    ConversationState c,
+    String id, {
+    bool refreshAfter = true,
+  }) async {
     await core.invoke(
       'group/AddMember',
       group.MemberRequest(groupId: c.groupId, userId: Int64.parseInt(id)),
     );
-    await refresh(directory: true);
+    if (refreshAfter) await refresh(directory: true);
   }
 
   Future<void> setActive(bool active) async {
+    if (active && loggedIn) unawaited(run(sync));
     await core.invoke('runtime/SetActive', RuntimeActive(active: active));
   }
 
   Future<void> shutdown() async {
     disposed = true;
+    _autoTimer.cancel();
     _refreshTimer?.cancel();
     await _events.cancel();
     await core.close();
@@ -411,6 +552,7 @@ class ChatModel extends ChangeNotifier {
   @override
   void dispose() {
     disposed = true;
+    _autoTimer.cancel();
     _refreshTimer?.cancel();
     unawaited(_events.cancel());
     super.dispose();

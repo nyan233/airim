@@ -1,0 +1,320 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:fixnum/fixnum.dart';
+import 'secret_store.dart';
+export 'secret_store.dart';
+import '../generated/client/protocol.pb.dart';
+import '../generated/client/runtime.pb.dart';
+import '../generated/key/api.pb.dart' as k;
+import '../generated/message/api.pb.dart' as m;
+import 'native_core.dart';
+
+class PrivacyController {
+  final ClientCore core;
+  final SecretStore store;
+  PrivacyController(this.core, this.store);
+  DeviceKeys? keys;
+  k.Bundle? local;
+  String? storageKey;
+  bool ready = false;
+  Map<String, dynamic> record = {};
+  final Map<String, String> cleartext = {};
+  final Map<String, String> failures = {};
+  final Map<String, List<k.Bundle>> peers = {};
+  String fingerprint(k.Bundle b) =>
+      b.fingerprint.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+  String deviceKey(k.Bundle b) => '${b.userId}/${b.deviceId}';
+  bool verified(k.Bundle b) =>
+      (record['verified'] as Map?)?[deviceKey(b)] == fingerprint(b);
+  bool changed(k.Bundle b) {
+    final seen = (record['seen'] as Map?)?[deviceKey(b)];
+    return seen != null && seen != fingerprint(b);
+  }
+
+  String securityCode(k.Bundle b) {
+    final pair = [fingerprint(local!), fingerprint(b)]..sort();
+    final hex = sha256
+        .convert(utf8.encode('airim-identity-code-v1:${pair.join(':')}'))
+        .toString();
+    return [
+      for (var i = 0; i < hex.length; i += 4) hex.substring(i, i + 4),
+    ].join(' ');
+  }
+
+  Future<void> save() => store.write(storageKey!, jsonEncode(record));
+  Future<List<k.Bundle>> bundles(RuntimeState state, Int64 user) async {
+    final result = <k.Bundle>[];
+    var after = '';
+    do {
+      final page = k.ListResponse.fromBuffer(
+        await core.invoke(
+          'key/List',
+          k.ListRequest(userId: user, afterDeviceId: after, limit: 100),
+        ),
+      );
+      result.addAll(page.bundles);
+      after = page.nextDeviceId;
+    } while (after.isNotEmpty);
+    return result;
+  }
+
+  Future<void>? _initializing;
+  Future<void> initialize(RuntimeState state, {bool publish = true}) async {
+    if (_initializing != null) await _initializing;
+    final operation = _initialize(state, publish: publish);
+    _initializing = operation;
+    try {
+      await operation;
+    } finally {
+      _initializing = null;
+    }
+  }
+
+  Future<void> _initialize(RuntimeState state, {bool publish = true}) async {
+    final key =
+        'airim-private-v1-${sha256.convert(utf8.encode('${state.gatewayEndpoint}/${state.session.profile.id}/${state.session.deviceId}'))}';
+    if (storageKey == key && local != null && (!publish || ready)) return;
+    clear();
+    storageKey = key;
+    final raw = await store.read(key);
+    record = raw == null
+        ? {}
+        : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    if (record['keys'] == null) {
+      keys = DeviceKeys.fromBuffer(
+        await core.invoke(
+          'local/GenerateDeviceKeys',
+          GenerateDeviceKeysRequest(),
+        ),
+      );
+      record['keys'] = base64Encode(keys!.writeToBuffer());
+      // Persist before publication. A failed write must never publish a lost identity.
+      await save();
+    } else {
+      keys = DeviceKeys.fromBuffer(base64Decode(record['keys'] as String));
+    }
+    if (record['bundle'] != null) {
+      local = k.Bundle.fromBuffer(base64Decode(record['bundle'] as String));
+    }
+    if (!publish) {
+      if (local == null) throw StateError('本机没有该设备私钥');
+      return;
+    }
+    final own = await bundles(state, state.session.profile.id);
+    k.Bundle? existing;
+    for (final b in own) {
+      if (b.deviceId == state.session.deviceId) existing = b;
+    }
+    if (existing != null) {
+      if (existing.revoked) throw StateError('本机设备密钥已撤销，请重新登录后设置新的设备身份');
+      final proposed = k.PublishRequest.fromBuffer(
+        await core.invoke(
+          'local/BuildPublishRequest',
+          BuildPublishRequest(
+            keys: keys,
+            userId: state.session.profile.id,
+            deviceId: state.session.deviceId,
+            expectedVersion: existing.version - Int64.ONE,
+            sessionToken: state.session.sessionToken,
+          ),
+        ),
+      );
+      if (base64Encode(proposed.identityPublicKey) !=
+              base64Encode(existing.identityPublicKey) ||
+          base64Encode(proposed.agreementPublicKey) !=
+              base64Encode(existing.agreementPublicKey)) {
+        throw StateError('本机私钥与服务器设备身份不匹配，已停止私密发送');
+      }
+      local = existing;
+    } else {
+      final publish = k.PublishRequest.fromBuffer(
+        await core.invoke(
+          'local/BuildPublishRequest',
+          BuildPublishRequest(
+            keys: keys,
+            userId: state.session.profile.id,
+            deviceId: state.session.deviceId,
+            sessionToken: state.session.sessionToken,
+          ),
+        ),
+      );
+      local = k.BundleResponse.fromBuffer(
+        await core.invoke('key/Publish', publish),
+      ).bundle;
+    }
+    record['bundle'] = base64Encode(local!.writeToBuffer());
+    await save();
+    ready = true;
+  }
+
+  Future<List<k.Bundle>> devices(RuntimeState state, Int64 peer) async {
+    await initialize(state);
+    final list = (await bundles(state, peer)).where((b) => !b.revoked).toList();
+    record['seen'] ??= <String, dynamic>{};
+    for (final b in list) {
+      await core.invoke(
+        'local/VerifyBundle',
+        VerifyBundleRequest(bundle: b, userId: peer, deviceId: b.deviceId),
+      );
+      (record['seen'] as Map).putIfAbsent(deviceKey(b), () => fingerprint(b));
+    }
+    await save();
+    peers['$peer'] = list;
+    return list;
+  }
+
+  Future<void> trust(k.Bundle b, bool checked) async {
+    record['verified'] ??= <String, dynamic>{};
+    if (checked) {
+      (record['verified'] as Map)[deviceKey(b)] = fingerprint(b);
+      record['seen'] ??= <String, dynamic>{};
+      (record['seen'] as Map)[deviceKey(b)] = fingerprint(b);
+    } else {
+      (record['verified'] as Map).remove(deviceKey(b));
+    }
+    await save();
+  }
+
+  Future<m.SendRequest> seal(
+    RuntimeState state,
+    Int64 peer,
+    String id,
+    String text,
+    Set<String> selected,
+  ) async {
+    await initialize(state);
+    final inputHash = sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([peer.toString(), text, (selected.toList()..sort())]),
+          ),
+        )
+        .toString();
+    final cached = (record['sends'] as Map?)?[id];
+    if (cached != null) {
+      if ((record['sendInputs'] as Map?)?[id] != inputHash) {
+        throw StateError('同一私密消息标识不能更换正文或接收设备');
+      }
+      return m.SendRequest.fromBuffer(base64Decode(cached as String));
+    }
+    final choices = await devices(state, peer);
+    final recipients = choices
+        .where((b) => selected.contains(b.deviceId))
+        .toList();
+    if (recipients.isEmpty || recipients.length != selected.length) {
+      throw StateError('请选择仍有效的接收设备');
+    }
+    if (recipients.any(changed)) throw StateError('对方设备身份发生变化，请重新核对安全码');
+    if (recipients.any((b) => !b.online)) {
+      throw StateError('选中的接收设备不在线，未发送；不会自动改发普通消息');
+    }
+    final all = [local!, ...recipients];
+    final sealed = SealedText.fromBuffer(
+      await core.invoke(
+        'local/SealText',
+        SealTextRequest(
+          keys: keys,
+          sender: local,
+          recipients: all,
+          peerId: peer,
+          clientMsgId: id,
+          text: text,
+        ),
+      ),
+    );
+    final request = m.SendRequest(
+      peerId: peer,
+      clientMsgId: id,
+      kind: m.Kind.KIND_ENCRYPTED,
+      content: m.MessageContent(
+        encrypted: m.EncryptedContent(
+          protocol: 'airim-sealed-text-v1',
+          envelopes: [
+            for (var i = 0; i < sealed.envelopes.length; i++)
+              m.DeviceEnvelope(
+                deviceId: all[i].deviceId,
+                bundleVersion: all[i].version,
+                ciphertext: sealed.envelopes[i].writeToBuffer(),
+              ),
+          ],
+        ),
+      ),
+    );
+    record['sendInputs'] ??= <String, dynamic>{};
+    (record['sendInputs'] as Map)[id] = inputHash;
+    record['sends'] ??= <String, dynamic>{};
+    (record['sends'] as Map)[id] = base64Encode(request.writeToBuffer());
+    await save();
+    return request;
+  }
+
+  Future<void> acknowledged(String id) async {
+    (record['sends'] as Map?)?.remove(id);
+    (record['sendInputs'] as Map?)?.remove(id);
+    await save();
+  }
+
+  String cacheKey(ConversationState c, m.Entry e) =>
+      '${c.peerId}/${c.groupId}/${e.senderId}/${e.msgId}';
+  Future<void> decrypt(
+    RuntimeState state,
+    ConversationState c,
+    List<m.Entry> messages,
+  ) async {
+    for (final e in messages.where(
+      (e) => e.kind == m.Kind.KIND_ENCRYPTED && e.revokedAtMs == Int64.ZERO,
+    )) {
+      final key = cacheKey(c, e);
+      if (cleartext.containsKey(key)) continue;
+      if (!e.content.hasEncrypted() || e.content.encrypted.envelopes.isEmpty) {
+        failures[key] = '[私密消息未发送给此设备]';
+        continue;
+      }
+      try {
+        await initialize(state, publish: false);
+        if (e.content.encrypted.protocol != 'airim-sealed-text-v1') {
+          throw StateError('不支持的加密协议');
+        }
+        final envelope = SealedEnvelope.fromBuffer(
+          e.content.encrypted.envelopes.single.ciphertext,
+        );
+        final pin =
+            (record['verified'] as Map?)?[deviceKey(envelope.sender)]
+                as String?;
+        final opened = OpenTextResponse.fromBuffer(
+          await core.invoke(
+            'local/OpenText',
+            OpenTextRequest(
+              keys: keys,
+              local: local,
+              envelope: envelope,
+              senderId: e.senderId,
+              peerId: c.peerId,
+              pinnedFingerprint: pin == null
+                  ? null
+                  : [
+                      for (var i = 0; i < pin.length; i += 2)
+                        int.parse(pin.substring(i, i + 2), radix: 16),
+                    ],
+            ),
+          ),
+        );
+        cleartext[key] = opened.text;
+        failures.remove(key);
+      } catch (_) {
+        failures[key] = '[私密消息无法解密，请检查设备身份或本机密钥]';
+      }
+    }
+  }
+
+  void clear() {
+    ready = false;
+    keys = null;
+    local = null;
+    storageKey = null;
+    record = {};
+    cleartext.clear();
+    failures.clear();
+    peers.clear();
+  }
+}

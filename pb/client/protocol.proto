@@ -66,3 +66,34 @@ message ExchangeRequest {
 message ExchangeResponse {
   bytes session_key = 1;
 }
+
+// airim-sealed-text-v1 uses NaCl sealed boxes and an Ed25519 sender signature.
+// Private keys never leave the local boundary. No forward-secrecy claim is made.
+message SealTextRequest {
+  DeviceKeys keys = 1;
+  airim.key.Bundle sender = 2;
+  repeated airim.key.Bundle recipients = 3;
+  int64 peer_id = 4;
+  string client_msg_id = 5;
+  string text = 6;
+}
+message SealedEnvelope {
+  airim.key.Bundle sender = 1;
+  int64 peer_id = 2;
+  string client_msg_id = 3;
+  int64 recipient_user_id = 4;
+  string recipient_device_id = 5;
+  bytes recipient_fingerprint = 6;
+  bytes ciphertext = 7;
+  bytes signature = 8;
+}
+message SealedText { repeated SealedEnvelope envelopes = 1; }
+message OpenTextRequest {
+  DeviceKeys keys = 1;
+  airim.key.Bundle local = 2;
+  SealedEnvelope envelope = 3;
+  int64 sender_id = 4;
+  int64 peer_id = 5;
+  bytes pinned_fingerprint = 6;
+}
+message OpenTextResponse { string text = 1; }

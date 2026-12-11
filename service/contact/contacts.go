@@ -3,8 +3,11 @@ package contact
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/rpc"
@@ -84,7 +87,20 @@ func (s *Server) change(ctx context.Context, owner, peer int64, mutate func(*mod
 		} else {
 			_, err = tx.Update(ctx, row, set, eq("record_key", key))
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		var nonce [16]byte
+		if _, err := rand.Read(nonce[:]); err != nil {
+			return err
+		}
+		id := "contact-" + hex.EncodeToString(nonce[:])
+		for _, pair := range [][2]int64{{owner, peer}, {peer, owner}} {
+			if _, err := tx.Insert(ctx, &model.Outbox{Id: fmt.Sprintf("%s-%d", id, pair[0]), UserId: pair[0], PeerId: pair[1], DueAtMs: time.Now().UnixMilli()}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return response, err
 }

@@ -153,6 +153,15 @@ func exchangeParty(userID int64, deviceID string, identity, agreement []byte) []
 
 func invokeLocal(req proto.Message, route string) (proto.Message, error) {
 	switch input := req.(type) {
+	case *pb.SealTextRequest:
+		if route == "local/SealText" {
+			return SealText(input)
+		}
+	case *pb.OpenTextRequest:
+		if route == "local/OpenText" {
+			return OpenText(input)
+		}
+
 	case *pb.GenerateDeviceKeysRequest:
 		if route == "local/GenerateDeviceKeys" {
 			return GenerateDeviceKeys()
