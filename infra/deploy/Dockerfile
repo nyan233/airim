@@ -8,6 +8,8 @@ COPY service/group/go.mod service/group/go.sum ./service/group/
 COPY service/media/go.mod service/media/go.sum ./service/media/
 COPY service/key/go.mod service/key/go.sum ./service/key/
 COPY service/admin/go.mod service/admin/go.sum ./service/admin/
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
 RUN go -C infra mod download && \
     go -C service/user mod download && \
     go -C service/contact mod download && \
