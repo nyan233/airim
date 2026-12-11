@@ -37,8 +37,22 @@ x-deploy: &deploy
   rollback_config:
     order: stop-first
 
-x-data-deploy: &data-deploy
+x-infra-deploy: &infra-deploy
   <<: *deploy
+  placement:
+    constraints:
+      - "node.platform.os == linux"
+      - "node.labels.airim.role == infra"
+
+x-business-deploy: &business-deploy
+  <<: *deploy
+  placement:
+    constraints:
+      - "node.platform.os == linux"
+      - "node.labels.airim.role == business"
+
+x-data-deploy: &data-deploy
+  <<: *infra-deploy
   replicas: 1
   placement:
     constraints:
@@ -54,7 +68,7 @@ x-service: &service
     io.airim.logs.stack: ${AIRIM_STACK_NAME:-airim}
   logging: *logging
   stop_grace_period: 30s
-  deploy: *deploy
+  deploy: *infra-deploy
 
 x-health: &health
   interval: 10s
@@ -161,6 +175,7 @@ services:
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
       AIRIM_MQTT_PUBLIC_URL: ${AIRIM_MQTT_PUBLIC_URL:-}
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
@@ -172,6 +187,7 @@ services:
       <<: *rpc-env
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
@@ -183,6 +199,7 @@ services:
       <<: *rpc-env
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, group, rpc]
@@ -195,6 +212,7 @@ services:
       AIRIM_MEDIA_STORAGE_KEY: ${AIRIM_MEDIA_STORAGE_KEY:-}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, media, rpc]
@@ -206,6 +224,7 @@ services:
       <<: *rpc-env
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, key, rpc]
@@ -217,6 +236,7 @@ services:
       <<: *rpc-env
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
@@ -230,6 +250,7 @@ services:
       AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-http://victorialogs:9428}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
@@ -241,6 +262,7 @@ services:
       <<: *env
       AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
       AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig"
+    deploy: *business-deploy
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
