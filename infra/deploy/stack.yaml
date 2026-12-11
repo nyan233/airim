@@ -44,7 +44,7 @@ x-infra-deploy: &infra-deploy
   placement:
     constraints:
       - "node.platform.os == linux"
-      - "node.labels.airim.role == infra"
+      - "node.labels.airim.infra == true"
 
 x-business-deploy: &business-deploy
   <<: *deploy

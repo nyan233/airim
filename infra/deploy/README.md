@@ -14,6 +14,10 @@ export AIRIM_DATA_NODE=your-swarm-node-id
 export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
 export AIRIM_CONFIG_REVISION=1
 
+# 给节点打放置标签；同一节点可以同时承载基础设施和业务服务。
+docker node update --label-add airim.infra=true <infra-node-id>
+docker node update --label-add airim.role=business <business-node-id>
+
 # 在镜像构建环境执行。
 for service in metakv nameserver database mq mqtt storage permission user contact group media key message admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
@@ -29,6 +33,8 @@ docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 ```
 
 用 `docker node ls` 获取数据节点 ID。清单将 database、metakv、MQ、storage、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
+
+基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
 同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
 
