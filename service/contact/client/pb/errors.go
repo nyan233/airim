@@ -1,12 +1,12 @@
 package pb
 
-import "github.com/nyan233/airim/infra/rpc"
+import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
 func statusError(s *Status) error {
 	if s.GetCode() == ErrorCode_CONTACT_SUCCESS {
 		return nil
 	}
-	return &rpc.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
+	return &rpcerror.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
 }
 
 func (r *ContactResponse) RPCError() error          { return statusError(r.GetStatus()) }

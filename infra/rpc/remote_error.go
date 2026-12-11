@@ -5,16 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 )
 
-// RemoteError retains the source service and numeric PB error code across hops.
-type RemoteError struct {
-	Source  string
-	Code    int32
-	Message string
-}
-
-func (e *RemoteError) Error() string { return fmt.Sprintf("%s: %d: %s", e.Source, e.Code, e.Message) }
+type RemoteError = rpcerror.RemoteError
 
 // PublicError keeps typed downstream errors intact and logs internal causes
 // without exposing database or transport details in the response.

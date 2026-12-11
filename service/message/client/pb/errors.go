@@ -1,6 +1,6 @@
 package pb
 
-import "github.com/nyan233/airim/infra/rpc"
+import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
 func (r *ListGroupConversationsResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *ListGroupConversationsResponse) SetStatus(s *Status) { r.Status = s }
@@ -11,7 +11,7 @@ func statusError(s *Status) error {
 	if s.GetCode() == ErrorCode_MESSAGE_SUCCESS {
 		return nil
 	}
-	return &rpc.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
+	return &rpcerror.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
 }
 
 func (r *MessageResponse) RPCError() error     { return statusError(r.GetStatus()) }
