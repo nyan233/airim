@@ -376,6 +376,14 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		if typed, ok := request.(*userpb.RefreshSessionRequest); ok && typed != nil {
 			return r.refreshSession(ctx, typed.GetSessionToken())
 		}
+	case "message/Revoke":
+		if typed, ok := request.(*messagepb.MessageRequest); ok && typed != nil {
+			entry, err := r.RevokeMessage(ctx, typed)
+			if err != nil {
+				return nil, err
+			}
+			return &messagepb.MessageResponse{Message: entry}, nil
+		}
 	case "message/Send":
 		if typed, ok := request.(*messagepb.SendRequest); ok && typed != nil {
 			entry, err := r.SendMessage(ctx, typed)

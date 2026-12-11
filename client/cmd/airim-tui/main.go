@@ -27,7 +27,7 @@ import (
 const commands = `/register ACCOUNT PASSWORD [NAME]    /login ACCOUNT PASSWORD    /logout    /me
 /apply USER_ID    /accept USER_ID    /peer USER_ID
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
-/history    /sync    /help    /quit
+/revoke MESSAGE_ID    /history    /sync    /help    /quit
 Enter a message on its own line to send it to the selected chat.`
 
 type conversation struct {
@@ -47,6 +47,7 @@ type terminal struct {
 	chat    conversation
 	out     func(string)
 	status  func(string)
+	replace func(string, string)
 	sent    [128]sentMessage
 	next    int
 	online  bool
@@ -211,6 +212,16 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		t.selectGroup(result.(*grouppb.GroupResponse).GetGroup())
 	case "/newgroup":
 		return t.newGroup(ctx, arg)
+	case "/revoke":
+		id, err := strconv.ParseInt(arg, 10, 64)
+		if err != nil || id <= 0 {
+			return errors.New("usage: /revoke MESSAGE_ID")
+		}
+		if t.chat == (conversation{}) {
+			return errors.New("select a chat with /peer USER_ID or /group GROUP_ID")
+		}
+		_, err = t.runtime.RevokeMessage(ctx, &messagepb.MessageRequest{PeerId: t.chat.peer, GroupId: t.chat.group, MsgId: id})
+		return err
 	case "/history":
 		return t.history(ctx)
 	case "/sync":
@@ -368,6 +379,17 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 		if event.GetKind() != clientpb.EventKind_STATE {
 			t.online = event.GetKind() == clientpb.EventKind_CONNECTED
 		}
+		if event.GetKind() == clientpb.EventKind_STATE && t.replace != nil {
+			for _, chat := range t.runtime.Snapshot().GetConversations() {
+				for _, entry := range chat.GetMessages() {
+					if entry.GetRevokedAtMs() > 0 {
+						c := conversation{peer: chat.PeerId, group: chat.GroupId}
+						prefix := fmt.Sprintf("[%s #%d] ", visible(c.String()), entry.MsgId)
+						t.replace(prefix, fmt.Sprintf("%s%d: [revoked]", prefix, entry.SenderId))
+					}
+				}
+			}
+		}
 		t.updateStatus()
 	}
 }
@@ -397,6 +419,10 @@ func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
 	}
 	if entry.GetRevokedAtMs() != 0 {
 		content = "[revoked]"
+	}
+	if entry.GetRevokedAtMs() > 0 && t.replace != nil {
+		prefix := fmt.Sprintf("[%s #%d] ", visible(chat.String()), entry.GetMsgId())
+		t.replace(prefix, fmt.Sprintf("%s%d: [revoked]", prefix, entry.GetSenderId()))
 	}
 	t.out(fmt.Sprintf("[%s #%d] %d: %s", visible(chat.String()), entry.GetMsgId(), entry.GetSenderId(), visible(content)))
 }
