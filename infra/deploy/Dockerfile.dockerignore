@@ -13,3 +13,8 @@
 !service/adminweb/web/*.html
 !service/adminweb/web/*.css
 !service/adminweb/web/*.js
+
+service/adminweb/node_modules/
+service/adminweb/dist/
+service/adminweb/test-results/
+service/adminweb/playwright-report/

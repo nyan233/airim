@@ -1,0 +1,972 @@
+// This is a generated file - do not edit.
+//
+// Generated from message/api.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
+
+import 'dart:convert' as $convert;
+import 'dart:core' as $core;
+import 'dart:typed_data' as $typed_data;
+
+@$core.Deprecated('Use errorCodeDescriptor instead')
+const ErrorCode$json = {
+  '1': 'ErrorCode',
+  '2': [
+    {'1': 'MESSAGE_SUCCESS', '2': 0},
+    {'1': 'MESSAGE_SYSTEM', '2': -1},
+    {'1': 'MESSAGE_INVALID_ARGUMENT', '2': 10000},
+    {'1': 'MESSAGE_NOT_FOUND', '2': 10001},
+    {'1': 'MESSAGE_FORBIDDEN', '2': 10002},
+    {'1': 'MESSAGE_IDEMPOTENCY_CONFLICT', '2': 10003},
+    {'1': 'MESSAGE_REVOKE_EXPIRED', '2': 10004},
+    {'1': 'MESSAGE_DEVICE_REQUIRED', '2': 10005},
+  ],
+};
+
+/// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
+    'CglFcnJvckNvZGUSEwoPTUVTU0FHRV9TVUNDRVNTEAASGwoOTUVTU0FHRV9TWVNURU0Q//////'
+    '//////ARIdChhNRVNTQUdFX0lOVkFMSURfQVJHVU1FTlQQkE4SFgoRTUVTU0FHRV9OT1RfRk9V'
+    'TkQQkU4SFgoRTUVTU0FHRV9GT1JCSURERU4Qkk4SIQocTUVTU0FHRV9JREVNUE9URU5DWV9DT0'
+    '5GTElDVBCTThIbChZNRVNTQUdFX1JFVk9LRV9FWFBJUkVEEJROEhwKF01FU1NBR0VfREVWSUNF'
+    'X1JFUVVJUkVEEJVO');
+
+@$core.Deprecated('Use kindDescriptor instead')
+const Kind$json = {
+  '1': 'Kind',
+  '2': [
+    {'1': 'KIND_UNSPECIFIED', '2': 0},
+    {'1': 'KIND_TEXT', '2': 1},
+    {'1': 'KIND_RICH_TEXT', '2': 2},
+    {'1': 'KIND_IMAGE', '2': 3},
+    {'1': 'KIND_AUDIO', '2': 4},
+    {'1': 'KIND_VIDEO', '2': 5},
+    {'1': 'KIND_FILE', '2': 6},
+    {'1': 'KIND_LINK', '2': 7},
+    {'1': 'KIND_ENCRYPTED', '2': 8},
+  ],
+};
+
+/// Descriptor for `Kind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List kindDescriptor = $convert.base64Decode(
+    'CgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABINCglLSU5EX1RFWFQQARISCg5LSU5EX1JJQ0'
+    'hfVEVYVBACEg4KCktJTkRfSU1BR0UQAxIOCgpLSU5EX0FVRElPEAQSDgoKS0lORF9WSURFTxAF'
+    'Eg0KCUtJTkRfRklMRRAGEg0KCUtJTkRfTElOSxAHEhIKDktJTkRfRU5DUllQVEVEEAg=');
+
+@$core.Deprecated('Use statusDescriptor instead')
+const Status$json = {
+  '1': 'Status',
+  '2': [
+    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
+    {
+      '1': 'code',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.message.ErrorCode',
+      '10': 'code'
+    },
+    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
+  ],
+};
+
+/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
+    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USLAoEY29kZRgCIAEoDjIYLmFpcmltLm'
+    '1lc3NhZ2UuRXJyb3JDb2RlUgRjb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
+
+@$core.Deprecated('Use textContentDescriptor instead')
+const TextContent$json = {
+  '1': 'TextContent',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `TextContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List textContentDescriptor =
+    $convert.base64Decode('CgtUZXh0Q29udGVudBISCgR0ZXh0GAEgASgJUgR0ZXh0');
+
+@$core.Deprecated('Use richTextNodeDescriptor instead')
+const RichTextNode$json = {
+  '1': 'RichTextNode',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'mention_user_id', '3': 2, '4': 1, '5': 3, '10': 'mentionUserId'},
+  ],
+};
+
+/// Descriptor for `RichTextNode`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List richTextNodeDescriptor = $convert.base64Decode(
+    'CgxSaWNoVGV4dE5vZGUSEgoEdGV4dBgBIAEoCVIEdGV4dBImCg9tZW50aW9uX3VzZXJfaWQYAi'
+    'ABKANSDW1lbnRpb25Vc2VySWQ=');
+
+@$core.Deprecated('Use richTextContentDescriptor instead')
+const RichTextContent$json = {
+  '1': 'RichTextContent',
+  '2': [
+    {
+      '1': 'nodes',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.RichTextNode',
+      '10': 'nodes'
+    },
+  ],
+};
+
+/// Descriptor for `RichTextContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List richTextContentDescriptor = $convert.base64Decode(
+    'Cg9SaWNoVGV4dENvbnRlbnQSMQoFbm9kZXMYASADKAsyGy5haXJpbS5tZXNzYWdlLlJpY2hUZX'
+    'h0Tm9kZVIFbm9kZXM=');
+
+@$core.Deprecated('Use mediaContentDescriptor instead')
+const MediaContent$json = {
+  '1': 'MediaContent',
+  '2': [
+    {'1': 'resource_id', '3': 1, '4': 1, '5': 9, '10': 'resourceId'},
+    {'1': 'caption', '3': 2, '4': 1, '5': 9, '10': 'caption'},
+  ],
+};
+
+/// Descriptor for `MediaContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaContentDescriptor = $convert.base64Decode(
+    'CgxNZWRpYUNvbnRlbnQSHwoLcmVzb3VyY2VfaWQYASABKAlSCnJlc291cmNlSWQSGAoHY2FwdG'
+    'lvbhgCIAEoCVIHY2FwdGlvbg==');
+
+@$core.Deprecated('Use linkContentDescriptor instead')
+const LinkContent$json = {
+  '1': 'LinkContent',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'description', '3': 3, '4': 1, '5': 9, '10': 'description'},
+  ],
+};
+
+/// Descriptor for `LinkContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkContentDescriptor = $convert.base64Decode(
+    'CgtMaW5rQ29udGVudBIQCgN1cmwYASABKAlSA3VybBIUCgV0aXRsZRgCIAEoCVIFdGl0bGUSIA'
+    'oLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9u');
+
+@$core.Deprecated('Use encryptedContentDescriptor instead')
+const EncryptedContent$json = {
+  '1': 'EncryptedContent',
+  '2': [
+    {'1': 'protocol', '3': 1, '4': 1, '5': 9, '10': 'protocol'},
+    {
+      '1': 'envelopes',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.DeviceEnvelope',
+      '10': 'envelopes'
+    },
+    {'1': 'resource_ids', '3': 3, '4': 3, '5': 9, '10': 'resourceIds'},
+  ],
+};
+
+/// Descriptor for `EncryptedContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List encryptedContentDescriptor = $convert.base64Decode(
+    'ChBFbmNyeXB0ZWRDb250ZW50EhoKCHByb3RvY29sGAEgASgJUghwcm90b2NvbBI7CgllbnZlbG'
+    '9wZXMYAiADKAsyHS5haXJpbS5tZXNzYWdlLkRldmljZUVudmVsb3BlUgllbnZlbG9wZXMSIQoM'
+    'cmVzb3VyY2VfaWRzGAMgAygJUgtyZXNvdXJjZUlkcw==');
+
+@$core.Deprecated('Use deviceEnvelopeDescriptor instead')
+const DeviceEnvelope$json = {
+  '1': 'DeviceEnvelope',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'ciphertext', '3': 2, '4': 1, '5': 12, '10': 'ciphertext'},
+    {'1': 'bundle_version', '3': 3, '4': 1, '5': 3, '10': 'bundleVersion'},
+  ],
+};
+
+/// Descriptor for `DeviceEnvelope`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deviceEnvelopeDescriptor = $convert.base64Decode(
+    'Cg5EZXZpY2VFbnZlbG9wZRIbCglkZXZpY2VfaWQYASABKAlSCGRldmljZUlkEh4KCmNpcGhlcn'
+    'RleHQYAiABKAxSCmNpcGhlcnRleHQSJQoOYnVuZGxlX3ZlcnNpb24YAyABKANSDWJ1bmRsZVZl'
+    'cnNpb24=');
+
+@$core.Deprecated('Use messageContentDescriptor instead')
+const MessageContent$json = {
+  '1': 'MessageContent',
+  '2': [
+    {
+      '1': 'text',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.TextContent',
+      '9': 0,
+      '10': 'text'
+    },
+    {
+      '1': 'rich_text',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.RichTextContent',
+      '9': 0,
+      '10': 'richText'
+    },
+    {
+      '1': 'media',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.MediaContent',
+      '9': 0,
+      '10': 'media'
+    },
+    {
+      '1': 'link',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.LinkContent',
+      '9': 0,
+      '10': 'link'
+    },
+    {
+      '1': 'encrypted',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.EncryptedContent',
+      '9': 0,
+      '10': 'encrypted'
+    },
+  ],
+  '8': [
+    {'1': 'body'},
+  ],
+};
+
+/// Descriptor for `MessageContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageContentDescriptor = $convert.base64Decode(
+    'Cg5NZXNzYWdlQ29udGVudBIwCgR0ZXh0GAEgASgLMhouYWlyaW0ubWVzc2FnZS5UZXh0Q29udG'
+    'VudEgAUgR0ZXh0Ej0KCXJpY2hfdGV4dBgCIAEoCzIeLmFpcmltLm1lc3NhZ2UuUmljaFRleHRD'
+    'b250ZW50SABSCHJpY2hUZXh0EjMKBW1lZGlhGAMgASgLMhsuYWlyaW0ubWVzc2FnZS5NZWRpYU'
+    'NvbnRlbnRIAFIFbWVkaWESMAoEbGluaxgEIAEoCzIaLmFpcmltLm1lc3NhZ2UuTGlua0NvbnRl'
+    'bnRIAFIEbGluaxI/CgllbmNyeXB0ZWQYBSABKAsyHy5haXJpbS5tZXNzYWdlLkVuY3J5cHRlZE'
+    'NvbnRlbnRIAFIJZW5jcnlwdGVkQgYKBGJvZHk=');
+
+@$core.Deprecated('Use entryDescriptor instead')
+const Entry$json = {
+  '1': 'Entry',
+  '2': [
+    {'1': 'msg_id', '3': 1, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'sender_id', '3': 2, '4': 1, '5': 3, '10': 'senderId'},
+    {'1': 'client_msg_id', '3': 3, '4': 1, '5': 9, '10': 'clientMsgId'},
+    {
+      '1': 'kind',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.message.Kind',
+      '10': 'kind'
+    },
+    {
+      '1': 'content',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.MessageContent',
+      '10': 'content'
+    },
+    {'1': 'sent_at_ms', '3': 6, '4': 1, '5': 3, '10': 'sentAtMs'},
+    {'1': 'revoked_at_ms', '3': 7, '4': 1, '5': 3, '10': 'revokedAtMs'},
+  ],
+};
+
+/// Descriptor for `Entry`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List entryDescriptor = $convert.base64Decode(
+    'CgVFbnRyeRIVCgZtc2dfaWQYASABKANSBW1zZ0lkEhsKCXNlbmRlcl9pZBgCIAEoA1IIc2VuZG'
+    'VySWQSIgoNY2xpZW50X21zZ19pZBgDIAEoCVILY2xpZW50TXNnSWQSJwoEa2luZBgEIAEoDjIT'
+    'LmFpcmltLm1lc3NhZ2UuS2luZFIEa2luZBI3Cgdjb250ZW50GAUgASgLMh0uYWlyaW0ubWVzc2'
+    'FnZS5NZXNzYWdlQ29udGVudFIHY29udGVudBIcCgpzZW50X2F0X21zGAYgASgDUghzZW50QXRN'
+    'cxIiCg1yZXZva2VkX2F0X21zGAcgASgDUgtyZXZva2VkQXRNcw==');
+
+@$core.Deprecated('Use sendRequestDescriptor instead')
+const SendRequest$json = {
+  '1': 'SendRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'client_msg_id', '3': 3, '4': 1, '5': 9, '10': 'clientMsgId'},
+    {
+      '1': 'kind',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.message.Kind',
+      '10': 'kind'
+    },
+    {
+      '1': 'content',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.MessageContent',
+      '10': 'content'
+    },
+    {'1': 'group_id', '3': 6, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `SendRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sendRequestDescriptor = $convert.base64Decode(
+    'CgtTZW5kUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG9rZW4SFwoHcG'
+    'Vlcl9pZBgCIAEoA1IGcGVlcklkEiIKDWNsaWVudF9tc2dfaWQYAyABKAlSC2NsaWVudE1zZ0lk'
+    'EicKBGtpbmQYBCABKA4yEy5haXJpbS5tZXNzYWdlLktpbmRSBGtpbmQSNwoHY29udGVudBgFIA'
+    'EoCzIdLmFpcmltLm1lc3NhZ2UuTWVzc2FnZUNvbnRlbnRSB2NvbnRlbnQSGQoIZ3JvdXBfaWQY'
+    'BiABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use messageRequestDescriptor instead')
+const MessageRequest$json = {
+  '1': 'MessageRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'msg_id', '3': 3, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'group_id', '3': 4, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `MessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageRequestDescriptor = $convert.base64Decode(
+    'Cg5NZXNzYWdlUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG9rZW4SFw'
+    'oHcGVlcl9pZBgCIAEoA1IGcGVlcklkEhUKBm1zZ19pZBgDIAEoA1IFbXNnSWQSGQoIZ3JvdXBf'
+    'aWQYBCABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use conversationRequestDescriptor instead')
+const ConversationRequest$json = {
+  '1': 'ConversationRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'group_id', '3': 3, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `ConversationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List conversationRequestDescriptor = $convert.base64Decode(
+    'ChNDb252ZXJzYXRpb25SZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2'
+    'tlbhIXCgdwZWVyX2lkGAIgASgDUgZwZWVySWQSGQoIZ3JvdXBfaWQYAyABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use messageResponseDescriptor instead')
+const MessageResponse$json = {
+  '1': 'MessageResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'message',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Entry',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `MessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageResponseDescriptor = $convert.base64Decode(
+    'Cg9NZXNzYWdlUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0ubWVzc2FnZS5TdGF0dX'
+    'NSBnN0YXR1cxIuCgdtZXNzYWdlGAIgASgLMhQuYWlyaW0ubWVzc2FnZS5FbnRyeVIHbWVzc2Fn'
+    'ZQ==');
+
+@$core.Deprecated('Use syncRequestDescriptor instead')
+const SyncRequest$json = {
+  '1': 'SyncRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'after', '3': 3, '4': 1, '5': 3, '9': 0, '10': 'after', '17': true},
+    {'1': 'limit', '3': 4, '4': 1, '5': 13, '10': 'limit'},
+    {'1': 'group_id', '3': 5, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+  '8': [
+    {'1': '_after'},
+  ],
+};
+
+/// Descriptor for `SyncRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List syncRequestDescriptor = $convert.base64Decode(
+    'CgtTeW5jUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG9rZW4SFwoHcG'
+    'Vlcl9pZBgCIAEoA1IGcGVlcklkEhkKBWFmdGVyGAMgASgDSABSBWFmdGVyiAEBEhQKBWxpbWl0'
+    'GAQgASgNUgVsaW1pdBIZCghncm91cF9pZBgFIAEoCVIHZ3JvdXBJZEIICgZfYWZ0ZXI=');
+
+@$core.Deprecated('Use historyRequestDescriptor instead')
+const HistoryRequest$json = {
+  '1': 'HistoryRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'before_msg_id', '3': 3, '4': 1, '5': 3, '10': 'beforeMsgId'},
+    {'1': 'limit', '3': 4, '4': 1, '5': 13, '10': 'limit'},
+    {'1': 'group_id', '3': 5, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `HistoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List historyRequestDescriptor = $convert.base64Decode(
+    'Cg5IaXN0b3J5UmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG9rZW4SFw'
+    'oHcGVlcl9pZBgCIAEoA1IGcGVlcklkEiIKDWJlZm9yZV9tc2dfaWQYAyABKANSC2JlZm9yZU1z'
+    'Z0lkEhQKBWxpbWl0GAQgASgNUgVsaW1pdBIZCghncm91cF9pZBgFIAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use pageResponseDescriptor instead')
+const PageResponse$json = {
+  '1': 'PageResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'messages',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.Entry',
+      '10': 'messages'
+    },
+    {'1': 'cursor', '3': 3, '4': 1, '5': 3, '10': 'cursor'},
+    {'1': 'has_more', '3': 4, '4': 1, '5': 8, '10': 'hasMore'},
+  ],
+};
+
+/// Descriptor for `PageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List pageResponseDescriptor = $convert.base64Decode(
+    'CgxQYWdlUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0ubWVzc2FnZS5TdGF0dXNSBn'
+    'N0YXR1cxIwCghtZXNzYWdlcxgCIAMoCzIULmFpcmltLm1lc3NhZ2UuRW50cnlSCG1lc3NhZ2Vz'
+    'EhYKBmN1cnNvchgDIAEoA1IGY3Vyc29yEhkKCGhhc19tb3JlGAQgASgIUgdoYXNNb3Jl');
+
+@$core.Deprecated('Use confirmSyncRequestDescriptor instead')
+const ConfirmSyncRequest$json = {
+  '1': 'ConfirmSyncRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'synced_through', '3': 3, '4': 1, '5': 3, '10': 'syncedThrough'},
+    {'1': 'group_id', '3': 4, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `ConfirmSyncRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List confirmSyncRequestDescriptor = $convert.base64Decode(
+    'ChJDb25maXJtU3luY1JlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2'
+    'VuEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIlCg5zeW5jZWRfdGhyb3VnaBgDIAEoA1INc3lu'
+    'Y2VkVGhyb3VnaBIZCghncm91cF9pZBgEIAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use cursorResponseDescriptor instead')
+const CursorResponse$json = {
+  '1': 'CursorResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {'1': 'synced_through', '3': 2, '4': 1, '5': 3, '10': 'syncedThrough'},
+  ],
+};
+
+/// Descriptor for `CursorResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cursorResponseDescriptor = $convert.base64Decode(
+    'Cg5DdXJzb3JSZXNwb25zZRItCgZzdGF0dXMYASABKAsyFS5haXJpbS5tZXNzYWdlLlN0YXR1c1'
+    'IGc3RhdHVzEiUKDnN5bmNlZF90aHJvdWdoGAIgASgDUg1zeW5jZWRUaHJvdWdo');
+
+@$core.Deprecated('Use checkStatusRequestDescriptor instead')
+const CheckStatusRequest$json = {
+  '1': 'CheckStatusRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'msg_ids', '3': 3, '4': 3, '5': 3, '10': 'msgIds'},
+    {'1': 'group_id', '3': 4, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `CheckStatusRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkStatusRequestDescriptor = $convert.base64Decode(
+    'ChJDaGVja1N0YXR1c1JlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2'
+    'VuEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIXCgdtc2dfaWRzGAMgAygDUgZtc2dJZHMSGQoI'
+    'Z3JvdXBfaWQYBCABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use entryStatusDescriptor instead')
+const EntryStatus$json = {
+  '1': 'EntryStatus',
+  '2': [
+    {'1': 'msg_id', '3': 1, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'revoked_at_ms', '3': 2, '4': 1, '5': 3, '10': 'revokedAtMs'},
+  ],
+};
+
+/// Descriptor for `EntryStatus`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List entryStatusDescriptor = $convert.base64Decode(
+    'CgtFbnRyeVN0YXR1cxIVCgZtc2dfaWQYASABKANSBW1zZ0lkEiIKDXJldm9rZWRfYXRfbXMYAi'
+    'ABKANSC3Jldm9rZWRBdE1z');
+
+@$core.Deprecated('Use statusResponseDescriptor instead')
+const StatusResponse$json = {
+  '1': 'StatusResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'messages',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.EntryStatus',
+      '10': 'messages'
+    },
+    {'1': 'checked_at_ms', '3': 3, '4': 1, '5': 3, '10': 'checkedAtMs'},
+  ],
+};
+
+/// Descriptor for `StatusResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List statusResponseDescriptor = $convert.base64Decode(
+    'Cg5TdGF0dXNSZXNwb25zZRItCgZzdGF0dXMYASABKAsyFS5haXJpbS5tZXNzYWdlLlN0YXR1c1'
+    'IGc3RhdHVzEjYKCG1lc3NhZ2VzGAIgAygLMhouYWlyaW0ubWVzc2FnZS5FbnRyeVN0YXR1c1II'
+    'bWVzc2FnZXMSIgoNY2hlY2tlZF9hdF9tcxgDIAEoA1ILY2hlY2tlZEF0TXM=');
+
+@$core.Deprecated('Use readRangeDescriptor instead')
+const ReadRange$json = {
+  '1': 'ReadRange',
+  '2': [
+    {'1': 'first', '3': 1, '4': 1, '5': 3, '10': 'first'},
+    {'1': 'last', '3': 2, '4': 1, '5': 3, '10': 'last'},
+  ],
+};
+
+/// Descriptor for `ReadRange`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List readRangeDescriptor = $convert.base64Decode(
+    'CglSZWFkUmFuZ2USFAoFZmlyc3QYASABKANSBWZpcnN0EhIKBGxhc3QYAiABKANSBGxhc3Q=');
+
+@$core.Deprecated('Use markReadRequestDescriptor instead')
+const MarkReadRequest$json = {
+  '1': 'MarkReadRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {
+      '1': 'ranges',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.ReadRange',
+      '10': 'ranges'
+    },
+    {'1': 'read_through', '3': 4, '4': 1, '5': 3, '10': 'readThrough'},
+    {'1': 'group_id', '3': 5, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `MarkReadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markReadRequestDescriptor = $convert.base64Decode(
+    'Cg9NYXJrUmVhZFJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2VuEh'
+    'cKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIwCgZyYW5nZXMYAyADKAsyGC5haXJpbS5tZXNzYWdl'
+    'LlJlYWRSYW5nZVIGcmFuZ2VzEiEKDHJlYWRfdGhyb3VnaBgEIAEoA1ILcmVhZFRocm91Z2gSGQ'
+    'oIZ3JvdXBfaWQYBSABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use readStateDescriptor instead')
+const ReadState$json = {
+  '1': 'ReadState',
+  '2': [
+    {'1': 'read_through', '3': 1, '4': 1, '5': 3, '10': 'readThrough'},
+    {
+      '1': 'extra',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.ReadRange',
+      '10': 'extra'
+    },
+  ],
+};
+
+/// Descriptor for `ReadState`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List readStateDescriptor = $convert.base64Decode(
+    'CglSZWFkU3RhdGUSIQoMcmVhZF90aHJvdWdoGAEgASgDUgtyZWFkVGhyb3VnaBIuCgVleHRyYR'
+    'gCIAMoCzIYLmFpcmltLm1lc3NhZ2UuUmVhZFJhbmdlUgVleHRyYQ==');
+
+@$core.Deprecated('Use readResponseDescriptor instead')
+const ReadResponse$json = {
+  '1': 'ReadResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'own',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.ReadState',
+      '10': 'own'
+    },
+    {
+      '1': 'peer',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.ReadState',
+      '10': 'peer'
+    },
+  ],
+};
+
+/// Descriptor for `ReadResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List readResponseDescriptor = $convert.base64Decode(
+    'CgxSZWFkUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0ubWVzc2FnZS5TdGF0dXNSBn'
+    'N0YXR1cxIqCgNvd24YAiABKAsyGC5haXJpbS5tZXNzYWdlLlJlYWRTdGF0ZVIDb3duEiwKBHBl'
+    'ZXIYAyABKAsyGC5haXJpbS5tZXNzYWdlLlJlYWRTdGF0ZVIEcGVlcg==');
+
+@$core.Deprecated('Use listRequestDescriptor instead')
+const ListRequest$json = {
+  '1': 'ListRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {
+      '1': 'after_conversation_id',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'afterConversationId'
+    },
+    {'1': 'limit', '3': 3, '4': 1, '5': 13, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listRequestDescriptor = $convert.base64Decode(
+    'CgtMaXN0UmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG9rZW4SMgoVYW'
+    'Z0ZXJfY29udmVyc2F0aW9uX2lkGAIgASgDUhNhZnRlckNvbnZlcnNhdGlvbklkEhQKBWxpbWl0'
+    'GAMgASgNUgVsaW1pdA==');
+
+@$core.Deprecated('Use conversationDescriptor instead')
+const Conversation$json = {
+  '1': 'Conversation',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 3, '10': 'id'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'latest_msg_id', '3': 3, '4': 1, '5': 3, '10': 'latestMsgId'},
+    {'1': 'synced_through', '3': 4, '4': 1, '5': 3, '10': 'syncedThrough'},
+    {
+      '1': 'own_read',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.ReadState',
+      '10': 'ownRead'
+    },
+    {'1': 'group_id', '3': 6, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `Conversation`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List conversationDescriptor = $convert.base64Decode(
+    'CgxDb252ZXJzYXRpb24SDgoCaWQYASABKANSAmlkEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZB'
+    'IiCg1sYXRlc3RfbXNnX2lkGAMgASgDUgtsYXRlc3RNc2dJZBIlCg5zeW5jZWRfdGhyb3VnaBgE'
+    'IAEoA1INc3luY2VkVGhyb3VnaBIzCghvd25fcmVhZBgFIAEoCzIYLmFpcmltLm1lc3NhZ2UuUm'
+    'VhZFN0YXRlUgdvd25SZWFkEhkKCGdyb3VwX2lkGAYgASgJUgdncm91cElk');
+
+@$core.Deprecated('Use listResponseDescriptor instead')
+const ListResponse$json = {
+  '1': 'ListResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'conversations',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.Conversation',
+      '10': 'conversations'
+    },
+    {
+      '1': 'next_conversation_id',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '10': 'nextConversationId'
+    },
+  ],
+};
+
+/// Descriptor for `ListResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listResponseDescriptor = $convert.base64Decode(
+    'CgxMaXN0UmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0ubWVzc2FnZS5TdGF0dXNSBn'
+    'N0YXR1cxJBCg1jb252ZXJzYXRpb25zGAIgAygLMhsuYWlyaW0ubWVzc2FnZS5Db252ZXJzYXRp'
+    'b25SDWNvbnZlcnNhdGlvbnMSMAoUbmV4dF9jb252ZXJzYXRpb25faWQYAyABKANSEm5leHRDb2'
+    '52ZXJzYXRpb25JZA==');
+
+@$core.Deprecated('Use notificationHintDescriptor instead')
+const NotificationHint$json = {
+  '1': 'NotificationHint',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'msg_id', '3': 2, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'group_id', '3': 3, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `NotificationHint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List notificationHintDescriptor = $convert.base64Decode(
+    'ChBOb3RpZmljYXRpb25IaW50EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZBIVCgZtc2dfaWQYAi'
+    'ABKANSBW1zZ0lkEhkKCGdyb3VwX2lkGAMgASgJUgdncm91cElk');
+
+@$core.Deprecated('Use listGroupConversationsRequestDescriptor instead')
+const ListGroupConversationsRequest$json = {
+  '1': 'ListGroupConversationsRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'after_group_id', '3': 2, '4': 1, '5': 9, '10': 'afterGroupId'},
+    {'1': 'limit', '3': 3, '4': 1, '5': 13, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListGroupConversationsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupConversationsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch1MaXN0R3JvdXBDb252ZXJzYXRpb25zUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUg'
+        'xzZXNzaW9uVG9rZW4SJAoOYWZ0ZXJfZ3JvdXBfaWQYAiABKAlSDGFmdGVyR3JvdXBJZBIUCgVs'
+        'aW1pdBgDIAEoDVIFbGltaXQ=');
+
+@$core.Deprecated('Use listGroupConversationsResponseDescriptor instead')
+const ListGroupConversationsResponse$json = {
+  '1': 'ListGroupConversationsResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'conversations',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.Conversation',
+      '10': 'conversations'
+    },
+    {'1': 'next_group_id', '3': 3, '4': 1, '5': 9, '10': 'nextGroupId'},
+  ],
+};
+
+/// Descriptor for `ListGroupConversationsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupConversationsResponseDescriptor =
+    $convert.base64Decode(
+        'Ch5MaXN0R3JvdXBDb252ZXJzYXRpb25zUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW'
+        '0ubWVzc2FnZS5TdGF0dXNSBnN0YXR1cxJBCg1jb252ZXJzYXRpb25zGAIgAygLMhsuYWlyaW0u'
+        'bWVzc2FnZS5Db252ZXJzYXRpb25SDWNvbnZlcnNhdGlvbnMSIgoNbmV4dF9ncm91cF9pZBgDIA'
+        'EoCVILbmV4dEdyb3VwSWQ=');
+
+@$core.Deprecated('Use authorizeMediaRequestDescriptor instead')
+const AuthorizeMediaRequest$json = {
+  '1': 'AuthorizeMediaRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'group_id', '3': 3, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'msg_id', '3': 4, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'resource_id', '3': 5, '4': 1, '5': 9, '10': 'resourceId'},
+  ],
+};
+
+/// Descriptor for `AuthorizeMediaRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List authorizeMediaRequestDescriptor = $convert.base64Decode(
+    'ChVBdXRob3JpemVNZWRpYVJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvbl'
+    'Rva2VuEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIZCghncm91cF9pZBgDIAEoCVIHZ3JvdXBJ'
+    'ZBIVCgZtc2dfaWQYBCABKANSBW1zZ0lkEh8KC3Jlc291cmNlX2lkGAUgASgJUgpyZXNvdXJjZU'
+    'lk');
+
+@$core.Deprecated('Use authorizeMediaResponseDescriptor instead')
+const AuthorizeMediaResponse$json = {
+  '1': 'AuthorizeMediaResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.Status',
+      '10': 'status'
+    },
+    {'1': 'allowed', '3': 2, '4': 1, '5': 8, '10': 'allowed'},
+  ],
+};
+
+/// Descriptor for `AuthorizeMediaResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List authorizeMediaResponseDescriptor =
+    $convert.base64Decode(
+        'ChZBdXRob3JpemVNZWRpYVJlc3BvbnNlEi0KBnN0YXR1cxgBIAEoCzIVLmFpcmltLm1lc3NhZ2'
+        'UuU3RhdHVzUgZzdGF0dXMSGAoHYWxsb3dlZBgCIAEoCFIHYWxsb3dlZA==');
+
+const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
+  '1': 'message',
+  '2': [
+    {
+      '1': 'Send',
+      '2': '.airim.message.SendRequest',
+      '3': '.airim.message.MessageResponse'
+    },
+    {
+      '1': 'Revoke',
+      '2': '.airim.message.MessageRequest',
+      '3': '.airim.message.MessageResponse'
+    },
+    {
+      '1': 'Sync',
+      '2': '.airim.message.SyncRequest',
+      '3': '.airim.message.PageResponse'
+    },
+    {
+      '1': 'History',
+      '2': '.airim.message.HistoryRequest',
+      '3': '.airim.message.PageResponse'
+    },
+    {
+      '1': 'ConfirmSync',
+      '2': '.airim.message.ConfirmSyncRequest',
+      '3': '.airim.message.CursorResponse'
+    },
+    {
+      '1': 'CheckStatus',
+      '2': '.airim.message.CheckStatusRequest',
+      '3': '.airim.message.StatusResponse'
+    },
+    {
+      '1': 'MarkRead',
+      '2': '.airim.message.MarkReadRequest',
+      '3': '.airim.message.ReadResponse'
+    },
+    {
+      '1': 'GetReadState',
+      '2': '.airim.message.ConversationRequest',
+      '3': '.airim.message.ReadResponse'
+    },
+    {
+      '1': 'ListConversations',
+      '2': '.airim.message.ListRequest',
+      '3': '.airim.message.ListResponse'
+    },
+    {
+      '1': 'ListGroupConversations',
+      '2': '.airim.message.ListGroupConversationsRequest',
+      '3': '.airim.message.ListGroupConversationsResponse'
+    },
+    {
+      '1': 'AuthorizeMedia',
+      '2': '.airim.message.AuthorizeMediaRequest',
+      '3': '.airim.message.AuthorizeMediaResponse'
+    },
+  ],
+  '3': {},
+};
+
+@$core.Deprecated('Use messageServiceDescriptor instead')
+const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
+    messageServiceBase$messageJson = {
+  '.airim.message.SendRequest': SendRequest$json,
+  '.airim.message.MessageContent': MessageContent$json,
+  '.airim.message.TextContent': TextContent$json,
+  '.airim.message.RichTextContent': RichTextContent$json,
+  '.airim.message.RichTextNode': RichTextNode$json,
+  '.airim.message.MediaContent': MediaContent$json,
+  '.airim.message.LinkContent': LinkContent$json,
+  '.airim.message.EncryptedContent': EncryptedContent$json,
+  '.airim.message.DeviceEnvelope': DeviceEnvelope$json,
+  '.airim.message.MessageResponse': MessageResponse$json,
+  '.airim.message.Status': Status$json,
+  '.airim.message.Entry': Entry$json,
+  '.airim.message.MessageRequest': MessageRequest$json,
+  '.airim.message.SyncRequest': SyncRequest$json,
+  '.airim.message.PageResponse': PageResponse$json,
+  '.airim.message.HistoryRequest': HistoryRequest$json,
+  '.airim.message.ConfirmSyncRequest': ConfirmSyncRequest$json,
+  '.airim.message.CursorResponse': CursorResponse$json,
+  '.airim.message.CheckStatusRequest': CheckStatusRequest$json,
+  '.airim.message.StatusResponse': StatusResponse$json,
+  '.airim.message.EntryStatus': EntryStatus$json,
+  '.airim.message.MarkReadRequest': MarkReadRequest$json,
+  '.airim.message.ReadRange': ReadRange$json,
+  '.airim.message.ReadResponse': ReadResponse$json,
+  '.airim.message.ReadState': ReadState$json,
+  '.airim.message.ConversationRequest': ConversationRequest$json,
+  '.airim.message.ListRequest': ListRequest$json,
+  '.airim.message.ListResponse': ListResponse$json,
+  '.airim.message.Conversation': Conversation$json,
+  '.airim.message.ListGroupConversationsRequest':
+      ListGroupConversationsRequest$json,
+  '.airim.message.ListGroupConversationsResponse':
+      ListGroupConversationsResponse$json,
+  '.airim.message.AuthorizeMediaRequest': AuthorizeMediaRequest$json,
+  '.airim.message.AuthorizeMediaResponse': AuthorizeMediaResponse$json,
+};
+
+/// Descriptor for `message`. Decode as a `google.protobuf.ServiceDescriptorProto`.
+final $typed_data.Uint8List messageServiceDescriptor = $convert.base64Decode(
+    'CgdtZXNzYWdlEkIKBFNlbmQSGi5haXJpbS5tZXNzYWdlLlNlbmRSZXF1ZXN0Gh4uYWlyaW0ubW'
+    'Vzc2FnZS5NZXNzYWdlUmVzcG9uc2USRwoGUmV2b2tlEh0uYWlyaW0ubWVzc2FnZS5NZXNzYWdl'
+    'UmVxdWVzdBoeLmFpcmltLm1lc3NhZ2UuTWVzc2FnZVJlc3BvbnNlEj8KBFN5bmMSGi5haXJpbS'
+    '5tZXNzYWdlLlN5bmNSZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2USRQoHSGlz'
+    'dG9yeRIdLmFpcmltLm1lc3NhZ2UuSGlzdG9yeVJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLlBhZ2'
+    'VSZXNwb25zZRJPCgtDb25maXJtU3luYxIhLmFpcmltLm1lc3NhZ2UuQ29uZmlybVN5bmNSZXF1'
+    'ZXN0Gh0uYWlyaW0ubWVzc2FnZS5DdXJzb3JSZXNwb25zZRJPCgtDaGVja1N0YXR1cxIhLmFpcm'
+    'ltLm1lc3NhZ2UuQ2hlY2tTdGF0dXNSZXF1ZXN0Gh0uYWlyaW0ubWVzc2FnZS5TdGF0dXNSZXNw'
+    'b25zZRJHCghNYXJrUmVhZBIeLmFpcmltLm1lc3NhZ2UuTWFya1JlYWRSZXF1ZXN0GhsuYWlyaW'
+    '0ubWVzc2FnZS5SZWFkUmVzcG9uc2USTwoMR2V0UmVhZFN0YXRlEiIuYWlyaW0ubWVzc2FnZS5D'
+    'b252ZXJzYXRpb25SZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVzcG9uc2USTAoRTGlzdE'
+    'NvbnZlcnNhdGlvbnMSGi5haXJpbS5tZXNzYWdlLkxpc3RSZXF1ZXN0GhsuYWlyaW0ubWVzc2Fn'
+    'ZS5MaXN0UmVzcG9uc2USdQoWTGlzdEdyb3VwQ29udmVyc2F0aW9ucxIsLmFpcmltLm1lc3NhZ2'
+    'UuTGlzdEdyb3VwQ29udmVyc2F0aW9uc1JlcXVlc3QaLS5haXJpbS5tZXNzYWdlLkxpc3RHcm91'
+    'cENvbnZlcnNhdGlvbnNSZXNwb25zZRJdCg5BdXRob3JpemVNZWRpYRIkLmFpcmltLm1lc3NhZ2'
+    'UuQXV0aG9yaXplTWVkaWFSZXF1ZXN0GiUuYWlyaW0ubWVzc2FnZS5BdXRob3JpemVNZWRpYVJl'
+    'c3BvbnNlGgTg8xgB');

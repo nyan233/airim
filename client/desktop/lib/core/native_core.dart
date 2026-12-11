@@ -1,0 +1,256 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+import 'package:protobuf/protobuf.dart';
+
+import '../generated/client/protocol.pb.dart';
+import '../generated/client/runtime.pb.dart';
+import 'package:protobuf/well_known_types/google/protobuf/any.pb.dart';
+
+abstract class ClientCore {
+  Stream<RuntimeEvent> get events;
+  Future<List<int>> invoke(String route, GeneratedMessage request);
+  Future<void> close();
+}
+
+class CoreException implements Exception {
+  final String source;
+  final int code;
+  final String message;
+  CoreException(this.source, this.code, this.message);
+  @override
+  String toString() => '$message ($source / $code)';
+}
+
+/// All Go calls, including disk access and network waits, run off the UI isolate.
+class NativeCore implements ClientCore {
+  final ReceivePort _receive = ReceivePort();
+  final _events = StreamController<RuntimeEvent>.broadcast();
+  final Map<int, Completer<Object?>> _pending = {};
+  late SendPort _worker;
+  late Isolate _isolate;
+  int _sequence = 0;
+  bool _closed = false;
+  @override
+  Stream<RuntimeEvent> get events => _events.stream;
+
+  static Future<NativeCore> open(
+    String library,
+    String gateway,
+    String state,
+  ) async {
+    final core = NativeCore();
+    final ready = Completer<void>();
+    core._receive.listen((dynamic message) {
+      final m = message as List;
+      if (m[0] == 'ready') {
+        core._worker = m[1] as SendPort;
+        ready.complete();
+      } else if (m[0] == 'openError') {
+        ready.completeError(StateError(m[1] as String));
+      } else if (m[0] == 'event') {
+        core._events.add(RuntimeEvent.fromBuffer(m[1] as List<int>));
+      } else {
+        final pending = core._pending.remove(m[1]);
+        if (m[0] == 'error') {
+          pending?.completeError(StateError(m[2] as String));
+        } else {
+          pending?.complete(m[2]);
+        }
+      }
+    });
+    core._isolate = await Isolate.spawn(_nativeWorker, [
+      core._receive.sendPort,
+      library,
+      gateway,
+      state,
+    ]);
+    try {
+      await ready.future;
+      return core;
+    } catch (_) {
+      core._receive.close();
+      core._isolate.kill();
+      await core._events.close();
+      rethrow;
+    }
+  }
+
+  Future<Object?> _send(String operation, [Object? payload]) {
+    final id = ++_sequence;
+    final c = Completer<Object?>();
+    _pending[id] = c;
+    _worker.send([operation, id, payload]);
+    return c.future;
+  }
+
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage request) async {
+    if (_closed) throw StateError('客户端已关闭');
+    final input = InvokeRequest(
+      route: route,
+      request: Any(
+        typeUrl: 'type.googleapis.com/${request.info_.qualifiedMessageName}',
+        value: request.writeToBuffer(),
+      ),
+    );
+    final bytes = await _send('call', input.writeToBuffer()) as List<int>;
+    final response = InvokeResponse.fromBuffer(bytes);
+    if (response.hasError()) {
+      final e = response.error;
+      throw CoreException(e.source, e.code, e.message);
+    }
+    if (!response.hasResponse()) throw StateError('核心库返回了空响应');
+    return response.response.value;
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    try {
+      await _send('close');
+    } finally {
+      _receive.close();
+      _isolate.kill();
+      await _events.close();
+    }
+  }
+}
+
+typedef _OpenN =
+    Int32 Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _OpenD =
+    int Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _CallN =
+    Int32 Function(
+      Uint64,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _CallD =
+    int Function(
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _NextN =
+    Int32 Function(Uint64, Uint32, Pointer<Pointer<Uint8>>, Pointer<Size>);
+typedef _NextD = int Function(int, int, Pointer<Pointer<Uint8>>, Pointer<Size>);
+typedef _CloseN =
+    Int32 Function(Uint64, Pointer<Pointer<Uint8>>, Pointer<Size>);
+typedef _CloseD = int Function(int, Pointer<Pointer<Uint8>>, Pointer<Size>);
+
+void _nativeWorker(List<Object> args) {
+  final parent = args[0] as SendPort;
+  try {
+    final lib = DynamicLibrary.open(args[1] as String);
+    final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpen');
+    final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
+    final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
+    final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
+    final free = lib
+        .lookupFunction<
+          Void Function(Pointer<Uint8>),
+          void Function(Pointer<Uint8>)
+        >('AirimFree');
+    List<int> output(int Function(Pointer<Pointer<Uint8>>, Pointer<Size>) run) {
+      final out = calloc<Pointer<Uint8>>();
+      final size = calloc<Size>();
+      try {
+        final code = run(out, size);
+        final bytes = out.value == nullptr
+            ? Uint8List(0)
+            : Uint8List.fromList(out.value.asTypedList(size.value));
+        if (code != 0) {
+          throw StateError(utf8.decode(bytes, allowMalformed: true));
+        }
+        return bytes;
+      } finally {
+        if (out.value != nullptr) free(out.value);
+        calloc.free(out);
+        calloc.free(size);
+      }
+    }
+
+    final gateway = (args[2] as String).toNativeUtf8();
+    final state = (args[3] as String).toNativeUtf8();
+    final handlePointer = calloc<Uint64>();
+    late int handle;
+    try {
+      output((out, size) => open(gateway, state, handlePointer, out, size));
+      handle = handlePointer.value;
+    } finally {
+      calloc.free(gateway);
+      calloc.free(state);
+      calloc.free(handlePointer);
+    }
+    final commands = ReceivePort();
+    final timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      try {
+        for (var i = 0; i < 32; i++) {
+          final bytes = output((out, size) => next(handle, 0, out, size));
+          if (bytes.isEmpty) break;
+          parent.send(['event', bytes]);
+        }
+      } catch (e) {
+        parent.send([
+          'event',
+          RuntimeEvent(
+            kind: EventKind.ERROR,
+            detail: e.toString(),
+          ).writeToBuffer(),
+        ]);
+      }
+    });
+    commands.listen((dynamic message) {
+      final m = message as List;
+      try {
+        if (m[0] == 'close') {
+          timer.cancel();
+          output((out, size) => close(handle, out, size));
+          commands.close();
+          parent.send(['result', m[1], null]);
+          return;
+        }
+        final bytes = m[2] as List<int>;
+        final input = calloc<Uint8>(bytes.length);
+        try {
+          input.asTypedList(bytes.length).setAll(0, bytes);
+          parent.send([
+            'result',
+            m[1],
+            output((out, size) => call(handle, input, bytes.length, out, size)),
+          ]);
+        } finally {
+          calloc.free(input);
+        }
+      } catch (e) {
+        parent.send(['error', m[1], e.toString()]);
+      }
+    });
+    parent.send(['ready', commands.sendPort]);
+  } catch (e) {
+    parent.send(['openError', e.toString()]);
+  }
+}

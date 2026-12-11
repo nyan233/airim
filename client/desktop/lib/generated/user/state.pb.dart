@@ -1,0 +1,245 @@
+// This is a generated file - do not edit.
+//
+// Generated from user/state.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+
+import 'dart:core' as $core;
+
+import 'package:fixnum/fixnum.dart' as $fixnum;
+import 'package:protobuf/protobuf.dart' as $pb;
+
+export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+class ModelSessionDevice extends $pb.GeneratedMessage {
+  factory ModelSessionDevice({
+    $core.String? tokenHash,
+    $core.String? deviceId,
+    $fixnum.Int64? expiresAt,
+  }) {
+    final result = ModelSessionDevice._();
+    if (tokenHash != null) result.tokenHash = tokenHash;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  ModelSessionDevice._();
+
+  factory ModelSessionDevice.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelSessionDevice()..mergeFromBuffer(data, registry);
+  factory ModelSessionDevice.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelSessionDevice()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelSessionDevice',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelSessionDevice.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'tokenHash')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceId')
+    ..aInt64(3, _omitFieldNames ? '' : 'expiresAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelSessionDevice clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelSessionDevice copyWith(void Function(ModelSessionDevice) updates) =>
+      super.copyWith((message) => updates(message as ModelSessionDevice))
+          as ModelSessionDevice;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelSessionDevice() / ModelSessionDevice.new instead')
+  static ModelSessionDevice create() => ModelSessionDevice._();
+  static $pb.GeneratedMessage $_createMessage() => ModelSessionDevice._();
+  @$core.override
+  ModelSessionDevice createEmptyInstance() => ModelSessionDevice._();
+  @$core.pragma('dart2js:noInline')
+  static ModelSessionDevice getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ModelSessionDevice>(
+          ModelSessionDevice.$_createMessage);
+  static ModelSessionDevice? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get tokenHash => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set tokenHash($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTokenHash() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTokenHash() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get deviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get expiresAt => $_getI64(2);
+  @$pb.TagNumber(3)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpiresAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpiresAt() => $_clearField(3);
+}
+
+class ModelPreference extends $pb.GeneratedMessage {
+  factory ModelPreference({
+    $core.String? key,
+    $fixnum.Int64? userId,
+    $fixnum.Int64? peerId,
+    $core.bool? pinned,
+    $core.bool? muted,
+    $core.bool? hidden,
+    $core.bool? blocked,
+    $core.bool? shareReadReceipts,
+  }) {
+    final result = ModelPreference._();
+    if (key != null) result.key = key;
+    if (userId != null) result.userId = userId;
+    if (peerId != null) result.peerId = peerId;
+    if (pinned != null) result.pinned = pinned;
+    if (muted != null) result.muted = muted;
+    if (hidden != null) result.hidden = hidden;
+    if (blocked != null) result.blocked = blocked;
+    if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    return result;
+  }
+
+  ModelPreference._();
+
+  factory ModelPreference.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPreference()..mergeFromBuffer(data, registry);
+  factory ModelPreference.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPreference()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelPreference',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelPreference.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..aInt64(2, _omitFieldNames ? '' : 'userId')
+    ..aInt64(3, _omitFieldNames ? '' : 'peerId')
+    ..aOB(4, _omitFieldNames ? '' : 'pinned')
+    ..aOB(5, _omitFieldNames ? '' : 'muted')
+    ..aOB(6, _omitFieldNames ? '' : 'hidden')
+    ..aOB(7, _omitFieldNames ? '' : 'blocked')
+    ..aOB(8, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPreference clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPreference copyWith(void Function(ModelPreference) updates) =>
+      super.copyWith((message) => updates(message as ModelPreference))
+          as ModelPreference;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelPreference() / ModelPreference.new instead')
+  static ModelPreference create() => ModelPreference._();
+  static $pb.GeneratedMessage $_createMessage() => ModelPreference._();
+  @$core.override
+  ModelPreference createEmptyInstance() => ModelPreference._();
+  @$core.pragma('dart2js:noInline')
+  static ModelPreference getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelPreference>(
+          ModelPreference.$_createMessage);
+  static ModelPreference? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get userId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set userId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get peerId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set peerId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPeerId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPeerId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get pinned => $_getBF(3);
+  @$pb.TagNumber(4)
+  set pinned($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPinned() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPinned() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get muted => $_getBF(4);
+  @$pb.TagNumber(5)
+  set muted($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMuted() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMuted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get hidden => $_getBF(5);
+  @$pb.TagNumber(6)
+  set hidden($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHidden() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHidden() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get blocked => $_getBF(6);
+  @$pb.TagNumber(7)
+  set blocked($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBlocked() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBlocked() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get shareReadReceipts => $_getBF(7);
+  @$pb.TagNumber(8)
+  set shareReadReceipts($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasShareReadReceipts() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearShareReadReceipts() => $_clearField(8);
+}
+
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

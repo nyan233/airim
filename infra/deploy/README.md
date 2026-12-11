@@ -105,3 +105,35 @@ docker service logs --since 10m "${AIRIM_STACK_NAME}_vector"
 ```
 
 仓库验证使用 Docker CLI 的 `docker stack config` 校验渲染，使用 `vector validate` 和 `promtool check config` 校验采集配置。已用 Docker API 测试替身验证真实 Vector 到 VictoriaLogs 的采集和查询，并验证 Swarm 标签过滤。实际集群中的任务 DNS、跨节点网络、Docker socket 挂载和卷恢复需按上面的上线步骤验收。
+
+## macOS 单节点测试环境
+
+本机测试使用 Colima 的独立 `airim` profile（6 CPU、8 GiB 内存、40 GiB 容器数据盘），Docker context 为 `colima-airim`。容器、Swarm 配置和数据卷保存在这台 Linux VM 中。使用 `stack.local.yaml` 追加本地管理入口及较短的日志保留时间，生产清单保持原状。
+
+本地四个入口使用 Swarm 的 `mode: host` 发布端口，避免 Colima 自动将 ingress 的 IPv6 监听转发到不可用的 IPv6 路由；服务之间仍走 overlay 网络。该覆盖配置面向单节点、单副本测试。storage URL 在本地覆盖文件中直接插值，避免当前 `docker stack` 对带连字符的必填变量说明解析错误。
+
+安装工具时关闭 Homebrew 的安装后自动清理：
+
+```sh
+HOMEBREW_NO_INSTALL_CLEANUP=1 brew install colima docker docker-buildx docker-compose
+colima start airim --cpu 6 --memory 8 --disk 40 --vm-type vz --runtime docker --mount none --ssh-config=false
+```
+
+Docker CLI 在 `~/.docker/config.json` 的 `cliPluginsExtraDirs` 中加入 `/opt/homebrew/lib/docker/cli-plugins`，保留文件中其他设置。首次部署前，在专用引擎初始化 Swarm，并配置支持 `io_uring` 的 seccomp 默认规则。当前机器的 `/etc/docker/airim-seccomp.json` 使用与 `test-compose.sh` 相同的固定 Moby profile，只追加 `io_uring_setup`、`io_uring_enter` 和 `io_uring_register`。Colima profile 的 `docker.seccomp-profile` 指向该文件；该设置只影响专用 VM 中的 Docker 引擎。
+
+`infra/deploy/.swarm-local.env` 保存本地镜像版本、访问地址、storage 申请凭证及媒体加密密钥，权限为 0600，并已加入 Git 忽略。需要保留此文件和数据卷一起使用，不能每次部署重新生成媒体密钥。首次初始化的 root 管理员默认密码为 `123456`，登录后必须改密。
+
+本机通过 `AIRIM_BUILD_PROXY=http://192.168.5.2:7897` 将宿主机代理传给构建步骤，解决容器无法直连 Go 模块源的问题。此值只保存在本地 env 文件中；代理端口变化时同步修改，不需要代理时可去掉此设置。本地 Prometheus 固定为支持 ARM64 的 `v3.5.0`，指标和日志分别限制为 512 MB 和 1 GB，并保留 3 天。
+
+从仓库根目录执行：
+
+```sh
+bash infra/deploy/swarm-local.sh build   # 构建本机 ARM64 镜像
+bash infra/deploy/swarm-local.sh up      # 部署或更新单节点 stack
+bash infra/deploy/swarm-local.sh status  # 查看副本状态
+bash infra/deploy/swarm-local.sh logs admin
+```
+
+入口为 `http://localhost:8082/admin/`（管理台）、`http://localhost:8080`（业务网关）、`http://localhost:8081`（storage）和 `ws://localhost:17748/mqtt`。前端热更新仍可使用 `npm run dev --prefix service/adminweb`，代理到 8082。
+
+暂停测试使用 `colima stop airim`；恢复使用 `colima start airim`。这两条命令保留 Swarm 和数据卷，无须重新构建或重新部署。`swarm-local.sh` 不执行删除 stack、清理镜像或删除数据卷的操作。

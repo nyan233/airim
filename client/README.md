@@ -131,3 +131,7 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 - iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 五个 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
 
 将状态文件放在宿主应用的私有持久化目录。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
+
+## Flutter 桌面客户端
+
+Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回及离线恢复。构建和测试步骤见该目录说明。

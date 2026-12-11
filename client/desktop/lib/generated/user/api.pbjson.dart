@@ -1,0 +1,912 @@
+// This is a generated file - do not edit.
+//
+// Generated from user/api.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
+
+import 'dart:convert' as $convert;
+import 'dart:core' as $core;
+import 'dart:typed_data' as $typed_data;
+
+@$core.Deprecated('Use errorCodeDescriptor instead')
+const ErrorCode$json = {
+  '1': 'ErrorCode',
+  '2': [
+    {'1': 'USER_SUCCESS', '2': 0},
+    {'1': 'USER_SYSTEM', '2': -1},
+    {'1': 'USER_INVALID_ARGUMENT', '2': 10000},
+    {'1': 'USER_UNAUTHENTICATED', '2': 10001},
+    {'1': 'USER_NOT_FOUND', '2': 10002},
+    {'1': 'USER_CONFLICT', '2': 10003},
+    {'1': 'USER_FORBIDDEN', '2': 10004},
+    {'1': 'USER_ACCOUNT_DISABLED', '2': 10005},
+  ],
+};
+
+/// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
+    'CglFcnJvckNvZGUSEAoMVVNFUl9TVUNDRVNTEAASGAoLVVNFUl9TWVNURU0Q////////////AR'
+    'IaChVVU0VSX0lOVkFMSURfQVJHVU1FTlQQkE4SGQoUVVNFUl9VTkFVVEhFTlRJQ0FURUQQkU4S'
+    'EwoOVVNFUl9OT1RfRk9VTkQQkk4SEgoNVVNFUl9DT05GTElDVBCTThITCg5VU0VSX0ZPUkJJRE'
+    'RFThCUThIaChVVU0VSX0FDQ09VTlRfRElTQUJMRUQQlU4=');
+
+@$core.Deprecated('Use profileDescriptor instead')
+const Profile$json = {
+  '1': 'Profile',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 3, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'avatar_url', '3': 3, '4': 1, '5': 9, '10': 'avatarUrl'},
+    {'1': 'gender', '3': 4, '4': 1, '5': 9, '10': 'gender'},
+    {'1': 'signature', '3': 5, '4': 1, '5': 9, '10': 'signature'},
+    {'1': 'mood', '3': 6, '4': 1, '5': 9, '10': 'mood'},
+    {'1': 'created_at', '3': 7, '4': 1, '5': 3, '10': 'createdAt'},
+    {'1': 'updated_at', '3': 8, '4': 1, '5': 3, '10': 'updatedAt'},
+  ],
+};
+
+/// Descriptor for `Profile`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
+    'CgdQcm9maWxlEg4KAmlkGAEgASgDUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEh0KCmF2YXRhcl'
+    '91cmwYAyABKAlSCWF2YXRhclVybBIWCgZnZW5kZXIYBCABKAlSBmdlbmRlchIcCglzaWduYXR1'
+    'cmUYBSABKAlSCXNpZ25hdHVyZRISCgRtb29kGAYgASgJUgRtb29kEh0KCmNyZWF0ZWRfYXQYBy'
+    'ABKANSCWNyZWF0ZWRBdBIdCgp1cGRhdGVkX2F0GAggASgDUgl1cGRhdGVkQXQ=');
+
+@$core.Deprecated('Use registerRequestDescriptor instead')
+const RegisterRequest$json = {
+  '1': 'RegisterRequest',
+  '2': [
+    {'1': 'account', '3': 1, '4': 1, '5': 9, '10': 'account'},
+    {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'device_instance_id',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'deviceInstanceId'
+    },
+  ],
+};
+
+/// Descriptor for `RegisterRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List registerRequestDescriptor = $convert.base64Decode(
+    'Cg9SZWdpc3RlclJlcXVlc3QSGAoHYWNjb3VudBgBIAEoCVIHYWNjb3VudBIaCghwYXNzd29yZB'
+    'gCIAEoCVIIcGFzc3dvcmQSEgoEbmFtZRgDIAEoCVIEbmFtZRIsChJkZXZpY2VfaW5zdGFuY2Vf'
+    'aWQYBCABKAlSEGRldmljZUluc3RhbmNlSWQ=');
+
+@$core.Deprecated('Use loginRequestDescriptor instead')
+const LoginRequest$json = {
+  '1': 'LoginRequest',
+  '2': [
+    {'1': 'account', '3': 1, '4': 1, '5': 9, '10': 'account'},
+    {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
+    {
+      '1': 'device_instance_id',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'deviceInstanceId'
+    },
+  ],
+};
+
+/// Descriptor for `LoginRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List loginRequestDescriptor = $convert.base64Decode(
+    'CgxMb2dpblJlcXVlc3QSGAoHYWNjb3VudBgBIAEoCVIHYWNjb3VudBIaCghwYXNzd29yZBgCIA'
+    'EoCVIIcGFzc3dvcmQSLAoSZGV2aWNlX2luc3RhbmNlX2lkGAMgASgJUhBkZXZpY2VJbnN0YW5j'
+    'ZUlk');
+
+@$core.Deprecated('Use authResponseDescriptor instead')
+const AuthResponse$json = {
+  '1': 'AuthResponse',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'expires_at', '3': 2, '4': 1, '5': 3, '10': 'expiresAt'},
+    {
+      '1': 'profile',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Profile',
+      '10': 'profile'
+    },
+    {
+      '1': 'status',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {'1': 'device_id', '3': 5, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'device_key', '3': 6, '4': 1, '5': 9, '10': 'deviceKey'},
+    {'1': 'mqtt_topic', '3': 7, '4': 1, '5': 9, '10': 'mqttTopic'},
+    {'1': 'mqtt_url', '3': 8, '4': 1, '5': 9, '10': 'mqttUrl'},
+  ],
+};
+
+/// Descriptor for `AuthResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List authResponseDescriptor = $convert.base64Decode(
+    'CgxBdXRoUmVzcG9uc2USIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2VuEh0KCm'
+    'V4cGlyZXNfYXQYAiABKANSCWV4cGlyZXNBdBItCgdwcm9maWxlGAMgASgLMhMuYWlyaW0udXNl'
+    'ci5Qcm9maWxlUgdwcm9maWxlEioKBnN0YXR1cxgEIAEoCzISLmFpcmltLnVzZXIuU3RhdHVzUg'
+    'ZzdGF0dXMSGwoJZGV2aWNlX2lkGAUgASgJUghkZXZpY2VJZBIdCgpkZXZpY2Vfa2V5GAYgASgJ'
+    'UglkZXZpY2VLZXkSHQoKbXF0dF90b3BpYxgHIAEoCVIJbXF0dFRvcGljEhkKCG1xdHRfdXJsGA'
+    'ggASgJUgdtcXR0VXJs');
+
+@$core.Deprecated('Use logoutRequestDescriptor instead')
+const LogoutRequest$json = {
+  '1': 'LogoutRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+  ],
+};
+
+/// Descriptor for `LogoutRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List logoutRequestDescriptor = $convert.base64Decode(
+    'Cg1Mb2dvdXRSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbg==');
+
+@$core.Deprecated('Use logoutResponseDescriptor instead')
+const LogoutResponse$json = {
+  '1': 'LogoutResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `LogoutResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List logoutResponseDescriptor = $convert.base64Decode(
+    'Cg5Mb2dvdXRSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YXR1c1IGc3'
+    'RhdHVz');
+
+@$core.Deprecated('Use getProfileRequestDescriptor instead')
+const GetProfileRequest$json = {
+  '1': 'GetProfileRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+  ],
+};
+
+/// Descriptor for `GetProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getProfileRequestDescriptor = $convert.base64Decode(
+    'ChFHZXRQcm9maWxlUmVxdWVzdBIXCgd1c2VyX2lkGAEgASgDUgZ1c2VySWQ=');
+
+@$core.Deprecated('Use profileResponseDescriptor instead')
+const ProfileResponse$json = {
+  '1': 'ProfileResponse',
+  '2': [
+    {
+      '1': 'profile',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Profile',
+      '10': 'profile'
+    },
+    {
+      '1': 'status',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `ProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List profileResponseDescriptor = $convert.base64Decode(
+    'Cg9Qcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzITLmFpcmltLnVzZXIuUHJvZmlsZV'
+    'IHcHJvZmlsZRIqCgZzdGF0dXMYAiABKAsyEi5haXJpbS51c2VyLlN0YXR1c1IGc3RhdHVz');
+
+@$core.Deprecated('Use getMyProfileRequestDescriptor instead')
+const GetMyProfileRequest$json = {
+  '1': 'GetMyProfileRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+  ],
+};
+
+/// Descriptor for `GetMyProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMyProfileRequestDescriptor = $convert.base64Decode(
+    'ChNHZXRNeVByb2ZpbGVSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2'
+    'tlbg==');
+
+@$core.Deprecated('Use myProfileResponseDescriptor instead')
+const MyProfileResponse$json = {
+  '1': 'MyProfileResponse',
+  '2': [
+    {'1': 'account', '3': 1, '4': 1, '5': 9, '10': 'account'},
+    {
+      '1': 'profile',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Profile',
+      '10': 'profile'
+    },
+    {
+      '1': 'status',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `MyProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List myProfileResponseDescriptor = $convert.base64Decode(
+    'ChFNeVByb2ZpbGVSZXNwb25zZRIYCgdhY2NvdW50GAEgASgJUgdhY2NvdW50Ei0KB3Byb2ZpbG'
+    'UYAiABKAsyEy5haXJpbS51c2VyLlByb2ZpbGVSB3Byb2ZpbGUSKgoGc3RhdHVzGAMgASgLMhIu'
+    'YWlyaW0udXNlci5TdGF0dXNSBnN0YXR1cw==');
+
+@$core.Deprecated('Use updateProfileRequestDescriptor instead')
+const UpdateProfileRequest$json = {
+  '1': 'UpdateProfileRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+    {'1': 'gender', '3': 3, '4': 1, '5': 9, '9': 1, '10': 'gender', '17': true},
+    {
+      '1': 'signature',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '9': 2,
+      '10': 'signature',
+      '17': true
+    },
+    {'1': 'mood', '3': 5, '4': 1, '5': 9, '9': 3, '10': 'mood', '17': true},
+  ],
+  '8': [
+    {'1': '_name'},
+    {'1': '_gender'},
+    {'1': '_signature'},
+    {'1': '_mood'},
+  ],
+};
+
+/// Descriptor for `UpdateProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateProfileRequestDescriptor = $convert.base64Decode(
+    'ChRVcGRhdGVQcm9maWxlUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW9uVG'
+    '9rZW4SFwoEbmFtZRgCIAEoCUgAUgRuYW1liAEBEhsKBmdlbmRlchgDIAEoCUgBUgZnZW5kZXKI'
+    'AQESIQoJc2lnbmF0dXJlGAQgASgJSAJSCXNpZ25hdHVyZYgBARIXCgRtb29kGAUgASgJSANSBG'
+    '1vb2SIAQFCBwoFX25hbWVCCQoHX2dlbmRlckIMCgpfc2lnbmF0dXJlQgcKBV9tb29k');
+
+@$core.Deprecated('Use applyAvatarUploadRequestDescriptor instead')
+const ApplyAvatarUploadRequest$json = {
+  '1': 'ApplyAvatarUploadRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'size', '3': 2, '4': 1, '5': 3, '10': 'size'},
+    {'1': 'media_type', '3': 3, '4': 1, '5': 9, '10': 'mediaType'},
+  ],
+};
+
+/// Descriptor for `ApplyAvatarUploadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List applyAvatarUploadRequestDescriptor = $convert.base64Decode(
+    'ChhBcHBseUF2YXRhclVwbG9hZFJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2'
+    'lvblRva2VuEhIKBHNpemUYAiABKANSBHNpemUSHQoKbWVkaWFfdHlwZRgDIAEoCVIJbWVkaWFU'
+    'eXBl');
+
+@$core.Deprecated('Use applyAvatarUploadResponseDescriptor instead')
+const ApplyAvatarUploadResponse$json = {
+  '1': 'ApplyAvatarUploadResponse',
+  '2': [
+    {'1': 'upload_url', '3': 1, '4': 1, '5': 9, '10': 'uploadUrl'},
+    {'1': 'expires_at', '3': 2, '4': 1, '5': 3, '10': 'expiresAt'},
+    {
+      '1': 'status',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `ApplyAvatarUploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List applyAvatarUploadResponseDescriptor = $convert.base64Decode(
+    'ChlBcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEh0KCnVwbG9hZF91cmwYASABKAlSCXVwbG9hZF'
+    'VybBIdCgpleHBpcmVzX2F0GAIgASgDUglleHBpcmVzQXQSKgoGc3RhdHVzGAMgASgLMhIuYWly'
+    'aW0udXNlci5TdGF0dXNSBnN0YXR1cw==');
+
+@$core.Deprecated('Use setAvatarRequestDescriptor instead')
+const SetAvatarRequest$json = {
+  '1': 'SetAvatarRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'avatar_url', '3': 2, '4': 1, '5': 9, '10': 'avatarUrl'},
+  ],
+};
+
+/// Descriptor for `SetAvatarRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setAvatarRequestDescriptor = $convert.base64Decode(
+    'ChBTZXRBdmF0YXJSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbh'
+    'IdCgphdmF0YXJfdXJsGAIgASgJUglhdmF0YXJVcmw=');
+
+@$core.Deprecated('Use statusDescriptor instead')
+const Status$json = {
+  '1': 'Status',
+  '2': [
+    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
+    {
+      '1': 'code',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.user.ErrorCode',
+      '10': 'code'
+    },
+    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
+  ],
+};
+
+/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
+    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USKQoEY29kZRgCIAEoDjIVLmFpcmltLn'
+    'VzZXIuRXJyb3JDb2RlUgRjb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
+
+@$core.Deprecated('Use refreshSessionRequestDescriptor instead')
+const RefreshSessionRequest$json = {
+  '1': 'RefreshSessionRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+  ],
+};
+
+/// Descriptor for `RefreshSessionRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List refreshSessionRequestDescriptor = $convert.base64Decode(
+    'ChVSZWZyZXNoU2Vzc2lvblJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvbl'
+    'Rva2Vu');
+
+@$core.Deprecated('Use inspectSessionRequestDescriptor instead')
+const InspectSessionRequest$json = {
+  '1': 'InspectSessionRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+  ],
+};
+
+/// Descriptor for `InspectSessionRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List inspectSessionRequestDescriptor = $convert.base64Decode(
+    'ChVJbnNwZWN0U2Vzc2lvblJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvbl'
+    'Rva2Vu');
+
+@$core.Deprecated('Use inspectSessionResponseDescriptor instead')
+const InspectSessionResponse$json = {
+  '1': 'InspectSessionResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {'1': 'user_id', '3': 2, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'device_id', '3': 3, '4': 1, '5': 9, '10': 'deviceId'},
+  ],
+};
+
+/// Descriptor for `InspectSessionResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List inspectSessionResponseDescriptor = $convert.base64Decode(
+    'ChZJbnNwZWN0U2Vzc2lvblJlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3'
+    'RhdHVzUgZzdGF0dXMSFwoHdXNlcl9pZBgCIAEoA1IGdXNlcklkEhsKCWRldmljZV9pZBgDIAEo'
+    'CVIIZGV2aWNlSWQ=');
+
+@$core.Deprecated('Use activeSessionDevicesRequestDescriptor instead')
+const ActiveSessionDevicesRequest$json = {
+  '1': 'ActiveSessionDevicesRequest',
+  '2': [
+    {'1': 'device_ids', '3': 1, '4': 3, '5': 9, '10': 'deviceIds'},
+  ],
+};
+
+/// Descriptor for `ActiveSessionDevicesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionDevicesRequestDescriptor =
+    $convert.base64Decode(
+        'ChtBY3RpdmVTZXNzaW9uRGV2aWNlc1JlcXVlc3QSHQoKZGV2aWNlX2lkcxgBIAMoCVIJZGV2aW'
+        'NlSWRz');
+
+@$core.Deprecated('Use activeSessionDevicesResponseDescriptor instead')
+const ActiveSessionDevicesResponse$json = {
+  '1': 'ActiveSessionDevicesResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {'1': 'device_ids', '3': 2, '4': 3, '5': 9, '10': 'deviceIds'},
+  ],
+};
+
+/// Descriptor for `ActiveSessionDevicesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionDevicesResponseDescriptor =
+    $convert.base64Decode(
+        'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLn'
+        'VzZXIuU3RhdHVzUgZzdGF0dXMSHQoKZGV2aWNlX2lkcxgCIAMoCVIJZGV2aWNlSWRz');
+
+@$core.Deprecated('Use conversationPreferencesDescriptor instead')
+const ConversationPreferences$json = {
+  '1': 'ConversationPreferences',
+  '2': [
+    {'1': 'pinned', '3': 1, '4': 1, '5': 8, '10': 'pinned'},
+    {'1': 'muted', '3': 2, '4': 1, '5': 8, '10': 'muted'},
+    {'1': 'hidden', '3': 3, '4': 1, '5': 8, '10': 'hidden'},
+    {'1': 'blocked', '3': 4, '4': 1, '5': 8, '10': 'blocked'},
+    {
+      '1': 'share_read_receipts',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '10': 'shareReadReceipts'
+    },
+  ],
+};
+
+/// Descriptor for `ConversationPreferences`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List conversationPreferencesDescriptor = $convert.base64Decode(
+    'ChdDb252ZXJzYXRpb25QcmVmZXJlbmNlcxIWCgZwaW5uZWQYASABKAhSBnBpbm5lZBIUCgVtdX'
+    'RlZBgCIAEoCFIFbXV0ZWQSFgoGaGlkZGVuGAMgASgIUgZoaWRkZW4SGAoHYmxvY2tlZBgEIAEo'
+    'CFIHYmxvY2tlZBIuChNzaGFyZV9yZWFkX3JlY2VpcHRzGAUgASgIUhFzaGFyZVJlYWRSZWNlaX'
+    'B0cw==');
+
+@$core.Deprecated('Use getConversationPreferencesRequestDescriptor instead')
+const GetConversationPreferencesRequest$json = {
+  '1': 'GetConversationPreferencesRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'group_id', '3': 3, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `GetConversationPreferencesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getConversationPreferencesRequestDescriptor =
+    $convert.base64Decode(
+        'CiFHZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlc1JlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIA'
+        'EoCVIMc2Vzc2lvblRva2VuEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIZCghncm91cF9pZBgD'
+        'IAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use setConversationPreferencesRequestDescriptor instead')
+const SetConversationPreferencesRequest$json = {
+  '1': 'SetConversationPreferencesRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'pinned', '3': 3, '4': 1, '5': 8, '9': 0, '10': 'pinned', '17': true},
+    {'1': 'muted', '3': 4, '4': 1, '5': 8, '9': 1, '10': 'muted', '17': true},
+    {'1': 'hidden', '3': 5, '4': 1, '5': 8, '9': 2, '10': 'hidden', '17': true},
+    {
+      '1': 'blocked',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '9': 3,
+      '10': 'blocked',
+      '17': true
+    },
+    {
+      '1': 'share_read_receipts',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '9': 4,
+      '10': 'shareReadReceipts',
+      '17': true
+    },
+    {'1': 'group_id', '3': 8, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+  '8': [
+    {'1': '_pinned'},
+    {'1': '_muted'},
+    {'1': '_hidden'},
+    {'1': '_blocked'},
+    {'1': '_share_read_receipts'},
+  ],
+};
+
+/// Descriptor for `SetConversationPreferencesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setConversationPreferencesRequestDescriptor = $convert.base64Decode(
+    'CiFTZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlc1JlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIA'
+    'EoCVIMc2Vzc2lvblRva2VuEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIbCgZwaW5uZWQYAyAB'
+    'KAhIAFIGcGlubmVkiAEBEhkKBW11dGVkGAQgASgISAFSBW11dGVkiAEBEhsKBmhpZGRlbhgFIA'
+    'EoCEgCUgZoaWRkZW6IAQESHQoHYmxvY2tlZBgGIAEoCEgDUgdibG9ja2VkiAEBEjMKE3NoYXJl'
+    'X3JlYWRfcmVjZWlwdHMYByABKAhIBFIRc2hhcmVSZWFkUmVjZWlwdHOIAQESGQoIZ3JvdXBfaW'
+    'QYCCABKAlSB2dyb3VwSWRCCQoHX3Bpbm5lZEIICgZfbXV0ZWRCCQoHX2hpZGRlbkIKCghfYmxv'
+    'Y2tlZEIWChRfc2hhcmVfcmVhZF9yZWNlaXB0cw==');
+
+@$core.Deprecated('Use preferencesResponseDescriptor instead')
+const PreferencesResponse$json = {
+  '1': 'PreferencesResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'preferences',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.ConversationPreferences',
+      '10': 'preferences'
+    },
+  ],
+};
+
+/// Descriptor for `PreferencesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List preferencesResponseDescriptor = $convert.base64Decode(
+    'ChNQcmVmZXJlbmNlc1Jlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3RhdH'
+    'VzUgZzdGF0dXMSRQoLcHJlZmVyZW5jZXMYAiABKAsyIy5haXJpbS51c2VyLkNvbnZlcnNhdGlv'
+    'blByZWZlcmVuY2VzUgtwcmVmZXJlbmNlcw==');
+
+@$core.Deprecated('Use chatPolicyRequestDescriptor instead')
+const ChatPolicyRequest$json = {
+  '1': 'ChatPolicyRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+  ],
+};
+
+/// Descriptor for `ChatPolicyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List chatPolicyRequestDescriptor = $convert.base64Decode(
+    'ChFDaGF0UG9saWN5UmVxdWVzdBIXCgd1c2VyX2lkGAEgASgDUgZ1c2VySWQSFwoHcGVlcl9pZB'
+    'gCIAEoA1IGcGVlcklk');
+
+@$core.Deprecated('Use chatPolicyResponseDescriptor instead')
+const ChatPolicyResponse$json = {
+  '1': 'ChatPolicyResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {'1': 'blocked', '3': 2, '4': 1, '5': 8, '10': 'blocked'},
+    {
+      '1': 'share_read_receipts',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '10': 'shareReadReceipts'
+    },
+  ],
+};
+
+/// Descriptor for `ChatPolicyResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List chatPolicyResponseDescriptor = $convert.base64Decode(
+    'ChJDaGF0UG9saWN5UmVzcG9uc2USKgoGc3RhdHVzGAEgASgLMhIuYWlyaW0udXNlci5TdGF0dX'
+    'NSBnN0YXR1cxIYCgdibG9ja2VkGAIgASgIUgdibG9ja2VkEi4KE3NoYXJlX3JlYWRfcmVjZWlw'
+    'dHMYAyABKAhSEXNoYXJlUmVhZFJlY2VpcHRz');
+
+@$core.Deprecated('Use managedUserDescriptor instead')
+const ManagedUser$json = {
+  '1': 'ManagedUser',
+  '2': [
+    {'1': 'account', '3': 1, '4': 1, '5': 9, '10': 'account'},
+    {
+      '1': 'profile',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Profile',
+      '10': 'profile'
+    },
+    {'1': 'disabled', '3': 3, '4': 1, '5': 8, '10': 'disabled'},
+  ],
+};
+
+/// Descriptor for `ManagedUser`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List managedUserDescriptor = $convert.base64Decode(
+    'CgtNYW5hZ2VkVXNlchIYCgdhY2NvdW50GAEgASgJUgdhY2NvdW50Ei0KB3Byb2ZpbGUYAiABKA'
+    'syEy5haXJpbS51c2VyLlByb2ZpbGVSB3Byb2ZpbGUSGgoIZGlzYWJsZWQYAyABKAhSCGRpc2Fi'
+    'bGVk');
+
+@$core.Deprecated('Use adminGetUserRequestDescriptor instead')
+const AdminGetUserRequest$json = {
+  '1': 'AdminGetUserRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+  ],
+};
+
+/// Descriptor for `AdminGetUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminGetUserRequestDescriptor =
+    $convert.base64Decode(
+        'ChNBZG1pbkdldFVzZXJSZXF1ZXN0EhcKB3VzZXJfaWQYASABKANSBnVzZXJJZA==');
+
+@$core.Deprecated('Use adminListUsersRequestDescriptor instead')
+const AdminListUsersRequest$json = {
+  '1': 'AdminListUsersRequest',
+  '2': [
+    {'1': 'after_id', '3': 1, '4': 1, '5': 3, '10': 'afterId'},
+    {'1': 'limit', '3': 2, '4': 1, '5': 13, '10': 'limit'},
+    {'1': 'account', '3': 3, '4': 1, '5': 9, '10': 'account'},
+  ],
+};
+
+/// Descriptor for `AdminListUsersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminListUsersRequestDescriptor = $convert.base64Decode(
+    'ChVBZG1pbkxpc3RVc2Vyc1JlcXVlc3QSGQoIYWZ0ZXJfaWQYASABKANSB2FmdGVySWQSFAoFbG'
+    'ltaXQYAiABKA1SBWxpbWl0EhgKB2FjY291bnQYAyABKAlSB2FjY291bnQ=');
+
+@$core.Deprecated('Use adminUpdateUserRequestDescriptor instead')
+const AdminUpdateUserRequest$json = {
+  '1': 'AdminUpdateUserRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '9': 0, '10': 'name', '17': true},
+    {
+      '1': 'disabled',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'disabled',
+      '17': true
+    },
+    {'1': 'revoke_sessions', '3': 4, '4': 1, '5': 8, '10': 'revokeSessions'},
+  ],
+  '8': [
+    {'1': '_name'},
+    {'1': '_disabled'},
+  ],
+};
+
+/// Descriptor for `AdminUpdateUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminUpdateUserRequestDescriptor = $convert.base64Decode(
+    'ChZBZG1pblVwZGF0ZVVzZXJSZXF1ZXN0EhcKB3VzZXJfaWQYASABKANSBnVzZXJJZBIXCgRuYW'
+    '1lGAIgASgJSABSBG5hbWWIAQESHwoIZGlzYWJsZWQYAyABKAhIAVIIZGlzYWJsZWSIAQESJwoP'
+    'cmV2b2tlX3Nlc3Npb25zGAQgASgIUg5yZXZva2VTZXNzaW9uc0IHCgVfbmFtZUILCglfZGlzYW'
+    'JsZWQ=');
+
+@$core.Deprecated('Use adminUserResponseDescriptor instead')
+const AdminUserResponse$json = {
+  '1': 'AdminUserResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'user',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.ManagedUser',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `AdminUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminUserResponseDescriptor = $convert.base64Decode(
+    'ChFBZG1pblVzZXJSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YXR1c1'
+    'IGc3RhdHVzEisKBHVzZXIYAiABKAsyFy5haXJpbS51c2VyLk1hbmFnZWRVc2VyUgR1c2Vy');
+
+@$core.Deprecated('Use adminUsersResponseDescriptor instead')
+const AdminUsersResponse$json = {
+  '1': 'AdminUsersResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'users',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.user.ManagedUser',
+      '10': 'users'
+    },
+    {'1': 'next_after_id', '3': 3, '4': 1, '5': 3, '10': 'nextAfterId'},
+  ],
+};
+
+/// Descriptor for `AdminUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminUsersResponseDescriptor = $convert.base64Decode(
+    'ChJBZG1pblVzZXJzUmVzcG9uc2USKgoGc3RhdHVzGAEgASgLMhIuYWlyaW0udXNlci5TdGF0dX'
+    'NSBnN0YXR1cxItCgV1c2VycxgCIAMoCzIXLmFpcmltLnVzZXIuTWFuYWdlZFVzZXJSBXVzZXJz'
+    'EiIKDW5leHRfYWZ0ZXJfaWQYAyABKANSC25leHRBZnRlcklk');
+
+const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
+  '1': 'user',
+  '2': [
+    {
+      '1': 'Register',
+      '2': '.airim.user.RegisterRequest',
+      '3': '.airim.user.AuthResponse'
+    },
+    {
+      '1': 'Login',
+      '2': '.airim.user.LoginRequest',
+      '3': '.airim.user.AuthResponse'
+    },
+    {
+      '1': 'Logout',
+      '2': '.airim.user.LogoutRequest',
+      '3': '.airim.user.LogoutResponse'
+    },
+    {
+      '1': 'GetProfile',
+      '2': '.airim.user.GetProfileRequest',
+      '3': '.airim.user.ProfileResponse'
+    },
+    {
+      '1': 'GetMyProfile',
+      '2': '.airim.user.GetMyProfileRequest',
+      '3': '.airim.user.MyProfileResponse'
+    },
+    {
+      '1': 'UpdateProfile',
+      '2': '.airim.user.UpdateProfileRequest',
+      '3': '.airim.user.ProfileResponse'
+    },
+    {
+      '1': 'ApplyAvatarUpload',
+      '2': '.airim.user.ApplyAvatarUploadRequest',
+      '3': '.airim.user.ApplyAvatarUploadResponse'
+    },
+    {
+      '1': 'SetAvatar',
+      '2': '.airim.user.SetAvatarRequest',
+      '3': '.airim.user.ProfileResponse'
+    },
+    {
+      '1': 'InspectSession',
+      '2': '.airim.user.InspectSessionRequest',
+      '3': '.airim.user.InspectSessionResponse'
+    },
+    {
+      '1': 'ListActiveSessionDevices',
+      '2': '.airim.user.ActiveSessionDevicesRequest',
+      '3': '.airim.user.ActiveSessionDevicesResponse'
+    },
+    {
+      '1': 'RefreshSession',
+      '2': '.airim.user.RefreshSessionRequest',
+      '3': '.airim.user.AuthResponse'
+    },
+    {
+      '1': 'GetConversationPreferences',
+      '2': '.airim.user.GetConversationPreferencesRequest',
+      '3': '.airim.user.PreferencesResponse'
+    },
+    {
+      '1': 'SetConversationPreferences',
+      '2': '.airim.user.SetConversationPreferencesRequest',
+      '3': '.airim.user.PreferencesResponse'
+    },
+    {
+      '1': 'GetChatPolicy',
+      '2': '.airim.user.ChatPolicyRequest',
+      '3': '.airim.user.ChatPolicyResponse'
+    },
+    {
+      '1': 'AdminGetUser',
+      '2': '.airim.user.AdminGetUserRequest',
+      '3': '.airim.user.AdminUserResponse'
+    },
+    {
+      '1': 'AdminListUsers',
+      '2': '.airim.user.AdminListUsersRequest',
+      '3': '.airim.user.AdminUsersResponse'
+    },
+    {
+      '1': 'AdminUpdateUser',
+      '2': '.airim.user.AdminUpdateUserRequest',
+      '3': '.airim.user.AdminUserResponse'
+    },
+  ],
+  '3': {},
+};
+
+@$core.Deprecated('Use userServiceDescriptor instead')
+const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
+    userServiceBase$messageJson = {
+  '.airim.user.RegisterRequest': RegisterRequest$json,
+  '.airim.user.AuthResponse': AuthResponse$json,
+  '.airim.user.Profile': Profile$json,
+  '.airim.user.Status': Status$json,
+  '.airim.user.LoginRequest': LoginRequest$json,
+  '.airim.user.LogoutRequest': LogoutRequest$json,
+  '.airim.user.LogoutResponse': LogoutResponse$json,
+  '.airim.user.GetProfileRequest': GetProfileRequest$json,
+  '.airim.user.ProfileResponse': ProfileResponse$json,
+  '.airim.user.GetMyProfileRequest': GetMyProfileRequest$json,
+  '.airim.user.MyProfileResponse': MyProfileResponse$json,
+  '.airim.user.UpdateProfileRequest': UpdateProfileRequest$json,
+  '.airim.user.ApplyAvatarUploadRequest': ApplyAvatarUploadRequest$json,
+  '.airim.user.ApplyAvatarUploadResponse': ApplyAvatarUploadResponse$json,
+  '.airim.user.SetAvatarRequest': SetAvatarRequest$json,
+  '.airim.user.InspectSessionRequest': InspectSessionRequest$json,
+  '.airim.user.InspectSessionResponse': InspectSessionResponse$json,
+  '.airim.user.ActiveSessionDevicesRequest': ActiveSessionDevicesRequest$json,
+  '.airim.user.ActiveSessionDevicesResponse': ActiveSessionDevicesResponse$json,
+  '.airim.user.RefreshSessionRequest': RefreshSessionRequest$json,
+  '.airim.user.GetConversationPreferencesRequest':
+      GetConversationPreferencesRequest$json,
+  '.airim.user.PreferencesResponse': PreferencesResponse$json,
+  '.airim.user.ConversationPreferences': ConversationPreferences$json,
+  '.airim.user.SetConversationPreferencesRequest':
+      SetConversationPreferencesRequest$json,
+  '.airim.user.ChatPolicyRequest': ChatPolicyRequest$json,
+  '.airim.user.ChatPolicyResponse': ChatPolicyResponse$json,
+  '.airim.user.AdminGetUserRequest': AdminGetUserRequest$json,
+  '.airim.user.AdminUserResponse': AdminUserResponse$json,
+  '.airim.user.ManagedUser': ManagedUser$json,
+  '.airim.user.AdminListUsersRequest': AdminListUsersRequest$json,
+  '.airim.user.AdminUsersResponse': AdminUsersResponse$json,
+  '.airim.user.AdminUpdateUserRequest': AdminUpdateUserRequest$json,
+};
+
+/// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
+final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
+    'CgR1c2VyEkEKCFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS'
+    '51c2VyLkF1dGhSZXNwb25zZRI7CgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1ZXN0Ghgu'
+    'YWlyaW0udXNlci5BdXRoUmVzcG9uc2USPwoGTG9nb3V0EhkuYWlyaW0udXNlci5Mb2dvdXRSZX'
+    'F1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZRJICgpHZXRQcm9maWxlEh0uYWlyaW0u'
+    'dXNlci5HZXRQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNlEk4KDE'
+    'dldE15UHJvZmlsZRIfLmFpcmltLnVzZXIuR2V0TXlQcm9maWxlUmVxdWVzdBodLmFpcmltLnVz'
+    'ZXIuTXlQcm9maWxlUmVzcG9uc2USTgoNVXBkYXRlUHJvZmlsZRIgLmFpcmltLnVzZXIuVXBkYX'
+    'RlUHJvZmlsZVJlcXVlc3QaGy5haXJpbS51c2VyLlByb2ZpbGVSZXNwb25zZRJgChFBcHBseUF2'
+    'YXRhclVwbG9hZBIkLmFpcmltLnVzZXIuQXBwbHlBdmF0YXJVcGxvYWRSZXF1ZXN0GiUuYWlyaW'
+    '0udXNlci5BcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEkYKCVNldEF2YXRhchIcLmFpcmltLnVz'
+    'ZXIuU2V0QXZhdGFyUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNlElcKDkluc3'
+    'BlY3RTZXNzaW9uEiEuYWlyaW0udXNlci5JbnNwZWN0U2Vzc2lvblJlcXVlc3QaIi5haXJpbS51'
+    'c2VyLkluc3BlY3RTZXNzaW9uUmVzcG9uc2USbQoYTGlzdEFjdGl2ZVNlc3Npb25EZXZpY2VzEi'
+    'cuYWlyaW0udXNlci5BY3RpdmVTZXNzaW9uRGV2aWNlc1JlcXVlc3QaKC5haXJpbS51c2VyLkFj'
+    'dGl2ZVNlc3Npb25EZXZpY2VzUmVzcG9uc2USTQoOUmVmcmVzaFNlc3Npb24SIS5haXJpbS51c2'
+    'VyLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBoYLmFpcmltLnVzZXIuQXV0aFJlc3BvbnNlEmwKGkdl'
+    'dENvbnZlcnNhdGlvblByZWZlcmVuY2VzEi0uYWlyaW0udXNlci5HZXRDb252ZXJzYXRpb25Qcm'
+    'VmZXJlbmNlc1JlcXVlc3QaHy5haXJpbS51c2VyLlByZWZlcmVuY2VzUmVzcG9uc2USbAoaU2V0'
+    'Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLlNldENvbnZlcnNhdGlvblByZW'
+    'ZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZRJOCg1HZXRD'
+    'aGF0UG9saWN5Eh0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIuQ2'
+    'hhdFBvbGljeVJlc3BvbnNlEk4KDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQWRtaW5HZXRV'
+    'c2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2USUwoOQWRtaW5MaXN0VX'
+    'NlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLmFpcmltLnVzZXIuQWRt'
+    'aW5Vc2Vyc1Jlc3BvbnNlElQKD0FkbWluVXBkYXRlVXNlchIiLmFpcmltLnVzZXIuQWRtaW5VcG'
+    'RhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UaBODzGAE=');
