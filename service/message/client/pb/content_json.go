@@ -1,10 +1,6 @@
 package pb
 
-import (
-	"errors"
-
-	jjs "github.com/nyan233/jjs-go"
-)
+import "errors"
 
 // The gateway uses JSON with snake_case field names. Keep protobuf's oneof
 // wrappers out of the HTTP shape while retaining the union for PB clients.
@@ -17,12 +13,12 @@ type contentJSON struct {
 }
 
 func (m *MessageContent) MarshalJSON() ([]byte, error) {
-	return jjs.Marshal(contentJSON{Text: m.GetText(), RichText: m.GetRichText(), Media: m.GetMedia(), Link: m.GetLink(), Encrypted: m.GetEncrypted()})
+	return marshalContentJSON(contentJSON{Text: m.GetText(), RichText: m.GetRichText(), Media: m.GetMedia(), Link: m.GetLink(), Encrypted: m.GetEncrypted()})
 }
 
 func (m *MessageContent) UnmarshalJSON(data []byte) error {
 	var body contentJSON
-	if err := jjs.Unmarshal(data, &body); err != nil {
+	if err := unmarshalContentJSON(data, &body); err != nil {
 		return err
 	}
 	var alternatives []isMessageContent_Body
