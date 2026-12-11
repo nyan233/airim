@@ -1,0 +1,246 @@
+package main
+
+import (
+	"context"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/uniseg"
+)
+
+type screenUpdate struct {
+	text   string
+	header bool
+}
+
+type chatScreen struct {
+	screen   tcell.Screen
+	header   string
+	messages []string
+	draft    []rune
+	cursor   int
+	offset   int
+}
+
+func runScreen(parent context.Context, client *terminal) error {
+	screen, err := tcell.NewScreen()
+	if err != nil {
+		return err
+	}
+	if err := screen.Init(); err != nil {
+		return err
+	}
+	defer screen.Fini()
+
+	ctx, cancel := context.WithCancel(parent)
+	keys := make(chan tcell.Event, 16)
+	go screen.ChannelEvents(keys, ctx.Done())
+	lines := make(chan input, 1)
+	updates := make(chan screenUpdate, 32)
+	publish := func(update screenUpdate) {
+		select {
+		case updates <- update:
+		case <-ctx.Done():
+		}
+	}
+	client.out = func(text string) { publish(screenUpdate{text: text}) }
+	client.status = func(text string) { publish(screenUpdate{text: text, header: true}) }
+	done := make(chan struct{})
+	var loopError error
+	go func() {
+		defer close(done)
+		loopError = client.loop(ctx, lines)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	view := chatScreen{screen: screen, header: " AirIM"}
+	for {
+		view.draw()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-done:
+			return loopError
+		case update := <-updates:
+			if update.header {
+				view.header = update.text
+			} else {
+				view.append(update.text)
+			}
+		case event, open := <-keys:
+			if !open {
+				return nil
+			}
+			if key, ok := event.(*tcell.EventKey); ok && view.key(key, lines) {
+				return nil
+			}
+		}
+	}
+}
+
+func (v *chatScreen) append(text string) {
+	const maxLines = 500
+	v.messages = append(v.messages, strings.Split(text, "\n")...)
+	if len(v.messages) > maxLines {
+		copy(v.messages, v.messages[len(v.messages)-maxLines:])
+		v.messages = v.messages[:maxLines]
+	}
+}
+
+func (v *chatScreen) key(event *tcell.EventKey, lines chan<- input) bool {
+	_, height := v.screen.Size()
+	page := max(1, height-4)
+	switch event.Key() {
+	case tcell.KeyCtrlC, tcell.KeyCtrlD:
+		return true
+	case tcell.KeyPgUp:
+		v.offset += page
+	case tcell.KeyPgDn:
+		v.offset = max(0, v.offset-page)
+	case tcell.KeyEscape:
+		v.draft, v.cursor = nil, 0
+	case tcell.KeyEnter:
+		line := strings.TrimSpace(string(v.draft))
+		if line == "/quit" {
+			return true
+		}
+		if line == "" {
+			return false
+		}
+		select {
+		case lines <- input{line: line}:
+			v.draft, v.cursor, v.offset = nil, 0, 0
+		default:
+			v.append("A command is pending. Press Enter again when it completes.")
+		}
+	case tcell.KeyHome:
+		v.cursor = 0
+	case tcell.KeyEnd:
+		v.cursor = len(v.draft)
+	case tcell.KeyLeft:
+		v.cursor = max(0, v.cursor-1)
+	case tcell.KeyRight:
+		v.cursor = min(len(v.draft), v.cursor+1)
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		if v.cursor > 0 {
+			v.draft = slices.Delete(v.draft, v.cursor-1, v.cursor)
+			v.cursor--
+		}
+	case tcell.KeyDelete:
+		if v.cursor < len(v.draft) {
+			v.draft = slices.Delete(v.draft, v.cursor, v.cursor+1)
+		}
+	case tcell.KeyRune:
+		if r := event.Rune(); !unicode.IsControl(r) && len(v.draft) < 16*1024 {
+			if unicode.IsSpace(r) {
+				r = ' '
+			}
+			v.draft = slices.Insert(v.draft, v.cursor, r)
+			v.cursor++
+		}
+	}
+	return false
+}
+
+func (v *chatScreen) draw() {
+	v.screen.Clear()
+	w, h := v.screen.Size()
+	if w < 5 || h < 5 {
+		v.screen.HideCursor()
+		v.screen.Show()
+		return
+	}
+	plain := tcell.StyleDefault
+	banner := plain.Foreground(tcell.ColorWhite).Background(tcell.ColorNavy).Bold(true)
+	drawText(v.screen, 0, 0, w, v.header+strings.Repeat(" ", w), banner)
+
+	area := h - 3
+	rows := make([]string, 0, len(v.messages))
+	for _, message := range v.messages {
+		rows = append(rows, wrap(message, w-2)...)
+	}
+	v.offset = min(v.offset, max(0, len(rows)-area))
+	end := len(rows) - v.offset
+	start := max(0, end-area)
+	for i, line := range rows[start:end] {
+		drawText(v.screen, 1, i+1, w-2, line, plain)
+	}
+	drawText(v.screen, 1, h-2, w-2, "PgUp/PgDn scroll  ·  Enter send  ·  /help  ·  Ctrl+C quit", plain.Dim(true))
+	draft := maskedDraft(v.draft)
+	before, after := string(draft[:v.cursor]), string(draft[v.cursor:])
+	before, cells := tailWithin(before, w-3)
+	drawText(v.screen, 0, h-1, w, "> "+before+after, plain)
+	v.screen.ShowCursor(2+cells, h-1)
+	v.screen.Show()
+}
+
+var credentials = regexp.MustCompile(`^ *(?:/login|/register) +\S+ +(\S+)`)
+
+func maskedDraft(draft []rune) []rune {
+	text := string(draft)
+	match := credentials.FindStringSubmatchIndex(text)
+	if match == nil {
+		return draft
+	}
+	start := utf8.RuneCountInString(text[:match[2]])
+	length := utf8.RuneCountInString(text[match[2]:match[3]])
+	masked := slices.Clone(draft)
+	for i := start; i < start+length; i++ {
+		masked[i] = '*'
+	}
+	return masked
+}
+
+func drawText(screen tcell.Screen, x, y, width int, value string, style tcell.Style) {
+	g := uniseg.NewGraphemes(value)
+	for g.Next() {
+		cells := g.Width()
+		if cells > width {
+			return
+		}
+		if cells > 0 {
+			runes := g.Runes()
+			screen.SetContent(x, y, runes[0], runes[1:], style)
+			x += cells
+			width -= cells
+		}
+	}
+}
+
+func wrap(value string, width int) []string {
+	var lines []string
+	g := uniseg.NewGraphemes(value)
+	start, cells := 0, 0
+	for g.Next() {
+		position, _ := g.Positions()
+		if cells+g.Width() > width && position > start {
+			lines = append(lines, value[start:position])
+			start, cells = position, 0
+		}
+		cells += g.Width()
+	}
+	return append(lines, value[start:])
+}
+
+func tailWithin(value string, width int) (string, int) {
+	cells := uniseg.StringWidth(value)
+	if cells <= width {
+		return value, cells
+	}
+	g := uniseg.NewGraphemes(value)
+	for g.Next() {
+		cells -= g.Width()
+		if cells <= width {
+			_, end := g.Positions()
+			return value[end:], cells
+		}
+	}
+	return "", 0
+}

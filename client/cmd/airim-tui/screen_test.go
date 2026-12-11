@@ -1,0 +1,80 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+	clientpb "github.com/nyan233/airim/client/pb"
+	messagepb "github.com/nyan233/airim/service/message/client/pb"
+)
+
+func TestScreenKeepsMaskedDraftDuringIncomingMessage(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	screen.SetSize(80, 8)
+
+	const command = "/register alice secret-päss Alice"
+	view := chatScreen{screen: screen}
+	lines := make(chan input, 1)
+	for _, r := range command {
+		view.key(tcell.NewEventKey(tcell.KeyRune, r, 0), lines)
+	}
+	for i := 0; i < 20; i++ {
+		view.append("Earlier message")
+	}
+	view.append("Incoming message")
+	view.draw()
+	if line := screenLine(screen, 7); !strings.Contains(line, "/register alice *********** Alice") {
+		t.Fatalf("compose row = %q", line)
+	}
+	if line := screenLine(screen, 5); !strings.Contains(line, "Incoming message") {
+		t.Fatalf("last transcript row = %q", line)
+	}
+	view.key(tcell.NewEventKey(tcell.KeyPgUp, 0, 0), lines)
+	view.draw()
+	if line := screenLine(screen, 5); !strings.Contains(line, "Earlier message") {
+		t.Fatalf("scrolled transcript row = %q", line)
+	}
+	view.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0), lines)
+	if submitted := <-lines; submitted.line != command {
+		t.Fatal("submitted command was modified")
+	}
+}
+
+func TestLiveEchoDoesNotRepeatLocalSend(t *testing.T) {
+	var output []string
+	c := terminal{out: func(line string) { output = append(output, line) }}
+	c.sent[0] = sentMessage{chat: conversation{peer: 7}, id: 5}
+	event := &clientpb.RuntimeEvent{
+		PeerId: 7,
+		Kind:   clientpb.EventKind_MESSAGE_NEW,
+		Message: &messagepb.Entry{
+			MsgId: 5, SenderId: 6,
+			Content: &messagepb.MessageContent{Body: &messagepb.MessageContent_Text{
+				Text: &messagepb.TextContent{Text: "\x1b[2Jhello"},
+			}},
+		},
+	}
+	c.event(event)
+	if len(output) != 0 {
+		t.Fatalf("own message echoed to transcript: %q", output)
+	}
+	event.PeerId = 8
+	c.event(event)
+	if len(output) != 1 || strings.ContainsRune(output[0], '\x1b') {
+		t.Fatalf("message in another conversation = %q", output)
+	}
+}
+
+func screenLine(screen tcell.SimulationScreen, row int) string {
+	cells, width, _ := screen.GetContents()
+	var line strings.Builder
+	for _, cell := range cells[row*width : (row+1)*width] {
+		line.WriteString(string(cell.Runes))
+	}
+	return line.String()
+}

@@ -1,0 +1,411 @@
+// airim-tui is a terminal client for AirIM.
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unicode"
+
+	"github.com/nyan233/airim/client/core"
+	clientpb "github.com/nyan233/airim/client/pb"
+	contactpb "github.com/nyan233/airim/service/contact/client/pb"
+	grouppb "github.com/nyan233/airim/service/group/client/pb"
+	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	"golang.org/x/term"
+)
+
+const commands = `/register ACCOUNT PASSWORD [NAME]    /login ACCOUNT PASSWORD    /logout    /me
+/apply USER_ID    /accept USER_ID    /peer USER_ID
+/newgroup NAME    /invite USER_ID    /group GROUP_ID
+/history    /sync    /help    /quit
+Enter a message on its own line to send it to the selected chat.`
+
+type conversation struct {
+	peer  int64
+	group string
+}
+
+func (c conversation) String() string {
+	if c.group != "" {
+		return "group " + c.group
+	}
+	return fmt.Sprintf("peer %d", c.peer)
+}
+
+type terminal struct {
+	runtime *core.Runtime
+	chat    conversation
+	out     func(string)
+	status  func(string)
+	sent    [128]sentMessage
+	next    int
+	online  bool
+}
+
+type sentMessage struct {
+	chat conversation
+	id   int64
+}
+
+type input struct {
+	line string
+	err  error
+}
+
+func main() {
+	url := flag.String("gateway", "http://127.0.0.1:8080", "gateway base URL")
+	state := flag.String("state", ".airim-tui.pb", "protobuf state file (empty for temporary state)")
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, *url, *state); err != nil {
+		fmt.Fprintln(os.Stderr, "airim:", visible(err.Error()))
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, url, path string) (err error) {
+	gateway, err := core.NewGateway(url)
+	if err != nil {
+		return err
+	}
+	var store core.Store = core.NewMemoryStore()
+	if path != "" {
+		store = core.NewFileStore(path)
+	}
+	runtime, err := core.NewRuntime(gateway, store)
+	if err != nil {
+		return err
+	}
+	runtime.Start(ctx)
+	defer func() { err = errors.Join(err, runtime.Close()) }()
+	client := terminal{runtime: runtime}
+	if term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
+		return runScreen(ctx, &client)
+	}
+	client.out = func(line string) { fmt.Println(line) }
+	return client.loop(ctx, scanInput(ctx))
+}
+
+func scanInput(ctx context.Context) <-chan input {
+	lines := make(chan input)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(os.Stdin)
+		scanner.Buffer(make([]byte, 4096), 1024*1024)
+		for scanner.Scan() {
+			select {
+			case lines <- input{line: scanner.Text()}:
+			case <-ctx.Done():
+				return
+			}
+		}
+		if err := scanner.Err(); err != nil {
+			select {
+			case lines <- input{err: err}:
+			case <-ctx.Done():
+			}
+		}
+	}()
+	return lines
+}
+
+func (t *terminal) loop(ctx context.Context, lines <-chan input) error {
+	t.out(commands)
+	if t.runtime.Snapshot().GetSession() != nil {
+		t.me()
+	}
+	t.updateStatus()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case event, open := <-t.runtime.Events():
+			if !open {
+				return nil
+			}
+			t.event(event)
+		case next, open := <-lines:
+			if !open {
+				return nil
+			}
+			if next.err != nil {
+				return next.err
+			}
+			line := strings.TrimSpace(next.line)
+			if line == "" {
+				continue
+			}
+			if line == "/quit" {
+				return nil
+			}
+			op, cancel := context.WithTimeout(ctx, 30*time.Second)
+			err := t.handle(op, line)
+			cancel()
+			if err != nil {
+				t.out(visible(err.Error()))
+			}
+			t.updateStatus()
+		}
+	}
+}
+
+func (t *terminal) handle(ctx context.Context, line string) error {
+	if !strings.HasPrefix(line, "/") {
+		if t.chat == (conversation{}) {
+			return errors.New("select a chat with /peer USER_ID or /group GROUP_ID")
+		}
+		request := &messagepb.SendRequest{
+			PeerId: t.chat.peer, GroupId: t.chat.group,
+			Kind:    messagepb.Kind_KIND_TEXT,
+			Content: &messagepb.MessageContent{Body: &messagepb.MessageContent_Text{Text: &messagepb.TextContent{Text: line}}},
+		}
+		entry, err := t.runtime.SendMessage(ctx, request)
+		if err != nil {
+			return err
+		}
+		t.sent[t.next] = sentMessage{chat: t.chat, id: entry.GetMsgId()}
+		t.next = (t.next + 1) % len(t.sent)
+		t.printEntry(t.chat, entry)
+		return nil
+	}
+	command, arg, _ := strings.Cut(line, " ")
+	arg = strings.TrimSpace(arg)
+	switch command {
+	case "/help":
+		t.out(commands)
+	case "/me":
+		t.me()
+	case "/login", "/register":
+		return t.authenticate(ctx, command, arg)
+	case "/logout":
+		if err := t.runtime.Logout(ctx); err != nil {
+			return err
+		}
+		t.chat = conversation{}
+		t.out("Signed out.")
+	case "/peer", "/apply", "/accept", "/invite":
+		id, err := strconv.ParseInt(arg, 10, 64)
+		if err != nil || id <= 0 {
+			return fmt.Errorf("usage: %s USER_ID", command)
+		}
+		return t.userCommand(ctx, command, id)
+	case "/group":
+		if arg == "" {
+			return errors.New("usage: /group GROUP_ID")
+		}
+		result, err := t.runtime.Invoke(ctx, &grouppb.GroupRequest{GroupId: arg}, "group/Get")
+		if err != nil {
+			return err
+		}
+		t.selectGroup(result.(*grouppb.GroupResponse).GetGroup())
+	case "/newgroup":
+		return t.newGroup(ctx, arg)
+	case "/history":
+		return t.history(ctx)
+	case "/sync":
+		if err := t.runtime.Sync(ctx); err != nil {
+			return err
+		}
+		t.out("Sync complete.")
+	default:
+		return fmt.Errorf("unknown command %q. Use /help for commands", command)
+	}
+	return nil
+}
+
+func (t *terminal) authenticate(ctx context.Context, command, arg string) error {
+	fields := strings.Fields(arg)
+	if len(fields) < 2 || (command == "/login" && len(fields) != 2) {
+		if command == "/register" {
+			return errors.New("usage: /register ACCOUNT PASSWORD [NAME]")
+		}
+		return errors.New("usage: /login ACCOUNT PASSWORD")
+	}
+	var err error
+	if command == "/register" {
+		err = t.runtime.Register(ctx, fields[0], fields[1], strings.Join(fields[2:], " "))
+	} else {
+		err = t.runtime.Login(ctx, fields[0], fields[1])
+	}
+	if err == nil {
+		t.chat = conversation{}
+		clear(t.sent[:])
+		t.me()
+	}
+	return err
+}
+
+func (t *terminal) me() {
+	profile := t.runtime.Snapshot().GetSession().GetProfile()
+	if profile == nil {
+		t.out("Use /login or /register to start a session.")
+		return
+	}
+	t.out(fmt.Sprintf("Signed in as %s (user ID %d).", visible(profile.GetName()), profile.GetId()))
+}
+
+func (t *terminal) userCommand(ctx context.Context, command string, id int64) error {
+	switch command {
+	case "/peer":
+		t.chat = conversation{peer: id}
+		t.out(fmt.Sprintf("Selected %s.", t.chat))
+	case "/apply":
+		result, err := t.runtime.Invoke(ctx, &contactpb.PeerRequest{PeerId: id}, "contact/Apply")
+		if err != nil {
+			return err
+		}
+		t.out(fmt.Sprintf("Contact %d: %s.", id, result.(*contactpb.ContactResponse).GetContact().GetState()))
+	case "/accept":
+		return t.accept(ctx, id)
+	case "/invite":
+		if t.chat.group == "" {
+			return errors.New("select a group before inviting a user")
+		}
+		_, err := t.runtime.Invoke(ctx, &grouppb.MemberRequest{GroupId: t.chat.group, UserId: id}, "group/AddMember")
+		if err != nil {
+			return err
+		}
+		t.out(fmt.Sprintf("Added user %d to %s.", id, visible(t.chat.String())))
+	}
+	return nil
+}
+
+func (t *terminal) accept(ctx context.Context, id int64) error {
+	request := &contactpb.ListRequest{State: contactpb.State_STATE_PENDING, AfterPeerId: id - 1, Limit: 1}
+	result, err := t.runtime.Invoke(ctx, request, "contact/List")
+	if err != nil {
+		return err
+	}
+	pending := result.(*contactpb.ListResponse).GetContacts()
+	if len(pending) == 0 || pending[0].GetPeerId() != id || pending[0].GetRequestedBy() != id {
+		return fmt.Errorf("no incoming contact request from user %d", id)
+	}
+	response := &contactpb.RespondRequest{PeerId: id, ApplicationVersion: pending[0].GetApplicationVersion(), Accept: true}
+	if _, err := t.runtime.Invoke(ctx, response, "contact/Respond"); err != nil {
+		return err
+	}
+	t.out(fmt.Sprintf("Accepted contact %d.", id))
+	return nil
+}
+
+func (t *terminal) newGroup(ctx context.Context, name string) error {
+	if name == "" {
+		return errors.New("usage: /newgroup NAME")
+	}
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return err
+	}
+	request := &grouppb.CreateRequest{Name: name, RequestId: fmt.Sprintf("%x", id)}
+	result, err := t.runtime.Invoke(ctx, request, "group/Create")
+	if err != nil {
+		return err
+	}
+	t.selectGroup(result.(*grouppb.GroupResponse).GetGroup())
+	return nil
+}
+
+func (t *terminal) selectGroup(group *grouppb.Group) {
+	t.chat = conversation{group: group.GetGroupId()}
+	t.out(fmt.Sprintf("Selected group %s (%s).", visible(group.GetName()), visible(t.chat.group)))
+}
+
+func (t *terminal) history(ctx context.Context) error {
+	if t.chat == (conversation{}) {
+		return errors.New("select a chat with /peer USER_ID or /group GROUP_ID")
+	}
+	for _, state := range t.runtime.Snapshot().GetConversations() {
+		if state.GetPeerId() == t.chat.peer && state.GetGroupId() == t.chat.group && len(state.GetMessages()) > 0 {
+			for _, entry := range state.GetMessages() {
+				t.printEntry(t.chat, entry)
+			}
+			return nil
+		}
+	}
+	request := &messagepb.HistoryRequest{PeerId: t.chat.peer, GroupId: t.chat.group, Limit: 50}
+	result, err := t.runtime.Invoke(ctx, request, "message/History")
+	if err != nil {
+		return err
+	}
+	entries := result.(*messagepb.PageResponse).GetMessages()
+	if len(entries) == 0 {
+		t.out("No messages.")
+	}
+	for i := len(entries) - 1; i >= 0; i-- {
+		t.printEntry(t.chat, entries[i])
+	}
+	return nil
+}
+
+func (t *terminal) event(event *clientpb.RuntimeEvent) {
+	switch event.GetKind() {
+	case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED:
+		if entry := event.GetMessage(); entry != nil {
+			chat := conversation{peer: event.GetPeerId(), group: event.GetGroupId()}
+			if event.GetKind() == clientpb.EventKind_MESSAGE_NEW {
+				for _, sent := range t.sent {
+					if sent == (sentMessage{chat: chat, id: entry.GetMsgId()}) {
+						return
+					}
+				}
+			}
+			t.printEntry(chat, entry)
+		}
+	case clientpb.EventKind_ERROR:
+		t.out("airim: " + visible(event.GetDetail()))
+	case clientpb.EventKind_CONNECTED, clientpb.EventKind_DISCONNECTED, clientpb.EventKind_STATE:
+		if event.GetKind() != clientpb.EventKind_STATE {
+			t.online = event.GetKind() == clientpb.EventKind_CONNECTED
+		}
+		t.updateStatus()
+	}
+}
+
+func (t *terminal) updateStatus() {
+	if t.status == nil {
+		return
+	}
+	account := "Signed out"
+	if profile := t.runtime.Snapshot().GetSession().GetProfile(); profile != nil {
+		account = fmt.Sprintf("%s (%d) · reconnecting", visible(profile.GetName()), profile.GetId())
+		if t.online {
+			account = fmt.Sprintf("%s (%d) · online", visible(profile.GetName()), profile.GetId())
+		}
+	}
+	chat := "No chat selected"
+	if t.chat != (conversation{}) {
+		chat = visible(t.chat.String())
+	}
+	t.status(" AirIM  |  " + account + "  |  " + chat)
+}
+
+func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
+	content := entry.GetKind().String()
+	if text := entry.GetContent().GetText(); text != nil {
+		content = text.GetText()
+	}
+	if entry.GetRevokedAtMs() != 0 {
+		content = "[revoked]"
+	}
+	t.out(fmt.Sprintf("[%s #%d] %d: %s", visible(chat.String()), entry.GetMsgId(), entry.GetSenderId(), visible(content)))
+}
+
+func visible(value string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, value)
+}

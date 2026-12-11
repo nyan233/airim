@@ -29,6 +29,10 @@ go.work.sum
 # env file
 .env
 
+# Local TUI device state (credentials and message cache)
+.airim-tui.pb
+/client/*.pb
+
 # Editor/IDE
 # .idea/
 # .vscode/
