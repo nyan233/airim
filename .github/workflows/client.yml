@@ -1,0 +1,51 @@
+name: Client CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Client on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, library: libairim.so}
+          - {os: macos-15, library: libairim.dylib}
+          - {os: windows-2022, library: airim.dll}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: client/go.sum
+      - name: Test the core and TUI
+        run: go -C client test ./...
+      - name: Build native library
+        run: go -C client build -buildmode=c-shared -o ${{ matrix.library }} ./cmd/airim-c
+        env:
+          CGO_ENABLED: "1"
+      - name: Verify the C ABI
+        run: python client/test/native_smoke.py client/${{ matrix.library }}
+      - name: Build browser entry point
+        if: runner.os == 'Linux'
+        run: GOOS=js GOARCH=wasm go -C client build -o "$RUNNER_TEMP/airim.wasm" ./cmd/airim-wasm
+      - name: Run the browser binding in Chrome
+        if: runner.os == 'Linux'
+        run: python client/test/browser_smoke.py "$RUNNER_TEMP/airim.wasm" "$(go -C client env GOROOT)"
+      - name: Build Android arm64 library
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash client/mobile/build-android.sh "$RUNNER_TEMP/airim-android"
+      - name: Build iOS arm64 archive
+        if: runner.os == 'macOS'
+        run: bash client/mobile/build-ios.sh "$RUNNER_TEMP/airim-ios"

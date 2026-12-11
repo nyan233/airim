@@ -63,3 +63,4 @@ jq '.syscalls += [
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
 go -C "$root/service/message" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
 go -C "$root/service/admin" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
+go -C "$root/client" test -tags integration ./core -run '^TestComposeClient' -count=1 -timeout 2m -v
