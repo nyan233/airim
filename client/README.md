@@ -1,0 +1,129 @@
+# AirIM 客户端
+
+客户端 Go 模块位于 `client/`。Go 程序、原生 C ABI 和浏览器 WebAssembly 都使用同一个 Go 运行时处理设备会话、待发送队列、消息补拉和实时事件。
+
+## 在两个终端聊天
+
+按照[仓库说明](../README.md)启动服务。从 `client/` 在两个终端分别运行以下命令。
+
+```sh
+go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state alice.pb
+go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
+```
+
+1. Alice 输入 `/register alice_demo password123 Alice`，Bob 输入 `/register bob_demo password123 Bob`。已有账号使用 `/login ACCOUNT PASSWORD`。登录成功或执行 `/me` 时，客户端会显示当前账号的用户 ID。
+2. Alice 输入 `/apply BOB_ID`，Bob 输入 `/accept ALICE_ID`。两边分别输入 `/peer 对方用户ID`，随后直接输入一行文字发送。
+3. Alice 输入 `/newgroup Demo` 建群，再输入 `/invite BOB_ID`。Bob 输入 `/group GROUP_ID` 选择该群。两边都可以继续输入文字发送。
+4. `/history` 查看当前会话的历史，`/sync` 主动补拉，`/quit` 关闭客户端。使用相同状态文件重新启动时，客户端会恢复该设备的会话和本地缓存。使用 `/logout` 退出账号。
+
+交互终端上方显示账号和会话，中间显示消息，下方输入命令或聊天内容。`Page Up` 和 `Page Down` 滚动消息，`Enter` 提交输入。登录和注册命令中的密码在输入栏中显示为星号。重定向标准输入或输出时，客户端使用逐行模式。
+
+为不同客户端实例选择独立的状态文件。文件内包含会话凭据、消息缓存及待发送消息。使用 `-state ""` 可以在进程内临时保存状态。
+
+## Go 库
+
+将 `github.com/nyan233/airim/client/core` 和相应服务的 PB 包导入 Go 应用。在仓库内开发时，从 `client/` 执行 `go test ./...`。
+
+```go
+gateway, err := core.NewGateway("http://127.0.0.1:8080")
+if err != nil {
+    return err
+}
+runtime, err := core.NewRuntime(gateway, core.NewFileStore("device.pb"))
+if err != nil {
+    return err
+}
+runtime.Start(ctx)
+defer runtime.Close()
+
+if runtime.Snapshot().GetSession() == nil {
+    if err := runtime.Login(ctx, account, password); err != nil {
+        return err
+    }
+}
+return runtime.Send(ctx, peerID, "你好")
+```
+
+`Runtime.Events()` 提供实时事件，`Runtime.Snapshot()` 提供本地状态。使用 `SendMessage` 发送任意受支持的消息内容，并可提供自己的 `client_msg_id`。使用 `Runtime.Invoke(ctx, request, "group/ListMyGroups")` 等方法执行其他公共操作，运行时为支持该字段且未填写的请求补入当前 `session_token`。用 `errors.As` 提取服务类型化错误，再按源服务和 PB 错误码处理。
+
+## C 和 WebAssembly 的 protobuf 接口
+
+两种绑定都接受 `InvokeRequest`，返回 `InvokeResponse`。请求的 `Any` 包装该方法对应的 PB 类型，成功时解包响应的 `Any`，失败时读取 `ServiceError` 的来源、数值错误码和说明。事件接口返回 `RuntimeEvent`。[调用协议](../pb/client/protocol.proto) · [事件协议](../pb/client/runtime.proto)
+
+生成 Dart 或其他语言的绑定时，以仓库根目录的 `pb/` 作为 Protobuf 导入根目录。下列命令可从仓库根目录导出包含公共请求、事件及依赖类型的描述符集，用于检查类型或接入宿主的代码生成流程。
+
+```sh
+protoc -I pb --include_imports --descriptor_set_out=airim-client.pb client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto message/api.proto key/api.proto media/api.proto
+```
+
+| Route | 输入 | 成功输出 |
+| --- | --- | --- |
+| `runtime/Login`、`runtime/Register` | `airim.client.RuntimeCredentials` | `google.protobuf.Empty` |
+| `runtime/Logout`、`runtime/Sync` | `google.protobuf.Empty` | `google.protobuf.Empty` |
+| `runtime/Snapshot` | `google.protobuf.Empty` | `airim.client.RuntimeState` |
+| `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
+| `runtime/Send`、`message/Send` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
+| `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
+
+运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。`runtime/Send` 和 `message/Send` 使用当前会话及持久化发送队列。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
+
+### C
+
+从 `client/` 使用可用的 C 编译器和启用 CGO 的 Go 工具链构建。
+
+```sh
+CGO_ENABLED=1 go build -buildmode=c-shared -o libairim.so ./cmd/airim-c
+```
+
+macOS 可使用 `libairim.dylib`。Windows PowerShell 下使用 MinGW-w64，确认 `gcc` 在 `PATH` 上，再执行以下命令。
+
+```powershell
+$env:CGO_ENABLED = '1'
+go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
+```
+
+在宿主程序中包含生成的头文件。用 `AirimOpen(gateway_url, state_path, &handle, &out, &size)` 获取句柄，空路径表示内存存储。用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
+
+返回 0 表示 ABI 调用成功，业务结果由 protobuf 响应给出。返回 -1 时，输出缓冲区可包含 UTF-8 错误文字。输出按长度读取，每个非空输出用 `AirimFree(out)` 释放。输入缓冲区在调用期间有效，调用完成后由宿主管理。可用 `python test/native_smoke.py ./libairim.so` 验证导出和设备状态恢复。
+
+### 浏览器 WebAssembly
+
+从 `client/` 构建 WASM，并复制来自同一 Go 工具链的 JavaScript 运行时。
+
+```sh
+GOOS=js GOARCH=wasm go build -o airim.wasm ./cmd/airim-wasm
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
+```
+
+通过 HTTP(S) 提供这两个文件。使用同源反向代理时，配置网关 HTTP 路由和 MQTT WebSocket。跨源部署应为 HTTP 请求配置 CORS，并允许页面连接服务返回的 MQTT WebSocket 地址。
+
+```html
+<script src="/wasm_exec.js"></script>
+<script type="module">
+  const go = new Go();
+  const response = await fetch("/airim.wasm");
+  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
+  void go.run(instance);
+
+  const api = globalThis.airim;
+  const handle = await api.open(location.origin, "demo-device");
+  // 使用生成的 protobuf 绑定组装 InvokeRequest，再通过 api.call(handle, requestBytes) 发送。
+  // 应用退出时调用 await api.close(handle)。
+</script>
+```
+
+`open(url, storageKey?)`、`call(handle, bytes)`、`nextEvent(handle, timeoutMs)` 和 `close(handle)` 都返回 Promise。请求和响应使用 `Uint8Array`，事件轮询在超时时解析为 `null`。参数和绑定错误会拒绝 Promise，业务错误出现在 `InvokeResponse` 中。省略存储键时使用内存状态。提供存储键后，状态保存在当前源的 `localStorage` 中，每个同时运行的客户端实例使用独立的键。
+
+### Android 和 iOS
+
+移动端通过 Dart FFI 使用同一 C ABI。从仓库根目录运行对应脚本，输出目录可自行指定。
+
+```sh
+ANDROID_NDK_HOME=/path/to/ndk bash client/mobile/build-android.sh /tmp/airim-android
+bash client/mobile/build-ios.sh /tmp/airim-ios
+```
+
+- Android 在 Linux 或 macOS 上使用 NDK，生成面向 API 24 及以上的 `arm64-v8a/libairim.so` 和 `libairim.h`。将共享库放入宿主 Android 模块的 `src/main/jniLibs/arm64-v8a/`，通过 `DynamicLibrary.open('libairim.so')` 加载。
+- iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 五个 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
+
+将状态文件放在宿主应用的私有持久化目录。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。

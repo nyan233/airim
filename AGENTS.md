@@ -22,4 +22,4 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 
 ## 桌面客户端
 
-使用 Electron 开发跨平台桌面客户端。可以提出其他方案，说明它能更好地满足哪项客户端需求，经项目维护者确认后再调整选型。
+Windows、macOS 和 Linux 图形客户端使用 Flutter。桌面端、移动端、浏览器和 Go TUI 共用 Go 通信核心，接口及事件边界见 [客户端核心库设计](docs/CLIENT_CORE.md)。

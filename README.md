@@ -4,6 +4,8 @@ airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包�
 
 ## 本地开发启动
 
+Go TUI 可连接本地网关，在两个终端中注册、添加联系人和聊天。Go、原生应用和浏览器共用客户端核心库。[客户端使用与构建](client/README.md)
+
 在已安装 Docker Engine 和 Docker Compose 的主机上，从仓库根目录执行：
 
 ```sh
