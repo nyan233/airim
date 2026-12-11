@@ -8,8 +8,8 @@ require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
-	github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6
-	github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6
+	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
+	github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f
 	golang.org/x/crypto v0.41.0
 	google.golang.org/protobuf v1.36.8
 )

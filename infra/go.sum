@@ -42,10 +42,10 @@ github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 h1:iZt2+MFiClVeCBgO
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1/go.mod h1:NZCBvDdUkk5VIaa5DFSucQV+BhllNBFu0CsQKSSNaTk=
 github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c h1:ES2dse60PNF+o4EZQIO7tDLmWpB9xFO7wyxAGq8YPhs=
 github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c/go.mod h1:w5BQJrfgzoXJ9dYUHiv/e6p2ta8FA0JTqTljZA2zEIw=
-github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6 h1:jvtxSEp9EiuNRyKsShtKYoJE65fKBlu0rSw5YQLjX/A=
-github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6/go.mod h1:SIn/7LgEZOjaVlkyinW+UK+NQau3phm6Lh7Oz2UC3LY=
-github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6 h1:CtF26KxNB5CmT+T2oWCd5N5D9r9NvrGlaaSYHkLgmkc=
-github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6/go.mod h1:serDGi7QvQQS1Jj405hJKYoplxQk7EmwslCNVa5VUhM=
+github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f h1:X3ShfaUAKfTB1BPxnLguaCQZ1hYMm3saI9Ahn1FzGTQ=
+github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f/go.mod h1:SIn/7LgEZOjaVlkyinW+UK+NQau3phm6Lh7Oz2UC3LY=
+github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f h1:oNT407anIoAlMQKZ7m/+TPUvS38vQSH1JXwjlliwPiY=
+github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f/go.mod h1:UgO9six/B177FSanBl4o1LwlhJWVV7LK7+zDC3QCaM4=
 github.com/pelletier/go-toml/v2 v2.3.1 h1:MYEvvGnQjeNkRF1qUuGolNtNExTDwct51yp7olPtrEc=
 github.com/pelletier/go-toml/v2 v2.3.1/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
 github.com/pingcap/errors v0.11.0/go.mod h1:Oi8TUi2kEtXXLMJk9l1cGmz20kV3TaQ0usTwv5KuLY8=

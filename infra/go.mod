@@ -11,8 +11,8 @@ require (
 	github.com/mochi-mqtt/server/v2 v2.7.9
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
-	github.com/nyan233/sokv v0.0.0-20261206110048-a7c3465061d6
-	github.com/nyan233/sokv/sql v0.0.0-20261206110048-a7c3465061d6
+	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
+	github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f
 	github.com/pelletier/go-toml/v2 v2.3.1
 	github.com/prometheus/client_golang v1.23.2
 	github.com/prometheus/common v0.66.1
