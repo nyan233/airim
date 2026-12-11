@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package airim.client;
+option go_package = "github.com/nyan233/airim/client/pb;pb";
+
+import "client/protocol.proto";
+import "message/api.proto";
+import "infra/mqtt/api.proto";
+import "user/api.proto";
+
+message RuntimeState {
+  string device_instance_id = 1;
+  airim.user.AuthResponse session = 2;
+  repeated ConversationState conversations = 3;
+  repeated PendingSend pending_sends = 4;
+  int64 owner_id = 5;
+  string gateway_endpoint = 6;
+}
+
+message ConversationState {
+  int64 peer_id = 1;
+  string group_id = 2;
+  int64 cursor = 3;
+  int64 confirmed_cursor = 4;
+  repeated airim.message.Entry messages = 5;
+  airim.message.ReadState own_read = 6;
+  airim.message.ReadState peer_read = 7;
+}
+
+message PendingSend {
+  string client_msg_id = 1;
+  int64 peer_id = 2;
+  string group_id = 3;
+  reserved 4;
+  airim.message.Kind kind = 5;
+  airim.message.MessageContent content = 6;
+}
+
+enum EventKind {
+  EVENT_UNSPECIFIED = 0;
+  STATE = 1;
+  CONNECTED = 2;
+  DISCONNECTED = 3;
+  MESSAGE_NEW = 4;
+  MESSAGE_REVOKED = 5;
+  MESSAGE_READ = 6;
+  ERROR = 7;
+  MESSAGE_PEER_READ = 8;
+  NOTIFICATION = 9;
+}
+
+message RuntimeEvent {
+  EventKind kind = 1;
+  int64 peer_id = 2;
+  string group_id = 3;
+  int64 message_id = 4;
+  string detail = 5;
+  string event_id = 6;
+  airim.infra.mqtt.Notification notification = 7;
+  ServiceError error = 8;
+  airim.message.Entry message = 9;
+}

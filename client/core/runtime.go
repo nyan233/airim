@@ -1,0 +1,417 @@
+package core
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	clientpb "github.com/nyan233/airim/client/pb"
+	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+)
+
+var (
+	ErrClosed       = errors.New("client runtime is closed")
+	ErrNoSession    = errors.New("sign in to continue")
+	ErrStateGateway = errors.New("client state belongs to a different gateway or has no gateway binding")
+)
+
+type rpcInvoker interface {
+	Invoke(context.Context, proto.Message, string) (proto.Message, error)
+}
+
+// Runtime owns a single local device, one active session, and its message cache.
+type Runtime struct {
+	gateway rpcInvoker
+	store   Store
+
+	op        sync.Mutex
+	mu        sync.Mutex
+	state     *clientpb.RuntimeState
+	events    chan *clientpb.RuntimeEvent
+	wake      chan struct{}
+	ctx       context.Context
+	cancel    context.CancelFunc
+	interrupt context.CancelFunc
+	started   bool
+	active    bool
+	worker    sync.WaitGroup
+	closeOnce sync.Once
+}
+
+func NewRuntime(gateway *Gateway, store Store) (*Runtime, error) {
+	if gateway == nil || gateway.canonicalURL == "" {
+		return nil, errors.New("client runtime requires a gateway")
+	}
+	return newRuntime(gateway, store, gateway.canonicalURL)
+}
+
+func newRuntime(gateway rpcInvoker, store Store, endpoint string) (*Runtime, error) {
+	if store == nil {
+		return nil, errors.New("client runtime requires a store")
+	}
+	data, err := store.Load()
+	if err != nil {
+		return nil, fmt.Errorf("load client state: %w", err)
+	}
+	state := &clientpb.RuntimeState{}
+	if err := proto.Unmarshal(data, state); err != nil {
+		return nil, fmt.Errorf("decode client state: %w", err)
+	}
+	if len(data) != 0 && state.GetGatewayEndpoint() != endpoint {
+		return nil, ErrStateGateway
+	}
+	state.GatewayEndpoint = endpoint
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &Runtime{gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	if state.DeviceInstanceId == "" {
+		state.DeviceInstanceId, err = newID()
+		if err == nil {
+			err = r.commit(state)
+		}
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+	}
+	return r, nil
+}
+
+func newID() (string, error) {
+	var id [16]byte
+	_, err := rand.Read(id[:])
+	return hex.EncodeToString(id[:]), err
+}
+
+func (r *Runtime) Start(ctx context.Context) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.started || r.ctx.Err() != nil {
+		return
+	}
+	r.started = true
+	r.worker.Add(1)
+	go func() {
+		defer r.worker.Done()
+		runCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(r.ctx, cancel)
+		defer stop()
+		r.run(runCtx)
+	}()
+}
+
+func (r *Runtime) SetActive(active bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.active != active && r.ctx.Err() == nil {
+		r.active = active
+		r.signalLocked()
+	}
+}
+
+func (r *Runtime) signalLocked() {
+	if r.interrupt != nil {
+		r.interrupt()
+	}
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (r *Runtime) Close() error {
+	r.closeOnce.Do(func() {
+		r.mu.Lock()
+		r.cancel()
+		r.mu.Unlock()
+		r.worker.Wait()
+		r.op.Lock()
+		defer r.op.Unlock()
+		close(r.events)
+	})
+	return nil
+}
+
+func (r *Runtime) Events() <-chan *clientpb.RuntimeEvent { return r.events }
+
+func (r *Runtime) Snapshot() *clientpb.RuntimeState {
+	state := r.cloneState()
+	if state.GetSession().GetSessionToken() == "" {
+		state.OwnerId = 0
+		state.Conversations = nil
+		state.PendingSends = nil
+	}
+	return state
+}
+
+func (r *Runtime) cloneState() *clientpb.RuntimeState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return proto.Clone(r.state).(*clientpb.RuntimeState)
+}
+
+func (r *Runtime) emit(event *clientpb.RuntimeEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.emitLocked(event)
+}
+
+func (r *Runtime) emitForSession(token string, event *clientpb.RuntimeEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if token == r.state.GetSession().GetSessionToken() {
+		r.emitLocked(event)
+	}
+}
+
+func (r *Runtime) emitLocked(event *clientpb.RuntimeEvent) {
+	if r.ctx.Err() != nil {
+		return
+	}
+	select {
+	case r.events <- event:
+	default:
+		// Events are change notifications. Consumers can always read the current snapshot.
+		select {
+		case <-r.events:
+		default:
+		}
+		select {
+		case r.events <- event:
+		default:
+		}
+	}
+}
+
+func (r *Runtime) commit(state *clientpb.RuntimeState) error {
+	data, err := proto.Marshal(state)
+	if err == nil {
+		err = r.store.Save(data)
+	}
+	if err != nil {
+		return fmt.Errorf("save client state: %w", err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
+		r.clearEventsLocked()
+		r.signalLocked()
+	}
+	r.state = proto.Clone(state).(*clientpb.RuntimeState)
+	r.emitLocked(&clientpb.RuntimeEvent{Kind: clientpb.EventKind_STATE})
+	return nil
+}
+
+func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
+	r.op.Lock()
+	defer r.op.Unlock()
+	if r.ctx.Err() != nil {
+		return ErrClosed
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(r.ctx, cancel)
+	defer stop()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fn(ctx, r.cloneState())
+}
+
+func invoke[T proto.Message](ctx context.Context, r *Runtime, route string, request proto.Message) (T, error) {
+	var zero T
+	response, err := r.gateway.Invoke(ctx, request, route)
+	if err != nil {
+		return zero, err
+	}
+	typed, ok := response.(T)
+	if !ok {
+		return zero, fmt.Errorf("%s returned %T, expected %T", route, response, zero)
+	}
+	return typed, nil
+}
+
+func (r *Runtime) Login(ctx context.Context, account, password string) error {
+	_, err := r.authenticate(ctx, "user/Login", func(device string) proto.Message {
+		return &userpb.LoginRequest{Account: account, Password: password, DeviceInstanceId: device}
+	})
+	return err
+}
+
+func (r *Runtime) Register(ctx context.Context, account, password, name string) error {
+	_, err := r.authenticate(ctx, "user/Register", func(device string) proto.Message {
+		return &userpb.RegisterRequest{Account: account, Password: password, Name: name, DeviceInstanceId: device}
+	})
+	return err
+}
+
+func (r *Runtime) authenticate(ctx context.Context, route string, request func(string) proto.Message) (*userpb.AuthResponse, error) {
+	var response *userpb.AuthResponse
+	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		auth, err := invoke[*userpb.AuthResponse](ctx, r, route, request(state.DeviceInstanceId))
+		if err != nil {
+			return err
+		}
+		if auth.GetSessionToken() == "" || auth.GetProfile().GetId() <= 0 || auth.GetDeviceId() == "" || auth.GetDeviceKey() == "" || auth.GetMqttTopic() == "" || auth.GetMqttUrl() == "" {
+			return fmt.Errorf("%s returned incomplete device credentials", route)
+		}
+		if state.OwnerId == auth.Profile.Id && state.GetSession().GetDeviceId() != auth.DeviceId {
+			for _, conversation := range state.Conversations {
+				conversation.ConfirmedCursor = 0
+			}
+		}
+		if state.OwnerId != auth.Profile.Id {
+			state.Conversations = nil
+			state.PendingSends = nil
+		}
+		state.OwnerId, state.Session = auth.Profile.Id, auth
+		if err := r.commit(state); err != nil {
+			return err
+		}
+		response = auth
+		return nil
+	})
+	return response, err
+}
+
+func (r *Runtime) Logout(ctx context.Context) error {
+	_, err := r.logout(ctx, "")
+	return err
+}
+
+func (r *Runtime) logout(ctx context.Context, expectedToken string) (*userpb.LogoutResponse, error) {
+	response := &userpb.LogoutResponse{}
+	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		token := state.GetSession().GetSessionToken()
+		if expectedToken != "" && expectedToken != token {
+			return ErrNoSession
+		}
+		if token == "" {
+			return nil
+		}
+		state.Session = nil
+		if err := r.commit(state); err != nil {
+			return err
+		}
+		var err error
+		response, err = invoke[*userpb.LogoutResponse](ctx, r, "user/Logout", &userpb.LogoutRequest{SessionToken: token})
+		return err
+	})
+	return response, err
+}
+
+// RefreshSession rotates the active token while retaining its device credentials.
+func (r *Runtime) RefreshSession(ctx context.Context) (*userpb.AuthResponse, error) {
+	return r.refreshSession(ctx, "")
+}
+
+func (r *Runtime) refreshSession(ctx context.Context, expectedToken string) (*userpb.AuthResponse, error) {
+	var response *userpb.AuthResponse
+	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		token, err := sessionToken(state)
+		if err != nil {
+			return err
+		}
+		if expectedToken != "" && expectedToken != token {
+			return ErrNoSession
+		}
+		auth, err := invoke[*userpb.AuthResponse](ctx, r, "user/RefreshSession", &userpb.RefreshSessionRequest{SessionToken: token})
+		if err != nil {
+			return err
+		}
+		session := state.Session
+		if auth.GetSessionToken() == "" || auth.GetExpiresAt() <= time.Now().Unix() ||
+			auth.GetProfile().GetId() != state.OwnerId || auth.GetDeviceId() != session.GetDeviceId() {
+			return errors.New("user/RefreshSession returned inconsistent session identity")
+		}
+		session.SessionToken, session.ExpiresAt, session.Profile = auth.SessionToken, auth.ExpiresAt, auth.Profile
+		if auth.GetMqttUrl() != "" {
+			session.MqttUrl = auth.MqttUrl
+		}
+		if err := r.commit(state); err != nil {
+			return err
+		}
+		response = session
+		return nil
+	})
+	return response, err
+}
+
+func sessionToken(state *clientpb.RuntimeState) (string, error) {
+	session := state.GetSession()
+	if session.GetSessionToken() == "" || session.GetExpiresAt() <= time.Now().Unix() {
+		return "", ErrNoSession
+	}
+	return session.SessionToken, nil
+}
+
+// Invoke calls a gateway operation using the active token when the request's
+// session_token field is empty.
+func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route string) (proto.Message, error) {
+	switch route {
+	case "user/Login":
+		if typed, ok := request.(*userpb.LoginRequest); ok && typed != nil {
+			return r.authenticate(ctx, route, func(device string) proto.Message {
+				return &userpb.LoginRequest{Account: typed.Account, Password: typed.Password, DeviceInstanceId: device}
+			})
+		}
+	case "user/Register":
+		if typed, ok := request.(*userpb.RegisterRequest); ok && typed != nil {
+			return r.authenticate(ctx, route, func(device string) proto.Message {
+				return &userpb.RegisterRequest{Account: typed.Account, Password: typed.Password, Name: typed.Name, DeviceInstanceId: device}
+			})
+		}
+	case "user/Logout":
+		if typed, ok := request.(*userpb.LogoutRequest); ok && typed != nil {
+			return r.logout(ctx, typed.GetSessionToken())
+		}
+	case "user/RefreshSession":
+		if typed, ok := request.(*userpb.RefreshSessionRequest); ok && typed != nil {
+			return r.refreshSession(ctx, typed.GetSessionToken())
+		}
+	case "message/Send":
+		if typed, ok := request.(*messagepb.SendRequest); ok && typed != nil {
+			entry, err := r.SendMessage(ctx, typed)
+			if err != nil {
+				return nil, err
+			}
+			return &messagepb.MessageResponse{Message: entry}, nil
+		}
+	}
+	var response proto.Message
+	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		if request != nil && request.ProtoReflect().IsValid() {
+			fields := request.ProtoReflect().Descriptor().Fields()
+			tokenField := fields.ByName("session_token")
+			if tokenField != nil && tokenField.Kind() == protoreflect.StringKind && request.ProtoReflect().Get(tokenField).String() == "" {
+				token, err := sessionToken(state)
+				if err != nil {
+					return err
+				}
+				request = proto.Clone(request)
+				request.ProtoReflect().Set(tokenField, protoreflect.ValueOfString(token))
+			}
+		}
+		var err error
+		response, err = r.gateway.Invoke(ctx, request, route)
+		return err
+	})
+	return response, err
+}
+
+func (r *Runtime) clearEventsLocked() {
+	for {
+		select {
+		case <-r.events:
+		default:
+			return
+		}
+	}
+}

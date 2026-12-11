@@ -1,0 +1,254 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"time"
+
+	"github.com/coder/websocket"
+	mqtt "github.com/eclipse/paho.mqtt.golang"
+	clientpb "github.com/nyan233/airim/client/pb"
+	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	"github.com/nyan233/airim/infra/service/mqtt/connectauth"
+	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
+)
+
+const (
+	reconnectMin   = time.Second
+	reconnectMax   = 30 * time.Second
+	reconcileEvery = time.Minute
+)
+
+func (r *Runtime) emitError(err error) {
+	r.emitErrorForSession("", err)
+}
+
+func (r *Runtime) emitErrorForSession(token string, err error) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, ErrClosed) {
+		return
+	}
+	event := &clientpb.RuntimeEvent{Kind: clientpb.EventKind_ERROR, Error: ErrorStatus(err), Detail: err.Error()}
+	if token == "" {
+		r.emit(event)
+	} else {
+		r.emitForSession(token, event)
+	}
+}
+
+func (r *Runtime) run(ctx context.Context) {
+	backoff := reconnectMin
+	for ctx.Err() == nil {
+		r.mu.Lock()
+		select {
+		case <-r.wake:
+		default:
+		}
+		auth := r.state.GetSession()
+		active := r.active
+		connectionCtx, cancel := context.WithCancel(ctx)
+		r.interrupt = cancel
+		r.mu.Unlock()
+
+		if !active || auth.GetSessionToken() == "" || auth.GetExpiresAt() <= time.Now().Unix() {
+			cancel()
+			select {
+			case <-ctx.Done():
+			case <-r.wake:
+				backoff = reconnectMin
+			}
+			continue
+		}
+		deadline := time.Unix(auth.ExpiresAt, 0)
+		attempt, end := context.WithDeadline(connectionCtx, deadline)
+		connected, err := r.serveRealtime(attempt, auth)
+		if err != nil && connectionCtx.Err() == nil {
+			if errors.Is(attempt.Err(), context.DeadlineExceeded) {
+				r.emitErrorForSession(auth.GetSessionToken(), ErrNoSession)
+			} else {
+				r.emitErrorForSession(auth.GetSessionToken(), err)
+			}
+		}
+		end()
+		cancel()
+		if connected {
+			backoff = reconnectMin
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+		case <-r.wake:
+			backoff = reconnectMin
+		case <-timer.C:
+			backoff = min(2*backoff, reconnectMax)
+		}
+		timer.Stop()
+	}
+}
+
+func awaitMQTT(ctx context.Context, token mqtt.Token) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-token.Done():
+		return token.Error()
+	}
+}
+
+func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) (bool, error) {
+	notifications := make(chan []byte, 128)
+	overflow := make(chan struct{}, 1)
+	lost := make(chan error, 1)
+	client, err := newMQTTClient(ctx, auth, lost)
+	if err == nil {
+		defer client.Disconnect(0)
+		connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err = awaitMQTT(connectCtx, client.Connect())
+		if err == nil {
+			err = awaitMQTT(connectCtx, client.Subscribe(auth.GetMqttTopic(), 1, func(_ mqtt.Client, msg mqtt.Message) {
+				select {
+				case notifications <- append([]byte(nil), msg.Payload()...):
+				default:
+					select {
+					case overflow <- struct{}{}:
+					default:
+					}
+				}
+			}))
+		}
+		cancel()
+	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	if err != nil {
+		// Poll HTTP while MQTT is unavailable so devices can catch up between reconnect attempts.
+		r.catchUp(ctx, auth.GetSessionToken())
+		return false, err
+	}
+	r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_CONNECTED})
+	defer r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_DISCONNECTED})
+	r.catchUp(ctx, auth.GetSessionToken())
+	ticker := time.NewTicker(reconcileEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return true, ctx.Err()
+		case err := <-lost:
+			return true, err
+		case <-ticker.C:
+			r.catchUp(ctx, auth.GetSessionToken())
+		case <-overflow:
+			r.catchUp(ctx, auth.GetSessionToken())
+		case payload := <-notifications:
+			event, err := r.handleNotification(ctx, auth.GetSessionToken(), payload)
+			if err != nil {
+				r.emitErrorForSession(auth.GetSessionToken(), err)
+			}
+			if event != nil && ctx.Err() == nil {
+				r.emitForSession(auth.GetSessionToken(), event)
+			}
+		}
+	}
+}
+
+func (r *Runtime) catchUp(ctx context.Context, token string) {
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	if err := r.syncSession(ctx, token); err != nil {
+		r.emitErrorForSession(token, err)
+	}
+}
+
+func newMQTTClient(ctx context.Context, auth *userpb.AuthResponse, lost chan<- error) (mqtt.Client, error) {
+	broker, err := url.Parse(auth.GetMqttUrl())
+	if err != nil || broker.Host == "" || (broker.Scheme != "ws" && broker.Scheme != "wss") {
+		return nil, errors.New("invalid MQTT WebSocket URL")
+	}
+	password, err := connectauth.NewConnectPassword(auth.GetDeviceId(), auth.GetDeviceKey(), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	options := mqtt.NewClientOptions().AddBroker(broker.String()).
+		SetClientID(auth.GetDeviceId()).SetUsername(auth.GetDeviceId()).SetPassword(password).
+		SetCleanSession(true).SetProtocolVersion(4).SetAutoReconnect(false).SetOrderMatters(true).
+		SetConnectTimeout(8 * time.Second).SetKeepAlive(20 * time.Second).
+		SetConnectionLostHandler(func(_ mqtt.Client, err error) {
+			select {
+			case lost <- err:
+			default:
+			}
+		}).
+		SetCustomOpenConnectionFn(func(uri *url.URL, options mqtt.ClientOptions) (net.Conn, error) {
+			dialCtx, cancel := context.WithTimeout(ctx, options.ConnectTimeout)
+			defer cancel()
+			conn, _, err := websocket.Dial(dialCtx, uri.String(), &websocket.DialOptions{Subprotocols: []string{"mqtt"}})
+			if err != nil {
+				return nil, err
+			}
+			return websocket.NetConn(ctx, conn, websocket.MessageBinary), nil
+		})
+	return mqtt.NewClient(options), nil
+}
+
+func (r *Runtime) handleNotification(ctx context.Context, token string, payload []byte) (*clientpb.RuntimeEvent, error) {
+	notification := &mqttpb.Notification{}
+	if err := proto.Unmarshal(payload, notification); err != nil {
+		return nil, fmt.Errorf("decode MQTT notification: %w", err)
+	}
+	event := &clientpb.RuntimeEvent{Kind: clientpb.EventKind_NOTIFICATION, EventId: notification.GetEventId(), Notification: notification}
+	if notification.GetSchemaVersion() != 1 {
+		return event, nil
+	}
+	switch notification.GetEventType() {
+	case "message.new":
+		event.Kind = clientpb.EventKind_MESSAGE_NEW
+	case "message.revoked":
+		event.Kind = clientpb.EventKind_MESSAGE_REVOKED
+	case "message.read":
+		event.Kind = clientpb.EventKind_MESSAGE_READ
+	case "message.peer_read":
+		event.Kind = clientpb.EventKind_MESSAGE_PEER_READ
+	default:
+		return event, nil
+	}
+	hint := &messagepb.NotificationHint{}
+	if err := proto.Unmarshal(notification.GetPayload(), hint); err != nil {
+		return event, fmt.Errorf("decode MQTT message hint: %w", err)
+	}
+	key := conversationKey{peer: hint.GetPeerId(), group: hint.GetGroupId()}
+	if !key.valid() {
+		return event, errors.New("MQTT message hint has an invalid conversation")
+	}
+	event.PeerId, event.GroupId, event.MessageId = key.peer, key.group, hint.GetMsgId()
+	return event, r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		if state.GetSession().GetSessionToken() != token {
+			return context.Canceled
+		}
+		switch event.Kind {
+		case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED:
+			if err := r.syncConversation(ctx, state, token, key); err != nil {
+				return err
+			}
+			for _, entry := range conversationFor(state, key).Messages {
+				if entry.GetMsgId() == event.MessageId {
+					if event.Kind == clientpb.EventKind_MESSAGE_REVOKED {
+						if err := r.checkRevocations(ctx, state, token, key, []*messagepb.Entry{entry}); err != nil {
+							return err
+						}
+					}
+					event.Message = entry
+					break
+				}
+			}
+		default:
+			return r.pullRead(ctx, state, token, key)
+		}
+		return nil
+	})
+}
