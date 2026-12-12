@@ -71,6 +71,8 @@ protoc -I pb --include_imports --descriptor_set_out=airim-client.pb client/proto
 
 运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。`runtime/Send` 和 `message/Send` 使用当前会话及持久化发送队列。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
 
+当前桌面 E2EE 不使用 `local/Exchange` 返回的设备对密钥：`local/SealText` / `local/OpenText` 按接收设备公钥封装并签名，承载文字或结构化 JSON。媒体通过 `local/GenerateMediaKey` 生成独立文件密钥，再由 `local/TransformMediaChunk` 逐片加解密；文件密钥只放入加密正文，不交给媒体服务。`local/PreviewLink` 在发送端提取网页信息。详见 [E2EE 协议与安全边界](../docs/CLIENT_E2EE.md)。
+
 ### C
 
 从 `client/` 使用可用的 C 编译器和启用 CGO 的 Go 工具链构建。
@@ -134,4 +136,4 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 
 ## Flutter 桌面客户端
 
-Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回及离线恢复。构建和测试步骤见该目录说明。
+Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回、离线恢复、媒体/文件/链接及私聊 E2EE。构建和测试步骤见该目录说明。

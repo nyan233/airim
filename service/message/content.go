@@ -1,7 +1,9 @@
 package message
 
 import (
+	"bytes"
 	"context"
+	"image/png"
 	"net/url"
 	"regexp"
 	"strings"
@@ -65,6 +67,12 @@ func checkedContent(req *pb.SendRequest) ([]byte, error) {
 			(address.Scheme != "http" && address.Scheme != "https") || address.User != nil ||
 			!validText(link.GetTitle(), 512) || !validText(link.GetDescription(), 2048) {
 			return nil, invalidContent("invalid external link")
+		}
+		if logo := link.GetLogoPng(); len(logo) > 0 {
+			config, err := png.DecodeConfig(bytes.NewReader(logo))
+			if err != nil || len(logo) > 4096 || config.Width > 128 || config.Height > 128 {
+				return nil, invalidContent("invalid link logo")
+			}
 		}
 	case pb.Kind_KIND_ENCRYPTED:
 		sealed := content.GetEncrypted()

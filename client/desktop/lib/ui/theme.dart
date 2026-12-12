@@ -1,39 +1,103 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
 
-const green = Color(0xff07a85d);
-const ink = Color(0xff242827);
-const muted = Color(0xff929895);
+const green = Color(0xff07875b);
+const ink = Color(0xff202a26);
+const muted = Color(0xff68756d);
 
-ThemeData airimTheme() => ThemeData(
-  useMaterial3: true,
-  fontFamilyFallback: const ['PingFang SC', 'Microsoft YaHei', 'sans-serif'],
-  colorScheme: ColorScheme.fromSeed(
+const railSurface = Color(0xffedf1ee);
+const listSurface = Color(0xfffafbf9);
+const chatSurface = Color(0xfff5f7f5);
+const chromeLine = Color(0xffdde5df);
+const mintSelection = Color(0xffdeeee5);
+const outgoingSurface = Color(0xffdcefe2);
+
+const _fontFallback = ['PingFang SC', 'Microsoft YaHei', 'sans-serif'];
+
+ThemeData airimTheme() {
+  final scheme = ColorScheme.fromSeed(
     seedColor: green,
     primary: green,
+    onPrimary: Colors.white,
     surface: Colors.white,
-  ),
-  scaffoldBackgroundColor: const Color(0xfff5f6f5),
-  textTheme: const TextTheme(bodyMedium: TextStyle(fontSize: 14, color: ink)),
-  dividerColor: const Color(0xffe6e8e6),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: const Color(0xfff1f3f1),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide.none,
+    onSurface: ink,
+    onSurfaceVariant: muted,
+    outlineVariant: chromeLine,
+  );
+  final inputShape = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(8),
+    borderSide: const BorderSide(color: chromeLine),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    fontFamilyFallback: _fontFallback,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: chatSurface,
+    textTheme: const TextTheme(
+      bodyMedium: TextStyle(fontSize: 14, color: ink),
+      titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      backgroundColor: green,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+    dividerColor: chromeLine,
+    dividerTheme: const DividerThemeData(color: chromeLine, thickness: 1),
+    focusColor: green.withValues(alpha: .16),
+    hoverColor: green.withValues(alpha: .07),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: chatSurface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: inputShape,
+      enabledBorder: inputShape,
+      focusedBorder: inputShape.copyWith(
+        borderSide: const BorderSide(color: green, width: 1.5),
+      ),
+      hintStyle: const TextStyle(color: muted),
     ),
-  ),
-);
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        minimumSize: const Size(64, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: muted, iconSize: 20),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: const TextStyle(
+        fontFamilyFallback: _fontFallback,
+        fontSize: 19,
+        color: ink,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: chromeLine),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 350),
+      decoration: BoxDecoration(
+        color: ink,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      textStyle: const TextStyle(
+        fontFamilyFallback: _fontFallback,
+        color: Colors.white,
+        fontSize: 12,
+      ),
+    ),
+  );
+}
 
 class Brand extends StatelessWidget {
   final double size;

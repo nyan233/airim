@@ -1014,6 +1014,403 @@ func (x *OpenTextResponse) GetText() string {
 	return ""
 }
 
+type LinkPreviewRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+}
+
+func (x *LinkPreviewRequest) Reset() {
+	*x = LinkPreviewRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[15]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *LinkPreviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkPreviewRequest) ProtoMessage() {}
+
+func (x *LinkPreviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[15]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkPreviewRequest.ProtoReflect.Descriptor instead.
+func (*LinkPreviewRequest) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LinkPreviewRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type LinkPreviewResponse struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Url         string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Title       string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	LogoPng     []byte `protobuf:"bytes,4,opt,name=logo_png,json=logoPng,proto3" json:"logo_png,omitempty"`
+}
+
+func (x *LinkPreviewResponse) Reset() {
+	*x = LinkPreviewResponse{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[16]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *LinkPreviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkPreviewResponse) ProtoMessage() {}
+
+func (x *LinkPreviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[16]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkPreviewResponse.ProtoReflect.Descriptor instead.
+func (*LinkPreviewResponse) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LinkPreviewResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *LinkPreviewResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LinkPreviewResponse) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *LinkPreviewResponse) GetLogoPng() []byte {
+	if x != nil {
+		return x.LogoPng
+	}
+	return nil
+}
+
+type GenerateMediaKeyRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+}
+
+func (x *GenerateMediaKeyRequest) Reset() {
+	*x = GenerateMediaKeyRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[17]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *GenerateMediaKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GenerateMediaKeyRequest) ProtoMessage() {}
+
+func (x *GenerateMediaKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[17]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GenerateMediaKeyRequest.ProtoReflect.Descriptor instead.
+func (*GenerateMediaKeyRequest) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{17}
+}
+
+type MediaKey struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Key         []byte `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	NoncePrefix []byte `protobuf:"bytes,2,opt,name=nonce_prefix,json=noncePrefix,proto3" json:"nonce_prefix,omitempty"`
+	ContextId   []byte `protobuf:"bytes,3,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
+}
+
+func (x *MediaKey) Reset() {
+	*x = MediaKey{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[18]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *MediaKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaKey) ProtoMessage() {}
+
+func (x *MediaKey) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[18]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaKey.ProtoReflect.Descriptor instead.
+func (*MediaKey) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *MediaKey) GetKey() []byte {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+func (x *MediaKey) GetNoncePrefix() []byte {
+	if x != nil {
+		return x.NoncePrefix
+	}
+	return nil
+}
+
+func (x *MediaKey) GetContextId() []byte {
+	if x != nil {
+		return x.ContextId
+	}
+	return nil
+}
+
+type MediaChunkRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Key           *MediaKey `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Index         uint32    `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	PlaintextSize int64     `protobuf:"varint,3,opt,name=plaintext_size,json=plaintextSize,proto3" json:"plaintext_size,omitempty"`
+	Data          []byte    `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	Decrypt       bool      `protobuf:"varint,5,opt,name=decrypt,proto3" json:"decrypt,omitempty"`
+}
+
+func (x *MediaChunkRequest) Reset() {
+	*x = MediaChunkRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[19]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *MediaChunkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaChunkRequest) ProtoMessage() {}
+
+func (x *MediaChunkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[19]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaChunkRequest.ProtoReflect.Descriptor instead.
+func (*MediaChunkRequest) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *MediaChunkRequest) GetKey() *MediaKey {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+func (x *MediaChunkRequest) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *MediaChunkRequest) GetPlaintextSize() int64 {
+	if x != nil {
+		return x.PlaintextSize
+	}
+	return 0
+}
+
+func (x *MediaChunkRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *MediaChunkRequest) GetDecrypt() bool {
+	if x != nil {
+		return x.Decrypt
+	}
+	return false
+}
+
+type MediaChunkResponse struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+}
+
+func (x *MediaChunkResponse) Reset() {
+	*x = MediaChunkResponse{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[20]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *MediaChunkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaChunkResponse) ProtoMessage() {}
+
+func (x *MediaChunkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[20]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaChunkResponse.ProtoReflect.Descriptor instead.
+func (*MediaChunkResponse) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *MediaChunkResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+// runtime/UploadAvatar uploads and saves an avatar for the active account,
+// returning airim.user.ProfileResponse and persisting the session profile.
+// PNG or original animated GIF, <= 5 MiB, <= 1024x1024. GIF also requires
+// <= 500 frames and canvas width * height * frame count <= 32 * 1024 * 1024.
+// MIME is detected from the bytes; GIF frames, timing and looping are preserved.
+type UploadAvatarRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Data []byte `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+}
+
+func (x *UploadAvatarRequest) Reset() {
+	*x = UploadAvatarRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_client_protocol_proto_msgTypes[21]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *UploadAvatarRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadAvatarRequest) ProtoMessage() {}
+
+func (x *UploadAvatarRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[21]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadAvatarRequest.ProtoReflect.Descriptor instead.
+func (*UploadAvatarRequest) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UploadAvatarRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 var File_client_protocol_proto protoreflect.FileDescriptor
 
 var file_client_protocol_proto_rawDesc = []byte{
@@ -1151,10 +1548,44 @@ var file_client_protocol_proto_rawDesc = []byte{
 	0x28, 0x0c, 0x52, 0x11, 0x70, 0x69, 0x6e, 0x6e, 0x65, 0x64, 0x46, 0x69, 0x6e, 0x67, 0x65, 0x72,
 	0x70, 0x72, 0x69, 0x6e, 0x74, 0x22, 0x26, 0x0a, 0x10, 0x4f, 0x70, 0x65, 0x6e, 0x54, 0x65, 0x78,
 	0x74, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x74, 0x65, 0x78,
-	0x74, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x74, 0x65, 0x78, 0x74, 0x42, 0x27, 0x5a,
-	0x25, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x6e, 0x79, 0x61, 0x6e,
-	0x32, 0x33, 0x33, 0x2f, 0x61, 0x69, 0x72, 0x69, 0x6d, 0x2f, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74,
-	0x2f, 0x70, 0x62, 0x3b, 0x70, 0x62, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+	0x74, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x74, 0x65, 0x78, 0x74, 0x22, 0x26, 0x0a,
+	0x12, 0x4c, 0x69, 0x6e, 0x6b, 0x50, 0x72, 0x65, 0x76, 0x69, 0x65, 0x77, 0x52, 0x65, 0x71, 0x75,
+	0x65, 0x73, 0x74, 0x12, 0x10, 0x0a, 0x03, 0x75, 0x72, 0x6c, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09,
+	0x52, 0x03, 0x75, 0x72, 0x6c, 0x22, 0x7a, 0x0a, 0x13, 0x4c, 0x69, 0x6e, 0x6b, 0x50, 0x72, 0x65,
+	0x76, 0x69, 0x65, 0x77, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x10, 0x0a, 0x03,
+	0x75, 0x72, 0x6c, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x03, 0x75, 0x72, 0x6c, 0x12, 0x14,
+	0x0a, 0x05, 0x74, 0x69, 0x74, 0x6c, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x74,
+	0x69, 0x74, 0x6c, 0x65, 0x12, 0x20, 0x0a, 0x0b, 0x64, 0x65, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74,
+	0x69, 0x6f, 0x6e, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0b, 0x64, 0x65, 0x73, 0x63, 0x72,
+	0x69, 0x70, 0x74, 0x69, 0x6f, 0x6e, 0x12, 0x19, 0x0a, 0x08, 0x6c, 0x6f, 0x67, 0x6f, 0x5f, 0x70,
+	0x6e, 0x67, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x07, 0x6c, 0x6f, 0x67, 0x6f, 0x50, 0x6e,
+	0x67, 0x22, 0x19, 0x0a, 0x17, 0x47, 0x65, 0x6e, 0x65, 0x72, 0x61, 0x74, 0x65, 0x4d, 0x65, 0x64,
+	0x69, 0x61, 0x4b, 0x65, 0x79, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x22, 0x5e, 0x0a, 0x08,
+	0x4d, 0x65, 0x64, 0x69, 0x61, 0x4b, 0x65, 0x79, 0x12, 0x10, 0x0a, 0x03, 0x6b, 0x65, 0x79, 0x18,
+	0x01, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x03, 0x6b, 0x65, 0x79, 0x12, 0x21, 0x0a, 0x0c, 0x6e, 0x6f,
+	0x6e, 0x63, 0x65, 0x5f, 0x70, 0x72, 0x65, 0x66, 0x69, 0x78, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0c,
+	0x52, 0x0b, 0x6e, 0x6f, 0x6e, 0x63, 0x65, 0x50, 0x72, 0x65, 0x66, 0x69, 0x78, 0x12, 0x1d, 0x0a,
+	0x0a, 0x63, 0x6f, 0x6e, 0x74, 0x65, 0x78, 0x74, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28,
+	0x0c, 0x52, 0x09, 0x63, 0x6f, 0x6e, 0x74, 0x65, 0x78, 0x74, 0x49, 0x64, 0x22, 0xa8, 0x01, 0x0a,
+	0x11, 0x4d, 0x65, 0x64, 0x69, 0x61, 0x43, 0x68, 0x75, 0x6e, 0x6b, 0x52, 0x65, 0x71, 0x75, 0x65,
+	0x73, 0x74, 0x12, 0x28, 0x0a, 0x03, 0x6b, 0x65, 0x79, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x16, 0x2e, 0x61, 0x69, 0x72, 0x69, 0x6d, 0x2e, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x2e, 0x4d,
+	0x65, 0x64, 0x69, 0x61, 0x4b, 0x65, 0x79, 0x52, 0x03, 0x6b, 0x65, 0x79, 0x12, 0x14, 0x0a, 0x05,
+	0x69, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x05, 0x69, 0x6e, 0x64,
+	0x65, 0x78, 0x12, 0x25, 0x0a, 0x0e, 0x70, 0x6c, 0x61, 0x69, 0x6e, 0x74, 0x65, 0x78, 0x74, 0x5f,
+	0x73, 0x69, 0x7a, 0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x03, 0x52, 0x0d, 0x70, 0x6c, 0x61, 0x69,
+	0x6e, 0x74, 0x65, 0x78, 0x74, 0x53, 0x69, 0x7a, 0x65, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74,
+	0x61, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x12, 0x18, 0x0a,
+	0x07, 0x64, 0x65, 0x63, 0x72, 0x79, 0x70, 0x74, 0x18, 0x05, 0x20, 0x01, 0x28, 0x08, 0x52, 0x07,
+	0x64, 0x65, 0x63, 0x72, 0x79, 0x70, 0x74, 0x22, 0x28, 0x0a, 0x12, 0x4d, 0x65, 0x64, 0x69, 0x61,
+	0x43, 0x68, 0x75, 0x6e, 0x6b, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x12, 0x0a,
+	0x04, 0x64, 0x61, 0x74, 0x61, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74,
+	0x61, 0x22, 0x29, 0x0a, 0x13, 0x55, 0x70, 0x6c, 0x6f, 0x61, 0x64, 0x41, 0x76, 0x61, 0x74, 0x61,
+	0x72, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x12, 0x0a, 0x04, 0x64, 0x61, 0x74, 0x61,
+	0x18, 0x01, 0x20, 0x01, 0x28, 0x0c, 0x52, 0x04, 0x64, 0x61, 0x74, 0x61, 0x42, 0x27, 0x5a, 0x25,
+	0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x6e, 0x79, 0x61, 0x6e, 0x32,
+	0x33, 0x33, 0x2f, 0x61, 0x69, 0x72, 0x69, 0x6d, 0x2f, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x2f,
+	0x70, 0x62, 0x3b, 0x70, 0x62, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -1169,7 +1600,7 @@ func file_client_protocol_proto_rawDescGZIP() []byte {
 	return file_client_protocol_proto_rawDescData
 }
 
-var file_client_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_client_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_client_protocol_proto_goTypes = []interface{}{
 	(*InvokeRequest)(nil),             // 0: airim.client.InvokeRequest
 	(*InvokeResponse)(nil),            // 1: airim.client.InvokeResponse
@@ -1186,30 +1617,38 @@ var file_client_protocol_proto_goTypes = []interface{}{
 	(*SealedText)(nil),                // 12: airim.client.SealedText
 	(*OpenTextRequest)(nil),           // 13: airim.client.OpenTextRequest
 	(*OpenTextResponse)(nil),          // 14: airim.client.OpenTextResponse
-	(*anypb.Any)(nil),                 // 15: google.protobuf.Any
-	(*pb.Bundle)(nil),                 // 16: airim.key.Bundle
+	(*LinkPreviewRequest)(nil),        // 15: airim.client.LinkPreviewRequest
+	(*LinkPreviewResponse)(nil),       // 16: airim.client.LinkPreviewResponse
+	(*GenerateMediaKeyRequest)(nil),   // 17: airim.client.GenerateMediaKeyRequest
+	(*MediaKey)(nil),                  // 18: airim.client.MediaKey
+	(*MediaChunkRequest)(nil),         // 19: airim.client.MediaChunkRequest
+	(*MediaChunkResponse)(nil),        // 20: airim.client.MediaChunkResponse
+	(*UploadAvatarRequest)(nil),       // 21: airim.client.UploadAvatarRequest
+	(*anypb.Any)(nil),                 // 22: google.protobuf.Any
+	(*pb.Bundle)(nil),                 // 23: airim.key.Bundle
 }
 var file_client_protocol_proto_depIdxs = []int32{
-	15, // 0: airim.client.InvokeRequest.request:type_name -> google.protobuf.Any
-	15, // 1: airim.client.InvokeResponse.response:type_name -> google.protobuf.Any
+	22, // 0: airim.client.InvokeRequest.request:type_name -> google.protobuf.Any
+	22, // 1: airim.client.InvokeResponse.response:type_name -> google.protobuf.Any
 	2,  // 2: airim.client.InvokeResponse.error:type_name -> airim.client.ServiceError
 	3,  // 3: airim.client.BuildPublishRequest.keys:type_name -> airim.client.DeviceKeys
-	16, // 4: airim.client.VerifyBundleRequest.bundle:type_name -> airim.key.Bundle
+	23, // 4: airim.client.VerifyBundleRequest.bundle:type_name -> airim.key.Bundle
 	3,  // 5: airim.client.ExchangeRequest.keys:type_name -> airim.client.DeviceKeys
 	6,  // 6: airim.client.ExchangeRequest.peer:type_name -> airim.client.VerifyBundleRequest
 	3,  // 7: airim.client.SealTextRequest.keys:type_name -> airim.client.DeviceKeys
-	16, // 8: airim.client.SealTextRequest.sender:type_name -> airim.key.Bundle
-	16, // 9: airim.client.SealTextRequest.recipients:type_name -> airim.key.Bundle
-	16, // 10: airim.client.SealedEnvelope.sender:type_name -> airim.key.Bundle
+	23, // 8: airim.client.SealTextRequest.sender:type_name -> airim.key.Bundle
+	23, // 9: airim.client.SealTextRequest.recipients:type_name -> airim.key.Bundle
+	23, // 10: airim.client.SealedEnvelope.sender:type_name -> airim.key.Bundle
 	11, // 11: airim.client.SealedText.envelopes:type_name -> airim.client.SealedEnvelope
 	3,  // 12: airim.client.OpenTextRequest.keys:type_name -> airim.client.DeviceKeys
-	16, // 13: airim.client.OpenTextRequest.local:type_name -> airim.key.Bundle
+	23, // 13: airim.client.OpenTextRequest.local:type_name -> airim.key.Bundle
 	11, // 14: airim.client.OpenTextRequest.envelope:type_name -> airim.client.SealedEnvelope
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	18, // 15: airim.client.MediaChunkRequest.key:type_name -> airim.client.MediaKey
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_client_protocol_proto_init() }
@@ -1398,6 +1837,90 @@ func file_client_protocol_proto_init() {
 				return nil
 			}
 		}
+		file_client_protocol_proto_msgTypes[15].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*LinkPreviewRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[16].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*LinkPreviewResponse); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[17].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*GenerateMediaKeyRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[18].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*MediaKey); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[19].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*MediaChunkRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[20].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*MediaChunkResponse); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_client_protocol_proto_msgTypes[21].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*UploadAvatarRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
 	}
 	file_client_protocol_proto_msgTypes[1].OneofWrappers = []interface{}{
 		(*InvokeResponse_Response)(nil),
@@ -1409,7 +1932,7 @@ func file_client_protocol_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_client_protocol_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

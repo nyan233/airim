@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -26,7 +24,9 @@ class _LoginPageState extends State<LoginPage> {
   final account = TextEditingController();
   final password = TextEditingController();
   final name = TextEditingController();
+  final form = GlobalKey<FormState>();
   bool register = false;
+  bool showPassword = false;
   @override
   void dispose() {
     account.dispose();
@@ -36,9 +36,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> submit() async {
-    if (widget.model.busy ||
-        account.text.trim().isEmpty ||
-        password.text.isEmpty) {
+    if (widget.model.busy || !(form.currentState?.validate() ?? false)) {
       return;
     }
     final ok = await widget.model.run(
@@ -49,192 +47,178 @@ class _LoginPageState extends State<LoginPage> {
         register,
       ),
     );
-    if (ok) password.clear();
+    if (ok && mounted) password.clear();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: LayoutBuilder(
-      builder: (context, box) => Row(
-        children: [
-          if (box.maxWidth > 850)
-            Expanded(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xffe3eee7), Color(0xfff1f5ef)],
-                  ),
-                ),
-                padding: const EdgeInsets.all(56),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
+  Widget build(BuildContext context) {
+    final busy = widget.model.busy;
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 416),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border.all(color: chromeLine),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: AutofillGroup(
+                  child: Form(
+                    key: form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Brand(size: 34),
-                        SizedBox(width: 12),
+                        const Row(
+                          children: [
+                            Brand(size: 38),
+                            SizedBox(width: 12),
+                            Text(
+                              'AirIM',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
                         Text(
-                          'AirIM',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
+                          register ? '创建你的账号' : '登录 AirIM',
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                    const Spacer(),
-                    const Text(
-                      '让交流，\n自然发生。',
-                      style: TextStyle(
-                        fontSize: 46,
-                        height: 1.35,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Text(
-                      '从一条消息开始，连接每一个重要的人。',
-                      style: TextStyle(color: Color(0xff64776a), fontSize: 15),
-                    ),
-                    const SizedBox(height: 45),
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .7),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.chat_bubble_outline_rounded, color: green),
-                          SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              '熟悉的聊天方式，更轻盈的桌面体验。',
-                              style: TextStyle(color: Color(0xff64776a)),
+                        const SizedBox(height: 22),
+                        TextFormField(
+                          controller: account,
+                          enabled: !busy,
+                          autofillHints: const [AutofillHints.username],
+                          textInputAction: TextInputAction.next,
+                          validator: (value) =>
+                              (value ?? '').trim().isEmpty ? '请输入账号' : null,
+                          decoration: const InputDecoration(labelText: '账号'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: password,
+                          enabled: !busy,
+                          obscureText: !showPassword,
+                          autofillHints: [
+                            register
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          textInputAction: register
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onFieldSubmitted: register ? null : (_) => submit(),
+                          validator: (value) =>
+                              (value ?? '').isEmpty ? '请输入密码' : null,
+                          decoration: InputDecoration(
+                            labelText: '密码',
+                            suffixIcon: IconButton(
+                              onPressed: busy
+                                  ? null
+                                  : () => setState(
+                                      () => showPassword = !showPassword,
+                                    ),
+                              tooltip: showPassword ? '隐藏密码' : '显示密码',
+                              icon: Icon(
+                                showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (register) ...[
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: name,
+                            enabled: !busy,
+                            onFieldSubmitted: (_) => submit(),
+                            decoration: const InputDecoration(
+                              labelText: '昵称（可选）',
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const Spacer(),
-                    const Text(
-                      'AirIM · 桌面客户端',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          SizedBox(
-            width: box.maxWidth > 850 ? 430 : box.maxWidth,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(48),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(child: Brand()),
-                    const SizedBox(height: 28),
-                    Text(
-                      register ? '创建你的账号' : '欢迎回来',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      register ? '和朋友开启新的对话' : '登录 AirIM，继续你的对话',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: muted),
-                    ),
-                    const SizedBox(height: 32),
-                    TextField(
-                      controller: account,
-                      enabled: !widget.model.busy,
-                      decoration: const InputDecoration(
-                        labelText: '账号',
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: password,
-                      enabled: !widget.model.busy,
-                      obscureText: true,
-                      onSubmitted: (_) => submit(),
-                      decoration: const InputDecoration(
-                        labelText: '密码',
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
-                    ),
-                    if (register) ...[
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: name,
-                        decoration: const InputDecoration(labelText: '昵称（可选）'),
-                      ),
-                    ],
-                    if (widget.model.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: Text(
-                          widget.model.error!,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 12,
+                        if (widget.model.error != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(
+                                widget.model.error!,
+                                style: TextStyle(
+                                  color: colors.error,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: busy ? null : submit,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(42),
+                          ),
+                          child: Text(
+                            busy
+                                ? '正在连接…'
+                                : register
+                                ? '注册并登录'
+                                : '登录',
                           ),
                         ),
-                      ),
-                    const SizedBox(height: 26),
-                    FilledButton(
-                      onPressed: widget.model.busy ? null : submit,
-                      child: Text(
-                        widget.model.busy
-                            ? '正在连接…'
-                            : register
-                            ? '注册并登录'
-                            : '登 录',
-                      ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: busy
+                              ? null
+                              : () => setState(() {
+                                  register = !register;
+                                  showPassword = false;
+                                  widget.model.dismissError();
+                                }),
+                          child: Text(register ? '已有账号？返回登录' : '还没有账号？立即注册'),
+                        ),
+                        const Divider(height: 20),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            TextButton.icon(
+                              onPressed: busy ? null : widget.changeServer,
+                              icon: const Icon(Icons.dns_outlined, size: 16),
+                              label: Text(
+                                widget.gateway,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            if (widget.switchAccount != null)
+                              TextButton(
+                                onPressed: busy ? null : widget.switchAccount,
+                                child: const Text('切换账号'),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    TextButton(
-                      onPressed: widget.model.busy
-                          ? null
-                          : () => setState(() {
-                              register = !register;
-                              widget.model.dismissError();
-                            }),
-                      child: Text(register ? '已有账号？返回登录' : '还没有账号？立即注册'),
-                    ),
-                    if (widget.switchAccount != null)
-                      TextButton.icon(
-                        onPressed: widget.model.busy
-                            ? null
-                            : widget.switchAccount,
-                        icon: const Icon(Icons.switch_account_outlined),
-                        label: const Text('切换账号'),
-                      ),
-                    const SizedBox(height: 30),
-                    TextButton.icon(
-                      onPressed: widget.model.busy ? null : widget.changeServer,
-                      icon: const Icon(Icons.dns_outlined, size: 15),
-                      label: Text(
-                        widget.gateway,
-                        style: const TextStyle(fontSize: 11, color: muted),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

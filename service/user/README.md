@@ -93,6 +93,8 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 4. storage 返回资源 URL，例如 `http://localhost:8081/objects/<id>`。
 5. 客户端调用 `user.SetAvatar(session_token, avatar_url)` 保存头像。
 
+Flutter 个人资料页已接入上述流程：选择图片并预览，通过共享 Go 核心的 `runtime/UploadAvatar` 完成步骤 2–5，保存后更新本地会话资料。JPG/PNG/WebP 裁成 512×512 PNG；GIF 原样上传，保留完整动画，并以 `image/gif` 保存和读取，不会同时提交尚未保存的其他资料字段。宿主与核心的 GIF 大小、尺寸和帧预算见 [客户端核心库](../../docs/CLIENT_CORE.md)。头像是公开资料，不使用聊天媒体的 E2EE 通道。
+
 `SetAvatar` 只接受 `AIRIM_STORAGE_PUBLIC_URL` 下 `/objects/...` 的 URL（空串表示清除），避免把资料指向任意外部地址。当前实现不校验对象是否真实存在。
 
 storage 仅在内网可达：Compose 对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，外部客户端不能直接调用 `storage.ApplyUpload`，头像等上传由 user 服务代申请通道。

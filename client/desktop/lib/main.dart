@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:media_kit/media_kit.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'ui/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
   await windowManager.ensureInitialized();
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(

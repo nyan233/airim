@@ -1,10 +1,32 @@
+import 'dart:typed_data';
+
+import 'package:airim_desktop/ui/theme.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/user_settings.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/protobuf.dart';
+import 'avatar_editor_test.dart' show avatarSource;
 import 'widget_test.dart' show FakeCore, TestSecrets;
+
+class AvatarCore extends FakeCore {
+  UploadAvatarRequest? upload;
+  bool failUpload = true;
+
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route != 'runtime/UploadAvatar') return super.invoke(route, input);
+    upload = UploadAvatarRequest.fromBuffer(input.writeToBuffer());
+    if (failUpload) throw StateError('上传失败');
+    final profile = snapshot.session.profile;
+    profile.avatarUrl = 'https://example.com/new-avatar.png';
+    return user.ProfileResponse(profile: profile).writeToBuffer();
+  }
+}
 
 class SettingsModel extends ChatModel {
   SettingsModel() : super(FakeCore(), secretStore: TestSecrets()) {
@@ -15,6 +37,17 @@ class SettingsModel extends ChatModel {
   }
   bool fail = true;
   String? saved;
+  Uint8List? uploadedAvatar;
+  int avatarUploads = 0;
+
+  @override
+  Future<void> uploadAvatar(Uint8List png) async {
+    avatarUploads++;
+    if (fail) throw StateError('测试上传失败');
+    uploadedAvatar = png;
+    state.session.profile.avatarUrl = 'https://example.com/avatar.png';
+  }
+
   final removed = <Int64>[];
   @override
   Future<void> refresh({bool directory = false}) async {}
@@ -41,6 +74,36 @@ class SettingsModel extends ChatModel {
 }
 
 void main() {
+  test(
+    'Avatar upload updates the session and profile cache on success',
+    () async {
+      final core = AvatarCore();
+      core.snapshot.session = user.AuthResponse(
+        profile: user.Profile(
+          id: Int64(9),
+          name: '原昵称',
+          avatarUrl: 'https://example.com/old.png',
+        ),
+      );
+      final model = ChatModel(core, secretStore: TestSecrets());
+      addTearDown(model.shutdown);
+      await model.refresh();
+      final png = Uint8List.fromList([1, 2, 3]);
+      await expectLater(model.uploadAvatar(png), throwsStateError);
+      expect(model.state.session.profile.avatarUrl, endsWith('/old.png'));
+
+      core.failUpload = false;
+      await model.uploadAvatar(png);
+      expect(core.upload!.data, png);
+      expect(
+        model.state.session.profile.avatarUrl,
+        endsWith('/new-avatar.png'),
+      );
+      expect(model.profiles['9']!.avatarUrl, endsWith('/new-avatar.png'));
+      expect(model.state.session.profile.name, '原昵称');
+    },
+  );
+
   testWidgets('Profile save failure retains edits and can retry', (
     tester,
   ) async {
@@ -65,6 +128,83 @@ void main() {
     expect(model.saved, '新昵称');
     expect(find.text('个人资料已保存'), findsOneWidget);
   });
+  testWidgets('Cancelling the file picker leaves profile edits intact', (
+    tester,
+  ) async {
+    final model = SettingsModel();
+    addTearDown(model.shutdown);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileEditor(model: model, pickAvatar: () async => null),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final name = find.byKey(const ValueKey('profile-name'));
+    await tester.enterText(name, '未保存的昵称');
+    await tester.tap(find.text('更换头像'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.widget<TextField>(name).controller!.text, '未保存的昵称');
+    expect(model.avatarUploads, 0);
+  });
+
+  testWidgets('Failed avatar uploads can retry without losing profile edits', (
+    tester,
+  ) async {
+    final source = await tester.runAsync(avatarSource);
+    final model = SettingsModel();
+    addTearDown(model.shutdown);
+    var picks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProfileEditor(
+            model: model,
+            pickAvatar: () async => picks++ == 0
+                ? XFile.fromData(source!, name: 'photo.png')
+                : null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final name = find.byKey(const ValueKey('profile-name'));
+    await tester.enterText(name, '未保存的昵称');
+    await tester.tap(find.text('更换头像'));
+    final preview = find.byKey(const ValueKey('avatar-preview'));
+    await tester.runAsync(() async {
+      await tester.pump();
+      for (var i = 0; i < 100 && preview.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    await tester.tap(find.text('换一张'));
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    await tester.tap(find.text('保存头像'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('测试上传失败'), findsOneWidget);
+    expect(preview, findsOneWidget);
+    expect(model.avatarUploads, 1);
+    model.fail = false;
+    await tester.tap(find.text('保存头像'));
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(model.avatarUploads, 2);
+    expect(model.uploadedAvatar, isNotNull);
+    expect(tester.widget<TextField>(name).controller!.text, '未保存的昵称');
+    expect(
+      tester.widget<Avatar>(find.byType(Avatar)).url,
+      contains('/avatar.png'),
+    );
+    expect(find.text('头像已保存'), findsOneWidget);
+  });
+
   testWidgets('Blacklist includes removed contacts and supports unblock', (
     tester,
   ) async {

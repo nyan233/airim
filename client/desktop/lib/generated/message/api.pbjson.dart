@@ -149,13 +149,15 @@ const LinkContent$json = {
     {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
     {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
     {'1': 'description', '3': 3, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'logo_png', '3': 4, '4': 1, '5': 12, '10': 'logoPng'},
   ],
 };
 
 /// Descriptor for `LinkContent`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List linkContentDescriptor = $convert.base64Decode(
     'CgtMaW5rQ29udGVudBIQCgN1cmwYASABKAlSA3VybBIUCgV0aXRsZRgCIAEoCVIFdGl0bGUSIA'
-    'oLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9u');
+    'oLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9uEhkKCGxvZ29fcG5nGAQgASgMUgdsb2dv'
+    'UG5n');
 
 @$core.Deprecated('Use encryptedContentDescriptor instead')
 const EncryptedContent$json = {

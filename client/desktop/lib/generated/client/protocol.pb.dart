@@ -1317,6 +1317,514 @@ class OpenTextResponse extends $pb.GeneratedMessage {
   void clearText() => $_clearField(1);
 }
 
+class LinkPreviewRequest extends $pb.GeneratedMessage {
+  factory LinkPreviewRequest({
+    $core.String? url,
+  }) {
+    final result = LinkPreviewRequest._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  LinkPreviewRequest._();
+
+  factory LinkPreviewRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkPreviewRequest()..mergeFromBuffer(data, registry);
+  factory LinkPreviewRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkPreviewRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkPreviewRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: LinkPreviewRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkPreviewRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkPreviewRequest copyWith(void Function(LinkPreviewRequest) updates) =>
+      super.copyWith((message) => updates(message as LinkPreviewRequest))
+          as LinkPreviewRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkPreviewRequest() / LinkPreviewRequest.new instead')
+  static LinkPreviewRequest create() => LinkPreviewRequest._();
+  static $pb.GeneratedMessage $_createMessage() => LinkPreviewRequest._();
+  @$core.override
+  LinkPreviewRequest createEmptyInstance() => LinkPreviewRequest._();
+  @$core.pragma('dart2js:noInline')
+  static LinkPreviewRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LinkPreviewRequest>(
+          LinkPreviewRequest.$_createMessage);
+  static LinkPreviewRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
+class LinkPreviewResponse extends $pb.GeneratedMessage {
+  factory LinkPreviewResponse({
+    $core.String? url,
+    $core.String? title,
+    $core.String? description,
+    $core.List<$core.int>? logoPng,
+  }) {
+    final result = LinkPreviewResponse._();
+    if (url != null) result.url = url;
+    if (title != null) result.title = title;
+    if (description != null) result.description = description;
+    if (logoPng != null) result.logoPng = logoPng;
+    return result;
+  }
+
+  LinkPreviewResponse._();
+
+  factory LinkPreviewResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkPreviewResponse()..mergeFromBuffer(data, registry);
+  factory LinkPreviewResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkPreviewResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkPreviewResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: LinkPreviewResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'description')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'logoPng', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkPreviewResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkPreviewResponse copyWith(void Function(LinkPreviewResponse) updates) =>
+      super.copyWith((message) => updates(message as LinkPreviewResponse))
+          as LinkPreviewResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use LinkPreviewResponse() / LinkPreviewResponse.new instead')
+  static LinkPreviewResponse create() => LinkPreviewResponse._();
+  static $pb.GeneratedMessage $_createMessage() => LinkPreviewResponse._();
+  @$core.override
+  LinkPreviewResponse createEmptyInstance() => LinkPreviewResponse._();
+  @$core.pragma('dart2js:noInline')
+  static LinkPreviewResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LinkPreviewResponse>(
+          LinkPreviewResponse.$_createMessage);
+  static LinkPreviewResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get description => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set description($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDescription() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDescription() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get logoPng => $_getN(3);
+  @$pb.TagNumber(4)
+  set logoPng($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLogoPng() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLogoPng() => $_clearField(4);
+}
+
+class GenerateMediaKeyRequest extends $pb.GeneratedMessage {
+  factory GenerateMediaKeyRequest() => GenerateMediaKeyRequest._();
+
+  GenerateMediaKeyRequest._();
+
+  factory GenerateMediaKeyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GenerateMediaKeyRequest()..mergeFromBuffer(data, registry);
+  factory GenerateMediaKeyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GenerateMediaKeyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GenerateMediaKeyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: GenerateMediaKeyRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GenerateMediaKeyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GenerateMediaKeyRequest copyWith(
+          void Function(GenerateMediaKeyRequest) updates) =>
+      super.copyWith((message) => updates(message as GenerateMediaKeyRequest))
+          as GenerateMediaKeyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GenerateMediaKeyRequest() / GenerateMediaKeyRequest.new instead')
+  static GenerateMediaKeyRequest create() => GenerateMediaKeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GenerateMediaKeyRequest._();
+  @$core.override
+  GenerateMediaKeyRequest createEmptyInstance() => GenerateMediaKeyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GenerateMediaKeyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GenerateMediaKeyRequest>(
+          GenerateMediaKeyRequest.$_createMessage);
+  static GenerateMediaKeyRequest? _defaultInstance;
+}
+
+class MediaKey extends $pb.GeneratedMessage {
+  factory MediaKey({
+    $core.List<$core.int>? key,
+    $core.List<$core.int>? noncePrefix,
+    $core.List<$core.int>? contextId,
+  }) {
+    final result = MediaKey._();
+    if (key != null) result.key = key;
+    if (noncePrefix != null) result.noncePrefix = noncePrefix;
+    if (contextId != null) result.contextId = contextId;
+    return result;
+  }
+
+  MediaKey._();
+
+  factory MediaKey.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaKey()..mergeFromBuffer(data, registry);
+  factory MediaKey.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaKey()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaKey',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: MediaKey.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'key', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'noncePrefix', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'contextId', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaKey clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaKey copyWith(void Function(MediaKey) updates) =>
+      super.copyWith((message) => updates(message as MediaKey)) as MediaKey;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaKey() / MediaKey.new instead')
+  static MediaKey create() => MediaKey._();
+  static $pb.GeneratedMessage $_createMessage() => MediaKey._();
+  @$core.override
+  MediaKey createEmptyInstance() => MediaKey._();
+  @$core.pragma('dart2js:noInline')
+  static MediaKey getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MediaKey>(MediaKey.$_createMessage);
+  static MediaKey? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get key => $_getN(0);
+  @$pb.TagNumber(1)
+  set key($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get noncePrefix => $_getN(1);
+  @$pb.TagNumber(2)
+  set noncePrefix($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNoncePrefix() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNoncePrefix() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get contextId => $_getN(2);
+  @$pb.TagNumber(3)
+  set contextId($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasContextId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearContextId() => $_clearField(3);
+}
+
+class MediaChunkRequest extends $pb.GeneratedMessage {
+  factory MediaChunkRequest({
+    MediaKey? key,
+    $core.int? index,
+    $fixnum.Int64? plaintextSize,
+    $core.List<$core.int>? data,
+    $core.bool? decrypt,
+  }) {
+    final result = MediaChunkRequest._();
+    if (key != null) result.key = key;
+    if (index != null) result.index = index;
+    if (plaintextSize != null) result.plaintextSize = plaintextSize;
+    if (data != null) result.data = data;
+    if (decrypt != null) result.decrypt = decrypt;
+    return result;
+  }
+
+  MediaChunkRequest._();
+
+  factory MediaChunkRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunkRequest()..mergeFromBuffer(data, registry);
+  factory MediaChunkRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunkRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaChunkRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: MediaChunkRequest.$_createMessage)
+    ..aOM<MediaKey>(1, _omitFieldNames ? '' : 'key',
+        subBuilder: MediaKey.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'index', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(3, _omitFieldNames ? '' : 'plaintextSize')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..aOB(5, _omitFieldNames ? '' : 'decrypt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunkRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunkRequest copyWith(void Function(MediaChunkRequest) updates) =>
+      super.copyWith((message) => updates(message as MediaChunkRequest))
+          as MediaChunkRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaChunkRequest() / MediaChunkRequest.new instead')
+  static MediaChunkRequest create() => MediaChunkRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MediaChunkRequest._();
+  @$core.override
+  MediaChunkRequest createEmptyInstance() => MediaChunkRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MediaChunkRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MediaChunkRequest>(
+          MediaChunkRequest.$_createMessage);
+  static MediaChunkRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MediaKey get key => $_getN(0);
+  @$pb.TagNumber(1)
+  set key(MediaKey value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+  @$pb.TagNumber(1)
+  MediaKey ensureKey() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.int get index => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set index($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get plaintextSize => $_getI64(2);
+  @$pb.TagNumber(3)
+  set plaintextSize($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlaintextSize() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlaintextSize() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get data => $_getN(3);
+  @$pb.TagNumber(4)
+  set data($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasData() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearData() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get decrypt => $_getBF(4);
+  @$pb.TagNumber(5)
+  set decrypt($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDecrypt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDecrypt() => $_clearField(5);
+}
+
+class MediaChunkResponse extends $pb.GeneratedMessage {
+  factory MediaChunkResponse({
+    $core.List<$core.int>? data,
+  }) {
+    final result = MediaChunkResponse._();
+    if (data != null) result.data = data;
+    return result;
+  }
+
+  MediaChunkResponse._();
+
+  factory MediaChunkResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunkResponse()..mergeFromBuffer(data, registry);
+  factory MediaChunkResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunkResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaChunkResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: MediaChunkResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunkResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunkResponse copyWith(void Function(MediaChunkResponse) updates) =>
+      super.copyWith((message) => updates(message as MediaChunkResponse))
+          as MediaChunkResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaChunkResponse() / MediaChunkResponse.new instead')
+  static MediaChunkResponse create() => MediaChunkResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MediaChunkResponse._();
+  @$core.override
+  MediaChunkResponse createEmptyInstance() => MediaChunkResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MediaChunkResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MediaChunkResponse>(
+          MediaChunkResponse.$_createMessage);
+  static MediaChunkResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+}
+
+/// runtime/UploadAvatar uploads and saves an avatar for the active account,
+/// returning airim.user.ProfileResponse and persisting the session profile.
+/// PNG or original animated GIF, <= 5 MiB, <= 1024x1024. GIF also requires
+/// <= 500 frames and canvas width * height * frame count <= 32 * 1024 * 1024.
+/// MIME is detected from the bytes; GIF frames, timing and looping are preserved.
+class UploadAvatarRequest extends $pb.GeneratedMessage {
+  factory UploadAvatarRequest({
+    $core.List<$core.int>? data,
+  }) {
+    final result = UploadAvatarRequest._();
+    if (data != null) result.data = data;
+    return result;
+  }
+
+  UploadAvatarRequest._();
+
+  factory UploadAvatarRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadAvatarRequest()..mergeFromBuffer(data, registry);
+  factory UploadAvatarRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadAvatarRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UploadAvatarRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: UploadAvatarRequest.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadAvatarRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadAvatarRequest copyWith(void Function(UploadAvatarRequest) updates) =>
+      super.copyWith((message) => updates(message as UploadAvatarRequest))
+          as UploadAvatarRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use UploadAvatarRequest() / UploadAvatarRequest.new instead')
+  static UploadAvatarRequest create() => UploadAvatarRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UploadAvatarRequest._();
+  @$core.override
+  UploadAvatarRequest createEmptyInstance() => UploadAvatarRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UploadAvatarRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UploadAvatarRequest>(
+          UploadAvatarRequest.$_createMessage);
+  static UploadAvatarRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

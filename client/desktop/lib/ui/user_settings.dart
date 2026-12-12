@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
 import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import 'avatar_editor.dart';
 import 'theme.dart';
 
 Future<void> showUserSettings(
@@ -50,7 +51,12 @@ Future<void> showUserSettings(
 
 class ProfileEditor extends StatefulWidget {
   final ChatModel model;
-  const ProfileEditor({super.key, required this.model});
+  final AvatarPicker pickAvatar;
+  const ProfileEditor({
+    super.key,
+    required this.model,
+    this.pickAvatar = pickAvatarFile,
+  });
   @override
   State<ProfileEditor> createState() => _ProfileEditorState();
 }
@@ -59,8 +65,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
   final name = TextEditingController(),
       signature = TextEditingController(),
       mood = TextEditingController();
-  String account = '', gender = '';
-  bool loading = true, saving = false;
+  String account = '', gender = '', avatarUrl = '';
+  bool loading = true, saving = false, editingAvatar = false;
   String? error, notice;
   @override
   void initState() {
@@ -82,6 +88,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
       setState(() {
         account = result.account;
         gender = result.profile.gender;
+        avatarUrl = result.profile.avatarUrl;
       });
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -115,6 +122,34 @@ class _ProfileEditorState extends State<ProfileEditor> {
     }
   }
 
+  Future<void> editAvatar() async {
+    if (loading || saving || editingAvatar) return;
+    setState(() => editingAvatar = true);
+    try {
+      final file = await widget.pickAvatar();
+      if (file == null || !mounted) return;
+      final saved = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AvatarEditor(
+          initialFile: file,
+          pick: widget.pickAvatar,
+          save: widget.model.uploadAvatar,
+        ),
+      );
+      if (saved == true && mounted) {
+        setState(() {
+          avatarUrl = widget.model.state.session.profile.avatarUrl;
+          notice = '头像已保存';
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => error = '无法打开图片，请重新选择。');
+    } finally {
+      if (mounted) setState(() => editingAvatar = false);
+    }
+  }
+
   @override
   void dispose() {
     name.dispose();
@@ -125,15 +160,27 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(semanticsLabel: '正在加载个人资料'),
+      );
+    }
     if (account.isEmpty && error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(error!),
-            TextButton(onPressed: load, child: const Text('重试')),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+              TextButton(onPressed: load, child: const Text('重试')),
+            ],
+          ),
         ),
       );
     }
@@ -143,13 +190,33 @@ class _ProfileEditorState extends State<ProfileEditor> {
         children: [
           Row(
             children: [
-              Avatar(
-                widget.model.myName,
-                url: widget.model.state.session.profile.avatarUrl,
-                size: 52,
+              IconButton(
+                tooltip: '更换头像',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 52,
+                  height: 52,
+                ),
+                onPressed: loading || saving || editingAvatar
+                    ? null
+                    : editAvatar,
+                icon: Avatar(widget.model.myName, url: avatarUrl, size: 48),
               ),
               const SizedBox(width: 16),
-              Expanded(child: Text('账号：$account')),
+              Expanded(
+                child: Text(
+                  '账号：$account',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: muted, fontSize: 13),
+                ),
+              ),
+              TextButton(
+                onPressed: loading || saving || editingAvatar
+                    ? null
+                    : editAvatar,
+                child: const Text('更换头像'),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -197,11 +264,20 @@ class _ProfileEditorState extends State<ProfileEditor> {
               ),
             ),
           if (notice != null)
-            Text(notice!, style: const TextStyle(color: green)),
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(notice!, style: const TextStyle(color: green)),
+              ),
+            ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: saving ? null : save,
-            child: Text(saving ? '正在保存…' : '保存资料'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: saving || editingAvatar ? null : save,
+              child: Text(saving ? '正在保存…' : '保存资料'),
+            ),
           ),
         ],
       ),
@@ -369,7 +445,12 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
     children: [
       Row(
         children: [
-          Expanded(child: Text('已拉黑 ${blocked.length} 人')),
+          Expanded(
+            child: Text(
+              loading ? '正在加载黑名单…' : '已拉黑 ${blocked.length} 人',
+              style: const TextStyle(color: muted, fontSize: 13),
+            ),
+          ),
           TextButton.icon(
             onPressed: loading || busy ? null : add,
             icon: const Icon(Icons.person_add_disabled_outlined),
@@ -378,9 +459,14 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
         ],
       ),
       if (error != null)
-        Text(
-          error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            error!,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ),
       if (error != null)
         TextButton(onPressed: busy ? null : load, child: const Text('重新加载')),
@@ -388,7 +474,12 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
         child: loading
             ? const Center(child: CircularProgressIndicator())
             : blocked.isEmpty
-            ? const Center(child: Text('黑名单为空'))
+            ? Center(
+                child: Text(
+                  error == null ? '黑名单为空' : '暂时无法显示黑名单',
+                  style: const TextStyle(color: muted),
+                ),
+              )
             : ListView.builder(
                 itemCount: blocked.length,
                 itemBuilder: (_, i) {

@@ -178,12 +178,14 @@ void main() {
     await capture(tester, 'chat');
     final input = find.byType(TextField).last;
     await tester.enterText(input, '测试发送');
+    await tester.pump();
     await tester.tap(find.text('发送'));
     await tester.pumpAndSettle();
     expect(core.routes, contains('runtime/Send'));
     expect((tester.widget<TextField>(input)).controller!.text, isEmpty);
     core.fail = true;
     await tester.enterText(input, '保留草稿');
+    await tester.pump();
     await tester.tap(find.text('发送'));
     await tester.pumpAndSettle();
     expect((tester.widget<TextField>(input)).controller!.text, '保留草稿');

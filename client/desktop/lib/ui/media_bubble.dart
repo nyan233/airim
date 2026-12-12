@@ -1,0 +1,578 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../core/chat_model.dart';
+import '../core/media_transfers.dart';
+import '../generated/client/runtime.pb.dart';
+import '../generated/message/api.pb.dart' as msg;
+import 'theme.dart';
+
+class RichMessage extends StatelessWidget {
+  final ChatModel model;
+  final ConversationState conversation;
+  final msg.Entry entry;
+  const RichMessage({
+    super.key,
+    required this.model,
+    required this.conversation,
+    required this.entry,
+  });
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final payload = model.privatePayload(conversation, entry);
+      if (payload?['type'] == 'media') {
+        return AttachmentBubble(
+          model: model,
+          conversation: conversation,
+          entry: entry,
+          privateAttachment: Attachment.parse(
+            payload!,
+            entry.content.encrypted.resourceIds,
+          ),
+        );
+      }
+      if (payload?['type'] == 'link') {
+        return LinkBubble(
+          link: msg.LinkContent.fromBuffer(
+            base64Decode(payload!['link'] as String),
+          ),
+        );
+      }
+      if (entry.content.hasMedia()) {
+        return AttachmentBubble(
+          model: model,
+          conversation: conversation,
+          entry: entry,
+        );
+      }
+      if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
+    } catch (_) {
+      return const Text('附件信息无效，无法打开');
+    }
+    return SelectableText(
+      model.displayText(conversation, entry),
+      style: const TextStyle(fontSize: 14, height: 1.5),
+    );
+  }
+}
+
+class LinkBubble extends StatelessWidget {
+  final msg.LinkContent link;
+  const LinkBubble({super.key, required this.link});
+  @override
+  Widget build(BuildContext context) {
+    final uri = Uri.tryParse(link.url);
+    final valid =
+        uri != null &&
+        {'http', 'https'}.contains(uri.scheme) &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+    return SizedBox(
+      width: 300,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: !valid
+              ? null
+              : () async {
+                  try {
+                    if (!await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    )) {
+                      throw StateError('无法打开浏览器');
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text('$e')));
+                    }
+                  }
+                },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (link.logoPng.isNotEmpty && link.logoPng.length <= 4096)
+                    Image.memory(
+                      Uint8List.fromList(link.logoPng),
+                      height: 32,
+                      width: 32,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.language, size: 28, color: green),
+                    )
+                  else
+                    const Icon(Icons.language, size: 32),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      link.title.isEmpty ? uri?.host ?? link.url : link.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              if (link.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    link.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                uri?.host ?? link.url,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AttachmentBubble extends StatefulWidget {
+  final ChatModel model;
+  final ConversationState conversation;
+  final msg.Entry entry;
+  final Attachment? privateAttachment;
+  const AttachmentBubble({
+    super.key,
+    required this.model,
+    required this.conversation,
+    required this.entry,
+    this.privateAttachment,
+  });
+  @override
+  State<AttachmentBubble> createState() => _AttachmentBubbleState();
+}
+
+class _AttachmentBubbleState extends State<AttachmentBubble> {
+  Attachment? attachment;
+  File? file;
+  Uint8List? image;
+  bool loading = true, busy = false;
+  double progress = 0;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> cleanPrivate(File? value) async {
+    if (widget.privateAttachment != null && value != null) {
+      try {
+        await value.delete();
+        if (value.parent.path.contains('airim-private-media-')) {
+          await value.parent.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(cleanPrivate(file));
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final value =
+          widget.privateAttachment ??
+          await widget.model.media.describe(widget.conversation, widget.entry);
+      if (!mounted) return;
+      setState(() => attachment = value);
+      // Larger images remain on-demand to avoid eager downloads exhausting memory.
+      if (value.kind == msg.Kind.KIND_IMAGE && value.size <= 20 * 1048576) {
+        final downloaded = await download();
+        if (!mounted) {
+          await cleanPrivate(downloaded);
+          return;
+        }
+        if (value.key != null) {
+          image = await downloaded.readAsBytes();
+          await cleanPrivate(downloaded);
+          file = null;
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<File> download() async {
+    if (file != null && await file!.exists()) return file!;
+    final value = await widget.model.media.download(
+      widget.conversation,
+      widget.entry,
+      attachment!,
+      progress: (v) {
+        if (mounted) setState(() => progress = v);
+      },
+    );
+    if (!mounted) {
+      await cleanPrivate(value);
+      throw StateError('会话已关闭');
+    }
+    file = value;
+    return value;
+  }
+
+  Future<void> open({bool save = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+      progress = 0;
+    });
+    try {
+      if (save) {
+        final location = await getSaveLocation(
+          suggestedName: attachment!.filename,
+        );
+        if (location == null) return;
+        final source = await download();
+        await XFile(source.path).saveTo(location.path);
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('文件已保存')));
+        }
+      } else {
+        final source = await download();
+        if (!mounted) return;
+        if (attachment!.kind == msg.Kind.KIND_IMAGE) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => Dialog(
+              child: Stack(
+                children: [
+                  InteractiveViewer(
+                    child: Image.file(
+                      source,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text('此图片无法解码，可另存为文件'),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) =>
+                PlaybackDialog(file: source, attachment: attachment!),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (attachment?.key != null) {
+        await cleanPrivate(file);
+        file = null;
+      }
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = attachment;
+    return SizedBox(
+      width: 280,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: LinearProgressIndicator(semanticsLabel: '正在加载附件'),
+            ),
+          if (a != null) ...[
+            if (a.kind == msg.Kind.KIND_IMAGE &&
+                (image != null || file != null))
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: busy ? null : () => open(),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: image != null
+                        ? Image.memory(
+                            image!,
+                            width: 280,
+                            height: 180,
+                            fit: BoxFit.contain,
+                            cacheWidth: 600,
+                            errorBuilder: (_, _, _) =>
+                                const Text('无法解码图片，请另存查看'),
+                          )
+                        : Image.file(
+                            file!,
+                            width: 280,
+                            height: 180,
+                            fit: BoxFit.contain,
+                            cacheWidth: 600,
+                            errorBuilder: (_, _, _) =>
+                                const Text('无法解码图片，请另存查看'),
+                          ),
+                  ),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  Icon(
+                    a.kind == msg.Kind.KIND_AUDIO
+                        ? Icons.audiotrack
+                        : a.kind == msg.Kind.KIND_VIDEO
+                        ? Icons.movie_outlined
+                        : a.kind == msg.Kind.KIND_IMAGE
+                        ? Icons.image_outlined
+                        : Icons.insert_drive_file_outlined,
+                    size: 27,
+                    color: green,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      a.filename,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(
+              '${fileSize(a.size)}${a.key != null ? ' · 端到端加密' : ''}',
+              style: const TextStyle(fontSize: 12, color: muted),
+            ),
+            if (busy)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  semanticsLabel: '附件下载进度',
+                ),
+              ),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (a.kind != msg.Kind.KIND_FILE)
+                  TextButton.icon(
+                    onPressed: busy || loading ? null : () => open(),
+                    icon: Icon(
+                      a.kind == msg.Kind.KIND_IMAGE
+                          ? Icons.zoom_in
+                          : Icons.play_arrow,
+                    ),
+                    label: Text(a.kind == msg.Kind.KIND_IMAGE ? '查看原图' : '播放'),
+                  ),
+                TextButton.icon(
+                  onPressed: busy || loading ? null : () => open(save: true),
+                  icon: const Icon(Icons.download_outlined),
+                  label: const Text('另存为'),
+                ),
+              ],
+            ),
+          ],
+          if (error != null) ...[
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            TextButton(onPressed: busy ? null : load, child: const Text('重试')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class PlaybackDialog extends StatefulWidget {
+  final File file;
+  final Attachment attachment;
+  const PlaybackDialog({
+    super.key,
+    required this.file,
+    required this.attachment,
+  });
+  @override
+  State<PlaybackDialog> createState() => _PlaybackDialogState();
+}
+
+class _PlaybackDialogState extends State<PlaybackDialog> {
+  late final Player player;
+  late final VideoController video;
+  StreamSubscription<String>? errors;
+  String? error;
+  Future<void>? disposal;
+  bool closing = false;
+  Future<void> release() => disposal ??= player.dispose();
+  Future<void> close() async {
+    if (closing) return;
+    setState(() => closing = true);
+    await errors?.cancel();
+    await release();
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    player = Player();
+    video = VideoController(player);
+    errors = player.stream.error.listen((e) {
+      if (mounted) setState(() => error = e);
+    });
+    unawaited(
+      player.open(Media(widget.file.uri.toString())).catchError((Object e) {
+        if (mounted) setState(() => error = '$e');
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(errors?.cancel());
+    unawaited(release());
+    super.dispose();
+  }
+
+  String time(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) unawaited(close());
+    },
+    child: AlertDialog(
+      title: Text(
+        widget.attachment.filename,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: SizedBox(
+        width: 720,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.attachment.kind == msg.Kind.KIND_VIDEO)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .48,
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Video(controller: video),
+                  ),
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Icon(Icons.music_note, size: 60),
+                ),
+              if (error != null)
+                Text(
+                  '播放失败：$error',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              StreamBuilder<Duration>(
+                stream: player.stream.duration,
+                initialData: Duration.zero,
+                builder: (_, duration) => StreamBuilder<Duration>(
+                  stream: player.stream.position,
+                  initialData: Duration.zero,
+                  builder: (_, position) {
+                    final total = duration.data!.inMilliseconds;
+                    return Column(
+                      children: [
+                        Slider(
+                          value: position.data!.inMilliseconds
+                              .clamp(0, total)
+                              .toDouble(),
+                          max: total > 0 ? total.toDouble() : 1,
+                          onChanged: total > 0
+                              ? (v) => player.seek(
+                                  Duration(milliseconds: v.round()),
+                                )
+                              : null,
+                        ),
+                        Text(
+                          '${time(position.data!)} / ${time(duration.data!)}',
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              StreamBuilder<bool>(
+                stream: player.stream.playing,
+                initialData: false,
+                builder: (_, state) => IconButton(
+                  onPressed: () => player.playOrPause(),
+                  tooltip: state.data! ? '暂停' : '播放',
+                  icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: closing ? null : close,
+          child: Text(closing ? '正在关闭' : '关闭'),
+        ),
+      ],
+    ),
+  );
+}

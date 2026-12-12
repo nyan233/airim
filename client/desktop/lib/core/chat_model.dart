@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:path_provider/path_provider.dart';
+import 'media_transfers.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +9,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 
 import '../generated/client/bindings.pb.dart';
+import '../generated/client/protocol.pb.dart' show UploadAvatarRequest;
 import '../generated/client/runtime.pb.dart';
 import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
@@ -32,6 +36,7 @@ String messageText(msg.Entry e) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  late final MediaTransfers media;
   late final PrivacyController privacy;
   String? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
@@ -46,6 +51,11 @@ class ChatModel extends ChangeNotifier {
     if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
     if (e.kind != msg.Kind.KIND_ENCRYPTED) return messageText(e);
     final key = privacy.cacheKey(c, e);
+    if (e.content.encrypted.protocol == 'airim-sealed-media-v1' &&
+        privacy.cleartext.containsKey(key)) {
+      final payload = privatePayload(c, e);
+      return payload?['type'] == 'link' ? '[私密链接]' : '[私密附件]';
+    }
     return privacy.cleartext[key] ?? privacy.failures[key] ?? '[正在解密私密消息…]';
   }
 
@@ -66,6 +76,7 @@ class ChatModel extends ChangeNotifier {
   late final StreamSubscription<RuntimeEvent> _events;
   Future<void>? _refreshing;
   ChatModel(this.core, {SecretStore? secretStore}) {
+    media = MediaTransfers(core, () => state, getApplicationSupportDirectory);
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
     _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (loggedIn) unawaited(run(sync));
@@ -409,6 +420,98 @@ class ChatModel extends ChangeNotifier {
     await refresh();
   }
 
+  Map<String, dynamic>? privatePayload(ConversationState c, msg.Entry e) {
+    if (e.kind != msg.Kind.KIND_ENCRYPTED ||
+        e.content.encrypted.protocol != 'airim-sealed-media-v1') {
+      return null;
+    }
+    final text = privacy.cleartext[privacy.cacheKey(c, e)];
+    if (text == null) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(text) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> sendAttachment(
+    ConversationState c,
+    Attachment attachment,
+    String id,
+    Set<String>? devices,
+  ) async {
+    final request = devices == null
+        ? msg.SendRequest(
+            peerId: c.peerId,
+            groupId: c.groupId,
+            clientMsgId: id,
+            kind: attachment.kind,
+            content: msg.MessageContent(
+              media: msg.MediaContent(
+                resourceId: attachment.resourceId,
+                caption: attachment.filename,
+              ),
+            ),
+          )
+        : await privacy.seal(
+            state,
+            c.peerId,
+            id,
+            jsonEncode(attachment.toJson()),
+            devices,
+            resourceIds: [attachment.resourceId],
+            mediaPayload: true,
+          );
+    await core.invoke('runtime/Send', request);
+    if (devices != null) {
+      try {
+        await privacy.acknowledged(id);
+      } catch (e) {
+        privacyProblem = '$e';
+      }
+    }
+    await refresh();
+  }
+
+  Future<void> sendLink(
+    ConversationState c,
+    msg.LinkContent link,
+    String id,
+    Set<String>? devices,
+  ) async {
+    final privateLink = link.deepCopy();
+    if (privateLink.logoPng.length > 1024) privateLink.clearLogoPng();
+    final request = devices == null
+        ? msg.SendRequest(
+            peerId: c.peerId,
+            groupId: c.groupId,
+            clientMsgId: id,
+            kind: msg.Kind.KIND_LINK,
+            content: msg.MessageContent(link: link),
+          )
+        : await privacy.seal(
+            state,
+            c.peerId,
+            id,
+            jsonEncode({
+              'type': 'link',
+              'version': 1,
+              'link': base64Encode(privateLink.writeToBuffer()),
+            }),
+            devices,
+            mediaPayload: true,
+          );
+    await core.invoke('runtime/Send', request);
+    if (devices != null) {
+      try {
+        await privacy.acknowledged(id);
+      } catch (e) {
+        privacyProblem = '$e';
+      }
+    }
+    await refresh();
+  }
+
   Future<void>? _syncing;
   Future<void> sync() async {
     if (_syncing != null) {
@@ -564,6 +667,26 @@ class ChatModel extends ChangeNotifier {
     );
     profiles['$myId'] = result.profile;
     await refresh();
+  }
+
+  Future<void> uploadAvatar(Uint8List data) async {
+    final id = myId;
+    final result = await call(
+      'runtime/UploadAvatar',
+      UploadAvatarRequest(data: data),
+      user.ProfileResponse.fromBuffer,
+    );
+    if (disposed || myId != id) return;
+    try {
+      await refresh();
+    } catch (e) {
+      // The upload is complete even if reading the refreshed snapshot fails.
+      debugPrint('Failed to refresh after saving avatar: $e');
+    }
+    if (disposed || myId != id) return;
+    profiles['$id'] = result.profile;
+    state.session.profile.avatarUrl = result.profile.avatarUrl;
+    _notify();
   }
 
   Future<List<Int64>> blockedUsers() async {
