@@ -57,7 +57,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
 
   Future<void> initialize() async {
     try {
-      support = await getApplicationSupportDirectory();
+      final supportOverride = Platform.environment['AIRIM_SUPPORT_DIR'];
+      support = supportOverride == null || supportOverride.isEmpty
+          ? await getApplicationSupportDirectory()
+          : Directory(supportOverride);
       await support.create(recursive: true);
       catalog = AccountCatalog(support);
       await catalog.load();
