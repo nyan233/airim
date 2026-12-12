@@ -4,6 +4,7 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import 'theme.dart';
+import 'adaptive_dialog.dart';
 
 class GroupInviteDialog extends StatefulWidget {
   final ChatModel model;
@@ -107,7 +108,7 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
         .toList();
     return PopScope(
       canPop: !sending,
-      child: AlertDialog(
+      child: AdaptiveDialog(
         title: const Text('邀请好友入群'),
         content: SizedBox(
           width: 440,

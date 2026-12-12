@@ -3,8 +3,11 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'adaptive_dialog.dart';
+import 'platform_media.dart';
 import 'theme.dart';
 
 const _maxSourceBytes = 20 * 1024 * 1024;
@@ -20,16 +23,45 @@ Future<XFile?> pickAvatarFile() => openFile(
   acceptedTypeGroups: const [
     XTypeGroup(
       label: '头像图片',
-      extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+      extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'],
+      mimeTypes: [
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'image/heic',
+        'image/heif',
+      ],
       uniformTypeIdentifiers: [
         'public.png',
         'public.jpeg',
         'org.webmproject.webp',
         'com.compuserve.gif',
+        'public.heic',
+        'public.heif',
       ],
     ),
   ],
 );
+
+Future<XFile?> pickAvatarImage(BuildContext context) async {
+  if (!usesMobileMediaPicker) return pickAvatarFile();
+  final source = await chooseMediaSource(
+    context,
+    albumLabel: '从相册选择图片',
+    filesLabel: '从文件选择图片或 GIF',
+    useRootNavigator: false,
+  );
+  if (!context.mounted) return null;
+  return switch (source) {
+    MediaSource.album => ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      requestFullMetadata: false,
+    ),
+    MediaSource.files => pickAvatarFile(),
+    null => null,
+  };
+}
 
 Future<Uint8List> prepareAvatar(XFile file) async {
   if (await file.length() > _maxSourceBytes) {
@@ -45,7 +77,7 @@ Future<Uint8List> prepareAvatar(XFile file) async {
   final source = bytes.takeBytes();
   final gif = _isGif(source);
   if (!gif && !_isStaticImage(source)) {
-    throw const FormatException('请选择 PNG、JPEG、WebP 或 GIF 图片。');
+    throw const FormatException('请选择 PNG、JPEG、WebP、HEIC 或 GIF 图片。');
   }
 
   if (gif && source.length > _maxGifBytes) {
@@ -146,7 +178,16 @@ bool _isStaticImage(Uint8List data) =>
     _startsWith(data, const [137, 80, 78, 71, 13, 10, 26, 10]) ||
     _startsWith(data, const [255, 216, 255]) ||
     (_startsWith(data, const [82, 73, 70, 70]) &&
-        _startsWith(data, const [87, 69, 66, 80], 8));
+        _startsWith(data, const [87, 69, 66, 80], 8)) ||
+    (_startsWith(data, const [102, 116, 121, 112], 4) &&
+        const {
+          'heic',
+          'heix',
+          'hevc',
+          'hevx',
+          'mif1',
+          'msf1',
+        }.any((brand) => _startsWith(data, brand.codeUnits, 8)));
 
 class AvatarEditor extends StatefulWidget {
   final XFile initialFile;
@@ -189,8 +230,8 @@ class _AvatarEditorState extends State<AvatarEditor> {
       }
     } on FormatException catch (e) {
       if (mounted) setState(() => error = e.message);
-    } catch (_) {
-      if (mounted) setState(() => error = '无法打开图片，请重新选择。');
+    } catch (e) {
+      if (mounted) setState(() => error = pickerErrorMessage(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -220,7 +261,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     final busy = loading || saving;
     return PopScope(
       canPop: !saving,
-      child: AlertDialog(
+      child: AdaptiveDialog(
         title: const Text('更换头像'),
         content: SizedBox(
           width: 320,

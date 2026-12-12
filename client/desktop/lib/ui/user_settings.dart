@@ -3,6 +3,8 @@ import 'package:fixnum/fixnum.dart';
 import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import 'avatar_editor.dart';
+import 'platform_media.dart';
+import 'adaptive_dialog.dart';
 import 'theme.dart';
 
 Future<void> showUserSettings(
@@ -11,10 +13,11 @@ Future<void> showUserSettings(
   bool blacklist = false,
 }) => showDialog<void>(
   context: context,
+  useRootNavigator: !usesMobileLayout(context),
   builder: (_) => DefaultTabController(
     length: 2,
     initialIndex: blacklist ? 1 : 0,
-    child: AlertDialog(
+    child: AdaptiveDialog(
       title: const Text('设置'),
       content: SizedBox(
         width: 500,
@@ -51,12 +54,8 @@ Future<void> showUserSettings(
 
 class ProfileEditor extends StatefulWidget {
   final ChatModel model;
-  final AvatarPicker pickAvatar;
-  const ProfileEditor({
-    super.key,
-    required this.model,
-    this.pickAvatar = pickAvatarFile,
-  });
+  final AvatarPicker? pickAvatar;
+  const ProfileEditor({super.key, required this.model, this.pickAvatar});
   @override
   State<ProfileEditor> createState() => _ProfileEditorState();
 }
@@ -126,14 +125,16 @@ class _ProfileEditorState extends State<ProfileEditor> {
     if (loading || saving || editingAvatar) return;
     setState(() => editingAvatar = true);
     try {
-      final file = await widget.pickAvatar();
+      final pick = widget.pickAvatar ?? () => pickAvatarImage(context);
+      final file = await pick();
       if (file == null || !mounted) return;
       final saved = await showDialog<bool>(
         context: context,
+        useRootNavigator: false,
         barrierDismissible: false,
         builder: (_) => AvatarEditor(
           initialFile: file,
-          pick: widget.pickAvatar,
+          pick: pick,
           save: widget.model.uploadAvatar,
         ),
       );
@@ -143,8 +144,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
           notice = '头像已保存';
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => error = '无法打开图片，请重新选择。');
+    } catch (e) {
+      if (mounted) setState(() => error = pickerErrorMessage(e));
     } finally {
       if (mounted) setState(() => editingAvatar = false);
     }

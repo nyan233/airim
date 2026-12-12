@@ -1,5 +1,5 @@
 name: airim_desktop
-description: AirIM Windows and macOS client using the shared Go runtime.
+description: AirIM Android, iOS, Windows and macOS client using the shared Go runtime.
 publish_to: none
 version: 0.1.0+1
 environment:
@@ -20,8 +20,13 @@ dependencies:
   file_selector: ^1.1.0
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
-  media_kit_libs_video: ^1.0.7
+  media_kit_libs_linux: ^1.2.1
+  media_kit_libs_macos_video: ^1.1.4
+  media_kit_libs_windows_video: ^1.0.11
+  video_player: ^2.14.1
   url_launcher: ^6.3.3
+  image_picker: ^1.2.4
+  share_plus: ^13.3.1
 dev_dependencies:
   integration_test:
     sdk: flutter

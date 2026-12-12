@@ -26,6 +26,8 @@ String fileMime(String path) =>
       'png': 'image/png',
       'webp': 'image/webp',
       'gif': 'image/gif',
+      'heic': 'image/heic',
+      'heif': 'image/heif',
       'mp4': 'video/mp4',
       'mov': 'video/quicktime',
       'mkv': 'video/x-matroska',

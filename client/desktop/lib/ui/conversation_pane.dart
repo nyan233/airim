@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:fixnum/fixnum.dart';
 
 import '../core/chat_model.dart';
+import '../core/media_transfers.dart' show newMessageId;
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 
@@ -15,116 +17,158 @@ import 'conversation_settings.dart';
 import 'media_composer.dart';
 import 'media_bubble.dart';
 
+class ConversationDraftController extends TextEditingController {
+  bool _sending = false;
+  bool _privateSend = false;
+  Set<String> _selectedDevices = {};
+  ({String text, Set<String>? devices, String id})? _retry;
+  bool _disposed = false;
+
+  void _setSending(bool sending) {
+    _sending = sending;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
 class ConversationPane extends StatefulWidget {
   final ChatModel model;
   final ConversationState conversation;
   final VoidCallback onInvite;
+  final bool mobile;
+  final VoidCallback? onBack;
+  final ConversationDraftController? draftController;
   const ConversationPane({
     super.key,
     required this.model,
     required this.conversation,
     required this.onInvite,
+    this.mobile = false,
+    this.onBack,
+    this.draftController,
   });
   @override
   State<ConversationPane> createState() => _ConversationPaneState();
 }
 
 class _ConversationPaneState extends State<ConversationPane> {
-  final draft = TextEditingController();
+  final _localDraft = ConversationDraftController();
+  ConversationDraftController get draft =>
+      widget.draftController ?? _localDraft;
   final focus = FocusNode();
-  bool sending = false;
-  bool privateSend = false;
-  Set<String> selectedDevices = {};
-  String? retryMode;
+  bool get sending => draft._sending;
+  bool get privateSend => draft._privateSend;
+  Set<String> get selectedDevices => draft._selectedDevices;
   Future<void> settings() async {
+    final activeDraft = draft;
     final devices = await showConversationSettings(
       context,
       m,
       c,
       selectedDevices,
+      useRootNavigator: !widget.mobile,
     );
-    if (devices != null && mounted) {
+    if (devices != null && mounted && identical(draft, activeDraft)) {
       setState(() {
-        selectedDevices = devices;
-        privateSend = true;
+        draft._selectedDevices = devices;
+        draft._privateSend = true;
       });
     }
   }
 
-  String? retryText;
-  String? retryId;
   bool loadingHistory = false;
   ChatModel get m => widget.model;
   ConversationState get c => widget.conversation;
   @override
   void dispose() {
-    draft.dispose();
+    _localDraft.dispose();
     focus.dispose();
     super.dispose();
   }
 
   Future<void> send() async {
-    final text = draft.text;
+    final activeDraft = draft;
+    final text = activeDraft.text;
     if (sending || text.trim().isEmpty) return;
-    final mode = privateSend
-        ? (selectedDevices.toList()..sort()).join(',')
-        : 'plain';
-    if (retryText != text || retryId == null || retryMode != mode) {
-      retryMode = mode;
-      retryText = text;
-      retryId = List.generate(
-        16,
-        (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
-      ).join();
+    final devices = privateSend ? {...selectedDevices} : null;
+    final retry = activeDraft._retry;
+    if (retry == null ||
+        retry.text != text ||
+        !setEquals(retry.devices, devices)) {
+      activeDraft._retry = (text: text, devices: devices, id: newMessageId());
     }
-    setState(() => sending = true);
-    final ok = await m.run(
-      () => m.send(
-        c,
-        text,
-        retryId!,
-        encryptedDevices: privateSend ? selectedDevices : null,
-      ),
+    final id = activeDraft._retry!.id;
+    final model = m;
+    final conversation = c;
+    activeDraft._setSending(true);
+    final ok = await model.run(
+      () => model.send(conversation, text, id, encryptedDevices: devices),
     );
-    if (!mounted) return;
+    if (activeDraft._disposed) return;
     if (ok) {
-      retryId = null;
-      retryText = null;
-      if (draft.text == text) draft.clear();
+      activeDraft._retry = null;
+      if (activeDraft.text == text) activeDraft.clear();
     }
-    setState(() => sending = false);
-    focus.requestFocus();
+    activeDraft._setSending(false);
+    if (!widget.mobile && mounted && identical(draft, activeDraft)) {
+      focus.requestFocus();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final messages = m.messages(c);
+    final hasMoreHistory =
+        m.historyMore[conversationKey(c.peerId, c.groupId)] != false;
     final pending = m.state.pendingSends
         .where((p) => p.peerId == c.peerId && p.groupId == c.groupId)
         .toList();
     return LayoutBuilder(
       builder: (context, box) {
-        final horizontalPadding = box.maxWidth >= 580 ? 28.0 : 16.0;
+        final horizontalPadding = widget.mobile
+            ? 12.0
+            : box.maxWidth >= 580
+            ? 28.0
+            : 16.0;
         return Column(
           children: [
             Container(
-              height: 68,
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              height: widget.mobile ? null : 68,
+              constraints: widget.mobile
+                  ? const BoxConstraints(minHeight: 60)
+                  : null,
+              padding: widget.mobile
+                  ? const EdgeInsets.symmetric(horizontal: 4)
+                  : EdgeInsets.symmetric(horizontal: horizontalPadding),
               decoration: const BoxDecoration(
                 color: listSurface,
                 border: Border(bottom: BorderSide(color: chromeLine)),
               ),
               child: Row(
                 children: [
+                  if (widget.mobile && widget.onBack != null)
+                    IconButton(
+                      tooltip: '返回会话列表',
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: widget.onBack,
+                    ),
                   Avatar(
                     m.title(c),
                     group: c.groupId.isNotEmpty,
-                    size: 36,
+                    size: widget.mobile ? 32 : 36,
                     url: m.profiles['${c.peerId}']?.avatarUrl,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
+                      mainAxisSize: widget.mobile
+                          ? MainAxisSize.min
+                          : MainAxisSize.max,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -151,13 +195,18 @@ class _ConversationPaneState extends State<ConversationPane> {
                       ],
                     ),
                   ),
-                  if (c.groupId.isEmpty)
+                  if (widget.mobile)
+                    ListenableBuilder(
+                      listenable: draft,
+                      builder: (_, _) => conversationMenu(),
+                    ),
+                  if (!widget.mobile && c.groupId.isEmpty)
                     IconButton(
                       onPressed: settings,
                       tooltip: '会话与隐私',
                       icon: const Icon(Icons.tune_rounded, size: 21),
                     ),
-                  if (c.groupId.isNotEmpty)
+                  if (!widget.mobile && c.groupId.isNotEmpty)
                     IconButton(
                       onPressed: widget.onInvite,
                       tooltip: '邀请成员',
@@ -185,9 +234,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                         if (index == messages.length) {
                           return Center(
                             child: TextButton(
-                              onPressed:
-                                  loadingHistory ||
-                                      m.historyMore[m.selected] == false
+                              onPressed: loadingHistory || !hasMoreHistory
                                   ? null
                                   : () async {
                                       setState(() => loadingHistory = true);
@@ -199,7 +246,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                               child: Text(
                                 loadingHistory
                                     ? '正在加载…'
-                                    : m.historyMore[m.selected] == false
+                                    : !hasMoreHistory
                                     ? '没有更早的消息了'
                                     : '查看更早的消息',
                                 style: const TextStyle(fontSize: 11),
@@ -234,177 +281,251 @@ class _ConversationPaneState extends State<ConversationPane> {
                   ],
                 ),
               ),
-            Container(
-              height: 156,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: chromeLine)),
-              ),
-              padding: EdgeInsets.fromLTRB(
-                horizontalPadding,
-                4,
-                horizontalPadding,
-                10,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      EmojiPicker(
-                        onSelected: (emoji) {
-                          final selection = draft.selection;
-                          final start = selection.isValid
-                              ? selection.start
-                              : draft.text.length;
-                          final end = selection.isValid ? selection.end : start;
-                          draft.value = TextEditingValue(
-                            text: draft.text.replaceRange(start, end, emoji),
-                            selection: TextSelection.collapsed(
-                              offset: start + emoji.length,
-                            ),
-                          );
-                          focus.requestFocus();
-                        },
-                      ),
-                      PopupMenuButton<String>(
-                        key: const ValueKey('media-menu'),
-                        enabled: !sending,
-                        tooltip: '发送图片、音视频、文件或链接',
-                        icon: const Icon(Icons.attach_file, size: 20),
-                        onSelected: (value) {
-                          final devices = privateSend
-                              ? {...selectedDevices}
-                              : null;
-                          if (value == 'link') {
-                            showDialog<void>(
-                              context: context,
-                              barrierDismissible: false,
-                              builder: (_) => LinkComposer(
-                                model: m,
-                                conversation: c,
-                                devices: devices,
-                              ),
-                            );
-                          } else {
-                            composeAttachment(
-                              context,
-                              m,
-                              c,
-                              devices,
-                              asFile: value == 'file',
-                            );
-                          }
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'media',
-                            child: Text('图片 / GIF / 视频 / 音频'),
-                          ),
-                          PopupMenuItem(value: 'file', child: Text('文件')),
-                          PopupMenuItem(value: 'link', child: Text('网页链接')),
-                        ],
-                      ),
-                      if (c.groupId.isEmpty)
-                        Tooltip(
-                          message: privateSend ? '点击切换为普通消息' : '选择接收设备以私密发送',
-                          child: TextButton.icon(
-                            key: const ValueKey('privacy-mode-toggle'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: privateSend
-                                  ? const Color(0xff086344)
-                                  : muted,
-                              backgroundColor: privateSend
-                                  ? mintSelection
-                                  : chatSurface,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              minimumSize: const Size(0, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            onPressed: sending
-                                ? null
-                                : () {
-                                    if (privateSend) {
-                                      setState(() => privateSend = false);
-                                    } else {
-                                      settings();
-                                    }
-                                  },
-                            icon: Icon(
-                              privateSend ? Icons.lock : Icons.lock_open,
-                              size: 16,
-                            ),
-                            label: Text(
-                              privateSend ? '私密发送' : '普通消息',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Expanded(
-                    child: Focus(
-                      onKeyEvent: (_, event) {
-                        if (event is KeyDownEvent &&
-                            event.logicalKey == LogicalKeyboardKey.enter &&
-                            !HardwareKeyboard.instance.isShiftPressed &&
-                            draft.value.composing.isCollapsed) {
-                          send();
-                          return KeyEventResult.handled;
-                        }
-                        return KeyEventResult.ignored;
-                      },
-                      child: TextField(
-                        key: const ValueKey('message-input'),
-                        controller: draft,
-                        focusNode: focus,
-                        maxLines: null,
-                        expands: true,
-                        textAlignVertical: TextAlignVertical.top,
-                        decoration: const InputDecoration(
-                          hintText: '输入消息…',
-                          filled: false,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(8)),
-                            borderSide: BorderSide(color: chromeLine),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      if (box.maxWidth >= 380)
-                        const Text(
-                          'Enter 发送 · Shift + Enter 换行',
-                          style: TextStyle(fontSize: 11, color: muted),
-                        ),
-                      const Spacer(),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: draft,
-                        builder: (context, value, child) => FilledButton(
-                          key: const ValueKey('send-message'),
-                          onPressed: sending || value.text.trim().isEmpty
-                              ? null
-                              : send,
-                          child: Text(sending ? '发送中…' : '发送'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            ListenableBuilder(
+              listenable: draft,
+              builder: (_, _) => composer(horizontalPadding, box.maxWidth),
             ),
           ],
         );
       },
     );
+  }
+
+  Widget conversationMenu() => PopupMenuButton<String>(
+    tooltip: '会话操作',
+    onSelected: (action) {
+      switch (action) {
+        case 'invite':
+          widget.onInvite();
+        case 'settings':
+          unawaited(settings());
+        case 'ordinary':
+          setState(() => draft._privateSend = false);
+      }
+    },
+    itemBuilder: (_) => [
+      if (c.groupId.isNotEmpty)
+        const PopupMenuItem(value: 'invite', child: Text('邀请成员'))
+      else ...[
+        PopupMenuItem(
+          value: 'settings',
+          enabled: !sending,
+          child: const Text('会话与隐私'),
+        ),
+        if (privateSend)
+          PopupMenuItem(
+            value: 'ordinary',
+            enabled: !sending,
+            child: const Text('切换为普通消息'),
+          ),
+      ],
+    ],
+  );
+
+  Widget composer(double horizontalPadding, double width) {
+    final tools = [
+      EmojiPicker(mobile: widget.mobile, onSelected: insertEmoji),
+      mediaMenu(),
+    ];
+    return Container(
+      height: widget.mobile ? null : 156,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: chromeLine)),
+      ),
+      padding: widget.mobile
+          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 6)
+          : EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 10),
+      child: widget.mobile
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ...tools,
+                Expanded(child: messageInput()),
+                const SizedBox(width: 6),
+                sendButton(),
+              ],
+            )
+          : Column(
+              children: [
+                Row(
+                  children: [...tools, if (c.groupId.isEmpty) privacyToggle()],
+                ),
+                Expanded(
+                  child: Focus(
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.enter &&
+                          !HardwareKeyboard.instance.isShiftPressed &&
+                          draft.value.composing.isCollapsed) {
+                        unawaited(send());
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: messageInput(),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    if (width >= 380)
+                      const Text(
+                        'Enter 发送 · Shift + Enter 换行',
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
+                    const Spacer(),
+                    sendButton(),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget privacyToggle() => Tooltip(
+    message: privateSend ? '点击切换为普通消息' : '选择接收设备以私密发送',
+    child: TextButton.icon(
+      key: const ValueKey('privacy-mode-toggle'),
+      style: TextButton.styleFrom(
+        foregroundColor: privateSend ? const Color(0xff086344) : muted,
+        backgroundColor: privateSend ? mintSelection : chatSurface,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 30),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: sending
+          ? null
+          : () {
+              if (privateSend) {
+                setState(() => draft._privateSend = false);
+              } else {
+                unawaited(settings());
+              }
+            },
+      icon: Icon(privateSend ? Icons.lock : Icons.lock_open, size: 16),
+      label: Text(
+        privateSend ? '私密发送' : '普通消息',
+        style: const TextStyle(fontSize: 12),
+      ),
+    ),
+  );
+
+  Widget messageInput() => TextField(
+    key: const ValueKey('message-input'),
+    controller: draft,
+    focusNode: focus,
+    minLines: widget.mobile ? 1 : null,
+    maxLines: widget.mobile ? 4 : null,
+    expands: !widget.mobile,
+    keyboardType: TextInputType.multiline,
+    textInputAction: TextInputAction.newline,
+    textAlignVertical: widget.mobile
+        ? TextAlignVertical.center
+        : TextAlignVertical.top,
+    decoration: InputDecoration(
+      hintText: '输入消息…',
+      filled: widget.mobile,
+      constraints: widget.mobile ? const BoxConstraints(minHeight: 48) : null,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderSide: BorderSide(color: chromeLine),
+      ),
+    ),
+  );
+
+  Widget sendButton() => FilledButton(
+    key: const ValueKey('send-message'),
+    onPressed: sending || draft.text.trim().isEmpty ? null : send,
+    style: widget.mobile
+        ? FilledButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          )
+        : null,
+    child: widget.mobile
+        ? Tooltip(
+            message: sending ? '发送中…' : '发送',
+            child: Icon(
+              sending ? Icons.more_horiz : Icons.send_rounded,
+              size: 20,
+            ),
+          )
+        : Text(sending ? '发送中…' : '发送'),
+  );
+
+  void insertEmoji(String emoji) {
+    if (!mounted) return;
+    final selection = draft.selection;
+    final start = selection.isValid ? selection.start : draft.text.length;
+    final end = selection.isValid ? selection.end : start;
+    draft.value = TextEditingValue(
+      text: draft.text.replaceRange(start, end, emoji),
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+    focus.requestFocus();
+  }
+
+  Widget mediaMenu() => PopupMenuButton<String>(
+    key: const ValueKey('media-menu'),
+    enabled: !sending,
+    tooltip: '发送图片、音视频、文件或链接',
+    icon: const Icon(Icons.attach_file, size: 20),
+    onSelected: (value) {
+      final devices = privateSend ? {...selectedDevices} : null;
+      if (value == 'link') {
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          useRootNavigator: !widget.mobile,
+          builder: (_) =>
+              LinkComposer(model: m, conversation: c, devices: devices),
+        );
+      } else {
+        composeAttachment(
+          context,
+          m,
+          c,
+          devices,
+          asFile: value == 'file',
+          useRootNavigator: !widget.mobile,
+        );
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'media', child: Text('图片 / GIF / 视频 / 音频')),
+      PopupMenuItem(value: 'file', child: Text('文件')),
+      PopupMenuItem(value: 'link', child: Text('网页链接')),
+    ],
+  );
+
+  Future<void> messageActions(msg.Entry entry, Offset offset) async {
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final position = overlay.globalToLocal(offset);
+    final conversation = c;
+    final model = m;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromSize(
+        Rect.fromPoints(position, position),
+        overlay.size,
+      ),
+      items: [
+        const PopupMenuItem(value: 'copy', child: Text('复制')),
+        if (entry.senderId == model.myId)
+          const PopupMenuItem(value: 'revoke', child: Text('撤回')),
+      ],
+    );
+    if (choice == 'copy') {
+      await Clipboard.setData(
+        ClipboardData(text: model.displayText(conversation, entry)),
+      );
+    }
+    if (choice == 'revoke') {
+      await model.run(() => model.revoke(conversation, entry));
+    }
   }
 
   Widget bubble(msg.Entry e, double rowWidth) {
@@ -424,6 +545,8 @@ class _ConversationPaneState extends State<ConversationPane> {
         ? m.myName
         : m.profiles['${e.senderId}']?.name ??
               (c.groupId.isEmpty ? m.title(c) : '用户 ${e.senderId}');
+    final avatarSize = widget.mobile ? 28.0 : 33.0;
+    final oppositeMargin = widget.mobile ? 16.0 : 24.0;
     final body = Flexible(
       child: Column(
         crossAxisAlignment: mine
@@ -440,31 +563,17 @@ class _ConversationPaneState extends State<ConversationPane> {
             ),
           ),
           GestureDetector(
-            onSecondaryTapUp: (details) async {
-              final choice = await showMenu<String>(
-                context: context,
-                position: RelativeRect.fromLTRB(
-                  details.globalPosition.dx,
-                  details.globalPosition.dy,
-                  details.globalPosition.dx,
-                  details.globalPosition.dy,
-                ),
-                items: [
-                  const PopupMenuItem(value: 'copy', child: Text('复制')),
-                  if (mine)
-                    const PopupMenuItem(value: 'revoke', child: Text('撤回')),
-                ],
-              );
-              if (choice == 'copy') {
-                await Clipboard.setData(
-                  ClipboardData(text: m.displayText(c, e)),
-                );
-              }
-              if (choice == 'revoke') await m.run(() => m.revoke(c, e));
-            },
+            onSecondaryTapUp: (details) =>
+                messageActions(e, details.globalPosition),
+            onLongPressStart: widget.mobile
+                ? (details) => messageActions(e, details.globalPosition)
+                : null,
             child: Container(
               constraints: BoxConstraints(
-                maxWidth: max(0, min(480, rowWidth - 66)),
+                maxWidth: max(
+                  0,
+                  min(480, rowWidth - avatarSize - 9 - oppositeMargin),
+                ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
@@ -477,6 +586,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                 model: m,
                 conversation: c,
                 entry: e,
+                selectable: !widget.mobile,
               ),
             ),
           ),
@@ -505,20 +615,24 @@ class _ConversationPaneState extends State<ConversationPane> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: mine
             ? [
-                const SizedBox(width: 24),
+                SizedBox(width: oppositeMargin),
                 body,
                 const SizedBox(width: 9),
-                Avatar(name, size: 33, url: m.state.session.profile.avatarUrl),
+                Avatar(
+                  name,
+                  size: avatarSize,
+                  url: m.state.session.profile.avatarUrl,
+                ),
               ]
             : [
                 Avatar(
                   name,
-                  size: 33,
+                  size: avatarSize,
                   url: m.profiles['${e.senderId}']?.avatarUrl,
                 ),
                 const SizedBox(width: 9),
                 body,
-                const SizedBox(width: 24),
+                SizedBox(width: oppositeMargin),
               ],
       ),
     );

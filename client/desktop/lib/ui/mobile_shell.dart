@@ -1,0 +1,495 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/chat_model.dart';
+import '../generated/client/runtime.pb.dart';
+import 'conversation_pane.dart';
+import 'group_invite_dialog.dart';
+import 'shell_dialogs.dart';
+import 'shell_lists.dart';
+import 'theme.dart';
+import 'user_settings.dart';
+
+class MobileChatShell extends StatefulWidget {
+  final ChatModel model;
+  final Future<void> Function()? switchAccount;
+
+  const MobileChatShell({super.key, required this.model, this.switchAccount});
+
+  @override
+  State<MobileChatShell> createState() => _MobileChatShellState();
+}
+
+class _MobileChatShellState extends State<MobileChatShell>
+    with WidgetsBindingObserver {
+  final navigator = GlobalKey<NavigatorState>();
+  final drafts = <String, ConversationDraftController>{};
+  bool foreground =
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool openingConversation = false;
+  ChatModel get model => widget.model;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final next = state == AppLifecycleState.resumed;
+    if (foreground == next) return;
+    setState(() => foreground = next);
+  }
+
+  Future<void> openConversation(ConversationState conversation) async {
+    if (openingConversation) return;
+    final nav = navigator.currentState;
+    if (nav == null) return;
+    openingConversation = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final key = conversationKey(conversation.peerId, conversation.groupId);
+    try {
+      await model.select(conversation, markAsRead: false);
+      if (!mounted || !nav.mounted || !model.loggedIn) return;
+      await nav.push<void>(
+        MaterialPageRoute(
+          builder: (_) => _MobileConversation(
+            model: model,
+            conversation: conversation,
+            draft: drafts.putIfAbsent(key, ConversationDraftController.new),
+          ),
+        ),
+      );
+    } finally {
+      openingConversation = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    for (final draft in drafts.values) {
+      draft.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = foreground && (ModalRoute.isCurrentOf(context) ?? true);
+    return _SessionVisibility(
+      visible: visible,
+      child: NavigatorPopHandler<void>(
+        onPopWithResult: (_) => navigator.currentState?.maybePop(),
+        child: Navigator(
+          key: navigator,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => _MobileHome(
+              model: model,
+              onOpen: openConversation,
+              switchAccount: widget.switchAccount,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SessionVisibility extends InheritedWidget {
+  final bool visible;
+
+  const _SessionVisibility({required this.visible, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SessionVisibility>()!.visible;
+
+  @override
+  bool updateShouldNotify(_SessionVisibility oldWidget) =>
+      oldWidget.visible != visible;
+}
+
+class _MobileHome extends StatefulWidget {
+  final ChatModel model;
+  final ValueChanged<ConversationState> onOpen;
+  final Future<void> Function()? switchAccount;
+
+  const _MobileHome({
+    required this.model,
+    required this.onOpen,
+    this.switchAccount,
+  });
+
+  @override
+  State<_MobileHome> createState() => _MobileHomeState();
+}
+
+class _MobileHomeState extends State<_MobileHome> {
+  final search = TextEditingController();
+  final searchFocus = FocusNode();
+  int tab = 0;
+  ChatModel get model => widget.model;
+
+  @override
+  void dispose() {
+    search.dispose();
+    searchFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> add(String action) async {
+    final creatingGroup = action == 'group';
+    final value = await showShellAddDialog(
+      context,
+      creatingGroup: creatingGroup,
+      mobile: true,
+    );
+    if (value == null || !mounted) return;
+    if (creatingGroup) {
+      final created = await model.run(() => model.createGroup(value));
+      if (!mounted || !created) return;
+      final group = model.active;
+      if (group != null) widget.onOpen(group);
+    } else {
+      await model.run(() => model.apply(value));
+    }
+  }
+
+  Future<void> logout() async {
+    final confirmed = await confirmShellLogout(context, mobile: true);
+    if (mounted && confirmed == true) await model.run(model.logout);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: model,
+    builder: (context, _) => Scaffold(
+      backgroundColor: listSurface,
+      appBar: AppBar(
+        backgroundColor: listSurface,
+        title: Text(const ['聊天', '通讯录', '我'][tab]),
+        actions: [
+          if (tab != 2)
+            PopupMenuButton<String>(
+              useRootNavigator: false,
+              tooltip: '添加朋友或创建群聊',
+              icon: const Icon(Icons.add, size: 24),
+              onSelected: add,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'friend', child: Text('添加朋友')),
+                PopupMenuItem(value: 'group', child: Text('创建群聊')),
+              ],
+            ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            _MobileError(model),
+            if (tab != 2)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: TextField(
+                  key: const ValueKey('shell-search'),
+                  controller: search,
+                  focusNode: searchFocus,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: tab == 0 ? '搜索会话' : '搜索通讯录',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const ValueKey('shell-clear-search'),
+                            tooltip: '清除搜索',
+                            onPressed: () => setState(search.clear),
+                            icon: const Icon(Icons.close),
+                          ),
+                  ),
+                ),
+              ),
+            Expanded(child: buildTab(context)),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: railSurface,
+        indicatorColor: mintSelection,
+        selectedIndex: tab,
+        onDestinationSelected: (index) {
+          if (tab == index) return;
+          searchFocus.unfocus();
+          setState(() {
+            tab = index;
+            search.clear();
+          });
+        },
+        destinations: [
+          NavigationDestination(
+            icon: badge(
+              'chat-unread-badge',
+              Icons.chat_bubble_outline_rounded,
+              model.totalUnread,
+            ),
+            label: '聊天',
+          ),
+          NavigationDestination(
+            icon: badge(
+              'contact-unread-badge',
+              Icons.contacts_outlined,
+              model.pendingApplications,
+            ),
+            label: '通讯录',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: '我',
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget badge(String key, IconData icon, int count) => Badge(
+    key: ValueKey(key),
+    isLabelVisible: count > 0,
+    label: Text(count > 99 ? '99+' : '$count'),
+    child: Icon(icon),
+  );
+
+  Widget buildTab(BuildContext context) {
+    final query = search.text.trim().toLowerCase();
+    return switch (tab) {
+      0 => ShellConversationList(
+        m: model,
+        query: query,
+        onOpen: widget.onOpen,
+        mobile: true,
+      ),
+      1 => ShellContactList(
+        m: model,
+        query: query,
+        onOpen: widget.onOpen,
+        mobile: true,
+      ),
+      _ => ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        children: [
+          ListTile(
+            leading: Avatar(
+              model.myName,
+              url: model.state.session.profile.avatarUrl,
+              size: 52,
+            ),
+            title: Text(
+              model.myName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showUserSettings(context, model),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.block_outlined),
+            title: const Text('黑名单管理'),
+            onTap: () => showUserSettings(context, model, blacklist: true),
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.sync,
+              color: model.online ? green : const Color(0xffaa681d),
+            ),
+            title: const Text('重新连接 / 检查更新'),
+            subtitle: Text(model.online ? '已连接' : '未连接'),
+            onTap: () => model.run(model.sync),
+          ),
+          if (widget.switchAccount != null)
+            ListTile(
+              leading: const Icon(Icons.switch_account_outlined),
+              title: const Text('切换账号'),
+              onTap: widget.switchAccount,
+            ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('退出登录'),
+            onTap: logout,
+          ),
+        ],
+      ),
+    };
+  }
+}
+
+class _MobileConversation extends StatefulWidget {
+  final ChatModel model;
+  final ConversationState conversation;
+  final ConversationDraftController draft;
+
+  const _MobileConversation({
+    required this.model,
+    required this.conversation,
+    required this.draft,
+  });
+
+  @override
+  State<_MobileConversation> createState() => _MobileConversationState();
+}
+
+class _MobileConversationState extends State<_MobileConversation> {
+  bool visible = false;
+  bool reading = false;
+  bool readScheduled = false;
+  Animation<double>? routeAnimation;
+  ChatModel get model => widget.model;
+
+  ConversationState get conversation {
+    final initial = widget.conversation;
+    for (final current in model.conversations) {
+      if (current.peerId == initial.peerId &&
+          current.groupId == initial.groupId) {
+        return current;
+      }
+    }
+    return ConversationState(peerId: initial.peerId, groupId: initial.groupId);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    model.addListener(scheduleRead);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final animation = route?.animation;
+    if (routeAnimation != animation) {
+      routeAnimation?.removeStatusListener(onRouteAnimation);
+      routeAnimation = animation;
+      routeAnimation?.addStatusListener(onRouteAnimation);
+    }
+    final shellVisible = _SessionVisibility.of(context);
+    visible = (route?.isCurrent ?? false) && shellVisible;
+    scheduleRead();
+  }
+
+  void onRouteAnimation(AnimationStatus status) {
+    if (status == AnimationStatus.completed) scheduleRead();
+  }
+
+  void scheduleRead() {
+    if (!visible ||
+        routeAnimation?.status != AnimationStatus.completed ||
+        reading ||
+        readScheduled ||
+        !model.loggedIn) {
+      return;
+    }
+    readScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      readScheduled = false;
+      if (!mounted ||
+          !visible ||
+          routeAnimation?.status != AnimationStatus.completed ||
+          !(ModalRoute.of(context)?.isCurrent ?? false) ||
+          !model.loggedIn) {
+        return;
+      }
+      final current = conversation;
+      if (model.unread(current) == 0) return;
+      final messageIds = {for (final entry in current.messages) entry.msgId};
+
+      reading = true;
+      final marked = await model.run(() => model.markRead(current));
+      reading = false;
+      // A later unread message can arrive while the previous request is running.
+      if (mounted &&
+          marked &&
+          conversation.messages.any(
+            (entry) => !messageIds.contains(entry.msgId),
+          )) {
+        scheduleRead();
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    model.removeListener(scheduleRead);
+    routeAnimation?.removeStatusListener(onRouteAnimation);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: model,
+    builder: (context, _) {
+      if (!model.loggedIn) return const SizedBox.shrink();
+      final current = conversation;
+      return Scaffold(
+        backgroundColor: chatSurface,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _MobileError(model),
+              Expanded(
+                child: ConversationPane(
+                  model: model,
+                  conversation: current,
+                  mobile: true,
+                  draftController: widget.draft,
+                  onBack: () => Navigator.pop(context),
+                  onInvite: () => showDialog<void>(
+                    context: context,
+                    useRootNavigator: false,
+                    barrierDismissible: false,
+                    builder: (_) =>
+                        GroupInviteDialog(model: model, conversation: current),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _MobileError extends StatelessWidget {
+  final ChatModel model;
+
+  const _MobileError(this.model);
+
+  @override
+  Widget build(BuildContext context) {
+    final error = model.error;
+    if (error == null) return const SizedBox.shrink();
+    return Material(
+      color: const Color(0xfffff0eb),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline, color: Colors.deepOrange, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(error, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+            IconButton(
+              tooltip: '关闭提示',
+              onPressed: model.dismissError,
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

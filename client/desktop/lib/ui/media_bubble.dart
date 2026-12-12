@@ -11,17 +11,21 @@ import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
+import 'platform_media.dart';
+import 'platform_playback.dart';
 import 'theme.dart';
 
 class RichMessage extends StatelessWidget {
   final ChatModel model;
   final ConversationState conversation;
   final msg.Entry entry;
+  final bool selectable;
   const RichMessage({
     super.key,
     required this.model,
     required this.conversation,
     required this.entry,
+    this.selectable = true,
   });
   @override
   Widget build(BuildContext context) {
@@ -56,10 +60,11 @@ class RichMessage extends StatelessWidget {
     } catch (_) {
       return const Text('附件信息无效，无法打开');
     }
-    return SelectableText(
-      model.displayText(conversation, entry),
-      style: const TextStyle(fontSize: 14, height: 1.5),
-    );
+    final text = model.displayText(conversation, entry);
+    const style = TextStyle(fontSize: 14, height: 1.5);
+    return selectable
+        ? SelectableText(text, style: style)
+        : Text(text, style: style);
   }
 }
 
@@ -244,7 +249,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     return value;
   }
 
-  Future<void> open({bool save = false}) async {
+  Future<void> open({bool save = false, BuildContext? shareAnchor}) async {
     if (busy) return;
     setState(() {
       busy = true;
@@ -252,7 +257,19 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       progress = 0;
     });
     try {
-      if (save) {
+      if (save && usesMobileMediaPicker) {
+        final source = await download();
+        if (!mounted) return;
+        final origin = shareAnchor != null && shareAnchor.mounted
+            ? shareOrigin(shareAnchor)
+            : shareOrigin(context);
+        await shareAttachmentFile(
+          source,
+          filename: attachment!.filename,
+          mime: attachment!.mime,
+          origin: origin,
+        );
+      } else if (save) {
         final location = await getSaveLocation(
           suggestedName: attachment!.filename,
         );
@@ -299,8 +316,13 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           await showDialog<void>(
             context: context,
             barrierDismissible: false,
-            builder: (_) =>
-                PlaybackDialog(file: source, attachment: attachment!),
+            builder: (_) => usesMobilePlayback
+                ? MobilePlaybackDialog(
+                    file: source,
+                    filename: attachment!.filename,
+                    isVideo: attachment!.kind == msg.Kind.KIND_VIDEO,
+                  )
+                : PlaybackDialog(file: source, attachment: attachment!),
           );
         }
       }
@@ -412,10 +434,18 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                     ),
                     label: Text(a.kind == msg.Kind.KIND_IMAGE ? '查看原图' : '播放'),
                   ),
-                TextButton.icon(
-                  onPressed: busy || loading ? null : () => open(save: true),
-                  icon: const Icon(Icons.download_outlined),
-                  label: const Text('另存为'),
+                Builder(
+                  builder: (anchor) => TextButton.icon(
+                    onPressed: busy || loading
+                        ? null
+                        : () => open(save: true, shareAnchor: anchor),
+                    icon: Icon(
+                      usesMobileMediaPicker
+                          ? Icons.ios_share
+                          : Icons.download_outlined,
+                    ),
+                    label: Text(usesMobileMediaPicker ? '分享 / 保存' : '另存为'),
+                  ),
                 ),
               ],
             ),
@@ -449,7 +479,7 @@ class PlaybackDialog extends StatefulWidget {
 
 class _PlaybackDialogState extends State<PlaybackDialog> {
   late final Player player;
-  late final VideoController video;
+  VideoController? video;
   StreamSubscription<String>? errors;
   String? error;
   Future<void>? disposal;
@@ -467,15 +497,22 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   void initState() {
     super.initState();
     player = Player();
-    video = VideoController(player);
     errors = player.stream.error.listen((e) {
       if (mounted) setState(() => error = e);
     });
-    unawaited(
-      player.open(Media(widget.file.uri.toString())).catchError((Object e) {
-        if (mounted) setState(() => error = '$e');
-      }),
-    );
+    unawaited(initializePlayback());
+  }
+
+  Future<void> initializePlayback() async {
+    try {
+      if (widget.attachment.kind == msg.Kind.KIND_VIDEO) {
+        setState(() => video = VideoController(player));
+      }
+      if (!mounted || closing) return;
+      await player.open(Media(widget.file.uri.toString()));
+    } catch (e) {
+      if (mounted && !closing) setState(() => error = '$e');
+    }
   }
 
   @override
@@ -512,7 +549,9 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
                   ),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: Video(controller: video),
+                    child: video == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : Video(controller: video!),
                   ),
                 )
               else

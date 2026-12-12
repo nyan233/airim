@@ -2,12 +2,15 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/client/protocol.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import 'theme.dart';
+import 'adaptive_dialog.dart';
+import 'platform_media.dart';
 
 Future<void> composeAttachment(
   BuildContext context,
@@ -15,46 +18,96 @@ Future<void> composeAttachment(
   ConversationState conversation,
   Set<String>? devices, {
   bool asFile = false,
+  bool useRootNavigator = true,
 }) async {
-  final file = await openFile(
-    acceptedTypeGroups: asFile
-        ? const []
-        : const [
-            XTypeGroup(
-              label: '图片、视频和音频',
-              extensions: [
-                'jpg',
-                'jpeg',
-                'png',
-                'webp',
-                'gif',
-                'mp4',
-                'mov',
-                'mkv',
-                'webm',
-                'mp3',
-                'm4a',
-                'aac',
-                'wav',
-                'ogg',
-                'flac',
-              ],
-            ),
-          ],
-  );
-  if (file == null || !context.mounted) return;
+  final account = model.myId;
+  final device = model.state.session.deviceId;
+  final XFile? file;
+  try {
+    if (asFile) {
+      file = await openFile();
+    } else if (usesMobileMediaPicker) {
+      final source = await chooseMediaSource(
+        context,
+        albumLabel: '从相册选择图片或视频',
+        filesLabel: '从文件选择音频',
+        useRootNavigator: useRootNavigator,
+      );
+      if (!context.mounted) return;
+      file = switch (source) {
+        MediaSource.album => await ImagePicker().pickMedia(
+          requestFullMetadata: false,
+        ),
+        MediaSource.files => await openFile(acceptedTypeGroups: [_audioTypes]),
+        null => null,
+      };
+    } else {
+      file = await openFile(acceptedTypeGroups: [_desktopMediaTypes]);
+    }
+  } catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(pickerErrorMessage(error))));
+    }
+    return;
+  }
+  final path = file?.path;
+  if (path == null ||
+      !context.mounted ||
+      model.disposed ||
+      !model.loggedIn ||
+      model.myId != account ||
+      model.state.session.deviceId != device ||
+      model.selected !=
+          conversationKey(conversation.peerId, conversation.groupId)) {
+    return;
+  }
   await showDialog<void>(
     context: context,
+    useRootNavigator: useRootNavigator,
     barrierDismissible: false,
     builder: (_) => AttachmentComposer(
       model: model,
       conversation: conversation,
-      path: file.path,
+      path: path,
       devices: devices == null ? null : {...devices},
       asFile: asFile,
     ),
   );
 }
+
+const _audioTypes = XTypeGroup(
+  label: '音频',
+  extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'],
+  mimeTypes: ['audio/*', 'application/ogg'],
+  uniformTypeIdentifiers: [
+    'public.audio',
+    'org.xiph.ogg-audio',
+    'org.xiph.flac',
+  ],
+);
+
+const _desktopMediaTypes = XTypeGroup(
+  label: '图片、视频和音频',
+  extensions: [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'mp4',
+    'mov',
+    'mkv',
+    'webm',
+    'mp3',
+    'm4a',
+    'aac',
+    'wav',
+    'ogg',
+    'flac',
+  ],
+);
 
 class AttachmentComposer extends StatefulWidget {
   final ChatModel model;
@@ -143,7 +196,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy && !preparing,
-    child: AlertDialog(
+    child: AdaptiveDialog(
       title: Text(widget.devices == null ? '发送附件' : '发送私密附件'),
       content: SizedBox(
         width: 400,
@@ -345,7 +398,7 @@ class _LinkComposerState extends State<LinkComposer> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
-    child: AlertDialog(
+    child: AdaptiveDialog(
       title: Text(widget.devices == null ? '发送链接' : '发送私密链接'),
       content: SizedBox(
         width: 440,

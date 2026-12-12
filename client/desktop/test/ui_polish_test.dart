@@ -265,7 +265,7 @@ void main() {
     expect(core.sends.single.content.text.text, '键盘发送');
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('Compact chat fits long content and sends a manual link', (
     tester,
@@ -308,7 +308,7 @@ void main() {
     expect(core.sends.single.content.link.title, '手动填写的标题');
     expect(dialog, findsNothing);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('Profile retains failed edits and reads saved data on reopen', (
     tester,
@@ -343,7 +343,7 @@ void main() {
     await openProfile();
     expect(tester.widget<TextField>(name).controller!.text, '林间工作室');
     expect(tester.takeException(), isNull);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('Private settings show online and offline devices', (
     tester,
@@ -370,7 +370,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await capture(tester, 'oil-ui/private-chat');
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('Login validates credentials and toggles password visibility', (
     tester,
@@ -416,5 +416,5 @@ void main() {
       'fixture-password',
     );
     expect(tester.takeException(), isNull);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

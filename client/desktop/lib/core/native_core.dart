@@ -38,6 +38,7 @@ class NativeCore implements ClientCore {
   @override
   Stream<RuntimeEvent> get events => _events.stream;
 
+  /// Pass an empty library name when the C ABI is linked into the executable.
   static Future<NativeCore> open(
     String library,
     String gateway,
@@ -164,7 +165,10 @@ typedef _CloseD = int Function(int, Pointer<Pointer<Uint8>>, Pointer<Size>);
 void _nativeWorker(List<Object> args) {
   final parent = args[0] as SendPort;
   try {
-    final lib = DynamicLibrary.open(args[1] as String);
+    final library = args[1] as String;
+    final lib = library.isEmpty
+        ? DynamicLibrary.process()
+        : DynamicLibrary.open(library);
     final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpen');
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
     final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');

@@ -69,66 +69,81 @@ const emojiChoices = [
 
 class EmojiPicker extends StatelessWidget {
   final ValueChanged<String> onSelected;
-  const EmojiPicker({super.key, required this.onSelected});
+  final bool mobile;
+  const EmojiPicker({super.key, required this.onSelected, this.mobile = false});
+
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: '表情',
     icon: const Icon(Icons.sentiment_satisfied_alt_outlined),
     onPressed: () async {
-      final value = await showDialog<String>(
-        context: context,
-        builder: (context) => Dialog(
-          child: SizedBox(
-            width: 368,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      const Text(
-                        '表情',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: '关闭表情',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  GridView.count(
-                    key: const ValueKey('emoji-grid'),
-                    crossAxisCount: 8,
-                    shrinkWrap: true,
-                    mainAxisSpacing: 2,
-                    crossAxisSpacing: 2,
-                    children: [
-                      for (final emoji in emojiChoices)
-                        Tooltip(
-                          message: emoji,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: () => Navigator.pop(context, emoji),
-                            child: Center(
-                              child: Text(
-                                emoji,
-                                style: const TextStyle(fontSize: 24),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+      final value = mobile
+          ? await showModalBottomSheet<String>(
+              context: context,
+              useSafeArea: true,
+              builder: (context) =>
+                  SafeArea(top: false, child: emojiGrid(context)),
+            )
+          : await showDialog<String>(
+              context: context,
+              builder: (context) => Dialog(
+                child: SizedBox(width: 368, child: emojiGrid(context)),
               ),
-            ),
-          ),
-        ),
-      );
-      if (value != null) onSelected(value);
+            );
+      if (value != null && context.mounted) onSelected(value);
     },
+  );
+
+  Widget emojiGrid(BuildContext context) => Padding(
+    padding: EdgeInsets.all(mobile ? 12 : 16),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 2.0;
+        final columns = mobile
+            ? ((constraints.maxWidth + spacing) / (44 + spacing)).floor().clamp(
+                1,
+                8,
+              )
+            : 8;
+        final grid = GridView.count(
+          key: const ValueKey('emoji-grid'),
+          crossAxisCount: columns,
+          shrinkWrap: !mobile,
+          mainAxisExtent: mobile ? 48 : null,
+          mainAxisSpacing: spacing,
+          crossAxisSpacing: spacing,
+          children: [
+            for (final emoji in emojiChoices)
+              Tooltip(
+                message: emoji,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => Navigator.pop(context, emoji),
+                  child: Center(
+                    child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                  ),
+                ),
+              ),
+          ],
+        );
+        return Column(
+          mainAxisSize: mobile ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Text('表情', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                IconButton(
+                  tooltip: '关闭表情',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            Flexible(child: grid),
+          ],
+        );
+      },
+    ),
   );
 }

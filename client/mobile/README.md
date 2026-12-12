@@ -1,0 +1,81 @@
+# AirIM Android / iOS 客户端
+
+移动端与 Windows、macOS 共用 `client/desktop/` 内的 Flutter 项目和 Go 通信核心。目录名保留以兼容原有桌面构建路径，移动端不是独立维护的聊天实现。Android 最低 API 24，iOS 最低 15.0。
+
+手机使用“聊天 / 通讯录 / 我”底部导航，点会话进入聊天页，返回后保留列表位置、未发送草稿、私密模式和失败重试标识。消息长按可复制或撤回，表情为可滚动网格；输入框随键盘缩放，手机 Enter 换行，按钮发送。资料、黑名单、群成员邀请、已读及 E2EE 设备设置沿用现有业务和手机全屏表单。
+
+相册图片/视频使用系统选择器，文件和音频使用文件选择器；GIF 头像保留完整动画。HEIC/HEIF 识别为图片，实际解码取决于系统支持，不支持时可导出查看。文件通过系统“分享 / 存储”菜单导出。私密附件导出得到明文，选定的接收应用及系统分享缓存可能保留其副本。Android 若在相册选择期间销毁了进程，重启后提示重新选择，不会把恢复的文件自动发送到另一个账号或会话。
+
+前台通过 MQTT 接收事件；回到前台自动恢复连接、补拉消息。应用被系统挂起或结束后不承诺持续在线。本版未接入 APNs / FCM 后台推送、通话、录音和拍照。
+
+## Android
+
+需要 Flutter 3.50.3、Go（版本见 `../go.mod`）、JDK 21、Android SDK 36、Build Tools 36.0.0 和 NDK 28.2.13676358。媒体插件还会使用 SDK 35，首次构建会获取缺少的 SDK、Flutter/Gradle/插件依赖。可通过 `ANDROID_HOME` 与 `JAVA_HOME` 指定 SDK 和 JDK，或用 `flutter config --android-sdk ... --jdk-dir ...` 配置。
+
+```sh
+cd client/desktop
+flutter pub get
+bash tool/build_android.sh
+# 输出：build/app/outputs/flutter-apk/app-release.apk
+# Android Studio / 已启动的模拟器也可以直接：
+flutter run -d <device-id>
+```
+
+Gradle 自动调用 `client/mobile/build-android.sh` 构建并打包 arm64-v8a 和 x86_64 的 Go 动态库，使用 16 KiB 页对齐。当前 release APK 使用本地调试签名便于安装；正式分发前应配置自己的发布签名。Android 禁用应用数据云备份及设备迁移，以避免复制会话状态与设备密钥。
+
+Android 和 iOS 使用 Flutter `video_player` 播放下载后的音视频文件。Android 由 Media3 ExoPlayer 解码，iOS 由 AVFoundation 播放。Windows、macOS 和 Linux 继续使用 `media_kit`。
+
+## iOS
+
+需要完整 Xcode、iOS SDK 和 CocoaPods；模拟器运行还需要安装对应运行时。
+
+```sh
+cd client/desktop
+flutter pub get
+bash tool/build_ios.sh --simulator --debug
+# 构建不带签名的真机产物：
+bash tool/build_ios.sh --release --no-codesign
+# 通过 Xcode 配置开发团队并签名后，才可安装到真机：
+open ios/Runner.xcworkspace
+```
+
+Xcode 构建阶段自动生成当前目标的 Go 静态库，链接并保留 C ABI 导出符号。支持真机 arm64、模拟器 arm64 / x86_64；Dart 从进程中加载符号。iOS 使用设备专属 Keychain，应用状态目录排除 iCloud/Finder 备份；JSON 解析在 iOS 使用不依赖 JIT 的兼容实现。
+
+## 连接本地服务
+
+新安装时 Android 默认网关为 `http://10.0.2.2:8080`（Android 模拟器访问宿主），iOS 模拟器默认 `http://localhost:8080`。可在登录页修改服务器，或构建时传入 `--dart-define=AIRIM_GATEWAY=http://<局域网地址>:8080`；已保存的服务器设置优先。
+
+网关可达之外，登录返回的 MQTT 地址及 storage 返回的头像 URL 也必须能从设备访问。真机需将服务端公开地址配置为局域网 IP 或可访问的域名。Android 通过 ADB 连接本机测试环境时，也可转发本仓库默认端口：
+
+```sh
+adb -s <device-id> reverse tcp:8080 tcp:8080
+adb -s <device-id> reverse tcp:8081 tcp:8081
+adb -s <device-id> reverse tcp:17748 tcp:17748
+```
+
+随后可将 Android 客户端网关设为 `http://localhost:8080`，使现有本地环境广告的 loopback MQTT/头像地址也可达。此配置只用于本地测试；生产部署使用 HTTPS / WSS。本地调试的 HTTP 支持已在平台工程中配置。
+
+## 验证
+
+```sh
+cd client/desktop
+flutter analyze
+flutter test
+# 不需要后端，验证打包后的 Go 库及运行时状态：
+flutter test integration_test/mobile_native_core_test.dart -d <device-id>
+# 需要运行中的服务，会创建独立测试账号并保留测试状态：
+flutter test integration_test/mobile_runtime_smoke_test.dart -d <device-id> \
+  --dart-define=AIRIM_MOBILE_LIVE_TESTS=true \
+  --dart-define=AIRIM_TEST_GATEWAY=http://localhost:8080
+# 一次安装验证 FFI、安全存储及上述可选的真实服务测试：
+flutter test integration_test/mobile_validation_test.dart -d <device-id> \
+  --dart-define=AIRIM_MOBILE_LIVE_TESTS=true \
+  --dart-define=AIRIM_TEST_GATEWAY=http://localhost:8080
+# 真实引擎下的界面、系统键盘和表情截图（使用隔离的本地界面数据）：
+flutter drive --no-dds --driver=test_driver/mobile_ui_driver.dart \
+  --target=integration_test/mobile_ui_test.dart -d <device-id>
+```
+
+界面测试默认要求模拟器开启屏幕键盘；截图默认保存在 `test-artifacts/mobile-native/`，可用 `AIRIM_SCREENSHOT_DIR` 分别保存各平台结果。Xcode 27 使用 Device Hub，需在其键盘设置中关闭模拟硬件键盘；若只能使用硬件键盘，可传 `--dart-define=AIRIM_TEST_SOFTWARE_KEYBOARD=false` 检查导航、草稿、表情和资料，但该模式不会验证软键盘遮挡，也不生成键盘截图。`--no-dds` 避开当前本机测试环境中的调试服务连接问题。
+
+Widget 测试覆盖 320 / 390 宽度、键盘高度变化、返回和滚动位置、账号路由隔离、已读可见性、失败保留草稿、E2EE 不降级，以及系统选择/分享适配。模拟键盘的 widget 截图不是实际系统键盘截图。移动端 CI 分别构建 Android APK 和无签名 iOS 应用；真机权限、相册系统 UI 和正式签名仍需对应设备及开发者身份验证。

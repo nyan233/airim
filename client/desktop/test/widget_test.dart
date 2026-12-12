@@ -85,10 +85,9 @@ Future<void> capture(WidgetTester tester, String name) async {
     () => image.toByteData(format: ui.ImageByteFormat.png),
   );
   await tester.runAsync(() async {
-    await Directory('test-artifacts').create(recursive: true);
-    await File(
-      'test-artifacts/$name.png',
-    ).writeAsBytes(data!.buffer.asUint8List());
+    final target = File('test-artifacts/$name.png');
+    await target.parent.create(recursive: true);
+    await target.writeAsBytes(data!.buffer.asUint8List());
   });
   image.dispose();
 }
@@ -114,7 +113,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(model.shutdown);
     model.dispose();
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
   testWidgets('Chat sends via runtime and preserves draft on failure', (
     tester,
   ) async {
@@ -201,7 +200,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(model.shutdown);
     model.dispose();
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
   testWidgets('Unread badges, receipt switch and matrix emoji selector', (
     tester,
   ) async {
@@ -301,7 +300,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(model.shutdown);
     model.dispose();
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
   testWidgets('Desktop login visual', (tester) async {
     await tester.runAsync(loadFonts);
     tester.view.physicalSize = const Size(1120, 760);
@@ -322,5 +321,5 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(model.shutdown);
     model.dispose();
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

@@ -347,10 +347,10 @@ class ChatModel extends ChangeNotifier {
             ),
       )
       .length;
-  Future<void> select(ConversationState c) async {
+  Future<void> select(ConversationState c, {bool markAsRead = true}) async {
     selected = conversationKey(c.peerId, c.groupId);
     _notify();
-    await markRead(c);
+    if (markAsRead) await markRead(c);
   }
 
   Future<void> markRead(ConversationState c) async {

@@ -4,14 +4,17 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
 import 'theme.dart';
+import 'adaptive_dialog.dart';
 
 Future<Set<String>?> showConversationSettings(
   BuildContext context,
   ChatModel model,
   ConversationState conversation,
-  Set<String> selected,
-) => showDialog<Set<String>>(
+  Set<String> selected, {
+  bool useRootNavigator = true,
+}) => showDialog<Set<String>>(
   context: context,
+  useRootNavigator: useRootNavigator,
   builder: (_) => ConversationSettings(
     model: model,
     conversation: conversation,
@@ -74,6 +77,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
     final code = m.privacy.securityCode(device);
     final accepted = await showDialog<bool>(
       context: context,
+      useRootNavigator: false,
       builder: (ctx) => AlertDialog(
         title: const Text('核对设备安全码'),
         content: SizedBox(
@@ -120,7 +124,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
             .preferences[conversationKey(c.peerId, c.groupId)]
             ?.shareReadReceipts ??
         false;
-    return AlertDialog(
+    return AdaptiveDialog(
       title: const Text('会话与隐私'),
       content: SizedBox(
         width: 460,
