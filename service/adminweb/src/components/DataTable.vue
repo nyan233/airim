@@ -27,6 +27,7 @@
       style="width: 100%"
       ><slot
     /></el-table>
+    <p class="table-scroll-hint"><i class="el-icon-sort" /> 左右滑动查看完整表格</p>
     <div class="table-footer">
       <span
         >本页 {{ rows.length }} 条<span v-if="paginated">

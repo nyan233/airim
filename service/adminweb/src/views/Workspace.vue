@@ -2,9 +2,7 @@
   <div>
     <div class="page-heading">
       <div>
-        <div class="page-eyebrow">{{ meta.group }}</div>
         <h1>{{ meta.title }}</h1>
-        <p>{{ meta.description }}</p>
       </div>
       <el-tag v-if="meta.id === 'overview'" type="info" effect="plain"
         ><i class="el-icon-date" /> {{ date }}</el-tag
