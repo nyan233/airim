@@ -76,6 +76,59 @@ Future<void> main(List<String> args) async {
       RuntimeState.fromBuffer,
     );
     final aid = sa.session.profile.id, bid = sb.session.profile.id;
+    // Blacklist is independent of friendship and scoped to the authenticated user.
+    await a.invoke(
+      'user/SetConversationPreferences',
+      user.SetConversationPreferencesRequest(peerId: bid, blocked: true),
+    );
+    final blocked = await call(
+      a,
+      'user/ListBlockedUsers',
+      user.ListBlockedUsersRequest(limit: 1),
+      user.BlockedUsersResponse.fromBuffer,
+    );
+    check(
+      blocked.userIds.single == bid && blocked.nextPeerId == 0,
+      'non-friend blacklist listing',
+    );
+    final otherBlocked = await call(
+      b,
+      'user/ListBlockedUsers',
+      user.ListBlockedUsersRequest(),
+      user.BlockedUsersResponse.fromBuffer,
+    );
+    check(otherBlocked.userIds.isEmpty, 'blacklist account isolation');
+    await a.invoke(
+      'user/SetConversationPreferences',
+      user.SetConversationPreferencesRequest(peerId: bid, blocked: false),
+    );
+    final unblocked = await call(
+      a,
+      'user/ListBlockedUsers',
+      user.ListBlockedUsersRequest(),
+      user.BlockedUsersResponse.fromBuffer,
+    );
+    check(unblocked.userIds.isEmpty, 'unblock persists');
+    await a.invoke(
+      'user/UpdateProfile',
+      user.UpdateProfileRequest(
+        name: '桌面资料测试 A',
+        signature: 'profile check',
+        mood: '测试',
+      ),
+    );
+    final updatedState = await call(
+      a,
+      'runtime/Snapshot',
+      Empty(),
+      RuntimeState.fromBuffer,
+    );
+    check(
+      updatedState.session.profile.name == '桌面资料测试 A' &&
+          updatedState.session.profile.signature == 'profile check',
+      'profile snapshot updated',
+    );
+
     final contactEvent = Completer<void>();
     final contactSubscription = b.events.listen((event) {
       if (event.notification.eventType == 'contact.changed' &&

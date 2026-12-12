@@ -536,6 +536,68 @@ class ChatModel extends ChangeNotifier {
     if (refreshAfter) await refresh(directory: true);
   }
 
+  Future<user.MyProfileResponse> myProfile() async {
+    final result = await call(
+      'user/GetMyProfile',
+      user.GetMyProfileRequest(),
+      user.MyProfileResponse.fromBuffer,
+    );
+    await refresh();
+    return result;
+  }
+
+  Future<void> updateProfile(
+    String name,
+    String gender,
+    String signature,
+    String mood,
+  ) async {
+    final result = await call(
+      'user/UpdateProfile',
+      user.UpdateProfileRequest(
+        name: name,
+        gender: gender,
+        signature: signature,
+        mood: mood,
+      ),
+      user.ProfileResponse.fromBuffer,
+    );
+    profiles['$myId'] = result.profile;
+    await refresh();
+  }
+
+  Future<List<Int64>> blockedUsers() async {
+    final ids = <Int64>[];
+    var after = Int64.ZERO;
+    do {
+      final page = await call(
+        'user/ListBlockedUsers',
+        user.ListBlockedUsersRequest(afterPeerId: after, limit: 100),
+        user.BlockedUsersResponse.fromBuffer,
+      );
+      ids.addAll(page.userIds);
+      after = page.nextPeerId;
+    } while (after != Int64.ZERO);
+    for (final id in ids) {
+      profiles['$id'] = (await call(
+        'user/GetProfile',
+        user.GetProfileRequest(userId: id),
+        user.ProfileResponse.fromBuffer,
+      )).profile;
+    }
+    return ids;
+  }
+
+  Future<void> setBlocked(Int64 peer, bool blocked) async {
+    final response = await call(
+      'user/SetConversationPreferences',
+      user.SetConversationPreferencesRequest(peerId: peer, blocked: blocked),
+      user.PreferencesResponse.fromBuffer,
+    );
+    preferences[conversationKey(peer, '')] = response.preferences;
+    _notify();
+  }
+
   Future<void> setActive(bool active) async {
     if (active && loggedIn) unawaited(run(sync));
     await core.invoke('runtime/SetActive', RuntimeActive(active: active));

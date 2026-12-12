@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:fixnum/fixnum.dart';
 
 import '../core/chat_model.dart';
@@ -11,10 +10,12 @@ import '../generated/message/api.pb.dart' as msg;
 import 'theme.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
+import 'user_settings.dart';
 
 class ChatShell extends StatefulWidget {
   final ChatModel model;
-  const ChatShell({super.key, required this.model});
+  final Future<void> Function()? switchAccount;
+  const ChatShell({super.key, required this.model, this.switchAccount});
   @override
   State<ChatShell> createState() => _ChatShellState();
 }
@@ -165,18 +166,13 @@ class _ChatShellState extends State<ChatShell> with WidgetsBindingObserver {
                     child: Column(
                       children: [
                         const SizedBox(height: 28),
-                        Tooltip(
-                          message: '${m.myName}\n用户 ID：${m.myId}',
-                          child: GestureDetector(
-                            onTap: () {
-                              Clipboard.setData(
-                                ClipboardData(text: '${m.myId}'),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('已复制你的用户 ID')),
-                              );
-                            },
-                            child: Avatar(m.myName, size: 38),
+                        IconButton(
+                          tooltip: '编辑个人资料',
+                          onPressed: () => showUserSettings(context, m),
+                          icon: Avatar(
+                            m.myName,
+                            size: 38,
+                            url: m.state.session.profile.avatarUrl,
                           ),
                         ),
                         const SizedBox(height: 30),
@@ -208,12 +204,38 @@ class _ChatShellState extends State<ChatShell> with WidgetsBindingObserver {
                             Icons.menu_rounded,
                             color: Color(0xff6c7770),
                           ),
-                          onSelected: (_) => logout(),
+                          onSelected: (value) {
+                            if (value == 'switch') {
+                              widget.switchAccount?.call();
+                            } else if (value == 'profile' ||
+                                value == 'blacklist') {
+                              showUserSettings(
+                                context,
+                                m,
+                                blacklist: value == 'blacklist',
+                              );
+                            } else {
+                              logout();
+                            }
+                          },
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               enabled: false,
-                              child: Text('${m.myName} · ${m.myId}'),
+                              child: Text(m.myName),
                             ),
+                            const PopupMenuItem(
+                              value: 'profile',
+                              child: Text('个人资料'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'blacklist',
+                              child: Text('黑名单管理'),
+                            ),
+                            if (widget.switchAccount != null)
+                              const PopupMenuItem(
+                                value: 'switch',
+                                child: Text('切换账号'),
+                              ),
                             const PopupMenuItem(
                               value: 'logout',
                               child: Text('退出登录'),

@@ -143,3 +143,35 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	})
 	return res, err
 }
+
+// ListBlockedUsers lists the caller's entire blacklist, independently of contacts.
+func (s *Server) ListBlockedUsers(ctx context.Context, req *pb.ListBlockedUsersRequest) (*pb.BlockedUsersResponse, error) {
+	owner, err := s.sessionUser(ctx, req.GetSessionToken())
+	if err != nil {
+		return nil, err
+	}
+	limit := req.GetLimit()
+	if req.GetAfterPeerId() < 0 || limit > 100 {
+		return nil, ErrInvalidArgument
+	}
+	if limit == 0 {
+		limit = 25
+	}
+	size := limit + 1
+	out := &pb.BlockedUsersResponse{}
+	err = s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		var rows []model.Preference
+		if err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{equals("user_id", owner.Id), equals("blocked", true), {Column: "peer_id", Comparison: db.Greater, Value: req.GetAfterPeerId()}}, Order: []db.Order{{Column: "peer_id"}}, Limit: &size}); err != nil {
+			return err
+		}
+		if len(rows) > int(limit) {
+			rows = rows[:limit]
+			out.NextPeerId = rows[len(rows)-1].PeerId
+		}
+		for _, row := range rows {
+			out.UserIds = append(out.UserIds, row.PeerId)
+		}
+		return nil
+	})
+	return out, err
+}

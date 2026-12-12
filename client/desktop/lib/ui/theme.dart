@@ -52,9 +52,16 @@ class Brand extends StatelessWidget {
 
 class Avatar extends StatelessWidget {
   final String name;
+  final String? url;
   final bool group;
   final double size;
-  const Avatar(this.name, {super.key, this.group = false, this.size = 44});
+  const Avatar(
+    this.name, {
+    super.key,
+    this.group = false,
+    this.size = 44,
+    this.url,
+  });
   @override
   Widget build(BuildContext context) {
     const colors = [
@@ -65,7 +72,7 @@ class Avatar extends StatelessWidget {
       Color(0xffdce9ed),
     ];
     final color = colors[name.runes.fold(0, (a, b) => a + b) % colors.length];
-    return Container(
+    final fallback = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -88,6 +95,22 @@ class Avatar extends StatelessWidget {
               ),
             ),
     );
+    final uri = Uri.tryParse(url ?? '');
+    if (!group &&
+        uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Image.network(
+          url!,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      );
+    }
+    return fallback;
   }
 }
 

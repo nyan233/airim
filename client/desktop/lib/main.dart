@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/chat_model.dart';
+import 'core/account_catalog.dart';
 import 'core/native_core.dart';
 import 'ui/app.dart';
 
@@ -45,6 +45,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   bool opening = false;
   bool closing = false;
   late Directory support;
+  late AccountCatalog catalog;
+  String slot = "";
   @override
   void initState() {
     super.initState();
@@ -57,11 +59,14 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     try {
       support = await getApplicationSupportDirectory();
       await support.create(recursive: true);
+      catalog = AccountCatalog(support);
+      await catalog.load();
       final file = File(p.join(support.path, 'settings.json'));
       if (await file.exists()) {
         gateway =
             (jsonDecode(await file.readAsString()) as Map)['gateway'] as String;
       }
+      slot = catalog.active(gateway);
       await open();
     } catch (e) {
       if (mounted) setState(() => failure = e.toString());
@@ -84,12 +89,11 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                   p.join(executable, '..', 'Frameworks', 'libairim.dylib'),
                 )
               : p.join(executable, 'airim.dll'));
-      final state =
-          Platform.environment['AIRIM_STATE'] ??
-          p.join(
-            support.path,
-            'device-${sha256.convert(utf8.encode(gateway)).toString().substring(0, 16)}.pb',
-          );
+      final state = catalog.statePath(
+        gateway,
+        slot,
+        override: Platform.environment['AIRIM_STATE'],
+      );
       final core = await NativeCore.open(library, gateway, state);
       next = ChatModel(core);
       await next.refresh();
@@ -97,12 +101,94 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         final loaded = next;
         await loaded.run(() => loaded.refresh(directory: true));
       }
-      if (mounted) setState(() => model = next);
+      if (mounted) {
+        setState(() => model = next);
+        next.addListener(rememberAccount);
+        rememberAccount();
+      }
     } catch (e) {
       await next?.shutdown();
       if (mounted) setState(() => failure = e.toString());
     } finally {
       if (mounted) setState(() => opening = false);
+    }
+  }
+
+  void rememberAccount() {
+    final current = model;
+    if (current == null || !current.loggedIn) return;
+    unawaited(
+      catalog
+          .remember(gateway, slot, '${current.myId}', current.myName)
+          .catchError((Object e) {
+            if (mounted && identical(model, current)) {
+              current.error = '保存账号列表失败：$e';
+            }
+          }),
+    );
+  }
+
+  Future<void> switchAccount() async {
+    if (opening || model?.busy == true) return;
+    final nav = navigatorKey.currentContext;
+    if (nav == null) return;
+    final target = await showDialog<String>(
+      context: nav,
+      builder: (ctx) => AlertDialog(
+        title: const Text('切换账号'),
+        content: SizedBox(
+          width: 380,
+          height: 300,
+          child: ListView(
+            children: [
+              for (final entry in catalog.accounts(gateway).entries)
+                ListTile(
+                  leading: Avatar((entry.value as Map)['name'] as String),
+                  title: Text((entry.value as Map)['name'] as String),
+                  subtitle: Text('ID ${(entry.value as Map)['id']}'),
+                  trailing: entry.key == slot ? const Text('当前') : null,
+                  enabled: entry.key != slot,
+                  onTap: () => Navigator.pop(ctx, entry.key),
+                ),
+              ListTile(
+                leading: const Icon(Icons.person_add_outlined),
+                title: const Text('添加账号'),
+                onTap: () => Navigator.pop(ctx, catalog.newSlot()),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    // Closing the runtime disconnects this device without revoking its session.
+    final previous = model;
+    setState(() {
+      model = null;
+      opening = true;
+      failure = null;
+    });
+    previous?.removeListener(rememberAccount);
+    try {
+      await previous?.shutdown();
+      previous?.dispose();
+      slot = target;
+      await catalog.select(gateway, slot);
+      opening = false;
+      await open();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          opening = false;
+          failure = e.toString();
+        });
+      }
     }
   }
 
@@ -150,11 +236,13 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     await Future<void>.delayed(const Duration(milliseconds: 300));
     controller.dispose();
     if (value == null || !mounted) return;
+    model?.removeListener(rememberAccount);
     await model?.shutdown();
     model?.dispose();
     setState(() {
       model = null;
       gateway = value;
+      slot = catalog.active(gateway);
     });
     try {
       await File(
@@ -231,6 +319,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                           child: const Text('重试'),
                         ),
                         TextButton(
+                          onPressed: opening ? null : switchAccount,
+                          child: const Text('切换账号'),
+                        ),
+                        TextButton(
                           onPressed: opening ? null : changeServer,
                           child: const Text('修改服务器地址'),
                         ),
@@ -245,11 +337,12 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         : AnimatedBuilder(
             animation: model!,
             builder: (_, _) => model!.loggedIn
-                ? ChatShell(model: model!)
+                ? ChatShell(model: model!, switchAccount: switchAccount)
                 : LoginPage(
                     model: model!,
                     gateway: gateway,
                     changeServer: changeServer,
+                    switchAccount: switchAccount,
                   ),
           ),
   );

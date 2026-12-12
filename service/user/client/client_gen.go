@@ -135,6 +135,14 @@ func (c *Client) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 	return response, nil
 }
 
+func (c *Client) ListBlockedUsers(ctx context.Context, req *pb.ListBlockedUsersRequest) (*pb.BlockedUsersResponse, error) {
+	response := new(pb.BlockedUsersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ListBlockedUsers", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
 	response := new(pb.ChatPolicyResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetChatPolicy", req, response, c.codec); err != nil {

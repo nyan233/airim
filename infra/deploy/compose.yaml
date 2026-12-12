@@ -345,7 +345,7 @@ services:
       nameserver: {condition: service_healthy}
     environment:
       <<: *env
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations,group/Create,group/Get,group/Update,group/AddMember,group/RemoveMember,group/SetMember,group/ListMembers,group/ListMyGroups,media/BeginUpload,media/UploadChunk,media/CompleteUpload,media/Get,media/DownloadChunk,key/Publish,key/Revoke,key/List,message/ListGroupConversations}"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,user/ListBlockedUsers,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations,group/Create,group/Get,group/Update,group/AddMember,group/RemoveMember,group/SetMember,group/ListMembers,group/ListMyGroups,media/BeginUpload,media/UploadChunk,media/CompleteUpload,media/Get,media/DownloadChunk,key/Publish,key/Revoke,key/List,message/ListGroupConversations}"
     ports: ["${AIRIM_GATEWAY_HTTP_BIND:-127.0.0.1:8080}:8080"]
     healthcheck:
       <<: *health

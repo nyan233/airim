@@ -409,7 +409,25 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		}
 		var err error
 		response, err = r.gateway.Invoke(ctx, request, route)
-		return err
+		if err != nil {
+			return err
+		}
+		var profile *userpb.Profile
+		switch route {
+		case "user/UpdateProfile", "user/SetAvatar":
+			if result, ok := response.(*userpb.ProfileResponse); ok {
+				profile = result.GetProfile()
+			}
+		case "user/GetMyProfile":
+			if result, ok := response.(*userpb.MyProfileResponse); ok {
+				profile = result.GetProfile()
+			}
+		}
+		if profile != nil && state.Session != nil && profile.Id == state.OwnerId {
+			state.Session.Profile = proto.Clone(profile).(*userpb.Profile)
+			return r.commit(state)
+		}
+		return nil
 	})
 	return response, err
 }

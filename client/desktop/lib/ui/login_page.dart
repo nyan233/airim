@@ -10,11 +10,13 @@ class LoginPage extends StatefulWidget {
   final ChatModel model;
   final String gateway;
   final Future<void> Function()? changeServer;
+  final Future<void> Function()? switchAccount;
   const LoginPage({
     super.key,
     required this.model,
     required this.gateway,
     this.changeServer,
+    this.switchAccount,
   });
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -209,6 +211,14 @@ class _LoginPageState extends State<LoginPage> {
                             }),
                       child: Text(register ? '已有账号？返回登录' : '还没有账号？立即注册'),
                     ),
+                    if (widget.switchAccount != null)
+                      TextButton.icon(
+                        onPressed: widget.model.busy
+                            ? null
+                            : widget.switchAccount,
+                        icon: const Icon(Icons.switch_account_outlined),
+                        label: const Text('切换账号'),
+                      ),
                     const SizedBox(height: 30),
                     TextButton.icon(
                       onPressed: widget.model.busy ? null : widget.changeServer,
