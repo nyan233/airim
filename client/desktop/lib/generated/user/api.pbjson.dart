@@ -751,6 +751,45 @@ final $typed_data.Uint8List adminUsersResponseDescriptor = $convert.base64Decode
     'NSBnN0YXR1cxItCgV1c2VycxgCIAMoCzIXLmFpcmltLnVzZXIuTWFuYWdlZFVzZXJSBXVzZXJz'
     'EiIKDW5leHRfYWZ0ZXJfaWQYAyABKANSC25leHRBZnRlcklk');
 
+@$core.Deprecated('Use listBlockedUsersRequestDescriptor instead')
+const ListBlockedUsersRequest$json = {
+  '1': 'ListBlockedUsersRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'after_peer_id', '3': 2, '4': 1, '5': 3, '10': 'afterPeerId'},
+    {'1': 'limit', '3': 3, '4': 1, '5': 13, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListBlockedUsersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBlockedUsersRequestDescriptor = $convert.base64Decode(
+    'ChdMaXN0QmxvY2tlZFVzZXJzUmVxdWVzdBIjCg1zZXNzaW9uX3Rva2VuGAEgASgJUgxzZXNzaW'
+    '9uVG9rZW4SIgoNYWZ0ZXJfcGVlcl9pZBgCIAEoA1ILYWZ0ZXJQZWVySWQSFAoFbGltaXQYAyAB'
+    'KA1SBWxpbWl0');
+
+@$core.Deprecated('Use blockedUsersResponseDescriptor instead')
+const BlockedUsersResponse$json = {
+  '1': 'BlockedUsersResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {'1': 'user_ids', '3': 2, '4': 3, '5': 3, '10': 'userIds'},
+    {'1': 'next_peer_id', '3': 3, '4': 1, '5': 3, '10': 'nextPeerId'},
+  ],
+};
+
+/// Descriptor for `BlockedUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List blockedUsersResponseDescriptor = $convert.base64Decode(
+    'ChRCbG9ja2VkVXNlcnNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YX'
+    'R1c1IGc3RhdHVzEhkKCHVzZXJfaWRzGAIgAygDUgd1c2VySWRzEiAKDG5leHRfcGVlcl9pZBgD'
+    'IAEoA1IKbmV4dFBlZXJJZA==');
+
 const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
   '1': 'user',
   '2': [
@@ -820,6 +859,11 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
       '3': '.airim.user.PreferencesResponse'
     },
     {
+      '1': 'ListBlockedUsers',
+      '2': '.airim.user.ListBlockedUsersRequest',
+      '3': '.airim.user.BlockedUsersResponse'
+    },
+    {
       '1': 'GetChatPolicy',
       '2': '.airim.user.ChatPolicyRequest',
       '3': '.airim.user.ChatPolicyResponse'
@@ -872,6 +916,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.ConversationPreferences': ConversationPreferences$json,
   '.airim.user.SetConversationPreferencesRequest':
       SetConversationPreferencesRequest$json,
+  '.airim.user.ListBlockedUsersRequest': ListBlockedUsersRequest$json,
+  '.airim.user.BlockedUsersResponse': BlockedUsersResponse$json,
   '.airim.user.ChatPolicyRequest': ChatPolicyRequest$json,
   '.airim.user.ChatPolicyResponse': ChatPolicyResponse$json,
   '.airim.user.AdminGetUserRequest': AdminGetUserRequest$json,
@@ -903,10 +949,12 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'dENvbnZlcnNhdGlvblByZWZlcmVuY2VzEi0uYWlyaW0udXNlci5HZXRDb252ZXJzYXRpb25Qcm'
     'VmZXJlbmNlc1JlcXVlc3QaHy5haXJpbS51c2VyLlByZWZlcmVuY2VzUmVzcG9uc2USbAoaU2V0'
     'Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLlNldENvbnZlcnNhdGlvblByZW'
-    'ZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZRJOCg1HZXRD'
-    'aGF0UG9saWN5Eh0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIuQ2'
-    'hhdFBvbGljeVJlc3BvbnNlEk4KDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQWRtaW5HZXRV'
-    'c2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2USUwoOQWRtaW5MaXN0VX'
-    'NlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLmFpcmltLnVzZXIuQWRt'
-    'aW5Vc2Vyc1Jlc3BvbnNlElQKD0FkbWluVXBkYXRlVXNlchIiLmFpcmltLnVzZXIuQWRtaW5VcG'
-    'RhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UaBODzGAE=');
+    'ZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZRJZChBMaXN0'
+    'QmxvY2tlZFVzZXJzEiMuYWlyaW0udXNlci5MaXN0QmxvY2tlZFVzZXJzUmVxdWVzdBogLmFpcm'
+    'ltLnVzZXIuQmxvY2tlZFVzZXJzUmVzcG9uc2USTgoNR2V0Q2hhdFBvbGljeRIdLmFpcmltLnVz'
+    'ZXIuQ2hhdFBvbGljeVJlcXVlc3QaHi5haXJpbS51c2VyLkNoYXRQb2xpY3lSZXNwb25zZRJOCg'
+    'xBZG1pbkdldFVzZXISHy5haXJpbS51c2VyLkFkbWluR2V0VXNlclJlcXVlc3QaHS5haXJpbS51'
+    'c2VyLkFkbWluVXNlclJlc3BvbnNlElMKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0udXNlci5BZG'
+    '1pbkxpc3RVc2Vyc1JlcXVlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb25zZRJUCg9B'
+    'ZG1pblVwZGF0ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNlclJlcXVlc3QaHS5haX'
+    'JpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlGgTg8xgB');

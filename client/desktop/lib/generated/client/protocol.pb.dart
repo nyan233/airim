@@ -815,6 +815,508 @@ class ExchangeResponse extends $pb.GeneratedMessage {
   void clearSessionKey() => $_clearField(1);
 }
 
+/// airim-sealed-text-v1 uses NaCl sealed boxes and an Ed25519 sender signature.
+/// Private keys never leave the local boundary. No forward-secrecy claim is made.
+class SealTextRequest extends $pb.GeneratedMessage {
+  factory SealTextRequest({
+    DeviceKeys? keys,
+    $1.Bundle? sender,
+    $core.Iterable<$1.Bundle>? recipients,
+    $fixnum.Int64? peerId,
+    $core.String? clientMsgId,
+    $core.String? text,
+  }) {
+    final result = SealTextRequest._();
+    if (keys != null) result.keys = keys;
+    if (sender != null) result.sender = sender;
+    if (recipients != null) result.recipients.addAll(recipients);
+    if (peerId != null) result.peerId = peerId;
+    if (clientMsgId != null) result.clientMsgId = clientMsgId;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  SealTextRequest._();
+
+  factory SealTextRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealTextRequest()..mergeFromBuffer(data, registry);
+  factory SealTextRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealTextRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SealTextRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: SealTextRequest.$_createMessage)
+    ..aOM<DeviceKeys>(1, _omitFieldNames ? '' : 'keys',
+        subBuilder: DeviceKeys.$_createMessage)
+    ..aOM<$1.Bundle>(2, _omitFieldNames ? '' : 'sender',
+        subBuilder: $1.Bundle.$_createMessage)
+    ..pPM<$1.Bundle>(3, _omitFieldNames ? '' : 'recipients',
+        subBuilder: $1.Bundle.$_createMessage)
+    ..aInt64(4, _omitFieldNames ? '' : 'peerId')
+    ..aOS(5, _omitFieldNames ? '' : 'clientMsgId')
+    ..aOS(6, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealTextRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealTextRequest copyWith(void Function(SealTextRequest) updates) =>
+      super.copyWith((message) => updates(message as SealTextRequest))
+          as SealTextRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SealTextRequest() / SealTextRequest.new instead')
+  static SealTextRequest create() => SealTextRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SealTextRequest._();
+  @$core.override
+  SealTextRequest createEmptyInstance() => SealTextRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SealTextRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SealTextRequest>(
+          SealTextRequest.$_createMessage);
+  static SealTextRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DeviceKeys get keys => $_getN(0);
+  @$pb.TagNumber(1)
+  set keys(DeviceKeys value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKeys() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKeys() => $_clearField(1);
+  @$pb.TagNumber(1)
+  DeviceKeys ensureKeys() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $1.Bundle get sender => $_getN(1);
+  @$pb.TagNumber(2)
+  set sender($1.Bundle value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSender() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSender() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.Bundle ensureSender() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$1.Bundle> get recipients => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get peerId => $_getI64(3);
+  @$pb.TagNumber(4)
+  set peerId($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPeerId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPeerId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get clientMsgId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set clientMsgId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasClientMsgId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearClientMsgId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get text => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set text($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasText() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearText() => $_clearField(6);
+}
+
+class SealedEnvelope extends $pb.GeneratedMessage {
+  factory SealedEnvelope({
+    $1.Bundle? sender,
+    $fixnum.Int64? peerId,
+    $core.String? clientMsgId,
+    $fixnum.Int64? recipientUserId,
+    $core.String? recipientDeviceId,
+    $core.List<$core.int>? recipientFingerprint,
+    $core.List<$core.int>? ciphertext,
+    $core.List<$core.int>? signature,
+  }) {
+    final result = SealedEnvelope._();
+    if (sender != null) result.sender = sender;
+    if (peerId != null) result.peerId = peerId;
+    if (clientMsgId != null) result.clientMsgId = clientMsgId;
+    if (recipientUserId != null) result.recipientUserId = recipientUserId;
+    if (recipientDeviceId != null) result.recipientDeviceId = recipientDeviceId;
+    if (recipientFingerprint != null)
+      result.recipientFingerprint = recipientFingerprint;
+    if (ciphertext != null) result.ciphertext = ciphertext;
+    if (signature != null) result.signature = signature;
+    return result;
+  }
+
+  SealedEnvelope._();
+
+  factory SealedEnvelope.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealedEnvelope()..mergeFromBuffer(data, registry);
+  factory SealedEnvelope.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealedEnvelope()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SealedEnvelope',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: SealedEnvelope.$_createMessage)
+    ..aOM<$1.Bundle>(1, _omitFieldNames ? '' : 'sender',
+        subBuilder: $1.Bundle.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'peerId')
+    ..aOS(3, _omitFieldNames ? '' : 'clientMsgId')
+    ..aInt64(4, _omitFieldNames ? '' : 'recipientUserId')
+    ..aOS(5, _omitFieldNames ? '' : 'recipientDeviceId')
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'recipientFingerprint', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'ciphertext', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        8, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealedEnvelope clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealedEnvelope copyWith(void Function(SealedEnvelope) updates) =>
+      super.copyWith((message) => updates(message as SealedEnvelope))
+          as SealedEnvelope;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SealedEnvelope() / SealedEnvelope.new instead')
+  static SealedEnvelope create() => SealedEnvelope._();
+  static $pb.GeneratedMessage $_createMessage() => SealedEnvelope._();
+  @$core.override
+  SealedEnvelope createEmptyInstance() => SealedEnvelope._();
+  @$core.pragma('dart2js:noInline')
+  static SealedEnvelope getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SealedEnvelope>(
+          SealedEnvelope.$_createMessage);
+  static SealedEnvelope? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $1.Bundle get sender => $_getN(0);
+  @$pb.TagNumber(1)
+  set sender($1.Bundle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSender() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSender() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $1.Bundle ensureSender() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get peerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set peerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeerId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get clientMsgId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientMsgId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientMsgId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientMsgId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get recipientUserId => $_getI64(3);
+  @$pb.TagNumber(4)
+  set recipientUserId($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRecipientUserId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRecipientUserId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get recipientDeviceId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set recipientDeviceId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRecipientDeviceId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRecipientDeviceId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get recipientFingerprint => $_getN(5);
+  @$pb.TagNumber(6)
+  set recipientFingerprint($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRecipientFingerprint() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRecipientFingerprint() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get ciphertext => $_getN(6);
+  @$pb.TagNumber(7)
+  set ciphertext($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCiphertext() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCiphertext() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.List<$core.int> get signature => $_getN(7);
+  @$pb.TagNumber(8)
+  set signature($core.List<$core.int> value) => $_setBytes(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSignature() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSignature() => $_clearField(8);
+}
+
+class SealedText extends $pb.GeneratedMessage {
+  factory SealedText({
+    $core.Iterable<SealedEnvelope>? envelopes,
+  }) {
+    final result = SealedText._();
+    if (envelopes != null) result.envelopes.addAll(envelopes);
+    return result;
+  }
+
+  SealedText._();
+
+  factory SealedText.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealedText()..mergeFromBuffer(data, registry);
+  factory SealedText.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SealedText()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SealedText',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: SealedText.$_createMessage)
+    ..pPM<SealedEnvelope>(1, _omitFieldNames ? '' : 'envelopes',
+        subBuilder: SealedEnvelope.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealedText clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SealedText copyWith(void Function(SealedText) updates) =>
+      super.copyWith((message) => updates(message as SealedText)) as SealedText;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SealedText() / SealedText.new instead')
+  static SealedText create() => SealedText._();
+  static $pb.GeneratedMessage $_createMessage() => SealedText._();
+  @$core.override
+  SealedText createEmptyInstance() => SealedText._();
+  @$core.pragma('dart2js:noInline')
+  static SealedText getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SealedText>(SealedText.$_createMessage);
+  static SealedText? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SealedEnvelope> get envelopes => $_getList(0);
+}
+
+class OpenTextRequest extends $pb.GeneratedMessage {
+  factory OpenTextRequest({
+    DeviceKeys? keys,
+    $1.Bundle? local,
+    SealedEnvelope? envelope,
+    $fixnum.Int64? senderId,
+    $fixnum.Int64? peerId,
+    $core.List<$core.int>? pinnedFingerprint,
+  }) {
+    final result = OpenTextRequest._();
+    if (keys != null) result.keys = keys;
+    if (local != null) result.local = local;
+    if (envelope != null) result.envelope = envelope;
+    if (senderId != null) result.senderId = senderId;
+    if (peerId != null) result.peerId = peerId;
+    if (pinnedFingerprint != null) result.pinnedFingerprint = pinnedFingerprint;
+    return result;
+  }
+
+  OpenTextRequest._();
+
+  factory OpenTextRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTextRequest()..mergeFromBuffer(data, registry);
+  factory OpenTextRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTextRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OpenTextRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: OpenTextRequest.$_createMessage)
+    ..aOM<DeviceKeys>(1, _omitFieldNames ? '' : 'keys',
+        subBuilder: DeviceKeys.$_createMessage)
+    ..aOM<$1.Bundle>(2, _omitFieldNames ? '' : 'local',
+        subBuilder: $1.Bundle.$_createMessage)
+    ..aOM<SealedEnvelope>(3, _omitFieldNames ? '' : 'envelope',
+        subBuilder: SealedEnvelope.$_createMessage)
+    ..aInt64(4, _omitFieldNames ? '' : 'senderId')
+    ..aInt64(5, _omitFieldNames ? '' : 'peerId')
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'pinnedFingerprint', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTextRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTextRequest copyWith(void Function(OpenTextRequest) updates) =>
+      super.copyWith((message) => updates(message as OpenTextRequest))
+          as OpenTextRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OpenTextRequest() / OpenTextRequest.new instead')
+  static OpenTextRequest create() => OpenTextRequest._();
+  static $pb.GeneratedMessage $_createMessage() => OpenTextRequest._();
+  @$core.override
+  OpenTextRequest createEmptyInstance() => OpenTextRequest._();
+  @$core.pragma('dart2js:noInline')
+  static OpenTextRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OpenTextRequest>(
+          OpenTextRequest.$_createMessage);
+  static OpenTextRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DeviceKeys get keys => $_getN(0);
+  @$pb.TagNumber(1)
+  set keys(DeviceKeys value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKeys() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKeys() => $_clearField(1);
+  @$pb.TagNumber(1)
+  DeviceKeys ensureKeys() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $1.Bundle get local => $_getN(1);
+  @$pb.TagNumber(2)
+  set local($1.Bundle value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLocal() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLocal() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.Bundle ensureLocal() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  SealedEnvelope get envelope => $_getN(2);
+  @$pb.TagNumber(3)
+  set envelope(SealedEnvelope value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEnvelope() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEnvelope() => $_clearField(3);
+  @$pb.TagNumber(3)
+  SealedEnvelope ensureEnvelope() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get senderId => $_getI64(3);
+  @$pb.TagNumber(4)
+  set senderId($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSenderId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSenderId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get peerId => $_getI64(4);
+  @$pb.TagNumber(5)
+  set peerId($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPeerId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPeerId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get pinnedFingerprint => $_getN(5);
+  @$pb.TagNumber(6)
+  set pinnedFingerprint($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPinnedFingerprint() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPinnedFingerprint() => $_clearField(6);
+}
+
+class OpenTextResponse extends $pb.GeneratedMessage {
+  factory OpenTextResponse({
+    $core.String? text,
+  }) {
+    final result = OpenTextResponse._();
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  OpenTextResponse._();
+
+  factory OpenTextResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTextResponse()..mergeFromBuffer(data, registry);
+  factory OpenTextResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      OpenTextResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'OpenTextResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: OpenTextResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTextResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  OpenTextResponse copyWith(void Function(OpenTextResponse) updates) =>
+      super.copyWith((message) => updates(message as OpenTextResponse))
+          as OpenTextResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use OpenTextResponse() / OpenTextResponse.new instead')
+  static OpenTextResponse create() => OpenTextResponse._();
+  static $pb.GeneratedMessage $_createMessage() => OpenTextResponse._();
+  @$core.override
+  OpenTextResponse createEmptyInstance() => OpenTextResponse._();
+  @$core.pragma('dart2js:noInline')
+  static OpenTextResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OpenTextResponse>(
+          OpenTextResponse.$_createMessage);
+  static OpenTextResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

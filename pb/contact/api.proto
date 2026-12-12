@@ -70,3 +70,6 @@ message ListRequest {
 message ListResponse { Status status = 1; repeated Contact contacts = 2; int64 next_peer_id = 3; }
 message RelationshipRequest { int64 user_id = 1; int64 peer_id = 2; }
 message RelationshipResponse { Status status = 1; bool accepted = 2; }
+
+// contact.changed is an invalidation hint; clients fetch authoritative contact state.
+message NotificationHint { int64 peer_id = 1; }

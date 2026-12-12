@@ -73,7 +73,7 @@ func canonicalGatewayURL(endpoint url.URL) string {
 
 // Public RPC allowlist matches AIRIM_GATEWAY_METHODS in the deployment manifests.
 var publicRoutes = gatewayMethods(map[string]string{
-	"user":    "Register Login Logout GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences",
+	"user":    "Register Login Logout GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
 	"contact": "Apply Respond Remove Update List",
 	"message": "Send Revoke Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
 	"group":   "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",

@@ -21,6 +21,7 @@ service user {
   rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse);
   rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse);
   rpc SetConversationPreferences(SetConversationPreferencesRequest) returns (PreferencesResponse);
+  rpc ListBlockedUsers(ListBlockedUsersRequest) returns (BlockedUsersResponse);
   rpc GetChatPolicy(ChatPolicyRequest) returns (ChatPolicyResponse);
   rpc AdminGetUser(AdminGetUserRequest) returns (AdminUserResponse);
   rpc AdminListUsers(AdminListUsersRequest) returns (AdminUsersResponse);
@@ -184,3 +185,6 @@ message AdminUpdateUserRequest {
 }
 message AdminUserResponse { Status status = 1; ManagedUser user = 2; }
 message AdminUsersResponse { Status status = 1; repeated ManagedUser users = 2; int64 next_after_id = 3; }
+
+message ListBlockedUsersRequest { string session_token = 1; int64 after_peer_id = 2; uint32 limit = 3; }
+message BlockedUsersResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_peer_id = 3; }

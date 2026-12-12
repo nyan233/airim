@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/core/privacy.dart';
+import 'package:airim_desktop/ui/emoji_picker.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
@@ -14,12 +16,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
+class TestSecrets implements SecretStore {
+  @override
+  Future<String?> read(String key) async => null;
+  @override
+  Future<void> write(String key, String value) async {}
+}
+
 class FakeCore implements ClientCore {
   final controller = StreamController<RuntimeEvent>.broadcast();
   final List<String> routes = [];
   final List<msg.SendRequest> sends = [];
   RuntimeState snapshot = RuntimeState();
   bool fail = false;
+  bool share = false;
   @override
   Stream<RuntimeEvent> get events => controller.stream;
   @override
@@ -29,6 +39,16 @@ class FakeCore implements ClientCore {
       sends.add(msg.SendRequest.fromBuffer(input.writeToBuffer()));
     }
     if (fail) throw CoreException('message', 10002, '无法发送消息');
+    if (route == 'user/GetConversationPreferences') {
+      return user.PreferencesResponse(
+        preferences: user.ConversationPreferences(shareReadReceipts: share),
+      ).writeToBuffer();
+    }
+    if (route == 'user/SetConversationPreferences') {
+      share = user.SetConversationPreferencesRequest.fromBuffer(
+        input.writeToBuffer(),
+      ).shareReadReceipts;
+    }
     if (route == 'runtime/Snapshot') return snapshot.writeToBuffer();
     return [];
   }
@@ -83,7 +103,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final core = FakeCore();
-    final model = ChatModel(core);
+    final model = ChatModel(core, secretStore: TestSecrets());
     await tester.pumpWidget(
       AirimApp(model: model, gateway: 'http://localhost:8080'),
     );
@@ -142,7 +162,7 @@ void main() {
       ),
       conversations: [c],
     );
-    final model = ChatModel(core)
+    final model = ChatModel(core, secretStore: TestSecrets())
       ..state = core.snapshot
       ..selected = 'p:42'
       ..online = true;
@@ -180,6 +200,106 @@ void main() {
     await tester.runAsync(model.shutdown);
     model.dispose();
   });
+  testWidgets('Unread badges, receipt switch and matrix emoji selector', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1120, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final core = FakeCore();
+    final c = ConversationState(
+      peerId: Int64(9),
+      messages: [
+        msg.Entry(
+          msgId: Int64.ONE,
+          senderId: Int64(9),
+          content: msg.MessageContent(text: msg.TextContent(text: 'unread')),
+        ),
+      ],
+    );
+    core.snapshot = RuntimeState(
+      session: user.AuthResponse(
+        sessionToken: 'test',
+        profile: user.Profile(id: Int64(7), name: 'Tester'),
+      ),
+      conversations: [c],
+    );
+    final model = ChatModel(core, secretStore: TestSecrets())
+      ..state = core.snapshot;
+    await tester.pumpWidget(
+      AirimApp(model: model, gateway: 'http://localhost:8080'),
+    );
+    expect(
+      tester
+          .widget<Badge>(find.byKey(const ValueKey('chat-unread-badge')))
+          .isLabelVisible,
+      isTrue,
+    );
+    expect(
+      (tester
+                  .widget<Badge>(
+                    find.byKey(const ValueKey('chat-unread-badge')),
+                  )
+                  .label!
+              as Text)
+          .data,
+      '1',
+    );
+    c.ownRead = msg.ReadState(readThrough: Int64.ONE);
+    await model.select(c);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Badge>(find.byKey(const ValueKey('chat-unread-badge')))
+          .isLabelVisible,
+      isFalse,
+    );
+    await tester.tap(find.byTooltip('表情'));
+    await tester.pumpAndSettle();
+    final grid = tester.widget<GridView>(
+      find.byKey(const ValueKey('emoji-grid')),
+    );
+    expect(
+      (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+          .crossAxisCount,
+      8,
+    );
+    expect(emojiChoices.length, 64);
+    await tester.tap(find.text('😀'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      '😀',
+    );
+    await tester.tap(find.byTooltip('会话与隐私'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('read-receipts-switch')),
+          )
+          .value,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('read-receipts-switch')));
+    await tester.pumpAndSettle();
+    expect(core.share, isTrue);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('read-receipts-switch')),
+          )
+          .value,
+      isTrue,
+    );
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
   testWidgets('Desktop login visual', (tester) async {
     await tester.runAsync(loadFonts);
     tester.view.physicalSize = const Size(1120, 760);
@@ -187,7 +307,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final core = FakeCore();
-    final model = ChatModel(core);
+    final model = ChatModel(core, secretStore: TestSecrets());
     await tester.pumpWidget(
       RepaintBoundary(
         key: const ValueKey('capture'),

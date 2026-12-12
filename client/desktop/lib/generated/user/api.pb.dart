@@ -2694,6 +2694,168 @@ class AdminUsersResponse extends $pb.GeneratedMessage {
   void clearNextAfterId() => $_clearField(3);
 }
 
+class ListBlockedUsersRequest extends $pb.GeneratedMessage {
+  factory ListBlockedUsersRequest({
+    $core.String? sessionToken,
+    $fixnum.Int64? afterPeerId,
+    $core.int? limit,
+  }) {
+    final result = ListBlockedUsersRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (afterPeerId != null) result.afterPeerId = afterPeerId;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  ListBlockedUsersRequest._();
+
+  factory ListBlockedUsersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockedUsersRequest()..mergeFromBuffer(data, registry);
+  factory ListBlockedUsersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockedUsersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListBlockedUsersRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ListBlockedUsersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aInt64(2, _omitFieldNames ? '' : 'afterPeerId')
+    ..aI(3, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockedUsersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockedUsersRequest copyWith(
+          void Function(ListBlockedUsersRequest) updates) =>
+      super.copyWith((message) => updates(message as ListBlockedUsersRequest))
+          as ListBlockedUsersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListBlockedUsersRequest() / ListBlockedUsersRequest.new instead')
+  static ListBlockedUsersRequest create() => ListBlockedUsersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListBlockedUsersRequest._();
+  @$core.override
+  ListBlockedUsersRequest createEmptyInstance() => ListBlockedUsersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListBlockedUsersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBlockedUsersRequest>(
+          ListBlockedUsersRequest.$_createMessage);
+  static ListBlockedUsersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get afterPeerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set afterPeerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfterPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfterPeerId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get limit => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set limit($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLimit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLimit() => $_clearField(3);
+}
+
+class BlockedUsersResponse extends $pb.GeneratedMessage {
+  factory BlockedUsersResponse({
+    Status? status,
+    $core.Iterable<$fixnum.Int64>? userIds,
+    $fixnum.Int64? nextPeerId,
+  }) {
+    final result = BlockedUsersResponse._();
+    if (status != null) result.status = status;
+    if (userIds != null) result.userIds.addAll(userIds);
+    if (nextPeerId != null) result.nextPeerId = nextPeerId;
+    return result;
+  }
+
+  BlockedUsersResponse._();
+
+  factory BlockedUsersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlockedUsersResponse()..mergeFromBuffer(data, registry);
+  factory BlockedUsersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlockedUsersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BlockedUsersResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: BlockedUsersResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'userIds', $pb.PbFieldType.K6)
+    ..aInt64(3, _omitFieldNames ? '' : 'nextPeerId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlockedUsersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlockedUsersResponse copyWith(void Function(BlockedUsersResponse) updates) =>
+      super.copyWith((message) => updates(message as BlockedUsersResponse))
+          as BlockedUsersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BlockedUsersResponse() / BlockedUsersResponse.new instead')
+  static BlockedUsersResponse create() => BlockedUsersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BlockedUsersResponse._();
+  @$core.override
+  BlockedUsersResponse createEmptyInstance() => BlockedUsersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BlockedUsersResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BlockedUsersResponse>(
+          BlockedUsersResponse.$_createMessage);
+  static BlockedUsersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$fixnum.Int64> get userIds => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get nextPeerId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set nextPeerId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNextPeerId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNextPeerId() => $_clearField(3);
+}
+
 /// user 提供账号注册、登录、会话管理以及用户资料维护。
 class userApi {
   final $pb.RpcClient _client;
@@ -2752,6 +2914,10 @@ class userApi {
           $pb.ClientContext? ctx, SetConversationPreferencesRequest request) =>
       _client.invoke<PreferencesResponse>(ctx, 'user',
           'SetConversationPreferences', request, PreferencesResponse());
+  $async.Future<BlockedUsersResponse> listBlockedUsers(
+          $pb.ClientContext? ctx, ListBlockedUsersRequest request) =>
+      _client.invoke<BlockedUsersResponse>(
+          ctx, 'user', 'ListBlockedUsers', request, BlockedUsersResponse());
   $async.Future<ChatPolicyResponse> getChatPolicy(
           $pb.ClientContext? ctx, ChatPolicyRequest request) =>
       _client.invoke<ChatPolicyResponse>(

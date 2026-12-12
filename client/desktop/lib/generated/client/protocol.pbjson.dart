@@ -225,3 +225,168 @@ const ExchangeResponse$json = {
 /// Descriptor for `ExchangeResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List exchangeResponseDescriptor = $convert.base64Decode(
     'ChBFeGNoYW5nZVJlc3BvbnNlEh8KC3Nlc3Npb25fa2V5GAEgASgMUgpzZXNzaW9uS2V5');
+
+@$core.Deprecated('Use sealTextRequestDescriptor instead')
+const SealTextRequest$json = {
+  '1': 'SealTextRequest',
+  '2': [
+    {
+      '1': 'keys',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.DeviceKeys',
+      '10': 'keys'
+    },
+    {
+      '1': 'sender',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.key.Bundle',
+      '10': 'sender'
+    },
+    {
+      '1': 'recipients',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.key.Bundle',
+      '10': 'recipients'
+    },
+    {'1': 'peer_id', '3': 4, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'client_msg_id', '3': 5, '4': 1, '5': 9, '10': 'clientMsgId'},
+    {'1': 'text', '3': 6, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `SealTextRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sealTextRequestDescriptor = $convert.base64Decode(
+    'Cg9TZWFsVGV4dFJlcXVlc3QSLAoEa2V5cxgBIAEoCzIYLmFpcmltLmNsaWVudC5EZXZpY2VLZX'
+    'lzUgRrZXlzEikKBnNlbmRlchgCIAEoCzIRLmFpcmltLmtleS5CdW5kbGVSBnNlbmRlchIxCgpy'
+    'ZWNpcGllbnRzGAMgAygLMhEuYWlyaW0ua2V5LkJ1bmRsZVIKcmVjaXBpZW50cxIXCgdwZWVyX2'
+    'lkGAQgASgDUgZwZWVySWQSIgoNY2xpZW50X21zZ19pZBgFIAEoCVILY2xpZW50TXNnSWQSEgoE'
+    'dGV4dBgGIAEoCVIEdGV4dA==');
+
+@$core.Deprecated('Use sealedEnvelopeDescriptor instead')
+const SealedEnvelope$json = {
+  '1': 'SealedEnvelope',
+  '2': [
+    {
+      '1': 'sender',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.key.Bundle',
+      '10': 'sender'
+    },
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'client_msg_id', '3': 3, '4': 1, '5': 9, '10': 'clientMsgId'},
+    {'1': 'recipient_user_id', '3': 4, '4': 1, '5': 3, '10': 'recipientUserId'},
+    {
+      '1': 'recipient_device_id',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '10': 'recipientDeviceId'
+    },
+    {
+      '1': 'recipient_fingerprint',
+      '3': 6,
+      '4': 1,
+      '5': 12,
+      '10': 'recipientFingerprint'
+    },
+    {'1': 'ciphertext', '3': 7, '4': 1, '5': 12, '10': 'ciphertext'},
+    {'1': 'signature', '3': 8, '4': 1, '5': 12, '10': 'signature'},
+  ],
+};
+
+/// Descriptor for `SealedEnvelope`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sealedEnvelopeDescriptor = $convert.base64Decode(
+    'Cg5TZWFsZWRFbnZlbG9wZRIpCgZzZW5kZXIYASABKAsyES5haXJpbS5rZXkuQnVuZGxlUgZzZW'
+    '5kZXISFwoHcGVlcl9pZBgCIAEoA1IGcGVlcklkEiIKDWNsaWVudF9tc2dfaWQYAyABKAlSC2Ns'
+    'aWVudE1zZ0lkEioKEXJlY2lwaWVudF91c2VyX2lkGAQgASgDUg9yZWNpcGllbnRVc2VySWQSLg'
+    'oTcmVjaXBpZW50X2RldmljZV9pZBgFIAEoCVIRcmVjaXBpZW50RGV2aWNlSWQSMwoVcmVjaXBp'
+    'ZW50X2ZpbmdlcnByaW50GAYgASgMUhRyZWNpcGllbnRGaW5nZXJwcmludBIeCgpjaXBoZXJ0ZX'
+    'h0GAcgASgMUgpjaXBoZXJ0ZXh0EhwKCXNpZ25hdHVyZRgIIAEoDFIJc2lnbmF0dXJl');
+
+@$core.Deprecated('Use sealedTextDescriptor instead')
+const SealedText$json = {
+  '1': 'SealedText',
+  '2': [
+    {
+      '1': 'envelopes',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.client.SealedEnvelope',
+      '10': 'envelopes'
+    },
+  ],
+};
+
+/// Descriptor for `SealedText`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sealedTextDescriptor = $convert.base64Decode(
+    'CgpTZWFsZWRUZXh0EjoKCWVudmVsb3BlcxgBIAMoCzIcLmFpcmltLmNsaWVudC5TZWFsZWRFbn'
+    'ZlbG9wZVIJZW52ZWxvcGVz');
+
+@$core.Deprecated('Use openTextRequestDescriptor instead')
+const OpenTextRequest$json = {
+  '1': 'OpenTextRequest',
+  '2': [
+    {
+      '1': 'keys',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.DeviceKeys',
+      '10': 'keys'
+    },
+    {
+      '1': 'local',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.key.Bundle',
+      '10': 'local'
+    },
+    {
+      '1': 'envelope',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.SealedEnvelope',
+      '10': 'envelope'
+    },
+    {'1': 'sender_id', '3': 4, '4': 1, '5': 3, '10': 'senderId'},
+    {'1': 'peer_id', '3': 5, '4': 1, '5': 3, '10': 'peerId'},
+    {
+      '1': 'pinned_fingerprint',
+      '3': 6,
+      '4': 1,
+      '5': 12,
+      '10': 'pinnedFingerprint'
+    },
+  ],
+};
+
+/// Descriptor for `OpenTextRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List openTextRequestDescriptor = $convert.base64Decode(
+    'Cg9PcGVuVGV4dFJlcXVlc3QSLAoEa2V5cxgBIAEoCzIYLmFpcmltLmNsaWVudC5EZXZpY2VLZX'
+    'lzUgRrZXlzEicKBWxvY2FsGAIgASgLMhEuYWlyaW0ua2V5LkJ1bmRsZVIFbG9jYWwSOAoIZW52'
+    'ZWxvcGUYAyABKAsyHC5haXJpbS5jbGllbnQuU2VhbGVkRW52ZWxvcGVSCGVudmVsb3BlEhsKCX'
+    'NlbmRlcl9pZBgEIAEoA1IIc2VuZGVySWQSFwoHcGVlcl9pZBgFIAEoA1IGcGVlcklkEi0KEnBp'
+    'bm5lZF9maW5nZXJwcmludBgGIAEoDFIRcGlubmVkRmluZ2VycHJpbnQ=');
+
+@$core.Deprecated('Use openTextResponseDescriptor instead')
+const OpenTextResponse$json = {
+  '1': 'OpenTextResponse',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `OpenTextResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List openTextResponseDescriptor = $convert
+    .base64Decode('ChBPcGVuVGV4dFJlc3BvbnNlEhIKBHRleHQYASABKAlSBHRleHQ=');

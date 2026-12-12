@@ -40,3 +40,25 @@ var tableForPair = database.Table{
 }
 
 func (Pair) DatabaseTable() *database.Table { return &tableForPair }
+
+type Outbox struct {
+	Id      string
+	UserId  int64
+	PeerId  int64
+	DueAtMs int64
+}
+
+var tableForOutbox = database.Table{
+	Name: "contact_outbox",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "peer_id", Field: "PeerId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "contact_outbox_due", Columns: []string{"due_at_ms"}, Unique: false},
+	},
+}
+
+func (Outbox) DatabaseTable() *database.Table { return &tableForOutbox }

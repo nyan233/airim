@@ -47,6 +47,8 @@ abstract class userServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.GetConversationPreferencesRequest request);
   $async.Future<$0.PreferencesResponse> setConversationPreferences(
       $pb.ServerContext ctx, $0.SetConversationPreferencesRequest request);
+  $async.Future<$0.BlockedUsersResponse> listBlockedUsers(
+      $pb.ServerContext ctx, $0.ListBlockedUsersRequest request);
   $async.Future<$0.ChatPolicyResponse> getChatPolicy(
       $pb.ServerContext ctx, $0.ChatPolicyRequest request);
   $async.Future<$0.AdminUserResponse> adminGetUser(
@@ -84,6 +86,8 @@ abstract class userServiceBase extends $pb.GeneratedService {
         return $0.GetConversationPreferencesRequest();
       case 'SetConversationPreferences':
         return $0.SetConversationPreferencesRequest();
+      case 'ListBlockedUsers':
+        return $0.ListBlockedUsersRequest();
       case 'GetChatPolicy':
         return $0.ChatPolicyRequest();
       case 'AdminGetUser':
@@ -129,6 +133,8 @@ abstract class userServiceBase extends $pb.GeneratedService {
       case 'SetConversationPreferences':
         return setConversationPreferences(
             ctx, request as $0.SetConversationPreferencesRequest);
+      case 'ListBlockedUsers':
+        return listBlockedUsers(ctx, request as $0.ListBlockedUsersRequest);
       case 'GetChatPolicy':
         return getChatPolicy(ctx, request as $0.ChatPolicyRequest);
       case 'AdminGetUser':

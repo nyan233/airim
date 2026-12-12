@@ -865,6 +865,64 @@ class RelationshipResponse extends $pb.GeneratedMessage {
   void clearAccepted() => $_clearField(2);
 }
 
+/// contact.changed is an invalidation hint; clients fetch authoritative contact state.
+class NotificationHint extends $pb.GeneratedMessage {
+  factory NotificationHint({
+    $fixnum.Int64? peerId,
+  }) {
+    final result = NotificationHint._();
+    if (peerId != null) result.peerId = peerId;
+    return result;
+  }
+
+  NotificationHint._();
+
+  factory NotificationHint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotificationHint()..mergeFromBuffer(data, registry);
+  factory NotificationHint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotificationHint()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NotificationHint',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: NotificationHint.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotificationHint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotificationHint copyWith(void Function(NotificationHint) updates) =>
+      super.copyWith((message) => updates(message as NotificationHint))
+          as NotificationHint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NotificationHint() / NotificationHint.new instead')
+  static NotificationHint create() => NotificationHint._();
+  static $pb.GeneratedMessage $_createMessage() => NotificationHint._();
+  @$core.override
+  NotificationHint createEmptyInstance() => NotificationHint._();
+  @$core.pragma('dart2js:noInline')
+  static NotificationHint getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NotificationHint>(
+          NotificationHint.$_createMessage);
+  static NotificationHint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+}
+
 class contactApi {
   final $pb.RpcClient _client;
 

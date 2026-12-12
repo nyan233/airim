@@ -20,3 +20,15 @@ message ModelPair {
   string high_remark = 9 [(airim.orm.column) = { name: "high_remark" }];
   string high_label = 10 [(airim.orm.column) = { name: "high_label" }];
 }
+
+// Transactional hints are retried with a stable event ID until publication succeeds.
+message ModelOutbox {
+  option (airim.orm.table) = {
+    name: "contact_outbox"
+    indexes: { name: "contact_outbox_due" columns: ["due_at_ms"] }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
+  int64 due_at_ms = 4 [(airim.orm.column) = { name: "due_at_ms" }];
+}

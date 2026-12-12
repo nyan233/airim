@@ -33,3 +33,6 @@ func (r *MyProfileResponse) RPCError() error             { return statusError(r.
 func (r *MyProfileResponse) SetStatus(s *Status)         { r.Status = s }
 func (r *ApplyAvatarUploadResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *ApplyAvatarUploadResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *BlockedUsersResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *BlockedUsersResponse) SetStatus(s *Status) { r.Status = s }

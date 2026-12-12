@@ -282,6 +282,18 @@ final $typed_data.Uint8List relationshipResponseDescriptor = $convert.base64Deco
     'ChRSZWxhdGlvbnNoaXBSZXNwb25zZRItCgZzdGF0dXMYASABKAsyFS5haXJpbS5jb250YWN0Ll'
     'N0YXR1c1IGc3RhdHVzEhoKCGFjY2VwdGVkGAIgASgIUghhY2NlcHRlZA==');
 
+@$core.Deprecated('Use notificationHintDescriptor instead')
+const NotificationHint$json = {
+  '1': 'NotificationHint',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+  ],
+};
+
+/// Descriptor for `NotificationHint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List notificationHintDescriptor = $convert.base64Decode(
+    'ChBOb3RpZmljYXRpb25IaW50EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZA==');
+
 const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
   '1': 'contact',
   '2': [

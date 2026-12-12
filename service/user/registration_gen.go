@@ -90,6 +90,11 @@ func (m *rpcMethods) SetConversationPreferences(ctx *lrpcctx.Context, req *pb.Se
 	return rpcResult(ctx, response, err)
 }
 
+func (m *rpcMethods) ListBlockedUsers(ctx *lrpcctx.Context, req *pb.ListBlockedUsersRequest) (*pb.BlockedUsersResponse, error) {
+	response, err := m.server.ListBlockedUsers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
 func (m *rpcMethods) GetChatPolicy(ctx *lrpcctx.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
 	response, err := m.server.GetChatPolicy(ctx, req)
 	return rpcResult(ctx, response, err)
