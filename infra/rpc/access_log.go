@@ -79,10 +79,11 @@ type accessLog struct {
 }
 
 type rpcCallState struct {
-	callCtx *lrpcctx.Context
-	method  string
-	started time.Time
-	request []slog.Attr
+	callCtx     *lrpcctx.Context
+	method      string
+	started     time.Time
+	request     []slog.Attr
+	omitPayload bool
 }
 
 type rpcCallStateKey struct{}
@@ -100,11 +101,12 @@ func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming
 		return nil
 	}
 	state := &rpcCallState{
-		callCtx: callCtx,
-		method:  pctx.ServiceName,
-		started: time.Now(),
+		callCtx:     callCtx,
+		method:      pctx.ServiceName,
+		started:     time.Now(),
+		omitPayload: containsInvitationCredentials(pctx.ServiceName, args[1:]),
 	}
-	if config := *rpcLogConfig.Load(); config.RequestMaxBytes > 0 && len(args) > 1 {
+	if config := *rpcLogConfig.Load(); !state.omitPayload && config.RequestMaxBytes > 0 && len(args) > 1 {
 		state.request = payloadAttrs("req", args[1:], config.RequestMaxBytes)
 	}
 	pctx.SetValue(rpcCallStateKey{}, state)
@@ -132,7 +134,10 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 		attrs = append(attrs, slog.String("remote_addr", remote.String()))
 	}
 
-	if config := *rpcLogConfig.Load(); config.ResponseMaxBytes > 0 {
+	if state.omitPayload {
+		attrs = append(attrs, slog.String("payload_omitted", "invitation_credentials"))
+	}
+	if config := *rpcLogConfig.Load(); !state.omitPayload && config.ResponseMaxBytes > 0 {
 		response := results
 		if n := len(response); n > 0 && isErrorValue(response[n-1]) {
 			response = response[:n-1]
@@ -153,6 +158,26 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 	attrs = append(attrs, slog.String("status", status))
 	slog.Default().LogAttrs(state.callCtx, level, "rpc", attrs...)
 	return nil
+}
+
+// Invitation management returns bearer credentials under the generic "code"
+// key. Database requests also encode them as unnamed row values. Omit those
+// snapshots while retaining request correlation, timing and status metadata.
+func containsInvitationCredentials(method string, args []reflect.Value) bool {
+	switch method {
+	case "admin.GenerateInvitationCodes", "admin.ListInvitationCodes", "admin.DisableInvitationCode",
+		"user.AdminGenerateInvitationCodes", "user.AdminListInvitationCodes", "user.AdminDisableInvitationCode":
+		return true
+	case "database.Insert", "database.Select", "database.Update", "database.Delete":
+		for _, arg := range args {
+			if arg.IsValid() && arg.CanInterface() {
+				if req, ok := arg.Interface().(interface{ GetTable() string }); ok && req.GetTable() == "user_invitation_codes" {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func callFailure(results []reflect.Value, callErr rpcerror.LErrorDesc) error {

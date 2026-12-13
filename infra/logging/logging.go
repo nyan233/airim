@@ -250,6 +250,8 @@ var redactedKeys = map[string]struct{}{
 	"password_hash":     {},
 	"device_key":        {},
 	"devicekey":         {},
+	"invitation_code":   {},
+	"invitationcode":    {},
 	"signature":         {},
 	"secret":            {},
 	"token":             {},

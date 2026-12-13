@@ -128,6 +128,8 @@ func TestHandlerRedactsSensitiveKeys(t *testing.T) {
 		"token_hash", "sha256-hash",
 		"upload_url", "http://storage/uploads/secret",
 		"apply_token", "token-value",
+		"invitation_code", "0123456789abcdef",
+		"invitationCode", "abcdef0123456789",
 		"nested", slog.GroupValue(
 			slog.String("Authorization", "Bearer x"),
 			slog.String("safe", "visible"),
@@ -142,7 +144,7 @@ func TestHandlerRedactsSensitiveKeys(t *testing.T) {
 	if record["password"] != "[REDACTED]" || record["apply_token"] != "[REDACTED]" {
 		t.Fatalf("top-level secrets not redacted: %#v", record)
 	}
-	for _, key := range []string{"password_hash", "token_hash", "upload_url"} {
+	for _, key := range []string{"password_hash", "token_hash", "upload_url", "invitation_code", "invitationCode"} {
 		if record[key] != "[REDACTED]" {
 			t.Fatalf("%s not redacted: %#v", key, record[key])
 		}

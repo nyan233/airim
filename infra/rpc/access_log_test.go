@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/logging"
+	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
@@ -176,6 +178,43 @@ func TestRedactPayloadMasksCredentialKeys(t *testing.T) {
 		if strings.Contains(redacted, secret) {
 			t.Fatalf("redacted payload %q still contains %q", redacted, secret)
 		}
+	}
+}
+
+func TestRPCAccessLogProtectsInvitations(t *testing.T) {
+	const code = "0123456789abcdef"
+	for _, method := range []string{
+		"admin.GenerateInvitationCodes", "admin.ListInvitationCodes", "admin.DisableInvitationCode",
+		"user.AdminGenerateInvitationCodes", "user.AdminListInvitationCodes", "user.AdminDisableInvitationCode",
+		"database.Insert", "database.Select", "database.Update", "database.Delete",
+	} {
+		t.Run(method, func(t *testing.T) {
+			buf := captureLogs(t)
+			ctx := lrpcctx.NewContext(t.Context())
+			ctx.ServiceName = method
+			logging.WithRequest(ctx, logging.RequestInfo{ReqID: "invitation-log-test"})
+			var req any = map[string]any{"code": code}
+			if strings.HasPrefix(method, "database.") {
+				req = &dbpb.SelectRequest{Table: "user_invitation_codes"}
+			}
+			logger := &accessLog{}
+			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(req)}, nil)
+			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(map[string]any{"code": code})}, nil)
+			record := findRPCRecord(t, buf.Bytes(), method)
+			if strings.Contains(buf.String(), code) || record["req"] != nil || record["rsp"] != nil {
+				t.Fatalf("invitation payload leaked: %s", buf)
+			}
+			if record["req_id"] != "invitation-log-test" || record["status"] != "ok" || record["duration_ms"] == nil || record["payload_omitted"] != "invitation_credentials" {
+				t.Fatalf("missing invitation call metadata: %#v", record)
+			}
+		})
+	}
+	if containsInvitationCredentials("database.Select", []reflect.Value{reflect.ValueOf(&dbpb.SelectRequest{Table: "users"})}) {
+		t.Fatal("ordinary database payload suppressed")
+	}
+	redacted := string(redactPayload([]byte(`{"invitation_code":"0123456789abcdef","invitationCode":"0123456789abcdef","status":{"code":10006}}`)))
+	if strings.Contains(redacted, code) || !strings.Contains(redacted, `"code":10006`) {
+		t.Fatalf("invitation credential or business code redaction incorrect: %s", redacted)
 	}
 }
 

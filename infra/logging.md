@@ -198,7 +198,9 @@ func IsSensitiveKey(key string) bool
 4. gateway 从合法的 `X-Request-ID` 取请求 ID，或生成新的随机 ID，并在响应中返回它。入口的 `call_from_id` 为 `0`。gateway 通过 `rpc.StartRootCall` 生成根 `call_id`，再把上下文传给服务发现和业务 RPC。
 5. 未来的业务入口（桌面客户端接入层、WebSocket 网关等）遵循同样规则：入口生成/透传 `req_id` 并设置 `from_service`。
 
-**关于 RPC 报文快照**：默认记录 req/rsp 快照，单条快照上限 4096 字节，可用 `AIRIM_RPC_LOG_REQ_MAX_BYTES`、`AIRIM_RPC_LOG_RSP_MAX_BYTES` 调整，设 0 关闭对应快照。快照使用 protobuf 的 JSON 表示（非 PB 参数用 `jjs-go`），截断在 UTF-8 边界并追加 `...(truncated)`，同时记录 `req_bytes`/`rsp_bytes` 与 `req_truncated`/`rsp_truncated`。序列化后会对 JSON 内命中脱敏名单的字段（如 `password`、`password_hash`、`token_hash`、`upload_url`、`apply_token`）替换为 `[REDACTED]`。RPC 负载仍可能包含其他敏感信息，生产环境如不需要排障可把上限设为 0。
+**关于 RPC 报文快照**：默认记录 req/rsp 快照，单条快照上限 4096 字节，可用 `AIRIM_RPC_LOG_REQ_MAX_BYTES`、`AIRIM_RPC_LOG_RSP_MAX_BYTES` 调整，设 0 关闭对应快照。快照使用 protobuf 的 JSON 表示（非 PB 参数用 `jjs-go`），截断在 UTF-8 边界并追加 `...(truncated)`，同时记录 `req_bytes`/`rsp_bytes` 与 `req_truncated`/`rsp_truncated`。序列化后会对 JSON 内命中脱敏名单的字段（如 `password`、`password_hash`、`token_hash`、`upload_url`、`apply_token`、`invitation_code`）替换为 `[REDACTED]`。RPC 负载仍可能包含其他敏感信息，生产环境如不需要排障可把上限设为 0。
+
+邀请码管理 RPC（admin 的 Generate/List/DisableInvitationCode(s) 和 user 对应的 Admin 方法）不记录请求/响应快照，只保留调用链、耗时与状态；database 对 `user_invitation_codes` 表的 Insert/Select/Update/Delete 同样关闭快照，并记录 `payload_omitted=invitation_credentials`。注册请求中的 `invitation_code` 字段替换为 `[REDACTED]`。
 
 数据存储类服务的 RPC 负载就是应用数据本身，按字段名脱敏无法覆盖任意行列值，因此 Compose 默认对 `database` 和 `metakv` 设置 `AIRIM_RPC_LOG_REQ_MAX_BYTES=0`、`AIRIM_RPC_LOG_RSP_MAX_BYTES=0`，只保留方法、耗时、调用链等元数据；需要排查具体请求/响应时再临时开启。其他服务（user、storage、nameserver 等）继续使用默认快照并做字段脱敏。
 
@@ -227,7 +229,7 @@ Handler 对 key 名称做大小写无关的匹配，命中则替换为 `[REDACTE
 
 | 类别 | key 示例 |
 | --- | --- |
-| 凭证 | `authorization`、`cookie`、`set-cookie`、`password`、`passwd`、`secret`、`token`、`apply_token`、`operator_token`、`api_key`、`private_key` |
+| 凭证 | `authorization`、`cookie`、`set-cookie`、`password`、`passwd`、`secret`、`token`、`apply_token`、`operator_token`、`api_key`、`private_key`、`invitation_code` |
 | 后缀匹配 | `*_token`、`*_secret`、`*_password`、`*_key`（仅限凭证语境，实现时维护白名单） |
 | 内容 | 请求/响应体、SQL 参数值、上传内容、用户消息正文一律不打印；需要时只记录长度/哈希/字段名 |
 
