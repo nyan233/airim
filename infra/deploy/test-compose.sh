@@ -15,6 +15,7 @@ export AIRIM_MQTT_WS_PORT="${AIRIM_CI_MQTT_PORT:-17749}"
 export AIRIM_TEST_GATEWAY_URL="http://$AIRIM_GATEWAY_HTTP_BIND"
 export AIRIM_ADMIN_HTTP_PORT="${AIRIM_CI_ADMIN_PORT:-18082}"
 export AIRIM_TEST_ADMIN_URL="http://127.0.0.1:$AIRIM_ADMIN_HTTP_PORT"
+export AIRIM_TEST_DATABASE_ADDR="127.0.0.1:${AIRIM_CI_DATABASE_PORT:-18522}"
 export AIRIM_STORAGE_PUBLIC_URL="http://$AIRIM_STORAGE_HTTP_BIND"
 export AIRIM_MQTT_PUBLIC_URL="ws://127.0.0.1:$AIRIM_MQTT_WS_PORT/mqtt"
 export AIRIM_STORAGE_APPLY_TOKEN
@@ -51,16 +52,36 @@ trap 'exit 143' TERM
 curl --fail --silent --show-error --location --max-time 30 --retry 2 \
     https://raw.githubusercontent.com/moby/profiles/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json \
     --output "$profile_dir/default.json"
-(
-    cd "$profile_dir"
-    printf '%s  default.json\n' 3320527d4568265ac97a077609b1bfd4cfd0d789eeb9239b7e094b1526675406 | sha256sum --check --status
-)
+profile_digest=$(openssl dgst -sha256 "$profile_dir/default.json")
+[[ "${profile_digest##* }" == 3320527d4568265ac97a077609b1bfd4cfd0d789eeb9239b7e094b1526675406 ]]
 jq '.syscalls += [
     {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
 ]' "$profile_dir/default.json" > "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
 
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
-go -C "$root/service/message" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
 go -C "$root/service/admin" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
+
+# Admin integration bootstraps root and changes its test-only password. Create
+# fresh, single-use invitations through the same authorized API as adminweb.
+admin_session=$(curl --fail --silent --show-error --max-time 15 \
+    -H 'Content-Type: application/json' \
+    --data '{"account":"root","password":"ci-root-replacement-password"}' \
+    "$AIRIM_TEST_ADMIN_URL/api/admin/Login" | \
+    jq -er 'select((.status.code // 0) == 0) | .session_token | select(length > 0)')
+provision_invitations() {
+    jq -n --arg token "$admin_session" --argjson count "$1" \
+        '{session_token: $token, count: $count, reason: "compose integration registration fixtures"}' | \
+        curl --fail --silent --show-error --max-time 15 \
+            -H 'Content-Type: application/json' --data-binary @- \
+            "$AIRIM_TEST_ADMIN_URL/api/admin/GenerateInvitationCodes" | \
+        jq -er --argjson count "$1" \
+            'select((.status.code // 0) == 0) | .invitations | select(length == $count) | map(.code) | select(all(.[]; test("^[0-9a-f]{16}$"))) | join(",")'
+}
+export AIRIM_TEST_INVITATION_CODES
+# Private chat (2), group/media (3), device keys (2), avatar (1).
+AIRIM_TEST_INVITATION_CODES=$(provision_invitations 8)
+go -C "$root/service/message" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
+AIRIM_TEST_INVITATION_CODES=$(provision_invitations 3)
 go -C "$root/client" test -tags integration ./core -run '^TestComposeClient' -count=1 -timeout 2m -v
+go -C "$root/service/user" test -tags integration -run '^TestInvitationTransactions$' -count=1 -timeout 1m -v

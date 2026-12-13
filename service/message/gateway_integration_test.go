@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +32,9 @@ type gateway struct {
 }
 
 const testPassword = "compose-test-password"
+
+// All Compose tests in this package share one single-use invitation pool.
+var invitationSequence atomic.Uint32
 
 func composeGateway(t *testing.T) *gateway {
 	t.Helper()
@@ -91,9 +95,16 @@ func reject(t *testing.T, g *gateway, route string, input any, reply apiResponse
 
 func register(t *testing.T, g *gateway, account, instance string) *userpb.AuthResponse {
 	t.Helper()
+	codes := strings.Split(os.Getenv("AIRIM_TEST_INVITATION_CODES"), ",")
+	index := invitationSequence.Add(1) - 1
+	if int(index) >= len(codes) || strings.TrimSpace(codes[index]) == "" {
+		t.Fatal("AIRIM_TEST_INVITATION_CODES must contain a fresh admin-generated invitation for each test account")
+	}
+	invitation := strings.TrimSpace(codes[index])
 	res := &userpb.AuthResponse{}
 	issue(t, g, "user/Register", &userpb.RegisterRequest{
 		Account: account, Password: testPassword, DeviceInstanceId: instance,
+		InvitationCode: invitation,
 	}, res)
 	if res.GetSessionToken() == "" || res.GetProfile().GetId() <= 0 ||
 		res.GetDeviceId() == "" || res.GetDeviceKey() == "" || res.GetMqttUrl() == "" || res.GetMqttTopic() == "" {

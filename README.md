@@ -15,11 +15,11 @@ docker compose up -d --pull never --wait
 docker compose ps
 ```
 
-默认网关在 `127.0.0.1:8080`，storage 在 `127.0.0.1:8081`，MQTT WebSocket 在 `localhost:17748/mqtt`。业务 API 通过网关提供，内部 RPC 在 Compose 网络内监听。注册示例使用设备标识以启用 MQTT 和消息补拉。
+默认网关在 `127.0.0.1:8080`，storage 在 `127.0.0.1:8081`，MQTT WebSocket 在 `localhost:17748/mqtt`。业务 API 通过网关提供，内部 RPC 在 Compose 网络内监听。新账号注册需要一次性邀请码，请先在管理台的「邀请码」页生成。邀请码为 64 位加密随机数编码成的 16 位十六进制字符串，每个码只可成功注册一次；可在使用前禁用。下面将 `<invitation_code>` 替换为实际邀请码，设备标识用于启用 MQTT 和消息补拉。
 
 ```sh
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Register \
-  -d '{"account":"alice_1","password":"password123","name":"Alice","device_instance_id":"alice-demo-terminal"}'
+  -d '{"account":"alice_1","password":"password123","name":"Alice","device_instance_id":"alice-demo-terminal","invitation_code":"<invitation_code>"}'
 ```
 
 可在同一目录使用 CLI 验证 metakv 写入和读取：
@@ -35,7 +35,7 @@ docker compose exec metakv metakvctl get greeting
 
 ### 服务端集成测试
 
-GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket、storage HTTP 和独立管理网关验证私聊、群聊、附件授权、设备密钥、头像上传及管理操作。测试失败时输出容器状态和日志。
+GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket、storage HTTP 和独立管理网关验证私聊、群聊、附件授权、设备密钥、头像上传及管理操作。邀请码集成测试覆盖生成、权限、停用和重复使用；消息与客户端测试通过管理 API 自动领取独立邀请码。测试失败时输出容器状态和日志。
 
 在装有 Go、Docker Compose、OpenSSL、curl 和 jq 的 Linux 环境下，从仓库根目录运行。
 
@@ -44,6 +44,8 @@ bash infra/deploy/test-compose.sh
 ```
 
 测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和管理网关端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
+
+CI 额外在回环地址开放数据库 RPC 端口 18522（`AIRIM_CI_DATABASE_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。普通 Compose 与 Swarm 不暴露该端口。
 
 sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 和 `database` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
 

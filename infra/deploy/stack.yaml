@@ -263,7 +263,7 @@ services:
     environment:
       <<: *env
       AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
-      AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig"
+      AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig,admin/GenerateInvitationCodes,admin/ListInvitationCodes,admin/DisableInvitationCode"
     deploy: *business-deploy
     healthcheck:
       <<: *health
