@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -106,37 +107,45 @@ func changePassword(t *testing.T, g gateway, token, old, new string) *pb.Session
 func TestComposeAdminWeb(t *testing.T) {
 	admin := endpoint(t, "AIRIM_TEST_ADMIN_URL")
 	business := endpoint(t, "AIRIM_TEST_GATEWAY_URL")
-	assets := []struct {
-		gateway     gateway
-		path        string
-		status      int
-		contentType string
-	}{
-		{admin, "/admin/", http.StatusOK, "text/html"},
-		{admin, "/admin/style.css", http.StatusOK, "text/css"},
-		{admin, "/admin/app.js", http.StatusOK, "text/javascript"},
-		{admin, "/admin/ui.js", http.StatusOK, "text/javascript"},
-		{admin, "/admin/manage.js", http.StatusOK, "text/javascript"},
-		{admin, "/admin/ops.js", http.StatusOK, "text/javascript"},
-		{business, "/admin/", http.StatusNotFound, ""},
-	}
-	for _, asset := range assets {
-		address := asset.gateway.base + asset.path
+	get := func(g gateway, path string, wantStatus int, wantContentType string) []byte {
+		t.Helper()
+		address := g.base + path
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := asset.gateway.http.Do(req)
+		res, err := g.http.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		res.Body.Close()
-		if res.StatusCode != asset.status {
-			t.Errorf("%s: HTTP %d, want %d", address, res.StatusCode, asset.status)
+		defer res.Body.Close()
+		if res.StatusCode != wantStatus {
+			t.Fatalf("%s: HTTP %d, want %d", address, res.StatusCode, wantStatus)
 		}
-		if contentType := res.Header.Get("Content-Type"); asset.contentType != "" && !strings.HasPrefix(contentType, asset.contentType) {
-			t.Errorf("%s: Content-Type %q, want %s", address, contentType, asset.contentType)
+		if contentType := res.Header.Get("Content-Type"); wantContentType != "" && !strings.HasPrefix(contentType, wantContentType) {
+			t.Fatalf("%s: Content-Type %q, want %s", address, contentType, wantContentType)
 		}
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+
+	index := get(admin, "/admin/", http.StatusOK, "text/html")
+	get(business, "/admin/", http.StatusNotFound, "")
+	assets := regexp.MustCompile(`(?:src|href)="(/admin/assets/[^"]+\.(js|css))"`).FindAllSubmatch(index, -1)
+	kinds := map[string]string{"js": "text/javascript", "css": "text/css"}
+	seen := make(map[string]bool, len(kinds))
+	for _, asset := range assets {
+		kind := string(asset[2])
+		path := string(asset[1])
+		get(admin, path, http.StatusOK, kinds[kind])
+		get(business, path, http.StatusNotFound, "")
+		seen[kind] = true
+	}
+	if len(seen) != len(kinds) {
+		t.Fatal("admin index did not include both built JS and CSS assets")
 	}
 }
 
@@ -147,21 +156,48 @@ func TestComposeAdminManagement(t *testing.T) {
 	if status, _ := business.post(t, "admin/Login", initial, &pb.SessionResponse{}); status != http.StatusNotFound {
 		t.Fatalf("public gateway admin route returned HTTP %d", status)
 	}
-	im := &userpb.AuthResponse{}
-	const imPassword = "independent-im-password"
-	ok(t, business, "user/Register", &userpb.RegisterRequest{
-		Account: "root", Password: imPassword, DeviceInstanceId: "ci-admin-im-root",
-	}, im)
-	rejected(t, admin, "admin/Login", &pb.LoginRequest{Account: "root", Password: imPassword}, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-
 	bootstrap := login(t, admin, "root", "123456")
 	if !bootstrap.GetAccount().GetRoot() || !bootstrap.GetAccount().GetMustChangePassword() {
 		t.Fatal("root must change the bootstrap password")
 	}
 	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: bootstrap.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
+	rejected(t, admin, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{SessionToken: bootstrap.SessionToken, Count: 1, Reason: "before changing password"}, &pb.InvitationCodesResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
 	root := changePassword(t, admin, bootstrap.SessionToken, "123456", "ci-root-replacement-password")
 	rootToken := root.SessionToken
+	im := &userpb.AuthResponse{}
+	const imPassword = "independent-im-password"
+	invitations := &pb.InvitationCodesResponse{}
+	ok(t, admin, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{
+		SessionToken: rootToken, Count: 2, Reason: "integration test registrations",
+	}, invitations)
+	if len(invitations.GetInvitations()) != 2 || invitations.Invitations[0].GetCreatedByAdminId() != root.Account.Id {
+		t.Fatal("generation did not record the authenticated administrator")
+	}
+	code := invitations.Invitations[0].GetCode()
+	disableCode := &pb.DisableInvitationCodeRequest{SessionToken: rootToken, Code: invitations.Invitations[1].GetCode(), Reason: "test revocation"}
+	if status, _ := business.post(t, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{SessionToken: rootToken}, &pb.InvitationCodesResponse{}); status != http.StatusNotFound {
+		t.Fatalf("public gateway invitation generation returned HTTP %d", status)
+	}
+	if status, _ := business.post(t, "user/AdminGenerateInvitationCodes", &userpb.AdminGenerateInvitationCodesRequest{Count: 1, CreatedByAdminId: root.Account.Id}, &userpb.InvitationCodesResponse{}); status != http.StatusNotFound {
+		t.Fatalf("public gateway internal invitation generation returned HTTP %d", status)
+	}
+	rejected(t, business, "user/Register", &userpb.RegisterRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{}, "user", int32(userpb.ErrorCode_USER_INVITATION_CODE_INVALID))
+	ok(t, admin, "admin/DisableInvitationCode", disableCode, &pb.InvitationCodeResponse{})
+	rejected(t, business, "user/Register", &userpb.RegisterRequest{
+		Account: "root", Password: imPassword, InvitationCode: disableCode.Code,
+	}, &userpb.AuthResponse{}, "user", int32(userpb.ErrorCode_USER_INVITATION_CODE_DISABLED))
+	ok(t, business, "user/Register", &userpb.RegisterRequest{
+		Account: "root", Password: imPassword, DeviceInstanceId: "ci-admin-im-root", InvitationCode: code,
+	}, im)
+	rejected(t, admin, "admin/Login", &pb.LoginRequest{Account: "root", Password: imPassword}, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+
+	rejected(t, business, "user/Register", &userpb.RegisterRequest{
+		Account: "ci_invitation_reuse", Password: imPassword, InvitationCode: code,
+	}, &userpb.AuthResponse{}, "user", int32(userpb.ErrorCode_USER_INVITATION_CODE_USED))
+	rejected(t, admin, "admin/DisableInvitationCode", &pb.DisableInvitationCodeRequest{
+		SessionToken: rootToken, Code: code, Reason: "attempt to revoke a used invitation",
+	}, &pb.InvitationCodeResponse{}, "user", int32(userpb.ErrorCode_USER_INVITATION_CODE_USED))
 	rejected(t, admin, "admin/Login", initial, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
 	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: bootstrap.SessionToken}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
 	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: rootToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
@@ -178,8 +214,11 @@ func TestComposeAdminManagement(t *testing.T) {
 	listUsers := &pb.ListUsersRequest{SessionToken: staffToken, Account: "root"}
 	rejected(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 
+	listInvitations := &pb.ListInvitationCodesRequest{SessionToken: staffToken, State: "used", Code: code}
+	rejected(t, admin, "admin/ListInvitationCodes", listInvitations, &pb.InvitationCodesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+
 	role := &pb.PutRoleRequest{SessionToken: rootToken, Reason: "integration test role",
-		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read"}},
+		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read"}},
 	}
 	ok(t, admin, "admin/PutRole", role, &pb.RoleResponse{})
 	rejected(t, admin, "admin/PutRole", role, &pb.RoleResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_VERSION_CONFLICT))
@@ -191,6 +230,18 @@ func TestComposeAdminManagement(t *testing.T) {
 	if len(users.Users) != 1 || users.Users[0].GetProfile().GetId() != im.GetProfile().GetId() {
 		t.Fatal("staff query did not return the IM user")
 	}
+
+	used := &pb.InvitationCodesResponse{}
+	ok(t, admin, "admin/ListInvitationCodes", listInvitations, used)
+	if len(used.GetInvitations()) != 1 || used.Invitations[0].GetUsedByUserId() != im.Profile.Id {
+		t.Fatal("staff query did not return the consumed invitation")
+	}
+	rejected(t, admin, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{
+		SessionToken: staffToken, Count: 1, Reason: "read-only role",
+	}, &pb.InvitationCodesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	rejected(t, admin, "admin/DisableInvitationCode", &pb.DisableInvitationCodeRequest{
+		SessionToken: staffToken, Code: disableCode.Code, Reason: "read-only role",
+	}, &pb.InvitationCodeResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 
 	userID := im.Profile.Id
 	disable := &pb.UpdateUserRequest{SessionToken: staffToken, UserId: userID, Disabled: proto.Bool(true), Reason: "test suspension"}

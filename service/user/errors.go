@@ -17,6 +17,12 @@ func userError(err error) error {
 		code = pb.ErrorCode_USER_UNAUTHENTICATED
 	case errors.Is(err, ErrAccountDisabled):
 		code = pb.ErrorCode_USER_ACCOUNT_DISABLED
+	case errors.Is(err, ErrInvitationCodeInvalid):
+		code = pb.ErrorCode_USER_INVITATION_CODE_INVALID
+	case errors.Is(err, ErrInvitationCodeUsed):
+		code = pb.ErrorCode_USER_INVITATION_CODE_USED
+	case errors.Is(err, ErrInvitationCodeDisabled):
+		code = pb.ErrorCode_USER_INVITATION_CODE_DISABLED
 	case errors.Is(err, ErrNotFound):
 		code = pb.ErrorCode_USER_NOT_FOUND
 	case errors.Is(err, ErrConflict):

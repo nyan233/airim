@@ -16,6 +16,8 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，同一网关的 `/ap
 | 管理员账号 | `CreateAccount`、`ListAccounts`、`SetAccountDisabled` | root |
 | IM 用户 | `GetUser`、`ListUsers` | `admin.users.read` |
 | IM 用户修改 | `UpdateUser` | `admin.users.write` |
+| 注册邀请码查询 | `ListInvitationCodes` | `admin.invitations.read` |
+| 注册邀请码管理 | `GenerateInvitationCodes`、`DisableInvitationCode` | `admin.invitations.write` |
 | 角色查询 | `GetRole`、`ListRoles`、`GetAccountRole` | `admin.roles.read` |
 | 角色与绑定变更 | `PutRole`、`DeleteRole`、`SetAccountRole` | root |
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
@@ -25,6 +27,8 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，同一网关的 `/ap
 除登录外，请求携带 `session_token`。root 在改密后拥有全部管理权限，root 账号和角色绑定受保护。其他管理员的身份映射为 `admin:<id>`，由 permission 检查精确权限。新建管理员首次登录后须改密，授权变更在下一次权限检查时生效。角色写入、删除和授权绑定使用 permission 的版本校验。撤销绑定时传入空 `role_id` 并携带当前版本。
 
 IM 用户管理可以按账号或游标查询、改昵称、禁用与恢复、撤销现有会话。禁用时 `user` 在同一数据库事务中删除会话和设备通知绑定。恢复后用户重新登录。控制的是账号及业务会话，MQTT 的连接和设备凭证由 MQTT 服务管理。
+
+IM 用户注册需要管理员生成的一次性邀请码。管理台可以单次或批量生成邀请码（默认 1 个，最多 100 个），按状态或完整邀请码查询，并停用尚未使用的邀请码。生成和停用均需要填写原因。已停用的邀请码永久失效，重复停用返回现有状态。已使用的邀请码关联注册用户，继续停用返回 `user` 的 `USER_INVITATION_CODE_USED`。
 
 配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。日志查询按请求 ID 返回最近 24 小时内的调用链，需配置 `AIRIM_VICTORIALOGS_URL`。
 

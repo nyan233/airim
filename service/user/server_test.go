@@ -16,18 +16,21 @@ import (
 )
 
 const (
-	testNow        = int64(1_700_000_000)
-	testAccount    = "Alice_1"
-	testPassword   = "password123"
-	testName       = "Alice"
-	testSessionTTL = time.Hour
+	testNow         = int64(1_700_000_000)
+	testAccount     = "Alice_1"
+	testPassword    = "password123"
+	testInvitation  = "000000000000abcd"
+	otherInvitation = "0000000000001234"
+	testName        = "Alice"
+	testSessionTTL  = time.Hour
 )
 
 type fakeStore struct {
-	users    map[string]*model.User
-	byID     map[int64]*model.User
-	sessions map[string]*model.Session
-	nextID   int64
+	users       map[string]*model.User
+	byID        map[int64]*model.User
+	sessions    map[string]*model.Session
+	invitations map[string]*model.InvitationCode
+	nextID      int64
 }
 
 func newFakeStore() *fakeStore {
@@ -35,6 +38,10 @@ func newFakeStore() *fakeStore {
 		users:    make(map[string]*model.User),
 		byID:     make(map[int64]*model.User),
 		sessions: make(map[string]*model.Session),
+		invitations: map[string]*model.InvitationCode{
+			testInvitation:  {Code: testInvitation},
+			otherInvitation: {Code: otherInvitation},
+		},
 	}
 }
 
@@ -43,15 +50,20 @@ func copyUser(user *model.User) *model.User {
 	return &cloned
 }
 
-func (s *fakeStore) InsertUser(_ context.Context, user *model.User) (int64, error) {
+func (s *fakeStore) InsertUserWithInvitation(_ context.Context, user *model.User, code string) (int64, error) {
+	invitation := s.invitations[code]
+	if err := availableInvitation(invitation); err != nil {
+		return 0, err
+	}
 	if _, exists := s.users[user.Account]; exists {
-		return 0, errors.New("unique constraint failed: users.account")
+		return 0, ErrConflict
 	}
 	s.nextID++
 	cloned := copyUser(user)
 	cloned.Id = s.nextID
 	s.users[cloned.Account] = cloned
 	s.byID[cloned.Id] = cloned
+	invitation.UsedByUserId, invitation.UsedAt = cloned.Id, user.CreatedAt
 	return cloned.Id, nil
 }
 
@@ -167,9 +179,10 @@ func newTestServer(t *testing.T) (*Server, *fakeStore, *fakeUploader) {
 func register(t *testing.T, server *Server) *pb.AuthResponse {
 	t.Helper()
 	response, err := server.Register(context.Background(), &pb.RegisterRequest{
-		Account:  testAccount,
-		Password: testPassword,
-		Name:     testName,
+		Account:        testAccount,
+		Password:       testPassword,
+		Name:           testName,
+		InvitationCode: "  000000000000ABCD  ",
 	})
 	if err != nil {
 		t.Fatalf("Register: %v", err)
@@ -211,8 +224,9 @@ func TestRegisterCreatesUserAndSession(t *testing.T) {
 func TestRegisterDefaultsNameToAccount(t *testing.T) {
 	server, _, _ := newTestServer(t)
 	response, err := server.Register(context.Background(), &pb.RegisterRequest{
-		Account:  "bob_2",
-		Password: testPassword,
+		Account:        "bob_2",
+		Password:       testPassword,
+		InvitationCode: testInvitation,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -248,8 +262,9 @@ func TestRegisterDuplicateAccount(t *testing.T) {
 	server, _, _ := newTestServer(t)
 	register(t, server)
 	_, err := server.Register(context.Background(), &pb.RegisterRequest{
-		Account:  strings.ToUpper(testAccount),
-		Password: testPassword,
+		Account:        strings.ToUpper(testAccount),
+		Password:       testPassword,
+		InvitationCode: otherInvitation,
 	})
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("error = %v, want ErrConflict", err)

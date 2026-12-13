@@ -22,6 +22,9 @@ service admin {
   rpc GetUser(UserRequest) returns (UserResponse);
   rpc ListUsers(ListUsersRequest) returns (UsersResponse);
   rpc UpdateUser(UpdateUserRequest) returns (UserResponse);
+  rpc GenerateInvitationCodes(GenerateInvitationCodesRequest) returns (InvitationCodesResponse);
+  rpc ListInvitationCodes(ListInvitationCodesRequest) returns (InvitationCodesResponse);
+  rpc DisableInvitationCode(DisableInvitationCodeRequest) returns (InvitationCodeResponse);
   rpc GetRole(GetRoleRequest) returns (RoleResponse);
   rpc ListRoles(ListRolesRequest) returns (RolesResponse);
   rpc PutRole(PutRoleRequest) returns (RoleResponse);
@@ -133,3 +136,20 @@ message PutServiceConfigRequest {
   string reason = 6;
 }
 message ServiceConfigResponse { Status status = 1; bool exists = 2; uint64 version = 3; string json = 4; }
+
+message GenerateInvitationCodesRequest { string session_token = 1; uint32 count = 2; string reason = 3; }
+message ListInvitationCodesRequest {
+  string session_token = 1;
+  string after_code = 2;
+  uint32 limit = 3;
+  // Empty lists all states. Other values are "available", "used", and "disabled".
+  string state = 4;
+  string code = 5;
+}
+message DisableInvitationCodeRequest { string session_token = 1; string code = 2; string reason = 3; }
+message InvitationCodesResponse {
+  Status status = 1;
+  repeated airim.user.InvitationCode invitations = 2;
+  string next_after_code = 3;
+}
+message InvitationCodeResponse { Status status = 1; airim.user.InvitationCode invitation = 2; }

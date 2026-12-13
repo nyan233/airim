@@ -86,13 +86,4 @@ func normalizeGender(raw string) (string, error) {
 	}
 }
 
-func isDuplicateError(err error) bool {
-	if err == nil {
-		return false
-	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "unique") || strings.Contains(message, "constraint") ||
-		strings.Contains(message, "conflict")
-}
-
 var errInvalidCredentials = fmt.Errorf("%w: invalid account or password", ErrUnauthenticated)

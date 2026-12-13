@@ -80,6 +80,31 @@ var tableForSession = database.Table{
 
 func (Session) DatabaseTable() *database.Table { return &tableForSession }
 
+type InvitationCode struct {
+	Code             string
+	CreatedAt        int64
+	CreatedByAdminId int64
+	Disabled         bool
+	UsedByUserId     int64
+	UsedAt           int64
+	DisabledAt       int64
+}
+
+var tableForInvitationCode = database.Table{
+	Name: "user_invitation_codes",
+	Columns: []database.Column{
+		{Name: "code", Field: "Code", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "created_at", Field: "CreatedAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "created_by_admin_id", Field: "CreatedByAdminId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "disabled", Field: "Disabled", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "used_by_user_id", Field: "UsedByUserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "used_at", Field: "UsedAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "disabled_at", Field: "DisabledAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (InvitationCode) DatabaseTable() *database.Table { return &tableForInvitationCode }
+
 type SessionDevice struct {
 	TokenHash string
 	DeviceId  string

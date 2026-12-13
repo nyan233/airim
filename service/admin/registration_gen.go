@@ -75,6 +75,21 @@ func (m *rpcMethods) UpdateUser(ctx *lrpcctx.Context, req *pb.UpdateUserRequest)
 	return rpcResult(ctx, response, err)
 }
 
+func (m *rpcMethods) GenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.GenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response, err := m.server.GenerateInvitationCodes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) ListInvitationCodes(ctx *lrpcctx.Context, req *pb.ListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response, err := m.server.ListInvitationCodes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) DisableInvitationCode(ctx *lrpcctx.Context, req *pb.DisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+	response, err := m.server.DisableInvitationCode(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
 func (m *rpcMethods) GetRole(ctx *lrpcctx.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
 	response, err := m.server.GetRole(ctx, req)
 	return rpcResult(ctx, response, err)

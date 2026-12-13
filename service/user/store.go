@@ -8,10 +8,11 @@ import (
 	"github.com/nyan233/airim/service/user/client/model"
 )
 
-// Store persists accounts and sessions. The production implementation talks to
+// Store persists accounts, invitations and sessions. The production implementation talks to
 // the database service; tests provide an in-memory implementation.
 type Store interface {
-	InsertUser(ctx context.Context, user *model.User) (int64, error)
+	// InsertUserWithInvitation commits account creation and invitation consumption together.
+	InsertUserWithInvitation(ctx context.Context, user *model.User, code string) (int64, error)
 	UserByAccount(ctx context.Context, account string) (*model.User, error)
 	UserByID(ctx context.Context, id int64) (*model.User, error)
 	UpdateUser(ctx context.Context, id int64, set database.Set) error
@@ -33,12 +34,37 @@ var insertUserColumns = []string{
 	"signature", "mood", "created_at", "updated_at",
 }
 
-func (s *databaseStore) InsertUser(ctx context.Context, user *model.User) (int64, error) {
-	result, err := s.orm.Insert(ctx, user, insertUserColumns...)
+func (s *databaseStore) InsertUserWithInvitation(ctx context.Context, user *model.User, code string) (int64, error) {
+	var id int64
+	err := s.orm.Transact(ctx, false, func(tx *database.Tx) error {
+		invitation, err := database.First[model.InvitationCode](ctx, tx, equals("code", code))
+		if err != nil {
+			return err
+		}
+		if err := availableInvitation(invitation); err != nil {
+			return err
+		}
+
+		existing, err := database.First[model.User](ctx, tx, equals("account", user.Account))
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			return fmt.Errorf("%w: account already exists", ErrConflict)
+		}
+		// The unique-index write conflicts if another transaction inserted
+		// this account after our snapshot, causing Transact to retry.
+		result, err := tx.Insert(ctx, user, insertUserColumns...)
+		if err != nil {
+			return err
+		}
+		id = result.LastInsertID
+		return updateAvailableInvitation(ctx, tx, code, database.Set{"used_by_user_id": id, "used_at": user.CreatedAt})
+	})
 	if err != nil {
 		return 0, err
 	}
-	return result.LastInsertID, nil
+	return id, nil
 }
 
 func (s *databaseStore) UserByAccount(ctx context.Context, account string) (*model.User, error) {
@@ -138,6 +164,15 @@ var schemaStatements = []string{
 		updated_at INTEGER NOT NULL
 	)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS users_account ON users(account)`,
+	`CREATE TABLE IF NOT EXISTS user_invitation_codes (
+		code TEXT PRIMARY KEY,
+		created_at INTEGER NOT NULL,
+		created_by_admin_id INTEGER NOT NULL,
+		disabled BOOLEAN NOT NULL,
+		used_by_user_id INTEGER NOT NULL,
+		used_at INTEGER NOT NULL,
+		disabled_at INTEGER NOT NULL
+	)`,
 	`CREATE TABLE IF NOT EXISTS user_sessions (
 		token_hash TEXT PRIMARY KEY,
 		user_id INTEGER NOT NULL,

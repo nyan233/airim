@@ -26,6 +26,9 @@ service user {
   rpc AdminGetUser(AdminGetUserRequest) returns (AdminUserResponse);
   rpc AdminListUsers(AdminListUsersRequest) returns (AdminUsersResponse);
   rpc AdminUpdateUser(AdminUpdateUserRequest) returns (AdminUserResponse);
+  rpc AdminGenerateInvitationCodes(AdminGenerateInvitationCodesRequest) returns (InvitationCodesResponse);
+  rpc AdminListInvitationCodes(AdminListInvitationCodesRequest) returns (InvitationCodesResponse);
+  rpc AdminDisableInvitationCode(AdminDisableInvitationCodeRequest) returns (InvitationCodeResponse);
 }
 
 // Profile 是对外可见的用户资料。
@@ -49,6 +52,8 @@ message RegisterRequest {
   // name is optional; an empty value defaults to account.
   string name = 3;
   string device_instance_id = 4;
+  // Required single-use invitation containing 16 hexadecimal characters.
+  string invitation_code = 5;
 }
 
 message LoginRequest {
@@ -133,6 +138,9 @@ enum ErrorCode {
   USER_CONFLICT = 10003;
   USER_FORBIDDEN = 10004;
   USER_ACCOUNT_DISABLED = 10005;
+  USER_INVITATION_CODE_INVALID = 10006;
+  USER_INVITATION_CODE_USED = 10007;
+  USER_INVITATION_CODE_DISABLED = 10008;
 }
 
 // code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
@@ -188,3 +196,30 @@ message AdminUsersResponse { Status status = 1; repeated ManagedUser users = 2; 
 
 message ListBlockedUsersRequest { string session_token = 1; int64 after_peer_id = 2; uint32 limit = 3; }
 message BlockedUsersResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_peer_id = 3; }
+
+message InvitationCode {
+  string code = 1;
+  // All timestamps are Unix time in seconds. Zero indicates an unset timestamp.
+  int64 created_at = 2;
+  int64 created_by_admin_id = 3;
+  bool disabled = 4;
+  int64 used_by_user_id = 5;
+  int64 used_at = 6;
+  int64 disabled_at = 7;
+}
+
+message AdminGenerateInvitationCodesRequest { uint32 count = 1; int64 created_by_admin_id = 2; }
+message AdminListInvitationCodesRequest {
+  string after_code = 1;
+  uint32 limit = 2;
+  // Empty lists all states. Other values are "available", "used", and "disabled".
+  string state = 3;
+  string code = 4;
+}
+message AdminDisableInvitationCodeRequest { string code = 1; }
+message InvitationCodesResponse {
+  Status status = 1;
+  repeated InvitationCode invitations = 2;
+  string next_after_code = 3;
+}
+message InvitationCodeResponse { Status status = 1; InvitationCode invitation = 2; }

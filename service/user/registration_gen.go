@@ -115,6 +115,21 @@ func (m *rpcMethods) AdminUpdateUser(ctx *lrpcctx.Context, req *pb.AdminUpdateUs
 	return rpcResult(ctx, response, err)
 }
 
+func (m *rpcMethods) AdminGenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminGenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response, err := m.server.AdminGenerateInvitationCodes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) AdminListInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response, err := m.server.AdminListInvitationCodes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcMethods) AdminDisableInvitationCode(ctx *lrpcctx.Context, req *pb.AdminDisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+	response, err := m.server.AdminDisableInvitationCode(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
 // Serve starts the service using its registered RPC port.
 func Serve(ctx context.Context, server *Server) error {
 	return serve(ctx, server)

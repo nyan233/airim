@@ -13,7 +13,8 @@ import (
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
-// Register creates an account and logs the new user in immediately.
+// Register atomically creates an account and consumes its invitation. Session
+// issuance follows the commit. If it fails, the user can log in with the account.
 func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
 	if err := validateDeviceInstance(req.GetDeviceInstanceId()); err != nil {
 		return nil, err
@@ -32,10 +33,9 @@ func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Aut
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.store.UserByAccount(ctx, account); err == nil {
-		return nil, fmt.Errorf("%w: account already exists", ErrConflict)
-	} else if !errors.Is(err, ErrNotFound) {
-		return nil, fmt.Errorf("look up account: %w", err)
+	code, err := normalizeInvitationCode(req.GetInvitationCode())
+	if err != nil {
+		return nil, err
 	}
 	passwordHash, err := hashPassword(req.GetPassword())
 	if err != nil {
@@ -49,12 +49,9 @@ func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Aut
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
-	id, err := s.store.InsertUser(ctx, user)
+	id, err := s.store.InsertUserWithInvitation(ctx, user, code)
 	if err != nil {
-		if isDuplicateError(err) {
-			return nil, fmt.Errorf("%w: account already exists", ErrConflict)
-		}
-		return nil, fmt.Errorf("create user: %w", err)
+		return nil, err
 	}
 	user.Id = id
 	return s.issueDeviceSession(ctx, user, now, req.GetDeviceInstanceId())

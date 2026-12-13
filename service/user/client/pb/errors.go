@@ -36,3 +36,8 @@ func (r *ApplyAvatarUploadResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *BlockedUsersResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *BlockedUsersResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *InvitationCodesResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *InvitationCodesResponse) SetStatus(s *Status) { r.Status = s }
+func (r *InvitationCodeResponse) RPCError() error      { return statusError(r.GetStatus()) }
+func (r *InvitationCodeResponse) SetStatus(s *Status)  { r.Status = s }

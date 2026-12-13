@@ -21,7 +21,7 @@ service/user/
 
 | 方法 | 鉴权 | 说明 |
 | --- | --- | --- |
-| `user.Register` | 无 | 账号 + 密码注册，成功后直接返回会话令牌和资料 |
+| `user.Register` | 无 | 账号、密码和一次性邀请码，成功后返回会话令牌和资料 |
 | `user.Login` | 无 | 账号 + 密码登录，返回新会话令牌 |
 | `user.Logout` | 会话令牌 | 删除会话，幂等 |
 | `user.GetProfile` | 无 | 按用户 ID 查询公开资料 |
@@ -35,11 +35,15 @@ service/user/
 
 账号规则：3–32 位字母、数字或下划线，保存时统一转小写；密码 8–72 字节（bcrypt 上限）。
 
+注册字段 `invitation_code` 必填。邀请码是 8 字节加密随机数的 16 位十六进制表示，保留前导零。服务去掉首尾空白并统一转小写。只有管理服务可以生成、查询及停用邀请码。存储于 `user_invitation_codes` 的邀请码与账号在同一个数据库事务中更新，账号插入失败时邀请码仍可使用。
+
+未提交、格式错误或未知的邀请码返回 `USER_INVITATION_CODE_INVALID`（10006）。已使用的邀请码返回 `USER_INVITATION_CODE_USED`（10007），已停用的邀请码返回 `USER_INVITATION_CODE_DISABLED`（10008）。
+
 ## 设备登录与会话偏好
 
 注册或登录时可传入 `device_instance_id`。客户端为每次独立安装生成并保存 8–100 字符的随机标识，首字符为字母或数字，其余字符可以使用字母、数字或 `_.-`。重复登录沿用该标识，获得同一个 MQTT `device_id`。登录响应返回 `mqtt_url`、`mqtt_topic` 和 `device_key`，客户端按 MQTT 连接协议建立 WebSocket 连接。不同设备应使用不同的标识。省略标识时，签发可用于账号与普通业务 API 的会话令牌。[MQTT 连接协议](../../infra/service/mqtt/README.md#注册连接与权限)
 
-账号创建与 MQTT 设备注册跨服务执行。如果账号已创建而设备注册失败，可在 MQTT 恢复后使用原账号和设备标识登录。
+账号创建和邀请码核销提交后才签发会话并注册 MQTT 设备。若会话签发或设备注册失败，账号仍然存在且邀请码已使用。恢复后可用原账号、密码和设备标识登录。
 
 刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，消息 outbox 向仍持有有效会话的设备发送新通知。
 
@@ -104,9 +108,9 @@ storage 仅在内网可达：Compose 对 storage 设置 `AIRIM_RPC_DENY_FROM_SER
 外部客户端通过 gateway 的 `POST /api/user/<Method>` 访问；请求/响应字段为 JSON（snake_case）。
 
 ```sh
-# 注册（也返回会话）
+# 注册。先将占位值替换为管理台生成的未使用邀请码。
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Register \
-  -d '{"account":"alice_1","password":"password123","name":"Alice"}'
+  -d '{"account":"alice_1","password":"password123","name":"Alice","invitation_code":"<invitation_code>"}'
 
 # 登录
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/Login \
@@ -144,10 +148,10 @@ go -C service/user build ./...
 
 测试使用内存 fake store/uploader 覆盖注册、登录、会话过期、资料局部更新、头像校验等逻辑，并用 `sokv/sql` 直接执行生产建表语句，验证 DDL 语法和幂等性。另有 JSON 契约测试固定 gateway 请求/响应形状。
 
-集成测试（真实 metakv/nameserver/database/storage/user 栈）带 `integration` build tag；先启动完整服务，再执行：
+集成测试（真实 metakv/nameserver/database/storage/user 栈）带 `integration` build tag。启动完整服务，并用管理台生成一枚未使用的邀请码。将其填入以下命令：
 
 ```sh
-AIRIM_INTEGRATION=1 AIRIM_NAMESERVER_HOST=127.0.0.1 \
+AIRIM_INTEGRATION=1 AIRIM_NAMESERVER_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<invitation_code>' \
   go -C service/user test -tags integration -run TestUserServiceIntegration -v
 ```
 
@@ -159,3 +163,7 @@ AIRIM_INTEGRATION=1 AIRIM_NAMESERVER_HOST=127.0.0.1 \
 - 没有登录限流、失败次数锁定和验证码。
 - 会话表没有“下线所有设备”接口；过期清理只在登录时机会式触发。
 - 头像对象存在性、图片内容校验由后续接入；当前仅校验 URL 域和路径前缀。
+
+## 邀请码事务测试
+
+将 `AIRIM_TEST_DATABASE_ADDR` 指向可丢弃的独立 database 实例，执行 `go -C service/user test -tags integration -run '^TestInvitationTransactions$'`。测试将创建用户和邀请码，验证并发注册和停用、重复账号回滚以及生成碰撞重试。

@@ -111,6 +111,30 @@ func (c *Client) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*pb
 	return response, nil
 }
 
+func (c *Client) GenerateInvitationCodes(ctx context.Context, req *pb.GenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response := new(pb.InvitationCodesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GenerateInvitationCodes", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ListInvitationCodes(ctx context.Context, req *pb.ListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response := new(pb.InvitationCodesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListInvitationCodes", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) DisableInvitationCode(ctx context.Context, req *pb.DisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+	response := new(pb.InvitationCodeResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "DisableInvitationCode", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
 	response := new(pb.RoleResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetRole", req, response, c.codec); err != nil {

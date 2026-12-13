@@ -174,3 +174,27 @@ func (c *Client) AdminUpdateUser(ctx context.Context, req *pb.AdminUpdateUserReq
 	}
 	return response, nil
 }
+
+func (c *Client) AdminGenerateInvitationCodes(ctx context.Context, req *pb.AdminGenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response := new(pb.InvitationCodesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminGenerateInvitationCodes", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AdminListInvitationCodes(ctx context.Context, req *pb.AdminListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+	response := new(pb.InvitationCodesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminListInvitationCodes", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AdminDisableInvitationCode(ctx context.Context, req *pb.AdminDisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+	response := new(pb.InvitationCodeResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AdminDisableInvitationCode", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

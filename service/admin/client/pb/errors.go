@@ -45,3 +45,8 @@ func (r *PermissionStatusResponse) RPCError() error     { return statusError(r.G
 func (r *PermissionStatusResponse) SetStatus(s *Status) { r.Status = s }
 func (r *LogsResponse) RPCError() error                 { return statusError(r.GetStatus()) }
 func (r *LogsResponse) SetStatus(s *Status)             { r.Status = s }
+
+func (r *InvitationCodesResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *InvitationCodesResponse) SetStatus(s *Status) { r.Status = s }
+func (r *InvitationCodeResponse) RPCError() error      { return statusError(r.GetStatus()) }
+func (r *InvitationCodeResponse) SetStatus(s *Status)  { r.Status = s }
