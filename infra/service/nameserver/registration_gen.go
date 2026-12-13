@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,18 +22,37 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "nameserver",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Unregister", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Discover", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	return m.server.Register(ctx, req)
 }
 
-func (m *rpcMethods) Unregister(ctx *lrpcctx.Context, req *pb.UnregisterRequest) (*pb.UnregisterResponse, error) {
+func (m *rpcHandlers) Unregister(ctx *lrpcctx.Context, req *pb.UnregisterRequest) (*pb.UnregisterResponse, error) {
 	return m.server.Unregister(ctx, req)
 }
 
-func (m *rpcMethods) Discover(ctx *lrpcctx.Context, req *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
+func (m *rpcHandlers) Discover(ctx *lrpcctx.Context, req *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
 	return m.server.Discover(ctx, req)
 }

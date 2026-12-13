@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,130 +22,177 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "mq",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "Publish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PublishBatch", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateTopic", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetTopic", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListTopics", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UpdateTopic", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DeleteTopic", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateSubscription", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetSubscription", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListSubscriptions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UpdateSubscription", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DeleteSubscription", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetTopicStats", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListPartitions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetSubscriptionStats", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListMessages", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PausePublish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResumePublish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PauseDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResumeDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RetryDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateReplay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetOperation", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListOperations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListAdminOperations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListNodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DrainNode", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
 	return m.server.Publish(ctx, req)
 }
 
-func (m *rpcMethods) PublishBatch(ctx *lrpcctx.Context, req *pb.PublishBatchRequest) (*pb.PublishBatchResponse, error) {
+func (m *rpcHandlers) PublishBatch(ctx *lrpcctx.Context, req *pb.PublishBatchRequest) (*pb.PublishBatchResponse, error) {
 	return m.server.PublishBatch(ctx, req)
 }
 
-func (m *rpcMethods) CreateTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) CreateTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.CreateTopic(ctx, req)
 }
 
-func (m *rpcMethods) GetTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetTopic(ctx, req)
 }
 
-func (m *rpcMethods) ListTopics(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListTopics(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListTopics(ctx, req)
 }
 
-func (m *rpcMethods) UpdateTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) UpdateTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.UpdateTopic(ctx, req)
 }
 
-func (m *rpcMethods) DeleteTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) DeleteTopic(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.DeleteTopic(ctx, req)
 }
 
-func (m *rpcMethods) CreateSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) CreateSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.CreateSubscription(ctx, req)
 }
 
-func (m *rpcMethods) GetSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetSubscription(ctx, req)
 }
 
-func (m *rpcMethods) ListSubscriptions(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListSubscriptions(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListSubscriptions(ctx, req)
 }
 
-func (m *rpcMethods) UpdateSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) UpdateSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.UpdateSubscription(ctx, req)
 }
 
-func (m *rpcMethods) DeleteSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) DeleteSubscription(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.DeleteSubscription(ctx, req)
 }
 
-func (m *rpcMethods) GetTopicStats(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetTopicStats(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetTopicStats(ctx, req)
 }
 
-func (m *rpcMethods) ListPartitions(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListPartitions(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListPartitions(ctx, req)
 }
 
-func (m *rpcMethods) GetSubscriptionStats(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetSubscriptionStats(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetSubscriptionStats(ctx, req)
 }
 
-func (m *rpcMethods) ListDeliveries(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListDeliveries(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListDeliveries(ctx, req)
 }
 
-func (m *rpcMethods) GetDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetDelivery(ctx, req)
 }
 
-func (m *rpcMethods) GetMessage(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetMessage(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetMessage(ctx, req)
 }
 
-func (m *rpcMethods) ListMessages(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListMessages(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListMessages(ctx, req)
 }
 
-func (m *rpcMethods) PausePublish(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) PausePublish(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.PausePublish(ctx, req)
 }
 
-func (m *rpcMethods) ResumePublish(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ResumePublish(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ResumePublish(ctx, req)
 }
 
-func (m *rpcMethods) PauseDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) PauseDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.PauseDelivery(ctx, req)
 }
 
-func (m *rpcMethods) ResumeDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ResumeDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ResumeDelivery(ctx, req)
 }
 
-func (m *rpcMethods) RetryDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) RetryDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.RetryDelivery(ctx, req)
 }
 
-func (m *rpcMethods) CreateReplay(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) CreateReplay(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.CreateReplay(ctx, req)
 }
 
-func (m *rpcMethods) GetOperation(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetOperation(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetOperation(ctx, req)
 }
 
-func (m *rpcMethods) ListOperations(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListOperations(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListOperations(ctx, req)
 }
 
-func (m *rpcMethods) ListAdminOperations(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListAdminOperations(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListAdminOperations(ctx, req)
 }
 
-func (m *rpcMethods) ListNodes(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) ListNodes(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.ListNodes(ctx, req)
 }
 
-func (m *rpcMethods) GetNodeStatus(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) GetNodeStatus(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.GetNodeStatus(ctx, req)
 }
 
-func (m *rpcMethods) DrainNode(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+func (m *rpcHandlers) DrainNode(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
 	return m.server.DrainNode(ctx, req)
 }

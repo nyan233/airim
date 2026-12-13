@@ -30,6 +30,10 @@
     "service": "gateway",
     "ports": [
       {
+        "kind": "rpc",
+        "port": 8083
+      },
+      {
         "kind": "http",
         "port": 8080
       }

@@ -1,6 +1,8 @@
 syntax = "proto3";
 
 package airim.infra.permission;
+
+import "options/method.proto";
 option go_package = "github.com/nyan233/airim/infra/service/permission/client/pb;pb";
 
 enum ErrorCode {
@@ -94,13 +96,32 @@ message NodeStatusRequest {}
 message NodeStatusResponse { Status status = 1; bool ready = 2; }
 
 service permission {
-  rpc PutRole(PutRoleRequest) returns (RoleResponse);
-  rpc GetRole(GetRoleRequest) returns (RoleResponse);
-  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse);
-  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
-  rpc SetSubjectRole(SetSubjectRoleRequest) returns (SubjectResponse);
-  rpc GetSubject(GetSubjectRequest) returns (SubjectResponse);
-  rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse);
-  rpc Check(CheckRequest) returns (CheckResponse);
-  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc PutRole(PutRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetRole(GetRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc SetSubjectRole(SetSubjectRoleRequest) returns (SubjectResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetSubject(GetSubjectRequest) returns (SubjectResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Check(CheckRequest) returns (CheckResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }

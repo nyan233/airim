@@ -6,6 +6,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/admin/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,157 +22,227 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.SessionResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "admin",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ChangePassword", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Me", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateAccount", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListAccounts", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetAccountDisabled", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListUsers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UpdateUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GenerateInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DisableInvitationCode", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListRoles", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PutRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DeleteRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetAccountRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetAccountRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListServices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DiscoverService", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetNodeMetrics", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListMQTopics", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetMQTopicStats", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListMQTTDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetMQTTStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetPermissionStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "QueryRequestLogs", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetServiceConfig", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PutServiceConfig", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListGatewayRoutes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UpdateGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.SessionResponse, error) {
 	response, err := m.server.Login(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ChangePassword(ctx *lrpcctx.Context, req *pb.ChangePasswordRequest) (*pb.SessionResponse, error) {
+func (m *rpcHandlers) ChangePassword(ctx *lrpcctx.Context, req *pb.ChangePasswordRequest) (*pb.SessionResponse, error) {
 	response, err := m.server.ChangePassword(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Logout(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.EmptyResponse, error) {
+func (m *rpcHandlers) Logout(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.EmptyResponse, error) {
 	response, err := m.server.Logout(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Me(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.AccountResponse, error) {
+func (m *rpcHandlers) Me(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.AccountResponse, error) {
 	response, err := m.server.Me(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) CreateAccount(ctx *lrpcctx.Context, req *pb.CreateAccountRequest) (*pb.AccountResponse, error) {
+func (m *rpcHandlers) CreateAccount(ctx *lrpcctx.Context, req *pb.CreateAccountRequest) (*pb.AccountResponse, error) {
 	response, err := m.server.CreateAccount(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListAccounts(ctx *lrpcctx.Context, req *pb.ListAccountsRequest) (*pb.AccountsResponse, error) {
+func (m *rpcHandlers) ListAccounts(ctx *lrpcctx.Context, req *pb.ListAccountsRequest) (*pb.AccountsResponse, error) {
 	response, err := m.server.ListAccounts(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) SetAccountDisabled(ctx *lrpcctx.Context, req *pb.SetAccountDisabledRequest) (*pb.AccountResponse, error) {
+func (m *rpcHandlers) SetAccountDisabled(ctx *lrpcctx.Context, req *pb.SetAccountDisabledRequest) (*pb.AccountResponse, error) {
 	response, err := m.server.SetAccountDisabled(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetUser(ctx *lrpcctx.Context, req *pb.UserRequest) (*pb.UserResponse, error) {
+func (m *rpcHandlers) GetUser(ctx *lrpcctx.Context, req *pb.UserRequest) (*pb.UserResponse, error) {
 	response, err := m.server.GetUser(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListUsers(ctx *lrpcctx.Context, req *pb.ListUsersRequest) (*pb.UsersResponse, error) {
+func (m *rpcHandlers) ListUsers(ctx *lrpcctx.Context, req *pb.ListUsersRequest) (*pb.UsersResponse, error) {
 	response, err := m.server.ListUsers(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) UpdateUser(ctx *lrpcctx.Context, req *pb.UpdateUserRequest) (*pb.UserResponse, error) {
+func (m *rpcHandlers) UpdateUser(ctx *lrpcctx.Context, req *pb.UpdateUserRequest) (*pb.UserResponse, error) {
 	response, err := m.server.UpdateUser(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.GenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+func (m *rpcHandlers) GenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.GenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
 	response, err := m.server.GenerateInvitationCodes(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListInvitationCodes(ctx *lrpcctx.Context, req *pb.ListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+func (m *rpcHandlers) ListInvitationCodes(ctx *lrpcctx.Context, req *pb.ListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
 	response, err := m.server.ListInvitationCodes(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) DisableInvitationCode(ctx *lrpcctx.Context, req *pb.DisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+func (m *rpcHandlers) DisableInvitationCode(ctx *lrpcctx.Context, req *pb.DisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
 	response, err := m.server.DisableInvitationCode(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetRole(ctx *lrpcctx.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcHandlers) GetRole(ctx *lrpcctx.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
 	response, err := m.server.GetRole(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListRoles(ctx *lrpcctx.Context, req *pb.ListRolesRequest) (*pb.RolesResponse, error) {
+func (m *rpcHandlers) ListRoles(ctx *lrpcctx.Context, req *pb.ListRolesRequest) (*pb.RolesResponse, error) {
 	response, err := m.server.ListRoles(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) PutRole(ctx *lrpcctx.Context, req *pb.PutRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcHandlers) PutRole(ctx *lrpcctx.Context, req *pb.PutRoleRequest) (*pb.RoleResponse, error) {
 	response, err := m.server.PutRole(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) DeleteRole(ctx *lrpcctx.Context, req *pb.DeleteRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcHandlers) DeleteRole(ctx *lrpcctx.Context, req *pb.DeleteRoleRequest) (*pb.RoleResponse, error) {
 	response, err := m.server.DeleteRole(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetAccountRole(ctx *lrpcctx.Context, req *pb.AccountRoleRequest) (*pb.AccountRoleResponse, error) {
+func (m *rpcHandlers) GetAccountRole(ctx *lrpcctx.Context, req *pb.AccountRoleRequest) (*pb.AccountRoleResponse, error) {
 	response, err := m.server.GetAccountRole(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) SetAccountRole(ctx *lrpcctx.Context, req *pb.SetAccountRoleRequest) (*pb.AccountRoleResponse, error) {
+func (m *rpcHandlers) SetAccountRole(ctx *lrpcctx.Context, req *pb.SetAccountRoleRequest) (*pb.AccountRoleResponse, error) {
 	response, err := m.server.SetAccountRole(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListServices(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.ServicesResponse, error) {
+func (m *rpcHandlers) ListServices(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.ServicesResponse, error) {
 	response, err := m.server.ListServices(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) DiscoverService(ctx *lrpcctx.Context, req *pb.DiscoverServiceRequest) (*pb.NodesResponse, error) {
+func (m *rpcHandlers) DiscoverService(ctx *lrpcctx.Context, req *pb.DiscoverServiceRequest) (*pb.NodesResponse, error) {
 	response, err := m.server.DiscoverService(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetNodeMetrics(ctx *lrpcctx.Context, req *pb.NodeMetricsRequest) (*pb.NodeMetricsResponse, error) {
+func (m *rpcHandlers) GetNodeMetrics(ctx *lrpcctx.Context, req *pb.NodeMetricsRequest) (*pb.NodeMetricsResponse, error) {
 	response, err := m.server.GetNodeMetrics(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListMQTopics(ctx *lrpcctx.Context, req *pb.MQRequest) (*pb.MQResponse, error) {
+func (m *rpcHandlers) ListMQTopics(ctx *lrpcctx.Context, req *pb.MQRequest) (*pb.MQResponse, error) {
 	response, err := m.server.ListMQTopics(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetMQTopicStats(ctx *lrpcctx.Context, req *pb.MQRequest) (*pb.MQResponse, error) {
+func (m *rpcHandlers) GetMQTopicStats(ctx *lrpcctx.Context, req *pb.MQRequest) (*pb.MQResponse, error) {
 	response, err := m.server.GetMQTopicStats(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListMQTTDevices(ctx *lrpcctx.Context, req *pb.MQTTDevicesRequest) (*pb.MQTTDevicesResponse, error) {
+func (m *rpcHandlers) ListMQTTDevices(ctx *lrpcctx.Context, req *pb.MQTTDevicesRequest) (*pb.MQTTDevicesResponse, error) {
 	response, err := m.server.ListMQTTDevices(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetMQTTStatus(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MQTTStatusResponse, error) {
+func (m *rpcHandlers) GetMQTTStatus(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MQTTStatusResponse, error) {
 	response, err := m.server.GetMQTTStatus(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetPermissionStatus(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.PermissionStatusResponse, error) {
+func (m *rpcHandlers) GetPermissionStatus(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.PermissionStatusResponse, error) {
 	response, err := m.server.GetPermissionStatus(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) QueryRequestLogs(ctx *lrpcctx.Context, req *pb.LogsRequest) (*pb.LogsResponse, error) {
+func (m *rpcHandlers) QueryRequestLogs(ctx *lrpcctx.Context, req *pb.LogsRequest) (*pb.LogsResponse, error) {
 	response, err := m.server.QueryRequestLogs(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetServiceConfig(ctx *lrpcctx.Context, req *pb.GetServiceConfigRequest) (*pb.ServiceConfigResponse, error) {
+func (m *rpcHandlers) GetServiceConfig(ctx *lrpcctx.Context, req *pb.GetServiceConfigRequest) (*pb.ServiceConfigResponse, error) {
 	response, err := m.server.GetServiceConfig(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) PutServiceConfig(ctx *lrpcctx.Context, req *pb.PutServiceConfigRequest) (*pb.ServiceConfigResponse, error) {
+func (m *rpcHandlers) PutServiceConfig(ctx *lrpcctx.Context, req *pb.PutServiceConfigRequest) (*pb.ServiceConfigResponse, error) {
 	response, err := m.server.PutServiceConfig(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListGatewayRoutes(ctx *lrpcctx.Context, req *pb.ListGatewayRoutesRequest) (*pb.GatewayRoutesResponse, error) {
+	response, err := m.server.ListGatewayRoutes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetGatewayRateLimit(ctx *lrpcctx.Context, req *pb.GetGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response, err := m.server.GetGatewayRateLimit(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) UpdateGatewayRateLimit(ctx *lrpcctx.Context, req *pb.UpdateGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response, err := m.server.UpdateGatewayRateLimit(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ResetGatewayRateLimit(ctx *lrpcctx.Context, req *pb.ResetGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response, err := m.server.ResetGatewayRateLimit(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

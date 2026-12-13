@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/metakv/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,22 +22,42 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Get(ctx *lrpcctx.Context, req *pb.GetRequest) (*pb.GetResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "metakv",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Put", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Delete", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Watch", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Get(ctx *lrpcctx.Context, req *pb.GetRequest) (*pb.GetResponse, error) {
 	return m.server.Get(ctx, req)
 }
 
-func (m *rpcMethods) Put(ctx *lrpcctx.Context, req *pb.PutRequest) (*pb.WriteResponse, error) {
+func (m *rpcHandlers) Put(ctx *lrpcctx.Context, req *pb.PutRequest) (*pb.WriteResponse, error) {
 	return m.server.Put(ctx, req)
 }
 
-func (m *rpcMethods) Delete(ctx *lrpcctx.Context, req *pb.DeleteRequest) (*pb.WriteResponse, error) {
+func (m *rpcHandlers) Delete(ctx *lrpcctx.Context, req *pb.DeleteRequest) (*pb.WriteResponse, error) {
 	return m.server.Delete(ctx, req)
 }
 
-func (m *rpcMethods) Watch(ctx *lrpcctx.Context, req *pb.WatchRequest) (*pb.WatchResponse, error) {
+func (m *rpcHandlers) Watch(ctx *lrpcctx.Context, req *pb.WatchRequest) (*pb.WatchResponse, error) {
 	return m.server.Watch(ctx, req)
 }

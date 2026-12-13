@@ -183,7 +183,11 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	)
 	s := server.New(options...)
 	pendingListeners.Delete(bind)
-	if err := s.RegisterClass(service, handler, nil); err != nil {
+	rpcHandler := handler
+	if wrapper, ok := handler.(interface{ RPCHandler() any }); ok {
+		rpcHandler = wrapper.RPCHandler()
+	}
+	if err := s.RegisterClass(service, rpcHandler, nil); err != nil {
 		return fmt.Errorf("register RPC methods for %s: %w", service, err)
 	}
 	if err := s.RegisterClass(metricsService, &prometheusMethods{registry: registry}, nil); err != nil {
@@ -199,6 +203,11 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 
 	registerCtx, cancelRegister := context.WithCancel(ctx)
 	defer cancelRegister()
+	metadataDone := make(chan struct{})
+	go func() {
+		defer close(metadataDone)
+		announceGatewayMetadata(registerCtx, service, registration.GetNodeId(), handler)
+	}()
 	registrationDone := make(chan struct{})
 	go func() {
 		defer close(registrationDone)
@@ -214,6 +223,7 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	}
 	cancelRegister()
 	<-registrationDone
+	<-metadataDone
 	if lifecycle.BeforeUnregister != nil {
 		lifecycle.BeforeUnregister()
 	}

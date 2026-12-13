@@ -16,7 +16,10 @@ func TestRegenerateSelectedService(t *testing.T) {
 			t.Skipf("%s is required to exercise service generation", tool)
 		}
 	}
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	read := func(name string) string {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(root, name))
@@ -54,11 +57,14 @@ import "options/method.proto";
 message Query {}
 message Other {}
 message Reply { string label = 1; }
-service profile {`+methods+`}
+service profile {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
+  option (airim.default_rate_per_second) = 500;
+`+methods+`}
 `)
 	}
-	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; }`
-	const second = `rpc List(Query) returns (Reply) { option (airim.impl_file) = "users.go"; }`
+	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL; }`
+	const second = `rpc List(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_INTERNAL; option (airim.rate_per_second) = 20; option (airim.burst) = 50; }`
 	writeMethods(first)
 	gen := func() {
 		t.Helper()
@@ -70,7 +76,8 @@ service profile {`+methods+`}
 	const configPath = "service/profile/config/config.toml"
 	if !strings.Contains(read(configPath), "profile service configuration") ||
 		!strings.Contains(read("service/profile/cmd/main.go"), "rpc.Main(service.ServiceName") ||
-		!strings.Contains(read("service/profile/registration_gen.go"), `var ServiceName = "profile"`) {
+		!strings.Contains(read("service/profile/registration_gen.go"), `var ServiceName = "profile"`) ||
+		!strings.Contains(read("service/profile/registration_gen.go"), `{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500}`) {
 		t.Fatal("missing configuration template or protobuf ServiceName")
 	}
 	write(configPath, "enabled = true\n")
@@ -87,7 +94,8 @@ service profile {`+methods+`}
 	if read(configPath) != "enabled = true\n" {
 		t.Fatal("regeneration overwrote the service's TOML file")
 	}
-	if read(moved) != implementation || !strings.Contains(read(users), "func (s *Server) List(") {
+	if read(moved) != implementation || !strings.Contains(read(users), "func (s *Server) List(") ||
+		!strings.Contains(read(bindings), `{Name: "List", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 20, Burst: 50}`) {
 		t.Fatal("generation did not preserve the moved method and add the new method")
 	}
 	if _, err := os.Stat(filepath.Join(root, "service/profile/other.go")); !os.IsNotExist(err) {
@@ -127,10 +135,34 @@ service profile {`+methods+`}
 	}
 	writeMethods(second)
 	gen()
-	if read(moved) != implementation || strings.Contains(read(bindings), "func (m *rpcMethods) Get(") {
+	if read(moved) != implementation || strings.Contains(read(bindings), "func (m *rpcHandlers) Get(") {
 		t.Fatal("dropping the RPC failed to preserve the implementation and remove the registration")
 	}
-	write("pb/other/duplicate.proto", `syntax = "proto3"; package example.other; service profile {}`)
+	valid := read("pb/" + input)
+	for _, invalid := range []struct {
+		old, replacement, want string
+	}{
+		{"option (airim.service_kind) = SERVICE_KIND_BIZ;", "", "must declare a valid airim.service_kind"},
+		{"option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;", "", "must declare a valid airim.visibility"},
+		{"METHOD_VISIBILITY_INTERNAL", "METHOD_VISIBILITY_UNSPECIFIED", "must declare a valid airim.visibility"},
+		{"SERVICE_KIND_BIZ", "SERVICE_KIND_UNSPECIFIED", "must declare a valid airim.service_kind"},
+	} {
+		write("pb/"+input, strings.Replace(valid, invalid.old, invalid.replacement, 1))
+		before = snapshot()
+		err := generate(root, []string{input})
+		if err == nil || !strings.Contains(err.Error(), invalid.want) {
+			t.Fatalf("expected %q, got %v", invalid.want, err)
+		}
+		if !maps.Equal(before, snapshot()) {
+			t.Fatal("invalid gateway metadata left partial output")
+		}
+	}
+	write("pb/"+input, valid)
+	write("pb/other/duplicate.proto", `syntax = "proto3";
+package example.other;
+import "options/method.proto";
+service profile { option (airim.service_kind) = SERVICE_KIND_BIZ; }
+`)
 	before = snapshot()
 	if err := generate(root, []string{"other/duplicate.proto"}); err == nil || !strings.Contains(err.Error(), "declared in both pb/profile/api.proto and pb/other/duplicate.proto") {
 		t.Fatalf("expected a duplicate service conflict, got %v", err)

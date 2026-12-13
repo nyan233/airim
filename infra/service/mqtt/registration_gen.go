@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,34 +22,57 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "mqtt",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Unregister", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RevokeDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DisconnectDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Publish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	return m.server.Register(ctx, req)
 }
 
-func (m *rpcMethods) Unregister(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
+func (m *rpcHandlers) Unregister(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
 	return m.server.Unregister(ctx, req)
 }
 
-func (m *rpcMethods) RevokeDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
+func (m *rpcHandlers) RevokeDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
 	return m.server.RevokeDevice(ctx, req)
 }
 
-func (m *rpcMethods) DisconnectDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
+func (m *rpcHandlers) DisconnectDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
 	return m.server.DisconnectDevice(ctx, req)
 }
 
-func (m *rpcMethods) ListDevices(ctx *lrpcctx.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {
+func (m *rpcHandlers) ListDevices(ctx *lrpcctx.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {
 	return m.server.ListDevices(ctx, req)
 }
 
-func (m *rpcMethods) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
+func (m *rpcHandlers) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
 	return m.server.Publish(ctx, req)
 }
 
-func (m *rpcMethods) GetNodeStatus(ctx *lrpcctx.Context, req *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {
+func (m *rpcHandlers) GetNodeStatus(ctx *lrpcctx.Context, req *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {
 	return m.server.GetNodeStatus(ctx, req)
 }

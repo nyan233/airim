@@ -6,6 +6,7 @@ package group
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/group/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,56 +22,82 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Create(ctx *lrpcctx.Context, req *pb.CreateRequest) (*pb.GroupResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "group",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Create", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Update", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AddMember", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RemoveMember", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetMember", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListMyGroups", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CheckAccess", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListDeliveryMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Create(ctx *lrpcctx.Context, req *pb.CreateRequest) (*pb.GroupResponse, error) {
 	response, err := m.server.Create(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Get(ctx *lrpcctx.Context, req *pb.GroupRequest) (*pb.GroupResponse, error) {
+func (m *rpcHandlers) Get(ctx *lrpcctx.Context, req *pb.GroupRequest) (*pb.GroupResponse, error) {
 	response, err := m.server.Get(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.GroupResponse, error) {
+func (m *rpcHandlers) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.GroupResponse, error) {
 	response, err := m.server.Update(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AddMember(ctx *lrpcctx.Context, req *pb.MemberRequest) (*pb.MemberResponse, error) {
+func (m *rpcHandlers) AddMember(ctx *lrpcctx.Context, req *pb.MemberRequest) (*pb.MemberResponse, error) {
 	response, err := m.server.AddMember(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) RemoveMember(ctx *lrpcctx.Context, req *pb.MemberRequest) (*pb.MemberResponse, error) {
+func (m *rpcHandlers) RemoveMember(ctx *lrpcctx.Context, req *pb.MemberRequest) (*pb.MemberResponse, error) {
 	response, err := m.server.RemoveMember(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) SetMember(ctx *lrpcctx.Context, req *pb.SetMemberRequest) (*pb.MemberResponse, error) {
+func (m *rpcHandlers) SetMember(ctx *lrpcctx.Context, req *pb.SetMemberRequest) (*pb.MemberResponse, error) {
 	response, err := m.server.SetMember(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListMembers(ctx *lrpcctx.Context, req *pb.ListMembersRequest) (*pb.MembersResponse, error) {
+func (m *rpcHandlers) ListMembers(ctx *lrpcctx.Context, req *pb.ListMembersRequest) (*pb.MembersResponse, error) {
 	response, err := m.server.ListMembers(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListMyGroups(ctx *lrpcctx.Context, req *pb.ListMyGroupsRequest) (*pb.GroupsResponse, error) {
+func (m *rpcHandlers) ListMyGroups(ctx *lrpcctx.Context, req *pb.ListMyGroupsRequest) (*pb.GroupsResponse, error) {
 	response, err := m.server.ListMyGroups(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) CheckAccess(ctx *lrpcctx.Context, req *pb.AccessRequest) (*pb.AccessResponse, error) {
+func (m *rpcHandlers) CheckAccess(ctx *lrpcctx.Context, req *pb.AccessRequest) (*pb.AccessResponse, error) {
 	response, err := m.server.CheckAccess(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListDeliveryMembers(ctx *lrpcctx.Context, req *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
+func (m *rpcHandlers) ListDeliveryMembers(ctx *lrpcctx.Context, req *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
 	response, err := m.server.ListDeliveryMembers(ctx, req)
 	return rpcResult(ctx, response, err)
 }

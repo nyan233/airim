@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/database/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,38 +22,62 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Insert(ctx *lrpcctx.Context, req *pb.InsertRequest) (*pb.MutationResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "database",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "Insert", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Update", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Delete", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Select", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Begin", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Commit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Rollback", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Raw", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Insert(ctx *lrpcctx.Context, req *pb.InsertRequest) (*pb.MutationResponse, error) {
 	return m.server.Insert(ctx, req)
 }
 
-func (m *rpcMethods) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.MutationResponse, error) {
+func (m *rpcHandlers) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.MutationResponse, error) {
 	return m.server.Update(ctx, req)
 }
 
-func (m *rpcMethods) Delete(ctx *lrpcctx.Context, req *pb.DeleteRequest) (*pb.MutationResponse, error) {
+func (m *rpcHandlers) Delete(ctx *lrpcctx.Context, req *pb.DeleteRequest) (*pb.MutationResponse, error) {
 	return m.server.Delete(ctx, req)
 }
 
-func (m *rpcMethods) Select(ctx *lrpcctx.Context, req *pb.SelectRequest) (*pb.SelectResponse, error) {
+func (m *rpcHandlers) Select(ctx *lrpcctx.Context, req *pb.SelectRequest) (*pb.SelectResponse, error) {
 	return m.server.Select(ctx, req)
 }
 
-func (m *rpcMethods) Begin(ctx *lrpcctx.Context, req *pb.BeginRequest) (*pb.BeginResponse, error) {
+func (m *rpcHandlers) Begin(ctx *lrpcctx.Context, req *pb.BeginRequest) (*pb.BeginResponse, error) {
 	return m.server.Begin(ctx, req)
 }
 
-func (m *rpcMethods) Commit(ctx *lrpcctx.Context, req *pb.EndRequest) (*pb.EndResponse, error) {
+func (m *rpcHandlers) Commit(ctx *lrpcctx.Context, req *pb.EndRequest) (*pb.EndResponse, error) {
 	return m.server.Commit(ctx, req)
 }
 
-func (m *rpcMethods) Rollback(ctx *lrpcctx.Context, req *pb.EndRequest) (*pb.EndResponse, error) {
+func (m *rpcHandlers) Rollback(ctx *lrpcctx.Context, req *pb.EndRequest) (*pb.EndResponse, error) {
 	return m.server.Rollback(ctx, req)
 }
 
-func (m *rpcMethods) Raw(ctx *lrpcctx.Context, req *pb.RawRequest) (*pb.MutationResponse, error) {
+func (m *rpcHandlers) Raw(ctx *lrpcctx.Context, req *pb.RawRequest) (*pb.MutationResponse, error) {
 	return m.server.Raw(ctx, req)
 }

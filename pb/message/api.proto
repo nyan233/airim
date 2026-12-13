@@ -5,18 +5,42 @@ import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/message/client/pb;pb";
 
 service message {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
+  option (airim.default_rate_per_second) = 500;
   option (airim.map_status_errors) = true;
-  rpc Send(SendRequest) returns (MessageResponse);
-  rpc Revoke(MessageRequest) returns (MessageResponse);
-  rpc Sync(SyncRequest) returns (PageResponse);
-  rpc History(HistoryRequest) returns (PageResponse);
-  rpc ConfirmSync(ConfirmSyncRequest) returns (CursorResponse);
-  rpc CheckStatus(CheckStatusRequest) returns (StatusResponse);
-  rpc MarkRead(MarkReadRequest) returns (ReadResponse);
-  rpc GetReadState(ConversationRequest) returns (ReadResponse);
-  rpc ListConversations(ListRequest) returns (ListResponse);
-  rpc ListGroupConversations(ListGroupConversationsRequest) returns (ListGroupConversationsResponse);
-  rpc AuthorizeMedia(AuthorizeMediaRequest) returns (AuthorizeMediaResponse);
+  rpc Send(SendRequest) returns (MessageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Revoke(MessageRequest) returns (MessageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Sync(SyncRequest) returns (PageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc History(HistoryRequest) returns (PageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ConfirmSync(ConfirmSyncRequest) returns (CursorResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckStatus(CheckStatusRequest) returns (StatusResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc MarkRead(MarkReadRequest) returns (ReadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetReadState(ConversationRequest) returns (ReadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListConversations(ListRequest) returns (ListResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListGroupConversations(ListGroupConversationsRequest) returns (ListGroupConversationsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc AuthorizeMedia(AuthorizeMediaRequest) returns (AuthorizeMediaResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 enum ErrorCode {

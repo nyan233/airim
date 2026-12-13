@@ -5,13 +5,26 @@ import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/contact/client/pb;pb";
 
 service contact {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Apply(PeerRequest) returns (ContactResponse);
-  rpc Respond(RespondRequest) returns (ContactResponse);
-  rpc Remove(PeerRequest) returns (ContactResponse);
-  rpc Update(UpdateRequest) returns (ContactResponse);
-  rpc List(ListRequest) returns (ListResponse);
-  rpc CheckRelationship(RelationshipRequest) returns (RelationshipResponse);
+  rpc Apply(PeerRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Respond(RespondRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Remove(PeerRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Update(UpdateRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc List(ListRequest) returns (ListResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckRelationship(RelationshipRequest) returns (RelationshipResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 enum ErrorCode {

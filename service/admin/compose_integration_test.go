@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
 	"github.com/nyan233/airim/service/admin/client/pb"
@@ -153,10 +154,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	admin := endpoint(t, "AIRIM_TEST_ADMIN_URL")
 	business := endpoint(t, "AIRIM_TEST_GATEWAY_URL")
 	initial := &pb.LoginRequest{Account: "root", Password: "123456"}
-	if status, _ := business.post(t, "admin/Login", initial, &pb.SessionResponse{}); status != http.StatusNotFound {
-		t.Fatalf("public gateway admin route returned HTTP %d", status)
-	}
-	bootstrap := login(t, admin, "root", "123456")
+	bootstrap := login(t, business, "root", "123456")
 	if !bootstrap.GetAccount().GetRoot() || !bootstrap.GetAccount().GetMustChangePassword() {
 		t.Fatal("root must change the bootstrap password")
 	}
@@ -175,9 +173,6 @@ func TestComposeAdminManagement(t *testing.T) {
 	}
 	code := invitations.Invitations[0].GetCode()
 	disableCode := &pb.DisableInvitationCodeRequest{SessionToken: rootToken, Code: invitations.Invitations[1].GetCode(), Reason: "test revocation"}
-	if status, _ := business.post(t, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{SessionToken: rootToken}, &pb.InvitationCodesResponse{}); status != http.StatusNotFound {
-		t.Fatalf("public gateway invitation generation returned HTTP %d", status)
-	}
 	if status, _ := business.post(t, "user/AdminGenerateInvitationCodes", &userpb.AdminGenerateInvitationCodesRequest{Count: 1, CreatedByAdminId: root.Account.Id}, &userpb.InvitationCodesResponse{}); status != http.StatusNotFound {
 		t.Fatalf("public gateway internal invitation generation returned HTTP %d", status)
 	}
@@ -190,7 +185,7 @@ func TestComposeAdminManagement(t *testing.T) {
 		Account: "root", Password: imPassword, DeviceInstanceId: "ci-admin-im-root", InvitationCode: code,
 	}, im)
 	rejected(t, admin, "admin/Login", &pb.LoginRequest{Account: "root", Password: imPassword}, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, business, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
 
 	rejected(t, business, "user/Register", &userpb.RegisterRequest{
 		Account: "ci_invitation_reuse", Password: imPassword, InvitationCode: code,
@@ -294,6 +289,43 @@ func TestComposeAdminManagement(t *testing.T) {
 	ok(t, admin, "admin/GetServiceConfig", &pb.GetServiceConfigRequest{SessionToken: rootToken, Service: config.Service, Name: config.Name}, current)
 	if current.Json != config.Json || current.Version != created.Version {
 		t.Fatal("config read did not return saved document and version")
+	}
+
+	routes := &pb.GatewayRoutesResponse{}
+	listRoutes := &pb.ListGatewayRoutesRequest{SessionToken: staffToken, Service: "message", Method: "Send"}
+	rejected(t, admin, "admin/ListGatewayRoutes", listRoutes, &pb.GatewayRoutesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	listRoutes.SessionToken = rootToken
+	ok(t, admin, "admin/ListGatewayRoutes", listRoutes, routes)
+	if len(routes.GetRoutes()) != 1 || routes.GetRoutes()[0].GetRoute() != "message/Send" {
+		t.Fatalf("expected only message/Send, got %v", routes.GetRoutes())
+	}
+	send := routes.GetRoutes()[0]
+	if send.GetDefaultLimit().GetRatePerSecond() != 500 || send.GetDefaultLimit().GetBurst() != 500 {
+		t.Fatalf("message/Send default limit = %v", send.GetDefaultLimit())
+	}
+	update := &pb.UpdateGatewayRateLimitRequest{
+		SessionToken: staffToken,
+		Route:        send.GetRoute(),
+		Limit:        &gatewaypb.RateLimit{RatePerSecond: 620, Burst: 650},
+		Version:      proto.Uint64(send.GetVersion()),
+		Reason:       "test gateway rate limit",
+	}
+	rejected(t, admin, "admin/UpdateGatewayRateLimit", update, &pb.GatewayRateLimitResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	update.SessionToken = rootToken
+	saved := &pb.GatewayRateLimitResponse{}
+	ok(t, admin, "admin/UpdateGatewayRateLimit", update, saved)
+	rejected(t, admin, "admin/UpdateGatewayRateLimit", update, &pb.GatewayRateLimitResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_CONFLICT))
+	observed := &pb.GatewayRateLimitResponse{}
+	ok(t, business, "admin/GetGatewayRateLimit", &pb.GetGatewayRateLimitRequest{SessionToken: rootToken, Route: send.GetRoute()}, observed)
+	reset := &pb.GatewayRateLimitResponse{}
+	ok(t, admin, "admin/ResetGatewayRateLimit", &pb.ResetGatewayRateLimitRequest{
+		SessionToken: rootToken, Route: send.GetRoute(), Version: proto.Uint64(saved.GetRoute().GetVersion()), Reason: "restore gateway rate limit",
+	}, reset)
+	if !observed.GetRoute().GetOverridden() || !proto.Equal(observed.GetRoute().GetEffectiveLimit(), update.Limit) {
+		t.Fatalf("business gateway read returned %v", observed.GetRoute())
+	}
+	if reset.GetRoute().GetOverridden() || !proto.Equal(reset.GetRoute().GetEffectiveLimit(), send.GetDefaultLimit()) {
+		t.Fatalf("reset did not restore default limits: %v", reset.GetRoute())
 	}
 
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID,

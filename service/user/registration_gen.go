@@ -6,6 +6,7 @@ package user
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/user/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,111 +22,148 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "user",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetMyProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UpdateProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ApplyAvatarUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetAvatar", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "InspectSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListActiveSessionDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RefreshSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListBlockedUsers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetChatPolicy", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminGetUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminListUsers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminUpdateUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminGenerateInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminListInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminDisableInvitationCode", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
 	response, err := m.server.Register(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.AuthResponse, error) {
+func (m *rpcHandlers) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.AuthResponse, error) {
 	response, err := m.server.Login(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Logout(ctx *lrpcctx.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+func (m *rpcHandlers) Logout(ctx *lrpcctx.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
 	response, err := m.server.Logout(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetProfile(ctx *lrpcctx.Context, req *pb.GetProfileRequest) (*pb.ProfileResponse, error) {
+func (m *rpcHandlers) GetProfile(ctx *lrpcctx.Context, req *pb.GetProfileRequest) (*pb.ProfileResponse, error) {
 	response, err := m.server.GetProfile(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetMyProfile(ctx *lrpcctx.Context, req *pb.GetMyProfileRequest) (*pb.MyProfileResponse, error) {
+func (m *rpcHandlers) GetMyProfile(ctx *lrpcctx.Context, req *pb.GetMyProfileRequest) (*pb.MyProfileResponse, error) {
 	response, err := m.server.GetMyProfile(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) UpdateProfile(ctx *lrpcctx.Context, req *pb.UpdateProfileRequest) (*pb.ProfileResponse, error) {
+func (m *rpcHandlers) UpdateProfile(ctx *lrpcctx.Context, req *pb.UpdateProfileRequest) (*pb.ProfileResponse, error) {
 	response, err := m.server.UpdateProfile(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ApplyAvatarUpload(ctx *lrpcctx.Context, req *pb.ApplyAvatarUploadRequest) (*pb.ApplyAvatarUploadResponse, error) {
+func (m *rpcHandlers) ApplyAvatarUpload(ctx *lrpcctx.Context, req *pb.ApplyAvatarUploadRequest) (*pb.ApplyAvatarUploadResponse, error) {
 	response, err := m.server.ApplyAvatarUpload(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) SetAvatar(ctx *lrpcctx.Context, req *pb.SetAvatarRequest) (*pb.ProfileResponse, error) {
+func (m *rpcHandlers) SetAvatar(ctx *lrpcctx.Context, req *pb.SetAvatarRequest) (*pb.ProfileResponse, error) {
 	response, err := m.server.SetAvatar(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) InspectSession(ctx *lrpcctx.Context, req *pb.InspectSessionRequest) (*pb.InspectSessionResponse, error) {
+func (m *rpcHandlers) InspectSession(ctx *lrpcctx.Context, req *pb.InspectSessionRequest) (*pb.InspectSessionResponse, error) {
 	response, err := m.server.InspectSession(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListActiveSessionDevices(ctx *lrpcctx.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
+func (m *rpcHandlers) ListActiveSessionDevices(ctx *lrpcctx.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
 	response, err := m.server.ListActiveSessionDevices(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) RefreshSession(ctx *lrpcctx.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
+func (m *rpcHandlers) RefreshSession(ctx *lrpcctx.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
 	response, err := m.server.RefreshSession(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetConversationPreferences(ctx *lrpcctx.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+func (m *rpcHandlers) GetConversationPreferences(ctx *lrpcctx.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
 	response, err := m.server.GetConversationPreferences(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) SetConversationPreferences(ctx *lrpcctx.Context, req *pb.SetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
+func (m *rpcHandlers) SetConversationPreferences(ctx *lrpcctx.Context, req *pb.SetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
 	response, err := m.server.SetConversationPreferences(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListBlockedUsers(ctx *lrpcctx.Context, req *pb.ListBlockedUsersRequest) (*pb.BlockedUsersResponse, error) {
+func (m *rpcHandlers) ListBlockedUsers(ctx *lrpcctx.Context, req *pb.ListBlockedUsersRequest) (*pb.BlockedUsersResponse, error) {
 	response, err := m.server.ListBlockedUsers(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetChatPolicy(ctx *lrpcctx.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
+func (m *rpcHandlers) GetChatPolicy(ctx *lrpcctx.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
 	response, err := m.server.GetChatPolicy(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminGetUser(ctx *lrpcctx.Context, req *pb.AdminGetUserRequest) (*pb.AdminUserResponse, error) {
+func (m *rpcHandlers) AdminGetUser(ctx *lrpcctx.Context, req *pb.AdminGetUserRequest) (*pb.AdminUserResponse, error) {
 	response, err := m.server.AdminGetUser(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminListUsers(ctx *lrpcctx.Context, req *pb.AdminListUsersRequest) (*pb.AdminUsersResponse, error) {
+func (m *rpcHandlers) AdminListUsers(ctx *lrpcctx.Context, req *pb.AdminListUsersRequest) (*pb.AdminUsersResponse, error) {
 	response, err := m.server.AdminListUsers(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminUpdateUser(ctx *lrpcctx.Context, req *pb.AdminUpdateUserRequest) (*pb.AdminUserResponse, error) {
+func (m *rpcHandlers) AdminUpdateUser(ctx *lrpcctx.Context, req *pb.AdminUpdateUserRequest) (*pb.AdminUserResponse, error) {
 	response, err := m.server.AdminUpdateUser(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminGenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminGenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+func (m *rpcHandlers) AdminGenerateInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminGenerateInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
 	response, err := m.server.AdminGenerateInvitationCodes(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminListInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
+func (m *rpcHandlers) AdminListInvitationCodes(ctx *lrpcctx.Context, req *pb.AdminListInvitationCodesRequest) (*pb.InvitationCodesResponse, error) {
 	response, err := m.server.AdminListInvitationCodes(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AdminDisableInvitationCode(ctx *lrpcctx.Context, req *pb.AdminDisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
+func (m *rpcHandlers) AdminDisableInvitationCode(ctx *lrpcctx.Context, req *pb.AdminDisableInvitationCodeRequest) (*pb.InvitationCodeResponse, error) {
 	response, err := m.server.AdminDisableInvitationCode(ctx, req)
 	return rpcResult(ctx, response, err)
 }

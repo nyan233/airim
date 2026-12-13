@@ -5,11 +5,20 @@ import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/key/client/pb;pb";
 
 service key {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Publish(PublishRequest) returns (BundleResponse);
-  rpc Revoke(RevokeRequest) returns (BundleResponse);
-  rpc List(ListRequest) returns (ListResponse);
-  rpc CheckRecipients(CheckRecipientsRequest) returns (CheckRecipientsResponse);
+  rpc Publish(PublishRequest) returns (BundleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Revoke(RevokeRequest) returns (BundleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc List(ListRequest) returns (ListResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckRecipients(CheckRecipientsRequest) returns (CheckRecipientsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 enum ErrorCode {

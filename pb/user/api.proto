@@ -7,28 +7,71 @@ option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
 
 // user 提供账号注册、登录、会话管理以及用户资料维护。
 service user {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Register(RegisterRequest) returns (AuthResponse);
-  rpc Login(LoginRequest) returns (AuthResponse);
-  rpc Logout(LogoutRequest) returns (LogoutResponse);
-  rpc GetProfile(GetProfileRequest) returns (ProfileResponse);
-  rpc GetMyProfile(GetMyProfileRequest) returns (MyProfileResponse);
-  rpc UpdateProfile(UpdateProfileRequest) returns (ProfileResponse);
-  rpc ApplyAvatarUpload(ApplyAvatarUploadRequest) returns (ApplyAvatarUploadResponse);
-  rpc SetAvatar(SetAvatarRequest) returns (ProfileResponse);
-  rpc InspectSession(InspectSessionRequest) returns (InspectSessionResponse);
-  rpc ListActiveSessionDevices(ActiveSessionDevicesRequest) returns (ActiveSessionDevicesResponse);
-  rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse);
-  rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse);
-  rpc SetConversationPreferences(SetConversationPreferencesRequest) returns (PreferencesResponse);
-  rpc ListBlockedUsers(ListBlockedUsersRequest) returns (BlockedUsersResponse);
-  rpc GetChatPolicy(ChatPolicyRequest) returns (ChatPolicyResponse);
-  rpc AdminGetUser(AdminGetUserRequest) returns (AdminUserResponse);
-  rpc AdminListUsers(AdminListUsersRequest) returns (AdminUsersResponse);
-  rpc AdminUpdateUser(AdminUpdateUserRequest) returns (AdminUserResponse);
-  rpc AdminGenerateInvitationCodes(AdminGenerateInvitationCodesRequest) returns (InvitationCodesResponse);
-  rpc AdminListInvitationCodes(AdminListInvitationCodesRequest) returns (InvitationCodesResponse);
-  rpc AdminDisableInvitationCode(AdminDisableInvitationCodeRequest) returns (InvitationCodeResponse);
+  rpc Register(RegisterRequest) returns (AuthResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Login(LoginRequest) returns (AuthResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetProfile(GetProfileRequest) returns (ProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetMyProfile(GetMyProfileRequest) returns (MyProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc UpdateProfile(UpdateProfileRequest) returns (ProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ApplyAvatarUpload(ApplyAvatarUploadRequest) returns (ApplyAvatarUploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetAvatar(SetAvatarRequest) returns (ProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc InspectSession(InspectSessionRequest) returns (InspectSessionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListActiveSessionDevices(ActiveSessionDevicesRequest) returns (ActiveSessionDevicesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetConversationPreferences(SetConversationPreferencesRequest) returns (PreferencesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListBlockedUsers(ListBlockedUsersRequest) returns (BlockedUsersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetChatPolicy(ChatPolicyRequest) returns (ChatPolicyResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminGetUser(AdminGetUserRequest) returns (AdminUserResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminListUsers(AdminListUsersRequest) returns (AdminUsersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminUpdateUser(AdminUpdateUserRequest) returns (AdminUserResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminGenerateInvitationCodes(AdminGenerateInvitationCodesRequest) returns (InvitationCodesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminListInvitationCodes(AdminListInvitationCodesRequest) returns (InvitationCodesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc AdminDisableInvitationCode(AdminDisableInvitationCodeRequest) returns (InvitationCodeResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 // Profile 是对外可见的用户资料。

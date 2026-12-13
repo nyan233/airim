@@ -9,6 +9,7 @@ import (
 	"github.com/nyan233/airim/infra/logquery"
 	"github.com/nyan233/airim/infra/rpc"
 	db "github.com/nyan233/airim/infra/service/database/client"
+	gateway "github.com/nyan233/airim/infra/service/gateway/client"
 	metakv "github.com/nyan233/airim/infra/service/metakv/client"
 	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
@@ -24,6 +25,7 @@ const initialPassword = "123456"
 type Server struct {
 	db          *db.ORM
 	users       *user.Client
+	gateway     *gateway.Client
 	permissions *permission.Client
 	nameserver  *nameserver.Client
 	mq          *mq.Client
@@ -44,6 +46,7 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		nameserver: nameserver.NewClient(os.Getenv("AIRIM_NAMESERVER_ADDR")),
 		mq:         mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
 		configs: metakv.NewClient(os.Getenv("AIRIM_METAKV_ADDR")),
+		gateway: gateway.NewClient(""),
 	}
 	if endpoint := os.Getenv("AIRIM_VICTORIALOGS_URL"); endpoint != "" {
 		s.logs, err = logquery.NewClient(endpoint)

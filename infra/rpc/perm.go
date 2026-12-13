@@ -70,6 +70,14 @@ func (p *permission) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incomin
 	if _, denied := p.denied[caller]; !denied {
 		return nil
 	}
+	// Gateway's control plane owns exactly one metadata/configuration key.
+	// This exception does not permit forwarding arbitrary infrastructure calls.
+	if caller == "gateway" && pctx != nil &&
+		(pctx.ServiceName == "metakv.Get" || pctx.ServiceName == "metakv.Put") && len(args) == 2 {
+		if req, ok := args[1].Interface().(interface{ GetKey() string }); ok && req.GetKey() == "gateway/route-catalog/v1" {
+			return nil
+		}
+	}
 	attrs := []any{
 		"caller_service", caller,
 		"req_id", callCtx.Header.Load(HeaderReqID),

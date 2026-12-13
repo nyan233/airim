@@ -2,19 +2,38 @@ syntax = "proto3";
 
 package airim.database;
 
+import "options/method.proto";
+
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/nyan233/airim/infra/service/database/client/pb";
 
 service database {
-  rpc Insert(InsertRequest) returns (MutationResponse);
-  rpc Update(UpdateRequest) returns (MutationResponse);
-  rpc Delete(DeleteRequest) returns (MutationResponse);
-  rpc Select(SelectRequest) returns (SelectResponse);
-  rpc Begin(BeginRequest) returns (BeginResponse);
-  rpc Commit(EndRequest) returns (EndResponse);
-  rpc Rollback(EndRequest) returns (EndResponse);
-  rpc Raw(RawRequest) returns (MutationResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc Insert(InsertRequest) returns (MutationResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Update(UpdateRequest) returns (MutationResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Delete(DeleteRequest) returns (MutationResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Select(SelectRequest) returns (SelectResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Begin(BeginRequest) returns (BeginResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Commit(EndRequest) returns (EndResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Rollback(EndRequest) returns (EndResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Raw(RawRequest) returns (MutationResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 message Value {

@@ -5,17 +5,38 @@ import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/group/client/pb;pb";
 
 service group {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Create(CreateRequest) returns (GroupResponse);
-  rpc Get(GroupRequest) returns (GroupResponse);
-  rpc Update(UpdateRequest) returns (GroupResponse);
-  rpc AddMember(MemberRequest) returns (MemberResponse);
-  rpc RemoveMember(MemberRequest) returns (MemberResponse);
-  rpc SetMember(SetMemberRequest) returns (MemberResponse);
-  rpc ListMembers(ListMembersRequest) returns (MembersResponse);
-  rpc ListMyGroups(ListMyGroupsRequest) returns (GroupsResponse);
-  rpc CheckAccess(AccessRequest) returns (AccessResponse);
-  rpc ListDeliveryMembers(DeliveryRequest) returns (DeliveryResponse);
+  rpc Create(CreateRequest) returns (GroupResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Get(GroupRequest) returns (GroupResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Update(UpdateRequest) returns (GroupResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc AddMember(MemberRequest) returns (MemberResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc RemoveMember(MemberRequest) returns (MemberResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetMember(SetMemberRequest) returns (MemberResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListMembers(ListMembersRequest) returns (MembersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListMyGroups(ListMyGroupsRequest) returns (GroupsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckAccess(AccessRequest) returns (AccessResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListDeliveryMembers(DeliveryRequest) returns (DeliveryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 enum ErrorCode {

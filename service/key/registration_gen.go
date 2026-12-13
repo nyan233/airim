@@ -6,6 +6,7 @@ package key
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/key/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,26 +22,46 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.BundleResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "key",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Publish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Revoke", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "List", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CheckRecipients", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.BundleResponse, error) {
 	response, err := m.server.Publish(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Revoke(ctx *lrpcctx.Context, req *pb.RevokeRequest) (*pb.BundleResponse, error) {
+func (m *rpcHandlers) Revoke(ctx *lrpcctx.Context, req *pb.RevokeRequest) (*pb.BundleResponse, error) {
 	response, err := m.server.Revoke(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) List(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
+func (m *rpcHandlers) List(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
 	response, err := m.server.List(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) CheckRecipients(ctx *lrpcctx.Context, req *pb.CheckRecipientsRequest) (*pb.CheckRecipientsResponse, error) {
+func (m *rpcHandlers) CheckRecipients(ctx *lrpcctx.Context, req *pb.CheckRecipientsRequest) (*pb.CheckRecipientsResponse, error) {
 	response, err := m.server.CheckRecipients(ctx, req)
 	return rpcResult(ctx, response, err)
 }

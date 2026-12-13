@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	jsoncodec "github.com/nyan233/jjs-go"
 )
@@ -24,26 +26,32 @@ import (
 const maxRequestBody = 1 << 20
 
 var (
-	methodPath       = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*/[a-zA-Z_][a-zA-Z0-9_]*$`)
 	requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{8,128}$`)
 )
 
 type gateway struct {
-	methods  map[string]struct{}
-	discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error)
-	call     func(context.Context, string, string, string, []byte) ([]byte, error)
-	next     atomic.Uint64
-	metrics  *gatewayMetrics
+	methods        map[string]struct{}
+	discover       func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error)
+	call           func(context.Context, string, string, string, []byte) ([]byte, error)
+	next           atomic.Uint64
+	metrics        *gatewayMetrics
+	catalog        *catalog
+	limiter        requestLimiter
+	identities     *identityCache
+	trustedProxies []netip.Prefix
 }
 
-func newGateway(methods string, discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
-	g := &gateway{methods: make(map[string]struct{}), discover: discover, call: call}
+func newGateway(methods string, catalog *catalog, limiter requestLimiter, discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
+	g := &gateway{
+		methods: make(map[string]struct{}), discover: discover, call: call,
+		catalog: catalog, limiter: limiter, identities: newIdentityCache(),
+	}
 	if strings.TrimSpace(methods) == "" {
 		return g, nil
 	}
 	for _, method := range strings.Split(methods, ",") {
 		method := strings.TrimSpace(method)
-		if !methodPath.MatchString(method) || method == "database/Raw" || method == "prometheus/Metrics" {
+		if !validRoute(method) {
 			return nil, fmt.Errorf("invalid gateway method %q", method)
 		}
 		g.methods[method] = struct{}{}
@@ -86,8 +94,18 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	route, ok := strings.CutPrefix(r.URL.Path, "/api/")
-	_, allowed := g.methods[route]
-	if !ok || !allowed {
+	_, selected := g.methods[route]
+	if !ok || !validRoute(route) || (len(g.methods) > 0 && !selected) {
+		writeError(responder, http.StatusNotFound, "route not found")
+		return
+	}
+	snapshot := g.catalog.cached(started)
+	if snapshot == nil {
+		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "route catalog unavailable")
+		return
+	}
+	record := snapshot.Routes[route]
+	if !record.public() {
 		writeError(responder, http.StatusNotFound, "route not found")
 		return
 	}
@@ -114,17 +132,31 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	result, err := g.discover(callCtx, &pb.DiscoverRequest{Service: service})
-	if err != nil || len(result.GetNodes()) == 0 {
-		logErr = errors.New("no service node available")
-		if err != nil {
-			logErr = fmt.Errorf("discover %s: %w", service, err)
-		}
+	subject, err := g.subject(callCtx, snapshot, service, r, body)
+	if err != nil {
+		logErr = err
+		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")
+		return
+	}
+	retry, err := g.limiter.take(callCtx, route, subject, record)
+	if err != nil {
+		logErr = err
+		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limiter unavailable")
+		return
+	}
+	if retry > 0 {
+		seconds := (retry + time.Second - 1) / time.Second
+		responder.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+		writeGatewayStatus(responder, http.StatusTooManyRequests, gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED, "rate limit exceeded")
+		return
+	}
+	address, err := g.discoverAddress(callCtx, snapshot, service)
+	if err != nil {
+		logErr = err
 		writeError(responder, http.StatusServiceUnavailable, "no service node available")
 		return
 	}
-	index := (g.next.Add(1) - 1) % uint64(len(result.Nodes))
-	response, err := g.call(callCtx, result.Nodes[index].GetAddress(), service, method, body)
+	response, err := g.call(callCtx, address, service, method, body)
 	if errors.Is(callCtx.Err(), context.DeadlineExceeded) {
 		logErr = callCtx.Err()
 		writeError(responder, http.StatusGatewayTimeout, "upstream request timed out")
@@ -140,6 +172,25 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	responder.Header().Set("Content-Type", "application/json")
 	_, _ = responder.Write(response)
+}
+
+func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot, service string) (string, error) {
+	result, err := g.discover(ctx, &pb.DiscoverRequest{Service: service})
+	if err != nil {
+		return "", fmt.Errorf("discover %s: %w", service, err)
+	}
+	addresses := make([]string, 0, len(result.GetNodes()))
+	now := time.Now()
+	for _, node := range result.GetNodes() {
+		if node.GetAddress() != "" && snapshot.registered(service, node.GetNodeId(), now) {
+			addresses = append(addresses, node.GetAddress())
+		}
+	}
+	if len(addresses) == 0 {
+		return "", fmt.Errorf("no live registered node for %s", service)
+	}
+	index := (g.next.Add(1) - 1) % uint64(len(addresses))
+	return addresses[index], nil
 }
 
 // statusWriter records the status code for the access log while delegating to
@@ -190,6 +241,19 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	if err != nil {
 		body = []byte(`{"error":"gateway error"}`)
 		status = http.StatusInternalServerError
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+}
+
+func writeGatewayStatus(w http.ResponseWriter, status int, code gatewaypb.ErrorCode, message string) {
+	body, err := jsoncodec.Marshal(struct {
+		Status *gatewaypb.Status `json:"status"`
+	}{Status: &gatewaypb.Status{Source: ServiceName, Code: code, Message: message}})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "gateway error")
+		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

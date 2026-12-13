@@ -270,3 +270,35 @@ func (c *Client) PutServiceConfig(ctx context.Context, req *pb.PutServiceConfigR
 	}
 	return response, nil
 }
+
+func (c *Client) ListGatewayRoutes(ctx context.Context, req *pb.ListGatewayRoutesRequest) (*pb.GatewayRoutesResponse, error) {
+	response := new(pb.GatewayRoutesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListGatewayRoutes", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetGatewayRateLimit(ctx context.Context, req *pb.GetGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response := new(pb.GatewayRateLimitResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetGatewayRateLimit", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) UpdateGatewayRateLimit(ctx context.Context, req *pb.UpdateGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response := new(pb.GatewayRateLimitResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "UpdateGatewayRateLimit", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ResetGatewayRateLimit(ctx context.Context, req *pb.ResetGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
+	response := new(pb.GatewayRateLimitResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ResetGatewayRateLimit", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

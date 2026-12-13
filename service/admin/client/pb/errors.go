@@ -50,3 +50,8 @@ func (r *InvitationCodesResponse) RPCError() error     { return statusError(r.Ge
 func (r *InvitationCodesResponse) SetStatus(s *Status) { r.Status = s }
 func (r *InvitationCodeResponse) RPCError() error      { return statusError(r.GetStatus()) }
 func (r *InvitationCodeResponse) SetStatus(s *Status)  { r.Status = s }
+
+func (r *GatewayRoutesResponse) RPCError() error        { return statusError(r.GetStatus()) }
+func (r *GatewayRoutesResponse) SetStatus(s *Status)    { r.Status = s }
+func (r *GatewayRateLimitResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *GatewayRateLimitResponse) SetStatus(s *Status) { r.Status = s }

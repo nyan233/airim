@@ -2,13 +2,24 @@ syntax = "proto3";
 
 package airim.metakv;
 
+import "options/method.proto";
+
 option go_package = "github.com/nyan233/airim/infra/service/metakv/client/pb";
 
 service metakv {
-  rpc Get(GetRequest) returns (GetResponse);
-  rpc Put(PutRequest) returns (WriteResponse);
-  rpc Delete(DeleteRequest) returns (WriteResponse);
-  rpc Watch(WatchRequest) returns (WatchResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc Get(GetRequest) returns (GetResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Put(PutRequest) returns (WriteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Delete(DeleteRequest) returns (WriteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Watch(WatchRequest) returns (WatchResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 message GetRequest {

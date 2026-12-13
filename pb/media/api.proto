@@ -5,13 +5,26 @@ import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
 
 service media {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc BeginUpload(BeginUploadRequest) returns (UploadResponse);
-  rpc UploadChunk(UploadChunkRequest) returns (UploadResponse);
-  rpc CompleteUpload(CompleteUploadRequest) returns (UploadResponse);
-  rpc Get(DownloadRequest) returns (AssetResponse);
-  rpc DownloadChunk(DownloadChunkRequest) returns (ChunkResponse);
-  rpc CheckAttachment(CheckAttachmentRequest) returns (AssetResponse);
+  rpc BeginUpload(BeginUploadRequest) returns (UploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc UploadChunk(UploadChunkRequest) returns (UploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CompleteUpload(CompleteUploadRequest) returns (UploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Get(DownloadRequest) returns (AssetResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc DownloadChunk(DownloadChunkRequest) returns (ChunkResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckAttachment(CheckAttachmentRequest) returns (AssetResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 enum ErrorCode {

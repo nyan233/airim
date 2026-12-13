@@ -7,41 +7,115 @@ import "infra/permission/api.proto";
 import "infra/mq/api.proto";
 import "infra/mqtt/api.proto";
 import "infra/nameserver/api.proto";
+import "infra/gateway/api.proto";
 
 option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
 
 service admin {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Login(LoginRequest) returns (SessionResponse);
-  rpc ChangePassword(ChangePasswordRequest) returns (SessionResponse);
-  rpc Logout(SessionRequest) returns (EmptyResponse);
-  rpc Me(SessionRequest) returns (AccountResponse);
-  rpc CreateAccount(CreateAccountRequest) returns (AccountResponse);
-  rpc ListAccounts(ListAccountsRequest) returns (AccountsResponse);
-  rpc SetAccountDisabled(SetAccountDisabledRequest) returns (AccountResponse);
-  rpc GetUser(UserRequest) returns (UserResponse);
-  rpc ListUsers(ListUsersRequest) returns (UsersResponse);
-  rpc UpdateUser(UpdateUserRequest) returns (UserResponse);
-  rpc GenerateInvitationCodes(GenerateInvitationCodesRequest) returns (InvitationCodesResponse);
-  rpc ListInvitationCodes(ListInvitationCodesRequest) returns (InvitationCodesResponse);
-  rpc DisableInvitationCode(DisableInvitationCodeRequest) returns (InvitationCodeResponse);
-  rpc GetRole(GetRoleRequest) returns (RoleResponse);
-  rpc ListRoles(ListRolesRequest) returns (RolesResponse);
-  rpc PutRole(PutRoleRequest) returns (RoleResponse);
-  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse);
-  rpc GetAccountRole(AccountRoleRequest) returns (AccountRoleResponse);
-  rpc SetAccountRole(SetAccountRoleRequest) returns (AccountRoleResponse);
-  rpc ListServices(SessionRequest) returns (ServicesResponse);
-  rpc DiscoverService(DiscoverServiceRequest) returns (NodesResponse);
-  rpc GetNodeMetrics(NodeMetricsRequest) returns (NodeMetricsResponse);
-  rpc ListMQTopics(MQRequest) returns (MQResponse);
-  rpc GetMQTopicStats(MQRequest) returns (MQResponse);
-  rpc ListMQTTDevices(MQTTDevicesRequest) returns (MQTTDevicesResponse);
-  rpc GetMQTTStatus(SessionRequest) returns (MQTTStatusResponse);
-  rpc GetPermissionStatus(SessionRequest) returns (PermissionStatusResponse);
-  rpc QueryRequestLogs(LogsRequest) returns (LogsResponse);
-  rpc GetServiceConfig(GetServiceConfigRequest) returns (ServiceConfigResponse);
-  rpc PutServiceConfig(PutServiceConfigRequest) returns (ServiceConfigResponse);
+  rpc Login(LoginRequest) returns (SessionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ChangePassword(ChangePasswordRequest) returns (SessionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Logout(SessionRequest) returns (EmptyResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc Me(SessionRequest) returns (AccountResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CreateAccount(CreateAccountRequest) returns (AccountResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListAccounts(ListAccountsRequest) returns (AccountsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetAccountDisabled(SetAccountDisabledRequest) returns (AccountResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetUser(UserRequest) returns (UserResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListUsers(ListUsersRequest) returns (UsersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc UpdateUser(UpdateUserRequest) returns (UserResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GenerateInvitationCodes(GenerateInvitationCodesRequest) returns (InvitationCodesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListInvitationCodes(ListInvitationCodesRequest) returns (InvitationCodesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc DisableInvitationCode(DisableInvitationCodeRequest) returns (InvitationCodeResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetRole(GetRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListRoles(ListRolesRequest) returns (RolesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc PutRole(PutRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc DeleteRole(DeleteRoleRequest) returns (RoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetAccountRole(AccountRoleRequest) returns (AccountRoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetAccountRole(SetAccountRoleRequest) returns (AccountRoleResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListServices(SessionRequest) returns (ServicesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc DiscoverService(DiscoverServiceRequest) returns (NodesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetNodeMetrics(NodeMetricsRequest) returns (NodeMetricsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListMQTopics(MQRequest) returns (MQResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetMQTopicStats(MQRequest) returns (MQResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListMQTTDevices(MQTTDevicesRequest) returns (MQTTDevicesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetMQTTStatus(SessionRequest) returns (MQTTStatusResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetPermissionStatus(SessionRequest) returns (PermissionStatusResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc QueryRequestLogs(LogsRequest) returns (LogsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetServiceConfig(GetServiceConfigRequest) returns (ServiceConfigResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc PutServiceConfig(PutServiceConfigRequest) returns (ServiceConfigResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListGatewayRoutes(ListGatewayRoutesRequest) returns (GatewayRoutesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetGatewayRateLimit(GetGatewayRateLimitRequest) returns (GatewayRateLimitResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc UpdateGatewayRateLimit(UpdateGatewayRateLimitRequest) returns (GatewayRateLimitResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ResetGatewayRateLimit(ResetGatewayRateLimitRequest) returns (GatewayRateLimitResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
 }
 
 enum ErrorCode {
@@ -136,6 +210,34 @@ message PutServiceConfigRequest {
   string reason = 6;
 }
 message ServiceConfigResponse { Status status = 1; bool exists = 2; uint64 version = 3; string json = 4; }
+
+message ListGatewayRoutesRequest {
+  string session_token = 1;
+  string after_route = 2;
+  uint32 limit = 3;
+  string service = 4;
+  string method = 5;
+}
+message GetGatewayRateLimitRequest { string session_token = 1; string route = 2; }
+message UpdateGatewayRateLimitRequest {
+  string session_token = 1;
+  string route = 2;
+  airim.gateway.RateLimit limit = 3;
+  optional uint64 version = 4;
+  string reason = 5;
+}
+message ResetGatewayRateLimitRequest {
+  string session_token = 1;
+  string route = 2;
+  optional uint64 version = 3;
+  string reason = 4;
+}
+message GatewayRoutesResponse {
+  Status status = 1;
+  repeated airim.gateway.Route routes = 2;
+  string next_route = 3;
+}
+message GatewayRateLimitResponse { Status status = 1; airim.gateway.Route route = 2; }
 
 message GenerateInvitationCodesRequest { string session_token = 1; uint32 count = 2; string reason = 3; }
 message ListInvitationCodesRequest {

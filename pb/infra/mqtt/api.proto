@@ -1,5 +1,7 @@
 syntax = "proto3";
 package airim.infra.mqtt;
+
+import "options/method.proto";
 option go_package = "github.com/nyan233/airim/infra/service/mqtt/client/pb;pb";
 
 enum ErrorCode {
@@ -39,11 +41,26 @@ message PublishResponse { Status status = 1; repeated PublishResult results = 2;
 message NodeStatusRequest {}
 message NodeStatusResponse { Status status = 1; bool ready = 2; string node_id = 3; uint64 online_devices = 4; string presence_topic = 5; uint32 presence_partitions = 6; }
 service mqtt {
-  rpc Register(RegisterRequest) returns (RegisterResponse);
-  rpc Unregister(DeviceRequest) returns (DeviceResponse);
-  rpc RevokeDevice(DeviceRequest) returns (DeviceResponse);
-  rpc DisconnectDevice(DeviceRequest) returns (DeviceResponse);
-  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
-  rpc Publish(PublishRequest) returns (PublishResponse);
-  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc Register(RegisterRequest) returns (RegisterResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Unregister(DeviceRequest) returns (DeviceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc RevokeDevice(DeviceRequest) returns (DeviceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DisconnectDevice(DeviceRequest) returns (DeviceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Publish(PublishRequest) returns (PublishResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetNodeStatus(NodeStatusRequest) returns (NodeStatusResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }

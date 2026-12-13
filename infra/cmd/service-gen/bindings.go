@@ -133,6 +133,7 @@ func renderRegistration(service serviceDefinition) ([]byte, error) {
 	imports.use("context", "context")
 	imports.use("errors", "errors")
 	imports.use(rpcImport, "rpc")
+	optionsPkg := imports.use(infra+"/pb/options", "options")
 	if len(service.methods) > 0 {
 		imports.use(rpcContext, "lrpcctx")
 	}
@@ -147,17 +148,36 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 `, service.name)
+	fmt.Fprintf(&body, `
+func (m *rpcMethods) GatewayMetadata() *%[1]s.ServiceMetadata {
+	return &%[1]s.ServiceMetadata{
+		Service: %[2]q,
+		Kind: %[1]s.ServiceKind_%[3]s,
+		Methods: []*%[1]s.MethodMetadata{
+`, optionsPkg, service.name, service.kind)
+	for _, m := range service.methods {
+		fmt.Fprintf(&body, "\t\t\t{Name: %q, Visibility: %s.MethodVisibility_%s, RatePerSecond: %d, Burst: %d},\n",
+			m.name, optionsPkg, m.visibility, m.rate, m.burst)
+	}
+	body.WriteString("\t\t},\n\t}\n}\n")
 	for _, m := range service.methods {
 		call := fmt.Sprintf("return m.server.%s(ctx, req)", m.name)
 		if service.mapErrors {
 			call = fmt.Sprintf("response, err := m.server.%s(ctx, req)\n\treturn rpcResult(ctx, response, err)", m.name)
 		}
 		fmt.Fprintf(&body, `
-func (m *rpcMethods) %s(ctx *lrpcctx.Context, req *%s) (*%s, error) {
+func (m *rpcHandlers) %s(ctx *lrpcctx.Context, req *%s) (*%s, error) {
 	%s
 }
 `, m.name, qualify(imports, m.input), qualify(imports, m.output), call)

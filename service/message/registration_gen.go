@@ -6,6 +6,7 @@ package message
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/message/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,61 +22,88 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Send(ctx *lrpcctx.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "message",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Send", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "Revoke", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "History", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "ConfirmSync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "CheckStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "MarkRead", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "GetReadState", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "ListConversations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "ListGroupConversations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+		},
+	}
+}
+
+func (m *rpcHandlers) Send(ctx *lrpcctx.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
 	response, err := m.server.Send(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Revoke(ctx *lrpcctx.Context, req *pb.MessageRequest) (*pb.MessageResponse, error) {
+func (m *rpcHandlers) Revoke(ctx *lrpcctx.Context, req *pb.MessageRequest) (*pb.MessageResponse, error) {
 	response, err := m.server.Revoke(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Sync(ctx *lrpcctx.Context, req *pb.SyncRequest) (*pb.PageResponse, error) {
+func (m *rpcHandlers) Sync(ctx *lrpcctx.Context, req *pb.SyncRequest) (*pb.PageResponse, error) {
 	response, err := m.server.Sync(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) History(ctx *lrpcctx.Context, req *pb.HistoryRequest) (*pb.PageResponse, error) {
+func (m *rpcHandlers) History(ctx *lrpcctx.Context, req *pb.HistoryRequest) (*pb.PageResponse, error) {
 	response, err := m.server.History(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ConfirmSync(ctx *lrpcctx.Context, req *pb.ConfirmSyncRequest) (*pb.CursorResponse, error) {
+func (m *rpcHandlers) ConfirmSync(ctx *lrpcctx.Context, req *pb.ConfirmSyncRequest) (*pb.CursorResponse, error) {
 	response, err := m.server.ConfirmSync(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) CheckStatus(ctx *lrpcctx.Context, req *pb.CheckStatusRequest) (*pb.StatusResponse, error) {
+func (m *rpcHandlers) CheckStatus(ctx *lrpcctx.Context, req *pb.CheckStatusRequest) (*pb.StatusResponse, error) {
 	response, err := m.server.CheckStatus(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) MarkRead(ctx *lrpcctx.Context, req *pb.MarkReadRequest) (*pb.ReadResponse, error) {
+func (m *rpcHandlers) MarkRead(ctx *lrpcctx.Context, req *pb.MarkReadRequest) (*pb.ReadResponse, error) {
 	response, err := m.server.MarkRead(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) GetReadState(ctx *lrpcctx.Context, req *pb.ConversationRequest) (*pb.ReadResponse, error) {
+func (m *rpcHandlers) GetReadState(ctx *lrpcctx.Context, req *pb.ConversationRequest) (*pb.ReadResponse, error) {
 	response, err := m.server.GetReadState(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListConversations(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
+func (m *rpcHandlers) ListConversations(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
 	response, err := m.server.ListConversations(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) ListGroupConversations(ctx *lrpcctx.Context, req *pb.ListGroupConversationsRequest) (*pb.ListGroupConversationsResponse, error) {
+func (m *rpcHandlers) ListGroupConversations(ctx *lrpcctx.Context, req *pb.ListGroupConversationsRequest) (*pb.ListGroupConversationsResponse, error) {
 	response, err := m.server.ListGroupConversations(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
+func (m *rpcHandlers) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
 	response, err := m.server.AuthorizeMedia(ctx, req)
 	return rpcResult(ctx, response, err)
 }

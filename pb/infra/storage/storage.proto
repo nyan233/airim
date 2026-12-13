@@ -2,10 +2,15 @@ syntax = "proto3";
 
 package airim.storage;
 
+import "options/method.proto";
+
 option go_package = "github.com/nyan233/airim/infra/service/storage/client/pb;pb";
 
 service storage {
-  rpc ApplyUpload(ApplyUploadRequest) returns (ApplyUploadResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc ApplyUpload(ApplyUploadRequest) returns (ApplyUploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 message ApplyUploadRequest {

@@ -6,6 +6,7 @@ package contact
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,36 +22,58 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) Apply(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "contact",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "Apply", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Respond", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Remove", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Update", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "List", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CheckRelationship", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) Apply(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
 	response, err := m.server.Apply(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Respond(ctx *lrpcctx.Context, req *pb.RespondRequest) (*pb.ContactResponse, error) {
+func (m *rpcHandlers) Respond(ctx *lrpcctx.Context, req *pb.RespondRequest) (*pb.ContactResponse, error) {
 	response, err := m.server.Respond(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Remove(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+func (m *rpcHandlers) Remove(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
 	response, err := m.server.Remove(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.ContactResponse, error) {
+func (m *rpcHandlers) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.ContactResponse, error) {
 	response, err := m.server.Update(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) List(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
+func (m *rpcHandlers) List(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
 	response, err := m.server.List(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcMethods) CheckRelationship(ctx *lrpcctx.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
+func (m *rpcHandlers) CheckRelationship(ctx *lrpcctx.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
 	response, err := m.server.CheckRelationship(ctx, req)
 	return rpcResult(ctx, response, err)
 }

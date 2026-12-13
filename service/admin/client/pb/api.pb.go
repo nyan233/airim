@@ -8,6 +8,7 @@ package pb
 
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
+	pb5 "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	pb3 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	pb4 "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	pb2 "github.com/nyan233/airim/infra/service/nameserver/client/pb"
@@ -2814,6 +2815,390 @@ func (x *ServiceConfigResponse) GetJson() string {
 	return ""
 }
 
+type ListGatewayRoutesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	AfterRoute    string                 `protobuf:"bytes,2,opt,name=after_route,json=afterRoute,proto3" json:"after_route,omitempty"`
+	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Service       string                 `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
+	Method        string                 `protobuf:"bytes,5,opt,name=method,proto3" json:"method,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGatewayRoutesRequest) Reset() {
+	*x = ListGatewayRoutesRequest{}
+	mi := &file_admin_api_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGatewayRoutesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGatewayRoutesRequest) ProtoMessage() {}
+
+func (x *ListGatewayRoutesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGatewayRoutesRequest.ProtoReflect.Descriptor instead.
+func (*ListGatewayRoutesRequest) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ListGatewayRoutesRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *ListGatewayRoutesRequest) GetAfterRoute() string {
+	if x != nil {
+		return x.AfterRoute
+	}
+	return ""
+}
+
+func (x *ListGatewayRoutesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListGatewayRoutesRequest) GetService() string {
+	if x != nil {
+		return x.Service
+	}
+	return ""
+}
+
+func (x *ListGatewayRoutesRequest) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+type GetGatewayRateLimitRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGatewayRateLimitRequest) Reset() {
+	*x = GetGatewayRateLimitRequest{}
+	mi := &file_admin_api_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGatewayRateLimitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGatewayRateLimitRequest) ProtoMessage() {}
+
+func (x *GetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
+func (*GetGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GetGatewayRateLimitRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *GetGatewayRateLimitRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+type UpdateGatewayRateLimitRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	Limit         *pb5.RateLimit         `protobuf:"bytes,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Version       *uint64                `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateGatewayRateLimitRequest) Reset() {
+	*x = UpdateGatewayRateLimitRequest{}
+	mi := &file_admin_api_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateGatewayRateLimitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateGatewayRateLimitRequest) ProtoMessage() {}
+
+func (x *UpdateGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
+func (*UpdateGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *UpdateGatewayRateLimitRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *UpdateGatewayRateLimitRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *UpdateGatewayRateLimitRequest) GetLimit() *pb5.RateLimit {
+	if x != nil {
+		return x.Limit
+	}
+	return nil
+}
+
+func (x *UpdateGatewayRateLimitRequest) GetVersion() uint64 {
+	if x != nil && x.Version != nil {
+		return *x.Version
+	}
+	return 0
+}
+
+func (x *UpdateGatewayRateLimitRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ResetGatewayRateLimitRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	Version       *uint64                `protobuf:"varint,3,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetGatewayRateLimitRequest) Reset() {
+	*x = ResetGatewayRateLimitRequest{}
+	mi := &file_admin_api_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetGatewayRateLimitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetGatewayRateLimitRequest) ProtoMessage() {}
+
+func (x *ResetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
+func (*ResetGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ResetGatewayRateLimitRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *ResetGatewayRateLimitRequest) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ResetGatewayRateLimitRequest) GetVersion() uint64 {
+	if x != nil && x.Version != nil {
+		return *x.Version
+	}
+	return 0
+}
+
+func (x *ResetGatewayRateLimitRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type GatewayRoutesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Routes        []*pb5.Route           `protobuf:"bytes,2,rep,name=routes,proto3" json:"routes,omitempty"`
+	NextRoute     string                 `protobuf:"bytes,3,opt,name=next_route,json=nextRoute,proto3" json:"next_route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GatewayRoutesResponse) Reset() {
+	*x = GatewayRoutesResponse{}
+	mi := &file_admin_api_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GatewayRoutesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GatewayRoutesResponse) ProtoMessage() {}
+
+func (x *GatewayRoutesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GatewayRoutesResponse.ProtoReflect.Descriptor instead.
+func (*GatewayRoutesResponse) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *GatewayRoutesResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *GatewayRoutesResponse) GetRoutes() []*pb5.Route {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+func (x *GatewayRoutesResponse) GetNextRoute() string {
+	if x != nil {
+		return x.NextRoute
+	}
+	return ""
+}
+
+type GatewayRateLimitResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Route         *pb5.Route             `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GatewayRateLimitResponse) Reset() {
+	*x = GatewayRateLimitResponse{}
+	mi := &file_admin_api_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GatewayRateLimitResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GatewayRateLimitResponse) ProtoMessage() {}
+
+func (x *GatewayRateLimitResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GatewayRateLimitResponse.ProtoReflect.Descriptor instead.
+func (*GatewayRateLimitResponse) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *GatewayRateLimitResponse) GetStatus() *Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *GatewayRateLimitResponse) GetRoute() *pb5.Route {
+	if x != nil {
+		return x.Route
+	}
+	return nil
+}
+
 type GenerateInvitationCodesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
@@ -2825,7 +3210,7 @@ type GenerateInvitationCodesRequest struct {
 
 func (x *GenerateInvitationCodesRequest) Reset() {
 	*x = GenerateInvitationCodesRequest{}
-	mi := &file_admin_api_proto_msgTypes[46]
+	mi := &file_admin_api_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2837,7 +3222,7 @@ func (x *GenerateInvitationCodesRequest) String() string {
 func (*GenerateInvitationCodesRequest) ProtoMessage() {}
 
 func (x *GenerateInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[46]
+	mi := &file_admin_api_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2850,7 +3235,7 @@ func (x *GenerateInvitationCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*GenerateInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{46}
+	return file_admin_api_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GenerateInvitationCodesRequest) GetSessionToken() string {
@@ -2888,7 +3273,7 @@ type ListInvitationCodesRequest struct {
 
 func (x *ListInvitationCodesRequest) Reset() {
 	*x = ListInvitationCodesRequest{}
-	mi := &file_admin_api_proto_msgTypes[47]
+	mi := &file_admin_api_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2900,7 +3285,7 @@ func (x *ListInvitationCodesRequest) String() string {
 func (*ListInvitationCodesRequest) ProtoMessage() {}
 
 func (x *ListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[47]
+	mi := &file_admin_api_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2913,7 +3298,7 @@ func (x *ListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{47}
+	return file_admin_api_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListInvitationCodesRequest) GetSessionToken() string {
@@ -2962,7 +3347,7 @@ type DisableInvitationCodeRequest struct {
 
 func (x *DisableInvitationCodeRequest) Reset() {
 	*x = DisableInvitationCodeRequest{}
-	mi := &file_admin_api_proto_msgTypes[48]
+	mi := &file_admin_api_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2974,7 +3359,7 @@ func (x *DisableInvitationCodeRequest) String() string {
 func (*DisableInvitationCodeRequest) ProtoMessage() {}
 
 func (x *DisableInvitationCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[48]
+	mi := &file_admin_api_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2987,7 +3372,7 @@ func (x *DisableInvitationCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableInvitationCodeRequest.ProtoReflect.Descriptor instead.
 func (*DisableInvitationCodeRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{48}
+	return file_admin_api_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DisableInvitationCodeRequest) GetSessionToken() string {
@@ -3022,7 +3407,7 @@ type InvitationCodesResponse struct {
 
 func (x *InvitationCodesResponse) Reset() {
 	*x = InvitationCodesResponse{}
-	mi := &file_admin_api_proto_msgTypes[49]
+	mi := &file_admin_api_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3034,7 +3419,7 @@ func (x *InvitationCodesResponse) String() string {
 func (*InvitationCodesResponse) ProtoMessage() {}
 
 func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[49]
+	mi := &file_admin_api_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3047,7 +3432,7 @@ func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodesResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{49}
+	return file_admin_api_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *InvitationCodesResponse) GetStatus() *Status {
@@ -3081,7 +3466,7 @@ type InvitationCodeResponse struct {
 
 func (x *InvitationCodeResponse) Reset() {
 	*x = InvitationCodeResponse{}
-	mi := &file_admin_api_proto_msgTypes[50]
+	mi := &file_admin_api_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3093,7 +3478,7 @@ func (x *InvitationCodeResponse) String() string {
 func (*InvitationCodeResponse) ProtoMessage() {}
 
 func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[50]
+	mi := &file_admin_api_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3106,7 +3491,7 @@ func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodeResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodeResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{50}
+	return file_admin_api_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *InvitationCodeResponse) GetStatus() *Status {
@@ -3127,7 +3512,7 @@ var File_admin_api_proto protoreflect.FileDescriptor
 
 const file_admin_api_proto_rawDesc = "" +
 	"\n" +
-	"\x0fadmin/api.proto\x12\vairim.admin\x1a\x14options/method.proto\x1a\x0euser/api.proto\x1a\x1ainfra/permission/api.proto\x1a\x12infra/mq/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x1ainfra/nameserver/api.proto\"f\n" +
+	"\x0fadmin/api.proto\x12\vairim.admin\x1a\x14options/method.proto\x1a\x0euser/api.proto\x1a\x1ainfra/permission/api.proto\x1a\x12infra/mq/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x1ainfra/nameserver/api.proto\x1a\x17infra/gateway/api.proto\"f\n" +
 	"\x06Status\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12*\n" +
 	"\x04code\x18\x02 \x01(\x0e2\x16.airim.admin.ErrorCodeR\x04code\x12\x18\n" +
@@ -3320,7 +3705,40 @@ const file_admin_api_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x13.airim.admin.StatusR\x06status\x12\x16\n" +
 	"\x06exists\x18\x02 \x01(\bR\x06exists\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x12\n" +
-	"\x04json\x18\x04 \x01(\tR\x04json\"s\n" +
+	"\x04json\x18\x04 \x01(\tR\x04json\"\xa8\x01\n" +
+	"\x18ListGatewayRoutesRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
+	"\vafter_route\x18\x02 \x01(\tR\n" +
+	"afterRoute\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x18\n" +
+	"\aservice\x18\x04 \x01(\tR\aservice\x12\x16\n" +
+	"\x06method\x18\x05 \x01(\tR\x06method\"W\n" +
+	"\x1aGetGatewayRateLimitRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\"\xcd\x01\n" +
+	"\x1dUpdateGatewayRateLimitRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\x12.\n" +
+	"\x05limit\x18\x03 \x01(\v2\x18.airim.gateway.RateLimitR\x05limit\x12\x1d\n" +
+	"\aversion\x18\x04 \x01(\x04H\x00R\aversion\x88\x01\x01\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reasonB\n" +
+	"\n" +
+	"\b_version\"\x9c\x01\n" +
+	"\x1cResetGatewayRateLimitRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x14\n" +
+	"\x05route\x18\x02 \x01(\tR\x05route\x12\x1d\n" +
+	"\aversion\x18\x03 \x01(\x04H\x00R\aversion\x88\x01\x01\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reasonB\n" +
+	"\n" +
+	"\b_version\"\x91\x01\n" +
+	"\x15GatewayRoutesResponse\x12+\n" +
+	"\x06status\x18\x01 \x01(\v2\x13.airim.admin.StatusR\x06status\x12,\n" +
+	"\x06routes\x18\x02 \x03(\v2\x14.airim.gateway.RouteR\x06routes\x12\x1d\n" +
+	"\n" +
+	"next_route\x18\x03 \x01(\tR\tnextRoute\"s\n" +
+	"\x18GatewayRateLimitResponse\x12+\n" +
+	"\x06status\x18\x01 \x01(\v2\x13.airim.admin.StatusR\x06status\x12*\n" +
+	"\x05route\x18\x02 \x01(\v2\x14.airim.gateway.RouteR\x05route\"s\n" +
 	"\x1eGenerateInvitationCodesRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\rR\x05count\x12\x16\n" +
@@ -3354,40 +3772,44 @@ const file_admin_api_proto_rawDesc = "" +
 	"\x0fADMIN_NOT_FOUND\x10\x93N\x12\x13\n" +
 	"\x0eADMIN_CONFLICT\x10\x94N\x12#\n" +
 	"\x1eADMIN_PASSWORD_CHANGE_REQUIRED\x10\x95N\x12\x16\n" +
-	"\x11ADMIN_UNAVAILABLE\x10\x96N2\xf7\x12\n" +
-	"\x05admin\x12@\n" +
-	"\x05Login\x12\x19.airim.admin.LoginRequest\x1a\x1c.airim.admin.SessionResponse\x12R\n" +
-	"\x0eChangePassword\x12\".airim.admin.ChangePasswordRequest\x1a\x1c.airim.admin.SessionResponse\x12A\n" +
-	"\x06Logout\x12\x1b.airim.admin.SessionRequest\x1a\x1a.airim.admin.EmptyResponse\x12?\n" +
-	"\x02Me\x12\x1b.airim.admin.SessionRequest\x1a\x1c.airim.admin.AccountResponse\x12P\n" +
-	"\rCreateAccount\x12!.airim.admin.CreateAccountRequest\x1a\x1c.airim.admin.AccountResponse\x12O\n" +
-	"\fListAccounts\x12 .airim.admin.ListAccountsRequest\x1a\x1d.airim.admin.AccountsResponse\x12Z\n" +
-	"\x12SetAccountDisabled\x12&.airim.admin.SetAccountDisabledRequest\x1a\x1c.airim.admin.AccountResponse\x12>\n" +
-	"\aGetUser\x12\x18.airim.admin.UserRequest\x1a\x19.airim.admin.UserResponse\x12F\n" +
-	"\tListUsers\x12\x1d.airim.admin.ListUsersRequest\x1a\x1a.airim.admin.UsersResponse\x12G\n" +
+	"\x11ADMIN_UNAVAILABLE\x10\x96N2\xe6\x17\n" +
+	"\x05admin\x12F\n" +
+	"\x05Login\x12\x19.airim.admin.LoginRequest\x1a\x1c.airim.admin.SessionResponse\"\x04\xd0\xf3\x18\x02\x12X\n" +
+	"\x0eChangePassword\x12\".airim.admin.ChangePasswordRequest\x1a\x1c.airim.admin.SessionResponse\"\x04\xd0\xf3\x18\x02\x12G\n" +
+	"\x06Logout\x12\x1b.airim.admin.SessionRequest\x1a\x1a.airim.admin.EmptyResponse\"\x04\xd0\xf3\x18\x02\x12E\n" +
+	"\x02Me\x12\x1b.airim.admin.SessionRequest\x1a\x1c.airim.admin.AccountResponse\"\x04\xd0\xf3\x18\x02\x12V\n" +
+	"\rCreateAccount\x12!.airim.admin.CreateAccountRequest\x1a\x1c.airim.admin.AccountResponse\"\x04\xd0\xf3\x18\x02\x12U\n" +
+	"\fListAccounts\x12 .airim.admin.ListAccountsRequest\x1a\x1d.airim.admin.AccountsResponse\"\x04\xd0\xf3\x18\x02\x12`\n" +
+	"\x12SetAccountDisabled\x12&.airim.admin.SetAccountDisabledRequest\x1a\x1c.airim.admin.AccountResponse\"\x04\xd0\xf3\x18\x02\x12D\n" +
+	"\aGetUser\x12\x18.airim.admin.UserRequest\x1a\x19.airim.admin.UserResponse\"\x04\xd0\xf3\x18\x02\x12L\n" +
+	"\tListUsers\x12\x1d.airim.admin.ListUsersRequest\x1a\x1a.airim.admin.UsersResponse\"\x04\xd0\xf3\x18\x02\x12M\n" +
 	"\n" +
-	"UpdateUser\x12\x1e.airim.admin.UpdateUserRequest\x1a\x19.airim.admin.UserResponse\x12l\n" +
-	"\x17GenerateInvitationCodes\x12+.airim.admin.GenerateInvitationCodesRequest\x1a$.airim.admin.InvitationCodesResponse\x12d\n" +
-	"\x13ListInvitationCodes\x12'.airim.admin.ListInvitationCodesRequest\x1a$.airim.admin.InvitationCodesResponse\x12g\n" +
-	"\x15DisableInvitationCode\x12).airim.admin.DisableInvitationCodeRequest\x1a#.airim.admin.InvitationCodeResponse\x12A\n" +
-	"\aGetRole\x12\x1b.airim.admin.GetRoleRequest\x1a\x19.airim.admin.RoleResponse\x12F\n" +
-	"\tListRoles\x12\x1d.airim.admin.ListRolesRequest\x1a\x1a.airim.admin.RolesResponse\x12A\n" +
-	"\aPutRole\x12\x1b.airim.admin.PutRoleRequest\x1a\x19.airim.admin.RoleResponse\x12G\n" +
+	"UpdateUser\x12\x1e.airim.admin.UpdateUserRequest\x1a\x19.airim.admin.UserResponse\"\x04\xd0\xf3\x18\x02\x12r\n" +
+	"\x17GenerateInvitationCodes\x12+.airim.admin.GenerateInvitationCodesRequest\x1a$.airim.admin.InvitationCodesResponse\"\x04\xd0\xf3\x18\x02\x12j\n" +
+	"\x13ListInvitationCodes\x12'.airim.admin.ListInvitationCodesRequest\x1a$.airim.admin.InvitationCodesResponse\"\x04\xd0\xf3\x18\x02\x12m\n" +
+	"\x15DisableInvitationCode\x12).airim.admin.DisableInvitationCodeRequest\x1a#.airim.admin.InvitationCodeResponse\"\x04\xd0\xf3\x18\x02\x12G\n" +
+	"\aGetRole\x12\x1b.airim.admin.GetRoleRequest\x1a\x19.airim.admin.RoleResponse\"\x04\xd0\xf3\x18\x02\x12L\n" +
+	"\tListRoles\x12\x1d.airim.admin.ListRolesRequest\x1a\x1a.airim.admin.RolesResponse\"\x04\xd0\xf3\x18\x02\x12G\n" +
+	"\aPutRole\x12\x1b.airim.admin.PutRoleRequest\x1a\x19.airim.admin.RoleResponse\"\x04\xd0\xf3\x18\x02\x12M\n" +
 	"\n" +
-	"DeleteRole\x12\x1e.airim.admin.DeleteRoleRequest\x1a\x19.airim.admin.RoleResponse\x12S\n" +
-	"\x0eGetAccountRole\x12\x1f.airim.admin.AccountRoleRequest\x1a .airim.admin.AccountRoleResponse\x12V\n" +
-	"\x0eSetAccountRole\x12\".airim.admin.SetAccountRoleRequest\x1a .airim.admin.AccountRoleResponse\x12J\n" +
-	"\fListServices\x12\x1b.airim.admin.SessionRequest\x1a\x1d.airim.admin.ServicesResponse\x12R\n" +
-	"\x0fDiscoverService\x12#.airim.admin.DiscoverServiceRequest\x1a\x1a.airim.admin.NodesResponse\x12S\n" +
-	"\x0eGetNodeMetrics\x12\x1f.airim.admin.NodeMetricsRequest\x1a .airim.admin.NodeMetricsResponse\x12?\n" +
-	"\fListMQTopics\x12\x16.airim.admin.MQRequest\x1a\x17.airim.admin.MQResponse\x12B\n" +
-	"\x0fGetMQTopicStats\x12\x16.airim.admin.MQRequest\x1a\x17.airim.admin.MQResponse\x12T\n" +
-	"\x0fListMQTTDevices\x12\x1f.airim.admin.MQTTDevicesRequest\x1a .airim.admin.MQTTDevicesResponse\x12M\n" +
-	"\rGetMQTTStatus\x12\x1b.airim.admin.SessionRequest\x1a\x1f.airim.admin.MQTTStatusResponse\x12Y\n" +
-	"\x13GetPermissionStatus\x12\x1b.airim.admin.SessionRequest\x1a%.airim.admin.PermissionStatusResponse\x12G\n" +
-	"\x10QueryRequestLogs\x12\x18.airim.admin.LogsRequest\x1a\x19.airim.admin.LogsResponse\x12\\\n" +
-	"\x10GetServiceConfig\x12$.airim.admin.GetServiceConfigRequest\x1a\".airim.admin.ServiceConfigResponse\x12\\\n" +
-	"\x10PutServiceConfig\x12$.airim.admin.PutServiceConfigRequest\x1a\".airim.admin.ServiceConfigResponse\x1a\x04\xe0\xf3\x18\x01B5Z3github.com/nyan233/airim/service/admin/client/pb;pbb\x06proto3"
+	"DeleteRole\x12\x1e.airim.admin.DeleteRoleRequest\x1a\x19.airim.admin.RoleResponse\"\x04\xd0\xf3\x18\x02\x12Y\n" +
+	"\x0eGetAccountRole\x12\x1f.airim.admin.AccountRoleRequest\x1a .airim.admin.AccountRoleResponse\"\x04\xd0\xf3\x18\x02\x12\\\n" +
+	"\x0eSetAccountRole\x12\".airim.admin.SetAccountRoleRequest\x1a .airim.admin.AccountRoleResponse\"\x04\xd0\xf3\x18\x02\x12P\n" +
+	"\fListServices\x12\x1b.airim.admin.SessionRequest\x1a\x1d.airim.admin.ServicesResponse\"\x04\xd0\xf3\x18\x02\x12X\n" +
+	"\x0fDiscoverService\x12#.airim.admin.DiscoverServiceRequest\x1a\x1a.airim.admin.NodesResponse\"\x04\xd0\xf3\x18\x02\x12Y\n" +
+	"\x0eGetNodeMetrics\x12\x1f.airim.admin.NodeMetricsRequest\x1a .airim.admin.NodeMetricsResponse\"\x04\xd0\xf3\x18\x02\x12E\n" +
+	"\fListMQTopics\x12\x16.airim.admin.MQRequest\x1a\x17.airim.admin.MQResponse\"\x04\xd0\xf3\x18\x02\x12H\n" +
+	"\x0fGetMQTopicStats\x12\x16.airim.admin.MQRequest\x1a\x17.airim.admin.MQResponse\"\x04\xd0\xf3\x18\x02\x12Z\n" +
+	"\x0fListMQTTDevices\x12\x1f.airim.admin.MQTTDevicesRequest\x1a .airim.admin.MQTTDevicesResponse\"\x04\xd0\xf3\x18\x02\x12S\n" +
+	"\rGetMQTTStatus\x12\x1b.airim.admin.SessionRequest\x1a\x1f.airim.admin.MQTTStatusResponse\"\x04\xd0\xf3\x18\x02\x12_\n" +
+	"\x13GetPermissionStatus\x12\x1b.airim.admin.SessionRequest\x1a%.airim.admin.PermissionStatusResponse\"\x04\xd0\xf3\x18\x02\x12M\n" +
+	"\x10QueryRequestLogs\x12\x18.airim.admin.LogsRequest\x1a\x19.airim.admin.LogsResponse\"\x04\xd0\xf3\x18\x02\x12b\n" +
+	"\x10GetServiceConfig\x12$.airim.admin.GetServiceConfigRequest\x1a\".airim.admin.ServiceConfigResponse\"\x04\xd0\xf3\x18\x02\x12b\n" +
+	"\x10PutServiceConfig\x12$.airim.admin.PutServiceConfigRequest\x1a\".airim.admin.ServiceConfigResponse\"\x04\xd0\xf3\x18\x02\x12d\n" +
+	"\x11ListGatewayRoutes\x12%.airim.admin.ListGatewayRoutesRequest\x1a\".airim.admin.GatewayRoutesResponse\"\x04\xd0\xf3\x18\x02\x12k\n" +
+	"\x13GetGatewayRateLimit\x12'.airim.admin.GetGatewayRateLimitRequest\x1a%.airim.admin.GatewayRateLimitResponse\"\x04\xd0\xf3\x18\x02\x12q\n" +
+	"\x16UpdateGatewayRateLimit\x12*.airim.admin.UpdateGatewayRateLimitRequest\x1a%.airim.admin.GatewayRateLimitResponse\"\x04\xd0\xf3\x18\x02\x12o\n" +
+	"\x15ResetGatewayRateLimit\x12).airim.admin.ResetGatewayRateLimitRequest\x1a%.airim.admin.GatewayRateLimitResponse\"\x04\xd0\xf3\x18\x02\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/admin/client/pb;pbb\x06proto3"
 
 var (
 	file_admin_api_proto_rawDescOnce sync.Once
@@ -3402,7 +3824,7 @@ func file_admin_api_proto_rawDescGZIP() []byte {
 }
 
 var file_admin_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_admin_api_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_admin_api_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_admin_api_proto_goTypes = []any{
 	(ErrorCode)(0),                         // 0: airim.admin.ErrorCode
 	(*Status)(nil),                         // 1: airim.admin.Status
@@ -3451,23 +3873,31 @@ var file_admin_api_proto_goTypes = []any{
 	(*GetServiceConfigRequest)(nil),        // 44: airim.admin.GetServiceConfigRequest
 	(*PutServiceConfigRequest)(nil),        // 45: airim.admin.PutServiceConfigRequest
 	(*ServiceConfigResponse)(nil),          // 46: airim.admin.ServiceConfigResponse
-	(*GenerateInvitationCodesRequest)(nil), // 47: airim.admin.GenerateInvitationCodesRequest
-	(*ListInvitationCodesRequest)(nil),     // 48: airim.admin.ListInvitationCodesRequest
-	(*DisableInvitationCodeRequest)(nil),   // 49: airim.admin.DisableInvitationCodeRequest
-	(*InvitationCodesResponse)(nil),        // 50: airim.admin.InvitationCodesResponse
-	(*InvitationCodeResponse)(nil),         // 51: airim.admin.InvitationCodeResponse
-	nil,                                    // 52: airim.admin.LogEntry.FieldsEntry
-	(*pb.ManagedUser)(nil),                 // 53: airim.user.ManagedUser
-	(*pb1.ListRolesRequest)(nil),           // 54: airim.infra.permission.ListRolesRequest
-	(*pb1.PutRoleRequest)(nil),             // 55: airim.infra.permission.PutRoleRequest
-	(*pb1.DeleteRoleRequest)(nil),          // 56: airim.infra.permission.DeleteRoleRequest
-	(*pb1.Role)(nil),                       // 57: airim.infra.permission.Role
-	(*pb2.Node)(nil),                       // 58: airim.nameserver.Node
-	(*pb3.AdminResponse)(nil),              // 59: airim.mq.AdminResponse
-	(*pb4.ListDevicesRequest)(nil),         // 60: airim.infra.mqtt.ListDevicesRequest
-	(*pb4.Device)(nil),                     // 61: airim.infra.mqtt.Device
-	(*pb4.NodeStatusResponse)(nil),         // 62: airim.infra.mqtt.NodeStatusResponse
-	(*pb.InvitationCode)(nil),              // 63: airim.user.InvitationCode
+	(*ListGatewayRoutesRequest)(nil),       // 47: airim.admin.ListGatewayRoutesRequest
+	(*GetGatewayRateLimitRequest)(nil),     // 48: airim.admin.GetGatewayRateLimitRequest
+	(*UpdateGatewayRateLimitRequest)(nil),  // 49: airim.admin.UpdateGatewayRateLimitRequest
+	(*ResetGatewayRateLimitRequest)(nil),   // 50: airim.admin.ResetGatewayRateLimitRequest
+	(*GatewayRoutesResponse)(nil),          // 51: airim.admin.GatewayRoutesResponse
+	(*GatewayRateLimitResponse)(nil),       // 52: airim.admin.GatewayRateLimitResponse
+	(*GenerateInvitationCodesRequest)(nil), // 53: airim.admin.GenerateInvitationCodesRequest
+	(*ListInvitationCodesRequest)(nil),     // 54: airim.admin.ListInvitationCodesRequest
+	(*DisableInvitationCodeRequest)(nil),   // 55: airim.admin.DisableInvitationCodeRequest
+	(*InvitationCodesResponse)(nil),        // 56: airim.admin.InvitationCodesResponse
+	(*InvitationCodeResponse)(nil),         // 57: airim.admin.InvitationCodeResponse
+	nil,                                    // 58: airim.admin.LogEntry.FieldsEntry
+	(*pb.ManagedUser)(nil),                 // 59: airim.user.ManagedUser
+	(*pb1.ListRolesRequest)(nil),           // 60: airim.infra.permission.ListRolesRequest
+	(*pb1.PutRoleRequest)(nil),             // 61: airim.infra.permission.PutRoleRequest
+	(*pb1.DeleteRoleRequest)(nil),          // 62: airim.infra.permission.DeleteRoleRequest
+	(*pb1.Role)(nil),                       // 63: airim.infra.permission.Role
+	(*pb2.Node)(nil),                       // 64: airim.nameserver.Node
+	(*pb3.AdminResponse)(nil),              // 65: airim.mq.AdminResponse
+	(*pb4.ListDevicesRequest)(nil),         // 66: airim.infra.mqtt.ListDevicesRequest
+	(*pb4.Device)(nil),                     // 67: airim.infra.mqtt.Device
+	(*pb4.NodeStatusResponse)(nil),         // 68: airim.infra.mqtt.NodeStatusResponse
+	(*pb5.RateLimit)(nil),                  // 69: airim.gateway.RateLimit
+	(*pb5.Route)(nil),                      // 70: airim.gateway.Route
+	(*pb.InvitationCode)(nil),              // 71: airim.user.InvitationCode
 }
 var file_admin_api_proto_depIdxs = []int32{
 	0,  // 0: airim.admin.Status.code:type_name -> airim.admin.ErrorCode
@@ -3479,105 +3909,118 @@ var file_admin_api_proto_depIdxs = []int32{
 	1,  // 6: airim.admin.AccountsResponse.status:type_name -> airim.admin.Status
 	6,  // 7: airim.admin.AccountsResponse.accounts:type_name -> airim.admin.Account
 	1,  // 8: airim.admin.UserResponse.status:type_name -> airim.admin.Status
-	53, // 9: airim.admin.UserResponse.user:type_name -> airim.user.ManagedUser
+	59, // 9: airim.admin.UserResponse.user:type_name -> airim.user.ManagedUser
 	1,  // 10: airim.admin.UsersResponse.status:type_name -> airim.admin.Status
-	53, // 11: airim.admin.UsersResponse.users:type_name -> airim.user.ManagedUser
-	54, // 12: airim.admin.ListRolesRequest.options:type_name -> airim.infra.permission.ListRolesRequest
-	55, // 13: airim.admin.PutRoleRequest.role:type_name -> airim.infra.permission.PutRoleRequest
-	56, // 14: airim.admin.DeleteRoleRequest.role:type_name -> airim.infra.permission.DeleteRoleRequest
+	59, // 11: airim.admin.UsersResponse.users:type_name -> airim.user.ManagedUser
+	60, // 12: airim.admin.ListRolesRequest.options:type_name -> airim.infra.permission.ListRolesRequest
+	61, // 13: airim.admin.PutRoleRequest.role:type_name -> airim.infra.permission.PutRoleRequest
+	62, // 14: airim.admin.DeleteRoleRequest.role:type_name -> airim.infra.permission.DeleteRoleRequest
 	1,  // 15: airim.admin.RoleResponse.status:type_name -> airim.admin.Status
-	57, // 16: airim.admin.RoleResponse.role:type_name -> airim.infra.permission.Role
+	63, // 16: airim.admin.RoleResponse.role:type_name -> airim.infra.permission.Role
 	1,  // 17: airim.admin.RolesResponse.status:type_name -> airim.admin.Status
-	57, // 18: airim.admin.RolesResponse.roles:type_name -> airim.infra.permission.Role
+	63, // 18: airim.admin.RolesResponse.roles:type_name -> airim.infra.permission.Role
 	1,  // 19: airim.admin.AccountRoleResponse.status:type_name -> airim.admin.Status
 	27, // 20: airim.admin.Service.ports:type_name -> airim.admin.ServicePort
 	1,  // 21: airim.admin.ServicesResponse.status:type_name -> airim.admin.Status
 	28, // 22: airim.admin.ServicesResponse.services:type_name -> airim.admin.Service
 	1,  // 23: airim.admin.NodesResponse.status:type_name -> airim.admin.Status
-	58, // 24: airim.admin.NodesResponse.nodes:type_name -> airim.nameserver.Node
+	64, // 24: airim.admin.NodesResponse.nodes:type_name -> airim.nameserver.Node
 	1,  // 25: airim.admin.NodeMetricsResponse.status:type_name -> airim.admin.Status
 	1,  // 26: airim.admin.MQResponse.status:type_name -> airim.admin.Status
-	59, // 27: airim.admin.MQResponse.result:type_name -> airim.mq.AdminResponse
-	60, // 28: airim.admin.MQTTDevicesRequest.options:type_name -> airim.infra.mqtt.ListDevicesRequest
+	65, // 27: airim.admin.MQResponse.result:type_name -> airim.mq.AdminResponse
+	66, // 28: airim.admin.MQTTDevicesRequest.options:type_name -> airim.infra.mqtt.ListDevicesRequest
 	1,  // 29: airim.admin.MQTTDevicesResponse.status:type_name -> airim.admin.Status
-	61, // 30: airim.admin.MQTTDevicesResponse.devices:type_name -> airim.infra.mqtt.Device
+	67, // 30: airim.admin.MQTTDevicesResponse.devices:type_name -> airim.infra.mqtt.Device
 	1,  // 31: airim.admin.MQTTStatusResponse.status:type_name -> airim.admin.Status
-	62, // 32: airim.admin.MQTTStatusResponse.node:type_name -> airim.infra.mqtt.NodeStatusResponse
+	68, // 32: airim.admin.MQTTStatusResponse.node:type_name -> airim.infra.mqtt.NodeStatusResponse
 	1,  // 33: airim.admin.PermissionStatusResponse.status:type_name -> airim.admin.Status
-	52, // 34: airim.admin.LogEntry.fields:type_name -> airim.admin.LogEntry.FieldsEntry
+	58, // 34: airim.admin.LogEntry.fields:type_name -> airim.admin.LogEntry.FieldsEntry
 	1,  // 35: airim.admin.LogsResponse.status:type_name -> airim.admin.Status
 	41, // 36: airim.admin.LogsResponse.entries:type_name -> airim.admin.LogEntry
 	42, // 37: airim.admin.LogsResponse.calls:type_name -> airim.admin.LogCall
 	1,  // 38: airim.admin.ServiceConfigResponse.status:type_name -> airim.admin.Status
-	1,  // 39: airim.admin.InvitationCodesResponse.status:type_name -> airim.admin.Status
-	63, // 40: airim.admin.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
-	1,  // 41: airim.admin.InvitationCodeResponse.status:type_name -> airim.admin.Status
-	63, // 42: airim.admin.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
-	3,  // 43: airim.admin.admin.Login:input_type -> airim.admin.LoginRequest
-	5,  // 44: airim.admin.admin.ChangePassword:input_type -> airim.admin.ChangePasswordRequest
-	4,  // 45: airim.admin.admin.Logout:input_type -> airim.admin.SessionRequest
-	4,  // 46: airim.admin.admin.Me:input_type -> airim.admin.SessionRequest
-	8,  // 47: airim.admin.admin.CreateAccount:input_type -> airim.admin.CreateAccountRequest
-	9,  // 48: airim.admin.admin.ListAccounts:input_type -> airim.admin.ListAccountsRequest
-	10, // 49: airim.admin.admin.SetAccountDisabled:input_type -> airim.admin.SetAccountDisabledRequest
-	13, // 50: airim.admin.admin.GetUser:input_type -> airim.admin.UserRequest
-	14, // 51: airim.admin.admin.ListUsers:input_type -> airim.admin.ListUsersRequest
-	15, // 52: airim.admin.admin.UpdateUser:input_type -> airim.admin.UpdateUserRequest
-	47, // 53: airim.admin.admin.GenerateInvitationCodes:input_type -> airim.admin.GenerateInvitationCodesRequest
-	48, // 54: airim.admin.admin.ListInvitationCodes:input_type -> airim.admin.ListInvitationCodesRequest
-	49, // 55: airim.admin.admin.DisableInvitationCode:input_type -> airim.admin.DisableInvitationCodeRequest
-	18, // 56: airim.admin.admin.GetRole:input_type -> airim.admin.GetRoleRequest
-	19, // 57: airim.admin.admin.ListRoles:input_type -> airim.admin.ListRolesRequest
-	20, // 58: airim.admin.admin.PutRole:input_type -> airim.admin.PutRoleRequest
-	21, // 59: airim.admin.admin.DeleteRole:input_type -> airim.admin.DeleteRoleRequest
-	24, // 60: airim.admin.admin.GetAccountRole:input_type -> airim.admin.AccountRoleRequest
-	25, // 61: airim.admin.admin.SetAccountRole:input_type -> airim.admin.SetAccountRoleRequest
-	4,  // 62: airim.admin.admin.ListServices:input_type -> airim.admin.SessionRequest
-	30, // 63: airim.admin.admin.DiscoverService:input_type -> airim.admin.DiscoverServiceRequest
-	32, // 64: airim.admin.admin.GetNodeMetrics:input_type -> airim.admin.NodeMetricsRequest
-	34, // 65: airim.admin.admin.ListMQTopics:input_type -> airim.admin.MQRequest
-	34, // 66: airim.admin.admin.GetMQTopicStats:input_type -> airim.admin.MQRequest
-	36, // 67: airim.admin.admin.ListMQTTDevices:input_type -> airim.admin.MQTTDevicesRequest
-	4,  // 68: airim.admin.admin.GetMQTTStatus:input_type -> airim.admin.SessionRequest
-	4,  // 69: airim.admin.admin.GetPermissionStatus:input_type -> airim.admin.SessionRequest
-	40, // 70: airim.admin.admin.QueryRequestLogs:input_type -> airim.admin.LogsRequest
-	44, // 71: airim.admin.admin.GetServiceConfig:input_type -> airim.admin.GetServiceConfigRequest
-	45, // 72: airim.admin.admin.PutServiceConfig:input_type -> airim.admin.PutServiceConfigRequest
-	7,  // 73: airim.admin.admin.Login:output_type -> airim.admin.SessionResponse
-	7,  // 74: airim.admin.admin.ChangePassword:output_type -> airim.admin.SessionResponse
-	2,  // 75: airim.admin.admin.Logout:output_type -> airim.admin.EmptyResponse
-	11, // 76: airim.admin.admin.Me:output_type -> airim.admin.AccountResponse
-	11, // 77: airim.admin.admin.CreateAccount:output_type -> airim.admin.AccountResponse
-	12, // 78: airim.admin.admin.ListAccounts:output_type -> airim.admin.AccountsResponse
-	11, // 79: airim.admin.admin.SetAccountDisabled:output_type -> airim.admin.AccountResponse
-	16, // 80: airim.admin.admin.GetUser:output_type -> airim.admin.UserResponse
-	17, // 81: airim.admin.admin.ListUsers:output_type -> airim.admin.UsersResponse
-	16, // 82: airim.admin.admin.UpdateUser:output_type -> airim.admin.UserResponse
-	50, // 83: airim.admin.admin.GenerateInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
-	50, // 84: airim.admin.admin.ListInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
-	51, // 85: airim.admin.admin.DisableInvitationCode:output_type -> airim.admin.InvitationCodeResponse
-	22, // 86: airim.admin.admin.GetRole:output_type -> airim.admin.RoleResponse
-	23, // 87: airim.admin.admin.ListRoles:output_type -> airim.admin.RolesResponse
-	22, // 88: airim.admin.admin.PutRole:output_type -> airim.admin.RoleResponse
-	22, // 89: airim.admin.admin.DeleteRole:output_type -> airim.admin.RoleResponse
-	26, // 90: airim.admin.admin.GetAccountRole:output_type -> airim.admin.AccountRoleResponse
-	26, // 91: airim.admin.admin.SetAccountRole:output_type -> airim.admin.AccountRoleResponse
-	29, // 92: airim.admin.admin.ListServices:output_type -> airim.admin.ServicesResponse
-	31, // 93: airim.admin.admin.DiscoverService:output_type -> airim.admin.NodesResponse
-	33, // 94: airim.admin.admin.GetNodeMetrics:output_type -> airim.admin.NodeMetricsResponse
-	35, // 95: airim.admin.admin.ListMQTopics:output_type -> airim.admin.MQResponse
-	35, // 96: airim.admin.admin.GetMQTopicStats:output_type -> airim.admin.MQResponse
-	37, // 97: airim.admin.admin.ListMQTTDevices:output_type -> airim.admin.MQTTDevicesResponse
-	38, // 98: airim.admin.admin.GetMQTTStatus:output_type -> airim.admin.MQTTStatusResponse
-	39, // 99: airim.admin.admin.GetPermissionStatus:output_type -> airim.admin.PermissionStatusResponse
-	43, // 100: airim.admin.admin.QueryRequestLogs:output_type -> airim.admin.LogsResponse
-	46, // 101: airim.admin.admin.GetServiceConfig:output_type -> airim.admin.ServiceConfigResponse
-	46, // 102: airim.admin.admin.PutServiceConfig:output_type -> airim.admin.ServiceConfigResponse
-	73, // [73:103] is the sub-list for method output_type
-	43, // [43:73] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	69, // 39: airim.admin.UpdateGatewayRateLimitRequest.limit:type_name -> airim.gateway.RateLimit
+	1,  // 40: airim.admin.GatewayRoutesResponse.status:type_name -> airim.admin.Status
+	70, // 41: airim.admin.GatewayRoutesResponse.routes:type_name -> airim.gateway.Route
+	1,  // 42: airim.admin.GatewayRateLimitResponse.status:type_name -> airim.admin.Status
+	70, // 43: airim.admin.GatewayRateLimitResponse.route:type_name -> airim.gateway.Route
+	1,  // 44: airim.admin.InvitationCodesResponse.status:type_name -> airim.admin.Status
+	71, // 45: airim.admin.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
+	1,  // 46: airim.admin.InvitationCodeResponse.status:type_name -> airim.admin.Status
+	71, // 47: airim.admin.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
+	3,  // 48: airim.admin.admin.Login:input_type -> airim.admin.LoginRequest
+	5,  // 49: airim.admin.admin.ChangePassword:input_type -> airim.admin.ChangePasswordRequest
+	4,  // 50: airim.admin.admin.Logout:input_type -> airim.admin.SessionRequest
+	4,  // 51: airim.admin.admin.Me:input_type -> airim.admin.SessionRequest
+	8,  // 52: airim.admin.admin.CreateAccount:input_type -> airim.admin.CreateAccountRequest
+	9,  // 53: airim.admin.admin.ListAccounts:input_type -> airim.admin.ListAccountsRequest
+	10, // 54: airim.admin.admin.SetAccountDisabled:input_type -> airim.admin.SetAccountDisabledRequest
+	13, // 55: airim.admin.admin.GetUser:input_type -> airim.admin.UserRequest
+	14, // 56: airim.admin.admin.ListUsers:input_type -> airim.admin.ListUsersRequest
+	15, // 57: airim.admin.admin.UpdateUser:input_type -> airim.admin.UpdateUserRequest
+	53, // 58: airim.admin.admin.GenerateInvitationCodes:input_type -> airim.admin.GenerateInvitationCodesRequest
+	54, // 59: airim.admin.admin.ListInvitationCodes:input_type -> airim.admin.ListInvitationCodesRequest
+	55, // 60: airim.admin.admin.DisableInvitationCode:input_type -> airim.admin.DisableInvitationCodeRequest
+	18, // 61: airim.admin.admin.GetRole:input_type -> airim.admin.GetRoleRequest
+	19, // 62: airim.admin.admin.ListRoles:input_type -> airim.admin.ListRolesRequest
+	20, // 63: airim.admin.admin.PutRole:input_type -> airim.admin.PutRoleRequest
+	21, // 64: airim.admin.admin.DeleteRole:input_type -> airim.admin.DeleteRoleRequest
+	24, // 65: airim.admin.admin.GetAccountRole:input_type -> airim.admin.AccountRoleRequest
+	25, // 66: airim.admin.admin.SetAccountRole:input_type -> airim.admin.SetAccountRoleRequest
+	4,  // 67: airim.admin.admin.ListServices:input_type -> airim.admin.SessionRequest
+	30, // 68: airim.admin.admin.DiscoverService:input_type -> airim.admin.DiscoverServiceRequest
+	32, // 69: airim.admin.admin.GetNodeMetrics:input_type -> airim.admin.NodeMetricsRequest
+	34, // 70: airim.admin.admin.ListMQTopics:input_type -> airim.admin.MQRequest
+	34, // 71: airim.admin.admin.GetMQTopicStats:input_type -> airim.admin.MQRequest
+	36, // 72: airim.admin.admin.ListMQTTDevices:input_type -> airim.admin.MQTTDevicesRequest
+	4,  // 73: airim.admin.admin.GetMQTTStatus:input_type -> airim.admin.SessionRequest
+	4,  // 74: airim.admin.admin.GetPermissionStatus:input_type -> airim.admin.SessionRequest
+	40, // 75: airim.admin.admin.QueryRequestLogs:input_type -> airim.admin.LogsRequest
+	44, // 76: airim.admin.admin.GetServiceConfig:input_type -> airim.admin.GetServiceConfigRequest
+	45, // 77: airim.admin.admin.PutServiceConfig:input_type -> airim.admin.PutServiceConfigRequest
+	47, // 78: airim.admin.admin.ListGatewayRoutes:input_type -> airim.admin.ListGatewayRoutesRequest
+	48, // 79: airim.admin.admin.GetGatewayRateLimit:input_type -> airim.admin.GetGatewayRateLimitRequest
+	49, // 80: airim.admin.admin.UpdateGatewayRateLimit:input_type -> airim.admin.UpdateGatewayRateLimitRequest
+	50, // 81: airim.admin.admin.ResetGatewayRateLimit:input_type -> airim.admin.ResetGatewayRateLimitRequest
+	7,  // 82: airim.admin.admin.Login:output_type -> airim.admin.SessionResponse
+	7,  // 83: airim.admin.admin.ChangePassword:output_type -> airim.admin.SessionResponse
+	2,  // 84: airim.admin.admin.Logout:output_type -> airim.admin.EmptyResponse
+	11, // 85: airim.admin.admin.Me:output_type -> airim.admin.AccountResponse
+	11, // 86: airim.admin.admin.CreateAccount:output_type -> airim.admin.AccountResponse
+	12, // 87: airim.admin.admin.ListAccounts:output_type -> airim.admin.AccountsResponse
+	11, // 88: airim.admin.admin.SetAccountDisabled:output_type -> airim.admin.AccountResponse
+	16, // 89: airim.admin.admin.GetUser:output_type -> airim.admin.UserResponse
+	17, // 90: airim.admin.admin.ListUsers:output_type -> airim.admin.UsersResponse
+	16, // 91: airim.admin.admin.UpdateUser:output_type -> airim.admin.UserResponse
+	56, // 92: airim.admin.admin.GenerateInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
+	56, // 93: airim.admin.admin.ListInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
+	57, // 94: airim.admin.admin.DisableInvitationCode:output_type -> airim.admin.InvitationCodeResponse
+	22, // 95: airim.admin.admin.GetRole:output_type -> airim.admin.RoleResponse
+	23, // 96: airim.admin.admin.ListRoles:output_type -> airim.admin.RolesResponse
+	22, // 97: airim.admin.admin.PutRole:output_type -> airim.admin.RoleResponse
+	22, // 98: airim.admin.admin.DeleteRole:output_type -> airim.admin.RoleResponse
+	26, // 99: airim.admin.admin.GetAccountRole:output_type -> airim.admin.AccountRoleResponse
+	26, // 100: airim.admin.admin.SetAccountRole:output_type -> airim.admin.AccountRoleResponse
+	29, // 101: airim.admin.admin.ListServices:output_type -> airim.admin.ServicesResponse
+	31, // 102: airim.admin.admin.DiscoverService:output_type -> airim.admin.NodesResponse
+	33, // 103: airim.admin.admin.GetNodeMetrics:output_type -> airim.admin.NodeMetricsResponse
+	35, // 104: airim.admin.admin.ListMQTopics:output_type -> airim.admin.MQResponse
+	35, // 105: airim.admin.admin.GetMQTopicStats:output_type -> airim.admin.MQResponse
+	37, // 106: airim.admin.admin.ListMQTTDevices:output_type -> airim.admin.MQTTDevicesResponse
+	38, // 107: airim.admin.admin.GetMQTTStatus:output_type -> airim.admin.MQTTStatusResponse
+	39, // 108: airim.admin.admin.GetPermissionStatus:output_type -> airim.admin.PermissionStatusResponse
+	43, // 109: airim.admin.admin.QueryRequestLogs:output_type -> airim.admin.LogsResponse
+	46, // 110: airim.admin.admin.GetServiceConfig:output_type -> airim.admin.ServiceConfigResponse
+	46, // 111: airim.admin.admin.PutServiceConfig:output_type -> airim.admin.ServiceConfigResponse
+	51, // 112: airim.admin.admin.ListGatewayRoutes:output_type -> airim.admin.GatewayRoutesResponse
+	52, // 113: airim.admin.admin.GetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	52, // 114: airim.admin.admin.UpdateGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	52, // 115: airim.admin.admin.ResetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	82, // [82:116] is the sub-list for method output_type
+	48, // [48:82] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_admin_api_proto_init() }
@@ -3587,13 +4030,15 @@ func file_admin_api_proto_init() {
 	}
 	file_admin_api_proto_msgTypes[14].OneofWrappers = []any{}
 	file_admin_api_proto_msgTypes[44].OneofWrappers = []any{}
+	file_admin_api_proto_msgTypes[48].OneofWrappers = []any{}
+	file_admin_api_proto_msgTypes[49].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_api_proto_rawDesc), len(file_admin_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   52,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

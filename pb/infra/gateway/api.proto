@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package airim.gateway;
+
+import "options/method.proto";
+
+option go_package = "github.com/nyan233/airim/infra/service/gateway/client/pb";
+
+service gateway {
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  option (airim.map_status_errors) = true;
+  rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListRoutes(ListRoutesRequest) returns (ListRoutesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetRateLimit(RouteRequest) returns (RouteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc UpdateRateLimit(UpdateRateLimitRequest) returns (RouteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ResetRateLimit(ResetRateLimitRequest) returns (RouteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+}
+
+enum ErrorCode {
+  GATEWAY_SUCCESS = 0;
+  GATEWAY_SYSTEM = -1;
+  GATEWAY_INVALID_ARGUMENT = 10001;
+  GATEWAY_NOT_FOUND = 10002;
+  GATEWAY_CONFLICT = 10003;
+  GATEWAY_RATE_LIMITED = 10004;
+  GATEWAY_LIMITER_UNAVAILABLE = 10005;
+  GATEWAY_PERMISSION_DENIED = 10006;
+}
+
+message Status {
+  ErrorCode code = 1;
+  string message = 2;
+  string source = 3;
+}
+
+message RegisterServiceRequest {
+  airim.ServiceMetadata metadata = 1;
+  string node_id = 2;
+}
+
+message RegisterServiceResponse { Status status = 1; }
+
+message ListRoutesRequest {
+  string after_route = 1;
+  uint32 limit = 2;
+  string service = 3;
+  string method = 4;
+}
+
+message ListRoutesResponse {
+  Status status = 1;
+  repeated Route routes = 2;
+  string next_route = 3;
+}
+
+message RouteRequest { string route = 1; }
+message RouteResponse {
+  Status status = 1;
+  Route route = 2;
+}
+
+message RateLimit {
+  uint32 rate_per_second = 1;
+  uint32 burst = 2;
+}
+
+message Route {
+  string route = 1;
+  airim.ServiceKind kind = 2;
+  airim.MethodVisibility visibility = 3;
+  RateLimit default_limit = 4;
+  RateLimit effective_limit = 5;
+  bool overridden = 6;
+  // Pass this value when updating or resetting the limit.
+  uint64 version = 7;
+}
+
+message UpdateRateLimitRequest {
+  string route = 1;
+  RateLimit limit = 2;
+  uint64 version = 3;
+}
+
+message ResetRateLimitRequest {
+  string route = 1;
+  uint64 version = 2;
+}

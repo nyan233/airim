@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -21,42 +22,67 @@ type rpcMethods struct {
 	server *Server
 }
 
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
 func serve(ctx context.Context, server *Server) error {
 	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
 }
 
-func (m *rpcMethods) PutRole(ctx *lrpcctx.Context, req *pb.PutRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "permission",
+		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
+		Methods: []*options.MethodMetadata{
+			{Name: "PutRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DeleteRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListRoles", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetSubjectRole", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetSubject", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListSubjects", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Check", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) PutRole(ctx *lrpcctx.Context, req *pb.PutRoleRequest) (*pb.RoleResponse, error) {
 	return m.server.PutRole(ctx, req)
 }
 
-func (m *rpcMethods) GetRole(ctx *lrpcctx.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcHandlers) GetRole(ctx *lrpcctx.Context, req *pb.GetRoleRequest) (*pb.RoleResponse, error) {
 	return m.server.GetRole(ctx, req)
 }
 
-func (m *rpcMethods) DeleteRole(ctx *lrpcctx.Context, req *pb.DeleteRoleRequest) (*pb.RoleResponse, error) {
+func (m *rpcHandlers) DeleteRole(ctx *lrpcctx.Context, req *pb.DeleteRoleRequest) (*pb.RoleResponse, error) {
 	return m.server.DeleteRole(ctx, req)
 }
 
-func (m *rpcMethods) ListRoles(ctx *lrpcctx.Context, req *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
+func (m *rpcHandlers) ListRoles(ctx *lrpcctx.Context, req *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
 	return m.server.ListRoles(ctx, req)
 }
 
-func (m *rpcMethods) SetSubjectRole(ctx *lrpcctx.Context, req *pb.SetSubjectRoleRequest) (*pb.SubjectResponse, error) {
+func (m *rpcHandlers) SetSubjectRole(ctx *lrpcctx.Context, req *pb.SetSubjectRoleRequest) (*pb.SubjectResponse, error) {
 	return m.server.SetSubjectRole(ctx, req)
 }
 
-func (m *rpcMethods) GetSubject(ctx *lrpcctx.Context, req *pb.GetSubjectRequest) (*pb.SubjectResponse, error) {
+func (m *rpcHandlers) GetSubject(ctx *lrpcctx.Context, req *pb.GetSubjectRequest) (*pb.SubjectResponse, error) {
 	return m.server.GetSubject(ctx, req)
 }
 
-func (m *rpcMethods) ListSubjects(ctx *lrpcctx.Context, req *pb.ListSubjectsRequest) (*pb.ListSubjectsResponse, error) {
+func (m *rpcHandlers) ListSubjects(ctx *lrpcctx.Context, req *pb.ListSubjectsRequest) (*pb.ListSubjectsResponse, error) {
 	return m.server.ListSubjects(ctx, req)
 }
 
-func (m *rpcMethods) Check(ctx *lrpcctx.Context, req *pb.CheckRequest) (*pb.CheckResponse, error) {
+func (m *rpcHandlers) Check(ctx *lrpcctx.Context, req *pb.CheckRequest) (*pb.CheckResponse, error) {
 	return m.server.Check(ctx, req)
 }
 
-func (m *rpcMethods) GetNodeStatus(ctx *lrpcctx.Context, req *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {
+func (m *rpcHandlers) GetNodeStatus(ctx *lrpcctx.Context, req *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {
 	return m.server.GetNodeStatus(ctx, req)
 }

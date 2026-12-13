@@ -1,12 +1,42 @@
 package rpc
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
+	metakvpb "github.com/nyan233/airim/infra/service/metakv/client/pb"
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
+
+func TestGatewayCatalogPermissionScope(t *testing.T) {
+	policy := newPermission([]string{"gateway", "blocked"})
+	for _, tc := range []struct {
+		method, key, caller string
+		allowed             bool
+	}{
+		{"metakv.Get", "gateway/route-catalog/v1", "gateway", true},
+		{"metakv.Put", "gateway/route-catalog/v1", "gateway", true},
+		{"metakv.Get", "service/user/config", "gateway", false},
+		{"metakv.Put", "gateway/route-catalog/v1/extra", "gateway", false},
+		{"metakv.Delete", "gateway/route-catalog/v1", "gateway", false},
+		{"metakv.Watch", "gateway/route-catalog/v1", "gateway", false},
+		{"database.Get", "gateway/route-catalog/v1", "gateway", false},
+		{"metakv.Get", "gateway/route-catalog/v1", "blocked", false},
+	} {
+		t.Run(tc.method+"/"+tc.key+"/"+tc.caller, func(t *testing.T) {
+			ctx := lrpcctx.NewContext(t.Context())
+			ctx.ServiceName = tc.method
+			ctx.Header.Store(HeaderFromService, tc.caller)
+			err := policy.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(&metakvpb.GetRequest{Key: tc.key})}, nil)
+			if (err == nil) != tc.allowed {
+				t.Fatalf("allowed=%v, error=%v", tc.allowed, err)
+			}
+		})
+	}
+}
 
 func TestPermissionRejectsDeniedCaller(t *testing.T) {
 	t.Setenv(denyFromEnv, "gateway")

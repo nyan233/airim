@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/token"
@@ -33,15 +34,19 @@ type serviceDefinition struct {
 	packageName string
 	isInfra     bool
 	mapErrors   bool
+	kind        options.ServiceKind
 	methods     []method
 }
 
 type method struct {
-	name     string
-	location string
-	implFile string
-	input    goType
-	output   goType
+	name       string
+	location   string
+	implFile   string
+	input      goType
+	output     goType
+	visibility options.MethodVisibility
+	rate       uint32
+	burst      uint32
 }
 
 type goType struct {
@@ -222,9 +227,15 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			pkg = "service_" + pkg
 		}
 		def := serviceDefinition{name: service, protoFile: name, dir: dir, packageName: pkg, isInfra: isInfra}
-		if opts, ok := s.Desc.Options().(*descriptorpb.ServiceOptions); ok {
-			def.mapErrors = proto.GetExtension(opts, options.E_MapStatusErrors).(bool)
+		opts, _ := s.Desc.Options().(*descriptorpb.ServiceOptions)
+		def.mapErrors = proto.GetExtension(opts, options.E_MapStatusErrors).(bool)
+		def.kind = proto.GetExtension(opts, options.E_ServiceKind).(options.ServiceKind)
+		switch def.kind {
+		case options.ServiceKind_SERVICE_KIND_INFRA, options.ServiceKind_SERVICE_KIND_BIZ:
+		default:
+			return nil, fmt.Errorf("pb/%s: service %q must declare a valid airim.service_kind", name, service)
 		}
+		defaultRate := cmp.Or(proto.GetExtension(opts, options.E_DefaultRatePerSecond).(uint32), uint32(100))
 		names := make(map[string]string)
 		for _, m := range s.Methods {
 			location := file.Desc.SourceLocations().ByDescriptor(m.Desc)
@@ -239,16 +250,30 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 				return nil, fmt.Errorf("%s and %s both map to Go method %s", previous, where, m.GoName)
 			}
 			names[m.GoName] = where
+			methodOpts, _ := m.Desc.Options().(*descriptorpb.MethodOptions)
 			impl := "server.go"
-			if opts, ok := m.Desc.Options().(*descriptorpb.MethodOptions); ok && proto.HasExtension(opts, options.E_ImplFile) {
-				impl = proto.GetExtension(opts, options.E_ImplFile).(string)
+			if proto.HasExtension(methodOpts, options.E_ImplFile) {
+				impl = proto.GetExtension(methodOpts, options.E_ImplFile).(string)
 			}
 			if !validImplFile(impl) {
 				return nil, fmt.Errorf("%s: impl_file %q must name a Go source file in the service package", where, impl)
 			}
+			visibility := proto.GetExtension(methodOpts, options.E_Visibility).(options.MethodVisibility)
+			switch visibility {
+			case options.MethodVisibility_METHOD_VISIBILITY_INTERNAL:
+			case options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL:
+				if def.kind == options.ServiceKind_SERVICE_KIND_INFRA {
+					return nil, fmt.Errorf("%s: infrastructure service methods must be internal", where)
+				}
+			default:
+				return nil, fmt.Errorf("%s: method must declare a valid airim.visibility", where)
+			}
+			rate := cmp.Or(proto.GetExtension(methodOpts, options.E_RatePerSecond).(uint32), defaultRate)
+			burst := cmp.Or(proto.GetExtension(methodOpts, options.E_Burst).(uint32), rate)
 			def.methods = append(def.methods, method{
 				name: m.GoName, location: where, implFile: impl,
 				input: typeOf(plugin, m.Input), output: typeOf(plugin, m.Output),
+				visibility: visibility, rate: rate, burst: burst,
 			})
 		}
 		definitions = append(definitions, def)

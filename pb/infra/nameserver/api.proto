@@ -2,12 +2,21 @@ syntax = "proto3";
 
 package airim.nameserver;
 
+import "options/method.proto";
+
 option go_package = "github.com/nyan233/airim/infra/service/nameserver/client/pb";
 
 service nameserver {
-  rpc Register(RegisterRequest) returns (RegisterResponse);
-  rpc Unregister(UnregisterRequest) returns (UnregisterResponse);
-  rpc Discover(DiscoverRequest) returns (DiscoverResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc Register(RegisterRequest) returns (RegisterResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Unregister(UnregisterRequest) returns (UnregisterResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
 
 message RegisterRequest {

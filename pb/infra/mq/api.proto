@@ -1,5 +1,7 @@
 syntax = "proto3";
 package airim.mq;
+
+import "options/method.proto";
 option go_package = "github.com/nyan233/airim/infra/service/mq/client/pb";
 
 enum ErrorCode {
@@ -159,35 +161,98 @@ message StateEntry { string key = 1; bytes value = 2; }
 message StateBatch { repeated StateEntry updates = 1; }
 
 service mq {
-  rpc Publish(PublishRequest) returns (PublishResponse);
-  rpc PublishBatch(PublishBatchRequest) returns (PublishBatchResponse);
-  rpc CreateTopic(AdminRequest) returns (AdminResponse);
-  rpc GetTopic(AdminRequest) returns (AdminResponse);
-  rpc ListTopics(AdminRequest) returns (AdminResponse);
-  rpc UpdateTopic(AdminRequest) returns (AdminResponse);
-  rpc DeleteTopic(AdminRequest) returns (AdminResponse);
-  rpc CreateSubscription(AdminRequest) returns (AdminResponse);
-  rpc GetSubscription(AdminRequest) returns (AdminResponse);
-  rpc ListSubscriptions(AdminRequest) returns (AdminResponse);
-  rpc UpdateSubscription(AdminRequest) returns (AdminResponse);
-  rpc DeleteSubscription(AdminRequest) returns (AdminResponse);
-  rpc GetTopicStats(AdminRequest) returns (AdminResponse);
-  rpc ListPartitions(AdminRequest) returns (AdminResponse);
-  rpc GetSubscriptionStats(AdminRequest) returns (AdminResponse);
-  rpc ListDeliveries(AdminRequest) returns (AdminResponse);
-  rpc GetDelivery(AdminRequest) returns (AdminResponse);
-  rpc GetMessage(AdminRequest) returns (AdminResponse);
-  rpc ListMessages(AdminRequest) returns (AdminResponse);
-  rpc PausePublish(AdminRequest) returns (AdminResponse);
-  rpc ResumePublish(AdminRequest) returns (AdminResponse);
-  rpc PauseDelivery(AdminRequest) returns (AdminResponse);
-  rpc ResumeDelivery(AdminRequest) returns (AdminResponse);
-  rpc RetryDelivery(AdminRequest) returns (AdminResponse);
-  rpc CreateReplay(AdminRequest) returns (AdminResponse);
-  rpc GetOperation(AdminRequest) returns (AdminResponse);
-  rpc ListOperations(AdminRequest) returns (AdminResponse);
-  rpc ListAdminOperations(AdminRequest) returns (AdminResponse);
-  rpc ListNodes(AdminRequest) returns (AdminResponse);
-  rpc GetNodeStatus(AdminRequest) returns (AdminResponse);
-  rpc DrainNode(AdminRequest) returns (AdminResponse);
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc Publish(PublishRequest) returns (PublishResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc PublishBatch(PublishBatchRequest) returns (PublishBatchResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc CreateTopic(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetTopic(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListTopics(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc UpdateTopic(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DeleteTopic(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc CreateSubscription(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetSubscription(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListSubscriptions(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc UpdateSubscription(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DeleteSubscription(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetTopicStats(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListPartitions(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetSubscriptionStats(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListDeliveries(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetDelivery(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetMessage(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListMessages(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc PausePublish(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ResumePublish(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc PauseDelivery(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ResumeDelivery(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc RetryDelivery(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc CreateReplay(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetOperation(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListOperations(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListAdminOperations(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ListNodes(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc GetNodeStatus(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DrainNode(AdminRequest) returns (AdminResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
 }
