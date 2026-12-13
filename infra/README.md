@@ -85,7 +85,7 @@ infra/
 
 `from_service` 由 RPC 客户端自动填为当前进程的服务名（由 `rpc.Main(service, ...)` 配置），因此下游看到的是直接调用方，而不是最初入口。`req_id` 由入口服务生成并沿调用链继续传播，用来关联一次外部请求。调用下游不需要手工修改 `from_service`；如果确实需要覆盖，可在调用前自行 `WithHeaders`，但当前实现总是以本进程服务名发送。
 
-服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认给 metakv、database、storage 设置 `gateway`，这样经网关转发的外部调用即使绕过了网关白名单也会被拒绝；nameserver 需要被网关用于服务发现，不设置该变量。`from_service` 不是认证信息，该策略只作为内网边界和误配置防护，不能阻止内网调用方伪造头。
+服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认给 metakv、database、storage 设置 `gateway`，这样经网关转发的外部调用会被拒绝；metakv 仅对 gateway 自身控制面放行 Get/Put 专用 key `gateway/route-catalog/v1`，其余 key 和 Delete/Watch 仍拒绝。nameserver 需要被网关用于服务发现，不设置该变量。`from_service` 不是认证信息，该策略只作为内网边界和误配置防护，不能阻止内网调用方伪造头。
 
 ```go
 // from_service 由客户端自动附带；调用方只需要提供入口生成的 req_id。
@@ -256,7 +256,7 @@ storage 为消息附件、头像和业务产生的二进制数据提供上传服
 
 **部署。** storage 与其他服务一并通过 Docker Compose 拉取和启动。内网 RPC 和上传 HTTP 监听端口分别登记在 `services.json`。首版使用专用命名卷保存文件和上传通道元数据，支持单实例运行。通道有效期为 15 分钟，每次申请最多 100 MiB。上传成功后，持有资源 URL 的调用方可以读取该文件，资源 URL 不随上传通道过期。部署配置为客户端提供可达的外部基址。
 
-Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，可临时清空该变量并在网关白名单中加入 `storage/ApplyUpload`，或编写 Go 客户端直接调用；上传地址本身仍然是客户端可访问的 HTTP URL。
+Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，应使用受信内网中的 Go RPC 客户端；HTTP 网关不能通过配置开放 infra 方法。上传地址本身仍然是客户端可访问的 HTTP URL。
 
 ## MQTT
 
@@ -290,7 +290,7 @@ MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册
 2. 网关将请求体作为一个已编码的 JSON 参数调用 `GetUser`。例如，HTTP 请求体 `{"id":42}` 在 RPC 负载中仍是 JSON 对象。转发时须保留数值精度，并避免将整个对象再次编码为字符串或 Base64。
 3. 下游 JSON 编解码器将请求读入方法声明的 Go 请求类型，将处理结果编码为 JSON。网关取出响应负载，以 `application/json` 返回给 HTTP 调用方。
 
-对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，具体 HTTP 状态码和错误体待定义。只有显式开放的方法进入网关路由，database 的运维 `Raw` 留在内网。infra 服务默认通过 `AIRIM_RPC_DENY_FROM_SERVICE=gateway` 拒绝经网关转发的调用（nameserver 因网关服务发现需要除外），因此即使网关白名单误配，外部也到不了 database、metakv 和 storage。
+对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，限流返回 HTTP 429 与 gateway PB 错误码，依赖不可用返回 503。只有 PB 标注 biz/external 且具有有效节点登记的方法进入路由；环境方法白名单只可进一步收紧。infra 与 internal 方法不能由配置开放，database 的运维 `Raw` 留在内网。网关自身的服务发现与专用元数据存储属于内部控制面调用。
 
 ## 服务配置
 
@@ -311,3 +311,5 @@ RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 nam
 基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、Compose 集成、查询示例与保留策略见[日志基础设施设计](logging.md)。
 
 Swarm stack 默认部署 Vector 和 VictoriaLogs。本地联调可以用 [日志 Compose 清单](deploy/compose.logs.yaml) 启用。综合管理平台后端使用 `infra/logquery` 按 `req_id` 查询请求，再通过 `call_from_id` 连接各跳调用。
+
+网关的 PB 可见性、启动注册、共享限流与管理员覆盖配置见 [网关路由与限流](../docs/GATEWAY.md)。

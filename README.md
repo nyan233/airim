@@ -31,7 +31,7 @@ docker compose exec metakv metakvctl get greeting
 
 ## 开发与部署
 
-管理台页面由管理网关提供。启动 Compose 后访问 [http://127.0.0.1:8082/admin/](http://127.0.0.1:8082/admin/)。[adminweb 前端与发布说明](service/adminweb/README.md)
+管理台页面由管理网关提供。启动 Compose 后访问 [http://127.0.0.1:8082/admin/](http://127.0.0.1:8082/admin/)。[adminweb 前端与发布说明](service/adminweb/README.md)。管理 API 也可通过业务网关访问，使用独立管理员会话。接口可见性和默认限流由 PB 声明，多网关通过 Valkey 共享额度，后台「接口限流」可修改或恢复配置。[网关设计](docs/GATEWAY.md)
 
 ### 服务端集成测试
 
@@ -45,7 +45,7 @@ bash infra/deploy/test-compose.sh
 
 测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和管理网关端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
 
-CI 额外在回环地址开放数据库 RPC 端口 18522（`AIRIM_CI_DATABASE_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。普通 Compose 与 Swarm 不暴露该端口。
+CI 额外在回环地址开放数据库 RPC 端口 18522（`AIRIM_CI_DATABASE_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。CI 也会在回环地址开放 Valkey 端口 18679（`AIRIM_CI_VALKEY_PORT` 可覆盖），验证原子共享限流。普通 Compose 与 Swarm 不暴露这两个端口。
 
 sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 和 `database` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
 

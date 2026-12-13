@@ -19,6 +19,10 @@ export AIRIM_TEST_DATABASE_ADDR="127.0.0.1:${AIRIM_CI_DATABASE_PORT:-18522}"
 export AIRIM_STORAGE_PUBLIC_URL="http://$AIRIM_STORAGE_HTTP_BIND"
 export AIRIM_MQTT_PUBLIC_URL="ws://127.0.0.1:$AIRIM_MQTT_WS_PORT/mqtt"
 export AIRIM_STORAGE_APPLY_TOKEN
+export AIRIM_VALKEY_PASSWORD
+AIRIM_VALKEY_PASSWORD=$(openssl rand -hex 32)
+export AIRIM_GATEWAY_TEST_VALKEY_ADDR="127.0.0.1:${AIRIM_CI_VALKEY_PORT:-18679}"
+export AIRIM_GATEWAY_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
 export AIRIM_MEDIA_STORAGE_KEY
 AIRIM_STORAGE_APPLY_TOKEN=$(openssl rand -hex 32)
 AIRIM_MEDIA_STORAGE_KEY=$(openssl rand -base64 32)
@@ -58,8 +62,10 @@ jq '.syscalls += [
     {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
 ]' "$profile_dir/default.json" > "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
 
+"${compose[@]}" pull valkey
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
+go -C "$root/infra" test ./service/gateway -run '^TestValkeyLimiter$' -count=1 -timeout 1m -v
 go -C "$root/service/admin" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
 
 # Admin integration bootstraps root and changes its test-only password. Create

@@ -31,6 +31,18 @@ x-health: &health
   start_period: 5s
 
 services:
+  valkey:
+    image: valkey/valkey:9.2.2-alpine
+    environment:
+      VALKEY_PASSWORD: "${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}"
+    command: [sh, -c, 'exec valkey-server --requirepass "$$VALKEY_PASSWORD" --maxmemory 256mb --maxmemory-policy noeviction --save "" --appendonly no']
+    healthcheck:
+      test: [CMD-SHELL, 'VALKEYCLI_AUTH="$$VALKEY_PASSWORD" valkey-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   metakv:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}metakv:${AIRIM_VERSION:-dev}
@@ -42,11 +54,11 @@ services:
       AIRIM_ADVERTISE_HOST: metakv
       # KV values may contain arbitrary application data; RPC payload snapshots
       # stay off by default and can be re-enabled for troubleshooting.
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
       # Infra services are internal-only; calls forwarded by the gateway carry
       # from_service=gateway and are rejected.
-      AIRIM_RPC_DENY_FROM_SERVICE: gateway
     volumes: [metakv-data:/var/lib/airim]
     healthcheck:
       <<: *health
@@ -324,12 +336,17 @@ services:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}
     depends_on:
+      valkey: {condition: service_healthy}
       nameserver: {condition: service_healthy}
       admin: {condition: service_healthy}
     environment:
       <<: *env
+      AIRIM_ADVERTISE_HOST: admin-gateway
+      AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
+      AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
+      AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}
       AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
-      AIRIM_GATEWAY_METHODS: "admin/Login,admin/ChangePassword,admin/Logout,admin/Me,admin/CreateAccount,admin/ListAccounts,admin/SetAccountDisabled,admin/GetUser,admin/ListUsers,admin/UpdateUser,admin/GetRole,admin/ListRoles,admin/PutRole,admin/DeleteRole,admin/GetAccountRole,admin/SetAccountRole,admin/ListServices,admin/DiscoverService,admin/GetNodeMetrics,admin/ListMQTopics,admin/GetMQTopicStats,admin/ListMQTTDevices,admin/GetMQTTStatus,admin/GetPermissionStatus,admin/QueryRequestLogs,admin/GetServiceConfig,admin/PutServiceConfig,admin/GenerateInvitationCodes,admin/ListInvitationCodes,admin/DisableInvitationCode"
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-}"
     ports: ["127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}:8080"]
     healthcheck:
       <<: *health
@@ -342,10 +359,15 @@ services:
       <<: *build
       args: {SERVICE: gateway}
     depends_on:
+      valkey: {condition: service_healthy}
       nameserver: {condition: service_healthy}
     environment:
       <<: *env
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-user/Register,user/Login,user/Logout,user/GetProfile,user/GetMyProfile,user/UpdateProfile,user/ApplyAvatarUpload,user/SetAvatar,user/RefreshSession,user/GetConversationPreferences,user/SetConversationPreferences,user/ListBlockedUsers,contact/Apply,contact/Respond,contact/Remove,contact/Update,contact/List,message/Send,message/Revoke,message/Sync,message/History,message/ConfirmSync,message/CheckStatus,message/MarkRead,message/GetReadState,message/ListConversations,group/Create,group/Get,group/Update,group/AddMember,group/RemoveMember,group/SetMember,group/ListMembers,group/ListMyGroups,media/BeginUpload,media/UploadChunk,media/CompleteUpload,media/Get,media/DownloadChunk,key/Publish,key/Revoke,key/List,message/ListGroupConversations}"
+      AIRIM_ADVERTISE_HOST: gateway
+      AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
+      AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
+      AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}
+      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-}"
     ports: ["${AIRIM_GATEWAY_HTTP_BIND:-127.0.0.1:8080}:8080"]
     healthcheck:
       <<: *health

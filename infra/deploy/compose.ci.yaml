@@ -1,4 +1,6 @@
 services:
+  valkey:
+    ports: ["127.0.0.1:${AIRIM_CI_VALKEY_PORT:-18679}:6379"]
   metakv:
     security_opt:
       - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"

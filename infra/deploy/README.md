@@ -13,6 +13,7 @@ export AIRIM_VERSION=your-release-tag
 export AIRIM_DATA_NODE=your-swarm-node-id
 export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
 export AIRIM_CONFIG_REVISION=1
+export AIRIM_VALKEY_PASSWORD="$(openssl rand -hex 32)"
 
 # 给节点打放置标签；同一节点可以同时承载基础设施和业务服务。
 docker node update --label-add airim.infra=true <infra-node-id>
@@ -37,6 +38,18 @@ docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
 同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+
+## 网关目录与共享限流
+
+PB 元数据决定 HTTP 路由，不再维护默认业务方法白名单。只有 biz 服务的 external RPC 可转发，admin 的外部 API 同样可经业务网关访问，其管理员会话与 IM 会话独立。`AIRIM_GATEWAY_METHODS` 可选且只能进一步缩小开放范围。
+
+所有 gateway 实例通过内部 RPC 8083 接收服务目录注册，服务每 10 秒续期。`services.json` 新增了该端口，升级时需递增 `AIRIM_CONFIG_REVISION`，并重新生成和部署各服务；尚未上报元数据的旧节点不能接收 HTTP 转发。目录与限流覆盖保存在 metakv，不能通过公共 HTTP 调用 gateway 的配置 RPC。
+
+Compose / Swarm 增加固定版本的官方 Valkey 镜像，只供内部网络访问，不发布 6379。默认内存上限 256 MiB，使用 noeviction，限流计数不做持久化；管理员配置不存 Valkey。Swarm 必须配置 `AIRIM_VALKEY_PASSWORD`，本地 `.swarm-local.env` 也应增加该变量。Compose 的开发密码仅供本地使用，可通过同名变量替换。
+
+网关通过 `AIRIM_GATEWAY_VALKEY_ADDR`（默认 `valkey:6379`）连接共享实例，密码通过 `AIRIM_GATEWAY_VALKEY_PASSWORD` 传入。`AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS` 默认空；只有明确可信的代理来源才允许解析转发 IP。Swarm ingress 或反向代理可能改变来源 IP，应按实际入口拓扑配置，不能信任任意客户端传入的 X-Forwarded-For。
+
+当前清单为单实例 Valkey；增加 replicas 不能替代主从或集群配置。Valkey 故障时网关拒绝需要限流的请求，恢复后重连；重启会重置短期桶状态。部署与限流协议详情见 [网关设计](../../docs/GATEWAY.md)。
 
 ## 日志与指标
 

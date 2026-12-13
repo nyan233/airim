@@ -7,8 +7,14 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 - 使用 Go 编写微服务，使用 `littlerpc` 进行 RPC 通信。
 - 项目计划自研数据库中间件。关系数据库的 ORM 可按需自行实现，选型时应考虑与该中间件的兼容性。
 - B-tree KV 存储使用 `sokv`。
-- KV 缓存使用进程内 LRU 缓存，不引入 Redis。
+- 通用 KV 缓存使用进程内 LRU 缓存。gateway 的跨实例限流使用 Valkey 共享令牌桶；接口目录与管理员覆盖配置保存在 metakv。
 - JSON 编解码使用 `jjs-go`。
+
+### 接口元数据
+
+- PB 服务显式声明 `airim.service_kind`（infra / biz），每个 RPC 显式声明 `airim.visibility`（internal / external）；未指定的定义由生成器拒绝。
+- gateway 仅转发 biz 服务的 external 接口，admin 也是 biz，使用独立管理员鉴权。基础设施与内部接口不允许经 HTTP 转发。
+- 默认限流由 PB 服务和方法 options 定义；管理员覆盖与 PB 默认分离，不得通过限流配置改变接口可见性。见 [网关路由与限流](docs/GATEWAY.md)。
 
 ### 服务错误码
 
