@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="AirIM" Manufacturer="AirIM" Version="$(AppVersion)"
+           UpgradeCode="55A33F53-26F8-4D97-85C7-8567E43376BA"
+           Scope="perMachine" Language="1033">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of AirIM is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="AirIM" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="AirIM" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(ReleaseDir)\**" />
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="INSTALLFOLDER" Guid="*">
+      <Shortcut Id="AirIMStartMenu" Directory="ProgramMenuFolder" Name="AirIM"
+                Target="[INSTALLFOLDER]airim_desktop.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\AirIM" Name="Installed"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>

@@ -23,6 +23,8 @@ flutter run -d <device-id>
 
 Gradle 自动调用 `client/mobile/build-android.sh` 构建并打包 arm64-v8a 和 x86_64 的 Go 动态库，使用 16 KiB 页对齐。当前 release APK 使用本地调试签名便于安装；正式分发前应配置自己的发布签名。Android 禁用应用数据云备份及设备迁移，以避免复制会话状态与设备密钥。
 
+在 Windows 上，Gradle 改用 `client/mobile/build-android.ps1` 构建相同的 Go 动态库；在 `client/desktop/` 运行 `flutter build apk --release --target-platform android-arm64,android-x64` 即可。需先安装 Android SDK、NDK 和 JDK 21，并让 `flutter`、`go` 可在 PATH 中找到。
+
 Android 和 iOS 使用 Flutter `video_player` 播放下载后的音视频文件。Android 由 Media3 ExoPlayer 解码，iOS 由 AVFoundation 播放。Windows、macOS 和 Linux 继续使用 `media_kit`。
 
 ## iOS

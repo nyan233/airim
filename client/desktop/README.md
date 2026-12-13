@@ -50,6 +50,8 @@ flutter pub get
 
 发布时分发整个 Release 目录，包含 `airim.dll`、Flutter 引擎、插件和 data。开发时先生成 native/airim.dll，再 `flutter run -d windows`。
 
+需要单文件安装包时，安装 WiX Toolset CLI 6（`dotnet tool install --global wix --version 6.0.2`），在 Release 构建后运行 `./tool/build_msi.ps1`。MSI 输出在 `build/installers/`，会安装完整客户端及开始菜单快捷方式。
+
 ## 本地测试
 
 默认网关 `http://localhost:8080`，对应仓库的 Swarm 测试环境。登录页底部可以修改服务器地址。普通聊天账号与后台管理员不同，请在客户端注册账号，不要使用后台 root 凭据。

@@ -60,7 +60,14 @@ val buildAirimNative by tasks.registering(BuildAirimNative::class) {
     doFirst {
         environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
     }
-    commandLine("bash", "mobile/build-android.sh", outputDirectory.get().asFile.absolutePath)
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        commandLine(
+            "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+            "mobile/build-android.ps1", outputDirectory.get().asFile.absolutePath,
+        )
+    } else {
+        commandLine("bash", "mobile/build-android.sh", outputDirectory.get().asFile.absolutePath)
+    }
 }
 
 androidComponents.onVariants { variant ->
