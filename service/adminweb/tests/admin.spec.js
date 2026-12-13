@@ -262,3 +262,174 @@ test("mobile navigation, restricted routes and expired sessions", async ({
     fullPage: true,
   });
 });
+
+test("generate, copy, filter, paginate and disable invitation codes", async ({
+  page,
+  context,
+}) => {
+  const availableCode = "f3e450b1a160c1d2";
+  const secondCode = "f4e450b1a160c1d2";
+  const used = {
+    code: "00aabbccddeeff11",
+    created_at: 1700000000,
+    used_at: 1700000100,
+    used_by_user_id: 101,
+  };
+  const invitations = [];
+  const requests = await mock(page, {
+    override(method, body, response) {
+      if (method === "GenerateInvitationCodes") {
+        invitations.push(
+          ...[availableCode, secondCode].map((code) => ({
+            code,
+            created_at: 1700000000,
+          })),
+        );
+        return { invitations };
+      }
+      if (method === "ListInvitationCodes") {
+        if (body.state === "used") return { invitations: [used] };
+        if (body.code) {
+          return {
+            invitations: invitations.filter((item) => item.code === body.code),
+          };
+        }
+        if (body.after_code) return { invitations };
+        return { invitations: [used], next_after_code: used.code };
+      }
+      if (method === "DisableInvitationCode") {
+        invitations[0].disabled = true;
+        return { invitation: invitations[0] };
+      }
+      return response;
+    },
+  });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await login(page);
+  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await expect(
+    page.getByRole("heading", { name: "邀请码", exact: true })
+  ).toBeVisible();
+  const table = page.locator(".table-card");
+  await expect(table.getByText("已使用", { exact: true })).toBeVisible();
+  await expect(table.getByText("101", { exact: true })).toBeVisible();
+  await expect(
+    table.getByRole("button", { name: "禁用", exact: true })
+  ).toHaveCount(0);
+
+  await page.getByRole("button", { name: "生成邀请码" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator('input[type="number"]')).toHaveValue("1");
+  await dialog.locator('input[type="number"]').fill("101");
+  await dialog.locator("textarea").fill(" 内测用户注册 ");
+  await dialog.getByRole("button", { name: "生成", exact: true }).click();
+  await expect(dialog.getByText("生成数量须为 1–100 的整数")).toBeVisible();
+  expect(
+    requests.some(({ method }) => method === "GenerateInvitationCodes")
+  ).toBe(false);
+  await dialog.locator('input[type="number"]').fill("2");
+  await dialog.getByRole("button", { name: "生成", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "已生成 2 个邀请码" })
+  ).toBeVisible();
+  expect(
+    requests.find(({ method }) => method === "GenerateInvitationCodes").body
+  ).toEqual({
+    count: 2,
+    reason: "内测用户注册",
+    session_token: "test-session",
+  });
+
+  await page.getByRole("button", { name: "全部复制" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe([availableCode, secondCode].join("\n"));
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(table.getByText(availableCode)).toBeVisible();
+  expect(
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+      .body.after_code
+  ).toBe(used.code);
+  await page.getByRole("button", { name: "上一页" }).click();
+  await expect(table.getByText(used.code)).toBeVisible();
+  await table.getByRole("button", { name: "复制邀请码 " + used.code }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(used.code);
+
+  await page.getByPlaceholder("全部状态").click();
+  await page
+    .locator(".el-select-dropdown")
+    .getByText("已使用", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "查询" }).click();
+  await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
+  expect(
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+      .body.state
+  ).toBe("used");
+  await page.getByRole("button", { name: "重置" }).click();
+  await expect(page.getByRole("button", { name: "下一页" })).toBeEnabled();
+
+  await page
+    .getByPlaceholder("输入完整邀请码")
+    .fill(availableCode.toUpperCase());
+  await page.getByRole("button", { name: "查询" }).click();
+  await expect(table.getByText(availableCode)).toBeVisible();
+  expect(
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+      .body
+  ).toMatchObject({
+    code: availableCode,
+    after_code: "",
+  });
+  await table.getByRole("button", { name: "禁用", exact: true }).click();
+  await expect(dialog.getByText(availableCode, { exact: false })).toBeVisible();
+  await dialog.locator("textarea").fill("邀请已撤回");
+  await dialog.getByRole("button", { name: "确认禁用" }).click();
+  expect(
+    requests.find(({ method }) => method === "DisableInvitationCode").body
+  ).toMatchObject({
+    code: availableCode,
+    reason: "邀请已撤回",
+  });
+  await expect(table.getByText("已禁用", { exact: true })).toBeVisible();
+  await expect(
+    table.getByRole("button", { name: "禁用", exact: true })
+  ).toHaveCount(0);
+});
+
+test("invitation permission errors are shown and list can recover", async ({
+  page,
+}) => {
+  let denyRead = true;
+  const denied = { status: { source: "permission", code: 10006 } };
+  await mock(page, {
+    account: { id: 2, account: "operator", root: false },
+    override(method, body, response) {
+      if (method === "ListInvitationCodes")
+        return denyRead ? denied : { invitations: [] };
+      if (method === "GenerateInvitationCodes") return denied;
+      return response;
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByRole("button", { name: "切换导航" }).click();
+  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await expect(page.getByText("当前账号没有执行该操作的权限")).toBeVisible();
+  await expect(page.getByText("数据加载失败，请重试")).toBeVisible();
+
+  denyRead = false;
+  await page.getByRole("button", { name: "刷新列表" }).click();
+  await expect(page.getByText("暂无数据", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390
+  );
+  await page.getByRole("button", { name: "生成邀请码" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("textarea").fill("内测用户注册");
+  await dialog.getByRole("button", { name: "生成", exact: true }).click();
+  await expect(dialog.getByText("当前账号没有执行该操作的权限")).toBeVisible();
+  await expect(dialog.locator("textarea")).toHaveValue("内测用户注册");
+});

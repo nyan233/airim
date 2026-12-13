@@ -11,7 +11,7 @@
     <dashboard v-if="meta.id === 'overview'" /><management
       v-else-if="['users', 'admins', 'roles'].includes(meta.id)"
       :page="meta.id"
-    /><el-card
+    /><invitations v-else-if="meta.id === 'invitations'" /><el-card
       v-else-if="meta.id === 'password'"
       class="password-card"
       shadow="never"
@@ -21,11 +21,12 @@
 </template>
 <script>
 import Dashboard from "./Dashboard.vue";
+import Invitations from "./Invitations.vue";
 import Management from "./Management.vue";
 import Operations from "./Operations.vue";
 import PasswordForm from "../components/PasswordForm.vue";
 export default {
-  components: { Dashboard, Management, Operations, PasswordForm },
+  components: { Dashboard, Invitations, Management, Operations, PasswordForm },
   computed: {
     meta() {
       return this.$route.meta;

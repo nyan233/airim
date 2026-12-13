@@ -18,6 +18,12 @@ export const pages = [
     description: "管理用户资料、账号状态和设备会话",
   },
   {
+    id: "invitations",
+    title: "邀请码",
+    icon: "el-icon-postcard",
+    group: "账号与权限",
+  },
+  {
     id: "admins",
     title: "管理员",
     icon: "el-icon-user-solid",
