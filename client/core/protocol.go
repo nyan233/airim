@@ -119,7 +119,16 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	}
 	reply := replyType.New().Interface()
 
-	data, err := json.Marshal(req)
+	// Do not mutate the caller's protobuf; session_token remains an internal API field.
+	wireRequest := proto.Clone(req)
+	message := wireRequest.ProtoReflect()
+	field := message.Descriptor().Fields().ByName("session_token")
+	var token string
+	if field != nil && field.Kind() == protoreflect.StringKind {
+		token = message.Get(field).String()
+		message.Clear(field)
+	}
+	data, err := json.Marshal(wireRequest)
 	if err != nil {
 		return nil, fmt.Errorf("encode %s request: %w", route, err)
 	}
@@ -128,6 +137,9 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 		return nil, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		httpReq.Header.Set("IM_SESSION_ID", token)
+	}
 	res, err := g.http.Do(httpReq)
 	if err != nil {
 		return nil, err

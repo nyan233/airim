@@ -130,6 +130,11 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadRequest, "request body must be valid JSON")
 		return
 	}
+	body, err = sessionBody(service, r.Header, body)
+	if err != nil {
+		writeError(responder, http.StatusBadRequest, "request must be a JSON object with a single session header")
+		return
+	}
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	subject, err := g.subject(callCtx, snapshot, service, r, body)

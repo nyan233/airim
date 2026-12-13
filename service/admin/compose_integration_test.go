@@ -51,6 +51,13 @@ func (g gateway) post(t *testing.T, route string, req any, out response) (int, e
 		return 0, err
 	}
 	request.Header.Set("Content-Type", "application/json")
+	if session, ok := req.(interface{ GetSessionToken() string }); ok {
+		header := "IM_SESSION_ID"
+		if strings.HasPrefix(route, "admin/") {
+			header = "ADMIN_SESSION_ID"
+		}
+		request.Header.Set(header, session.GetSessionToken())
+	}
 	res, err := g.http.Do(request)
 	if err != nil {
 		return 0, err
@@ -162,6 +169,44 @@ func TestComposeAdminManagement(t *testing.T) {
 	rejected(t, admin, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{SessionToken: bootstrap.SessionToken, Count: 1, Reason: "before changing password"}, &pb.InvitationCodesResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
 	root := changePassword(t, admin, bootstrap.SessionToken, "123456", "ci-root-replacement-password")
 	rootToken := root.SessionToken
+	// The same valid admin token must not authenticate from an IM header or body.
+	for _, header := range []string{"", "IM_SESSION_ID", "ADMIN_SESSION_ID"} {
+		body, err := jjs.Marshal(&pb.SessionRequest{SessionToken: rootToken})
+		if err != nil {
+			t.Fatal(err)
+		}
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, business.base+"/api/admin/Me", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		if header != "" {
+			request.Header.Set(header, rootToken)
+		}
+		res, err := business.http.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var account pb.AccountResponse
+		if err := jjs.Unmarshal(data, &account); err != nil {
+			t.Fatal(err)
+		}
+		if header == "ADMIN_SESSION_ID" {
+			if res.StatusCode != 200 || account.RPCError() != nil || account.GetAccount().GetId() != root.Account.Id {
+				t.Fatalf("admin header rejected: %s", data)
+			}
+		} else {
+			var remote *rpc.RemoteError
+			if !errors.As(account.RPCError(), &remote) || remote.Source != "admin" || remote.Code != int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED) {
+				t.Fatalf("wrong credential source accepted: %s", data)
+			}
+		}
+	}
 	im := &userpb.AuthResponse{}
 	const imPassword = "independent-im-password"
 	invitations := &pb.InvitationCodesResponse{}

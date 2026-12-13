@@ -208,6 +208,11 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 		t.Helper()
 		body := `{"session_token":"` + token + `","user_id":1234}`
 		request := httptest.NewRequest(http.MethodPost, "/api/"+route, strings.NewReader(body))
+		header := "IM_SESSION_ID"
+		if strings.HasPrefix(route, "admin/") {
+			header = "ADMIN_SESSION_ID"
+		}
+		request.Header.Set(header, token)
 		request.RemoteAddr = "10.1.2.3:1234"
 		request.Header.Set("X-Forwarded-For", "192.0.2.99, 192.0.2.10, 10.0.1.2")
 		response := httptest.NewRecorder()

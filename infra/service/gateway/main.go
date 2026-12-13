@@ -56,15 +56,10 @@ func run(ctx context.Context) error {
 	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {
 		handler = proxy.monitoredHandler(ctx)
 	}
-	if directory := os.Getenv("AIRIM_GATEWAY_ADMINWEB_DIR"); directory != "" {
-		handler, err = withAdminWeb(handler, os.DirFS(directory))
-		if err != nil {
-			return err
-		}
-	}
 	server := &http.Server{
 		Addr:              net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)),
 		Handler:           handler,
+		Protocols:         gatewayProtocols(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -100,7 +95,17 @@ func (c *catalog) refresh(ctx context.Context) {
 
 func serveHTTP(ctx context.Context, server *http.Server) error {
 	errs := make(chan error, 1)
-	go func() { errs <- server.ListenAndServe() }()
+	cert, key := os.Getenv("AIRIM_GATEWAY_TLS_CERT"), os.Getenv("AIRIM_GATEWAY_TLS_KEY")
+	if (cert == "") != (key == "") {
+		return errors.New("both AIRIM_GATEWAY_TLS_CERT and AIRIM_GATEWAY_TLS_KEY are required")
+	}
+	go func() {
+		if cert != "" {
+			errs <- server.ListenAndServeTLS(cert, key)
+		} else {
+			errs <- server.ListenAndServe()
+		}
+	}()
 	select {
 	case err := <-errs:
 		return err

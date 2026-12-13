@@ -103,7 +103,7 @@ func TestGatewayPreservesForwardedServiceError(t *testing.T) {
 		if err := json.Unmarshal(raw, &body); err != nil {
 			t.Error(err)
 		}
-		if got := string(body["session_token"]); got != "\"token\"" {
+		if got := r.Header.Get("IM_SESSION_ID"); got != "token" || len(body["session_token"]) != 0 {
 			t.Errorf("unexpected session token %s", got)
 		}
 		if got := string(body["content"]); got != "{\"text\":{\"text\":\"hello\"}}" {
@@ -230,7 +230,7 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 func TestGatewayBinaryInjectsDefaultSession(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input userpb.GetMyProfileRequest
-		if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.GetSessionToken() != "active" {
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.GetSessionToken() != "" || r.Header.Get("IM_SESSION_ID") != "active" {
 			t.Errorf("unexpected input %q (%v)", input.GetSessionToken(), err)
 		}
 		_, _ = io.WriteString(w, `{"profile":{"id":9007199254740993}}`)

@@ -59,6 +59,13 @@ func (g *gateway) post(ctx context.Context, route string, input any, reply apiRe
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if session, ok := input.(interface{ GetSessionToken() string }); ok {
+		header := "IM_SESSION_ID"
+		if strings.HasPrefix(route, "admin/") {
+			header = "ADMIN_SESSION_ID"
+		}
+		req.Header.Set(header, session.GetSessionToken())
+	}
 	res, err := g.http.Do(req)
 	if err != nil {
 		return err

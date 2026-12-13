@@ -1,62 +1,94 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
-	"testing/fstest"
+
+	jsoncodec "github.com/nyan233/jjs-go"
 )
 
-func TestAdminWebServesAssetsAndLeavesAPIOnTheGateway(t *testing.T) {
-	var apiPath string
-	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		apiPath = r.URL.Path
-		w.WriteHeader(http.StatusAccepted)
-	})
-	handler, err := withAdminWeb(api, fstest.MapFS{
-		"index.html":         {Data: []byte("<title>airim Admin</title>")},
-		"app.js":             {Data: []byte("export {};")},
-		"private.txt":        {Data: []byte("private")},
-		"assets/app.js":      {Data: []byte("export {}; ")},
-		"assets/theme.css":   {Data: []byte("body {}")},
-		"assets/icons.woff":  {Data: []byte("font")},
-		"assets/private.map": {Data: []byte("source")},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		method, route string
-		status        int
-	}{
-		{http.MethodGet, "/admin", http.StatusMovedPermanently},
-		{http.MethodGet, "/admin/", http.StatusOK},
-		{http.MethodGet, "/admin/app.js", http.StatusOK},
-		{http.MethodGet, "/admin/private.txt", http.StatusNotFound},
-		{http.MethodGet, "/admin/assets/app.js", http.StatusOK},
-		{http.MethodGet, "/admin/assets/theme.css", http.StatusOK},
-		{http.MethodGet, "/admin/assets/icons.woff", http.StatusOK},
-		{http.MethodGet, "/admin/assets/private.map", http.StatusNotFound},
-		{http.MethodGet, "/admin/assets/", http.StatusNotFound},
-		{http.MethodGet, "/admin/subdir/", http.StatusNotFound},
-		{http.MethodPost, "/admin/", http.StatusNotFound},
-		{http.MethodPost, "/api/admin/ListUsers", http.StatusAccepted},
+func TestSessionHeadersAreIsolated(t *testing.T) {
+	for _, tc := range []struct{ service, im, admin, want string }{
+		{"user", "im", "admin", "im"}, {"admin", "im", "admin", "admin"},
+		{"admin", "im", "", ""}, {"message", "", "admin", ""},
 	} {
-		t.Run(tc.method+" "+tc.route, func(t *testing.T) {
-			res := httptest.NewRecorder()
-			handler.ServeHTTP(res, httptest.NewRequest(tc.method, tc.route, nil))
-			if res.Code != tc.status {
-				t.Fatalf("HTTP %d, want %d", res.Code, tc.status)
-			}
-			if tc.route == "/admin/" && tc.method == http.MethodGet {
-				if !strings.Contains(res.Body.String(), "airim Admin") || res.Header().Get("Content-Security-Policy") == "" {
-					t.Fatal("entry page or content policy missing")
+		headers := make(http.Header)
+		headers.Set("IM_SESSION_ID", tc.im)
+		headers.Set("ADMIN_SESSION_ID", tc.admin)
+		body, err := sessionBody(tc.service, headers, []byte(`{"session_token":"body","SESSION_TOKEN":"bypass","sessionToken":"camel","id":9007199254740993}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Token string `json:"session_token"`
+			ID    int64  `json:"id"`
+		}
+		if err := jsoncodec.Unmarshal(body, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Token != tc.want || got.ID != 9007199254740993 {
+			t.Fatalf("%s: %s", tc.service, body)
+		}
+	}
+	for _, body := range []string{`null`, `[]`, `42`} {
+		if _, err := sessionBody("user", http.Header{}, []byte(body)); err == nil {
+			t.Fatalf("accepted %s", body)
+		}
+	}
+	headers := make(http.Header)
+	headers.Add("ADMIN_SESSION_ID", "first")
+	headers.Add("ADMIN_SESSION_ID", "second")
+	if _, err := sessionBody("admin", headers, []byte(`{}`)); err == nil {
+		t.Fatal("accepted duplicate credentials")
+	}
+}
+
+func TestGatewayHTTP2(t *testing.T) {
+	for _, tls := range []bool{false, true} {
+		t.Run(map[bool]string{false: "h2c", true: "tls-h2"}[tls], func(t *testing.T) {
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.ProtoMajor != 2 {
+					t.Errorf("protocol: %s", r.Proto)
 				}
+				if r.Header.Get("ADMIN_SESSION_ID") != "admin-token" {
+					t.Error("session header lost")
+				}
+				w.Header().Set("Retry-After", "2")
+				w.WriteHeader(429)
+				_, _ = w.Write([]byte(`{"status":{"code":10004}}`))
+			})
+			server := httptest.NewUnstartedServer(handler)
+			server.Config.Protocols = gatewayProtocols()
+			if tls {
+				server.EnableHTTP2 = true
+				server.StartTLS()
+			} else {
+				server.Start()
+			}
+			defer server.Close()
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.Protocols = new(http.Protocols)
+			if tls {
+				transport.Protocols.SetHTTP2(true)
+				transport.TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig
+			} else {
+				transport.Protocols.SetUnencryptedHTTP2(true)
+			}
+			defer transport.CloseIdleConnections()
+			client := &http.Client{Transport: transport}
+			req, _ := http.NewRequestWithContext(t.Context(), "POST", server.URL+"/api/admin/Me", nil)
+			req.Header.Set("ADMIN_SESSION_ID", "admin-token")
+			res, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			_, _ = io.Copy(io.Discard, res.Body)
+			if res.ProtoMajor != 2 || res.StatusCode != 429 || res.Header.Get("Retry-After") != "2" {
+				t.Fatalf("response: %+v", res)
 			}
 		})
-	}
-	if apiPath != "/api/admin/ListUsers" {
-		t.Fatalf("unexpected API path %q", apiPath)
 	}
 }
