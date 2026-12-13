@@ -390,3 +390,106 @@ const OpenTextResponse$json = {
 /// Descriptor for `OpenTextResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List openTextResponseDescriptor = $convert
     .base64Decode('ChBPcGVuVGV4dFJlc3BvbnNlEhIKBHRleHQYASABKAlSBHRleHQ=');
+
+@$core.Deprecated('Use linkPreviewRequestDescriptor instead')
+const LinkPreviewRequest$json = {
+  '1': 'LinkPreviewRequest',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `LinkPreviewRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkPreviewRequestDescriptor = $convert
+    .base64Decode('ChJMaW5rUHJldmlld1JlcXVlc3QSEAoDdXJsGAEgASgJUgN1cmw=');
+
+@$core.Deprecated('Use linkPreviewResponseDescriptor instead')
+const LinkPreviewResponse$json = {
+  '1': 'LinkPreviewResponse',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'description', '3': 3, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'logo_png', '3': 4, '4': 1, '5': 12, '10': 'logoPng'},
+  ],
+};
+
+/// Descriptor for `LinkPreviewResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkPreviewResponseDescriptor = $convert.base64Decode(
+    'ChNMaW5rUHJldmlld1Jlc3BvbnNlEhAKA3VybBgBIAEoCVIDdXJsEhQKBXRpdGxlGAIgASgJUg'
+    'V0aXRsZRIgCgtkZXNjcmlwdGlvbhgDIAEoCVILZGVzY3JpcHRpb24SGQoIbG9nb19wbmcYBCAB'
+    'KAxSB2xvZ29Qbmc=');
+
+@$core.Deprecated('Use generateMediaKeyRequestDescriptor instead')
+const GenerateMediaKeyRequest$json = {
+  '1': 'GenerateMediaKeyRequest',
+};
+
+/// Descriptor for `GenerateMediaKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List generateMediaKeyRequestDescriptor =
+    $convert.base64Decode('ChdHZW5lcmF0ZU1lZGlhS2V5UmVxdWVzdA==');
+
+@$core.Deprecated('Use mediaKeyDescriptor instead')
+const MediaKey$json = {
+  '1': 'MediaKey',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 12, '10': 'key'},
+    {'1': 'nonce_prefix', '3': 2, '4': 1, '5': 12, '10': 'noncePrefix'},
+    {'1': 'context_id', '3': 3, '4': 1, '5': 12, '10': 'contextId'},
+  ],
+};
+
+/// Descriptor for `MediaKey`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaKeyDescriptor = $convert.base64Decode(
+    'CghNZWRpYUtleRIQCgNrZXkYASABKAxSA2tleRIhCgxub25jZV9wcmVmaXgYAiABKAxSC25vbm'
+    'NlUHJlZml4Eh0KCmNvbnRleHRfaWQYAyABKAxSCWNvbnRleHRJZA==');
+
+@$core.Deprecated('Use mediaChunkRequestDescriptor instead')
+const MediaChunkRequest$json = {
+  '1': 'MediaChunkRequest',
+  '2': [
+    {
+      '1': 'key',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.MediaKey',
+      '10': 'key'
+    },
+    {'1': 'index', '3': 2, '4': 1, '5': 13, '10': 'index'},
+    {'1': 'plaintext_size', '3': 3, '4': 1, '5': 3, '10': 'plaintextSize'},
+    {'1': 'data', '3': 4, '4': 1, '5': 12, '10': 'data'},
+    {'1': 'decrypt', '3': 5, '4': 1, '5': 8, '10': 'decrypt'},
+  ],
+};
+
+/// Descriptor for `MediaChunkRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaChunkRequestDescriptor = $convert.base64Decode(
+    'ChFNZWRpYUNodW5rUmVxdWVzdBIoCgNrZXkYASABKAsyFi5haXJpbS5jbGllbnQuTWVkaWFLZX'
+    'lSA2tleRIUCgVpbmRleBgCIAEoDVIFaW5kZXgSJQoOcGxhaW50ZXh0X3NpemUYAyABKANSDXBs'
+    'YWludGV4dFNpemUSEgoEZGF0YRgEIAEoDFIEZGF0YRIYCgdkZWNyeXB0GAUgASgIUgdkZWNyeX'
+    'B0');
+
+@$core.Deprecated('Use mediaChunkResponseDescriptor instead')
+const MediaChunkResponse$json = {
+  '1': 'MediaChunkResponse',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+  ],
+};
+
+/// Descriptor for `MediaChunkResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaChunkResponseDescriptor = $convert
+    .base64Decode('ChJNZWRpYUNodW5rUmVzcG9uc2USEgoEZGF0YRgBIAEoDFIEZGF0YQ==');
+
+@$core.Deprecated('Use uploadAvatarRequestDescriptor instead')
+const UploadAvatarRequest$json = {
+  '1': 'UploadAvatarRequest',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+  ],
+};
+
+/// Descriptor for `UploadAvatarRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List uploadAvatarRequestDescriptor = $convert
+    .base64Decode('ChNVcGxvYWRBdmF0YXJSZXF1ZXN0EhIKBGRhdGEYASABKAxSBGRhdGE=');

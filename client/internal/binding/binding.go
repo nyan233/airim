@@ -75,6 +75,12 @@ func (c *Client) Call(data []byte) ([]byte, error) {
 
 func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.Message, error) {
 	switch route := request.GetRoute(); route {
+	case "runtime/UploadAvatar":
+		input := new(pb.UploadAvatarRequest)
+		if err := request.GetRequest().UnmarshalTo(input); err != nil {
+			return nil, err
+		}
+		return c.runtime.UploadAvatar(ctx, input)
 	case "runtime/Send":
 		input := new(messagepb.SendRequest)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {

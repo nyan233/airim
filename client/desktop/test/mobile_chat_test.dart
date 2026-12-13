@@ -1,0 +1,341 @@
+import 'dart:io';
+
+import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/generated/client/runtime.pb.dart';
+import 'package:airim_desktop/generated/key/api.pb.dart' as keys;
+import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/ui/conversation_pane.dart';
+import 'package:airim_desktop/ui/theme.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/protobuf.dart';
+
+import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
+
+const _ownMessage = '我把这周的讨论记录发给你。';
+final _input = find.byKey(const ValueKey('message-input'));
+final _send = find.byKey(const ValueKey('send-message'));
+
+class _MobileCore extends FakeCore {
+  bool recipientOnline = true;
+
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route == 'key/List' &&
+        (input as keys.ListRequest).userId == Int64(42)) {
+      return keys.ListResponse(
+        bundles: [
+          keys.Bundle(
+            userId: Int64(42),
+            deviceId: 'peer-phone',
+            online: recipientOnline,
+          ),
+        ],
+      ).writeToBuffer();
+    }
+    return super.invoke(route, input);
+  }
+}
+
+class _ChatFixture {
+  final core = _MobileCore();
+  final draft = ConversationDraftController();
+  final visible = ValueNotifier(true);
+  late final ChatModel model;
+  late final ConversationState chat;
+
+  _ChatFixture({bool group = false}) {
+    final peer = Int64(group ? 0 : 42);
+    final self = Int64(7);
+    chat = ConversationState(
+      peerId: peer,
+      groupId: group ? 'design' : '',
+      ownRead: msg.ReadState(readThrough: Int64(3)),
+      messages: [
+        msg.Entry(
+          msgId: Int64(1),
+          senderId: peer,
+          kind: msg.Kind.KIND_TEXT,
+          content: msg.MessageContent(
+            text: msg.TextContent(text: '这是一条在窄屏上需要自动换行的消息。' * 5),
+          ),
+        ),
+        msg.Entry(
+          msgId: Int64(2),
+          senderId: peer,
+          kind: msg.Kind.KIND_LINK,
+          content: msg.MessageContent(
+            link: msg.LinkContent(
+              title: '移动端长标题和附件消息布局验收记录',
+              url: 'https://mobile-chat-layout-acceptance.example.test/doc',
+            ),
+          ),
+        ),
+        msg.Entry(
+          msgId: Int64(3),
+          senderId: self,
+          kind: msg.Kind.KIND_TEXT,
+          content: msg.MessageContent(text: msg.TextContent(text: _ownMessage)),
+        ),
+      ],
+    );
+    core.snapshot = RuntimeState(
+      session: user.AuthResponse(
+        sessionToken: 'fixture',
+        profile: user.Profile(id: self, name: '林间'),
+      ),
+      conversations: [chat],
+    );
+    model = ChatModel(core, secretStore: TestSecrets())..state = core.snapshot;
+    model.profiles['$peer'] = user.Profile(id: peer, name: '移动端会话顶部的长名称应该省略');
+  }
+
+  Future<void> mount(
+    WidgetTester tester, {
+    required double width,
+    bool mobile = true,
+    VoidCallback? onInvite,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewInsets);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(model.shutdown);
+      model.dispose();
+      visible.dispose();
+      draft.dispose();
+    });
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('capture'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: airimTheme(),
+          home: Scaffold(
+            body: SafeArea(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: visible,
+                builder: (_, open, _) => open
+                    ? ConversationPane(
+                        model: model,
+                        conversation: chat,
+                        mobile: mobile,
+                        draftController: draft,
+                        onBack: () => visible.value = false,
+                        onInvite: onInvite ?? () {},
+                      )
+                    : Center(
+                        child: TextButton(
+                          onPressed: () => visible.value = true,
+                          child: const Text('打开会话'),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _prepare(WidgetTester tester) => tester.runAsync(() async {
+  await loadFonts();
+  await Directory('test-artifacts/mobile').create(recursive: true);
+});
+
+void main() {
+  testWidgets('320dp chat fits above keyboard and sends multiline text', (
+    tester,
+  ) async {
+    await _prepare(tester);
+    final fixture = _ChatFixture();
+    await fixture.mount(tester, width: 320);
+    expect(find.text('移动端长标题和附件消息布局验收记录'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'mobile/chat-320');
+
+    await tester.tap(_input);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(_input);
+    expect(field.textInputAction, TextInputAction.newline);
+    expect(field.maxLines, 4);
+    final singleLineHeight = tester.getSize(_input).height;
+
+    const body = '第一行\n第二行\n第三行';
+    await tester.enterText(_input, body);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(_input).height, greaterThan(singleLineHeight));
+    expect(tester.getBottomLeft(_send).dy, lessThanOrEqualTo(330));
+    expect(tester.getSize(_send).shortestSide, greaterThanOrEqualTo(44));
+    expect(fixture.core.sends, isEmpty);
+    expect(tester.takeException(), isNull);
+    await capture(tester, 'mobile/chat-keyboard-320');
+
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(fixture.core.sends.single.content.text.text, body);
+    expect(fixture.draft.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('390dp chat retains failed draft and request ID on reopening', (
+    tester,
+  ) async {
+    final fixture = _ChatFixture();
+    await fixture.mount(tester, width: 390);
+    const text = '会话草稿';
+    await tester.enterText(_input, text);
+    await tester.pumpAndSettle();
+    fixture.core.fail = true;
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(fixture.model.error, contains('无法发送消息'));
+    expect(fixture.draft.text, text);
+    final id = fixture.core.sends.single.clientMsgId;
+
+    await tester.tap(find.byTooltip('返回会话列表'));
+    await tester.pumpAndSettle();
+    expect(_input, findsNothing);
+    await tester.tap(find.text('打开会话'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_input).controller!.text, text);
+
+    fixture.core.fail = false;
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(fixture.core.sends, hasLength(2));
+    expect(fixture.core.sends.last.clientMsgId, id);
+    expect(fixture.draft.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'mobile long-press opens actions and emoji sheet scrolls at 390dp',
+    (tester) async {
+      await _prepare(tester);
+      final fixture = _ChatFixture();
+      await fixture.mount(tester, width: 390);
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.longPress(find.text(_ownMessage));
+      await tester.pumpAndSettle();
+      expect(find.text('撤回'), findsOneWidget);
+      await capture(tester, 'mobile/chat-actions-390');
+      await tester.tap(find.text('复制'));
+      await tester.pumpAndSettle();
+      expect(clipboard, _ownMessage);
+
+      await tester.tap(find.byTooltip('表情'));
+      await tester.pumpAndSettle();
+      final grid = find.byKey(const ValueKey('emoji-grid'));
+      final first = find.widgetWithText(InkWell, '😀');
+      expect(tester.getSize(first).shortestSide, greaterThanOrEqualTo(44));
+      expect(tester.getSize(grid).width, lessThanOrEqualTo(390));
+      await capture(tester, 'mobile/chat-emoji-390');
+
+      await tester.drag(grid, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('🦊'));
+      await tester.pumpAndSettle();
+      expect(fixture.draft.text, '🦊');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'private drafts stay private when the selected device goes offline',
+    (tester) async {
+      final fixture = _ChatFixture();
+      await fixture.mount(tester, width: 390);
+      await tester.tap(find.byTooltip('会话操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('会话与隐私'));
+      await tester.pumpAndSettle();
+      final device = find.text('peer-phone');
+      await tester.ensureVisible(device);
+      await tester.tap(device);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('使用所选设备私密发送'));
+      await tester.pumpAndSettle();
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+      await tester.enterText(_input, '这是一条私密消息');
+      await tester.tap(find.byTooltip('返回会话列表'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('打开会话'));
+      await tester.pumpAndSettle();
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+
+      fixture.core.recipientOnline = false;
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(fixture.core.sends, isEmpty);
+      expect(fixture.model.error, contains('接收设备不在线'));
+      expect(fixture.draft.text, '这是一条私密消息');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('group conversation menu uses the existing invite action', (
+    tester,
+  ) async {
+    final fixture = _ChatFixture(group: true);
+    var invites = 0;
+    await fixture.mount(tester, width: 320, onInvite: () => invites++);
+    await tester.tap(find.byTooltip('会话操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('邀请成员'));
+    await tester.pumpAndSettle();
+    expect(invites, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('desktop Enter still sends and selectable text stays available', (
+    tester,
+  ) async {
+    final fixture = _ChatFixture();
+    await fixture.mount(tester, width: 760, mobile: false);
+    expect(find.byType(SelectableText), findsWidgets);
+    expect(find.byTooltip('返回会话列表'), findsNothing);
+    expect(find.byTooltip('会话与隐私'), findsOneWidget);
+    final bubbleText = find.widgetWithText(SelectableText, _ownMessage);
+    await tester.tapAt(
+      tester.getTopLeft(bubbleText) + const Offset(-5, 6),
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('撤回'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.enterText(_input, '桌面键盘发送');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(fixture.core.sends.single.content.text.text, '桌面键盘发送');
+    expect(tester.takeException(), isNull);
+  });
+}

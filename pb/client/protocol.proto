@@ -97,3 +97,18 @@ message OpenTextRequest {
   bytes pinned_fingerprint = 6;
 }
 message OpenTextResponse { string text = 1; }
+
+message LinkPreviewRequest { string url = 1; }
+message LinkPreviewResponse { string url = 1; string title = 2; string description = 3; bytes logo_png = 4; }
+
+message GenerateMediaKeyRequest {}
+message MediaKey { bytes key = 1; bytes nonce_prefix = 2; bytes context_id = 3; }
+message MediaChunkRequest { MediaKey key = 1; uint32 index = 2; int64 plaintext_size = 3; bytes data = 4; bool decrypt = 5; }
+message MediaChunkResponse { bytes data = 1; }
+
+// runtime/UploadAvatar uploads and saves an avatar for the active account,
+// returning airim.user.ProfileResponse and persisting the session profile.
+// PNG or original animated GIF, <= 5 MiB, <= 1024x1024. GIF also requires
+// <= 500 frames and canvas width * height * frame count <= 32 * 1024 * 1024.
+// MIME is detected from the bytes; GIF frames, timing and looping are preserved.
+message UploadAvatarRequest { bytes data = 1; }

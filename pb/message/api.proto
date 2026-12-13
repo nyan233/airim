@@ -53,7 +53,7 @@ message TextContent { string text = 1; }
 message RichTextNode { string text = 1; int64 mention_user_id = 2; }
 message RichTextContent { repeated RichTextNode nodes = 1; }
 message MediaContent { string resource_id = 1; string caption = 2; }
-message LinkContent { string url = 1; string title = 2; string description = 3; }
+message LinkContent { string url = 1; string title = 2; string description = 3; bytes logo_png = 4; }
 message EncryptedContent {
   // Each opaque envelope is produced by the sender's selected client protocol.
   string protocol = 1;

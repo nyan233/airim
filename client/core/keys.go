@@ -153,6 +153,18 @@ func exchangeParty(userID int64, deviceID string, identity, agreement []byte) []
 
 func invokeLocal(req proto.Message, route string) (proto.Message, error) {
 	switch input := req.(type) {
+	case *pb.GenerateMediaKeyRequest:
+		if route == "local/GenerateMediaKey" {
+			return GenerateMediaKey()
+		}
+	case *pb.MediaChunkRequest:
+		if route == "local/TransformMediaChunk" {
+			return TransformMediaChunk(input)
+		}
+	case *pb.LinkPreviewRequest:
+		if route == "local/PreviewLink" {
+			return PreviewLink(input)
+		}
 	case *pb.SealTextRequest:
 		if route == "local/SealText" {
 			return SealText(input)

@@ -3,6 +3,9 @@ import 'secret_store.dart';
 
 class PlatformSecretStore implements SecretStore {
   final FlutterSecureStorage storage = const FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
   @override

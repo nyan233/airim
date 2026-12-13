@@ -4,6 +4,7 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import 'theme.dart';
+import 'adaptive_dialog.dart';
 
 class GroupInviteDialog extends StatefulWidget {
   final ChatModel model;
@@ -107,7 +108,7 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
         .toList();
     return PopScope(
       canPop: !sending,
-      child: AlertDialog(
+      child: AdaptiveDialog(
         title: const Text('邀请好友入群'),
         content: SizedBox(
           width: 440,
@@ -124,20 +125,37 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
               ),
               const SizedBox(height: 12),
               if (error != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 100),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    constraints: const BoxConstraints(maxHeight: 92),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
                 ),
               Expanded(
                 child: loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: '正在加载好友和群成员',
+                        ),
+                      )
                     : error != null && friends.isEmpty
                     ? Center(
                         child: TextButton(
@@ -152,6 +170,7 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                               ? '没有匹配的好友'
                               : '暂无可邀请的好友\n已在群内的好友不会显示',
                           textAlign: TextAlign.center,
+                          style: const TextStyle(color: muted, fontSize: 13),
                         ),
                       )
                     : ListView.builder(
@@ -161,9 +180,26 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                           return CheckboxListTile(
                             key: ValueKey('invite-friend-${f.peerId}'),
                             value: selected.contains(f.peerId),
-                            secondary: Avatar(name(f), size: 36),
-                            title: Text(name(f)),
-                            subtitle: Text('ID ${f.peerId}'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            secondary: Avatar(
+                              name(f),
+                              size: 36,
+                              url: m.profiles['${f.peerId}']?.avatarUrl,
+                            ),
+                            title: Text(
+                              name(f),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              'ID ${f.peerId}',
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
                             onChanged: sending
                                 ? null
                                 : (checked) => setState(() {

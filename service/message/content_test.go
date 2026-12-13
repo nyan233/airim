@@ -1,7 +1,10 @@
 package message
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"testing"
 
 	"github.com/nyan233/airim/infra/rpc"
@@ -70,5 +73,27 @@ func TestEncryptedContentProjectsOneDeviceEnvelope(t *testing.T) {
 	}
 	if contentForDevice(content, "new-device") != nil || len(content.GetEncrypted().Envelopes) != 2 {
 		t.Fatal("new device received content or projection mutated storage input")
+	}
+}
+
+func TestLinkLogoValidation(t *testing.T) {
+	var valid bytes.Buffer
+	if err := png.Encode(&valid, image.NewNRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name string
+		logo []byte
+		ok   bool
+	}{
+		{"valid", valid.Bytes(), true}, {"invalid", []byte("not an image"), false}, {"oversized", make([]byte, 4097), false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := &pb.SendRequest{ClientMsgId: "logo", Kind: pb.Kind_KIND_LINK, Content: &pb.MessageContent{Body: &pb.MessageContent_Link{Link: &pb.LinkContent{Url: "https://example.com", LogoPng: tt.logo}}}}
+			_, err := checkedContent(req)
+			if (err == nil) != tt.ok {
+				t.Fatalf("logo validity: %v", err)
+			}
+		})
 	}
 }

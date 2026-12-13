@@ -180,13 +180,21 @@ class PrivacyController {
     Int64 peer,
     String id,
     String text,
-    Set<String> selected,
-  ) async {
+    Set<String> selected, {
+    List<String> resourceIds = const [],
+    bool mediaPayload = false,
+  }) async {
     await initialize(state);
     final inputHash = sha256
         .convert(
           utf8.encode(
-            jsonEncode([peer.toString(), text, (selected.toList()..sort())]),
+            jsonEncode([
+              peer.toString(),
+              text,
+              (selected.toList()..sort()),
+              resourceIds,
+              mediaPayload,
+            ]),
           ),
         )
         .toString();
@@ -228,7 +236,10 @@ class PrivacyController {
       kind: m.Kind.KIND_ENCRYPTED,
       content: m.MessageContent(
         encrypted: m.EncryptedContent(
-          protocol: 'airim-sealed-text-v1',
+          protocol: mediaPayload
+              ? 'airim-sealed-media-v1'
+              : 'airim-sealed-text-v1',
+          resourceIds: resourceIds,
           envelopes: [
             for (var i = 0; i < sealed.envelopes.length; i++)
               m.DeviceEnvelope(
@@ -272,7 +283,10 @@ class PrivacyController {
       }
       try {
         await initialize(state, publish: false);
-        if (e.content.encrypted.protocol != 'airim-sealed-text-v1') {
+        if (!{
+          'airim-sealed-text-v1',
+          'airim-sealed-media-v1',
+        }.contains(e.content.encrypted.protocol)) {
           throw StateError('不支持的加密协议');
         }
         final envelope = SealedEnvelope.fromBuffer(

@@ -4,14 +4,17 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
 import 'theme.dart';
+import 'adaptive_dialog.dart';
 
 Future<Set<String>?> showConversationSettings(
   BuildContext context,
   ChatModel model,
   ConversationState conversation,
-  Set<String> selected,
-) => showDialog<Set<String>>(
+  Set<String> selected, {
+  bool useRootNavigator = true,
+}) => showDialog<Set<String>>(
   context: context,
+  useRootNavigator: useRootNavigator,
   builder: (_) => ConversationSettings(
     model: model,
     conversation: conversation,
@@ -47,6 +50,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
   }
 
   Future<void> load() async {
+    error = null;
     try {
       await m.loadPreferences(c);
       devices = await m.privacy.devices(m.state, c.peerId);
@@ -73,6 +77,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
     final code = m.privacy.securityCode(device);
     final accepted = await showDialog<bool>(
       context: context,
+      useRootNavigator: false,
       builder: (ctx) => AlertDialog(
         title: const Text('核对设备安全码'),
         content: SizedBox(
@@ -119,7 +124,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
             .preferences[conversationKey(c.peerId, c.groupId)]
             ?.shareReadReceipts ??
         false;
-    return AlertDialog(
+    return AdaptiveDialog(
       title: const Text('会话与隐私'),
       content: SizedBox(
         width: 460,
@@ -149,7 +154,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
               ),
               const SizedBox(height: 8),
               const Text(
-                '私密文字只发送给选中的在线设备。本机也保存一份加密副本。此版本不具备前向保密，群聊和附件暂不支持。',
+                '私密消息（含附件和链接）只发送给选中的在线设备，本机保存加密副本。此功能仅用于单聊，目前不具备前向保密。',
                 style: TextStyle(color: muted, fontSize: 12),
               ),
               if (loading)
@@ -157,7 +162,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-              if (!loading && devices.isEmpty)
+              if (!loading && error == null && devices.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Text('对方尚未发布设备密钥，请对方登录新版客户端。'),
@@ -166,7 +171,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                 Container(
                   margin: const EdgeInsets.only(top: 12),
                   decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xffe0e5e0)),
+                    border: Border.all(color: chromeLine),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Column(
@@ -223,7 +228,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
       ),
       actions: [
         TextButton(
-          onPressed: busy
+          onPressed: busy || loading
               ? null
               : () {
                   setState(() => loading = true);

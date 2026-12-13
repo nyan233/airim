@@ -355,11 +355,13 @@ class LinkContent extends $pb.GeneratedMessage {
     $core.String? url,
     $core.String? title,
     $core.String? description,
+    $core.List<$core.int>? logoPng,
   }) {
     final result = LinkContent._();
     if (url != null) result.url = url;
     if (title != null) result.title = title;
     if (description != null) result.description = description;
+    if (logoPng != null) result.logoPng = logoPng;
     return result;
   }
 
@@ -379,6 +381,8 @@ class LinkContent extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'url')
     ..aOS(2, _omitFieldNames ? '' : 'title')
     ..aOS(3, _omitFieldNames ? '' : 'description')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'logoPng', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -429,6 +433,15 @@ class LinkContent extends $pb.GeneratedMessage {
   $core.bool hasDescription() => $_has(2);
   @$pb.TagNumber(3)
   void clearDescription() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get logoPng => $_getN(3);
+  @$pb.TagNumber(4)
+  set logoPng($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLogoPng() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLogoPng() => $_clearField(4);
 }
 
 class EncryptedContent extends $pb.GeneratedMessage {

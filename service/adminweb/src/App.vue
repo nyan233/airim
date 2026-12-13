@@ -9,10 +9,10 @@
         <span class="brand-caption">CONSOLE</span></a
       >
       <div class="story-copy">
-        <span class="eyebrow">连接每一次沟通</span>
+        <span class="eyebrow">AIRIM / ADMINISTRATION</span>
         <h1>消息有序，<br />管理从容。</h1>
         <p>一个工作台，掌握用户、服务与消息的运行状态。</p>
-        <div class="network-art">
+        <div class="network-art" aria-hidden="true">
           <span class="orbit one"></span><span class="orbit two"></span
           ><b class="network-center">a</b
           ><i class="node n1 el-icon-chat-dot-round"></i
@@ -84,18 +84,18 @@
         ><span class="brand-symbol">a</span
         ><span class="brand-name">airim <small>管理控制台</small></span></a
       >
-      <div class="nav-caption" v-if="!collapsed">WORKSPACE</div>
+
       <el-menu
         :default-active="$route.path"
-        :collapse="collapsed"
+        :collapse="collapsed && !mobileOpen"
         :collapse-transition="false"
-        background-color="#142437"
-        text-color="#9bacbf"
+        background-color="#18252f"
+        text-color="#b8c4ce"
         active-text-color="#fff"
         router
         @select="mobileOpen = false"
         ><template v-for="group in groups"
-          ><div v-if="!collapsed" :key="group + 'label'" class="menu-group">
+          ><div v-if="!collapsed || mobileOpen" :key="group + 'label'" class="menu-group">
             {{ group }}
           </div>
           <el-menu-item
@@ -108,9 +108,9 @@
           ></template
         ></el-menu
       >
-      <div class="sidebar-footer" v-if="!collapsed">
+      <div class="sidebar-footer" v-if="!collapsed || mobileOpen">
         <span class="small-dot"></span> AirIM Administration
-        <small>让沟通更简单</small>
+
       </div>
     </aside>
     <div class="main-container">
@@ -125,7 +125,7 @@
           }}</el-breadcrumb-item></el-breadcrumb
         >
         <div class="navbar-right">
-          <span class="workspace-label">管理工作区</span
+          <span class="workspace-label">AirIM Console</span
           ><span class="nav-divider"></span
           ><el-dropdown @command="accountCommand"
             ><button class="account-button">
@@ -175,7 +175,7 @@
         <router-view v-else :key="$route.path" />
       </main>
       <footer class="workspace-footer">
-        airim 管理控制台 <span>简洁 · 有序 · 可追溯</span>
+        airim 管理控制台
       </footer>
     </div>
   </div>
