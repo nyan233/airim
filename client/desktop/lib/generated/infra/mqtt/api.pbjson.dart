@@ -398,39 +398,47 @@ const $core.Map<$core.String, $core.dynamic> mqttServiceBase$json = {
     {
       '1': 'Register',
       '2': '.airim.infra.mqtt.RegisterRequest',
-      '3': '.airim.infra.mqtt.RegisterResponse'
+      '3': '.airim.infra.mqtt.RegisterResponse',
+      '4': {}
     },
     {
       '1': 'Unregister',
       '2': '.airim.infra.mqtt.DeviceRequest',
-      '3': '.airim.infra.mqtt.DeviceResponse'
+      '3': '.airim.infra.mqtt.DeviceResponse',
+      '4': {}
     },
     {
       '1': 'RevokeDevice',
       '2': '.airim.infra.mqtt.DeviceRequest',
-      '3': '.airim.infra.mqtt.DeviceResponse'
+      '3': '.airim.infra.mqtt.DeviceResponse',
+      '4': {}
     },
     {
       '1': 'DisconnectDevice',
       '2': '.airim.infra.mqtt.DeviceRequest',
-      '3': '.airim.infra.mqtt.DeviceResponse'
+      '3': '.airim.infra.mqtt.DeviceResponse',
+      '4': {}
     },
     {
       '1': 'ListDevices',
       '2': '.airim.infra.mqtt.ListDevicesRequest',
-      '3': '.airim.infra.mqtt.ListDevicesResponse'
+      '3': '.airim.infra.mqtt.ListDevicesResponse',
+      '4': {}
     },
     {
       '1': 'Publish',
       '2': '.airim.infra.mqtt.PublishRequest',
-      '3': '.airim.infra.mqtt.PublishResponse'
+      '3': '.airim.infra.mqtt.PublishResponse',
+      '4': {}
     },
     {
       '1': 'GetNodeStatus',
       '2': '.airim.infra.mqtt.NodeStatusRequest',
-      '3': '.airim.infra.mqtt.NodeStatusResponse'
+      '3': '.airim.infra.mqtt.NodeStatusResponse',
+      '4': {}
     },
   ],
+  '3': {},
 };
 
 @$core.Deprecated('Use mqttServiceDescriptor instead')
@@ -454,14 +462,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `mqtt`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List mqttServiceDescriptor = $convert.base64Decode(
-    'CgRtcXR0ElEKCFJlZ2lzdGVyEiEuYWlyaW0uaW5mcmEubXF0dC5SZWdpc3RlclJlcXVlc3QaIi'
-    '5haXJpbS5pbmZyYS5tcXR0LlJlZ2lzdGVyUmVzcG9uc2USTwoKVW5yZWdpc3RlchIfLmFpcmlt'
-    'LmluZnJhLm1xdHQuRGV2aWNlUmVxdWVzdBogLmFpcmltLmluZnJhLm1xdHQuRGV2aWNlUmVzcG'
-    '9uc2USUQoMUmV2b2tlRGV2aWNlEh8uYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXF1ZXN0GiAu'
-    'YWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZRJVChBEaXNjb25uZWN0RGV2aWNlEh8uYW'
-    'lyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXF1ZXN0GiAuYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VS'
-    'ZXNwb25zZRJaCgtMaXN0RGV2aWNlcxIkLmFpcmltLmluZnJhLm1xdHQuTGlzdERldmljZXNSZX'
-    'F1ZXN0GiUuYWlyaW0uaW5mcmEubXF0dC5MaXN0RGV2aWNlc1Jlc3BvbnNlEk4KB1B1Ymxpc2gS'
-    'IC5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hSZXF1ZXN0GiEuYWlyaW0uaW5mcmEubXF0dC5QdW'
-    'JsaXNoUmVzcG9uc2USWgoNR2V0Tm9kZVN0YXR1cxIjLmFpcmltLmluZnJhLm1xdHQuTm9kZVN0'
-    'YXR1c1JlcXVlc3QaJC5haXJpbS5pbmZyYS5tcXR0Lk5vZGVTdGF0dXNSZXNwb25zZQ==');
+    'CgRtcXR0ElcKCFJlZ2lzdGVyEiEuYWlyaW0uaW5mcmEubXF0dC5SZWdpc3RlclJlcXVlc3QaIi'
+    '5haXJpbS5pbmZyYS5tcXR0LlJlZ2lzdGVyUmVzcG9uc2UiBNDzGAESVQoKVW5yZWdpc3RlchIf'
+    'LmFpcmltLmluZnJhLm1xdHQuRGV2aWNlUmVxdWVzdBogLmFpcmltLmluZnJhLm1xdHQuRGV2aW'
+    'NlUmVzcG9uc2UiBNDzGAESVwoMUmV2b2tlRGV2aWNlEh8uYWlyaW0uaW5mcmEubXF0dC5EZXZp'
+    'Y2VSZXF1ZXN0GiAuYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZSIE0PMYARJbChBEaX'
+    'Njb25uZWN0RGV2aWNlEh8uYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXF1ZXN0GiAuYWlyaW0u'
+    'aW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZSIE0PMYARJgCgtMaXN0RGV2aWNlcxIkLmFpcmltLm'
+    'luZnJhLm1xdHQuTGlzdERldmljZXNSZXF1ZXN0GiUuYWlyaW0uaW5mcmEubXF0dC5MaXN0RGV2'
+    'aWNlc1Jlc3BvbnNlIgTQ8xgBElQKB1B1Ymxpc2gSIC5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2'
+    'hSZXF1ZXN0GiEuYWlyaW0uaW5mcmEubXF0dC5QdWJsaXNoUmVzcG9uc2UiBNDzGAESYAoNR2V0'
+    'Tm9kZVN0YXR1cxIjLmFpcmltLmluZnJhLm1xdHQuTm9kZVN0YXR1c1JlcXVlc3QaJC5haXJpbS'
+    '5pbmZyYS5tcXR0Lk5vZGVTdGF0dXNSZXNwb25zZSIE0PMYARoE6PMYAQ==');

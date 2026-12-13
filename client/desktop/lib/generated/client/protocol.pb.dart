@@ -194,6 +194,7 @@ class ServiceError extends $pb.GeneratedMessage {
     $core.String? message,
     $core.int? httpStatus,
     $core.String? requestId,
+    $core.String? retryAfter,
   }) {
     final result = ServiceError._();
     if (source != null) result.source = source;
@@ -201,6 +202,7 @@ class ServiceError extends $pb.GeneratedMessage {
     if (message != null) result.message = message;
     if (httpStatus != null) result.httpStatus = httpStatus;
     if (requestId != null) result.requestId = requestId;
+    if (retryAfter != null) result.retryAfter = retryAfter;
     return result;
   }
 
@@ -222,6 +224,7 @@ class ServiceError extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'message')
     ..aI(4, _omitFieldNames ? '' : 'httpStatus')
     ..aOS(5, _omitFieldNames ? '' : 'requestId')
+    ..aOS(6, _omitFieldNames ? '' : 'retryAfter')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -290,6 +293,16 @@ class ServiceError extends $pb.GeneratedMessage {
   $core.bool hasRequestId() => $_has(4);
   @$pb.TagNumber(5)
   void clearRequestId() => $_clearField(5);
+
+  /// Value of the HTTP Retry-After header, when present.
+  @$pb.TagNumber(6)
+  $core.String get retryAfter => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set retryAfter($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRetryAfter() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRetryAfter() => $_clearField(6);
 }
 
 /// Persist this material in private device storage. Never transmit it to a service.

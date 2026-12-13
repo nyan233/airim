@@ -28,6 +28,8 @@ message ServiceError {
   string message = 3;
   int32 http_status = 4;
   string request_id = 5;
+  // Value of the HTTP Retry-After header, when present.
+  string retry_after = 6;
 }
 
 // Persist this material in private device storage. Never transmit it to a service.

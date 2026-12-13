@@ -21,7 +21,28 @@ class CoreException implements Exception {
   final String source;
   final int code;
   final String message;
-  CoreException(this.source, this.code, this.message);
+  final int httpStatus;
+  final String requestId;
+  final String retryAfter;
+
+  const CoreException(
+    this.source,
+    this.code,
+    this.message, {
+    this.httpStatus = 0,
+    this.requestId = '',
+    this.retryAfter = '',
+  });
+
+  CoreException.fromStatus(ServiceError error)
+    : this(
+        error.source,
+        error.code,
+        error.message,
+        httpStatus: error.httpStatus,
+        requestId: error.requestId,
+        retryAfter: error.retryAfter,
+      );
   @override
   String toString() => '$message ($source / $code)';
 }
@@ -102,8 +123,7 @@ class NativeCore implements ClientCore {
     final bytes = await _send('call', input.writeToBuffer()) as List<int>;
     final response = InvokeResponse.fromBuffer(bytes);
     if (response.hasError()) {
-      final e = response.error;
-      throw CoreException(e.source, e.code, e.message);
+      throw CoreException.fromStatus(response.error);
     }
     if (!response.hasResponse()) throw StateError('核心库返回了空响应');
     return response.response.value;

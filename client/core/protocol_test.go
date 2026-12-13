@@ -9,10 +9,12 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -129,6 +131,99 @@ func TestGatewayPreservesForwardedServiceError(t *testing.T) {
 	_, err = gateway.Invoke(t.Context(), req, "message/AuthorizeMedia")
 	if err == nil || !strings.Contains(err.Error(), "unknown public gateway route") {
 		t.Fatalf("unexpected private route result %v", err)
+	}
+}
+
+func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		httpStatus int
+		retryAfter string
+		body       string
+		code       gatewaypb.ErrorCode
+		message    string
+	}{
+		{
+			name: "rate limit", httpStatus: http.StatusTooManyRequests, retryAfter: "3",
+			body: `{"status":{"source":"gateway","code":10004,"message":"rate limited"}}`,
+			code: gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED, message: "rate limited",
+		},
+		{
+			name: "limiter unavailable", httpStatus: http.StatusServiceUnavailable,
+			body: `{"status":{"source":"gateway","code":10005,"message":"limiter unavailable"}}`,
+			code: gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, message: "limiter unavailable",
+		},
+		{
+			name: "proxy failure", httpStatus: http.StatusBadGateway, retryAfter: "Wed, 21 Oct 2026 07:28:00 GMT",
+			body: "<html>Bad Gateway</html>", code: gatewaypb.ErrorCode_GATEWAY_SYSTEM,
+			message: "gateway HTTP 502 (request ID req-123)",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.Header().Set("X-Request-ID", "req-123")
+				if tc.retryAfter != "" {
+					w.Header().Set("Retry-After", tc.retryAfter)
+				}
+				w.WriteHeader(tc.httpStatus)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+			gateway, err := NewGateway(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := t.Context()
+			req := &userpb.LoginRequest{}
+			_, err = gateway.Invoke(ctx, req, "user/Login")
+			var transport *HTTPError
+			if !errors.As(err, &transport) || transport.Status != tc.httpStatus ||
+				transport.RequestID != "req-123" || transport.RetryAfter != tc.retryAfter {
+				t.Fatalf("unexpected transport error %+v", transport)
+			}
+			var typed *GatewayError
+			var remote *rpcerror.RemoteError
+			if tc.code == gatewaypb.ErrorCode_GATEWAY_SYSTEM {
+				if errors.As(err, &typed) || errors.As(err, &remote) {
+					t.Fatalf("proxy response returned a structured service error: %v", err)
+				}
+			} else if !errors.As(err, &typed) || typed.Code != tc.code ||
+				!errors.As(err, &remote) || remote.Source != "gateway" || remote.Code != int32(tc.code) || remote.Message != tc.message {
+				t.Fatalf("unexpected structured HTTP error %v", err)
+			}
+			if calls.Load() != 1 {
+				t.Fatalf("Invoke made %d attempts, want 1", calls.Load())
+			}
+
+			input, err := anypb.New(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wire, err := proto.Marshal(&pb.InvokeRequest{Route: "user/Login", Request: input})
+			if err != nil {
+				t.Fatal(err)
+			}
+			output, err := gateway.InvokeBinary(ctx, wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var reply pb.InvokeResponse
+			if err := proto.Unmarshal(output, &reply); err != nil {
+				t.Fatal(err)
+			}
+			want := &pb.ServiceError{
+				Source: "gateway", Code: int32(tc.code), Message: tc.message,
+				HttpStatus: int32(tc.httpStatus), RequestId: "req-123", RetryAfter: tc.retryAfter,
+			}
+			if !proto.Equal(reply.GetError(), want) {
+				t.Fatalf("FFI error = %v, want %v", reply.GetError(), want)
+			}
+			if calls.Load() != 2 {
+				t.Fatalf("InvokeBinary made %d attempts, want 1", calls.Load()-1)
+			}
+		})
 	}
 }
 

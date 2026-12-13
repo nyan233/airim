@@ -280,22 +280,26 @@ const $core.Map<$core.String, $core.dynamic> keyServiceBase$json = {
     {
       '1': 'Publish',
       '2': '.airim.key.PublishRequest',
-      '3': '.airim.key.BundleResponse'
+      '3': '.airim.key.BundleResponse',
+      '4': {}
     },
     {
       '1': 'Revoke',
       '2': '.airim.key.RevokeRequest',
-      '3': '.airim.key.BundleResponse'
+      '3': '.airim.key.BundleResponse',
+      '4': {}
     },
     {
       '1': 'List',
       '2': '.airim.key.ListRequest',
-      '3': '.airim.key.ListResponse'
+      '3': '.airim.key.ListResponse',
+      '4': {}
     },
     {
       '1': 'CheckRecipients',
       '2': '.airim.key.CheckRecipientsRequest',
-      '3': '.airim.key.CheckRecipientsResponse'
+      '3': '.airim.key.CheckRecipientsResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -318,9 +322,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `key`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List keyServiceDescriptor = $convert.base64Decode(
-    'CgNrZXkSPwoHUHVibGlzaBIZLmFpcmltLmtleS5QdWJsaXNoUmVxdWVzdBoZLmFpcmltLmtleS'
-    '5CdW5kbGVSZXNwb25zZRI9CgZSZXZva2USGC5haXJpbS5rZXkuUmV2b2tlUmVxdWVzdBoZLmFp'
-    'cmltLmtleS5CdW5kbGVSZXNwb25zZRI3CgRMaXN0EhYuYWlyaW0ua2V5Lkxpc3RSZXF1ZXN0Gh'
-    'cuYWlyaW0ua2V5Lkxpc3RSZXNwb25zZRJYCg9DaGVja1JlY2lwaWVudHMSIS5haXJpbS5rZXku'
-    'Q2hlY2tSZWNpcGllbnRzUmVxdWVzdBoiLmFpcmltLmtleS5DaGVja1JlY2lwaWVudHNSZXNwb2'
-    '5zZRoE4PMYAQ==');
+    'CgNrZXkSRQoHUHVibGlzaBIZLmFpcmltLmtleS5QdWJsaXNoUmVxdWVzdBoZLmFpcmltLmtleS'
+    '5CdW5kbGVSZXNwb25zZSIE0PMYAhJDCgZSZXZva2USGC5haXJpbS5rZXkuUmV2b2tlUmVxdWVz'
+    'dBoZLmFpcmltLmtleS5CdW5kbGVSZXNwb25zZSIE0PMYAhI9CgRMaXN0EhYuYWlyaW0ua2V5Lk'
+    'xpc3RSZXF1ZXN0GhcuYWlyaW0ua2V5Lkxpc3RSZXNwb25zZSIE0PMYAhJeCg9DaGVja1JlY2lw'
+    'aWVudHMSIS5haXJpbS5rZXkuQ2hlY2tSZWNpcGllbnRzUmVxdWVzdBoiLmFpcmltLmtleS5DaG'
+    'Vja1JlY2lwaWVudHNSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');

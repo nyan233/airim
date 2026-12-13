@@ -944,107 +944,128 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
     {
       '1': 'Register',
       '2': '.airim.user.RegisterRequest',
-      '3': '.airim.user.AuthResponse'
+      '3': '.airim.user.AuthResponse',
+      '4': {}
     },
     {
       '1': 'Login',
       '2': '.airim.user.LoginRequest',
-      '3': '.airim.user.AuthResponse'
+      '3': '.airim.user.AuthResponse',
+      '4': {}
     },
     {
       '1': 'Logout',
       '2': '.airim.user.LogoutRequest',
-      '3': '.airim.user.LogoutResponse'
+      '3': '.airim.user.LogoutResponse',
+      '4': {}
     },
     {
       '1': 'GetProfile',
       '2': '.airim.user.GetProfileRequest',
-      '3': '.airim.user.ProfileResponse'
+      '3': '.airim.user.ProfileResponse',
+      '4': {}
     },
     {
       '1': 'GetMyProfile',
       '2': '.airim.user.GetMyProfileRequest',
-      '3': '.airim.user.MyProfileResponse'
+      '3': '.airim.user.MyProfileResponse',
+      '4': {}
     },
     {
       '1': 'UpdateProfile',
       '2': '.airim.user.UpdateProfileRequest',
-      '3': '.airim.user.ProfileResponse'
+      '3': '.airim.user.ProfileResponse',
+      '4': {}
     },
     {
       '1': 'ApplyAvatarUpload',
       '2': '.airim.user.ApplyAvatarUploadRequest',
-      '3': '.airim.user.ApplyAvatarUploadResponse'
+      '3': '.airim.user.ApplyAvatarUploadResponse',
+      '4': {}
     },
     {
       '1': 'SetAvatar',
       '2': '.airim.user.SetAvatarRequest',
-      '3': '.airim.user.ProfileResponse'
+      '3': '.airim.user.ProfileResponse',
+      '4': {}
     },
     {
       '1': 'InspectSession',
       '2': '.airim.user.InspectSessionRequest',
-      '3': '.airim.user.InspectSessionResponse'
+      '3': '.airim.user.InspectSessionResponse',
+      '4': {}
     },
     {
       '1': 'ListActiveSessionDevices',
       '2': '.airim.user.ActiveSessionDevicesRequest',
-      '3': '.airim.user.ActiveSessionDevicesResponse'
+      '3': '.airim.user.ActiveSessionDevicesResponse',
+      '4': {}
     },
     {
       '1': 'RefreshSession',
       '2': '.airim.user.RefreshSessionRequest',
-      '3': '.airim.user.AuthResponse'
+      '3': '.airim.user.AuthResponse',
+      '4': {}
     },
     {
       '1': 'GetConversationPreferences',
       '2': '.airim.user.GetConversationPreferencesRequest',
-      '3': '.airim.user.PreferencesResponse'
+      '3': '.airim.user.PreferencesResponse',
+      '4': {}
     },
     {
       '1': 'SetConversationPreferences',
       '2': '.airim.user.SetConversationPreferencesRequest',
-      '3': '.airim.user.PreferencesResponse'
+      '3': '.airim.user.PreferencesResponse',
+      '4': {}
     },
     {
       '1': 'ListBlockedUsers',
       '2': '.airim.user.ListBlockedUsersRequest',
-      '3': '.airim.user.BlockedUsersResponse'
+      '3': '.airim.user.BlockedUsersResponse',
+      '4': {}
     },
     {
       '1': 'GetChatPolicy',
       '2': '.airim.user.ChatPolicyRequest',
-      '3': '.airim.user.ChatPolicyResponse'
+      '3': '.airim.user.ChatPolicyResponse',
+      '4': {}
     },
     {
       '1': 'AdminGetUser',
       '2': '.airim.user.AdminGetUserRequest',
-      '3': '.airim.user.AdminUserResponse'
+      '3': '.airim.user.AdminUserResponse',
+      '4': {}
     },
     {
       '1': 'AdminListUsers',
       '2': '.airim.user.AdminListUsersRequest',
-      '3': '.airim.user.AdminUsersResponse'
+      '3': '.airim.user.AdminUsersResponse',
+      '4': {}
     },
     {
       '1': 'AdminUpdateUser',
       '2': '.airim.user.AdminUpdateUserRequest',
-      '3': '.airim.user.AdminUserResponse'
+      '3': '.airim.user.AdminUserResponse',
+      '4': {}
     },
     {
       '1': 'AdminGenerateInvitationCodes',
       '2': '.airim.user.AdminGenerateInvitationCodesRequest',
-      '3': '.airim.user.InvitationCodesResponse'
+      '3': '.airim.user.InvitationCodesResponse',
+      '4': {}
     },
     {
       '1': 'AdminListInvitationCodes',
       '2': '.airim.user.AdminListInvitationCodesRequest',
-      '3': '.airim.user.InvitationCodesResponse'
+      '3': '.airim.user.InvitationCodesResponse',
+      '4': {}
     },
     {
       '1': 'AdminDisableInvitationCode',
       '2': '.airim.user.AdminDisableInvitationCodeRequest',
-      '3': '.airim.user.InvitationCodeResponse'
+      '3': '.airim.user.InvitationCodeResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -1102,37 +1123,40 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
-    'CgR1c2VyEkEKCFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS'
-    '51c2VyLkF1dGhSZXNwb25zZRI7CgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1ZXN0Ghgu'
-    'YWlyaW0udXNlci5BdXRoUmVzcG9uc2USPwoGTG9nb3V0EhkuYWlyaW0udXNlci5Mb2dvdXRSZX'
-    'F1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZRJICgpHZXRQcm9maWxlEh0uYWlyaW0u'
-    'dXNlci5HZXRQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNlEk4KDE'
-    'dldE15UHJvZmlsZRIfLmFpcmltLnVzZXIuR2V0TXlQcm9maWxlUmVxdWVzdBodLmFpcmltLnVz'
-    'ZXIuTXlQcm9maWxlUmVzcG9uc2USTgoNVXBkYXRlUHJvZmlsZRIgLmFpcmltLnVzZXIuVXBkYX'
-    'RlUHJvZmlsZVJlcXVlc3QaGy5haXJpbS51c2VyLlByb2ZpbGVSZXNwb25zZRJgChFBcHBseUF2'
-    'YXRhclVwbG9hZBIkLmFpcmltLnVzZXIuQXBwbHlBdmF0YXJVcGxvYWRSZXF1ZXN0GiUuYWlyaW'
-    '0udXNlci5BcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEkYKCVNldEF2YXRhchIcLmFpcmltLnVz'
-    'ZXIuU2V0QXZhdGFyUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNlElcKDkluc3'
-    'BlY3RTZXNzaW9uEiEuYWlyaW0udXNlci5JbnNwZWN0U2Vzc2lvblJlcXVlc3QaIi5haXJpbS51'
-    'c2VyLkluc3BlY3RTZXNzaW9uUmVzcG9uc2USbQoYTGlzdEFjdGl2ZVNlc3Npb25EZXZpY2VzEi'
-    'cuYWlyaW0udXNlci5BY3RpdmVTZXNzaW9uRGV2aWNlc1JlcXVlc3QaKC5haXJpbS51c2VyLkFj'
-    'dGl2ZVNlc3Npb25EZXZpY2VzUmVzcG9uc2USTQoOUmVmcmVzaFNlc3Npb24SIS5haXJpbS51c2'
-    'VyLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBoYLmFpcmltLnVzZXIuQXV0aFJlc3BvbnNlEmwKGkdl'
-    'dENvbnZlcnNhdGlvblByZWZlcmVuY2VzEi0uYWlyaW0udXNlci5HZXRDb252ZXJzYXRpb25Qcm'
-    'VmZXJlbmNlc1JlcXVlc3QaHy5haXJpbS51c2VyLlByZWZlcmVuY2VzUmVzcG9uc2USbAoaU2V0'
-    'Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLlNldENvbnZlcnNhdGlvblByZW'
-    'ZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZRJZChBMaXN0'
-    'QmxvY2tlZFVzZXJzEiMuYWlyaW0udXNlci5MaXN0QmxvY2tlZFVzZXJzUmVxdWVzdBogLmFpcm'
-    'ltLnVzZXIuQmxvY2tlZFVzZXJzUmVzcG9uc2USTgoNR2V0Q2hhdFBvbGljeRIdLmFpcmltLnVz'
-    'ZXIuQ2hhdFBvbGljeVJlcXVlc3QaHi5haXJpbS51c2VyLkNoYXRQb2xpY3lSZXNwb25zZRJOCg'
-    'xBZG1pbkdldFVzZXISHy5haXJpbS51c2VyLkFkbWluR2V0VXNlclJlcXVlc3QaHS5haXJpbS51'
-    'c2VyLkFkbWluVXNlclJlc3BvbnNlElMKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0udXNlci5BZG'
-    '1pbkxpc3RVc2Vyc1JlcXVlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb25zZRJUCg9B'
-    'ZG1pblVwZGF0ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNlclJlcXVlc3QaHS5haX'
-    'JpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlEnQKHEFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29k'
-    'ZXMSLy5haXJpbS51c2VyLkFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29kZXNSZXF1ZXN0GiMuYW'
-    'lyaW0udXNlci5JbnZpdGF0aW9uQ29kZXNSZXNwb25zZRJsChhBZG1pbkxpc3RJbnZpdGF0aW9u'
-    'Q29kZXMSKy5haXJpbS51c2VyLkFkbWluTGlzdEludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haX'
-    'JpbS51c2VyLkludml0YXRpb25Db2Rlc1Jlc3BvbnNlEm8KGkFkbWluRGlzYWJsZUludml0YXRp'
-    'b25Db2RlEi0uYWlyaW0udXNlci5BZG1pbkRpc2FibGVJbnZpdGF0aW9uQ29kZVJlcXVlc3QaIi'
-    '5haXJpbS51c2VyLkludml0YXRpb25Db2RlUmVzcG9uc2UaBODzGAE=');
+    'CgR1c2VyEkcKCFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS'
+    '51c2VyLkF1dGhSZXNwb25zZSIE0PMYAhJBCgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1'
+    'ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAISRQoGTG9nb3V0EhkuYWlyaW0udX'
+    'Nlci5Mb2dvdXRSZXF1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZSIE0PMYAhJOCgpH'
+    'ZXRQcm9maWxlEh0uYWlyaW0udXNlci5HZXRQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUH'
+    'JvZmlsZVJlc3BvbnNlIgTQ8xgCElQKDEdldE15UHJvZmlsZRIfLmFpcmltLnVzZXIuR2V0TXlQ'
+    'cm9maWxlUmVxdWVzdBodLmFpcmltLnVzZXIuTXlQcm9maWxlUmVzcG9uc2UiBNDzGAISVAoNVX'
+    'BkYXRlUHJvZmlsZRIgLmFpcmltLnVzZXIuVXBkYXRlUHJvZmlsZVJlcXVlc3QaGy5haXJpbS51'
+    'c2VyLlByb2ZpbGVSZXNwb25zZSIE0PMYAhJmChFBcHBseUF2YXRhclVwbG9hZBIkLmFpcmltLn'
+    'VzZXIuQXBwbHlBdmF0YXJVcGxvYWRSZXF1ZXN0GiUuYWlyaW0udXNlci5BcHBseUF2YXRhclVw'
+    'bG9hZFJlc3BvbnNlIgTQ8xgCEkwKCVNldEF2YXRhchIcLmFpcmltLnVzZXIuU2V0QXZhdGFyUm'
+    'VxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNlIgTQ8xgCEl0KDkluc3BlY3RTZXNz'
+    'aW9uEiEuYWlyaW0udXNlci5JbnNwZWN0U2Vzc2lvblJlcXVlc3QaIi5haXJpbS51c2VyLkluc3'
+    'BlY3RTZXNzaW9uUmVzcG9uc2UiBNDzGAEScwoYTGlzdEFjdGl2ZVNlc3Npb25EZXZpY2VzEicu'
+    'YWlyaW0udXNlci5BY3RpdmVTZXNzaW9uRGV2aWNlc1JlcXVlc3QaKC5haXJpbS51c2VyLkFjdG'
+    'l2ZVNlc3Npb25EZXZpY2VzUmVzcG9uc2UiBNDzGAESUwoOUmVmcmVzaFNlc3Npb24SIS5haXJp'
+    'bS51c2VyLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBoYLmFpcmltLnVzZXIuQXV0aFJlc3BvbnNlIg'
+    'TQ8xgCEnIKGkdldENvbnZlcnNhdGlvblByZWZlcmVuY2VzEi0uYWlyaW0udXNlci5HZXRDb252'
+    'ZXJzYXRpb25QcmVmZXJlbmNlc1JlcXVlc3QaHy5haXJpbS51c2VyLlByZWZlcmVuY2VzUmVzcG'
+    '9uc2UiBNDzGAIScgoaU2V0Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLlNl'
+    'dENvbnZlcnNhdGlvblByZWZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZX'
+    'NSZXNwb25zZSIE0PMYAhJfChBMaXN0QmxvY2tlZFVzZXJzEiMuYWlyaW0udXNlci5MaXN0Qmxv'
+    'Y2tlZFVzZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQmxvY2tlZFVzZXJzUmVzcG9uc2UiBNDzGA'
+    'ISVAoNR2V0Q2hhdFBvbGljeRIdLmFpcmltLnVzZXIuQ2hhdFBvbGljeVJlcXVlc3QaHi5haXJp'
+    'bS51c2VyLkNoYXRQb2xpY3lSZXNwb25zZSIE0PMYARJUCgxBZG1pbkdldFVzZXISHy5haXJpbS'
+    '51c2VyLkFkbWluR2V0VXNlclJlcXVlc3QaHS5haXJpbS51c2VyLkFkbWluVXNlclJlc3BvbnNl'
+    'IgTQ8xgBElkKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0udXNlci5BZG1pbkxpc3RVc2Vyc1JlcX'
+    'Vlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb25zZSIE0PMYARJaCg9BZG1pblVwZGF0'
+    'ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNlclJlcXVlc3QaHS5haXJpbS51c2VyLk'
+    'FkbWluVXNlclJlc3BvbnNlIgTQ8xgBEnoKHEFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29kZXMS'
+    'Ly5haXJpbS51c2VyLkFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29kZXNSZXF1ZXN0GiMuYWlyaW'
+    '0udXNlci5JbnZpdGF0aW9uQ29kZXNSZXNwb25zZSIE0PMYARJyChhBZG1pbkxpc3RJbnZpdGF0'
+    'aW9uQ29kZXMSKy5haXJpbS51c2VyLkFkbWluTGlzdEludml0YXRpb25Db2Rlc1JlcXVlc3QaIy'
+    '5haXJpbS51c2VyLkludml0YXRpb25Db2Rlc1Jlc3BvbnNlIgTQ8xgBEnUKGkFkbWluRGlzYWJs'
+    'ZUludml0YXRpb25Db2RlEi0uYWlyaW0udXNlci5BZG1pbkRpc2FibGVJbnZpdGF0aW9uQ29kZV'
+    'JlcXVlc3QaIi5haXJpbS51c2VyLkludml0YXRpb25Db2RlUmVzcG9uc2UiBNDzGAEaCODzGAHo'
+    '8xgC');

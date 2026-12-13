@@ -300,32 +300,38 @@ const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
     {
       '1': 'Apply',
       '2': '.airim.contact.PeerRequest',
-      '3': '.airim.contact.ContactResponse'
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
     },
     {
       '1': 'Respond',
       '2': '.airim.contact.RespondRequest',
-      '3': '.airim.contact.ContactResponse'
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
     },
     {
       '1': 'Remove',
       '2': '.airim.contact.PeerRequest',
-      '3': '.airim.contact.ContactResponse'
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
     },
     {
       '1': 'Update',
       '2': '.airim.contact.UpdateRequest',
-      '3': '.airim.contact.ContactResponse'
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
     },
     {
       '1': 'List',
       '2': '.airim.contact.ListRequest',
-      '3': '.airim.contact.ListResponse'
+      '3': '.airim.contact.ListResponse',
+      '4': {}
     },
     {
       '1': 'CheckRelationship',
       '2': '.airim.contact.RelationshipRequest',
-      '3': '.airim.contact.RelationshipResponse'
+      '3': '.airim.contact.RelationshipResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -348,12 +354,13 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `contact`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List contactServiceDescriptor = $convert.base64Decode(
-    'Cgdjb250YWN0EkMKBUFwcGx5EhouYWlyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLm'
-    'NvbnRhY3QuQ29udGFjdFJlc3BvbnNlEkgKB1Jlc3BvbmQSHS5haXJpbS5jb250YWN0LlJlc3Bv'
-    'bmRSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2USRAoGUmVtb3ZlEhouYW'
-    'lyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLmNvbnRhY3QuQ29udGFjdFJlc3BvbnNl'
-    'EkYKBlVwZGF0ZRIcLmFpcmltLmNvbnRhY3QuVXBkYXRlUmVxdWVzdBoeLmFpcmltLmNvbnRhY3'
-    'QuQ29udGFjdFJlc3BvbnNlEj8KBExpc3QSGi5haXJpbS5jb250YWN0Lkxpc3RSZXF1ZXN0Ghsu'
-    'YWlyaW0uY29udGFjdC5MaXN0UmVzcG9uc2USXAoRQ2hlY2tSZWxhdGlvbnNoaXASIi5haXJpbS'
-    '5jb250YWN0LlJlbGF0aW9uc2hpcFJlcXVlc3QaIy5haXJpbS5jb250YWN0LlJlbGF0aW9uc2hp'
-    'cFJlc3BvbnNlGgTg8xgB');
+    'Cgdjb250YWN0EkkKBUFwcGx5EhouYWlyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLm'
+    'NvbnRhY3QuQ29udGFjdFJlc3BvbnNlIgTQ8xgCEk4KB1Jlc3BvbmQSHS5haXJpbS5jb250YWN0'
+    'LlJlc3BvbmRSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISSg'
+    'oGUmVtb3ZlEhouYWlyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLmNvbnRhY3QuQ29u'
+    'dGFjdFJlc3BvbnNlIgTQ8xgCEkwKBlVwZGF0ZRIcLmFpcmltLmNvbnRhY3QuVXBkYXRlUmVxdW'
+    'VzdBoeLmFpcmltLmNvbnRhY3QuQ29udGFjdFJlc3BvbnNlIgTQ8xgCEkUKBExpc3QSGi5haXJp'
+    'bS5jb250YWN0Lkxpc3RSZXF1ZXN0GhsuYWlyaW0uY29udGFjdC5MaXN0UmVzcG9uc2UiBNDzGA'
+    'ISYgoRQ2hlY2tSZWxhdGlvbnNoaXASIi5haXJpbS5jb250YWN0LlJlbGF0aW9uc2hpcFJlcXVl'
+    'c3QaIy5haXJpbS5jb250YWN0LlJlbGF0aW9uc2hpcFJlc3BvbnNlIgTQ8xgBGgjg8xgB6PMYAg'
+    '==');

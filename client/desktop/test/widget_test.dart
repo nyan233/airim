@@ -6,6 +6,9 @@ import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/privacy.dart';
 import 'package:airim_desktop/ui/emoji_picker.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
+import 'package:airim_desktop/generated/infra/gateway/api.pbenum.dart'
+    as gateway;
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
@@ -209,6 +212,58 @@ void main() {
       model.dispose();
     });
   }
+  testWidgets('Login displays gateway rate limits without retrying', (
+    tester,
+  ) async {
+    final core = FakeCore();
+    final model = ChatModel(core, secretStore: TestSecrets());
+    await tester.pumpWidget(
+      AirimApp(model: model, gateway: 'http://localhost:8080'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, '账号'), 'alice');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '密码'),
+      'test-password',
+    );
+    for (final (code, httpStatus, retryAfter, message) in [
+      (gateway.ErrorCode.GATEWAY_RATE_LIMITED, 429, '3', '请求过于频繁，请在 3 秒后重试。'),
+      (gateway.ErrorCode.GATEWAY_RATE_LIMITED, 429, '', '请求过于频繁，请稍后重试。'),
+      (
+        gateway.ErrorCode.GATEWAY_LIMITER_UNAVAILABLE,
+        503,
+        '',
+        '服务暂时不可用，请稍后重试。',
+      ),
+    ]) {
+      final status = ServiceError(
+        source: 'gateway',
+        code: code.value,
+        message: 'raw gateway response',
+        httpStatus: httpStatus,
+        requestId: 'req-123',
+        retryAfter: retryAfter,
+      );
+      final error = CoreException.fromStatus(
+        ServiceError.fromBuffer(status.writeToBuffer()),
+      );
+      expect(error.httpStatus, httpStatus);
+      expect(error.requestId, 'req-123');
+      expect(error.retryAfter, retryAfter);
+      core.authError = error;
+      final previousAttempts = core.credentials.length;
+      await tester.tap(find.text('登录').last);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(find.textContaining('raw gateway response'), findsNothing);
+      expect(core.credentials.length, previousAttempts + 1);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
+
   testWidgets('Chat sends via runtime and preserves draft on failure', (
     tester,
   ) async {

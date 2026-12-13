@@ -857,57 +857,68 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
     {
       '1': 'Send',
       '2': '.airim.message.SendRequest',
-      '3': '.airim.message.MessageResponse'
+      '3': '.airim.message.MessageResponse',
+      '4': {}
     },
     {
       '1': 'Revoke',
       '2': '.airim.message.MessageRequest',
-      '3': '.airim.message.MessageResponse'
+      '3': '.airim.message.MessageResponse',
+      '4': {}
     },
     {
       '1': 'Sync',
       '2': '.airim.message.SyncRequest',
-      '3': '.airim.message.PageResponse'
+      '3': '.airim.message.PageResponse',
+      '4': {}
     },
     {
       '1': 'History',
       '2': '.airim.message.HistoryRequest',
-      '3': '.airim.message.PageResponse'
+      '3': '.airim.message.PageResponse',
+      '4': {}
     },
     {
       '1': 'ConfirmSync',
       '2': '.airim.message.ConfirmSyncRequest',
-      '3': '.airim.message.CursorResponse'
+      '3': '.airim.message.CursorResponse',
+      '4': {}
     },
     {
       '1': 'CheckStatus',
       '2': '.airim.message.CheckStatusRequest',
-      '3': '.airim.message.StatusResponse'
+      '3': '.airim.message.StatusResponse',
+      '4': {}
     },
     {
       '1': 'MarkRead',
       '2': '.airim.message.MarkReadRequest',
-      '3': '.airim.message.ReadResponse'
+      '3': '.airim.message.ReadResponse',
+      '4': {}
     },
     {
       '1': 'GetReadState',
       '2': '.airim.message.ConversationRequest',
-      '3': '.airim.message.ReadResponse'
+      '3': '.airim.message.ReadResponse',
+      '4': {}
     },
     {
       '1': 'ListConversations',
       '2': '.airim.message.ListRequest',
-      '3': '.airim.message.ListResponse'
+      '3': '.airim.message.ListResponse',
+      '4': {}
     },
     {
       '1': 'ListGroupConversations',
       '2': '.airim.message.ListGroupConversationsRequest',
-      '3': '.airim.message.ListGroupConversationsResponse'
+      '3': '.airim.message.ListGroupConversationsResponse',
+      '4': {}
     },
     {
       '1': 'AuthorizeMedia',
       '2': '.airim.message.AuthorizeMediaRequest',
-      '3': '.airim.message.AuthorizeMediaResponse'
+      '3': '.airim.message.AuthorizeMediaResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -955,20 +966,21 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `message`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List messageServiceDescriptor = $convert.base64Decode(
-    'CgdtZXNzYWdlEkIKBFNlbmQSGi5haXJpbS5tZXNzYWdlLlNlbmRSZXF1ZXN0Gh4uYWlyaW0ubW'
-    'Vzc2FnZS5NZXNzYWdlUmVzcG9uc2USRwoGUmV2b2tlEh0uYWlyaW0ubWVzc2FnZS5NZXNzYWdl'
-    'UmVxdWVzdBoeLmFpcmltLm1lc3NhZ2UuTWVzc2FnZVJlc3BvbnNlEj8KBFN5bmMSGi5haXJpbS'
-    '5tZXNzYWdlLlN5bmNSZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2USRQoHSGlz'
-    'dG9yeRIdLmFpcmltLm1lc3NhZ2UuSGlzdG9yeVJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLlBhZ2'
-    'VSZXNwb25zZRJPCgtDb25maXJtU3luYxIhLmFpcmltLm1lc3NhZ2UuQ29uZmlybVN5bmNSZXF1'
-    'ZXN0Gh0uYWlyaW0ubWVzc2FnZS5DdXJzb3JSZXNwb25zZRJPCgtDaGVja1N0YXR1cxIhLmFpcm'
-    'ltLm1lc3NhZ2UuQ2hlY2tTdGF0dXNSZXF1ZXN0Gh0uYWlyaW0ubWVzc2FnZS5TdGF0dXNSZXNw'
-    'b25zZRJHCghNYXJrUmVhZBIeLmFpcmltLm1lc3NhZ2UuTWFya1JlYWRSZXF1ZXN0GhsuYWlyaW'
-    '0ubWVzc2FnZS5SZWFkUmVzcG9uc2USTwoMR2V0UmVhZFN0YXRlEiIuYWlyaW0ubWVzc2FnZS5D'
-    'b252ZXJzYXRpb25SZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVzcG9uc2USTAoRTGlzdE'
-    'NvbnZlcnNhdGlvbnMSGi5haXJpbS5tZXNzYWdlLkxpc3RSZXF1ZXN0GhsuYWlyaW0ubWVzc2Fn'
-    'ZS5MaXN0UmVzcG9uc2USdQoWTGlzdEdyb3VwQ29udmVyc2F0aW9ucxIsLmFpcmltLm1lc3NhZ2'
-    'UuTGlzdEdyb3VwQ29udmVyc2F0aW9uc1JlcXVlc3QaLS5haXJpbS5tZXNzYWdlLkxpc3RHcm91'
-    'cENvbnZlcnNhdGlvbnNSZXNwb25zZRJdCg5BdXRob3JpemVNZWRpYRIkLmFpcmltLm1lc3NhZ2'
-    'UuQXV0aG9yaXplTWVkaWFSZXF1ZXN0GiUuYWlyaW0ubWVzc2FnZS5BdXRob3JpemVNZWRpYVJl'
-    'c3BvbnNlGgTg8xgB');
+    'CgdtZXNzYWdlEkgKBFNlbmQSGi5haXJpbS5tZXNzYWdlLlNlbmRSZXF1ZXN0Gh4uYWlyaW0ubW'
+    'Vzc2FnZS5NZXNzYWdlUmVzcG9uc2UiBNDzGAISTQoGUmV2b2tlEh0uYWlyaW0ubWVzc2FnZS5N'
+    'ZXNzYWdlUmVxdWVzdBoeLmFpcmltLm1lc3NhZ2UuTWVzc2FnZVJlc3BvbnNlIgTQ8xgCEkUKBF'
+    'N5bmMSGi5haXJpbS5tZXNzYWdlLlN5bmNSZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVz'
+    'cG9uc2UiBNDzGAISSwoHSGlzdG9yeRIdLmFpcmltLm1lc3NhZ2UuSGlzdG9yeVJlcXVlc3QaGy'
+    '5haXJpbS5tZXNzYWdlLlBhZ2VSZXNwb25zZSIE0PMYAhJVCgtDb25maXJtU3luYxIhLmFpcmlt'
+    'Lm1lc3NhZ2UuQ29uZmlybVN5bmNSZXF1ZXN0Gh0uYWlyaW0ubWVzc2FnZS5DdXJzb3JSZXNwb2'
+    '5zZSIE0PMYAhJVCgtDaGVja1N0YXR1cxIhLmFpcmltLm1lc3NhZ2UuQ2hlY2tTdGF0dXNSZXF1'
+    'ZXN0Gh0uYWlyaW0ubWVzc2FnZS5TdGF0dXNSZXNwb25zZSIE0PMYAhJNCghNYXJrUmVhZBIeLm'
+    'FpcmltLm1lc3NhZ2UuTWFya1JlYWRSZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVzcG9u'
+    'c2UiBNDzGAISVQoMR2V0UmVhZFN0YXRlEiIuYWlyaW0ubWVzc2FnZS5Db252ZXJzYXRpb25SZX'
+    'F1ZXN0GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVzcG9uc2UiBNDzGAISUgoRTGlzdENvbnZlcnNh'
+    'dGlvbnMSGi5haXJpbS5tZXNzYWdlLkxpc3RSZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5MaXN0Um'
+    'VzcG9uc2UiBNDzGAISewoWTGlzdEdyb3VwQ29udmVyc2F0aW9ucxIsLmFpcmltLm1lc3NhZ2Uu'
+    'TGlzdEdyb3VwQ29udmVyc2F0aW9uc1JlcXVlc3QaLS5haXJpbS5tZXNzYWdlLkxpc3RHcm91cE'
+    'NvbnZlcnNhdGlvbnNSZXNwb25zZSIE0PMYAhJjCg5BdXRob3JpemVNZWRpYRIkLmFpcmltLm1l'
+    'c3NhZ2UuQXV0aG9yaXplTWVkaWFSZXF1ZXN0GiUuYWlyaW0ubWVzc2FnZS5BdXRob3JpemVNZW'
+    'RpYVJlc3BvbnNlIgTQ8xgBGg3g8xgB6PMYAvDzGPQD');

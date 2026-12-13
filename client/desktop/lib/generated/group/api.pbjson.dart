@@ -454,52 +454,62 @@ const $core.Map<$core.String, $core.dynamic> groupServiceBase$json = {
     {
       '1': 'Create',
       '2': '.airim.group.CreateRequest',
-      '3': '.airim.group.GroupResponse'
+      '3': '.airim.group.GroupResponse',
+      '4': {}
     },
     {
       '1': 'Get',
       '2': '.airim.group.GroupRequest',
-      '3': '.airim.group.GroupResponse'
+      '3': '.airim.group.GroupResponse',
+      '4': {}
     },
     {
       '1': 'Update',
       '2': '.airim.group.UpdateRequest',
-      '3': '.airim.group.GroupResponse'
+      '3': '.airim.group.GroupResponse',
+      '4': {}
     },
     {
       '1': 'AddMember',
       '2': '.airim.group.MemberRequest',
-      '3': '.airim.group.MemberResponse'
+      '3': '.airim.group.MemberResponse',
+      '4': {}
     },
     {
       '1': 'RemoveMember',
       '2': '.airim.group.MemberRequest',
-      '3': '.airim.group.MemberResponse'
+      '3': '.airim.group.MemberResponse',
+      '4': {}
     },
     {
       '1': 'SetMember',
       '2': '.airim.group.SetMemberRequest',
-      '3': '.airim.group.MemberResponse'
+      '3': '.airim.group.MemberResponse',
+      '4': {}
     },
     {
       '1': 'ListMembers',
       '2': '.airim.group.ListMembersRequest',
-      '3': '.airim.group.MembersResponse'
+      '3': '.airim.group.MembersResponse',
+      '4': {}
     },
     {
       '1': 'ListMyGroups',
       '2': '.airim.group.ListMyGroupsRequest',
-      '3': '.airim.group.GroupsResponse'
+      '3': '.airim.group.GroupsResponse',
+      '4': {}
     },
     {
       '1': 'CheckAccess',
       '2': '.airim.group.AccessRequest',
-      '3': '.airim.group.AccessResponse'
+      '3': '.airim.group.AccessResponse',
+      '4': {}
     },
     {
       '1': 'ListDeliveryMembers',
       '2': '.airim.group.DeliveryRequest',
-      '3': '.airim.group.DeliveryResponse'
+      '3': '.airim.group.DeliveryResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -530,17 +540,18 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `group`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List groupServiceDescriptor = $convert.base64Decode(
-    'CgVncm91cBJACgZDcmVhdGUSGi5haXJpbS5ncm91cC5DcmVhdGVSZXF1ZXN0GhouYWlyaW0uZ3'
-    'JvdXAuR3JvdXBSZXNwb25zZRI8CgNHZXQSGS5haXJpbS5ncm91cC5Hcm91cFJlcXVlc3QaGi5h'
-    'aXJpbS5ncm91cC5Hcm91cFJlc3BvbnNlEkAKBlVwZGF0ZRIaLmFpcmltLmdyb3VwLlVwZGF0ZV'
-    'JlcXVlc3QaGi5haXJpbS5ncm91cC5Hcm91cFJlc3BvbnNlEkQKCUFkZE1lbWJlchIaLmFpcmlt'
-    'Lmdyb3VwLk1lbWJlclJlcXVlc3QaGy5haXJpbS5ncm91cC5NZW1iZXJSZXNwb25zZRJHCgxSZW'
-    '1vdmVNZW1iZXISGi5haXJpbS5ncm91cC5NZW1iZXJSZXF1ZXN0GhsuYWlyaW0uZ3JvdXAuTWVt'
-    'YmVyUmVzcG9uc2USRwoJU2V0TWVtYmVyEh0uYWlyaW0uZ3JvdXAuU2V0TWVtYmVyUmVxdWVzdB'
-    'obLmFpcmltLmdyb3VwLk1lbWJlclJlc3BvbnNlEkwKC0xpc3RNZW1iZXJzEh8uYWlyaW0uZ3Jv'
-    'dXAuTGlzdE1lbWJlcnNSZXF1ZXN0GhwuYWlyaW0uZ3JvdXAuTWVtYmVyc1Jlc3BvbnNlEk0KDE'
-    'xpc3RNeUdyb3VwcxIgLmFpcmltLmdyb3VwLkxpc3RNeUdyb3Vwc1JlcXVlc3QaGy5haXJpbS5n'
-    'cm91cC5Hcm91cHNSZXNwb25zZRJGCgtDaGVja0FjY2VzcxIaLmFpcmltLmdyb3VwLkFjY2Vzc1'
-    'JlcXVlc3QaGy5haXJpbS5ncm91cC5BY2Nlc3NSZXNwb25zZRJSChNMaXN0RGVsaXZlcnlNZW1i'
-    'ZXJzEhwuYWlyaW0uZ3JvdXAuRGVsaXZlcnlSZXF1ZXN0Gh0uYWlyaW0uZ3JvdXAuRGVsaXZlcn'
-    'lSZXNwb25zZRoE4PMYAQ==');
+    'CgVncm91cBJGCgZDcmVhdGUSGi5haXJpbS5ncm91cC5DcmVhdGVSZXF1ZXN0GhouYWlyaW0uZ3'
+    'JvdXAuR3JvdXBSZXNwb25zZSIE0PMYAhJCCgNHZXQSGS5haXJpbS5ncm91cC5Hcm91cFJlcXVl'
+    'c3QaGi5haXJpbS5ncm91cC5Hcm91cFJlc3BvbnNlIgTQ8xgCEkYKBlVwZGF0ZRIaLmFpcmltLm'
+    'dyb3VwLlVwZGF0ZVJlcXVlc3QaGi5haXJpbS5ncm91cC5Hcm91cFJlc3BvbnNlIgTQ8xgCEkoK'
+    'CUFkZE1lbWJlchIaLmFpcmltLmdyb3VwLk1lbWJlclJlcXVlc3QaGy5haXJpbS5ncm91cC5NZW'
+    '1iZXJSZXNwb25zZSIE0PMYAhJNCgxSZW1vdmVNZW1iZXISGi5haXJpbS5ncm91cC5NZW1iZXJS'
+    'ZXF1ZXN0GhsuYWlyaW0uZ3JvdXAuTWVtYmVyUmVzcG9uc2UiBNDzGAISTQoJU2V0TWVtYmVyEh'
+    '0uYWlyaW0uZ3JvdXAuU2V0TWVtYmVyUmVxdWVzdBobLmFpcmltLmdyb3VwLk1lbWJlclJlc3Bv'
+    'bnNlIgTQ8xgCElIKC0xpc3RNZW1iZXJzEh8uYWlyaW0uZ3JvdXAuTGlzdE1lbWJlcnNSZXF1ZX'
+    'N0GhwuYWlyaW0uZ3JvdXAuTWVtYmVyc1Jlc3BvbnNlIgTQ8xgCElMKDExpc3RNeUdyb3VwcxIg'
+    'LmFpcmltLmdyb3VwLkxpc3RNeUdyb3Vwc1JlcXVlc3QaGy5haXJpbS5ncm91cC5Hcm91cHNSZX'
+    'Nwb25zZSIE0PMYAhJMCgtDaGVja0FjY2VzcxIaLmFpcmltLmdyb3VwLkFjY2Vzc1JlcXVlc3Qa'
+    'Gy5haXJpbS5ncm91cC5BY2Nlc3NSZXNwb25zZSIE0PMYARJYChNMaXN0RGVsaXZlcnlNZW1iZX'
+    'JzEhwuYWlyaW0uZ3JvdXAuRGVsaXZlcnlSZXF1ZXN0Gh0uYWlyaW0uZ3JvdXAuRGVsaXZlcnlS'
+    'ZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');

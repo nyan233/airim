@@ -79,6 +79,7 @@ const ServiceError$json = {
     {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
     {'1': 'http_status', '3': 4, '4': 1, '5': 5, '10': 'httpStatus'},
     {'1': 'request_id', '3': 5, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'retry_after', '3': 6, '4': 1, '5': 9, '10': 'retryAfter'},
   ],
 };
 
@@ -86,7 +87,8 @@ const ServiceError$json = {
 final $typed_data.Uint8List serviceErrorDescriptor = $convert.base64Decode(
     'CgxTZXJ2aWNlRXJyb3ISFgoGc291cmNlGAEgASgJUgZzb3VyY2USEgoEY29kZRgCIAEoBVIEY2'
     '9kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdlEh8KC2h0dHBfc3RhdHVzGAQgASgFUgpodHRw'
-    'U3RhdHVzEh0KCnJlcXVlc3RfaWQYBSABKAlSCXJlcXVlc3RJZA==');
+    'U3RhdHVzEh0KCnJlcXVlc3RfaWQYBSABKAlSCXJlcXVlc3RJZBIfCgtyZXRyeV9hZnRlchgGIA'
+    'EoCVIKcmV0cnlBZnRlcg==');
 
 @$core.Deprecated('Use deviceKeysDescriptor instead')
 const DeviceKeys$json = {

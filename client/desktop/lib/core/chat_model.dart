@@ -15,10 +15,41 @@ import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/group/api.pb.dart' as group;
+import '../generated/infra/gateway/api.pbenum.dart' as gateway;
 import '../generated/user/api.pb.dart' as user;
 import 'native_core.dart';
 import 'privacy.dart';
 import 'platform_secret_store.dart';
+
+String _displayError(Object error) {
+  if (error is! CoreException) return error.toString();
+  if (error.source == 'gateway') {
+    switch (gateway.ErrorCode.valueOf(error.code)) {
+      case gateway.ErrorCode.GATEWAY_RATE_LIMITED:
+        final seconds = int.tryParse(error.retryAfter);
+        return seconds != null && seconds > 0
+            ? '请求过于频繁，请在 $seconds 秒后重试。'
+            : '请求过于频繁，请稍后重试。';
+      case gateway.ErrorCode.GATEWAY_LIMITER_UNAVAILABLE:
+        return '服务暂时不可用，请稍后重试。';
+      default:
+        break;
+    }
+  }
+  if (error.source == 'user') {
+    switch (user.ErrorCode.valueOf(error.code)) {
+      case user.ErrorCode.USER_INVITATION_CODE_INVALID:
+        return '邀请码无效，请核对后重试。';
+      case user.ErrorCode.USER_INVITATION_CODE_USED:
+        return '邀请码已使用，请向管理员获取新的邀请码。';
+      case user.ErrorCode.USER_INVITATION_CODE_DISABLED:
+        return '邀请码已停用，请向管理员获取新的邀请码。';
+      default:
+        break;
+    }
+  }
+  return error.toString();
+}
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -86,7 +117,7 @@ class ChatModel extends ChangeNotifier {
       if (event.kind == EventKind.DISCONNECTED) online = false;
       if (event.kind == EventKind.ERROR) {
         error = event.hasError()
-            ? '${event.error.message} (${event.error.source} / ${event.error.code})'
+            ? _displayError(CoreException.fromStatus(event.error))
             : event.detail;
       }
       _directoryDirty =
@@ -125,16 +156,7 @@ class ChatModel extends ChangeNotifier {
       await action();
       return true;
     } catch (e) {
-      error = e is CoreException && e.source == 'user'
-          ? switch (user.ErrorCode.valueOf(e.code)) {
-              user.ErrorCode.USER_INVITATION_CODE_INVALID => '邀请码无效，请核对后重试。',
-              user.ErrorCode.USER_INVITATION_CODE_USED =>
-                '邀请码已使用，请向管理员获取新的邀请码。',
-              user.ErrorCode.USER_INVITATION_CODE_DISABLED =>
-                '邀请码已停用，请向管理员获取新的邀请码。',
-              _ => e.toString(),
-            }
-          : e.toString();
+      error = _displayError(e);
       _notify();
       return false;
     }

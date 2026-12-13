@@ -298,32 +298,38 @@ const $core.Map<$core.String, $core.dynamic> mediaServiceBase$json = {
     {
       '1': 'BeginUpload',
       '2': '.airim.media.BeginUploadRequest',
-      '3': '.airim.media.UploadResponse'
+      '3': '.airim.media.UploadResponse',
+      '4': {}
     },
     {
       '1': 'UploadChunk',
       '2': '.airim.media.UploadChunkRequest',
-      '3': '.airim.media.UploadResponse'
+      '3': '.airim.media.UploadResponse',
+      '4': {}
     },
     {
       '1': 'CompleteUpload',
       '2': '.airim.media.CompleteUploadRequest',
-      '3': '.airim.media.UploadResponse'
+      '3': '.airim.media.UploadResponse',
+      '4': {}
     },
     {
       '1': 'Get',
       '2': '.airim.media.DownloadRequest',
-      '3': '.airim.media.AssetResponse'
+      '3': '.airim.media.AssetResponse',
+      '4': {}
     },
     {
       '1': 'DownloadChunk',
       '2': '.airim.media.DownloadChunkRequest',
-      '3': '.airim.media.ChunkResponse'
+      '3': '.airim.media.ChunkResponse',
+      '4': {}
     },
     {
       '1': 'CheckAttachment',
       '2': '.airim.media.CheckAttachmentRequest',
-      '3': '.airim.media.AssetResponse'
+      '3': '.airim.media.AssetResponse',
+      '4': {}
     },
   ],
   '3': {},
@@ -347,12 +353,13 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `media`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List mediaServiceDescriptor = $convert.base64Decode(
-    'CgVtZWRpYRJLCgtCZWdpblVwbG9hZBIfLmFpcmltLm1lZGlhLkJlZ2luVXBsb2FkUmVxdWVzdB'
-    'obLmFpcmltLm1lZGlhLlVwbG9hZFJlc3BvbnNlEksKC1VwbG9hZENodW5rEh8uYWlyaW0ubWVk'
-    'aWEuVXBsb2FkQ2h1bmtSZXF1ZXN0GhsuYWlyaW0ubWVkaWEuVXBsb2FkUmVzcG9uc2USUQoOQ2'
-    '9tcGxldGVVcGxvYWQSIi5haXJpbS5tZWRpYS5Db21wbGV0ZVVwbG9hZFJlcXVlc3QaGy5haXJp'
-    'bS5tZWRpYS5VcGxvYWRSZXNwb25zZRI/CgNHZXQSHC5haXJpbS5tZWRpYS5Eb3dubG9hZFJlcX'
-    'Vlc3QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlEk4KDURvd25sb2FkQ2h1bmsSIS5haXJp'
-    'bS5tZWRpYS5Eb3dubG9hZENodW5rUmVxdWVzdBoaLmFpcmltLm1lZGlhLkNodW5rUmVzcG9uc2'
-    'USUgoPQ2hlY2tBdHRhY2htZW50EiMuYWlyaW0ubWVkaWEuQ2hlY2tBdHRhY2htZW50UmVxdWVz'
-    'dBoaLmFpcmltLm1lZGlhLkFzc2V0UmVzcG9uc2UaBODzGAE=');
+    'CgVtZWRpYRJRCgtCZWdpblVwbG9hZBIfLmFpcmltLm1lZGlhLkJlZ2luVXBsb2FkUmVxdWVzdB'
+    'obLmFpcmltLm1lZGlhLlVwbG9hZFJlc3BvbnNlIgTQ8xgCElEKC1VwbG9hZENodW5rEh8uYWly'
+    'aW0ubWVkaWEuVXBsb2FkQ2h1bmtSZXF1ZXN0GhsuYWlyaW0ubWVkaWEuVXBsb2FkUmVzcG9uc2'
+    'UiBNDzGAISVwoOQ29tcGxldGVVcGxvYWQSIi5haXJpbS5tZWRpYS5Db21wbGV0ZVVwbG9hZFJl'
+    'cXVlc3QaGy5haXJpbS5tZWRpYS5VcGxvYWRSZXNwb25zZSIE0PMYAhJFCgNHZXQSHC5haXJpbS'
+    '5tZWRpYS5Eb3dubG9hZFJlcXVlc3QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlIgTQ8xgC'
+    'ElQKDURvd25sb2FkQ2h1bmsSIS5haXJpbS5tZWRpYS5Eb3dubG9hZENodW5rUmVxdWVzdBoaLm'
+    'FpcmltLm1lZGlhLkNodW5rUmVzcG9uc2UiBNDzGAISWAoPQ2hlY2tBdHRhY2htZW50EiMuYWly'
+    'aW0ubWVkaWEuQ2hlY2tBdHRhY2htZW50UmVxdWVzdBoaLmFpcmltLm1lZGlhLkFzc2V0UmVzcG'
+    '9uc2UiBNDzGAEaCODzGAHo8xgC');

@@ -15,6 +15,7 @@ import (
 
 	"github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	keypb "github.com/nyan233/airim/service/key/client/pb"
@@ -71,7 +72,7 @@ func canonicalGatewayURL(endpoint url.URL) string {
 	return strings.TrimRight(endpoint.String(), "/")
 }
 
-// Public RPC allowlist matches AIRIM_GATEWAY_METHODS in the deployment manifests.
+// Public RPC allowlist defines the IM methods supported by this client.
 var publicRoutes = gatewayMethods(map[string]string{
 	"user":    "Register Login Logout GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
 	"contact": "Apply Respond Remove Update List",
@@ -133,7 +134,7 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, &HTTPError{Status: res.StatusCode, RequestID: res.Header.Get("X-Request-ID")}
+		return nil, gatewayHTTPError(res)
 	}
 	const maxResponseBody = 32 << 20
 	data, err = io.ReadAll(io.LimitReader(res.Body, maxResponseBody+1))
@@ -159,10 +160,42 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 type HTTPError struct {
 	Status    int
 	RequestID string
+	// RetryAfter is the raw HTTP Retry-After value.
+	RetryAfter string
+	cause      error
 }
 
 func (e *HTTPError) Error() string {
+	if e.cause != nil {
+		return fmt.Sprintf("gateway HTTP %d (request ID %s): %v", e.Status, e.RequestID, e.cause)
+	}
 	return fmt.Sprintf("gateway HTTP %d (request ID %s)", e.Status, e.RequestID)
+}
+
+func (e *HTTPError) Unwrap() error { return e.cause }
+
+func gatewayHTTPError(res *http.Response) *HTTPError {
+	result := &HTTPError{
+		Status: res.StatusCode, RequestID: res.Header.Get("X-Request-ID"),
+		RetryAfter: res.Header.Get("Retry-After"),
+	}
+	const maxErrorBody = 64 << 10
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxErrorBody+1))
+	if err != nil || len(data) > maxErrorBody {
+		return result
+	}
+	var reply struct {
+		Status *gatewaypb.Status `json:"status"`
+	}
+	if err := json.Unmarshal(data, &reply); err != nil {
+		return result
+	}
+	if status := reply.Status; status.GetSource() != "" && status.GetCode() != gatewaypb.ErrorCode_GATEWAY_SUCCESS {
+		result.cause = serviceError(&rpcerror.RemoteError{
+			Source: status.GetSource(), Code: int32(status.GetCode()), Message: status.GetMessage(),
+		})
+	}
+	return result
 }
 
 // ServiceError gives callers the originating service's protobuf enum type.
@@ -172,6 +205,7 @@ type ServiceError[Code ~int32] struct {
 	*rpcerror.RemoteError
 }
 
+type GatewayError = ServiceError[gatewaypb.ErrorCode]
 type UserError = ServiceError[userpb.ErrorCode]
 type ContactError = ServiceError[contactpb.ErrorCode]
 type GroupError = ServiceError[grouppb.ErrorCode]
@@ -187,6 +221,8 @@ func serviceError(err error) error {
 		return err
 	}
 	switch remote.Source {
+	case "gateway":
+		return &GatewayError{Code: gatewaypb.ErrorCode(remote.Code), RemoteError: remote}
 	case "user":
 		return &UserError{Code: userpb.ErrorCode(remote.Code), RemoteError: remote}
 	case "contact":
@@ -209,19 +245,22 @@ func ErrorStatus(err error) *pb.ServiceError {
 	if err == nil {
 		return nil
 	}
-	var remote *rpcerror.RemoteError
+	result := &pb.ServiceError{Source: "client", Code: -1}
 	var transport *HTTPError
-	switch {
-	case errors.As(err, &remote):
-		return &pb.ServiceError{Source: remote.Source, Code: remote.Code, Message: remote.Message}
-	case errors.As(err, &transport):
-		return &pb.ServiceError{
-			Source: "gateway", Code: -1, Message: transport.Error(),
-			HttpStatus: int32(transport.Status), RequestId: transport.RequestID,
-		}
-	default:
-		return &pb.ServiceError{Source: "client", Code: -1, Message: err.Error()}
+	if errors.As(err, &transport) {
+		result.Source = "gateway"
+		result.HttpStatus = int32(transport.Status)
+		result.RequestId = transport.RequestID
+		result.RetryAfter = transport.RetryAfter
+		result.Message = transport.Error()
 	}
+	var remote *rpcerror.RemoteError
+	if errors.As(err, &remote) {
+		result.Source, result.Code, result.Message = remote.Source, remote.Code, remote.Message
+	} else if transport == nil {
+		result.Message = err.Error()
+	}
+	return result
 }
 
 // InvokeBinary sends protobuf envelopes across language boundaries.
