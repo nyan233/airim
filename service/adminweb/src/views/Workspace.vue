@@ -16,7 +16,7 @@
       class="password-card"
       shadow="never"
       ><password-form @done="$router.push('/overview')" /></el-card
-    ><operations v-else :page="meta.id" />
+    ><rate-limits v-else-if="meta.id === 'rate-limits'" /><operations v-else :page="meta.id" />
   </div>
 </template>
 <script>
@@ -24,9 +24,10 @@ import Dashboard from "./Dashboard.vue";
 import Invitations from "./Invitations.vue";
 import Management from "./Management.vue";
 import Operations from "./Operations.vue";
+import RateLimits from "./RateLimits.vue";
 import PasswordForm from "../components/PasswordForm.vue";
 export default {
-  components: { Dashboard, Invitations, Management, Operations, PasswordForm },
+  components: { Dashboard, Invitations, Management, Operations, PasswordForm, RateLimits },
   computed: {
     meta() {
       return this.$route.meta;

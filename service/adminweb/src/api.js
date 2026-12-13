@@ -16,22 +16,41 @@ export async function api(method, input = {}, anonymous = false) {
     );
   }
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result)
-    throw new Error(
-      `${result?.error || `HTTP ${response.status}`}${response.headers.get("X-Request-ID") ? ` · 请求 ${response.headers.get("X-Request-ID")}` : ""}`,
-    );
-  if (result.status?.code) {
+  const httpStatus = response.status;
+  const requestId = response.headers.get("X-Request-ID");
+  const retryAfter = response.headers.get("Retry-After");
+  const requestSuffix = !response.ok && requestId ? ` · 请求 ${requestId}` : "";
+  if (result?.status?.code) {
     const { source, code, message } = result.status;
-    if (source === "admin" && code === 10001 && token === store.state.token)
+    if (
+      httpStatus === 200 &&
+      source === "admin" &&
+      code === 10001 &&
+      token === store.state.token
+    )
       store.commit("session");
-    const error = new Error(
-      source === "permission" && code === 10006
-        ? "当前账号没有执行该操作的权限"
-        : `${message || "操作失败"}（${source} / ${code}）`,
-    );
-    Object.assign(error, { source, code });
-    throw error;
+    let detail = `${message || "操作失败"}（${source} / ${code}）`;
+    if (source === "gateway" && code === 10004 && httpStatus === 429)
+      detail = /^[1-9][0-9]*$/.test(retryAfter || "")
+        ? `请求过于频繁，请等待 ${retryAfter} 秒后重试`
+        : "请求过于频繁，请稍后重试";
+    else if (source === "gateway" && code === 10005 && httpStatus === 503)
+      detail = "管理网关暂不可用，请稍后重试";
+    else if (source === "permission" && code === 10006)
+      detail = "当前账号没有执行该操作的权限";
+    throw Object.assign(new Error(detail + requestSuffix), {
+      source,
+      code,
+      httpStatus,
+      requestId,
+      retryAfter,
+    });
   }
+  if (!response.ok || !result)
+    throw Object.assign(
+      new Error((result?.error || `HTTP ${httpStatus}`) + requestSuffix),
+      { httpStatus, requestId, retryAfter },
+    );
   if (token && token !== store.state.token)
     throw new Error("会话已变更，请重新操作");
   return result;

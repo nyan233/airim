@@ -1,6 +1,10 @@
 <template>
   <div v-if="!ready" class="boot">
-    <i class="el-icon-loading" /> 正在验证管理会话…
+    <div v-if="sessionError" class="boot-session-error">
+      <el-alert :title="sessionError" type="error" :closable="false" show-icon />
+      <el-button @click="restoreSession">重新验证</el-button>
+    </div>
+    <template v-else><i class="el-icon-loading" /> 正在验证管理会话…</template>
   </div>
   <div v-else-if="!account || account.must_change_password" class="auth-page">
     <section class="auth-story">
@@ -190,6 +194,7 @@ export default {
   data: () => ({
     credentials: { account: "", password: "" },
     error: "",
+    sessionError: "",
     busy: false,
     mobileOpen: false,
     visited: [pages[0]],
@@ -227,24 +232,28 @@ export default {
       }
     },
   },
-  async created() {
-    try {
-      if (this.$store.state.token) {
-        const r = await api("Me");
-        if (!r.account) throw Error("管理服务未返回账号");
-        this.$store.commit("session", {
-          token: this.$store.state.token,
-          account: r.account,
-        });
-      }
-    } catch (e) {
-      this.error = e.message;
-      this.$store.commit("session");
-    } finally {
-      this.$store.commit("ready");
-    }
+  created() {
+    this.restoreSession();
   },
   methods: {
+    async restoreSession() {
+      this.sessionError = "";
+      const token = this.$store.state.token;
+      if (token) {
+        try {
+          const r = await api("Me");
+          if (!r.account) throw Error("管理服务未返回账号");
+          this.$store.commit("session", { token, account: r.account });
+        } catch (e) {
+          if (this.$store.state.token) {
+            this.sessionError = e.message;
+            return;
+          }
+          this.error = e.message;
+        }
+      }
+      this.$store.commit("ready");
+    },
     home() {
       if (this.$route.path !== "/overview") this.$router.push("/overview");
     },
@@ -276,7 +285,6 @@ export default {
         await api("Logout");
         this.$store.commit("session");
       } catch (e) {
-        if (this.account?.must_change_password) this.$store.commit("session");
         this.$message.error(e.message);
       }
     },

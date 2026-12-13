@@ -733,6 +733,12 @@ a:focus-visible {
   gap: 10px;
   color: #8394aa;
 }
+.boot-session-error {
+  display: grid;
+  width: min(100% - 32px, 440px);
+  justify-items: center;
+  gap: 16px;
+}
 .auth-page {
   min-height: 100vh;
   display: grid;

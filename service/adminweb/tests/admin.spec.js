@@ -96,7 +96,7 @@ async function mock(page, options = {}) {
     };
     response = responses[method] || {};
     if (options.override) response = options.override(method, body, response);
-    await route.fulfill({ json: response });
+    await route.fulfill({ json: response, ...options.http?.(method, body) });
   });
   return requests;
 }
@@ -432,4 +432,196 @@ test("invitation permission errors are shown and list can recover", async ({
   await dialog.getByRole("button", { name: "生成", exact: true }).click();
   await expect(dialog.getByText("当前账号没有执行该操作的权限")).toBeVisible();
   await expect(dialog.locator("textarea")).toHaveValue("内测用户注册");
+});
+
+test("gateway route filters and versioned limits", async ({ page }) => {
+  const message = {
+    route: "message/Send",
+    kind: 2,
+    visibility: 2,
+    default_limit: { rate_per_second: 500, burst: 500 },
+    effective_limit: { rate_per_second: 500, burst: 500 },
+    version: 0,
+    overridden: false,
+  };
+  const infra = { route: "database/Query", kind: 1, visibility: 1 };
+  const internal = { route: "user/ValidateSession", kind: 2, visibility: 1 };
+  const requests = await mock(page, {
+    override(method, body, response) {
+      if (method === "ListGatewayRoutes") {
+        if (body.service === "message") return { routes: [message] };
+        if (body.after_route) return { routes: [message, internal] };
+        return { routes: [infra], next_route: infra.route };
+      }
+      if (method === "UpdateGatewayRateLimit") {
+        if (body.version === 0) {
+          message.version = 1;
+          return {
+            status: {
+              source: "gateway",
+              code: 10003,
+              message: "version conflict",
+            },
+          };
+        }
+        message.version++;
+        message.overridden = true;
+        message.effective_limit = body.limit;
+        return { route: message };
+      }
+      if (method === "ResetGatewayRateLimit") {
+        message.version++;
+        message.overridden = false;
+        message.effective_limit = message.default_limit;
+        return { route: message };
+      }
+      return response;
+    },
+  });
+  await login(page);
+  await page.locator(".sidebar-container").getByText("接口限流").click();
+  await expect(page.getByText(infra.route, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "编辑", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "下一页" }).click();
+  const messageRow = page.getByRole("row").filter({ hasText: message.route });
+  const internalRow = page.getByRole("row").filter({ hasText: internal.route });
+  await expect(messageRow.getByRole("button", { name: "编辑" })).toBeVisible();
+  await expect(internalRow.getByRole("button", { name: "编辑" })).toHaveCount(
+    0,
+  );
+  await page.getByPlaceholder("输入完整服务名").fill("message");
+  await page.getByPlaceholder("输入完整方法名").fill("Send");
+  await page.getByRole("button", { name: "查询" }).click();
+  await expect(internalRow).toHaveCount(0);
+  expect(
+    requests.filter((r) => r.method === "ListGatewayRoutes").at(-1).body,
+  ).toMatchObject({
+    after_route: "",
+    service: "message",
+    method: "Send",
+  });
+
+  const dialog = page.getByRole("dialog");
+  async function saveLimit() {
+    await messageRow.getByRole("button", { name: "编辑" }).click();
+    await expect(dialog.locator('input[type="number"]').first()).toHaveValue(
+      "500",
+    );
+    await dialog.locator('input[type="number"]').first().fill("600");
+    await dialog.locator('input[type="number"]').nth(1).fill("800");
+    await dialog.locator("textarea").fill(" 上调消息容量 ");
+    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+  }
+  await saveLimit();
+  await expect(
+    dialog.getByText("限流配置已变更。请关闭此弹窗，从列表重新打开后再提交。"),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await saveLimit();
+  await expect(messageRow.getByText("600 次/秒 / 800 次")).toBeVisible();
+  await expect(messageRow.getByText("已覆盖")).toBeVisible();
+  expect(
+    requests.filter((r) => r.method === "UpdateGatewayRateLimit").at(-1).body,
+  ).toEqual({
+    route: message.route,
+    version: 1,
+    limit: { rate_per_second: 600, burst: 800 },
+    reason: "上调消息容量",
+    session_token: "test-session",
+  });
+
+  await messageRow.getByRole("button", { name: "恢复默认" }).click();
+  await expect(dialog.getByText("恢复为 500 次/秒 / 500 次。")).toBeVisible();
+  await dialog.locator("textarea").fill("恢复服务默认");
+  await dialog.getByRole("button", { name: "确认恢复" }).click();
+  await expect(messageRow.getByText("默认", { exact: true })).toBeVisible();
+  await expect(messageRow.getByText("500 次/秒 / 500 次")).toHaveCount(2);
+  expect(
+    requests.find((r) => r.method === "ResetGatewayRateLimit").body,
+  ).toMatchObject({
+    route: message.route,
+    version: 2,
+    reason: "恢复服务默认",
+  });
+});
+
+test("gateway throttling and temporary errors preserve the admin session", async ({
+  page,
+}) => {
+  let throttle = true;
+  let unavailable = false;
+  const requests = await mock(page, {
+    override(method, body, response) {
+      if (method === "ListInvitationCodes" && throttle) {
+        return {
+          status: {
+            source: "gateway",
+            code: 10004,
+            message: "rate limit exceeded",
+          },
+        };
+      }
+      if (method === "Me" && unavailable) {
+        return {
+          status: {
+            source: "gateway",
+            code: 10005,
+            message: "rate limiter unavailable",
+          },
+        };
+      }
+      return response;
+    },
+    http(method) {
+      if (method === "ListInvitationCodes" && throttle) {
+        return {
+          status: 429,
+          headers: { "Retry-After": "2", "X-Request-ID": "limited-request" },
+        };
+      }
+      if (method === "Me" && unavailable) {
+        return { status: 503, headers: { "X-Request-ID": "startup-request" } };
+      }
+    },
+  });
+  await login(page);
+  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await expect(
+    page.getByText("请求过于频繁，请等待 2 秒后重试 · 请求 limited-request"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "邀请码", exact: true }),
+  ).toBeVisible();
+  expect(
+    requests.filter(({ method }) => method === "ListInvitationCodes"),
+  ).toHaveLength(1);
+  throttle = false;
+  await page.getByRole("button", { name: "刷新列表" }).click();
+  await expect(page.getByText("暂无数据", { exact: true })).toBeVisible();
+  expect(
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+      .body.session_token,
+  ).toBe("test-session");
+
+  unavailable = true;
+  await page.reload();
+  await expect(
+    page.getByText("管理网关暂不可用，请稍后重试 · 请求 startup-request"),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "欢迎回来" })).toHaveCount(0);
+  expect(requests.filter(({ method }) => method === "Me")).toHaveLength(1);
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("airim.admin.session")),
+  ).toBe("test-session");
+  unavailable = false;
+  await page.getByRole("button", { name: "重新验证" }).click();
+  await expect(
+    page.getByRole("heading", { name: "邀请码", exact: true }),
+  ).toBeVisible();
+  expect(
+    requests.filter(({ method }) => method === "Me").at(-1).body.session_token,
+  ).toBe("test-session");
+  expect(requests.filter(({ method }) => method === "Login")).toHaveLength(1);
 });

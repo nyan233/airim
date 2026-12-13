@@ -60,6 +60,12 @@ export const pages = [
     description: "按请求 ID 追踪最近 24 小时的服务调用",
   },
   {
+    id: "rate-limits",
+    title: "接口限流",
+    icon: "el-icon-stopwatch",
+    group: "系统运维",
+  },
+  {
     id: "config",
     title: "服务配置",
     icon: "el-icon-setting",
