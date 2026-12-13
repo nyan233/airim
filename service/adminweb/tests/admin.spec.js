@@ -15,7 +15,10 @@ async function mock(page, options = {}) {
   await page.route("**/api/admin/*", async (route) => {
     const method = route.request().url().split("/").pop(),
       body = route.request().postDataJSON();
-    requests.push({ method, body });
+    const headers = route.request().headers();
+    expect(body.session_token).toBeUndefined();
+    expect(headers.im_session_id).toBeUndefined();
+    requests.push({ method, body, headers });
     let response = {};
     const responses = {
       Login: {
@@ -337,7 +340,6 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   ).toEqual({
     count: 2,
     reason: "内测用户注册",
-    session_token: "test-session",
   });
 
   await page.getByRole("button", { name: "全部复制" }).click();
@@ -529,7 +531,6 @@ test("gateway route filters and versioned limits", async ({ page }) => {
     version: 1,
     limit: { rate_per_second: 600, burst: 800 },
     reason: "上调消息容量",
-    session_token: "test-session",
   });
 
   await messageRow.getByRole("button", { name: "恢复默认" }).click();
@@ -602,13 +603,13 @@ test("gateway throttling and temporary errors preserve the admin session", async
   await expect(page.getByText("暂无数据", { exact: true })).toBeVisible();
   expect(
     requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
-      .body.session_token,
+      .headers.admin_session_id,
   ).toBe("test-session");
 
   unavailable = true;
   await page.reload();
   await expect(
-    page.getByText("管理网关暂不可用，请稍后重试 · 请求 startup-request"),
+    page.getByText("业务网关暂不可用，请稍后重试 · 请求 startup-request"),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toHaveCount(0);
   expect(requests.filter(({ method }) => method === "Me")).toHaveLength(1);
@@ -621,7 +622,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
     page.getByRole("heading", { name: "邀请码", exact: true }),
   ).toBeVisible();
   expect(
-    requests.filter(({ method }) => method === "Me").at(-1).body.session_token,
+    requests.filter(({ method }) => method === "Me").at(-1).headers.admin_session_id,
   ).toBe("test-session");
   expect(requests.filter(({ method }) => method === "Login")).toHaveLength(1);
 });

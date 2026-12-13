@@ -5,14 +5,19 @@ export async function api(method, input = {}, anonymous = false) {
   try {
     response = await fetch(`/api/admin/${method}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(token ? { ...input, session_token: token } : input),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { ADMIN_SESSION_ID: token } : {}),
+      },
+      body: JSON.stringify(
+        Object.fromEntries(Object.entries(input).filter(([key]) => key !== "session_token")),
+      ),
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
   } catch (e) {
     throw new Error(
-      e.name === "TimeoutError" ? "请求超时，请稍后重试" : "无法连接管理网关",
+      e.name === "TimeoutError" ? "请求超时，请稍后重试" : "无法连接业务网关",
     );
   }
   const result = await response.json().catch(() => null);
@@ -35,7 +40,7 @@ export async function api(method, input = {}, anonymous = false) {
         ? `请求过于频繁，请等待 ${retryAfter} 秒后重试`
         : "请求过于频繁，请稍后重试";
     else if (source === "gateway" && code === 10005 && httpStatus === 503)
-      detail = "管理网关暂不可用，请稍后重试";
+      detail = "业务网关暂不可用，请稍后重试";
     else if (source === "permission" && code === 10006)
       detail = "当前账号没有执行该操作的权限";
     throw Object.assign(new Error(detail + requestSuffix), {

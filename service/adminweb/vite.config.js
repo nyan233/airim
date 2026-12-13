@@ -19,7 +19,7 @@ export default defineConfig({
     port: 9527,
     proxy: {
       "/api": {
-        target: process.env.ADMIN_API_URL || "http://127.0.0.1:8082",
+        target: process.env.ADMIN_API_URL || "http://127.0.0.1:8080",
         changeOrigin: true,
         configure(proxy) {
           proxy.on("error", (_error, _request, response) => {
@@ -30,7 +30,7 @@ export default defineConfig({
             response.end(
               JSON.stringify({
                 error:
-                  "无法连接管理网关，请启动后端或配置 ADMIN_API_URL 后重启前端开发服务器。",
+                  "无法连接业务网关，请启动后端或配置 ADMIN_API_URL 后重启前端开发服务器。",
               }),
             );
           });

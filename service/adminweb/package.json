@@ -4,10 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "start": "node server.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/proxy.test.mjs && playwright test"
+    "test": "node --test tests/proxy.test.mjs tests/provider.test.mjs && playwright test"
   },
   "dependencies": {
     "vue": "2.7.16",

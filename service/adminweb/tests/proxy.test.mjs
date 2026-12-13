@@ -36,7 +36,7 @@ test("unreachable management gateway returns an actionable JSON 502", async () =
     });
     assert.equal(response.status, 502);
     assert.match(response.headers.get("content-type"), /application\/json/);
-    assert.match((await response.json()).error, /管理网关.*ADMIN_API_URL/);
+    assert.match((await response.json()).error, /业务网关.*ADMIN_API_URL/);
   } finally {
     await server.close();
   }
