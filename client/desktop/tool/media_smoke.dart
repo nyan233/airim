@@ -14,25 +14,35 @@ import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
 import 'package:airim_desktop/generated/media/api.pb.dart' as media;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
-import 'native_smoke.dart' show MemorySecrets, call, check;
+import 'native_smoke.dart' show MemorySecrets, call, check, testInvitationCodes;
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> args) => runMediaSmoke(args);
+
+Future<void> runMediaSmoke(
+  List<String> args, {
+  int invitationOffset = 0,
+}) async {
   if (args.length < 2) {
     throw ArgumentError('library path, fixture directory, optional gateway');
   }
+  final codes = testInvitationCodes(2, offset: invitationOffset);
   final dir = await Directory.systemTemp.createTemp('airim-media-smoke-');
   final url = args.length > 2 ? args[2] : 'http://localhost:8080';
   final stamp = DateTime.now().microsecondsSinceEpoch;
   final a = TimedCore(await NativeCore.open(args[0], url, '${dir.path}/a.pb'));
   final b = TimedCore(await NativeCore.open(args[0], url, '${dir.path}/b.pb'));
   try {
-    for (final pair in [(a, 'a'), (b, 'b')]) {
-      await pair.$1.invoke(
+    for (final (core, suffix, code) in [
+      (a, 'a', codes[0]),
+      (b, 'b', codes[1]),
+    ]) {
+      await core.invoke(
         'runtime/Register',
         RuntimeCredentials(
-          account: 'media_${pair.$2}_$stamp',
+          account: 'media_${suffix}_$stamp',
           password: 'Media-test-$stamp',
-          name: '媒体集成测试 ${pair.$2}',
+          name: '媒体集成测试 $suffix',
+          invitationCode: code,
         ),
       );
     }

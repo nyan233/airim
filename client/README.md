@@ -11,12 +11,12 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state alice.pb
 go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 ```
 
-1. Alice 输入 `/register alice_demo password123 Alice`，Bob 输入 `/register bob_demo password123 Bob`。已有账号使用 `/login ACCOUNT PASSWORD`。登录成功或执行 `/me` 时，客户端会显示当前账号的用户 ID。
+1. 向管理员领取两个不同的一次性邀请码。Alice 输入 `/register alice_demo password123 ALICE_CODE Alice`，Bob 输入 `/register bob_demo password123 BOB_CODE Bob`，将示例中的邀请码占位符替换为实际的 16 位十六进制邀请码。已有账号使用 `/login ACCOUNT PASSWORD`。登录成功或执行 `/me` 时，客户端会显示当前账号的用户 ID。
 2. Alice 输入 `/apply BOB_ID`，Bob 输入 `/accept ALICE_ID`。两边分别输入 `/peer 对方用户ID`，随后直接输入一行文字发送。
 3. Alice 输入 `/newgroup Demo` 建群，再输入 `/invite BOB_ID`。Bob 输入 `/group GROUP_ID` 选择该群。两边都可以继续输入文字发送。
 4. `/history` 查看当前会话的历史，`/sync` 主动补拉，`/quit` 关闭客户端。使用相同状态文件重新启动时，客户端会恢复该设备的会话和本地缓存。使用 `/logout` 退出账号。
 
-交互终端上方显示账号和会话，中间显示消息，下方输入命令或聊天内容。`Page Up` 和 `Page Down` 滚动消息，`Enter` 提交输入。登录和注册命令中的密码在输入栏中显示为星号。重定向标准输入或输出时，客户端使用逐行模式。
+交互终端上方显示账号和会话，中间显示消息，下方输入命令或聊天内容。`Page Up` 和 `Page Down` 滚动消息，`Enter` 提交输入。密码和邀请码在交互输入栏中显示为星号。重定向标准输入或输出时，客户端使用逐行模式。
 
 撤回当前会话中的消息使用 `/revoke MESSAGE_ID`，例如 `/revoke 3`；消息行中的 `#3` 就是该会话内的 ID。私聊和群聊均支持，由服务端检查是否为发送者及是否仍在发送后五分钟内。成功后本地缓存保存撤回占位，交互终端替换已经显示的正文；逐行输出模式会输出撤回占位，已输出到外部终端或文件的文字无法收回。设备重连后会复查缓存消息的撤回状态。
 
@@ -25,6 +25,8 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 ## Go 库
 
 将 `github.com/nyan233/airim/client/core` 和相应服务的 PB 包导入 Go 应用。在仓库内开发时，从 `client/` 执行 `go test ./...`。
+
+对运行中的服务执行 `go test -tags integration ./core -run '^TestComposeClient'` 时，将网关写入 `AIRIM_TEST_GATEWAY_URL`，并将三个新邀请码以逗号分隔写入 `AIRIM_TEST_INVITATION_CODES`。测试按顺序使用前两个创建 Go 运行时账号，用第三个验证二进制绑定。
 
 ```go
 gateway, err := core.NewGateway("http://127.0.0.1:8080")
@@ -45,6 +47,8 @@ if runtime.Snapshot().GetSession() == nil {
 }
 return runtime.Send(ctx, peerID, "你好")
 ```
+
+创建账号时使用 `runtime.Register(ctx, account, password, name, invitationCode)`。邀请码由管理员发放，注册成功后即被消耗。
 
 `Runtime.RevokeMessage(ctx, request)` 撤回指定会话和消息 ID，成功后持久化占位并产生 `MESSAGE_REVOKED` 事件。跨语言宿主通过 `message/Revoke` 路由使用同一流程；重复请求可安全重试。
 
@@ -69,7 +73,7 @@ protoc -I pb --include_imports --descriptor_set_out=airim-client.pb client/proto
 | `runtime/Send`、`message/Send` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
 
-运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。`runtime/Send` 和 `message/Send` 使用当前会话及持久化发送队列。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
+运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。调用 `runtime/Register` 时填写 `RuntimeCredentials.invitation_code`，调用 `runtime/Login` 时仅需账号和密码。`runtime/Send` 和 `message/Send` 使用当前会话及持久化发送队列。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
 
 当前桌面 E2EE 不使用 `local/Exchange` 返回的设备对密钥：`local/SealText` / `local/OpenText` 按接收设备公钥封装并签名，承载文字或结构化 JSON。媒体通过 `local/GenerateMediaKey` 生成独立文件密钥，再由 `local/TransformMediaChunk` 逐片加解密；文件密钥只放入加密正文，不交给媒体服务。`local/PreviewLink` 在发送端提取网页信息。详见 [E2EE 协议与安全边界](../docs/CLIENT_E2EE.md)。
 

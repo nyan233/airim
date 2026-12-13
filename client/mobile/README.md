@@ -59,6 +59,8 @@ adb -s <device-id> reverse tcp:17748 tcp:17748
 
 ## 验证
 
+启用真实服务测试前，准备五个不同的一次性邀请码并用逗号分隔。测试按顺序将前两个用于消息、接下来的两个用于媒体、最后一个用于头像。只运行消息测试时需要两个码。
+
 ```sh
 cd client/desktop
 flutter analyze
@@ -68,10 +70,12 @@ flutter test integration_test/mobile_native_core_test.dart -d <device-id>
 # 需要运行中的服务，会创建独立测试账号并保留测试状态：
 flutter test integration_test/mobile_runtime_smoke_test.dart -d <device-id> \
   --dart-define=AIRIM_MOBILE_LIVE_TESTS=true \
+  --dart-define=AIRIM_TEST_INVITATION_CODES="$AIRIM_TEST_INVITATION_CODES" \
   --dart-define=AIRIM_TEST_GATEWAY=http://localhost:8080
 # 一次安装验证 FFI、安全存储及上述可选的真实服务测试：
 flutter test integration_test/mobile_validation_test.dart -d <device-id> \
   --dart-define=AIRIM_MOBILE_LIVE_TESTS=true \
+  --dart-define=AIRIM_TEST_INVITATION_CODES="$AIRIM_TEST_INVITATION_CODES" \
   --dart-define=AIRIM_TEST_GATEWAY=http://localhost:8080
 # 真实引擎下的界面、系统键盘和表情截图（使用隔离的本地界面数据）：
 flutter drive --no-dds --driver=test_driver/mobile_ui_driver.dart \

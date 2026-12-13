@@ -17,7 +17,7 @@ func TestScreenKeepsMaskedDraftDuringIncomingMessage(t *testing.T) {
 	defer screen.Fini()
 	screen.SetSize(80, 8)
 
-	const command = "/register alice secret-päss Alice"
+	const command = "/register alice secret-päss ABCDEF0123456789 Alice"
 	view := chatScreen{screen: screen}
 	lines := make(chan input, 1)
 	for _, r := range command {
@@ -28,7 +28,7 @@ func TestScreenKeepsMaskedDraftDuringIncomingMessage(t *testing.T) {
 	}
 	view.append("Incoming message")
 	view.draw()
-	if line := screenLine(screen, 7); !strings.Contains(line, "/register alice *********** Alice") {
+	if line := screenLine(screen, 7); !strings.Contains(line, "/register alice *********** **************** Alice") {
 		t.Fatalf("compose row = %q", line)
 	}
 	if line := screenLine(screen, 5); !strings.Contains(line, "Incoming message") {

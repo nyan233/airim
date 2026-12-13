@@ -28,6 +28,7 @@ void main() {
   testWidgets(
     'Mobile encrypted attachments and animated avatars use live services',
     (_) async {
+      smoke.testInvitationCodes(5);
       final fixtures =
           jsonDecode(utf8.decode(gzip.decode(base64Decode(encodedFixtures))))
               as Map<String, dynamic>;
@@ -39,8 +40,16 @@ void main() {
           '${directory.path}/${entry.key}',
         ).writeAsBytes(base64Decode(entry.value as String));
       }
-      await media.main([library, directory.path, gateway]);
-      await avatar.main([library, '${directory.path}/sample.gif', gateway]);
+      await media.runMediaSmoke([
+        library,
+        directory.path,
+        gateway,
+      ], invitationOffset: 2);
+      await avatar.runAvatarSmoke([
+        library,
+        '${directory.path}/sample.gif',
+        gateway,
+      ], invitationOffset: 4);
     },
     skip:
         !enabled ||

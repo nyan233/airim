@@ -54,7 +54,7 @@ flutter pub get
 
 ## 本地测试
 
-默认网关 `http://localhost:8080`，对应仓库的 Swarm 测试环境。登录页底部可以修改服务器地址。普通聊天账号与后台管理员不同，请在客户端注册账号，不要使用后台 root 凭据。
+默认网关 `http://localhost:8080`，对应仓库的 Swarm 测试环境。登录页底部可以修改服务器地址。注册聊天账号需要管理员发放的 16 位十六进制一次性邀请码。
 
 设备状态存放在系统应用支持目录中，按网关地址区分，包含会话凭据与消息缓存。Go 核心以私有文件权限写入，单个状态文件只允许一个运行时打开。可用 `AIRIM_STATE=/绝对路径/other.pb` 为第二个客户端指定独立设备状态；不要提交或分享这些文件。
 
@@ -75,6 +75,8 @@ dart run tool/avatar_smoke.dart "$PWD/native/libairim.dylib" /path/to/avatar.png
 ```
 
 原生链路测试覆盖 FFI 内存所有权、事件、UTF-8 文字、好友、消息幂等、已读、撤回、群聊和重新打开状态后的离线补拉。界面测试使用测试替身，验证最小窗口布局、发送失败保留草稿，并输出 `test-artifacts/` 中的截图。
+
+每次运行会创建账号的脚本前，将管理员生成的新邀请码以逗号分隔写入环境变量 `AIRIM_TEST_INVITATION_CODES`。`native_smoke.dart` 和 `media_smoke.dart` 各需两个码，`avatar_smoke.dart` 需一个码。
 
 GitHub Actions 的 Desktop client workflow 在 macOS 和 Windows 分别分析、测试和构建应用，成功后上传产物。工作流未运行前不代表两平台产物已验证。
 

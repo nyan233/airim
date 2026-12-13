@@ -5,6 +5,7 @@ import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/privacy.dart';
 import 'package:airim_desktop/ui/emoji_picker.dart';
+import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
@@ -27,6 +28,8 @@ class FakeCore implements ClientCore {
   final controller = StreamController<RuntimeEvent>.broadcast();
   final List<String> routes = [];
   final List<msg.SendRequest> sends = [];
+  final credentials = <RuntimeCredentials>[];
+  CoreException? authError;
   RuntimeState snapshot = RuntimeState();
   bool fail = false;
   bool share = false;
@@ -37,6 +40,11 @@ class FakeCore implements ClientCore {
     routes.add(route);
     if (route == 'runtime/Send') {
       sends.add(msg.SendRequest.fromBuffer(input.writeToBuffer()));
+    }
+    if (route == 'runtime/Login' || route == 'runtime/Register') {
+      credentials.add(RuntimeCredentials.fromBuffer(input.writeToBuffer()));
+      final error = authError;
+      if (error != null) throw error;
     }
     if (fail) throw CoreException('message', 10002, '无法发送消息');
     if (route == 'user/GetConversationPreferences') {
@@ -114,6 +122,93 @@ void main() {
     await tester.runAsync(model.shutdown);
     model.dispose();
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+  for (final width in [320.0, 390.0]) {
+    testWidgets('Registration validates invitation with keyboard at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final core = FakeCore();
+      final model = ChatModel(core, secretStore: TestSecrets());
+      await tester.pumpWidget(
+        AirimApp(model: model, gateway: 'http://localhost:8080'),
+      );
+
+      Finder field(String label) => find.widgetWithText(TextFormField, label);
+      Future<void> enter(String label, String value) async {
+        final target = field(label);
+        await tester.ensureVisible(target);
+        await tester.enterText(target, value);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      expect(field('邀请码'), findsNothing);
+      await tap('还没有账号？立即注册');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      await enter('账号', 'alice');
+      await enter('密码', 'test-password');
+      await enter('昵称（可选）', 'Alice');
+      await tap('注册并登录');
+      expect(find.text('请输入邀请码'), findsOneWidget);
+      expect(core.credentials, isEmpty);
+
+      await enter('邀请码', 'not-hexadecimal!');
+      await tap('注册并登录');
+      expect(find.text('邀请码须为 16 位十六进制字符'), findsOneWidget);
+      expect(core.credentials, isEmpty);
+
+      const invitation = ' ABCDEF0123456789 ';
+      await enter('邀请码', invitation);
+      for (final (code, message) in [
+        (user.ErrorCode.USER_INVITATION_CODE_INVALID, '邀请码无效，请核对后重试。'),
+        (user.ErrorCode.USER_INVITATION_CODE_USED, '邀请码已使用，请向管理员获取新的邀请码。'),
+        (user.ErrorCode.USER_INVITATION_CODE_DISABLED, '邀请码已停用，请向管理员获取新的邀请码。'),
+      ]) {
+        core.authError = CoreException('user', code.value, 'raw server error');
+        await tap('注册并登录');
+        expect(find.text(message), findsOneWidget);
+        expect(core.routes.last, 'runtime/Register');
+        final credentials = core.credentials.last;
+        expect(credentials.account, 'alice');
+        expect(credentials.password, 'test-password');
+        expect(credentials.name, 'Alice');
+        expect(credentials.invitationCode, 'abcdef0123456789');
+        expect(
+          tester.widget<TextFormField>(field('邀请码')).controller!.text,
+          invitation,
+        );
+      }
+
+      core.authError = CoreException(
+        'other',
+        user.ErrorCode.USER_INVITATION_CODE_USED.value,
+        'unrelated error',
+      );
+      await tap('注册并登录');
+      expect(find.textContaining('unrelated error'), findsOneWidget);
+      await tap('已有账号？返回登录');
+      expect(field('邀请码'), findsNothing);
+      core.authError = null;
+      await tap('登录');
+      expect(core.routes, contains('runtime/Login'));
+      expect(core.credentials.last.hasInvitationCode(), isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(model.shutdown);
+      model.dispose();
+    });
+  }
   testWidgets('Chat sends via runtime and preserves draft on failure', (
     tester,
   ) async {

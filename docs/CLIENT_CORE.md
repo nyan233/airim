@@ -23,6 +23,12 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 设备密钥能力分为两条独立路径。`local/Exchange` 验证对端 Ed25519 签名及指定的身份指纹，再用 X25519 和 HKDF-SHA256 派生设备对的 32 字节密钥；该结果不自动建立消息会话，也未接入当前桌面消息加密。桌面文字和结构化私密正文使用 `local/SealText` / `local/OpenText`，按接收设备公钥独立封装并签名，无需提前执行 Exchange。媒体每个文件另用随机 AES 密钥加密，文件密钥位于上述加密正文内。协议、密钥职责及安全限制见 [客户端 E2EE](CLIENT_E2EE.md)。TUI 默认发送普通文本。
 
+## 注册邀请码
+
+新账号注册必须提交管理员生成的 16 位十六进制邀请码。Go `Runtime.Register` 接受 `invitationCode` 参数；原生/WASM 的 `runtime/Register` 使用 `RuntimeCredentials.invitation_code`，直接调用 `user/Register` 使用 `RegisterRequest.invitation_code`。核心补入设备实例标识时保留邀请码。Flutter 注册页支持粘贴、去除首尾空白和统一小写，登录不需要邀请码；邀请码不写入本地会话状态。
+
+客户端按 `source=user` 和 PB 错误码展示无效（10006）、已使用（10007）或已禁用（10008）的提示，并保留表单供修改。服务器以同一事务提交账号和邀请码核销，失败不消耗邀请码；若提交后会话或 MQTT 设备签发失败，应使用刚创建的账号登录。管理操作与存储事务见 [用户服务](../service/user/README.md) 和 [管理服务](../service/admin/README.md)。
+
 ## 发送和恢复
 
 1. 首次发送前保存目标、正文和 `client_msg_id`。网络超时导致结果未知时，以同一个标识重试。调用方可据此把待发送记录关联到服务端返回的消息。

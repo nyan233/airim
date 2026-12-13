@@ -33,12 +33,34 @@ void check(bool v, String label) {
   if (!v) throw StateError(label);
 }
 
+List<String> testInvitationCodes(int count, {int offset = 0}) {
+  const configured = String.fromEnvironment('AIRIM_TEST_INVITATION_CODES');
+  final raw = configured.isNotEmpty
+      ? configured
+      : Platform.environment['AIRIM_TEST_INVITATION_CODES'] ?? '';
+  final codes = raw.trim().isEmpty
+      ? <String>[]
+      : raw.split(',').map((code) => code.trim().toLowerCase()).toList();
+  final requiredCount = offset + count;
+  final invitationPattern = RegExp(r'^[0-9a-f]{16}$');
+  if (codes.length < requiredCount ||
+      codes.toSet().length != codes.length ||
+      codes.any((code) => !invitationPattern.hasMatch(code))) {
+    throw StateError(
+      'Set AIRIM_TEST_INVITATION_CODES to at least $requiredCount fresh, '
+      'distinct, comma-separated 16-character hexadecimal invitation codes.',
+    );
+  }
+  return codes.sublist(offset, requiredCount);
+}
+
 Future<void> main(List<String> args) async {
   if (args.isEmpty) {
     throw ArgumentError(
       'Pass the absolute native library path and optionally gateway URL',
     );
   }
+  final codes = testInvitationCodes(2);
   final directory = await Directory.systemTemp.createTemp('airim-desktop-e2e-');
   final url = args.length > 1 ? args[1] : 'http://localhost:8080';
   final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -53,6 +75,7 @@ Future<void> main(List<String> args) async {
         account: 'desktop_a_$stamp',
         password: 'Desktop-test-$stamp',
         name: '桌面测试 A',
+        invitationCode: codes[0],
       ),
     );
     await b.invoke(
@@ -61,6 +84,7 @@ Future<void> main(List<String> args) async {
         account: 'desktop_b_$stamp',
         password: 'Desktop-test-$stamp',
         name: '桌面测试 B',
+        invitationCode: codes[1],
       ),
     );
     final sa = await call(

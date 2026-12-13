@@ -245,9 +245,12 @@ func (r *Runtime) Login(ctx context.Context, account, password string) error {
 	return err
 }
 
-func (r *Runtime) Register(ctx context.Context, account, password, name string) error {
+func (r *Runtime) Register(ctx context.Context, account, password, name, invitationCode string) error {
 	_, err := r.authenticate(ctx, "user/Register", func(device string) proto.Message {
-		return &userpb.RegisterRequest{Account: account, Password: password, Name: name, DeviceInstanceId: device}
+		return &userpb.RegisterRequest{
+			Account: account, Password: password, Name: name,
+			DeviceInstanceId: device, InvitationCode: invitationCode,
+		}
 	})
 	return err
 }
@@ -365,7 +368,9 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 	case "user/Register":
 		if typed, ok := request.(*userpb.RegisterRequest); ok && typed != nil {
 			return r.authenticate(ctx, route, func(device string) proto.Message {
-				return &userpb.RegisterRequest{Account: typed.Account, Password: typed.Password, Name: typed.Name, DeviceInstanceId: device}
+				input := proto.CloneOf(typed)
+				input.DeviceInstanceId = device
+				return input
 			})
 		}
 	case "user/Logout":

@@ -5,9 +5,11 @@ package core_test
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,8 +26,29 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
+func invitationCodes(t *testing.T, count int) []string {
+	t.Helper()
+	codes := strings.Split(os.Getenv("AIRIM_TEST_INVITATION_CODES"), ",")
+	if len(codes) < count {
+		t.Fatalf("set AIRIM_TEST_INVITATION_CODES to at least %d fresh comma-separated invitation codes", count)
+	}
+	seen := make(map[string]bool, len(codes))
+	for i, code := range codes {
+		code = strings.ToLower(strings.TrimSpace(code))
+		if _, err := hex.DecodeString(code); len(code) != 16 || err != nil {
+			t.Fatalf("AIRIM_TEST_INVITATION_CODES entry %d must contain 16 hexadecimal characters", i+1)
+		}
+		if seen[code] {
+			t.Fatalf("AIRIM_TEST_INVITATION_CODES entry %d must be unique", i+1)
+		}
+		seen[code], codes[i] = true, code
+	}
+	return codes
+}
+
 // TestComposeClient exercises the public SDK with two independent devices.
 func TestComposeClient(t *testing.T) {
+	codes := invitationCodes(t, 2)
 	gateway, err := core.NewGateway(os.Getenv("AIRIM_TEST_GATEWAY_URL"))
 	if err != nil {
 		t.Fatal(err)
@@ -42,10 +65,10 @@ func TestComposeClient(t *testing.T) {
 		t.Cleanup(func() { runtime.Close() })
 		return runtime
 	}
-	register := func(runtime *core.Runtime, name string) {
+	register := func(runtime *core.Runtime, name, invitationCode string) {
 		t.Helper()
 		account := fmt.Sprintf("sdk_%s_%x", name, time.Now().UnixNano())
-		if err := runtime.Register(ctx, account, "integration-password", name); err != nil {
+		if err := runtime.Register(ctx, account, "integration-password", name, invitationCode); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -82,8 +105,8 @@ func TestComposeClient(t *testing.T) {
 	dir := t.TempDir()
 	bobPath := filepath.Join(dir, "bob.pb")
 	alice, bob := open(filepath.Join(dir, "alice.pb")), open(bobPath)
-	register(alice, "alice")
-	register(bob, "bob")
+	register(alice, "alice", codes[0])
+	register(bob, "bob", codes[1])
 	a, b := alice.Snapshot().Session, bob.Snapshot().Session
 	applied := call("contact/Apply", &contactpb.PeerRequest{SessionToken: a.SessionToken, PeerId: b.Profile.Id}).(*contactpb.ContactResponse)
 	call("contact/Respond", &contactpb.RespondRequest{SessionToken: b.SessionToken, PeerId: a.Profile.Id,
@@ -173,6 +196,7 @@ func TestComposeClient(t *testing.T) {
 
 // TestComposeClientBinding exercises the same binary API used by Flutter and Web.
 func TestComposeClientBinding(t *testing.T) {
+	codes := invitationCodes(t, 3)
 	path := filepath.Join(t.TempDir(), "state.pb")
 	open := func() *binding.Client {
 		t.Helper()
@@ -210,8 +234,12 @@ func TestComposeClientBinding(t *testing.T) {
 		}
 	}
 	account := fmt.Sprintf("abi_%x", time.Now().UnixNano())
-	original, rotated := new(userpb.AuthResponse), new(userpb.AuthResponse)
-	call("user/Register", &userpb.RegisterRequest{Account: account, Password: "abi-test-password"}, original)
+	call("runtime/Register", &clientpb.RuntimeCredentials{
+		Account: account, Password: "abi-test-password", InvitationCode: codes[2],
+	}, &emptypb.Empty{})
+	snapshot := new(clientpb.RuntimeState)
+	call("runtime/Snapshot", &emptypb.Empty{}, snapshot)
+	original, rotated := snapshot.GetSession(), new(userpb.AuthResponse)
 	call("user/RefreshSession", &userpb.RefreshSessionRequest{}, rotated)
 	if original.SessionToken == rotated.SessionToken || original.DeviceKey == "" || original.DeviceKey != rotated.DeviceKey {
 		t.Fatal("expected token rotation on the original device")

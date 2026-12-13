@@ -276,6 +276,137 @@ class ModelSession extends $pb.GeneratedMessage {
   void clearExpiresAt() => $_clearField(4);
 }
 
+/// ModelInvitationCode records the creation and terminal state of an invitation.
+class ModelInvitationCode extends $pb.GeneratedMessage {
+  factory ModelInvitationCode({
+    $core.String? code,
+    $fixnum.Int64? createdAt,
+    $fixnum.Int64? createdByAdminId,
+    $core.bool? disabled,
+    $fixnum.Int64? usedByUserId,
+    $fixnum.Int64? usedAt,
+    $fixnum.Int64? disabledAt,
+  }) {
+    final result = ModelInvitationCode._();
+    if (code != null) result.code = code;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (createdByAdminId != null) result.createdByAdminId = createdByAdminId;
+    if (disabled != null) result.disabled = disabled;
+    if (usedByUserId != null) result.usedByUserId = usedByUserId;
+    if (usedAt != null) result.usedAt = usedAt;
+    if (disabledAt != null) result.disabledAt = disabledAt;
+    return result;
+  }
+
+  ModelInvitationCode._();
+
+  factory ModelInvitationCode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelInvitationCode()..mergeFromBuffer(data, registry);
+  factory ModelInvitationCode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelInvitationCode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelInvitationCode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelInvitationCode.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..aInt64(2, _omitFieldNames ? '' : 'createdAt')
+    ..aInt64(3, _omitFieldNames ? '' : 'createdByAdminId')
+    ..aOB(4, _omitFieldNames ? '' : 'disabled')
+    ..aInt64(5, _omitFieldNames ? '' : 'usedByUserId')
+    ..aInt64(6, _omitFieldNames ? '' : 'usedAt')
+    ..aInt64(7, _omitFieldNames ? '' : 'disabledAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelInvitationCode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelInvitationCode copyWith(void Function(ModelInvitationCode) updates) =>
+      super.copyWith((message) => updates(message as ModelInvitationCode))
+          as ModelInvitationCode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ModelInvitationCode() / ModelInvitationCode.new instead')
+  static ModelInvitationCode create() => ModelInvitationCode._();
+  static $pb.GeneratedMessage $_createMessage() => ModelInvitationCode._();
+  @$core.override
+  ModelInvitationCode createEmptyInstance() => ModelInvitationCode._();
+  @$core.pragma('dart2js:noInline')
+  static ModelInvitationCode getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ModelInvitationCode>(
+          ModelInvitationCode.$_createMessage);
+  static ModelInvitationCode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get createdAt => $_getI64(1);
+  @$pb.TagNumber(2)
+  set createdAt($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreatedAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreatedAt() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get createdByAdminId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set createdByAdminId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCreatedByAdminId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCreatedByAdminId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get disabled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set disabled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisabled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisabled() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get usedByUserId => $_getI64(4);
+  @$pb.TagNumber(5)
+  set usedByUserId($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUsedByUserId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUsedByUserId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get usedAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set usedAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUsedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUsedAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get disabledAt => $_getI64(6);
+  @$pb.TagNumber(7)
+  set disabledAt($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDisabledAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDisabledAt() => $_clearField(7);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

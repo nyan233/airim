@@ -7,6 +7,8 @@ message RuntimeCredentials {
   string account = 1;
   string password = 2;
   string name = 3;
+  // Used by runtime/Register only.
+  string invitation_code = 4;
 }
 
 message RuntimeSendText {

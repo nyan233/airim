@@ -22,13 +22,15 @@ const RuntimeCredentials$json = {
     {'1': 'account', '3': 1, '4': 1, '5': 9, '10': 'account'},
     {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
     {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'invitation_code', '3': 4, '4': 1, '5': 9, '10': 'invitationCode'},
   ],
 };
 
 /// Descriptor for `RuntimeCredentials`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List runtimeCredentialsDescriptor = $convert.base64Decode(
     'ChJSdW50aW1lQ3JlZGVudGlhbHMSGAoHYWNjb3VudBgBIAEoCVIHYWNjb3VudBIaCghwYXNzd2'
-    '9yZBgCIAEoCVIIcGFzc3dvcmQSEgoEbmFtZRgDIAEoCVIEbmFtZQ==');
+    '9yZBgCIAEoCVIIcGFzc3dvcmQSEgoEbmFtZRgDIAEoCVIEbmFtZRInCg9pbnZpdGF0aW9uX2Nv'
+    'ZGUYBCABKAlSDmludml0YXRpb25Db2Rl');
 
 @$core.Deprecated('Use runtimeSendTextDescriptor instead')
 const RuntimeSendText$json = {

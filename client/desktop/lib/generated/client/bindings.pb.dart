@@ -22,11 +22,13 @@ class RuntimeCredentials extends $pb.GeneratedMessage {
     $core.String? account,
     $core.String? password,
     $core.String? name,
+    $core.String? invitationCode,
   }) {
     final result = RuntimeCredentials._();
     if (account != null) result.account = account;
     if (password != null) result.password = password;
     if (name != null) result.name = name;
+    if (invitationCode != null) result.invitationCode = invitationCode;
     return result;
   }
 
@@ -46,6 +48,7 @@ class RuntimeCredentials extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'account')
     ..aOS(2, _omitFieldNames ? '' : 'password')
     ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..aOS(4, _omitFieldNames ? '' : 'invitationCode')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -96,6 +99,16 @@ class RuntimeCredentials extends $pb.GeneratedMessage {
   $core.bool hasName() => $_has(2);
   @$pb.TagNumber(3)
   void clearName() => $_clearField(3);
+
+  /// Used by runtime/Register only.
+  @$pb.TagNumber(4)
+  $core.String get invitationCode => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set invitationCode($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasInvitationCode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearInvitationCode() => $_clearField(4);
 }
 
 class RuntimeSendText extends $pb.GeneratedMessage {

@@ -1,11 +1,13 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,6 +18,73 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 )
+
+func TestRegistrationForwardsInvitation(t *testing.T) {
+	const invitation = "abcdef0123456789"
+	for _, tc := range []struct {
+		name string
+		call func(context.Context, *Runtime) error
+	}{
+		{"Register", func(ctx context.Context, runtime *Runtime) error {
+			return runtime.Register(ctx, "account", "password", "name", invitation)
+		}},
+		{"Invoke", func(ctx context.Context, runtime *Runtime) error {
+			input := &userpb.RegisterRequest{
+				Account: "account", Password: "password", Name: "name",
+				DeviceInstanceId: "caller-device", InvitationCode: invitation,
+			}
+			wire, err := proto.Marshal(input)
+			if err != nil {
+				return err
+			}
+			if err := proto.Unmarshal(wire, input); err != nil {
+				return err
+			}
+			_, err = runtime.Invoke(ctx, input, "user/Register")
+			if input.GetDeviceInstanceId() != "caller-device" {
+				t.Fatal("Invoke modified the caller's protobuf request")
+			}
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			devices := make(chan string, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPost || r.URL.Path != "/api/user/Register" {
+					t.Errorf("unexpected route %s %s", r.Method, r.URL.Path)
+				}
+				var input userpb.RegisterRequest
+				if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+					t.Error(err)
+				}
+				if input.GetInvitationCode() != invitation ||
+					input.GetAccount() != "account" || input.GetPassword() != "password" || input.GetName() != "name" {
+					t.Error("registration request lost its invitation or credentials")
+				}
+				devices <- input.GetDeviceInstanceId()
+				_, _ = io.WriteString(w, `{"status":{"source":"user","code":10007,"message":"invitation used"}}`)
+			}))
+			defer server.Close()
+			gateway, err := NewGateway(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runtime, err := NewRuntime(gateway, NewFileStore(filepath.Join(t.TempDir(), "state.pb")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer runtime.Close()
+			err = tc.call(t.Context(), runtime)
+			var typed *UserError
+			if !errors.As(err, &typed) || typed.Code != userpb.ErrorCode_USER_INVITATION_CODE_USED {
+				t.Fatalf("expected a typed used-invitation error, got %v", err)
+			}
+			if device := <-devices; device == "" || device != runtime.Snapshot().GetDeviceInstanceId() {
+				t.Fatalf("registration used unexpected device %q", device)
+			}
+		})
+	}
+}
 
 func TestGatewayPreservesForwardedServiceError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

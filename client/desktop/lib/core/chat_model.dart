@@ -125,7 +125,16 @@ class ChatModel extends ChangeNotifier {
       await action();
       return true;
     } catch (e) {
-      error = e.toString();
+      error = e is CoreException && e.source == 'user'
+          ? switch (user.ErrorCode.valueOf(e.code)) {
+              user.ErrorCode.USER_INVITATION_CODE_INVALID => '邀请码无效，请核对后重试。',
+              user.ErrorCode.USER_INVITATION_CODE_USED =>
+                '邀请码已使用，请向管理员获取新的邀请码。',
+              user.ErrorCode.USER_INVITATION_CODE_DISABLED =>
+                '邀请码已停用，请向管理员获取新的邀请码。',
+              _ => e.toString(),
+            }
+          : e.toString();
       _notify();
       return false;
     }
@@ -239,15 +248,23 @@ class ChatModel extends ChangeNotifier {
     String account,
     String password,
     String name,
-    bool register,
-  ) async {
+    bool register, {
+    String? invitationCode,
+  }) async {
     busy = true;
     error = null;
     _notify();
     try {
       await core.invoke(
         register ? 'runtime/Register' : 'runtime/Login',
-        RuntimeCredentials(account: account, password: password, name: name),
+        RuntimeCredentials(
+          account: account,
+          password: password,
+          name: name,
+          invitationCode: register
+              ? invitationCode?.trim().toLowerCase()
+              : null,
+        ),
       );
       await refresh(directory: true);
     } finally {

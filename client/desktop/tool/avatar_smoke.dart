@@ -7,14 +7,20 @@ import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
-import 'native_smoke.dart' show call, check;
+import 'native_smoke.dart' show call, check, testInvitationCodes;
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> args) => runAvatarSmoke(args);
+
+Future<void> runAvatarSmoke(
+  List<String> args, {
+  int invitationOffset = 0,
+}) async {
   if (args.length < 2) {
     throw ArgumentError(
       'native library path, PNG/GIF fixture, optional gateway',
     );
   }
+  final code = testInvitationCodes(1, offset: invitationOffset).single;
   final gateway = args.length > 2 ? args[2] : 'http://localhost:8080';
   final directory = await Directory.systemTemp.createTemp(
     'airim-avatar-smoke-',
@@ -29,6 +35,7 @@ Future<void> main(List<String> args) async {
         account: 'avatar_$stamp',
         password: 'Avatar-test-$stamp',
         name: '头像测试',
+        invitationCode: code,
       ),
     );
     await core.invoke(

@@ -171,12 +171,14 @@ class RegisterRequest extends $pb.GeneratedMessage {
     $core.String? password,
     $core.String? name,
     $core.String? deviceInstanceId,
+    $core.String? invitationCode,
   }) {
     final result = RegisterRequest._();
     if (account != null) result.account = account;
     if (password != null) result.password = password;
     if (name != null) result.name = name;
     if (deviceInstanceId != null) result.deviceInstanceId = deviceInstanceId;
+    if (invitationCode != null) result.invitationCode = invitationCode;
     return result;
   }
 
@@ -197,6 +199,7 @@ class RegisterRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'password')
     ..aOS(3, _omitFieldNames ? '' : 'name')
     ..aOS(4, _omitFieldNames ? '' : 'deviceInstanceId')
+    ..aOS(5, _omitFieldNames ? '' : 'invitationCode')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -257,6 +260,16 @@ class RegisterRequest extends $pb.GeneratedMessage {
   $core.bool hasDeviceInstanceId() => $_has(3);
   @$pb.TagNumber(4)
   void clearDeviceInstanceId() => $_clearField(4);
+
+  /// Required single-use invitation containing 16 hexadecimal characters.
+  @$pb.TagNumber(5)
+  $core.String get invitationCode => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set invitationCode($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasInvitationCode() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearInvitationCode() => $_clearField(5);
 }
 
 class LoginRequest extends $pb.GeneratedMessage {
@@ -2856,6 +2869,535 @@ class BlockedUsersResponse extends $pb.GeneratedMessage {
   void clearNextPeerId() => $_clearField(3);
 }
 
+class InvitationCode extends $pb.GeneratedMessage {
+  factory InvitationCode({
+    $core.String? code,
+    $fixnum.Int64? createdAt,
+    $fixnum.Int64? createdByAdminId,
+    $core.bool? disabled,
+    $fixnum.Int64? usedByUserId,
+    $fixnum.Int64? usedAt,
+    $fixnum.Int64? disabledAt,
+  }) {
+    final result = InvitationCode._();
+    if (code != null) result.code = code;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (createdByAdminId != null) result.createdByAdminId = createdByAdminId;
+    if (disabled != null) result.disabled = disabled;
+    if (usedByUserId != null) result.usedByUserId = usedByUserId;
+    if (usedAt != null) result.usedAt = usedAt;
+    if (disabledAt != null) result.disabledAt = disabledAt;
+    return result;
+  }
+
+  InvitationCode._();
+
+  factory InvitationCode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCode()..mergeFromBuffer(data, registry);
+  factory InvitationCode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InvitationCode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: InvitationCode.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..aInt64(2, _omitFieldNames ? '' : 'createdAt')
+    ..aInt64(3, _omitFieldNames ? '' : 'createdByAdminId')
+    ..aOB(4, _omitFieldNames ? '' : 'disabled')
+    ..aInt64(5, _omitFieldNames ? '' : 'usedByUserId')
+    ..aInt64(6, _omitFieldNames ? '' : 'usedAt')
+    ..aInt64(7, _omitFieldNames ? '' : 'disabledAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCode copyWith(void Function(InvitationCode) updates) =>
+      super.copyWith((message) => updates(message as InvitationCode))
+          as InvitationCode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use InvitationCode() / InvitationCode.new instead')
+  static InvitationCode create() => InvitationCode._();
+  static $pb.GeneratedMessage $_createMessage() => InvitationCode._();
+  @$core.override
+  InvitationCode createEmptyInstance() => InvitationCode._();
+  @$core.pragma('dart2js:noInline')
+  static InvitationCode getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<InvitationCode>(
+          InvitationCode.$_createMessage);
+  static InvitationCode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+
+  /// All timestamps are Unix time in seconds. Zero indicates an unset timestamp.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get createdAt => $_getI64(1);
+  @$pb.TagNumber(2)
+  set createdAt($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreatedAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreatedAt() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get createdByAdminId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set createdByAdminId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCreatedByAdminId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCreatedByAdminId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get disabled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set disabled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisabled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisabled() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get usedByUserId => $_getI64(4);
+  @$pb.TagNumber(5)
+  set usedByUserId($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUsedByUserId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUsedByUserId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get usedAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set usedAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUsedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUsedAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get disabledAt => $_getI64(6);
+  @$pb.TagNumber(7)
+  set disabledAt($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDisabledAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDisabledAt() => $_clearField(7);
+}
+
+class AdminGenerateInvitationCodesRequest extends $pb.GeneratedMessage {
+  factory AdminGenerateInvitationCodesRequest({
+    $core.int? count,
+    $fixnum.Int64? createdByAdminId,
+  }) {
+    final result = AdminGenerateInvitationCodesRequest._();
+    if (count != null) result.count = count;
+    if (createdByAdminId != null) result.createdByAdminId = createdByAdminId;
+    return result;
+  }
+
+  AdminGenerateInvitationCodesRequest._();
+
+  factory AdminGenerateInvitationCodesRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminGenerateInvitationCodesRequest()..mergeFromBuffer(data, registry);
+  factory AdminGenerateInvitationCodesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminGenerateInvitationCodesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AdminGenerateInvitationCodesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: AdminGenerateInvitationCodesRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'count', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(2, _omitFieldNames ? '' : 'createdByAdminId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminGenerateInvitationCodesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminGenerateInvitationCodesRequest copyWith(
+          void Function(AdminGenerateInvitationCodesRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as AdminGenerateInvitationCodesRequest))
+          as AdminGenerateInvitationCodesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AdminGenerateInvitationCodesRequest() / AdminGenerateInvitationCodesRequest.new instead')
+  static AdminGenerateInvitationCodesRequest create() =>
+      AdminGenerateInvitationCodesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AdminGenerateInvitationCodesRequest._();
+  @$core.override
+  AdminGenerateInvitationCodesRequest createEmptyInstance() =>
+      AdminGenerateInvitationCodesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AdminGenerateInvitationCodesRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              AdminGenerateInvitationCodesRequest>(
+          AdminGenerateInvitationCodesRequest.$_createMessage);
+  static AdminGenerateInvitationCodesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get count => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set count($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCount() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCount() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get createdByAdminId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set createdByAdminId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreatedByAdminId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreatedByAdminId() => $_clearField(2);
+}
+
+class AdminListInvitationCodesRequest extends $pb.GeneratedMessage {
+  factory AdminListInvitationCodesRequest({
+    $core.String? afterCode,
+    $core.int? limit,
+    $core.String? state,
+    $core.String? code,
+  }) {
+    final result = AdminListInvitationCodesRequest._();
+    if (afterCode != null) result.afterCode = afterCode;
+    if (limit != null) result.limit = limit;
+    if (state != null) result.state = state;
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  AdminListInvitationCodesRequest._();
+
+  factory AdminListInvitationCodesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminListInvitationCodesRequest()..mergeFromBuffer(data, registry);
+  factory AdminListInvitationCodesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminListInvitationCodesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AdminListInvitationCodesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: AdminListInvitationCodesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'afterCode')
+    ..aI(2, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(3, _omitFieldNames ? '' : 'state')
+    ..aOS(4, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminListInvitationCodesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminListInvitationCodesRequest copyWith(
+          void Function(AdminListInvitationCodesRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as AdminListInvitationCodesRequest))
+          as AdminListInvitationCodesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AdminListInvitationCodesRequest() / AdminListInvitationCodesRequest.new instead')
+  static AdminListInvitationCodesRequest create() =>
+      AdminListInvitationCodesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AdminListInvitationCodesRequest._();
+  @$core.override
+  AdminListInvitationCodesRequest createEmptyInstance() =>
+      AdminListInvitationCodesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AdminListInvitationCodesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AdminListInvitationCodesRequest>(
+          AdminListInvitationCodesRequest.$_createMessage);
+  static AdminListInvitationCodesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get afterCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set afterCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAfterCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAfterCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get limit => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set limit($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLimit() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLimit() => $_clearField(2);
+
+  /// Empty lists all states. Other values are "available", "used", and "disabled".
+  @$pb.TagNumber(3)
+  $core.String get state => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set state($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasState() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearState() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get code => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set code($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCode() => $_clearField(4);
+}
+
+class AdminDisableInvitationCodeRequest extends $pb.GeneratedMessage {
+  factory AdminDisableInvitationCodeRequest({
+    $core.String? code,
+  }) {
+    final result = AdminDisableInvitationCodeRequest._();
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  AdminDisableInvitationCodeRequest._();
+
+  factory AdminDisableInvitationCodeRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminDisableInvitationCodeRequest()..mergeFromBuffer(data, registry);
+  factory AdminDisableInvitationCodeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AdminDisableInvitationCodeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AdminDisableInvitationCodeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: AdminDisableInvitationCodeRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'code')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminDisableInvitationCodeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AdminDisableInvitationCodeRequest copyWith(
+          void Function(AdminDisableInvitationCodeRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as AdminDisableInvitationCodeRequest))
+          as AdminDisableInvitationCodeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AdminDisableInvitationCodeRequest() / AdminDisableInvitationCodeRequest.new instead')
+  static AdminDisableInvitationCodeRequest create() =>
+      AdminDisableInvitationCodeRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AdminDisableInvitationCodeRequest._();
+  @$core.override
+  AdminDisableInvitationCodeRequest createEmptyInstance() =>
+      AdminDisableInvitationCodeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AdminDisableInvitationCodeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AdminDisableInvitationCodeRequest>(
+          AdminDisableInvitationCodeRequest.$_createMessage);
+  static AdminDisableInvitationCodeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get code => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set code($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCode() => $_clearField(1);
+}
+
+class InvitationCodesResponse extends $pb.GeneratedMessage {
+  factory InvitationCodesResponse({
+    Status? status,
+    $core.Iterable<InvitationCode>? invitations,
+    $core.String? nextAfterCode,
+  }) {
+    final result = InvitationCodesResponse._();
+    if (status != null) result.status = status;
+    if (invitations != null) result.invitations.addAll(invitations);
+    if (nextAfterCode != null) result.nextAfterCode = nextAfterCode;
+    return result;
+  }
+
+  InvitationCodesResponse._();
+
+  factory InvitationCodesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCodesResponse()..mergeFromBuffer(data, registry);
+  factory InvitationCodesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCodesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InvitationCodesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: InvitationCodesResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..pPM<InvitationCode>(2, _omitFieldNames ? '' : 'invitations',
+        subBuilder: InvitationCode.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'nextAfterCode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCodesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCodesResponse copyWith(
+          void Function(InvitationCodesResponse) updates) =>
+      super.copyWith((message) => updates(message as InvitationCodesResponse))
+          as InvitationCodesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use InvitationCodesResponse() / InvitationCodesResponse.new instead')
+  static InvitationCodesResponse create() => InvitationCodesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => InvitationCodesResponse._();
+  @$core.override
+  InvitationCodesResponse createEmptyInstance() => InvitationCodesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static InvitationCodesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<InvitationCodesResponse>(
+          InvitationCodesResponse.$_createMessage);
+  static InvitationCodesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<InvitationCode> get invitations => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.String get nextAfterCode => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set nextAfterCode($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNextAfterCode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNextAfterCode() => $_clearField(3);
+}
+
+class InvitationCodeResponse extends $pb.GeneratedMessage {
+  factory InvitationCodeResponse({
+    Status? status,
+    InvitationCode? invitation,
+  }) {
+    final result = InvitationCodeResponse._();
+    if (status != null) result.status = status;
+    if (invitation != null) result.invitation = invitation;
+    return result;
+  }
+
+  InvitationCodeResponse._();
+
+  factory InvitationCodeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCodeResponse()..mergeFromBuffer(data, registry);
+  factory InvitationCodeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InvitationCodeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InvitationCodeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: InvitationCodeResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..aOM<InvitationCode>(2, _omitFieldNames ? '' : 'invitation',
+        subBuilder: InvitationCode.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCodeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InvitationCodeResponse copyWith(
+          void Function(InvitationCodeResponse) updates) =>
+      super.copyWith((message) => updates(message as InvitationCodeResponse))
+          as InvitationCodeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use InvitationCodeResponse() / InvitationCodeResponse.new instead')
+  static InvitationCodeResponse create() => InvitationCodeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => InvitationCodeResponse._();
+  @$core.override
+  InvitationCodeResponse createEmptyInstance() => InvitationCodeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static InvitationCodeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<InvitationCodeResponse>(
+          InvitationCodeResponse.$_createMessage);
+  static InvitationCodeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  InvitationCode get invitation => $_getN(1);
+  @$pb.TagNumber(2)
+  set invitation(InvitationCode value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasInvitation() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearInvitation() => $_clearField(2);
+  @$pb.TagNumber(2)
+  InvitationCode ensureInvitation() => $_ensure(1);
+}
+
 /// user 提供账号注册、登录、会话管理以及用户资料维护。
 class userApi {
   final $pb.RpcClient _client;
@@ -2934,6 +3476,19 @@ class userApi {
           $pb.ClientContext? ctx, AdminUpdateUserRequest request) =>
       _client.invoke<AdminUserResponse>(
           ctx, 'user', 'AdminUpdateUser', request, AdminUserResponse());
+  $async.Future<InvitationCodesResponse> adminGenerateInvitationCodes(
+          $pb.ClientContext? ctx,
+          AdminGenerateInvitationCodesRequest request) =>
+      _client.invoke<InvitationCodesResponse>(ctx, 'user',
+          'AdminGenerateInvitationCodes', request, InvitationCodesResponse());
+  $async.Future<InvitationCodesResponse> adminListInvitationCodes(
+          $pb.ClientContext? ctx, AdminListInvitationCodesRequest request) =>
+      _client.invoke<InvitationCodesResponse>(ctx, 'user',
+          'AdminListInvitationCodes', request, InvitationCodesResponse());
+  $async.Future<InvitationCodeResponse> adminDisableInvitationCode(
+          $pb.ClientContext? ctx, AdminDisableInvitationCodeRequest request) =>
+      _client.invoke<InvitationCodeResponse>(ctx, 'user',
+          'AdminDisableInvitationCode', request, InvitationCodeResponse());
 }
 
 const $core.bool _omitFieldNames =

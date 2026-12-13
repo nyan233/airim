@@ -185,7 +185,7 @@ func (v *chatScreen) draw() {
 	v.screen.Show()
 }
 
-var credentials = regexp.MustCompile(`^ *(?:/login|/register) +\S+ +(\S+)`)
+var credentials = regexp.MustCompile(`^ *(/login|/register) +\S+ +(\S+)(?: +(\S+))?`)
 
 func maskedDraft(draft []rune) []rune {
 	text := string(draft)
@@ -193,11 +193,17 @@ func maskedDraft(draft []rune) []rune {
 	if match == nil {
 		return draft
 	}
-	start := utf8.RuneCountInString(text[:match[2]])
-	length := utf8.RuneCountInString(text[match[2]:match[3]])
 	masked := slices.Clone(draft)
-	for i := start; i < start+length; i++ {
-		masked[i] = '*'
+	mask := func(start, end int) {
+		first := utf8.RuneCountInString(text[:start])
+		length := utf8.RuneCountInString(text[start:end])
+		for i := first; i < first+length; i++ {
+			masked[i] = '*'
+		}
+	}
+	mask(match[4], match[5])
+	if text[match[2]:match[3]] == "/register" && match[6] != -1 {
+		mask(match[6], match[7])
 	}
 	return masked
 }

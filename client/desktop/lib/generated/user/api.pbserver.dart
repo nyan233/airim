@@ -57,6 +57,12 @@ abstract class userServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.AdminListUsersRequest request);
   $async.Future<$0.AdminUserResponse> adminUpdateUser(
       $pb.ServerContext ctx, $0.AdminUpdateUserRequest request);
+  $async.Future<$0.InvitationCodesResponse> adminGenerateInvitationCodes(
+      $pb.ServerContext ctx, $0.AdminGenerateInvitationCodesRequest request);
+  $async.Future<$0.InvitationCodesResponse> adminListInvitationCodes(
+      $pb.ServerContext ctx, $0.AdminListInvitationCodesRequest request);
+  $async.Future<$0.InvitationCodeResponse> adminDisableInvitationCode(
+      $pb.ServerContext ctx, $0.AdminDisableInvitationCodeRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -96,6 +102,12 @@ abstract class userServiceBase extends $pb.GeneratedService {
         return $0.AdminListUsersRequest();
       case 'AdminUpdateUser':
         return $0.AdminUpdateUserRequest();
+      case 'AdminGenerateInvitationCodes':
+        return $0.AdminGenerateInvitationCodesRequest();
+      case 'AdminListInvitationCodes':
+        return $0.AdminListInvitationCodesRequest();
+      case 'AdminDisableInvitationCode':
+        return $0.AdminDisableInvitationCodeRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -143,6 +155,15 @@ abstract class userServiceBase extends $pb.GeneratedService {
         return adminListUsers(ctx, request as $0.AdminListUsersRequest);
       case 'AdminUpdateUser':
         return adminUpdateUser(ctx, request as $0.AdminUpdateUserRequest);
+      case 'AdminGenerateInvitationCodes':
+        return adminGenerateInvitationCodes(
+            ctx, request as $0.AdminGenerateInvitationCodesRequest);
+      case 'AdminListInvitationCodes':
+        return adminListInvitationCodes(
+            ctx, request as $0.AdminListInvitationCodesRequest);
+      case 'AdminDisableInvitationCode':
+        return adminDisableInvitationCode(
+            ctx, request as $0.AdminDisableInvitationCodeRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

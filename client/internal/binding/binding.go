@@ -94,7 +94,7 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 			return nil, err
 		}
 		if route == "runtime/Register" {
-			return &emptypb.Empty{}, c.runtime.Register(ctx, input.Account, input.Password, input.Name)
+			return &emptypb.Empty{}, c.runtime.Register(ctx, input.Account, input.Password, input.Name, input.InvitationCode)
 		}
 		return &emptypb.Empty{}, c.runtime.Login(ctx, input.Account, input.Password)
 	case "runtime/SendText":

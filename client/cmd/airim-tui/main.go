@@ -24,7 +24,7 @@ import (
 	"golang.org/x/term"
 )
 
-const commands = `/register ACCOUNT PASSWORD [NAME]    /login ACCOUNT PASSWORD    /logout    /me
+const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login ACCOUNT PASSWORD    /logout    /me
 /apply USER_ID    /accept USER_ID    /peer USER_ID
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
 /revoke MESSAGE_ID    /history    /sync    /help    /quit
@@ -237,16 +237,16 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 
 func (t *terminal) authenticate(ctx context.Context, command, arg string) error {
 	fields := strings.Fields(arg)
-	if len(fields) < 2 || (command == "/login" && len(fields) != 2) {
-		if command == "/register" {
-			return errors.New("usage: /register ACCOUNT PASSWORD [NAME]")
-		}
-		return errors.New("usage: /login ACCOUNT PASSWORD")
-	}
 	var err error
 	if command == "/register" {
-		err = t.runtime.Register(ctx, fields[0], fields[1], strings.Join(fields[2:], " "))
+		if len(fields) < 3 {
+			return errors.New("usage: /register ACCOUNT PASSWORD INVITATION_CODE [NAME]")
+		}
+		err = t.runtime.Register(ctx, fields[0], fields[1], strings.Join(fields[3:], " "), strings.ToLower(fields[2]))
 	} else {
+		if len(fields) != 2 {
+			return errors.New("usage: /login ACCOUNT PASSWORD")
+		}
 		err = t.runtime.Login(ctx, fields[0], fields[1])
 	}
 	if err == nil {

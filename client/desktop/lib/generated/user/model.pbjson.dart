@@ -72,3 +72,43 @@ final $typed_data.Uint8List modelSessionDescriptor = $convert.base64Decode(
     'gMCgpleHBpcmVzX2F0UglleHBpcmVzQXQ6V9LzGFMKDXVzZXJfc2Vzc2lvbnMSHQoSdXNlcl9z'
     'ZXNzaW9uc191c2VyEgd1c2VyX2lkEiMKFXVzZXJfc2Vzc2lvbnNfZXhwaXJlcxIKZXhwaXJlc1'
     '9hdA==');
+
+@$core.Deprecated('Use modelInvitationCodeDescriptor instead')
+const ModelInvitationCode$json = {
+  '1': 'ModelInvitationCode',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'code'},
+    {'1': 'created_at', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'createdAt'},
+    {
+      '1': 'created_by_admin_id',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'createdByAdminId'
+    },
+    {'1': 'disabled', '3': 4, '4': 1, '5': 8, '8': {}, '10': 'disabled'},
+    {
+      '1': 'used_by_user_id',
+      '3': 5,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'usedByUserId'
+    },
+    {'1': 'used_at', '3': 6, '4': 1, '5': 3, '8': {}, '10': 'usedAt'},
+    {'1': 'disabled_at', '3': 7, '4': 1, '5': 3, '8': {}, '10': 'disabledAt'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelInvitationCode`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelInvitationCodeDescriptor = $convert.base64Decode(
+    'ChNNb2RlbEludml0YXRpb25Db2RlEhoKBGNvZGUYASABKAlCBtrzGAIYAVIEY29kZRIvCgpjcm'
+    'VhdGVkX2F0GAIgASgDQhDa8xgMCgpjcmVhdGVkX2F0UgljcmVhdGVkQXQSSAoTY3JlYXRlZF9i'
+    'eV9hZG1pbl9pZBgDIAEoA0IZ2vMYFQoTY3JlYXRlZF9ieV9hZG1pbl9pZFIQY3JlYXRlZEJ5QW'
+    'RtaW5JZBIqCghkaXNhYmxlZBgEIAEoCEIO2vMYCgoIZGlzYWJsZWRSCGRpc2FibGVkEjwKD3Vz'
+    'ZWRfYnlfdXNlcl9pZBgFIAEoA0IV2vMYEQoPdXNlZF9ieV91c2VyX2lkUgx1c2VkQnlVc2VySW'
+    'QSJgoHdXNlZF9hdBgGIAEoA0IN2vMYCQoHdXNlZF9hdFIGdXNlZEF0EjIKC2Rpc2FibGVkX2F0'
+    'GAcgASgDQhHa8xgNCgtkaXNhYmxlZF9hdFIKZGlzYWJsZWRBdDob0vMYFwoVdXNlcl9pbnZpdG'
+    'F0aW9uX2NvZGVz');

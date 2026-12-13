@@ -31,6 +31,12 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'USER_FORBIDDEN');
   static const ErrorCode USER_ACCOUNT_DISABLED =
       ErrorCode._(10005, _omitEnumNames ? '' : 'USER_ACCOUNT_DISABLED');
+  static const ErrorCode USER_INVITATION_CODE_INVALID =
+      ErrorCode._(10006, _omitEnumNames ? '' : 'USER_INVITATION_CODE_INVALID');
+  static const ErrorCode USER_INVITATION_CODE_USED =
+      ErrorCode._(10007, _omitEnumNames ? '' : 'USER_INVITATION_CODE_USED');
+  static const ErrorCode USER_INVITATION_CODE_DISABLED =
+      ErrorCode._(10008, _omitEnumNames ? '' : 'USER_INVITATION_CODE_DISABLED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     USER_SUCCESS,
@@ -41,6 +47,9 @@ class ErrorCode extends $pb.ProtobufEnum {
     USER_CONFLICT,
     USER_FORBIDDEN,
     USER_ACCOUNT_DISABLED,
+    USER_INVITATION_CODE_INVALID,
+    USER_INVITATION_CODE_USED,
+    USER_INVITATION_CODE_DISABLED,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

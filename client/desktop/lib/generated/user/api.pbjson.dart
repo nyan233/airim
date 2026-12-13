@@ -27,6 +27,9 @@ const ErrorCode$json = {
     {'1': 'USER_CONFLICT', '2': 10003},
     {'1': 'USER_FORBIDDEN', '2': 10004},
     {'1': 'USER_ACCOUNT_DISABLED', '2': 10005},
+    {'1': 'USER_INVITATION_CODE_INVALID', '2': 10006},
+    {'1': 'USER_INVITATION_CODE_USED', '2': 10007},
+    {'1': 'USER_INVITATION_CODE_DISABLED', '2': 10008},
   ],
 };
 
@@ -35,7 +38,9 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'CglFcnJvckNvZGUSEAoMVVNFUl9TVUNDRVNTEAASGAoLVVNFUl9TWVNURU0Q////////////AR'
     'IaChVVU0VSX0lOVkFMSURfQVJHVU1FTlQQkE4SGQoUVVNFUl9VTkFVVEhFTlRJQ0FURUQQkU4S'
     'EwoOVVNFUl9OT1RfRk9VTkQQkk4SEgoNVVNFUl9DT05GTElDVBCTThITCg5VU0VSX0ZPUkJJRE'
-    'RFThCUThIaChVVU0VSX0FDQ09VTlRfRElTQUJMRUQQlU4=');
+    'RFThCUThIaChVVU0VSX0FDQ09VTlRfRElTQUJMRUQQlU4SIQocVVNFUl9JTlZJVEFUSU9OX0NP'
+    'REVfSU5WQUxJRBCWThIeChlVU0VSX0lOVklUQVRJT05fQ09ERV9VU0VEEJdOEiIKHVVTRVJfSU'
+    '5WSVRBVElPTl9DT0RFX0RJU0FCTEVEEJhO');
 
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
@@ -73,6 +78,7 @@ const RegisterRequest$json = {
       '5': 9,
       '10': 'deviceInstanceId'
     },
+    {'1': 'invitation_code', '3': 5, '4': 1, '5': 9, '10': 'invitationCode'},
   ],
 };
 
@@ -80,7 +86,8 @@ const RegisterRequest$json = {
 final $typed_data.Uint8List registerRequestDescriptor = $convert.base64Decode(
     'Cg9SZWdpc3RlclJlcXVlc3QSGAoHYWNjb3VudBgBIAEoCVIHYWNjb3VudBIaCghwYXNzd29yZB'
     'gCIAEoCVIIcGFzc3dvcmQSEgoEbmFtZRgDIAEoCVIEbmFtZRIsChJkZXZpY2VfaW5zdGFuY2Vf'
-    'aWQYBCABKAlSEGRldmljZUluc3RhbmNlSWQ=');
+    'aWQYBCABKAlSEGRldmljZUluc3RhbmNlSWQSJwoPaW52aXRhdGlvbl9jb2RlGAUgASgJUg5pbn'
+    'ZpdGF0aW9uQ29kZQ==');
 
 @$core.Deprecated('Use loginRequestDescriptor instead')
 const LoginRequest$json = {
@@ -790,6 +797,147 @@ final $typed_data.Uint8List blockedUsersResponseDescriptor = $convert.base64Deco
     'R1c1IGc3RhdHVzEhkKCHVzZXJfaWRzGAIgAygDUgd1c2VySWRzEiAKDG5leHRfcGVlcl9pZBgD'
     'IAEoA1IKbmV4dFBlZXJJZA==');
 
+@$core.Deprecated('Use invitationCodeDescriptor instead')
+const InvitationCode$json = {
+  '1': 'InvitationCode',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+    {'1': 'created_at', '3': 2, '4': 1, '5': 3, '10': 'createdAt'},
+    {
+      '1': 'created_by_admin_id',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '10': 'createdByAdminId'
+    },
+    {'1': 'disabled', '3': 4, '4': 1, '5': 8, '10': 'disabled'},
+    {'1': 'used_by_user_id', '3': 5, '4': 1, '5': 3, '10': 'usedByUserId'},
+    {'1': 'used_at', '3': 6, '4': 1, '5': 3, '10': 'usedAt'},
+    {'1': 'disabled_at', '3': 7, '4': 1, '5': 3, '10': 'disabledAt'},
+  ],
+};
+
+/// Descriptor for `InvitationCode`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List invitationCodeDescriptor = $convert.base64Decode(
+    'Cg5JbnZpdGF0aW9uQ29kZRISCgRjb2RlGAEgASgJUgRjb2RlEh0KCmNyZWF0ZWRfYXQYAiABKA'
+    'NSCWNyZWF0ZWRBdBItChNjcmVhdGVkX2J5X2FkbWluX2lkGAMgASgDUhBjcmVhdGVkQnlBZG1p'
+    'bklkEhoKCGRpc2FibGVkGAQgASgIUghkaXNhYmxlZBIlCg91c2VkX2J5X3VzZXJfaWQYBSABKA'
+    'NSDHVzZWRCeVVzZXJJZBIXCgd1c2VkX2F0GAYgASgDUgZ1c2VkQXQSHwoLZGlzYWJsZWRfYXQY'
+    'ByABKANSCmRpc2FibGVkQXQ=');
+
+@$core.Deprecated('Use adminGenerateInvitationCodesRequestDescriptor instead')
+const AdminGenerateInvitationCodesRequest$json = {
+  '1': 'AdminGenerateInvitationCodesRequest',
+  '2': [
+    {'1': 'count', '3': 1, '4': 1, '5': 13, '10': 'count'},
+    {
+      '1': 'created_by_admin_id',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'createdByAdminId'
+    },
+  ],
+};
+
+/// Descriptor for `AdminGenerateInvitationCodesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminGenerateInvitationCodesRequestDescriptor =
+    $convert.base64Decode(
+        'CiNBZG1pbkdlbmVyYXRlSW52aXRhdGlvbkNvZGVzUmVxdWVzdBIUCgVjb3VudBgBIAEoDVIFY2'
+        '91bnQSLQoTY3JlYXRlZF9ieV9hZG1pbl9pZBgCIAEoA1IQY3JlYXRlZEJ5QWRtaW5JZA==');
+
+@$core.Deprecated('Use adminListInvitationCodesRequestDescriptor instead')
+const AdminListInvitationCodesRequest$json = {
+  '1': 'AdminListInvitationCodesRequest',
+  '2': [
+    {'1': 'after_code', '3': 1, '4': 1, '5': 9, '10': 'afterCode'},
+    {'1': 'limit', '3': 2, '4': 1, '5': 13, '10': 'limit'},
+    {'1': 'state', '3': 3, '4': 1, '5': 9, '10': 'state'},
+    {'1': 'code', '3': 4, '4': 1, '5': 9, '10': 'code'},
+  ],
+};
+
+/// Descriptor for `AdminListInvitationCodesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminListInvitationCodesRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9BZG1pbkxpc3RJbnZpdGF0aW9uQ29kZXNSZXF1ZXN0Eh0KCmFmdGVyX2NvZGUYASABKAlSCW'
+        'FmdGVyQ29kZRIUCgVsaW1pdBgCIAEoDVIFbGltaXQSFAoFc3RhdGUYAyABKAlSBXN0YXRlEhIK'
+        'BGNvZGUYBCABKAlSBGNvZGU=');
+
+@$core.Deprecated('Use adminDisableInvitationCodeRequestDescriptor instead')
+const AdminDisableInvitationCodeRequest$json = {
+  '1': 'AdminDisableInvitationCodeRequest',
+  '2': [
+    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
+  ],
+};
+
+/// Descriptor for `AdminDisableInvitationCodeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List adminDisableInvitationCodeRequestDescriptor =
+    $convert.base64Decode(
+        'CiFBZG1pbkRpc2FibGVJbnZpdGF0aW9uQ29kZVJlcXVlc3QSEgoEY29kZRgBIAEoCVIEY29kZQ'
+        '==');
+
+@$core.Deprecated('Use invitationCodesResponseDescriptor instead')
+const InvitationCodesResponse$json = {
+  '1': 'InvitationCodesResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'invitations',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.user.InvitationCode',
+      '10': 'invitations'
+    },
+    {'1': 'next_after_code', '3': 3, '4': 1, '5': 9, '10': 'nextAfterCode'},
+  ],
+};
+
+/// Descriptor for `InvitationCodesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List invitationCodesResponseDescriptor = $convert.base64Decode(
+    'ChdJbnZpdGF0aW9uQ29kZXNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLl'
+    'N0YXR1c1IGc3RhdHVzEjwKC2ludml0YXRpb25zGAIgAygLMhouYWlyaW0udXNlci5JbnZpdGF0'
+    'aW9uQ29kZVILaW52aXRhdGlvbnMSJgoPbmV4dF9hZnRlcl9jb2RlGAMgASgJUg1uZXh0QWZ0ZX'
+    'JDb2Rl');
+
+@$core.Deprecated('Use invitationCodeResponseDescriptor instead')
+const InvitationCodeResponse$json = {
+  '1': 'InvitationCodeResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'invitation',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.InvitationCode',
+      '10': 'invitation'
+    },
+  ],
+};
+
+/// Descriptor for `InvitationCodeResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List invitationCodeResponseDescriptor = $convert.base64Decode(
+    'ChZJbnZpdGF0aW9uQ29kZVJlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3'
+    'RhdHVzUgZzdGF0dXMSOgoKaW52aXRhdGlvbhgCIAEoCzIaLmFpcmltLnVzZXIuSW52aXRhdGlv'
+    'bkNvZGVSCmludml0YXRpb24=');
+
 const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
   '1': 'user',
   '2': [
@@ -883,6 +1031,21 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
       '2': '.airim.user.AdminUpdateUserRequest',
       '3': '.airim.user.AdminUserResponse'
     },
+    {
+      '1': 'AdminGenerateInvitationCodes',
+      '2': '.airim.user.AdminGenerateInvitationCodesRequest',
+      '3': '.airim.user.InvitationCodesResponse'
+    },
+    {
+      '1': 'AdminListInvitationCodes',
+      '2': '.airim.user.AdminListInvitationCodesRequest',
+      '3': '.airim.user.InvitationCodesResponse'
+    },
+    {
+      '1': 'AdminDisableInvitationCode',
+      '2': '.airim.user.AdminDisableInvitationCodeRequest',
+      '3': '.airim.user.InvitationCodeResponse'
+    },
   ],
   '3': {},
 };
@@ -926,6 +1089,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.AdminListUsersRequest': AdminListUsersRequest$json,
   '.airim.user.AdminUsersResponse': AdminUsersResponse$json,
   '.airim.user.AdminUpdateUserRequest': AdminUpdateUserRequest$json,
+  '.airim.user.AdminGenerateInvitationCodesRequest':
+      AdminGenerateInvitationCodesRequest$json,
+  '.airim.user.InvitationCodesResponse': InvitationCodesResponse$json,
+  '.airim.user.InvitationCode': InvitationCode$json,
+  '.airim.user.AdminListInvitationCodesRequest':
+      AdminListInvitationCodesRequest$json,
+  '.airim.user.AdminDisableInvitationCodeRequest':
+      AdminDisableInvitationCodeRequest$json,
+  '.airim.user.InvitationCodeResponse': InvitationCodeResponse$json,
 };
 
 /// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -957,4 +1129,10 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'c2VyLkFkbWluVXNlclJlc3BvbnNlElMKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0udXNlci5BZG'
     '1pbkxpc3RVc2Vyc1JlcXVlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb25zZRJUCg9B'
     'ZG1pblVwZGF0ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNlclJlcXVlc3QaHS5haX'
-    'JpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlGgTg8xgB');
+    'JpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlEnQKHEFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29k'
+    'ZXMSLy5haXJpbS51c2VyLkFkbWluR2VuZXJhdGVJbnZpdGF0aW9uQ29kZXNSZXF1ZXN0GiMuYW'
+    'lyaW0udXNlci5JbnZpdGF0aW9uQ29kZXNSZXNwb25zZRJsChhBZG1pbkxpc3RJbnZpdGF0aW9u'
+    'Q29kZXMSKy5haXJpbS51c2VyLkFkbWluTGlzdEludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haX'
+    'JpbS51c2VyLkludml0YXRpb25Db2Rlc1Jlc3BvbnNlEm8KGkFkbWluRGlzYWJsZUludml0YXRp'
+    'b25Db2RlEi0uYWlyaW0udXNlci5BZG1pbkRpc2FibGVJbnZpdGF0aW9uQ29kZVJlcXVlc3QaIi'
+    '5haXJpbS51c2VyLkludml0YXRpb25Db2RlUmVzcG9uc2UaBODzGAE=');

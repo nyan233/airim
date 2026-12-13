@@ -21,9 +21,11 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  static final invitationPattern = RegExp(r'^[0-9a-fA-F]{16}$');
   final account = TextEditingController();
   final password = TextEditingController();
   final name = TextEditingController();
+  final invitationCode = TextEditingController();
   final form = GlobalKey<FormState>();
   bool register = false;
   bool showPassword = false;
@@ -32,6 +34,7 @@ class _LoginPageState extends State<LoginPage> {
     account.dispose();
     password.dispose();
     name.dispose();
+    invitationCode.dispose();
     super.dispose();
   }
 
@@ -45,9 +48,13 @@ class _LoginPageState extends State<LoginPage> {
         password.text,
         name.text.trim(),
         register,
+        invitationCode: register ? invitationCode.text : null,
       ),
     );
-    if (ok && mounted) password.clear();
+    if (ok && mounted) {
+      password.clear();
+      invitationCode.clear();
+    }
   }
 
   @override
@@ -144,9 +151,29 @@ class _LoginPageState extends State<LoginPage> {
                             TextFormField(
                               controller: name,
                               enabled: !busy,
-                              onFieldSubmitted: (_) => submit(),
+                              textInputAction: TextInputAction.next,
                               decoration: const InputDecoration(
                                 labelText: '昵称（可选）',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: invitationCode,
+                              enabled: !busy,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => submit(),
+                              validator: (value) {
+                                final code = (value ?? '').trim();
+                                if (code.isEmpty) return '请输入邀请码';
+                                if (!invitationPattern.hasMatch(code)) {
+                                  return '邀请码须为 16 位十六进制字符';
+                                }
+                                return null;
+                              },
+                              decoration: const InputDecoration(
+                                labelText: '邀请码',
                               ),
                             ),
                           ],
