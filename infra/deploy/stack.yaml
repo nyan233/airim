@@ -275,20 +275,12 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
 
-  admin-gateway:
-    <<: *service
-    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}gateway:${AIRIM_VERSION:?set AIRIM_VERSION}
+  adminweb:
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
-      <<: *rpc-env
-      AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
-      AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}
-      AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}
-      AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-}"
+      ADMIN_API_URL: http://gateway:8080
     deploy: *business-deploy
-    healthcheck:
-      <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
+    logging: *logging
 
   gateway:
     <<: *service

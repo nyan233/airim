@@ -1,11 +1,3 @@
-FROM node:22-bookworm-slim AS adminweb
-WORKDIR /adminweb
-COPY service/adminweb/package.json service/adminweb/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY service/adminweb/index.html service/adminweb/vite.config.js ./
-COPY service/adminweb/src/ ./src/
-RUN npm run build
-
 FROM golang:1.24.6-bookworm AS build
 WORKDIR /src
 COPY infra/go.mod infra/go.sum ./infra/
@@ -45,16 +37,10 @@ RUN set -eux; \
     if [ "${SERVICE}" = mqtt ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/mqttcheck ./cmd/mqttcheck; fi; \
     if [ "${SERVICE}" = permission ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/permissioncheck ./cmd/permissioncheck; fi
 
-COPY --from=adminweb /adminweb/dist/ /adminweb-dist/
-RUN mkdir -p /out-adminweb; \
-    if [ "${SERVICE}" = gateway ]; then cp -R /adminweb-dist/. /out-adminweb/; fi
-
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates jq netcat-openbsd && \
     adduser -D -u 10001 airim && mkdir -p /var/lib/airim && chown airim /var/lib/airim
 COPY --from=build /out/ /usr/local/bin/
-COPY --from=build /out-adminweb/ /usr/local/share/airim/adminweb/
-COPY service/adminweb/LICENSE.vue-element-admin /usr/local/share/airim/adminweb/LICENSE.vue-element-admin
 COPY infra/deploy/healthcheck.sh /usr/local/bin/airim-health
 USER airim
 ENTRYPOINT ["/usr/local/bin/airim"]

@@ -31,11 +31,11 @@ docker compose exec metakv metakvctl get greeting
 
 ## 开发与部署
 
-管理台页面由管理网关提供。启动 Compose 后访问 [http://127.0.0.1:8082/admin/](http://127.0.0.1:8082/admin/)。[adminweb 前端与发布说明](service/adminweb/README.md)。管理 API 也可通过业务网关访问，使用独立管理员会话。接口可见性和默认限流由 PB 声明，多网关通过 Valkey 共享额度，后台「接口限流」可修改或恢复配置。[网关设计](docs/GATEWAY.md)
+管理台页面由独立 adminweb HTTP provider 提供，API 统一转发到 gateway。启动 Compose 后访问 [http://127.0.0.1:8082/admin/](http://127.0.0.1:8082/admin/)。[adminweb 前端与发布说明](service/adminweb/README.md)。管理 API 通过业务网关访问，使用 ADMIN_SESSION_ID Header；IM 使用 IM_SESSION_ID Header。接口可见性和默认限流由 PB 声明，多网关通过 Valkey 共享额度，后台「接口限流」可修改或恢复配置。[网关设计](docs/GATEWAY.md)
 
 ### 服务端集成测试
 
-GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket、storage HTTP 和独立管理网关验证私聊、群聊、附件授权、设备密钥、头像上传及管理操作。邀请码集成测试覆盖生成、权限、停用和重复使用；消息与客户端测试通过管理 API 自动领取独立邀请码。测试失败时输出容器状态和日志。
+GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启动独立的 Docker Compose 环境。集成测试从 HTTP 网关、MQTT WebSocket、storage HTTP 和独立 adminweb 页面服务验证私聊、群聊、附件授权、设备密钥、头像上传及管理操作。邀请码集成测试覆盖生成、权限、停用和重复使用；消息与客户端测试通过管理 API 自动领取独立邀请码。测试失败时输出容器状态和日志。
 
 在装有 Go、Docker Compose、OpenSSL、curl 和 jq 的 Linux 环境下，从仓库根目录运行。
 
@@ -43,7 +43,7 @@ GitHub Actions 在 Linux 上跑各 Go 模块的测试，然后构建镜像并启
 bash infra/deploy/test-compose.sh
 ```
 
-测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和管理网关端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
+测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和 adminweb 页面端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
 
 CI 额外在回环地址开放数据库 RPC 端口 18522（`AIRIM_CI_DATABASE_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。CI 也会在回环地址开放 Valkey 端口 18679（`AIRIM_CI_VALKEY_PORT` 可覆盖），验证原子共享限流。普通 Compose 与 Swarm 不暴露这两个端口。
 

@@ -77,9 +77,9 @@ admin_session=$(curl --fail --silent --show-error --max-time 15 \
     jq -er 'select((.status.code // 0) == 0) | .session_token | select(length > 0)')
 provision_invitations() {
     jq -n --arg token "$admin_session" --argjson count "$1" \
-        '{session_token: $token, count: $count, reason: "compose integration registration fixtures"}' | \
+        '{count: $count, reason: "compose integration registration fixtures"}' | \
         curl --fail --silent --show-error --max-time 15 \
-            -H 'Content-Type: application/json' --data-binary @- \
+            -H 'Content-Type: application/json' -H "ADMIN_SESSION_ID: $admin_session" --data-binary @- \
             "$AIRIM_TEST_ADMIN_URL/api/admin/GenerateInvitationCodes" | \
         jq -er --argjson count "$1" \
             'select((.status.code // 0) == 0) | .invitations | select(length == $count) | map(.code) | select(all(.[]; test("^[0-9a-f]{16}$"))) | join(",")'

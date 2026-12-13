@@ -13,13 +13,13 @@ npm ci --prefix service/adminweb
 npm run dev --prefix service/adminweb
 ```
 
-前端开发服务器不会启动后端。请先在安装 Docker 的主机启动 `infra/deploy/compose.yaml` 中的服务，或连接已有管理网关：
+前端开发服务器不会启动后端。请先在安装 Docker 的主机启动 `infra/deploy/compose.yaml` 中的服务，或连接已有业务网关：
 
 ```sh
-ADMIN_API_URL=http://backend-host:8082 npm run dev --prefix service/adminweb
+ADMIN_API_URL=http://backend-host:8080 npm run dev --prefix service/adminweb
 ```
 
-打开 http://127.0.0.1:9527/admin/ 。开发服务器将 `/api` 转发至 `http://127.0.0.1:8082`；通过 `ADMIN_API_URL` 环境变量覆盖管理网关地址。页面使用真实管理 API，不包含生产模拟数据。浏览器会话令牌保存在 sessionStorage，页面刷新后通过 `Me` 校验。
+打开 http://127.0.0.1:9527/admin/ 。开发服务器将 `/api` 转发至 `http://127.0.0.1:8080`；通过 `ADMIN_API_URL` 环境变量覆盖业务网关地址。页面使用真实管理 API，不包含生产模拟数据。浏览器会话令牌保存在 sessionStorage，页面刷新后通过 `Me` 校验。
 
 ## 构建与发布
 
@@ -27,9 +27,13 @@ ADMIN_API_URL=http://backend-host:8082 npm run dev --prefix service/adminweb
 npm run build --prefix service/adminweb
 ```
 
-编译结果位于 `service/adminweb/dist/`，不提交到 Git。构建保留输出目录中已有文件；正式发布应从干净 checkout 构建。Docker 镜像使用独立 Node 构建阶段，通过锁文件安装依赖，将编译产物打包到 gateway 的 `/usr/local/share/airim/adminweb`。管理入口仍为 http://127.0.0.1:8082/admin/ ，API 仍为同源的 `POST /api/admin/<Method>`。
+编译结果位于 `service/adminweb/dist/`，不提交到 Git。独立 `service/adminweb/Dockerfile` 构建 adminweb 镜像，Node HTTP provider 托管 `/admin/` 页面；`npm start` 可以本地启动，`PORT` 默认 8080，`ADMINWEB_DIR` 默认 dist。
 
-直接运行 gateway 联调时，将 `AIRIM_GATEWAY_ADMINWEB_DIR` 指向编译后的 `dist` 目录。页面采用 hash 路由；网关提供 HTML、JS、CSS 和字体资源。脚本限制为同源，Element UI 动态布局需要内联样式许可，不启用 `unsafe-eval` 或内联脚本。Swarm 发布方式不变。
+Compose 页面入口为 http://127.0.0.1:8082/admin/ 。浏览器的同源 `/api/` 请求由 provider 通过 HTTP/2 转发到 `ADMIN_API_URL` 指定的统一 gateway（容器内默认 `http://gateway:8080`，使用 h2c）。provider 不连接 admin RPC、不注册服务目录、不做业务鉴权。完整链路为 adminweb → gateway → admin，不再部署 admin-gateway。
+
+管理员请求仅通过 `ADMIN_SESSION_ID` Header 携带会话，IM 客户端使用 `IM_SESSION_ID`。HTTP 请求体中的 session_token 不作为凭据。provider 不记录会话，透传请求 ID、429/503 和 Retry-After。页面采用 hash 路由和同源 CSP。
+
+provider 会覆盖 X-Forwarded-For 为连接来源；若匿名限流需要按浏览器 IP 区分，配置 gateway 的可信代理 CIDR 为实际 provider 网络范围，不能信任公网任意来源。未配置时匿名额度按 provider 的连接 IP 计算。
 
 `web/` 保留此前的静态界面源码作参考，当前 Docker 构建使用 `src/` 编译产物。
 
@@ -42,7 +46,7 @@ npm run build
 npm test
 ```
 
-浏览器测试用固定接口夹具验证真实生产构建，并施加与网关相同的 CSP；覆盖登录、强制改密、游标分页、用户编辑、邀请码生成/复制/禁用与权限失败、配置版本冲突、运维页面、移动导航和会话失效。测试夹具仅位于 `tests/`，不参与生产打包。实际后端联调使用 Compose 管理网关。
+浏览器测试用固定接口夹具验证真实生产构建，并施加与网关相同的 CSP；覆盖登录、强制改密、游标分页、用户编辑、邀请码生成/复制/禁用与权限失败、配置版本冲突、运维页面、移动导航和会话失效。测试夹具仅位于 `tests/`，不参与生产打包。实际后端联调使用 Compose 业务网关。
 
 ## 上游与维护
 

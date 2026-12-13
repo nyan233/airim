@@ -141,3 +141,5 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 ## Flutter 桌面客户端
 
 Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回、离线恢复、媒体/文件/链接及私聊 E2EE。构建和测试步骤见该目录说明。
+
+HTTP 请求使用 `IM_SESSION_ID` Header 传递会话；核心库从 PB 请求中提取 session_token 到 Header，不修改调用方消息，HTTP body 不再携带该字段。HTTPS 连接由 Go HTTP 客户端自动协商 HTTP/2，兼容 HTTP/1.1。

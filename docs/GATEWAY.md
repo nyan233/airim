@@ -51,3 +51,13 @@ PB 默认值与管理员覆盖分别保存。服务重启、重复注册和 PB �
 Valkey 保存短期计数，metakv 保存持久化配置。Valkey 重启和异步复制故障切换可能重置部分短期额度，因此限流不提供业务事务的一次性保证；邀请码、消息幂等仍由业务数据库保障。当前部署为单实例 Valkey，扩容与高可用需要明确主从或集群设计。
 
 内部 RPC 沿用项目现有受信网络与 from_service 标识，不应发布到公网；该标识不是加密身份认证。接口开放范围在 gateway HTTP 转发入口校验，不能代替业务服务自身的身份和权限校验。
+
+## HTTP 会话与 HTTP/2
+
+唯一 API 入口为 gateway，adminweb 独立 HTTP provider 只提供页面，并将 `/api/` 转发到统一网关。adminweb → gateway → admin 是管理 API 的调用链路；gateway 不再打包或提供管理页面，也不再部署 admin-gateway。
+
+HTTP 凭据由请求头提供：IM 服务使用 `IM_SESSION_ID`，admin 服务使用 `ADMIN_SESSION_ID`。网关根据目标服务只读取对应 Header，移除请求体里的会话字段后，将 Header 值填入内部 RPC 的 session_token。两种 Header 不互相替代，缺失 Header 时不会回退到请求体。登录响应仍返回 session_token，RPC/FFI PB 无需变更。旧 HTTP 客户端必须随本次发布升级。
+
+Go 1.24 原生协议配置同时开启 HTTP/1.1、HTTPS HTTP/2 和明文 prior-knowledge HTTP/2（h2c）。adminweb provider 的容器内 API 转发使用 h2c。浏览器直接使用 HTTP/2 需要 HTTPS；明文网页连接仍可使用 HTTP/1.1。网关通过 `AIRIM_GATEWAY_TLS_CERT` 与 `AIRIM_GATEWAY_TLS_KEY` 同时配置证书和私钥路径后启用 TLS；使用部署 override 挂载证书，并将 adminweb 的 ADMIN_API_URL 改为对应 HTTPS 域名，配置受信任 CA。默认容器内明文通信不要求证书。不要用跳过证书验证的方式部署 HTTPS。
+
+Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留这两种 session Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。

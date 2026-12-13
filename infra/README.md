@@ -282,7 +282,7 @@ MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册
 
 ## HTTP gateway
 
-外部接口统一使用 `POST /api/{service}/{method}`。gateway 创建专用于转发 HTTP 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
+外部接口统一使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关将 Header 凭据映射为内部 RPC session_token，不接受请求体作为 HTTP 会话来源。adminweb 页面由独立 HTTP provider 托管，其 API 仍统一转发到 gateway。gateway 创建专用于转发 HTTP 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
 
 以 `POST /api/profile/GetUser` 为例：
 

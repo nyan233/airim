@@ -332,25 +332,18 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
 
-  admin-gateway:
-    <<: *service
-    image: ${AIRIM_IMAGE_PREFIX:-airim/}gateway:${AIRIM_VERSION:-dev}
+  adminweb:
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}adminweb:${AIRIM_VERSION:-dev}
+    build:
+      context: ../..
+      dockerfile: service/adminweb/Dockerfile
+    init: true
+    restart: unless-stopped
     depends_on:
-      valkey: {condition: service_healthy}
-      nameserver: {condition: service_healthy}
-      admin: {condition: service_healthy}
+      gateway: {condition: service_healthy}
     environment:
-      <<: *env
-      AIRIM_ADVERTISE_HOST: admin-gateway
-      AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
-      AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
-      AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}
-      AIRIM_GATEWAY_ADMINWEB_DIR: /usr/local/share/airim/adminweb
-      AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-}"
+      ADMIN_API_URL: http://gateway:8080
     ports: ["127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}:8080"]
-    healthcheck:
-      <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, gateway, http]
 
   gateway:
     <<: *service

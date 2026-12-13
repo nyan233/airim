@@ -6,7 +6,7 @@
 
 首次启动创建 `root`，默认密码为 `123456`。使用 `Login` 取得会话后，先调用 `ChangePassword` 设置 12–72 字节的新密码。改密返回新会话并使此前的会话失效。可通过 `AIRIM_ADMIN_BOOTSTRAP_PASSWORD` 为新环境指定初始密码，重启沿用数据库中的账号。
 
-Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_ADMIN_HTTP_PORT` 配置。Swarm 的 `admin-gateway:8080` 提供 overlay 网络内的管理台入口。各网关均通过 `/api/admin/` 提供管理 API，并使用独立的管理员账号和会话鉴权。[前端发布说明](../adminweb/README.md)
+Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_ADMIN_HTTP_PORT` 配置。Swarm 的 `adminweb:8080` 提供页面 HTTP 服务，其 API 请求统一转发到 `gateway:8080`。各网关均通过 `/api/admin/` 提供管理 API，并通过 `ADMIN_SESSION_ID` Header 使用独立的管理员账号和会话鉴权；IM 使用 `IM_SESSION_ID`。[前端发布说明](../adminweb/README.md)
 
 ## 可用功能
 

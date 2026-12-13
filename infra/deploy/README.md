@@ -25,6 +25,8 @@ for service in metakv nameserver database mq mqtt storage permission user contac
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
 done
+docker buildx build --platform linux/amd64 --push \
+  -f service/adminweb/Dockerfile -t "${AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION}" .
 
 # 在 Swarm manager 使用同一套变量和仓库版本执行。
 docker stack config -c infra/deploy/stack.yaml
@@ -38,6 +40,12 @@ docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
 同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+
+## 管理页面与 HTTP/2
+
+adminweb 使用独立 Node HTTP provider，页面与 gateway 镜像分开构建。API 请求统一经 gateway 调用 admin；管理员 Header 为 `ADMIN_SESSION_ID`，IM Header 为 `IM_SESSION_ID`，旧请求体会话不再接受。开发环境页面端口仍为 8082，gateway 为 8080。
+
+容器内 adminweb → gateway 使用明文 HTTP/2，gateway 同时兼容 HTTP/1.1。HTTPS HTTP/2 配置见 [网关设计](../../docs/GATEWAY.md#http-会话与-http2)。升级现有 Swarm 时，部署新 adminweb 后需显式停止旧 admin-gateway 服务；stack deploy 默认不会移除已从清单中去掉的服务，本次代码修改不会自动操作现有集群。
 
 ## 网关目录与共享限流
 
