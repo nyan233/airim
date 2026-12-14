@@ -72,6 +72,17 @@ class ChatModel extends ChangeNotifier {
   String? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
   late final Timer _autoTimer;
+  // Invalidate open pages immediately, without waiting for the debounced chat refresh.
+  Object timelineSession = Object();
+  final timelineRevision = ValueNotifier<int>(0);
+  bool timelineActive = true;
+  int get timelineUnread =>
+      timelineActive ? state.timeline.unreadCount.toInt() : 0;
+
+  void invalidateTimeline() {
+    if (!disposed) timelineRevision.value++;
+  }
+
   int get totalUnread => conversations.fold(0, (count, c) => count + unread(c));
   int get pendingApplications => contacts
       .where(
@@ -113,6 +124,10 @@ class ChatModel extends ChangeNotifier {
       if (loggedIn) unawaited(run(sync));
     });
     _events = core.events.listen((event) {
+      if (event.kind == EventKind.TIMELINE_CHANGED ||
+          event.kind == EventKind.DISCONNECTED) {
+        invalidateTimeline();
+      }
       if (event.kind == EventKind.CONNECTED) online = true;
       if (event.kind == EventKind.DISCONNECTED) online = false;
       if (event.kind == EventKind.ERROR) {
@@ -177,7 +192,12 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> _load(bool directory) async {
+    final before = state.session.sessionToken;
     state = await call('runtime/Snapshot', Empty(), RuntimeState.fromBuffer);
+    if (before != state.session.sessionToken) {
+      timelineSession = Object();
+      invalidateTimeline();
+    }
     if (directory && loggedIn) {
       final allContacts = <contact.Contact>[];
       for (final filter in [
@@ -298,6 +318,7 @@ class ChatModel extends ChangeNotifier {
   Future<void> logout() async {
     await core.invoke('runtime/Logout', Empty());
     state = RuntimeState();
+    invalidateTimeline();
     selected = null;
     contacts = [];
     groups = [];
@@ -761,6 +782,10 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> setActive(bool active) async {
+    if (timelineActive != active) {
+      timelineActive = active;
+      invalidateTimeline();
+    }
     if (active && loggedIn) unawaited(run(sync));
     await core.invoke('runtime/SetActive', RuntimeActive(active: active));
   }
@@ -779,6 +804,7 @@ class ChatModel extends ChangeNotifier {
     _autoTimer.cancel();
     _refreshTimer?.cancel();
     unawaited(_events.cancel());
+    timelineRevision.dispose();
     super.dispose();
   }
 }
