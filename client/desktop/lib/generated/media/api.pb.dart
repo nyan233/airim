@@ -605,6 +605,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? peerId,
     $core.String? groupId,
     $fixnum.Int64? msgId,
+    $core.String? postId,
   }) {
     final result = DownloadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -612,6 +613,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     if (peerId != null) result.peerId = peerId;
     if (groupId != null) result.groupId = groupId;
     if (msgId != null) result.msgId = msgId;
+    if (postId != null) result.postId = postId;
     return result;
   }
 
@@ -633,6 +635,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'peerId')
     ..aOS(4, _omitFieldNames ? '' : 'groupId')
     ..aInt64(5, _omitFieldNames ? '' : 'msgId')
+    ..aOS(6, _omitFieldNames ? '' : 'postId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -701,16 +704,27 @@ class DownloadRequest extends $pb.GeneratedMessage {
   $core.bool hasMsgId() => $_has(4);
   @$pb.TagNumber(5)
   void clearMsgId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get postId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set postId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPostId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPostId() => $_clearField(6);
 }
 
 class DownloadChunkRequest extends $pb.GeneratedMessage {
   factory DownloadChunkRequest({
     DownloadRequest? resource,
     $fixnum.Int64? index,
+    $core.String? sessionToken,
   }) {
     final result = DownloadChunkRequest._();
     if (resource != null) result.resource = resource;
     if (index != null) result.index = index;
+    if (sessionToken != null) result.sessionToken = sessionToken;
     return result;
   }
 
@@ -730,6 +744,7 @@ class DownloadChunkRequest extends $pb.GeneratedMessage {
     ..aOM<DownloadRequest>(1, _omitFieldNames ? '' : 'resource',
         subBuilder: DownloadRequest.$_createMessage)
     ..aInt64(2, _omitFieldNames ? '' : 'index')
+    ..aOS(3, _omitFieldNames ? '' : 'sessionToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -774,6 +789,15 @@ class DownloadChunkRequest extends $pb.GeneratedMessage {
   $core.bool hasIndex() => $_has(1);
   @$pb.TagNumber(2)
   void clearIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get sessionToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set sessionToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSessionToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSessionToken() => $_clearField(3);
 }
 
 class AssetResponse extends $pb.GeneratedMessage {

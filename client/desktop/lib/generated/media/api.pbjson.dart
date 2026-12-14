@@ -198,6 +198,7 @@ const DownloadRequest$json = {
     {'1': 'peer_id', '3': 3, '4': 1, '5': 3, '10': 'peerId'},
     {'1': 'group_id', '3': 4, '4': 1, '5': 9, '10': 'groupId'},
     {'1': 'msg_id', '3': 5, '4': 1, '5': 3, '10': 'msgId'},
+    {'1': 'post_id', '3': 6, '4': 1, '5': 9, '10': 'postId'},
   ],
 };
 
@@ -205,7 +206,8 @@ const DownloadRequest$json = {
 final $typed_data.Uint8List downloadRequestDescriptor = $convert.base64Decode(
     'Cg9Eb3dubG9hZFJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2VuEh'
     '8KC3Jlc291cmNlX2lkGAIgASgJUgpyZXNvdXJjZUlkEhcKB3BlZXJfaWQYAyABKANSBnBlZXJJ'
-    'ZBIZCghncm91cF9pZBgEIAEoCVIHZ3JvdXBJZBIVCgZtc2dfaWQYBSABKANSBW1zZ0lk');
+    'ZBIZCghncm91cF9pZBgEIAEoCVIHZ3JvdXBJZBIVCgZtc2dfaWQYBSABKANSBW1zZ0lkEhcKB3'
+    'Bvc3RfaWQYBiABKAlSBnBvc3RJZA==');
 
 @$core.Deprecated('Use downloadChunkRequestDescriptor instead')
 const DownloadChunkRequest$json = {
@@ -220,13 +222,15 @@ const DownloadChunkRequest$json = {
       '10': 'resource'
     },
     {'1': 'index', '3': 2, '4': 1, '5': 3, '10': 'index'},
+    {'1': 'session_token', '3': 3, '4': 1, '5': 9, '10': 'sessionToken'},
   ],
 };
 
 /// Descriptor for `DownloadChunkRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List downloadChunkRequestDescriptor = $convert.base64Decode(
     'ChREb3dubG9hZENodW5rUmVxdWVzdBI4CghyZXNvdXJjZRgBIAEoCzIcLmFpcmltLm1lZGlhLk'
-    'Rvd25sb2FkUmVxdWVzdFIIcmVzb3VyY2USFAoFaW5kZXgYAiABKANSBWluZGV4');
+    'Rvd25sb2FkUmVxdWVzdFIIcmVzb3VyY2USFAoFaW5kZXgYAiABKANSBWluZGV4EiMKDXNlc3Np'
+    'b25fdG9rZW4YAyABKAlSDHNlc3Npb25Ub2tlbg==');
 
 @$core.Deprecated('Use assetResponseDescriptor instead')
 const AssetResponse$json = {
