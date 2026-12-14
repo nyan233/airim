@@ -92,4 +92,6 @@ AIRIM_TEST_INVITATION_CODES=$(provision_invitations 3)
 go -C "$root/client" test -tags integration ./core -run '^TestComposeClient' -count=1 -timeout 2m -v
 AIRIM_TEST_INVITATION_CODES=$(provision_invitations 3)
 go -C "$root/client" test -tags integration ./core -run '^TestContactJourney$' -count=1 -timeout 2m -v
+AIRIM_TEST_INVITATION_CODES=$(provision_invitations 4)
+go -C "$root/client" test -tags integration ./core -run '^TestTimelineJourney$' -count=1 -timeout 2m -v
 go -C "$root/service/user" test -tags integration -run '^TestInvitationTransactions$' -count=1 -timeout 1m -v
