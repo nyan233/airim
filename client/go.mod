@@ -16,6 +16,7 @@ require (
 	github.com/nyan233/airim/service/key v0.0.0
 	github.com/nyan233/airim/service/media v0.0.0
 	github.com/nyan233/airim/service/message v0.0.0
+	github.com/nyan233/airim/service/timeline v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/rivo/uniseg v0.4.3
@@ -50,3 +51,5 @@ replace github.com/nyan233/airim/service/media => ../service/media
 replace github.com/nyan233/airim/service/message => ../service/message
 
 replace github.com/nyan233/airim/infra => ../infra
+
+replace github.com/nyan233/airim/service/timeline => ../service/timeline
