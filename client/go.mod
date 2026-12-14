@@ -5,9 +5,11 @@ go 1.24.0
 toolchain go1.24.6
 
 require (
+	github.com/boombuler/barcode v1.0.2
 	github.com/coder/websocket v1.8.14
 	github.com/eclipse/paho.mqtt.golang v1.4.3
 	github.com/gdamore/tcell/v2 v2.8.1
+	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/group v0.0.0
@@ -32,6 +34,7 @@ require (
 	golang.org/x/sync v0.16.0 // indirect
 	golang.org/x/sys v0.35.0 // indirect
 	golang.org/x/text v0.28.0 // indirect
+	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
 )
 
 replace github.com/nyan233/airim/service/user => ../service/user

@@ -135,12 +135,27 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 	r.catchUp(ctx, auth.GetSessionToken())
 	ticker := time.NewTicker(reconcileEvery)
 	defer ticker.Stop()
+	expiry := time.NewTimer(time.Hour)
+	defer expiry.Stop()
 	for {
+		wait := time.Hour
+		r.mu.Lock()
+		for _, c := range r.state.Applications {
+			if remaining := time.Until(time.UnixMilli(c.ExpiresAtMs)); remaining > 0 {
+				wait = min(wait, remaining)
+			}
+		}
+		r.mu.Unlock()
+		expiry.Reset(wait)
 		select {
 		case <-ctx.Done():
 			return true, ctx.Err()
 		case err := <-lost:
 			return true, err
+		case <-expiry.C:
+			if err := r.refreshContacts(ctx, auth.SessionToken, nil); err != nil {
+				r.emitErrorForSession(auth.SessionToken, err)
+			}
 		case <-ticker.C:
 			r.catchUp(ctx, auth.GetSessionToken())
 		case <-overflow:
@@ -161,6 +176,9 @@ func (r *Runtime) catchUp(ctx context.Context, token string) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	if err := r.syncSession(ctx, token); err != nil {
+		r.emitErrorForSession(token, err)
+	}
+	if err := r.refreshContacts(ctx, token, nil); err != nil {
 		r.emitErrorForSession(token, err)
 	}
 }
@@ -206,6 +224,15 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 		return event, nil
 	}
 	switch notification.GetEventType() {
+	case "contact.accepted", "contact.changed":
+		err := r.refreshContacts(ctx, token, notification)
+		if errors.Is(err, errDuplicateContactEvent) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return event, nil
 	case "message.new":
 		event.Kind = clientpb.EventKind_MESSAGE_NEW
 	case "message.revoked":

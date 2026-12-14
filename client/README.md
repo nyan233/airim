@@ -4,7 +4,7 @@
 
 ## 在两个终端聊天
 
-以下示例对应当前 TUI。按 [联系人发现与推荐设计](../service/user/README.md#添加联系人与用户资料设计草案) 迁移后，将停用 `/apply USER_ID`，改为按名字搜索、查看资料再确认申请。处理已有申请、选择会话和邀请已建立关系的好友仍可使用内部标识。
+TUI 通过[按名字搜索、个人码或名片](../service/user/README.md#添加联系人与用户资料)预览资料，确认后提交申请。数字搜索词也只匹配昵称。处理已有申请、选择会话和邀请好友仍可使用列表里的用户 ID。
 
 按照[仓库说明](../README.md)启动服务。从 `client/` 在两个终端分别运行以下命令。
 
@@ -14,9 +14,21 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 ```
 
 1. 向管理员领取两个不同的一次性邀请码。Alice 输入 `/register alice_demo password123 ALICE_CODE Alice`，Bob 输入 `/register bob_demo password123 BOB_CODE Bob`，将示例中的邀请码占位符替换为实际的 16 位十六进制邀请码。已有账号使用 `/login ACCOUNT PASSWORD`。登录成功或执行 `/me` 时，客户端会显示当前账号的用户 ID。
-2. Alice 输入 `/apply BOB_ID`，Bob 输入 `/accept ALICE_ID`。两边分别输入 `/peer 对方用户ID`，随后直接输入一行文字发送。
-3. Alice 输入 `/newgroup Demo` 建群，再输入 `/invite BOB_ID`。Bob 输入 `/group GROUP_ID` 选择该群。两边都可以继续输入文字发送。
-4. `/history` 查看当前会话的历史，`/sync` 主动补拉，`/quit` 关闭客户端。使用相同状态文件重新启动时，客户端会恢复该设备的会话和本地缓存。使用 `/logout` 退出账号。
+2. Alice 输入 `/find Bob`，按结果序号输入 `/profile 1`。确认后输入 `/apply`。Bob 输入 `/requests`，从 Incoming 行取得申请人和版本，例如 `/view 9` 查看资料，`/accept 9 v1` 接受或 `/decline 9 v1` 拒绝。拒绝后 Alice 可再次预览并立即申请。网络中断后再次确认会沿用原请求 ID。
+3. 通过后 Alice 可从问候提示输入 `/peer BOB_ID` 打开私聊。双方也可用 `/contacts` 查找联系人，再用 `/peer 对方用户ID` 选择私聊，输入一行文字才会发送。
+4. Alice 输入 `/newgroup Demo` 建群，再输入 `/invite BOB_ID`。Bob 输入 `/group GROUP_ID` 选择该群。两边都可以继续输入文字发送。
+5. `/history` 查看当前会话的历史，`/sync` 主动补拉，`/quit` 关闭客户端。使用相同状态文件重新启动时，客户端会恢复该设备的会话和本地缓存。使用 `/logout` 退出账号。
+
+### 联系人操作
+
+| 操作 | 终端命令 |
+| --- | --- |
+| 个人码 | `/qr bob.png` 写入新 PNG 文件，另一端用 `/scan bob.png` 查看资料。`/refreshqr new.png` 使旧码失效。请勿公开分享图片 |
+| 推荐名片 | 在私聊中执行 `/share CONTACT_ID`，核对后用 `/confirm` 发送。收件人用 `/card MESSAGE_ID` 打开最新资料，撤回后不可再打开 |
+| 昵称、签名 | `/name 新名字`、`/signature 个性签名`，省略签名文本可清空 |
+| 私人备注与标签 | `/remark USER_ID 备注`、`/label USER_ID 标签`，省略文本可清空 |
+| 关系管理 | `/block USER_ID`、`/unblock USER_ID`、`/remove USER_ID`。移除也能关闭待处理申请 |
+| 同名结果 | `/more` 翻页，`/profile 序号` 只选择当前页。搜索与预览均不会发出申请 |
 
 交互终端上方显示账号和会话，中间显示消息，下方输入命令或聊天内容。`Page Up` 和 `Page Down` 滚动消息，`Enter` 提交输入。密码和邀请码在交互输入栏中显示为星号。重定向标准输入或输出时，客户端使用逐行模式。
 

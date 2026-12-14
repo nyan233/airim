@@ -11,6 +11,7 @@ import (
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 const revokeWindow = 5 * time.Minute
@@ -53,6 +54,10 @@ func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversat
 	return getEntry(ctx, tx, t.owner, t.device, row)
 }
 
+func cardContent(card *pb.ContactCardContent) *pb.MessageContent {
+	return &pb.MessageContent{Body: &pb.MessageContent_ContactCard{ContactCard: card}}
+}
+
 func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
 	t, err := s.target(ctx, req)
 	if err != nil {
@@ -86,6 +91,25 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 	if err := s.validateDeliveryContent(ctx, t, req); err != nil {
 		return nil, err
 	}
+	content := req.Content
+	if card := content.GetContactCard(); card != nil {
+		if card.ContactId == t.owner {
+			return nil, invalidContent("cannot recommend yourself")
+		}
+		if err := s.sendAllowed(ctx, conversationTarget{owner: t.owner, peer: card.ContactId}); err != nil {
+			return nil, err
+		}
+		res, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: card.ContactId})
+		if err != nil {
+			return nil, err
+		}
+		p := res.GetProfile()
+		content = cardContent(&pb.ContactCardContent{ContactId: card.ContactId, UserName: p.GetName(), UserAvatar: p.GetAvatarUrl(), UserSign: p.GetSignature()})
+		data, err = proto.Marshal(content)
+		if err != nil {
+			return nil, err
+		}
+	}
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		c, err := findPrior(tx)
 		if err != nil || response.Message != nil {
@@ -112,7 +136,7 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 			return err
 		}
 		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
-			Content: contentForDevice(req.Content, t.device), SentAtMs: row.SentAtMs}
+			Content: contentForDevice(content, t.device), SentAtMs: row.SentAtMs}
 		return nil
 	})
 	return response, err

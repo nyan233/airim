@@ -1,0 +1,172 @@
+//go:build integration
+
+package contact
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nyan233/airim/infra/rpc"
+	db "github.com/nyan233/airim/infra/service/database/client"
+	"github.com/nyan233/airim/service/contact/client/model"
+	"github.com/nyan233/airim/service/contact/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
+)
+
+// Use an isolated database and user service. The injected clock keeps test
+// outbox rows in the future, outside the running delivery worker's batch.
+func TestApplicationTransactions(t *testing.T) {
+	ctx := t.Context()
+	codes := strings.Split(os.Getenv("AIRIM_TEST_INVITATION_CODES"), ",")
+	database, users := os.Getenv("AIRIM_TEST_DATABASE_ADDR"), os.Getenv("AIRIM_TEST_USER_ADDR")
+	if len(codes) < 2 || users == "" || database == "" {
+		t.Fatal("provide test database, user address and two invitations")
+	}
+	now := time.Now().Add(24 * time.Hour)
+	s := &Server{db: db.NewORM(database), users: user.NewClient(users), now: func() time.Time { return now }}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(s.migrate(ctx))
+	signup := func(i int) *userpb.AuthResponse {
+		u, err := s.users.Register(ctx, &userpb.RegisterRequest{Account: fmt.Sprintf("txn_%x_%d", now.UnixNano(), i), Password: "integration-password", InvitationCode: codes[i]})
+		must(err)
+		return u
+	}
+	a, b := signup(0), signup(1)
+	x, y := a.Profile.Id, b.Profile.Id
+	hints := func(id int64, want int) []model.Outbox {
+		t.Helper()
+		var rows []model.Outbox
+		must(s.db.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", id)}}))
+		if len(rows) != want {
+			t.Fatalf("user %d has %d outbox rows, want %d", id, len(rows), want)
+		}
+		return rows
+	}
+	expect := func(err error, code pb.ErrorCode) {
+		t.Helper()
+		var e *rpc.RemoteError
+		if !errors.As(err, &e) || e.Source != "contact" || e.Code != int32(code) {
+			t.Fatalf("got %v, want %v", err, code)
+		}
+	}
+	submit := func(key string) *pb.Contact {
+		t.Helper()
+		resp, err := s.Apply(ctx, &pb.ApplyRequest{SessionToken: a.SessionToken, ContactId: y, RequestId: key})
+		must(err)
+		return resp.Contact
+	}
+	first := submit("one")
+	now = time.UnixMilli(first.ExpiresAtMs - 1)
+	if !proto.Equal(first, submit("two")) {
+		t.Fatal("renewed before deadline")
+	}
+	reverse, err := s.Apply(ctx, &pb.ApplyRequest{SessionToken: b.SessionToken, ContactId: x, RequestId: "one"})
+	must(err)
+	if reverse.Contact.RequestedBy != x {
+		t.Fatal("reversed application")
+	}
+	_, err = s.Apply(ctx, &pb.ApplyRequest{SessionToken: a.SessionToken, ContactId: y + 99999, RequestId: "one"})
+	expect(err, pb.ErrorCode_CONTACT_CONFLICT)
+	now = now.Add(time.Millisecond)
+	respond := func(v int64, accept bool) error {
+		_, err := s.Respond(ctx, &pb.RespondRequest{SessionToken: b.SessionToken, PeerId: x, ApplicationVersion: v, Accept: accept})
+		return err
+	}
+	expect(respond(1, true), pb.ErrorCode_CONTACT_CONFLICT)
+	expect(respond(1, false), pb.ErrorCode_CONTACT_CONFLICT)
+	list, err := s.List(ctx, &pb.ListRequest{SessionToken: b.SessionToken, State: pb.State_STATE_PENDING})
+	must(err)
+	if len(list.Contacts) != 0 {
+		t.Fatal("expired request still visible")
+	}
+	if submit("three").ApplicationVersion != 2 {
+		t.Fatal("cannot reapply at deadline")
+	}
+	must(respond(2, false))
+	must(respond(2, false))
+	hints(x, 2)
+	hints(y, 2)
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result, err := s.Apply(ctx, &pb.ApplyRequest{SessionToken: a.SessionToken, ContactId: y, RequestId: fmt.Sprintf("parallel-%d", i)})
+			if err != nil || result.GetContact().GetApplicationVersion() != 3 {
+				t.Errorf("parallel apply: %v %v", result, err)
+			}
+		}()
+	}
+	wg.Wait()
+	if !proto.Equal(first, submit("one")) {
+		t.Fatal("stale request did not return original result")
+	}
+	expect(respond(2, true), pb.ErrorCode_CONTACT_NOT_FOUND)
+	block := func(blocked bool) {
+		_, err := s.users.SetConversationPreferences(ctx, &userpb.SetConversationPreferencesRequest{SessionToken: a.SessionToken, PeerId: y, Blocked: &blocked})
+		must(err)
+	}
+	block(true)
+	expect(respond(3, true), pb.ErrorCode_CONTACT_FORBIDDEN)
+	hints(x, 3)
+	block(false)
+	// A conflicting outbox insert must roll back the relationship too.
+	eventID := fmt.Sprintf("contact.accepted-%d-%d-3", x, y)
+	_, err = s.db.Insert(ctx, &model.Outbox{Id: eventID, UserId: x, PeerId: y, DueAtMs: now.UnixMilli()})
+	must(err)
+	if respond(3, true) == nil {
+		t.Fatal("acceptance survived failed event insert")
+	}
+	_, err = s.db.Delete(ctx, &model.Outbox{}, eq("id", eventID))
+	must(err)
+	hints(x, 3)
+	hints(y, 3)
+	must(respond(3, true))
+	must(respond(3, true))
+	acceptedEvents := 0
+	for _, row := range hints(x, 4) {
+		if row.EventType == "contact.accepted" {
+			acceptedEvents++
+			if row.ApplicationVersion != 3 || row.AcceptedAtMs != now.UnixMilli() || row.PeerId != y {
+				t.Fatal(row)
+			}
+		}
+	}
+	if acceptedEvents != 1 {
+		t.Fatal("expected one acceptance")
+	}
+	for _, row := range hints(y, 4) {
+		if row.EventType != "contact.changed" {
+			t.Fatal(row)
+		}
+	}
+	_, err = s.Remove(ctx, &pb.PeerRequest{SessionToken: b.SessionToken, PeerId: x})
+	must(err)
+	if !proto.Equal(first, submit("two")) || submit("four").ApplicationVersion != 4 {
+		t.Fatal("request replay after removal")
+	}
+	// Simulate a pre-upgrade pending pair. A second startup must not move its deadline.
+	_, err = s.db.Raw(ctx, "UPDATE contact_pairs SET applied_at_ms = 0, expires_at_ms = 0 WHERE record_key = ?", pairKey(x, y))
+	must(err)
+	must(s.migrate(ctx))
+	migrated := now.UnixMilli()
+	now = now.Add(time.Hour)
+	must(s.migrate(ctx))
+	current, err := s.Get(ctx, &pb.PeerRequest{SessionToken: a.SessionToken, PeerId: y})
+	must(err)
+	if current.Contact.AppliedAtMs != migrated || current.Contact.ExpiresAtMs != migrated+applicationTTL.Milliseconds() {
+		t.Fatal(current)
+	}
+}

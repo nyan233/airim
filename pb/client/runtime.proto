@@ -4,6 +4,7 @@ package airim.client;
 option go_package = "github.com/nyan233/airim/client/pb;pb";
 
 import "client/protocol.proto";
+import "contact/api.proto";
 import "message/api.proto";
 import "infra/mqtt/api.proto";
 import "user/api.proto";
@@ -15,6 +16,33 @@ message RuntimeState {
   repeated PendingSend pending_sends = 4;
   int64 owner_id = 5;
   string gateway_endpoint = 6;
+  repeated airim.contact.Contact contacts = 7;
+  repeated airim.contact.Contact applications = 8;
+  repeated Greeting greetings = 9;
+  // Keep dismissals per account across logout and account changes.
+  repeated GreetingDismissal dismissed_greetings = 10;
+  repeated string contact_event_ids = 11;
+  repeated PendingApplication pending_applications = 12;
+}
+
+message PendingApplication {
+  int64 contact_id = 1;
+  string request_id = 2;
+}
+
+message Greeting {
+  int64 peer_id = 1;
+  int64 application_version = 2;
+  int64 accepted_at_ms = 3;
+  string name = 4;
+  string avatar_url = 5;
+  bool pinned = 6;
+}
+
+message GreetingDismissal {
+  int64 owner_id = 1;
+  int64 peer_id = 2;
+  int64 application_version = 3;
 }
 
 message ConversationState {

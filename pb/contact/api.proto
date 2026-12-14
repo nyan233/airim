@@ -7,7 +7,11 @@ option go_package = "github.com/nyan233/airim/service/contact/client/pb;pb";
 service contact {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
-  rpc Apply(PeerRequest) returns (ContactResponse) {
+  rpc Get(PeerRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "contacts.go";
+  }
+  rpc Apply(ApplyRequest) returns (ContactResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
   rpc Respond(RespondRequest) returns (ContactResponse) {
@@ -59,6 +63,20 @@ message Contact {
   State state = 4;
   string remark = 5;
   string label = 6;
+  int64 applied_at_ms = 7;
+  int64 expires_at_ms = 8;
+  int64 accepted_at_ms = 9;
+  bool can_greet = 10;
+}
+message ApplyRequest {
+  string session_token = 1;
+  int64 contact_id = 2;
+  string request_id = 3;
+}
+message ContactAcceptedHint {
+  int64 peer_id = 1;
+  int64 application_version = 2;
+  int64 accepted_at_ms = 3;
 }
 message PeerRequest { string session_token = 1; int64 peer_id = 2; }
 message RespondRequest {

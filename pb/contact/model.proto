@@ -19,6 +19,9 @@ message ModelPair {
   string low_label = 8 [(airim.orm.column) = { name: "low_label" }];
   string high_remark = 9 [(airim.orm.column) = { name: "high_remark" }];
   string high_label = 10 [(airim.orm.column) = { name: "high_label" }];
+  int64 applied_at_ms = 11 [(airim.orm.column) = { name: "applied_at_ms" }];
+  int64 expires_at_ms = 12 [(airim.orm.column) = { name: "expires_at_ms" }];
+  int64 accepted_at_ms = 13 [(airim.orm.column) = { name: "accepted_at_ms" }];
 }
 
 // Transactional hints are retried with a stable event ID until publication succeeds.
@@ -31,4 +34,14 @@ message ModelOutbox {
   int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
   int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
   int64 due_at_ms = 4 [(airim.orm.column) = { name: "due_at_ms" }];
+  string event_type = 5 [(airim.orm.column) = { name: "event_type" }];
+  int64 application_version = 6 [(airim.orm.column) = { name: "application_version" }];
+  int64 accepted_at_ms = 7 [(airim.orm.column) = { name: "accepted_at_ms" }];
+}
+
+message ModelApplicationRequest {
+  option (airim.orm.table) = { name: "contact_application_requests" };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 contact_id = 2 [(airim.orm.column) = { name: "contact_id" }];
+  bytes result = 3 [(airim.orm.column) = { name: "result" }];
 }

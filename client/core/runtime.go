@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
+	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -67,6 +69,8 @@ func newRuntime(gateway rpcInvoker, store Store, endpoint string) (*Runtime, err
 	if len(data) != 0 && state.GetGatewayEndpoint() != endpoint {
 		return nil, ErrStateGateway
 	}
+	// Revalidate approvals before showing greetings restored from disk.
+	state.Greetings = nil
 	state.GatewayEndpoint = endpoint
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runtime{gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
@@ -143,10 +147,18 @@ func (r *Runtime) Events() <-chan *clientpb.RuntimeEvent { return r.events }
 
 func (r *Runtime) Snapshot() *clientpb.RuntimeState {
 	state := r.cloneState()
+	state.DismissedGreetings = slices.DeleteFunc(state.DismissedGreetings, func(d *clientpb.GreetingDismissal) bool { return d.OwnerId != state.OwnerId || state.Session == nil })
+	now := time.Now().UnixMilli()
+	state.Applications = slices.DeleteFunc(state.Applications, func(c *contactpb.Contact) bool { return c.ExpiresAtMs <= now })
 	if state.GetSession().GetSessionToken() == "" {
 		state.OwnerId = 0
 		state.Conversations = nil
 		state.PendingSends = nil
+		state.PendingApplications = nil
+		state.ContactEventIds = nil
+		state.Greetings = nil
+		state.Contacts = nil
+		state.Applications = nil
 	}
 	return state
 }
@@ -191,6 +203,9 @@ func (r *Runtime) emitLocked(event *clientpb.RuntimeEvent) {
 }
 
 func (r *Runtime) commit(state *clientpb.RuntimeState) error {
+	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
+		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
+	})
 	data, err := proto.Marshal(state)
 	if err == nil {
 		err = r.store.Save(data)
@@ -270,9 +285,14 @@ func (r *Runtime) authenticate(ctx context.Context, route string, request func(s
 				conversation.ConfirmedCursor = 0
 			}
 		}
+		state.Greetings = nil
 		if state.OwnerId != auth.Profile.Id {
 			state.Conversations = nil
 			state.PendingSends = nil
+			state.PendingApplications = nil
+			state.ContactEventIds = nil
+			state.Contacts = nil
+			state.Applications = nil
 		}
 		state.OwnerId, state.Session = auth.Profile.Id, auth
 		if err := r.commit(state); err != nil {
@@ -300,6 +320,9 @@ func (r *Runtime) logout(ctx context.Context, expectedToken string) (*userpb.Log
 			return nil
 		}
 		state.Session = nil
+		state.Greetings = nil
+		state.Contacts = nil
+		state.Applications = nil
 		if err := r.commit(state); err != nil {
 			return err
 		}
@@ -358,6 +381,18 @@ func sessionToken(state *clientpb.RuntimeState) (string, error) {
 // Invoke calls a gateway operation using the active token when the request's
 // session_token field is empty.
 func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route string) (proto.Message, error) {
+	// Older native bindings still pass a PeerRequest. Upgrade at the client boundary.
+	if legacy, ok := request.(*contactpb.PeerRequest); ok && route == "contact/Apply" {
+		state := r.Snapshot()
+		if legacy.GetSessionToken() != "" && legacy.SessionToken != state.GetSession().GetSessionToken() {
+			return nil, ErrNoSession
+		}
+		c, err := r.ApplyContact(ctx, state.OwnerId, legacy.GetPeerId())
+		if err != nil {
+			return nil, err
+		}
+		return &contactpb.ContactResponse{Contact: c}, nil
+	}
 	switch route {
 	case "user/Login":
 		if typed, ok := request.(*userpb.LoginRequest); ok && typed != nil {

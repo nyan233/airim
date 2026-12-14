@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -15,13 +16,15 @@ import (
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
-	pending  = int64(pb.State_STATE_PENDING)
-	accepted = int64(pb.State_STATE_ACCEPTED)
-	declined = int64(pb.State_STATE_DECLINED)
-	removed  = int64(pb.State_STATE_REMOVED)
+	applicationTTL = 15 * 24 * time.Hour
+	pending        = int64(pb.State_STATE_PENDING)
+	accepted       = int64(pb.State_STATE_ACCEPTED)
+	declined       = int64(pb.State_STATE_DECLINED)
+	removed        = int64(pb.State_STATE_REMOVED)
 )
 
 func eq(column string, value any) db.Where {
@@ -31,7 +34,10 @@ func eq(column string, value any) db.Where {
 func pairKey(a, b int64) string { return fmt.Sprintf("%d:%d", min(a, b), max(a, b)) }
 
 func view(row *model.Pair, owner int64) *pb.Contact {
-	c := &pb.Contact{RequestedBy: row.RequestedBy, ApplicationVersion: row.ApplicationVersion, State: pb.State(row.State)}
+	c := &pb.Contact{
+		RequestedBy: row.RequestedBy, ApplicationVersion: row.ApplicationVersion, State: pb.State(row.State),
+		AppliedAtMs: row.AppliedAtMs, ExpiresAtMs: row.ExpiresAtMs, AcceptedAtMs: row.AcceptedAtMs,
+	}
 	if owner == row.LowId {
 		c.PeerId, c.Remark, c.Label = row.HighId, row.LowRemark, row.LowLabel
 	} else {
@@ -62,9 +68,26 @@ func (s *Server) allowApplication(ctx context.Context, a, b int64) error {
 	return nil
 }
 
-func (s *Server) change(ctx context.Context, owner, peer int64, mutate func(*model.Pair) (db.Set, error)) (*pb.ContactResponse, error) {
+func (s *Server) change(ctx context.Context, owner, peer int64, requestID string, mutate func(*model.Pair, int64) (db.Set, error)) (*pb.ContactResponse, error) {
 	response := &pb.ContactResponse{}
 	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		// Look up the operation before checking today's policy or relationship.
+		var request *model.ApplicationRequest
+		if requestID != "" {
+			id := fmt.Sprintf("%d:%s", owner, requestID)
+			saved, err := db.First[model.ApplicationRequest](ctx, tx, eq("record_key", id))
+			if err != nil {
+				return err
+			}
+			if saved != nil {
+				if saved.ContactId != peer {
+					return reject(pb.ErrorCode_CONTACT_CONFLICT, "request_id already used for another contact")
+				}
+				response.Contact = &pb.Contact{}
+				return proto.Unmarshal(saved.Result, response.Contact)
+			}
+			request = &model.ApplicationRequest{RecordKey: id, ContactId: peer}
+		}
 		key := pairKey(owner, peer)
 		row, err := db.First[model.Pair](ctx, tx, eq("record_key", key))
 		if err != nil {
@@ -74,53 +97,93 @@ func (s *Server) change(ctx context.Context, owner, peer int64, mutate func(*mod
 		if !exists {
 			row = &model.Pair{Key: key, LowId: min(owner, peer), HighId: max(owner, peer)}
 		}
-		set, err := mutate(row)
+		previous, version := row.State, row.ApplicationVersion
+		set, err := mutate(row, s.now().UnixMilli())
 		if err != nil {
 			return err
 		}
 		response.Contact = view(row, owner)
+		if request != nil {
+			request.Result, err = proto.Marshal(response.Contact)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Insert(ctx, request); err != nil {
+				return err
+			}
+		}
 		if len(set) == 0 {
 			return nil
 		}
 		if !exists {
 			_, err = tx.Insert(ctx, row)
 		} else {
-			_, err = tx.Update(ctx, row, set, eq("record_key", key))
+			var result db.Result
+			result, err = tx.Update(ctx, row, set, eq("record_key", key), eq("state", previous), eq("application_version", version))
+			if err == nil && result.RowsAffected != 1 {
+				return db.ErrTransactionConflict
+			}
 		}
 		if err != nil {
 			return err
 		}
-		var nonce [16]byte
-		if _, err := rand.Read(nonce[:]); err != nil {
-			return err
-		}
-		id := "contact-" + hex.EncodeToString(nonce[:])
-		for _, pair := range [][2]int64{{owner, peer}, {peer, owner}} {
-			if _, err := tx.Insert(ctx, &model.Outbox{Id: fmt.Sprintf("%s-%d", id, pair[0]), UserId: pair[0], PeerId: pair[1], DueAtMs: time.Now().UnixMilli()}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return enqueueChange(ctx, tx, row, previous, s.now().UnixMilli())
 	})
 	return response, err
 }
 
-func (s *Server) Apply(ctx context.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
-	peer := req.GetPeerId()
+func enqueueChange(ctx context.Context, tx *db.Tx, row *model.Pair, previous, now int64) error {
+	if row.State == declined {
+		return nil
+	}
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	for _, target := range []int64{row.LowId, row.HighId} {
+		peer := view(row, target).PeerId
+		hint := &model.Outbox{
+			Id: fmt.Sprintf("contact-%s-%d", hex.EncodeToString(nonce[:]), target), UserId: target, PeerId: peer,
+			DueAtMs: now, EventType: "contact.changed", ApplicationVersion: row.ApplicationVersion,
+		}
+		if previous == pending && row.State == accepted && target == row.RequestedBy {
+			hint.EventType = "contact.accepted"
+			hint.AcceptedAtMs = row.AcceptedAtMs
+			hint.Id = fmt.Sprintf("contact.accepted-%d-%d-%d", target, peer, row.ApplicationVersion)
+		}
+		if _, err := tx.Insert(ctx, hint); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func apply(row *model.Pair, owner, now int64) db.Set {
+	if row.State == accepted || (row.State == pending && now < row.ExpiresAtMs) {
+		return nil
+	}
+	row.State, row.RequestedBy = pending, owner
+	row.ApplicationVersion++
+	row.AppliedAtMs, row.ExpiresAtMs, row.AcceptedAtMs = now, now+applicationTTL.Milliseconds(), 0
+	return db.Set{"state": pending, "requested_by": owner, "application_version": row.ApplicationVersion,
+		"applied_at_ms": now, "expires_at_ms": row.ExpiresAtMs, "accepted_at_ms": int64(0)}
+}
+
+func (s *Server) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ContactResponse, error) {
+	peer := req.GetContactId()
 	owner, err := s.authenticate(ctx, req.GetSessionToken(), peer)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.allowApplication(ctx, owner, peer); err != nil {
-		return nil, err
+	id := req.GetRequestId()
+	if strings.TrimSpace(id) == "" || len(id) > 128 || !utf8.ValidString(id) {
+		return nil, reject(pb.ErrorCode_CONTACT_INVALID_ARGUMENT, "request_id required (max 128 bytes)")
 	}
-	return s.change(ctx, owner, peer, func(row *model.Pair) (db.Set, error) {
-		if row.State == accepted || row.State == pending {
-			return nil, nil
+	return s.change(ctx, owner, peer, id, func(row *model.Pair, _ int64) (db.Set, error) {
+		if err := s.allowApplication(ctx, owner, peer); err != nil {
+			return nil, err
 		}
-		row.State, row.RequestedBy = pending, owner
-		row.ApplicationVersion++
-		return db.Set{"state": pending, "requested_by": owner, "application_version": row.ApplicationVersion}, nil
+		return apply(row, owner, s.now().UnixMilli()), nil
 	})
 }
 
@@ -133,22 +196,29 @@ func (s *Server) Respond(ctx context.Context, req *pb.RespondRequest) (*pb.Conta
 	state := declined
 	if req.GetAccept() {
 		state = accepted
-		if err := s.allowApplication(ctx, owner, peer); err != nil {
-			return nil, err
-		}
 	}
-	return s.change(ctx, owner, peer, func(row *model.Pair) (db.Set, error) {
+	return s.change(ctx, owner, peer, "", func(row *model.Pair, now int64) (db.Set, error) {
 		if row.ApplicationVersion == 0 || row.ApplicationVersion != req.GetApplicationVersion() || row.RequestedBy != peer {
 			return nil, reject(pb.ErrorCode_CONTACT_NOT_FOUND, "incoming application not found")
 		}
 		if row.State == state {
 			return nil, nil
 		}
-		if row.State != pending {
+		if row.State != pending || now >= row.ExpiresAtMs {
 			return nil, reject(pb.ErrorCode_CONTACT_CONFLICT, "application is no longer pending")
 		}
+		if state == accepted {
+			if err := s.allowApplication(ctx, owner, peer); err != nil {
+				return nil, err
+			}
+			now = s.now().UnixMilli()
+			if now >= row.ExpiresAtMs {
+				return nil, reject(pb.ErrorCode_CONTACT_CONFLICT, "application expired")
+			}
+			row.AcceptedAtMs = now
+		}
 		row.State = state
-		return db.Set{"state": state}, nil
+		return db.Set{"state": state, "accepted_at_ms": row.AcceptedAtMs}, nil
 	})
 }
 
@@ -158,13 +228,14 @@ func (s *Server) Remove(ctx context.Context, req *pb.PeerRequest) (*pb.ContactRe
 	if err != nil {
 		return nil, err
 	}
-	return s.change(ctx, owner, peer, func(row *model.Pair) (db.Set, error) {
+	return s.change(ctx, owner, peer, "", func(row *model.Pair, _ int64) (db.Set, error) {
 		if row.State == 0 || row.State == removed {
 			return nil, nil
 		}
 		row.State = removed
+		row.AcceptedAtMs = 0
 		row.LowRemark, row.LowLabel, row.HighRemark, row.HighLabel = "", "", "", ""
-		return db.Set{"state": removed, "low_remark": "", "low_label": "", "high_remark": "", "high_label": ""}, nil
+		return db.Set{"state": removed, "accepted_at_ms": int64(0), "low_remark": "", "low_label": "", "high_remark": "", "high_label": ""}, nil
 	})
 }
 
@@ -177,7 +248,7 @@ func (s *Server) Update(ctx context.Context, req *pb.UpdateRequest) (*pb.Contact
 	if !utf8.ValidString(req.GetRemark()) || !utf8.ValidString(req.GetLabel()) || utf8.RuneCountInString(req.GetRemark()) > 80 || utf8.RuneCountInString(req.GetLabel()) > 40 {
 		return nil, reject(pb.ErrorCode_CONTACT_INVALID_ARGUMENT, "invalid remark or label")
 	}
-	return s.change(ctx, owner, peer, func(row *model.Pair) (db.Set, error) {
+	return s.change(ctx, owner, peer, "", func(row *model.Pair, _ int64) (db.Set, error) {
 		if row.State != accepted {
 			return nil, reject(pb.ErrorCode_CONTACT_NOT_FOUND, "contact not found")
 		}
@@ -186,11 +257,11 @@ func (s *Server) Update(ctx context.Context, req *pb.UpdateRequest) (*pb.Contact
 			prefix, remark, label = "high_", &row.HighRemark, &row.HighLabel
 		}
 		set := db.Set{}
-		if req.Remark != nil {
+		if req.Remark != nil && *req.Remark != *remark {
 			*remark = *req.Remark
 			set[prefix+"remark"] = *remark
 		}
-		if req.Label != nil {
+		if req.Label != nil && *req.Label != *label {
 			*label = *req.Label
 			set[prefix+"label"] = *label
 		}
@@ -217,10 +288,15 @@ func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListRespons
 	queryLimit := limit + 1
 	result := &pb.ListResponse{}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
+		now := s.now().UnixMilli()
 		for _, side := range [][2]string{{"low_id", "high_id"}, {"high_id", "low_id"}} {
 			var rows []model.Pair
+			where := []db.Where{eq(side[0], identity.UserId), eq("state", state), {Column: side[1], Comparison: db.Greater, Value: req.GetAfterPeerId()}}
+			if state == pending {
+				where = append(where, db.Where{Column: "expires_at_ms", Comparison: db.Greater, Value: now})
+			}
 			if err := tx.Select(ctx, &rows, db.Query{
-				Where: []db.Where{eq(side[0], identity.UserId), eq("state", state), {Column: side[1], Comparison: db.Greater, Value: req.GetAfterPeerId()}},
+				Where: where,
 				Order: []db.Order{{Column: side[1]}}, Limit: &queryLimit,
 			}); err != nil {
 				return err
@@ -236,7 +312,25 @@ func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListRespons
 		result.Contacts = result.Contacts[:limit]
 		result.NextPeerId = result.Contacts[limit-1].PeerId
 	}
-	return result, err
+	if err != nil {
+		return nil, err
+	}
+	eligible := &userpb.AllowedPeersRequest{UserId: identity.UserId}
+	for _, c := range result.Contacts {
+		if state == accepted && c.RequestedBy == identity.UserId && c.AcceptedAtMs > 0 {
+			eligible.PeerIds = append(eligible.PeerIds, c.PeerId)
+		}
+	}
+	if len(eligible.PeerIds) > 0 {
+		allowed, err := s.users.AllowedPeers(ctx, eligible)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range result.Contacts {
+			c.CanGreet = slices.Contains(allowed.PeerIds, c.PeerId)
+		}
+	}
+	return result, nil
 }
 
 func (s *Server) CheckRelationship(ctx context.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
@@ -248,4 +342,28 @@ func (s *Server) CheckRelationship(ctx context.Context, req *pb.RelationshipRequ
 	}
 	row, err := db.First[model.Pair](ctx, s.db, eq("record_key", pairKey(req.GetUserId(), req.GetPeerId())))
 	return &pb.RelationshipResponse{Accepted: row != nil && row.State == accepted}, err
+}
+
+func (s *Server) Get(ctx context.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+	peer := req.GetPeerId()
+	owner, err := s.authenticate(ctx, req.GetSessionToken(), peer)
+	if err != nil {
+		return nil, err
+	}
+	if err = s.allowApplication(ctx, owner, peer); err != nil {
+		return nil, err
+	}
+	row, err := db.First[model.Pair](ctx, s.db, eq("record_key", pairKey(owner, peer)))
+	if err != nil {
+		return nil, err
+	}
+	c := &pb.Contact{PeerId: peer}
+	if row != nil {
+		c = view(row, owner)
+		if row.State == pending && row.ExpiresAtMs <= s.now().UnixMilli() {
+			c.State = pb.State_STATE_UNSPECIFIED
+		}
+		c.CanGreet = row.State == accepted && row.RequestedBy == owner && row.AcceptedAtMs > 0
+	}
+	return &pb.ContactResponse{Contact: c}, nil
 }

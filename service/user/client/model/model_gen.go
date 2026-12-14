@@ -51,6 +51,7 @@ var tableForUser = database.Table{
 		{Name: "updated_at", Field: "UpdatedAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
+		{Name: "users_name", Columns: []string{"name", "id"}, Unique: false},
 		{Name: "users_account", Columns: []string{"account"}, Unique: true},
 	},
 }
@@ -104,6 +105,42 @@ var tableForInvitationCode = database.Table{
 }
 
 func (InvitationCode) DatabaseTable() *database.Table { return &tableForInvitationCode }
+
+type ContactCode struct {
+	UserId      int64
+	GeneratedAt int64
+	ExpiresAt   int64
+	Nonce       []byte
+	ProofHash   []byte
+}
+
+var tableForContactCode = database.Table{
+	Name: "user_contact_codes",
+	Columns: []database.Column{
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "generated_at", Field: "GeneratedAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "expires_at", Field: "ExpiresAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "nonce", Field: "Nonce", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "proof_hash", Field: "ProofHash", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (ContactCode) DatabaseTable() *database.Table { return &tableForContactCode }
+
+type DiscoveryKey struct {
+	Purpose string
+	Secret  []byte
+}
+
+var tableForDiscoveryKey = database.Table{
+	Name: "user_discovery_keys",
+	Columns: []database.Column{
+		{Name: "purpose", Field: "Purpose", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "secret", Field: "Secret", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (DiscoveryKey) DatabaseTable() *database.Table { return &tableForDiscoveryKey }
 
 type SessionDevice struct {
 	TokenHash string

@@ -100,7 +100,7 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 	}
 	now := s.now().Unix()
 	expires := now + int64(s.config.sessionTTL.Seconds())
-	response := &pb.AuthResponse{SessionToken: token, ExpiresAt: expires}
+	response := &pb.AuthResponse{ContactIssuer: s.contactIssuer, SessionToken: token, ExpiresAt: expires}
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		old, err := activeSession(ctx, tx, strings.TrimSpace(req.GetSessionToken()), now)
 		if err != nil {

@@ -74,8 +74,8 @@ func canonicalGatewayURL(endpoint url.URL) string {
 
 // Public RPC allowlist defines the IM methods supported by this client.
 var publicRoutes = gatewayMethods(map[string]string{
-	"user":    "Register Login Logout GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
-	"contact": "Apply Respond Remove Update List",
+	"user":    "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
+	"contact": "Get Apply Respond Remove Update List",
 	"message": "Send Revoke Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
 	"group":   "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",
 	"media":   "BeginUpload UploadChunk CompleteUpload Get DownloadChunk",

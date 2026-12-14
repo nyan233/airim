@@ -35,6 +35,13 @@ func checkedContent(req *pb.SendRequest) ([]byte, error) {
 		return nil, invalidContent("provide exactly one content variant within 12 KiB")
 	}
 	switch req.GetKind() {
+	case pb.Kind_KIND_CONTACT_CARD:
+		id := content.GetContactCard().GetContactId()
+		if id <= 0 || req.GetGroupId() != "" || id == req.GetPeerId() {
+			return nil, invalidContent("invalid private contact card")
+		}
+		// Only the target is part of the sender's intent. Ignore supplied display fields.
+		content = cardContent(&pb.ContactCardContent{ContactId: id})
 	case pb.Kind_KIND_TEXT:
 		value := content.GetText().GetText()
 		if !validText(value, 8192) || strings.TrimSpace(value) == "" {

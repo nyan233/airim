@@ -41,3 +41,12 @@ func (r *InvitationCodesResponse) RPCError() error     { return statusError(r.Ge
 func (r *InvitationCodesResponse) SetStatus(s *Status) { r.Status = s }
 func (r *InvitationCodeResponse) RPCError() error      { return statusError(r.GetStatus()) }
 func (r *InvitationCodeResponse) SetStatus(s *Status)  { r.Status = s }
+
+func (r *SearchProfilesResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *SearchProfilesResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *ContactQRResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *ContactQRResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *AllowedPeersResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *AllowedPeersResponse) SetStatus(s *Status) { r.Status = s }

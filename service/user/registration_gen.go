@@ -41,6 +41,10 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SearchProfiles", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 10, Burst: 10},
+			{Name: "IssueContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResolveContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AllowedPeers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetMyProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UpdateProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -75,6 +79,26 @@ func (m *rpcHandlers) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.Aut
 
 func (m *rpcHandlers) Logout(ctx *lrpcctx.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
 	response, err := m.server.Logout(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SearchProfiles(ctx *lrpcctx.Context, req *pb.SearchProfilesRequest) (*pb.SearchProfilesResponse, error) {
+	response, err := m.server.SearchProfiles(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) IssueContactQR(ctx *lrpcctx.Context, req *pb.IssueContactQRRequest) (*pb.ContactQRResponse, error) {
+	response, err := m.server.IssueContactQR(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ResolveContactQR(ctx *lrpcctx.Context, req *pb.ResolveContactQRRequest) (*pb.ProfileResponse, error) {
+	response, err := m.server.ResolveContactQR(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AllowedPeers(ctx *lrpcctx.Context, req *pb.AllowedPeersRequest) (*pb.AllowedPeersResponse, error) {
+	response, err := m.server.AllowedPeers(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

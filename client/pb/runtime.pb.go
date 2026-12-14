@@ -7,8 +7,9 @@
 package pb
 
 import (
-	pb2 "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	pb1 "github.com/nyan233/airim/service/message/client/pb"
+	pb3 "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	pb1 "github.com/nyan233/airim/service/contact/client/pb"
+	pb2 "github.com/nyan233/airim/service/message/client/pb"
 	pb "github.com/nyan233/airim/service/user/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -102,8 +103,15 @@ type RuntimeState struct {
 	PendingSends     []*PendingSend         `protobuf:"bytes,4,rep,name=pending_sends,json=pendingSends,proto3" json:"pending_sends,omitempty"`
 	OwnerId          int64                  `protobuf:"varint,5,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
 	GatewayEndpoint  string                 `protobuf:"bytes,6,opt,name=gateway_endpoint,json=gatewayEndpoint,proto3" json:"gateway_endpoint,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	Contacts         []*pb1.Contact         `protobuf:"bytes,7,rep,name=contacts,proto3" json:"contacts,omitempty"`
+	Applications     []*pb1.Contact         `protobuf:"bytes,8,rep,name=applications,proto3" json:"applications,omitempty"`
+	Greetings        []*Greeting            `protobuf:"bytes,9,rep,name=greetings,proto3" json:"greetings,omitempty"`
+	// Keep dismissals per account across logout and account changes.
+	DismissedGreetings  []*GreetingDismissal  `protobuf:"bytes,10,rep,name=dismissed_greetings,json=dismissedGreetings,proto3" json:"dismissed_greetings,omitempty"`
+	ContactEventIds     []string              `protobuf:"bytes,11,rep,name=contact_event_ids,json=contactEventIds,proto3" json:"contact_event_ids,omitempty"`
+	PendingApplications []*PendingApplication `protobuf:"bytes,12,rep,name=pending_applications,json=pendingApplications,proto3" json:"pending_applications,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RuntimeState) Reset() {
@@ -178,22 +186,260 @@ func (x *RuntimeState) GetGatewayEndpoint() string {
 	return ""
 }
 
+func (x *RuntimeState) GetContacts() []*pb1.Contact {
+	if x != nil {
+		return x.Contacts
+	}
+	return nil
+}
+
+func (x *RuntimeState) GetApplications() []*pb1.Contact {
+	if x != nil {
+		return x.Applications
+	}
+	return nil
+}
+
+func (x *RuntimeState) GetGreetings() []*Greeting {
+	if x != nil {
+		return x.Greetings
+	}
+	return nil
+}
+
+func (x *RuntimeState) GetDismissedGreetings() []*GreetingDismissal {
+	if x != nil {
+		return x.DismissedGreetings
+	}
+	return nil
+}
+
+func (x *RuntimeState) GetContactEventIds() []string {
+	if x != nil {
+		return x.ContactEventIds
+	}
+	return nil
+}
+
+func (x *RuntimeState) GetPendingApplications() []*PendingApplication {
+	if x != nil {
+		return x.PendingApplications
+	}
+	return nil
+}
+
+type PendingApplication struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ContactId     int64                  `protobuf:"varint,1,opt,name=contact_id,json=contactId,proto3" json:"contact_id,omitempty"`
+	RequestId     string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PendingApplication) Reset() {
+	*x = PendingApplication{}
+	mi := &file_client_runtime_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingApplication) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingApplication) ProtoMessage() {}
+
+func (x *PendingApplication) ProtoReflect() protoreflect.Message {
+	mi := &file_client_runtime_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingApplication.ProtoReflect.Descriptor instead.
+func (*PendingApplication) Descriptor() ([]byte, []int) {
+	return file_client_runtime_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PendingApplication) GetContactId() int64 {
+	if x != nil {
+		return x.ContactId
+	}
+	return 0
+}
+
+func (x *PendingApplication) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type Greeting struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	PeerId             int64                  `protobuf:"varint,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	ApplicationVersion int64                  `protobuf:"varint,2,opt,name=application_version,json=applicationVersion,proto3" json:"application_version,omitempty"`
+	AcceptedAtMs       int64                  `protobuf:"varint,3,opt,name=accepted_at_ms,json=acceptedAtMs,proto3" json:"accepted_at_ms,omitempty"`
+	Name               string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	AvatarUrl          string                 `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	Pinned             bool                   `protobuf:"varint,6,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *Greeting) Reset() {
+	*x = Greeting{}
+	mi := &file_client_runtime_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Greeting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Greeting) ProtoMessage() {}
+
+func (x *Greeting) ProtoReflect() protoreflect.Message {
+	mi := &file_client_runtime_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Greeting.ProtoReflect.Descriptor instead.
+func (*Greeting) Descriptor() ([]byte, []int) {
+	return file_client_runtime_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Greeting) GetPeerId() int64 {
+	if x != nil {
+		return x.PeerId
+	}
+	return 0
+}
+
+func (x *Greeting) GetApplicationVersion() int64 {
+	if x != nil {
+		return x.ApplicationVersion
+	}
+	return 0
+}
+
+func (x *Greeting) GetAcceptedAtMs() int64 {
+	if x != nil {
+		return x.AcceptedAtMs
+	}
+	return 0
+}
+
+func (x *Greeting) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Greeting) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+func (x *Greeting) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+type GreetingDismissal struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	OwnerId            int64                  `protobuf:"varint,1,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	PeerId             int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	ApplicationVersion int64                  `protobuf:"varint,3,opt,name=application_version,json=applicationVersion,proto3" json:"application_version,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *GreetingDismissal) Reset() {
+	*x = GreetingDismissal{}
+	mi := &file_client_runtime_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GreetingDismissal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GreetingDismissal) ProtoMessage() {}
+
+func (x *GreetingDismissal) ProtoReflect() protoreflect.Message {
+	mi := &file_client_runtime_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GreetingDismissal.ProtoReflect.Descriptor instead.
+func (*GreetingDismissal) Descriptor() ([]byte, []int) {
+	return file_client_runtime_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GreetingDismissal) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *GreetingDismissal) GetPeerId() int64 {
+	if x != nil {
+		return x.PeerId
+	}
+	return 0
+}
+
+func (x *GreetingDismissal) GetApplicationVersion() int64 {
+	if x != nil {
+		return x.ApplicationVersion
+	}
+	return 0
+}
+
 type ConversationState struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	PeerId          int64                  `protobuf:"varint,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	GroupId         string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	Cursor          int64                  `protobuf:"varint,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	ConfirmedCursor int64                  `protobuf:"varint,4,opt,name=confirmed_cursor,json=confirmedCursor,proto3" json:"confirmed_cursor,omitempty"`
-	Messages        []*pb1.Entry           `protobuf:"bytes,5,rep,name=messages,proto3" json:"messages,omitempty"`
-	OwnRead         *pb1.ReadState         `protobuf:"bytes,6,opt,name=own_read,json=ownRead,proto3" json:"own_read,omitempty"`
-	PeerRead        *pb1.ReadState         `protobuf:"bytes,7,opt,name=peer_read,json=peerRead,proto3" json:"peer_read,omitempty"`
+	Messages        []*pb2.Entry           `protobuf:"bytes,5,rep,name=messages,proto3" json:"messages,omitempty"`
+	OwnRead         *pb2.ReadState         `protobuf:"bytes,6,opt,name=own_read,json=ownRead,proto3" json:"own_read,omitempty"`
+	PeerRead        *pb2.ReadState         `protobuf:"bytes,7,opt,name=peer_read,json=peerRead,proto3" json:"peer_read,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ConversationState) Reset() {
 	*x = ConversationState{}
-	mi := &file_client_runtime_proto_msgTypes[1]
+	mi := &file_client_runtime_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -205,7 +451,7 @@ func (x *ConversationState) String() string {
 func (*ConversationState) ProtoMessage() {}
 
 func (x *ConversationState) ProtoReflect() protoreflect.Message {
-	mi := &file_client_runtime_proto_msgTypes[1]
+	mi := &file_client_runtime_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -218,7 +464,7 @@ func (x *ConversationState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationState.ProtoReflect.Descriptor instead.
 func (*ConversationState) Descriptor() ([]byte, []int) {
-	return file_client_runtime_proto_rawDescGZIP(), []int{1}
+	return file_client_runtime_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ConversationState) GetPeerId() int64 {
@@ -249,21 +495,21 @@ func (x *ConversationState) GetConfirmedCursor() int64 {
 	return 0
 }
 
-func (x *ConversationState) GetMessages() []*pb1.Entry {
+func (x *ConversationState) GetMessages() []*pb2.Entry {
 	if x != nil {
 		return x.Messages
 	}
 	return nil
 }
 
-func (x *ConversationState) GetOwnRead() *pb1.ReadState {
+func (x *ConversationState) GetOwnRead() *pb2.ReadState {
 	if x != nil {
 		return x.OwnRead
 	}
 	return nil
 }
 
-func (x *ConversationState) GetPeerRead() *pb1.ReadState {
+func (x *ConversationState) GetPeerRead() *pb2.ReadState {
 	if x != nil {
 		return x.PeerRead
 	}
@@ -275,15 +521,15 @@ type PendingSend struct {
 	ClientMsgId   string                 `protobuf:"bytes,1,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
 	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Kind          pb1.Kind               `protobuf:"varint,5,opt,name=kind,proto3,enum=airim.message.Kind" json:"kind,omitempty"`
-	Content       *pb1.MessageContent    `protobuf:"bytes,6,opt,name=content,proto3" json:"content,omitempty"`
+	Kind          pb2.Kind               `protobuf:"varint,5,opt,name=kind,proto3,enum=airim.message.Kind" json:"kind,omitempty"`
+	Content       *pb2.MessageContent    `protobuf:"bytes,6,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PendingSend) Reset() {
 	*x = PendingSend{}
-	mi := &file_client_runtime_proto_msgTypes[2]
+	mi := &file_client_runtime_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -295,7 +541,7 @@ func (x *PendingSend) String() string {
 func (*PendingSend) ProtoMessage() {}
 
 func (x *PendingSend) ProtoReflect() protoreflect.Message {
-	mi := &file_client_runtime_proto_msgTypes[2]
+	mi := &file_client_runtime_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -308,7 +554,7 @@ func (x *PendingSend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PendingSend.ProtoReflect.Descriptor instead.
 func (*PendingSend) Descriptor() ([]byte, []int) {
-	return file_client_runtime_proto_rawDescGZIP(), []int{2}
+	return file_client_runtime_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PendingSend) GetClientMsgId() string {
@@ -332,14 +578,14 @@ func (x *PendingSend) GetGroupId() string {
 	return ""
 }
 
-func (x *PendingSend) GetKind() pb1.Kind {
+func (x *PendingSend) GetKind() pb2.Kind {
 	if x != nil {
 		return x.Kind
 	}
-	return pb1.Kind(0)
+	return pb2.Kind(0)
 }
 
-func (x *PendingSend) GetContent() *pb1.MessageContent {
+func (x *PendingSend) GetContent() *pb2.MessageContent {
 	if x != nil {
 		return x.Content
 	}
@@ -354,16 +600,16 @@ type RuntimeEvent struct {
 	MessageId     int64                  `protobuf:"varint,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	Detail        string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
 	EventId       string                 `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	Notification  *pb2.Notification      `protobuf:"bytes,7,opt,name=notification,proto3" json:"notification,omitempty"`
+	Notification  *pb3.Notification      `protobuf:"bytes,7,opt,name=notification,proto3" json:"notification,omitempty"`
 	Error         *ServiceError          `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
-	Message       *pb1.Entry             `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	Message       *pb2.Entry             `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RuntimeEvent) Reset() {
 	*x = RuntimeEvent{}
-	mi := &file_client_runtime_proto_msgTypes[3]
+	mi := &file_client_runtime_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -375,7 +621,7 @@ func (x *RuntimeEvent) String() string {
 func (*RuntimeEvent) ProtoMessage() {}
 
 func (x *RuntimeEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_client_runtime_proto_msgTypes[3]
+	mi := &file_client_runtime_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -388,7 +634,7 @@ func (x *RuntimeEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeEvent.ProtoReflect.Descriptor instead.
 func (*RuntimeEvent) Descriptor() ([]byte, []int) {
-	return file_client_runtime_proto_rawDescGZIP(), []int{3}
+	return file_client_runtime_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RuntimeEvent) GetKind() EventKind {
@@ -433,7 +679,7 @@ func (x *RuntimeEvent) GetEventId() string {
 	return ""
 }
 
-func (x *RuntimeEvent) GetNotification() *pb2.Notification {
+func (x *RuntimeEvent) GetNotification() *pb3.Notification {
 	if x != nil {
 		return x.Notification
 	}
@@ -447,7 +693,7 @@ func (x *RuntimeEvent) GetError() *ServiceError {
 	return nil
 }
 
-func (x *RuntimeEvent) GetMessage() *pb1.Entry {
+func (x *RuntimeEvent) GetMessage() *pb2.Entry {
 	if x != nil {
 		return x.Message
 	}
@@ -458,14 +704,38 @@ var File_client_runtime_proto protoreflect.FileDescriptor
 
 const file_client_runtime_proto_rawDesc = "" +
 	"\n" +
-	"\x14client/runtime.proto\x12\fairim.client\x1a\x15client/protocol.proto\x1a\x11message/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x0euser/api.proto\"\xbd\x02\n" +
+	"\x14client/runtime.proto\x12\fairim.client\x1a\x15client/protocol.proto\x1a\x11contact/api.proto\x1a\x11message/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x0euser/api.proto\"\xb6\x05\n" +
 	"\fRuntimeState\x12,\n" +
 	"\x12device_instance_id\x18\x01 \x01(\tR\x10deviceInstanceId\x122\n" +
 	"\asession\x18\x02 \x01(\v2\x18.airim.user.AuthResponseR\asession\x12E\n" +
 	"\rconversations\x18\x03 \x03(\v2\x1f.airim.client.ConversationStateR\rconversations\x12>\n" +
 	"\rpending_sends\x18\x04 \x03(\v2\x19.airim.client.PendingSendR\fpendingSends\x12\x19\n" +
 	"\bowner_id\x18\x05 \x01(\x03R\aownerId\x12)\n" +
-	"\x10gateway_endpoint\x18\x06 \x01(\tR\x0fgatewayEndpoint\"\xa8\x02\n" +
+	"\x10gateway_endpoint\x18\x06 \x01(\tR\x0fgatewayEndpoint\x122\n" +
+	"\bcontacts\x18\a \x03(\v2\x16.airim.contact.ContactR\bcontacts\x12:\n" +
+	"\fapplications\x18\b \x03(\v2\x16.airim.contact.ContactR\fapplications\x124\n" +
+	"\tgreetings\x18\t \x03(\v2\x16.airim.client.GreetingR\tgreetings\x12P\n" +
+	"\x13dismissed_greetings\x18\n" +
+	" \x03(\v2\x1f.airim.client.GreetingDismissalR\x12dismissedGreetings\x12*\n" +
+	"\x11contact_event_ids\x18\v \x03(\tR\x0fcontactEventIds\x12S\n" +
+	"\x14pending_applications\x18\f \x03(\v2 .airim.client.PendingApplicationR\x13pendingApplications\"R\n" +
+	"\x12PendingApplication\x12\x1d\n" +
+	"\n" +
+	"contact_id\x18\x01 \x01(\x03R\tcontactId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\"\xc5\x01\n" +
+	"\bGreeting\x12\x17\n" +
+	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12/\n" +
+	"\x13application_version\x18\x02 \x01(\x03R\x12applicationVersion\x12$\n" +
+	"\x0eaccepted_at_ms\x18\x03 \x01(\x03R\facceptedAtMs\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\x05 \x01(\tR\tavatarUrl\x12\x16\n" +
+	"\x06pinned\x18\x06 \x01(\bR\x06pinned\"x\n" +
+	"\x11GreetingDismissal\x12\x19\n" +
+	"\bowner_id\x18\x01 \x01(\x03R\aownerId\x12\x17\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12/\n" +
+	"\x13application_version\x18\x03 \x01(\x03R\x12applicationVersion\"\xa8\x02\n" +
 	"\x11ConversationState\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x16\n" +
@@ -516,39 +786,48 @@ func file_client_runtime_proto_rawDescGZIP() []byte {
 }
 
 var file_client_runtime_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_client_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_client_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_client_runtime_proto_goTypes = []any{
 	(EventKind)(0),             // 0: airim.client.EventKind
 	(*RuntimeState)(nil),       // 1: airim.client.RuntimeState
-	(*ConversationState)(nil),  // 2: airim.client.ConversationState
-	(*PendingSend)(nil),        // 3: airim.client.PendingSend
-	(*RuntimeEvent)(nil),       // 4: airim.client.RuntimeEvent
-	(*pb.AuthResponse)(nil),    // 5: airim.user.AuthResponse
-	(*pb1.Entry)(nil),          // 6: airim.message.Entry
-	(*pb1.ReadState)(nil),      // 7: airim.message.ReadState
-	(pb1.Kind)(0),              // 8: airim.message.Kind
-	(*pb1.MessageContent)(nil), // 9: airim.message.MessageContent
-	(*pb2.Notification)(nil),   // 10: airim.infra.mqtt.Notification
-	(*ServiceError)(nil),       // 11: airim.client.ServiceError
+	(*PendingApplication)(nil), // 2: airim.client.PendingApplication
+	(*Greeting)(nil),           // 3: airim.client.Greeting
+	(*GreetingDismissal)(nil),  // 4: airim.client.GreetingDismissal
+	(*ConversationState)(nil),  // 5: airim.client.ConversationState
+	(*PendingSend)(nil),        // 6: airim.client.PendingSend
+	(*RuntimeEvent)(nil),       // 7: airim.client.RuntimeEvent
+	(*pb.AuthResponse)(nil),    // 8: airim.user.AuthResponse
+	(*pb1.Contact)(nil),        // 9: airim.contact.Contact
+	(*pb2.Entry)(nil),          // 10: airim.message.Entry
+	(*pb2.ReadState)(nil),      // 11: airim.message.ReadState
+	(pb2.Kind)(0),              // 12: airim.message.Kind
+	(*pb2.MessageContent)(nil), // 13: airim.message.MessageContent
+	(*pb3.Notification)(nil),   // 14: airim.infra.mqtt.Notification
+	(*ServiceError)(nil),       // 15: airim.client.ServiceError
 }
 var file_client_runtime_proto_depIdxs = []int32{
-	5,  // 0: airim.client.RuntimeState.session:type_name -> airim.user.AuthResponse
-	2,  // 1: airim.client.RuntimeState.conversations:type_name -> airim.client.ConversationState
-	3,  // 2: airim.client.RuntimeState.pending_sends:type_name -> airim.client.PendingSend
-	6,  // 3: airim.client.ConversationState.messages:type_name -> airim.message.Entry
-	7,  // 4: airim.client.ConversationState.own_read:type_name -> airim.message.ReadState
-	7,  // 5: airim.client.ConversationState.peer_read:type_name -> airim.message.ReadState
-	8,  // 6: airim.client.PendingSend.kind:type_name -> airim.message.Kind
-	9,  // 7: airim.client.PendingSend.content:type_name -> airim.message.MessageContent
-	0,  // 8: airim.client.RuntimeEvent.kind:type_name -> airim.client.EventKind
-	10, // 9: airim.client.RuntimeEvent.notification:type_name -> airim.infra.mqtt.Notification
-	11, // 10: airim.client.RuntimeEvent.error:type_name -> airim.client.ServiceError
-	6,  // 11: airim.client.RuntimeEvent.message:type_name -> airim.message.Entry
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	8,  // 0: airim.client.RuntimeState.session:type_name -> airim.user.AuthResponse
+	5,  // 1: airim.client.RuntimeState.conversations:type_name -> airim.client.ConversationState
+	6,  // 2: airim.client.RuntimeState.pending_sends:type_name -> airim.client.PendingSend
+	9,  // 3: airim.client.RuntimeState.contacts:type_name -> airim.contact.Contact
+	9,  // 4: airim.client.RuntimeState.applications:type_name -> airim.contact.Contact
+	3,  // 5: airim.client.RuntimeState.greetings:type_name -> airim.client.Greeting
+	4,  // 6: airim.client.RuntimeState.dismissed_greetings:type_name -> airim.client.GreetingDismissal
+	2,  // 7: airim.client.RuntimeState.pending_applications:type_name -> airim.client.PendingApplication
+	10, // 8: airim.client.ConversationState.messages:type_name -> airim.message.Entry
+	11, // 9: airim.client.ConversationState.own_read:type_name -> airim.message.ReadState
+	11, // 10: airim.client.ConversationState.peer_read:type_name -> airim.message.ReadState
+	12, // 11: airim.client.PendingSend.kind:type_name -> airim.message.Kind
+	13, // 12: airim.client.PendingSend.content:type_name -> airim.message.MessageContent
+	0,  // 13: airim.client.RuntimeEvent.kind:type_name -> airim.client.EventKind
+	14, // 14: airim.client.RuntimeEvent.notification:type_name -> airim.infra.mqtt.Notification
+	15, // 15: airim.client.RuntimeEvent.error:type_name -> airim.client.ServiceError
+	10, // 16: airim.client.RuntimeEvent.message:type_name -> airim.message.Entry
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_client_runtime_proto_init() }
@@ -563,7 +842,7 @@ func file_client_runtime_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_client_runtime_proto_rawDesc), len(file_client_runtime_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

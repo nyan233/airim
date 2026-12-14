@@ -52,6 +52,9 @@ type serverConfig struct {
 // Server implements the user RPC methods. Create it with NewFromEnv or the
 // package-internal constructor used by tests.
 type Server struct {
+	discoveryKey   []byte
+	contactIssuer  string
+	qrTTL          time.Duration
 	store          Store
 	orm            *database.ORM
 	mqtt           *mqtt.Client
@@ -103,6 +106,9 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
 	server := newServer(store, uploader, config)
 	server.orm = orm
+	if err := server.initDiscovery(ctx); err != nil {
+		return nil, err
+	}
 	server.mqttURL = mqttURL
 	server.mqtt = mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))
 	server.groups = group.NewClient(os.Getenv("AIRIM_GROUP_ADDR"))

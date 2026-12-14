@@ -18,14 +18,18 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	"golang.org/x/term"
 )
 
 const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login ACCOUNT PASSWORD    /logout    /me
-/apply USER_ID    /accept USER_ID    /peer USER_ID
+/find NAME    /more    /profile RESULT_NUMBER    /apply
+/qr NEW.png    /refreshqr NEW.png    /scan IMAGE.png
+/requests    /view USER_ID    /accept USER_ID VERSION    /decline USER_ID VERSION
+/contacts    /peer USER_ID    /share CONTACT_ID    /confirm    /card MESSAGE_ID
+/remove USER_ID    /block USER_ID    /unblock USER_ID
+/name NAME    /signature [TEXT]    /remark USER_ID [TEXT]    /label USER_ID [TEXT]
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
 /revoke MESSAGE_ID    /history    /sync    /help    /quit
 Enter a message on its own line to send it to the selected chat.`
@@ -43,14 +47,15 @@ func (c conversation) String() string {
 }
 
 type terminal struct {
-	runtime *core.Runtime
-	chat    conversation
-	out     func(string)
-	status  func(string)
-	replace func(string, string)
-	sent    [128]sentMessage
-	next    int
-	online  bool
+	discovery discovery
+	runtime   *core.Runtime
+	chat      conversation
+	out       func(string)
+	status    func(string)
+	replace   func(string, string)
+	sent      [128]sentMessage
+	next      int
+	online    bool
 }
 
 type sentMessage struct {
@@ -194,8 +199,11 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 			return err
 		}
 		t.chat = conversation{}
+		t.discovery = discovery{}
 		t.out("Signed out.")
-	case "/peer", "/apply", "/accept", "/invite":
+	case "/view", "/name", "/signature", "/remark", "/label", "/find", "/more", "/profile", "/apply", "/qr", "/refreshqr", "/scan", "/requests", "/accept", "/decline", "/contacts", "/share", "/confirm", "/card", "/remove", "/block", "/unblock":
+		return t.contactCommand(ctx, command, arg)
+	case "/peer", "/invite":
 		id, err := strconv.ParseInt(arg, 10, 64)
 		if err != nil || id <= 0 {
 			return fmt.Errorf("usage: %s USER_ID", command)
@@ -228,6 +236,10 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		if err := t.runtime.Sync(ctx); err != nil {
 			return err
 		}
+		if err := t.runtime.RefreshContacts(ctx); err != nil {
+			return err
+		}
+		t.showGreetings(t.runtime.Snapshot())
 		t.out("Sync complete.")
 	default:
 		return fmt.Errorf("unknown command %q. Use /help for commands", command)
@@ -251,6 +263,7 @@ func (t *terminal) authenticate(ctx context.Context, command, arg string) error 
 	}
 	if err == nil {
 		t.chat = conversation{}
+		t.discovery = discovery{}
 		clear(t.sent[:])
 		t.me()
 	}
@@ -269,16 +282,12 @@ func (t *terminal) me() {
 func (t *terminal) userCommand(ctx context.Context, command string, id int64) error {
 	switch command {
 	case "/peer":
-		t.chat = conversation{peer: id}
-		t.out(fmt.Sprintf("Selected %s.", t.chat))
-	case "/apply":
-		result, err := t.runtime.Invoke(ctx, &contactpb.PeerRequest{PeerId: id}, "contact/Apply")
-		if err != nil {
+		if err := t.runtime.OpenPrivateChat(ctx, id); err != nil {
 			return err
 		}
-		t.out(fmt.Sprintf("Contact %d: %s.", id, result.(*contactpb.ContactResponse).GetContact().GetState()))
-	case "/accept":
-		return t.accept(ctx, id)
+		t.discovery.share = 0
+		t.chat = conversation{peer: id}
+		t.out(fmt.Sprintf("Selected %s.", t.chat))
 	case "/invite":
 		if t.chat.group == "" {
 			return errors.New("select a group before inviting a user")
@@ -289,24 +298,6 @@ func (t *terminal) userCommand(ctx context.Context, command string, id int64) er
 		}
 		t.out(fmt.Sprintf("Added user %d to %s.", id, visible(t.chat.String())))
 	}
-	return nil
-}
-
-func (t *terminal) accept(ctx context.Context, id int64) error {
-	request := &contactpb.ListRequest{State: contactpb.State_STATE_PENDING, AfterPeerId: id - 1, Limit: 1}
-	result, err := t.runtime.Invoke(ctx, request, "contact/List")
-	if err != nil {
-		return err
-	}
-	pending := result.(*contactpb.ListResponse).GetContacts()
-	if len(pending) == 0 || pending[0].GetPeerId() != id || pending[0].GetRequestedBy() != id {
-		return fmt.Errorf("no incoming contact request from user %d", id)
-	}
-	response := &contactpb.RespondRequest{PeerId: id, ApplicationVersion: pending[0].GetApplicationVersion(), Accept: true}
-	if _, err := t.runtime.Invoke(ctx, response, "contact/Respond"); err != nil {
-		return err
-	}
-	t.out(fmt.Sprintf("Accepted contact %d.", id))
 	return nil
 }
 
@@ -328,6 +319,7 @@ func (t *terminal) newGroup(ctx context.Context, name string) error {
 }
 
 func (t *terminal) selectGroup(group *grouppb.Group) {
+	t.discovery.share = 0
 	t.chat = conversation{group: group.GetGroupId()}
 	t.out(fmt.Sprintf("Selected group %s (%s).", visible(group.GetName()), visible(t.chat.group)))
 }
@@ -379,6 +371,9 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 		if event.GetKind() != clientpb.EventKind_STATE {
 			t.online = event.GetKind() == clientpb.EventKind_CONNECTED
 		}
+		if event.GetKind() == clientpb.EventKind_STATE {
+			t.showGreetings(t.runtime.Snapshot())
+		}
 		if event.GetKind() == clientpb.EventKind_STATE && t.replace != nil {
 			for _, chat := range t.runtime.Snapshot().GetConversations() {
 				for _, entry := range chat.GetMessages() {
@@ -399,11 +394,21 @@ func (t *terminal) updateStatus() {
 		return
 	}
 	account := "Signed out"
-	if profile := t.runtime.Snapshot().GetSession().GetProfile(); profile != nil {
+	state := t.runtime.Snapshot()
+	if profile := state.GetSession().GetProfile(); profile != nil {
 		account = fmt.Sprintf("%s (%d) · reconnecting", visible(profile.GetName()), profile.GetId())
 		if t.online {
 			account = fmt.Sprintf("%s (%d) · online", visible(profile.GetName()), profile.GetId())
 		}
+	}
+	incoming := 0
+	for _, c := range state.Applications {
+		if c.RequestedBy == c.PeerId {
+			incoming++
+		}
+	}
+	if incoming > 0 {
+		account += fmt.Sprintf(" · %d requests", incoming)
 	}
 	chat := "No chat selected"
 	if t.chat != (conversation{}) {
@@ -416,6 +421,12 @@ func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
 	content := entry.GetKind().String()
 	if text := entry.GetContent().GetText(); text != nil {
 		content = text.GetText()
+	}
+	if card := entry.GetContent().GetContactCard(); card != nil {
+		content = "[个人名片] " + card.UserName
+		if card.UserSign != "" {
+			content += " · " + card.UserSign
+		}
 	}
 	if entry.GetRevokedAtMs() != 0 {
 		content = "[revoked]"

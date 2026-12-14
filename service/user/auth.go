@@ -118,9 +118,10 @@ func (s *Server) issueSession(ctx context.Context, user *model.User, now int64) 
 	}
 	s.sessionsIssued.Add(1)
 	return &pb.AuthResponse{
-		SessionToken: token,
-		ExpiresAt:    expiresAt,
-		Profile:      s.toProfile(user),
+		ContactIssuer: s.contactIssuer,
+		SessionToken:  token,
+		ExpiresAt:     expiresAt,
+		Profile:       s.toProfile(user),
 	}, nil
 }
 

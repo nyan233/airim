@@ -2,21 +2,22 @@
 
 使用当前会话识别调用者。每对用户共享一条联系人关系，双方各自维护备注和分组标签。对称关系和个人资料都保存在 database 的 `contact_pairs` 表中。
 
-下表描述当前实现。[15 天活跃申请规则](#15-天活跃申请规则) 和 [申请通过事件](#申请通过事件) 均为设计草案，尚未上线。
+[Go 核心与 TUI](../../client/README.md#联系人操作) 支持下列接口。网关请求用 `IM_SESSION_ID` 传递会话，内部 RPC 对应字段为 `session_token`。
 
 | 网关方法 | 用途 |
 | --- | --- |
+| `contact/Get` | 按 `peer_id` 读取本人视角的关系。无关系或申请已过期时返回 `STATE_UNSPECIFIED`，已过期的申请保留原版本和截止时间。 |
 | `contact/Apply` | 提交好友申请，响应包含接收方接受或拒绝时需要的 `application_version`。重复申请返回现有待处理关系。双方同时申请时，先提交的申请仍需由另一方确认。 |
 | `contact/Respond` | 接收方按 `peer_id` 和 `application_version` 接受或拒绝。版本校验防止延迟响应误处理后续申请。 |
 | `contact/List` | 默认列出已建立的联系人。指定 `state=1` 查询待处理申请，通过 `requested_by` 区分收件和发件。下一页使用返回的 `next_peer_id` 作为 `after_peer_id`。 |
 | `contact/Update` | 修改本人对该联系人的 `remark` 或 `label`。省略字段时保留当前值，空字符串清除该字段。 |
 | `contact/Remove` | 解除联系人关系或关闭待处理申请。用户可在之后发起一次新申请。 |
 
-以上方法均接受 `session_token`。任一方拉黑时，拒绝新申请与接受申请。接受后，`message` 通过内网 `contact.CheckRelationship` 查询关系。已提交的私聊历史仍由原参与者读取。
+任一方拉黑时，拒绝新申请与接受申请。接受后，`message` 通过内网 `contact.CheckRelationship` 查询关系。已提交的私聊历史仍由原参与者读取。
 
-## 从用户资料发起申请（设计草案）
+## 从用户资料发起申请
 
-客户端通过[扫码、按名字搜索或好友名片](../user/README.md#添加联系人与用户资料设计草案)找到目标，先展示最新资料，再由用户确认。**接口允许直接用 `contact_id` 发起申请。** `contact_id` 是对方的用户 ID，`my_user_id` 由服务端从已验证的 `IM_SESSION_ID` 会话取得。客户端不提供手工输入用户 ID 的搜索入口。
+客户端通过[扫码、按名字搜索或好友名片](../user/README.md#添加联系人与用户资料)找到目标，先展示最新资料，再由用户确认。**接口允许直接用 `contact_id` 发起申请。** `contact_id` 是对方的用户 ID，`my_user_id` 由服务端从已验证的 `IM_SESSION_ID` 会话取得。客户端不提供手工输入用户 ID 的搜索入口。
 
 扫码、搜索、名片最终都走同一个 `POST /api/contact/Apply`。申请不依赖名片消息、二维码或资料预览凭据。示例中用户 9 登录后，向用户 28 发起申请。
 
@@ -73,7 +74,7 @@ expires_at_ms = applied_at_ms + 15 × 24 × 60 × 60 × 1000
 | `PENDING → ACCEPTED` | 向有效在线设备投递同一个 `contact.accepted`，该事件同时触发通讯录刷新，无需再发一份 `contact.changed` | 当前设备根据响应移除待处理项并刷新好友列表，其他设备可沿用 `contact.changed` 刷新 |
 | `PENDING → DECLINED` | 无拒绝事件、通用变更提示、系统消息或问候会话。下次查看资料或主动刷新关系时允许重新申请 | 只返回操作结果，当前设备移除待处理项并更新角标，其他设备下次同步时校正 |
 
-沿用 MQTT `Notification` 信封，`event_type` 为 `contact.accepted`，`schema_version` 为 1。目标账号取关系记录的 `requested_by`，载荷里的 `peer_id` 是通过申请的人。以下为建议的 [contact PB](../../pb/contact/api.proto) 载荷。
+沿用 MQTT `Notification` 信封，`event_type` 为 `contact.accepted`，`schema_version` 为 1。目标账号取关系记录的 `requested_by`，载荷里的 `peer_id` 是通过申请的人。以下为 [contact PB](../../pb/contact/api.proto) 载荷。
 
 ```proto
 message ContactAcceptedHint {
@@ -83,17 +84,28 @@ message ContactAcceptedHint {
 }
 ```
 
-1. **按状态变化写事件。** 当前 [关系事务](contacts.go) 对任意变更都向双方写 outbox，[投递器](delivery.go) 固定发送 `contact.changed`。实现时按操作及状态变化选择事件类型和收件人。接受时在同一事务中写入关系、`accepted_at_ms` 和申请方事件。拒绝分支跳过双方的 outbox，避免经通用提示间接通知申请方。
+1. **按状态变化写事件。** [关系事务](contacts.go) 按状态变化选择事件类型和收件人，[投递器](delivery.go) 按保存的事件类型投递。接受时在同一事务中写入关系、`accepted_at_ms` 和申请方事件。拒绝分支跳过双方的 outbox，避免经通用提示间接通知申请方。
 2. **同一申请只通知一次。** 以申请人、通过人、`application_version` 和事件类型标识一次逻辑事件，重投沿用相同 `event_id`。重复同意、过期或版本不匹配、事务回滚均不得新增通过事件。删除后重新申请并通过使用新版本。
 3. **离线恢复。** 在关系记录和 `Contact` 响应中补充 `accepted_at_ms`，只有本轮通过后才有值。申请方重连、恢复前台或丢失事件时，通过 `List` 中的已接受关系、`requested_by`、版本和通过时间恢复[首页问候入口](../../docs/CLIENT_CORE.md#好友通过后的首页问候)。旧好友无通过时间时不批量提示。
 4. **以当前关系为准。** `contact` 根据申请人、当前关系、通过时间和双向黑名单计算响应字段 `can_greet`，仅允许申请方在关系有效且双方未拉黑时展示问候。客户端核对版本，旧事件不能恢复已删除、已拉黑或已被新申请替代的关系。拒绝后立即释放活跃名额。
 
 ### 接口与数据迁移
 
-当前 [`Apply` 与 `Remove`](../../pb/contact/api.proto) 共用 `PeerRequest.peer_id`，现有待处理关系尚未记录申请时间。建议给 `Apply` 定义独立的 `ApplyRequest`，保留会话字段号 1，`contact_id` 沿用原目标字段号 2，新增 `request_id`。`Respond`、`Remove` 和关系响应继续使用 `peer_id`。旧版 JSON 的 `peer_id` 如需兼容，映射后必须复用同一判重检查，冲突输入直接拒绝。
+先升级 `user`，再升级 `contact` 和 `message`，最后升级 Go 核心及 TUI。迁移时停掉旧版 contact 写入实例。`ApplyRequest` 保留字段 1 和 2，目标 JSON 字段名改为 `contact_id`，必须提供非空 `request_id`（最多 128 字节）。直接 HTTP 调用方需同步升级。新版 Go Runtime 仍能将旧绑定传入的 `PeerRequest` 转为新请求。`Respond`、`Remove` 和关系响应继续使用 `peer_id`。
 
-在关系记录与 `Contact` 响应中补充 `applied_at_ms`、`expires_at_ms` 和 `accepted_at_ms`。`can_greet` 只在读取时计算。旧的待确认记录若无法恢复原始申请时间，建议升级时统一以迁移时间补齐一次，确保重启不会重新延长。升级时同步迁移客户端、TUI 与测试，避免将未设置的时间当作永久有效。
+启动时给旧关系与 outbox 补列，旧待处理记录以首次迁移时间开始计时。已有好友的通过时间保留为零，旧 outbox 按 `contact.changed` 处理。申请结果永久保存在 `contact_application_requests`，按申请人及请求 ID 回放。`can_greet` 由 `Get` 和 `List` 根据当前关系与用户策略计算。
 
-在 [`contact_outbox`](../../pb/contact/model.proto) 中保存事件类型、申请版本和通过时间，确保延迟重试仍投递原事件。迁移前已入队且没有事件类型的记录沿用 `contact.changed`，不推断为申请通过。
+### CLI 验证
+
+在隔离测试环境运行。每条集成测试都需要独立、未使用的注册邀请码。
+
+```sh
+go -C service/contact test ./...
+AIRIM_TEST_DATABASE_ADDR=127.0.0.1:12522 AIRIM_TEST_USER_ADDR=127.0.0.1:8132 \
+  AIRIM_TEST_INVITATION_CODES='<code1>,<code2>' \
+  go -C service/contact test -tags integration -run '^TestApplicationTransactions$' -count=1 -v
+AIRIM_TEST_GATEWAY_URL=http://127.0.0.1:8080 AIRIM_TEST_INVITATION_CODES='<code3>,<code4>,<code5>' \
+  go -C client test -tags integration ./core -run '^TestContactJourney$' -count=1 -v
+```
 
 错误响应和 Go 错误类型遵循[用户服务的错误说明](../user/README.md#业务错误)。接口和状态枚举见 [contact PB](../../pb/contact/api.proto)。

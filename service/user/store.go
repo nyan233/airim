@@ -151,6 +151,8 @@ func limitOne() *uint32 {
 // database.Raw. The database service only exposes a single statement per Raw
 // call, so each statement is kept separate.
 var schemaStatements = []string{
+	`CREATE TABLE IF NOT EXISTS user_discovery_keys (purpose TEXT PRIMARY KEY, secret BLOB NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS user_contact_codes (user_id INTEGER PRIMARY KEY, generated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, nonce BLOB NOT NULL, proof_hash BLOB NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS users (
 		id INTEGER PRIMARY KEY AUTO_INCREMENT,
 		account TEXT NOT NULL,
@@ -163,6 +165,7 @@ var schemaStatements = []string{
 		created_at INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL
 	)`,
+	`CREATE INDEX IF NOT EXISTS users_name ON users(name,id)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS users_account ON users(account)`,
 	`CREATE TABLE IF NOT EXISTS user_invitation_codes (
 		code TEXT PRIMARY KEY,

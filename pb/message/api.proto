@@ -72,6 +72,7 @@ enum Kind {
   KIND_FILE = 6;
   KIND_LINK = 7;
   KIND_ENCRYPTED = 8;
+  KIND_CONTACT_CARD = 9;
 }
 message TextContent { string text = 1; }
 message RichTextNode { string text = 1; int64 mention_user_id = 2; }
@@ -85,6 +86,12 @@ message EncryptedContent {
   repeated string resource_ids = 3;
 }
 message DeviceEnvelope { string device_id = 1; bytes ciphertext = 2; int64 bundle_version = 3; }
+message ContactCardContent {
+  int64 contact_id = 1;
+  string user_avatar = 2;
+  string user_name = 3;
+  string user_sign = 4;
+}
 message MessageContent {
   oneof body {
     TextContent text = 1;
@@ -92,6 +99,7 @@ message MessageContent {
     MediaContent media = 3;
     LinkContent link = 4;
     EncryptedContent encrypted = 5;
+    ContactCardContent contact_card = 6;
   }
 }
 message Entry {

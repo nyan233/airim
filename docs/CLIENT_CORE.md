@@ -38,13 +38,15 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 手机使用独立会话路由，返回列表后保留本次会话的草稿、私密模式和失败请求标识。只有聊天路由完成入场、位于最上层且应用在前台时才上报可见消息的已读；列表页、后台和覆盖聊天页的弹层不触发此上报。更换账号或服务器时销毁旧路由和内存草稿，避免旧选择器或界面继续操作新会话。
 
-## 添加联系人与用户资料（设计草案）
+## 添加联系人与用户资料
 
-[用户服务设计](../service/user/README.md#添加联系人与用户资料设计草案) 统一扫码、按名字搜索和好友名片的资料预览。客户端先展示对方的公开资料及关系状态，用户确认后才发起申请。
+[Go 核心](../client/core/contacts.go) 和 [TUI](../client/README.md#联系人操作) 已实现下述通信流程。图形界面部分仍为设计。运行时快照中的 `contacts`、`applications`、`greetings` 分开维护。用 `RefreshContacts` 主动同步，打开私聊时调用 `OpenPrivateChat` 收起问候。
+
+[用户服务设计](../service/user/README.md#添加联系人与用户资料) 统一扫码、按名字搜索和好友名片的资料预览。客户端先展示对方的公开资料及关系状态，用户确认后才发起申请。
 
 - Go 核心负责联系人二维码的 PB 编解码、扫码校验、按名字搜索、资料预览与申请提交。扩展 [公开路由](../client/core/protocol.go) 和 PB 绑定。扫码、搜索和名片都用目标用户的 `contact_id` 调用 `contact/Apply`，申请人以当前会话为准。
 - Flutter 负责二维码绘制、相机与图片识别、同名结果列表和资料页面。桌面资料面板与手机独立页面复用同一状态，返回时保留搜索内容或聊天位置。移除 [添加弹窗](../client/desktop/lib/ui/shell_dialogs.dart) 中的用户 ID 输入，保留独立的建群流程。
-- [个人名片消息](../service/message/README.md#个人名片消息设计草案) 用 `user_avatar`、`user_name` 和 `user_sign` 展示发送时的资料快照。`user_sign` 取被推荐人自定义的个性签名，空值隐藏。点击名片后按 `contact_id` 拉取最新资料，签名展示当前的 `Profile.signature`。名片撤回后移除气泡里的操作入口，已提交的申请不受影响。切换账号或服务器时丢弃旧页面的请求与结果。
+- [个人名片消息](../service/message/README.md#个人名片消息) 用 `user_avatar`、`user_name` 和 `user_sign` 展示发送时的资料快照。`user_sign` 取被推荐人自定义的个性签名，空值隐藏。点击名片后按 `contact_id` 拉取最新资料，签名展示当前的 `Profile.signature`。名片撤回后移除气泡里的操作入口，已提交的申请不受影响。切换账号或服务器时丢弃旧页面的请求与结果。
 - 好友申请按[同一方向 15 天内最多一条活跃申请](../service/contact/README.md#15-天活跃申请规则)处理。网络重试复用 `request_id`，拒绝后或满 15 天可立即用新请求重新申请。按到期时间、`contact.changed` 和恢复前台事件刷新资料页、申请列表及角标，只统计仍有效的入站申请。
 
 ### 好友通过后的首页问候

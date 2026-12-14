@@ -3,14 +3,15 @@ package contact
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"time"
+
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
-	"log/slog"
-	"time"
 )
 
 // StartDelivery retries committed hints. Duplicate deliveries use the same ID.
@@ -60,12 +61,27 @@ func (s *Server) deliverBatch(ctx context.Context) {
 }
 
 func (s *Server) deliver(ctx context.Context, hint model.Outbox) error {
-	payload, err := proto.Marshal(&pb.NotificationHint{PeerId: hint.PeerId})
+	notification, err := contactNotification(hint)
 	if err != nil {
 		return err
 	}
-	notification := &mqttpb.Notification{EventId: hint.Id, EventType: "contact.changed", SchemaVersion: 1, Payload: payload}
 	return s.publishHint(ctx, hint.UserId, notification)
+}
+
+func contactNotification(hint model.Outbox) (*mqttpb.Notification, error) {
+	kind := hint.EventType
+	if kind == "" {
+		kind = "contact.changed"
+	}
+	var body proto.Message = &pb.NotificationHint{PeerId: hint.PeerId}
+	if kind == "contact.accepted" {
+		body = &pb.ContactAcceptedHint{PeerId: hint.PeerId, ApplicationVersion: hint.ApplicationVersion, AcceptedAtMs: hint.AcceptedAtMs}
+	}
+	payload, err := proto.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return &mqttpb.Notification{EventId: hint.Id, EventType: kind, SchemaVersion: 1, Payload: payload}, nil
 }
 
 func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {

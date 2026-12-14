@@ -245,6 +245,7 @@ var redactedKeys = map[string]struct{}{
 	"authorization":     {},
 	"cookie":            {},
 	"set-cookie":        {},
+	"proof":             {},
 	"password":          {},
 	"passwd":            {},
 	"password_hash":     {},

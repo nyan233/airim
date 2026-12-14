@@ -15,6 +15,7 @@ import (
 
 func TestStructuredContentGatewayContract(t *testing.T) {
 	for _, input := range []string{
+		`{"client_msg_id":"card","kind":9,"content":{"contact_card":{"contact_id":9}}}`,
 		`{"client_msg_id":"text","kind":1,"content":{"text":{"text":"你好"}}}`,
 		`{"client_msg_id":"rich","kind":2,"content":{"rich_text":{"nodes":[{"text":"Bob","mention_user_id":7}]}}}`,
 		`{"client_msg_id":"video","kind":5,"content":{"media":{"resource_id":"a_00000000000000000000000000000001"}}}`,

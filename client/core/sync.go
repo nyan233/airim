@@ -166,7 +166,7 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 			if _, err := r.sendPending(ctx, state, token, pending); err != nil {
 				r.emitError(err)
 				// Re-read durable state after a failed write while processing the queue.
-				state = r.Snapshot()
+				state = r.cloneState()
 			}
 		}
 		return r.syncConversations(ctx, state, token)
@@ -185,7 +185,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 			key := conversationKey{peer: entry.GetPeerId()}
 			if err := r.reconcile(ctx, state, token, key); err != nil {
 				failures = errors.Join(failures, err)
-				state = r.Snapshot()
+				state = r.cloneState()
 			}
 		}
 		next := page.GetNextConversationId()
@@ -207,7 +207,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 			key := conversationKey{group: entry.GetGroupId()}
 			if err := r.reconcile(ctx, state, token, key); err != nil {
 				failures = errors.Join(failures, err)
-				state = r.Snapshot()
+				state = r.cloneState()
 			}
 		}
 		next := page.GetNextGroupId()

@@ -129,6 +129,9 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	}
 	res := &pb.ChatPolicyResponse{}
 	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		if err := requireActiveAccount(ctx, tx, second); err != nil {
+			return err
+		}
 		a, _, err := loadPreference(ctx, tx, first, second, "")
 		if err != nil {
 			return err

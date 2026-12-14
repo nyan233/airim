@@ -108,7 +108,7 @@ func TestComposeClient(t *testing.T) {
 	register(alice, "alice", codes[0])
 	register(bob, "bob", codes[1])
 	a, b := alice.Snapshot().Session, bob.Snapshot().Session
-	applied := call("contact/Apply", &contactpb.PeerRequest{SessionToken: a.SessionToken, PeerId: b.Profile.Id}).(*contactpb.ContactResponse)
+	applied := call("contact/Apply", &contactpb.ApplyRequest{SessionToken: a.SessionToken, ContactId: b.Profile.Id, RequestId: "compose-contact"}).(*contactpb.ContactResponse)
 	call("contact/Respond", &contactpb.RespondRequest{SessionToken: b.SessionToken, PeerId: a.Profile.Id,
 		ApplicationVersion: applied.Contact.ApplicationVersion, Accept: true})
 	publish := func(session *userpb.AuthResponse) (*clientpb.DeviceKeys, *keypb.Bundle) {

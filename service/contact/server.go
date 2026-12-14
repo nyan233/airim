@@ -3,6 +3,7 @@ package contact
 import (
 	"context"
 	"os"
+	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
@@ -10,13 +11,18 @@ import (
 )
 
 type Server struct {
+	now   func() time.Time
 	db    *db.ORM
 	users *user.Client
 	mqtt  *mqtt.Client
 }
 
 func NewFromEnv(ctx context.Context) (*Server, error) {
-	s := &Server{mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	s := &Server{now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	return s, s.migrate(ctx)
+}
+
+func (s *Server) migrate(ctx context.Context) error {
 	err := s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS contact_outbox (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL, due_at_ms INTEGER NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS contact_outbox_due ON contact_outbox(due_at_ms)`,
@@ -27,6 +33,18 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		)`,
 		`CREATE INDEX IF NOT EXISTS contact_low ON contact_pairs(low_id, state, high_id)`,
 		`CREATE INDEX IF NOT EXISTS contact_high ON contact_pairs(high_id, state, low_id)`,
+		`ALTER TABLE contact_pairs ADD COLUMN IF NOT EXISTS applied_at_ms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE contact_pairs ADD COLUMN IF NOT EXISTS expires_at_ms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE contact_pairs ADD COLUMN IF NOT EXISTS accepted_at_ms INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE contact_outbox ADD COLUMN IF NOT EXISTS event_type TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE contact_outbox ADD COLUMN IF NOT EXISTS application_version INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE contact_outbox ADD COLUMN IF NOT EXISTS accepted_at_ms INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS contact_application_requests (record_key TEXT PRIMARY KEY, contact_id INTEGER NOT NULL, result BLOB NOT NULL)`,
 	)
-	return s, err
+	if err != nil {
+		return err
+	}
+	now := s.now().UnixMilli()
+	_, err = s.db.Raw(ctx, `UPDATE contact_pairs SET applied_at_ms = ?, expires_at_ms = ? WHERE state = ? AND applied_at_ms = 0`, now, now+applicationTTL.Milliseconds(), pending)
+	return err
 }

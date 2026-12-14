@@ -40,7 +40,8 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 	}
 	s.sessionsIssued.Add(1)
 	return &pb.AuthResponse{
-		SessionToken: token, ExpiresAt: expires, Profile: s.toProfile(user), DeviceId: deviceID,
+		ContactIssuer: s.contactIssuer,
+		SessionToken:  token, ExpiresAt: expires, Profile: s.toProfile(user), DeviceId: deviceID,
 		DeviceKey: device.GetDeviceKey(), MqttTopic: device.GetTopic(), MqttUrl: s.mqttURL,
 	}, nil
 }

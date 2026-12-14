@@ -133,8 +133,8 @@ func loginDevice(t *testing.T, g *gateway, account, instance string) *userpb.Aut
 func becomeContacts(t *testing.T, g *gateway, sender, recipient *userpb.AuthResponse) {
 	t.Helper()
 	res := &contactpb.ContactResponse{}
-	issue(t, g, "contact/Apply", &contactpb.PeerRequest{
-		SessionToken: sender.SessionToken, PeerId: recipient.Profile.Id,
+	issue(t, g, "contact/Apply", &contactpb.ApplyRequest{
+		SessionToken: sender.SessionToken, ContactId: recipient.Profile.Id, RequestId: fmt.Sprintf("apply-%d", recipient.Profile.Id),
 	}, res)
 	if res.GetContact().GetApplicationVersion() <= 0 {
 		t.Fatal("contact application has no version")

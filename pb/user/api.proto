@@ -18,6 +18,23 @@ service user {
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc SearchProfiles(SearchProfilesRequest) returns (SearchProfilesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "discovery.go";
+    option (airim.rate_per_second) = 10;
+  }
+  rpc IssueContactQR(IssueContactQRRequest) returns (ContactQRResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "discovery.go";
+  }
+  rpc ResolveContactQR(ResolveContactQRRequest) returns (ProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "discovery.go";
+  }
+  rpc AllowedPeers(AllowedPeersRequest) returns (AllowedPeersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "discovery.go";
+  }
   rpc GetProfile(GetProfileRequest) returns (ProfileResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -116,6 +133,7 @@ message AuthResponse {
   string device_key = 6;
   string mqtt_topic = 7;
   string mqtt_url = 8;
+  string contact_issuer = 9;
 }
 
 message LogoutRequest {
@@ -266,3 +284,29 @@ message InvitationCodesResponse {
   string next_after_code = 3;
 }
 message InvitationCodeResponse { Status status = 1; InvitationCode invitation = 2; }
+
+message SearchProfilesRequest {
+  string session_token = 1;
+  string name = 2;
+  string cursor = 3;
+  uint32 limit = 4;
+}
+message SearchProfilesResponse {
+  Status status = 1;
+  repeated Profile profiles = 2;
+  string next_cursor = 3;
+}
+message ContactQRCode {
+  uint32 version = 1;
+  string purpose = 2;
+  string issuer = 3;
+  int64 user_id = 4;
+  int64 generated_at = 5;
+  int64 expires_at = 6;
+  bytes proof = 7;
+}
+message IssueContactQRRequest { string session_token = 1; bool refresh = 2; }
+message ContactQRResponse { Status status = 1; ContactQRCode code = 2; }
+message ResolveContactQRRequest { string session_token = 1; ContactQRCode code = 2; }
+message AllowedPeersRequest { int64 user_id = 1; repeated int64 peer_ids = 2; }
+message AllowedPeersResponse { Status status = 1; repeated int64 peer_ids = 2; }

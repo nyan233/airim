@@ -55,6 +55,38 @@ func (c *Client) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutR
 	return response, nil
 }
 
+func (c *Client) SearchProfiles(ctx context.Context, req *pb.SearchProfilesRequest) (*pb.SearchProfilesResponse, error) {
+	response := new(pb.SearchProfilesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "SearchProfiles", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) IssueContactQR(ctx context.Context, req *pb.IssueContactQRRequest) (*pb.ContactQRResponse, error) {
+	response := new(pb.ContactQRResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "IssueContactQR", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ResolveContactQR(ctx context.Context, req *pb.ResolveContactQRRequest) (*pb.ProfileResponse, error) {
+	response := new(pb.ProfileResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ResolveContactQR", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AllowedPeers(ctx context.Context, req *pb.AllowedPeersRequest) (*pb.AllowedPeersResponse, error) {
+	response := new(pb.AllowedPeersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "AllowedPeers", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetProfile(ctx context.Context, req *pb.GetProfileRequest) (*pb.ProfileResponse, error) {
 	response := new(pb.ProfileResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetProfile", req, response, c.codec); err != nil {

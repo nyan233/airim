@@ -38,6 +38,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "contact",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Apply", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Respond", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Remove", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -48,7 +49,12 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 	}
 }
 
-func (m *rpcHandlers) Apply(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+func (m *rpcHandlers) Get(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+	response, err := m.server.Get(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) Apply(ctx *lrpcctx.Context, req *pb.ApplyRequest) (*pb.ContactResponse, error) {
 	response, err := m.server.Apply(ctx, req)
 	return rpcResult(ctx, response, err)
 }

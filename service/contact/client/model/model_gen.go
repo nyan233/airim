@@ -17,6 +17,9 @@ type Pair struct {
 	LowLabel           string
 	HighRemark         string
 	HighLabel          string
+	AppliedAtMs        int64
+	ExpiresAtMs        int64
+	AcceptedAtMs       int64
 }
 
 var tableForPair = database.Table{
@@ -32,6 +35,9 @@ var tableForPair = database.Table{
 		{Name: "low_label", Field: "LowLabel", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "high_remark", Field: "HighRemark", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "high_label", Field: "HighLabel", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "applied_at_ms", Field: "AppliedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "expires_at_ms", Field: "ExpiresAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "accepted_at_ms", Field: "AcceptedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "contact_low", Columns: []string{"low_id", "state", "high_id"}, Unique: false},
@@ -42,10 +48,13 @@ var tableForPair = database.Table{
 func (Pair) DatabaseTable() *database.Table { return &tableForPair }
 
 type Outbox struct {
-	Id      string
-	UserId  int64
-	PeerId  int64
-	DueAtMs int64
+	Id                 string
+	UserId             int64
+	PeerId             int64
+	DueAtMs            int64
+	EventType          string
+	ApplicationVersion int64
+	AcceptedAtMs       int64
 }
 
 var tableForOutbox = database.Table{
@@ -55,6 +64,9 @@ var tableForOutbox = database.Table{
 		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "peer_id", Field: "PeerId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "application_version", Field: "ApplicationVersion", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "accepted_at_ms", Field: "AcceptedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "contact_outbox_due", Columns: []string{"due_at_ms"}, Unique: false},
@@ -62,3 +74,20 @@ var tableForOutbox = database.Table{
 }
 
 func (Outbox) DatabaseTable() *database.Table { return &tableForOutbox }
+
+type ApplicationRequest struct {
+	RecordKey string
+	ContactId int64
+	Result    []byte
+}
+
+var tableForApplicationRequest = database.Table{
+	Name: "contact_application_requests",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "RecordKey", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "contact_id", Field: "ContactId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "result", Field: "Result", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (ApplicationRequest) DatabaseTable() *database.Table { return &tableForApplicationRequest }
