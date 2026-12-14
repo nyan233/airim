@@ -21,6 +21,7 @@ import (
 	keypb "github.com/nyan233/airim/service/key/client/pb"
 	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -74,12 +75,13 @@ func canonicalGatewayURL(endpoint url.URL) string {
 
 // Public RPC allowlist defines the IM methods supported by this client.
 var publicRoutes = gatewayMethods(map[string]string{
-	"user":    "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
-	"contact": "Get Apply Respond Remove Update List",
-	"message": "Send Revoke Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
-	"group":   "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",
-	"media":   "BeginUpload UploadChunk CompleteUpload Get DownloadChunk",
-	"key":     "Publish Revoke List",
+	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
+	"timeline": "GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility",
+	"contact":  "Get Apply Respond Remove Update List",
+	"message":  "Send Revoke Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
+	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",
+	"media":    "BeginUpload UploadChunk CompleteUpload Get DownloadChunk",
+	"key":      "Publish Revoke List",
 })
 
 func gatewayMethods(services map[string]string) map[string]protoreflect.MethodDescriptor {
@@ -219,6 +221,7 @@ type ServiceError[Code ~int32] struct {
 
 type GatewayError = ServiceError[gatewaypb.ErrorCode]
 type UserError = ServiceError[userpb.ErrorCode]
+type TimelineError = ServiceError[timelinepb.ErrorCode]
 type ContactError = ServiceError[contactpb.ErrorCode]
 type GroupError = ServiceError[grouppb.ErrorCode]
 type KeyError = ServiceError[keypb.ErrorCode]
@@ -237,6 +240,8 @@ func serviceError(err error) error {
 		return &GatewayError{Code: gatewaypb.ErrorCode(remote.Code), RemoteError: remote}
 	case "user":
 		return &UserError{Code: userpb.ErrorCode(remote.Code), RemoteError: remote}
+	case "timeline":
+		return &TimelineError{Code: timelinepb.ErrorCode(remote.Code), RemoteError: remote}
 	case "contact":
 		return &ContactError{Code: contactpb.ErrorCode(remote.Code), RemoteError: remote}
 	case "group":

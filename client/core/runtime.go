@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
+	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -33,18 +36,23 @@ type Runtime struct {
 	gateway rpcInvoker
 	store   Store
 
-	op        sync.Mutex
-	mu        sync.Mutex
-	state     *clientpb.RuntimeState
-	events    chan *clientpb.RuntimeEvent
-	wake      chan struct{}
-	ctx       context.Context
-	cancel    context.CancelFunc
-	interrupt context.CancelFunc
-	started   bool
-	active    bool
-	worker    sync.WaitGroup
-	closeOnce sync.Once
+	timelineRefresh    sync.Mutex
+	timelineFeed       *timelinepb.FeedResponse
+	timelineReady      bool
+	timelineGeneration uint64
+	timelineWake       chan struct{}
+	op                 sync.Mutex
+	mu                 sync.Mutex
+	state              *clientpb.RuntimeState
+	events             chan *clientpb.RuntimeEvent
+	wake               chan struct{}
+	ctx                context.Context
+	cancel             context.CancelFunc
+	interrupt          context.CancelFunc
+	started            bool
+	active             bool
+	worker             sync.WaitGroup
+	closeOnce          sync.Once
 }
 
 func NewRuntime(gateway *Gateway, store Store) (*Runtime, error) {
@@ -73,7 +81,7 @@ func newRuntime(gateway rpcInvoker, store Store, endpoint string) (*Runtime, err
 	state.Greetings = nil
 	state.GatewayEndpoint = endpoint
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
 		if err == nil {
@@ -116,6 +124,7 @@ func (r *Runtime) SetActive(active bool) {
 	defer r.mu.Unlock()
 	if r.active != active && r.ctx.Err() == nil {
 		r.active = active
+		r.invalidateTimelineLocked()
 		r.signalLocked()
 	}
 }
@@ -146,7 +155,10 @@ func (r *Runtime) Close() error {
 func (r *Runtime) Events() <-chan *clientpb.RuntimeEvent { return r.events }
 
 func (r *Runtime) Snapshot() *clientpb.RuntimeState {
-	state := r.cloneState()
+	r.mu.Lock()
+	state := proto.CloneOf(r.state)
+	r.timelineSnapshotLocked(state)
+	r.mu.Unlock()
 	state.DismissedGreetings = slices.DeleteFunc(state.DismissedGreetings, func(d *clientpb.GreetingDismissal) bool { return d.OwnerId != state.OwnerId || state.Session == nil })
 	now := time.Now().UnixMilli()
 	state.Applications = slices.DeleteFunc(state.Applications, func(c *contactpb.Contact) bool { return c.ExpiresAtMs <= now })
@@ -217,6 +229,9 @@ func (r *Runtime) commit(state *clientpb.RuntimeState) error {
 	defer r.mu.Unlock()
 	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
 		r.clearEventsLocked()
+		r.timelineGeneration++
+		r.timelineReady = false
+		r.timelineFeed = nil
 		r.signalLocked()
 	}
 	r.state = proto.Clone(state).(*clientpb.RuntimeState)
@@ -287,6 +302,7 @@ func (r *Runtime) authenticate(ctx context.Context, route string, request func(s
 		}
 		state.Greetings = nil
 		if state.OwnerId != auth.Profile.Id {
+			state.Timeline = nil
 			state.Conversations = nil
 			state.PendingSends = nil
 			state.PendingApplications = nil
@@ -438,6 +454,20 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		if request != nil && request.ProtoReflect().IsValid() {
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
+			// A queued request from an old account must not override the runtime session.
+			scoped := strings.HasPrefix(route, "timeline/")
+			switch req := request.(type) {
+			case *mediapb.DownloadRequest:
+				scoped = req.GetPostId() != ""
+			case *mediapb.DownloadChunkRequest:
+				scoped = req.GetResource().GetPostId() != ""
+			}
+			if scoped && tokenField != nil {
+				supplied := request.ProtoReflect().Get(tokenField).String()
+				if supplied != "" && supplied != state.GetSession().GetSessionToken() {
+					return ErrNoSession
+				}
+			}
 			if tokenField != nil && tokenField.Kind() == protoreflect.StringKind && request.ProtoReflect().Get(tokenField).String() == "" {
 				token, err := sessionToken(state)
 				if err != nil {
@@ -453,6 +483,14 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			return err
 		}
 		var profile *userpb.Profile
+		switch route {
+		case "timeline/SetSettings", "timeline/SetPeerPermission", "timeline/PublishPost", "timeline/RevokePost", "timeline/MarkNotificationsRead", "timeline/AddComment", "timeline/SetLike", "contact/Remove", "contact/Respond", "user/SetConversationPreferences":
+			r.invalidateTimeline(state.GetSession().GetSessionToken())
+			select {
+			case r.timelineWake <- struct{}{}:
+			default:
+			}
+		}
 		switch route {
 		case "user/UpdateProfile", "user/SetAvatar":
 			if result, ok := response.(*userpb.ProfileResponse); ok {

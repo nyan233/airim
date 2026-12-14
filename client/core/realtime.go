@@ -132,6 +132,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 	}
 	r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_CONNECTED})
 	defer r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_DISCONNECTED})
+	defer r.invalidateTimeline(auth.GetSessionToken())
 	r.catchUp(ctx, auth.GetSessionToken())
 	ticker := time.NewTicker(reconcileEvery)
 	defer ticker.Stop()
@@ -145,6 +146,9 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 				wait = min(wait, remaining)
 			}
 		}
+		if d := timelineDeadline(r.timelineFeed, r.state.GetTimeline().GetCheckedAtMs()); d > 0 {
+			wait = min(wait, max(time.Millisecond, time.Until(time.UnixMilli(d))))
+		}
 		r.mu.Unlock()
 		expiry.Reset(wait)
 		select {
@@ -152,7 +156,14 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 			return true, ctx.Err()
 		case err := <-lost:
 			return true, err
+		case <-r.timelineWake:
+			if err := r.refreshTimeline(ctx, auth.SessionToken, "", false); err != nil {
+				r.emitErrorForSession(auth.SessionToken, err)
+			}
 		case <-expiry.C:
+			if err := r.refreshTimeline(ctx, auth.SessionToken, "", true); err != nil {
+				r.emitErrorForSession(auth.SessionToken, err)
+			}
 			if err := r.refreshContacts(ctx, auth.SessionToken, nil); err != nil {
 				r.emitErrorForSession(auth.SessionToken, err)
 			}
@@ -175,10 +186,14 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 func (r *Runtime) catchUp(ctx context.Context, token string) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	r.invalidateTimeline(token)
 	if err := r.syncSession(ctx, token); err != nil {
 		r.emitErrorForSession(token, err)
 	}
 	if err := r.refreshContacts(ctx, token, nil); err != nil {
+		r.emitErrorForSession(token, err)
+	}
+	if err := r.refreshTimeline(ctx, token, "", false); err != nil {
 		r.emitErrorForSession(token, err)
 	}
 }
@@ -224,7 +239,19 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 		return event, nil
 	}
 	switch notification.GetEventType() {
+	case "timeline.liked", "timeline.commented", "timeline.notifications.changed", "timeline.feed.changed", "timeline.invalidated", "timeline.settings.changed":
+		return nil, r.refreshTimeline(ctx, token, notification.EventId, notification.EventType == "timeline.invalidated" || notification.EventType == "timeline.settings.changed")
 	case "contact.accepted", "contact.changed":
+		r.mu.Lock()
+		running := r.started
+		r.mu.Unlock()
+		if running {
+			r.invalidateTimeline(token)
+			select {
+			case r.timelineWake <- struct{}{}:
+			default:
+			}
+		}
 		err := r.refreshContacts(ctx, token, notification)
 		if errors.Is(err, errDuplicateContactEvent) {
 			return nil, nil
