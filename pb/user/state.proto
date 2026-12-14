@@ -26,5 +26,13 @@ message ModelPreference {
   bool muted = 5 [(airim.orm.column) = { name: "muted" }];
   bool hidden = 6 [(airim.orm.column) = { name: "hidden" }];
   bool blocked = 7 [(airim.orm.column) = { name: "blocked" }];
+  int64 block_version = 9 [(airim.orm.column) = { name: "block_version" }];
   bool share_read_receipts = 8 [(airim.orm.column) = { name: "share_read_receipts" }];
+}
+
+message ModelPolicyOutbox {
+  option (airim.orm.table) = { name: "user_policy_outbox" };
+  string event_id = 1 [(airim.orm.column) = { name: "event_id" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  int64 due_at_ms = 3 [(airim.orm.column) = { name: "due_at_ms" }];
 }

@@ -8,6 +8,7 @@ import "contact/api.proto";
 import "message/api.proto";
 import "infra/mqtt/api.proto";
 import "user/api.proto";
+import "timeline/api.proto";
 
 message RuntimeState {
   string device_instance_id = 1;
@@ -23,6 +24,19 @@ message RuntimeState {
   repeated GreetingDismissal dismissed_greetings = 10;
   repeated string contact_event_ids = 11;
   repeated PendingApplication pending_applications = 12;
+  TimelineState timeline = 13;
+}
+
+message TimelineState {
+  int64 synced_seq = 1;
+  int64 read_through = 2;
+  int64 unread_count = 3;
+  repeated airim.timeline.Notification notifications = 4;
+  airim.timeline.SettingsResponse settings = 5;
+  repeated string event_ids = 6;
+  // Only an in-memory, revalidated first page. Never persist a friend's content.
+  airim.timeline.FeedResponse feed = 7;
+  int64 checked_at_ms = 8;
 }
 
 message PendingApplication {
@@ -75,6 +89,7 @@ enum EventKind {
   ERROR = 7;
   MESSAGE_PEER_READ = 8;
   NOTIFICATION = 9;
+  TIMELINE_CHANGED = 10;
 }
 
 message RuntimeEvent {

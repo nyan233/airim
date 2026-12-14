@@ -241,7 +241,7 @@ message SetConversationPreferencesRequest {
 }
 message PreferencesResponse { Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
-message ChatPolicyResponse { Status status = 1; bool blocked = 2; bool share_read_receipts = 3; }
+message ChatPolicyResponse { Status status = 1; bool blocked = 2; bool share_read_receipts = 3; int64 block_version = 4; }
 
 message ManagedUser { string account = 1; Profile profile = 2; bool disabled = 3; }
 message AdminGetUserRequest { int64 user_id = 1; }
@@ -309,4 +309,4 @@ message IssueContactQRRequest { string session_token = 1; bool refresh = 2; }
 message ContactQRResponse { Status status = 1; ContactQRCode code = 2; }
 message ResolveContactQRRequest { string session_token = 1; ContactQRCode code = 2; }
 message AllowedPeersRequest { int64 user_id = 1; repeated int64 peer_ids = 2; }
-message AllowedPeersResponse { Status status = 1; repeated int64 peer_ids = 2; }
+message AllowedPeersResponse { Status status = 1; repeated int64 peer_ids = 2; repeated int64 block_versions = 3; }

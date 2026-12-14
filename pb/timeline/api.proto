@@ -1,0 +1,160 @@
+syntax = "proto3";
+package airim.timeline;
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/timeline/client/pb;pb";
+
+service timeline {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
+  option (airim.map_status_errors) = true;
+  rpc GetSettings(SettingsRequest) returns (SettingsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetSettings(SetSettingsRequest) returns (SettingsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetPeerPermission(PeerPermissionRequest) returns (PermissionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetPeerPermission(SetPeerPermissionRequest) returns (PermissionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc PublishPost(PublishPostRequest) returns (PostResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc RevokePost(RevokePostRequest) returns (PostResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc GetPost(GetPostRequest) returns (PostResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListFeed(ListFeedRequest) returns (FeedResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListUserPosts(ListUserPostsRequest) returns (FeedResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListLikes(ListInteractionsRequest) returns (InteractionsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListComments(ListInteractionsRequest) returns (InteractionsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc SetLike(SetLikeRequest) returns (InteractionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc AddComment(AddCommentRequest) returns (InteractionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc ListNotifications(ListNotificationsRequest) returns (NotificationsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc MarkNotificationsRead(MarkNotificationsReadRequest) returns (NotificationsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc CheckVisibility(CheckVisibilityRequest) returns (VisibilityResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+  }
+  rpc AuthorizeMedia(AuthorizeMediaRequest) returns (AuthorizeMediaResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+}
+
+enum ErrorCode {
+  TIMELINE_SUCCESS = 0;
+  TIMELINE_SYSTEM = -1;
+  TIMELINE_INVALID_ARGUMENT = 10000;
+  TIMELINE_POST_UNAVAILABLE = 10001;
+  TIMELINE_FORBIDDEN = 10002;
+  TIMELINE_IDEMPOTENCY_CONFLICT = 10003;
+  TIMELINE_VERSION_CONFLICT = 10004;
+}
+message Status { string source = 1; ErrorCode code = 2; string message = 3; }
+enum VisibilityWindow {
+  WINDOW_UNSPECIFIED = 0;
+  WINDOW_3_DAYS = 1;
+  WINDOW_7_DAYS = 2;
+  WINDOW_1_MONTH = 3;
+  WINDOW_6_MONTHS = 4;
+  WINDOW_ALL = 5;
+}
+message SettingsRequest { string session_token = 1; }
+message SetSettingsRequest {
+  string session_token = 1;
+  VisibilityWindow visibility_window = 2;
+  int64 expected_version = 3;
+  string request_id = 4;
+}
+message SettingsResponse { Status status = 1; VisibilityWindow visibility_window = 2; int64 version = 3; }
+message PeerPermissionRequest { string session_token = 1; int64 peer_id = 2; }
+message SetPeerPermissionRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  optional bool allow_view = 3;
+  int64 expected_version = 4;
+  string request_id = 5;
+}
+message PermissionResponse { Status status = 1; int64 peer_id = 2; bool allow_view = 3; int64 version = 4; }
+
+message ImageText { string text = 1; repeated string image_ids = 2; }
+message Link { string caption = 1; string url = 2; string title = 3; string description = 4; bytes logo_png = 5; }
+message Video { string caption = 1; string video_id = 2; string cover_id = 3; int64 duration_ms = 4; }
+message PostContent {
+  oneof body {
+    ImageText image_text = 1;
+    Link link = 2;
+    Video video = 3;
+  }
+}
+message Post {
+  string post_id = 1;
+  int64 author_id = 2;
+  int64 published_at_ms = 3;
+  int64 version = 4;
+  PostContent content = 5;
+  int64 revoked_at_ms = 6;
+  int64 visible_until_ms = 7;
+  bool liked = 8;
+  int64 like_count = 9;
+  int64 comment_count = 10;
+}
+message PublishPostRequest { string session_token = 1; string request_id = 2; PostContent content = 3; }
+message RevokePostRequest { string session_token = 1; string post_id = 2; string request_id = 3; }
+message GetPostRequest { string session_token = 1; string post_id = 2; }
+message PostResponse { Status status = 1; Post post = 2; int64 server_now_ms = 3; }
+message ListFeedRequest { string session_token = 1; string cursor = 2; uint32 limit = 3; }
+message ListUserPostsRequest { string session_token = 1; int64 author_id = 2; string cursor = 3; uint32 limit = 4; }
+message FeedResponse { Status status = 1; repeated Post posts = 2; string next_cursor = 3; int64 server_now_ms = 4; }
+
+message SetLikeRequest { string session_token = 1; string post_id = 2; bool liked = 3; string request_id = 4; }
+message AddCommentRequest { string session_token = 1; string post_id = 2; string text = 3; string request_id = 4; }
+message Interaction { int64 actor_id = 1; int64 created_at_ms = 2; string comment_id = 3; string text = 4; }
+message InteractionResponse { Status status = 1; bool liked = 2; Interaction comment = 3; }
+message ListInteractionsRequest { string session_token = 1; string post_id = 2; string cursor = 3; uint32 limit = 4; }
+message InteractionsResponse { Status status = 1; repeated Interaction items = 2; string next_cursor = 3; int64 server_now_ms = 4; int64 visible_until_ms = 5; }
+
+message Notification {
+  string notification_id = 1;
+  int64 seq = 2;
+  string post_id = 3;
+  int64 actor_id = 4;
+  string event_type = 5;
+  int64 created_at_ms = 6;
+  string comment_id = 7;
+}
+message ListNotificationsRequest { string session_token = 1; int64 after_seq = 2; int64 before_seq = 3; uint32 limit = 4; }
+message MarkNotificationsReadRequest { string session_token = 1; int64 through_seq = 2; string request_id = 3; }
+message NotificationsResponse {
+  Status status = 1;
+  repeated Notification notifications = 2;
+  int64 next_seq = 3;
+  bool has_more = 4;
+  int64 read_through = 5;
+  int64 unread_count = 6;
+  int64 latest_seq = 7;
+}
+message CheckVisibilityRequest { string session_token = 1; repeated string post_ids = 2; repeated string notification_ids = 3; }
+message Visibility { string id = 1; bool visible = 2; int64 version = 3; int64 visible_until_ms = 4; }
+message VisibilityResponse { Status status = 1; repeated Visibility posts = 2; repeated Visibility notifications = 3; int64 server_now_ms = 4; }
+message AuthorizeMediaRequest { int64 viewer_id = 1; string post_id = 2; string resource_id = 3; }
+message AuthorizeMediaResponse { Status status = 1; bool allowed = 2; }
+message NotificationHint { string notification_id = 1; }

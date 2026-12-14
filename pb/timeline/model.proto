@@ -1,0 +1,127 @@
+syntax = "proto3";
+package airim.timeline;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/timeline/client/pb;pb";
+
+message ModelClock {
+  option (airim.orm.table) = {
+    name: "timeline_clock"
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  bytes secret = 2 [(airim.orm.column) = { name: "secret" }];
+  int64 latest_seq = 3 [(airim.orm.column) = { name: "latest_seq" }];
+}
+
+message ModelAccount {
+  option (airim.orm.table) = {
+    name: "timeline_accounts"
+  };
+  int64 owner_id = 1 [(airim.orm.column) = { name: "owner_id" primary_key: true }];
+  int64 visibility_window = 2 [(airim.orm.column) = { name: "visibility_window" }];
+  int64 version = 3 [(airim.orm.column) = { name: "version" }];
+  int64 updated_at_ms = 4 [(airim.orm.column) = { name: "updated_at_ms" }];
+  int64 latest_seq = 5 [(airim.orm.column) = { name: "latest_seq" }];
+  int64 read_through = 6 [(airim.orm.column) = { name: "read_through" }];
+  int64 revision = 7 [(airim.orm.column) = { name: "revision" }];
+}
+
+message ModelPermission {
+  option (airim.orm.table) = {
+    name: "timeline_permissions"
+    indexes: { name: "timeline_permissions_owner_id_peer_id" columns: ["owner_id", "peer_id"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 owner_id = 2 [(airim.orm.column) = { name: "owner_id" }];
+  int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
+  bool allow_view = 4 [(airim.orm.column) = { name: "allow_view" }];
+  int64 version = 5 [(airim.orm.column) = { name: "version" }];
+  int64 updated_at_ms = 6 [(airim.orm.column) = { name: "updated_at_ms" }];
+}
+
+message ModelPost {
+  option (airim.orm.table) = {
+    name: "timeline_posts"
+    indexes: { name: "timeline_posts_sort_key" columns: ["sort_key"] }
+    indexes: { name: "timeline_posts_author_id_sort_key" columns: ["author_id", "sort_key"] }
+  };
+  string post_id = 1 [(airim.orm.column) = { name: "post_id" primary_key: true }];
+  int64 author_id = 2 [(airim.orm.column) = { name: "author_id" }];
+  int64 published_at_ms = 3 [(airim.orm.column) = { name: "published_at_ms" }];
+  string sort_key = 4 [(airim.orm.column) = { name: "sort_key" }];
+  int64 published_seq = 5 [(airim.orm.column) = { name: "published_seq" }];
+  int64 revoked_at_ms = 6 [(airim.orm.column) = { name: "revoked_at_ms" }];
+  int64 version = 7 [(airim.orm.column) = { name: "version" }];
+  bytes content = 8 [(airim.orm.column) = { name: "content" }];
+  int64 interaction_seq = 9 [(airim.orm.column) = { name: "interaction_seq" }];
+}
+
+message ModelReference {
+  option (airim.orm.table) = {
+    name: "timeline_media"
+    indexes: { name: "timeline_media_post_id" columns: ["post_id"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string post_id = 2 [(airim.orm.column) = { name: "post_id" }];
+  string resource_id = 3 [(airim.orm.column) = { name: "resource_id" }];
+  string purpose = 4 [(airim.orm.column) = { name: "purpose" }];
+  int64 position = 5 [(airim.orm.column) = { name: "position" }];
+}
+
+message ModelInteraction {
+  option (airim.orm.table) = {
+    name: "timeline_interactions"
+    indexes: { name: "timeline_interactions_post_id_kind_active_seq" columns: ["post_id", "kind", "active", "seq"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string post_id = 2 [(airim.orm.column) = { name: "post_id" }];
+  int64 actor_id = 3 [(airim.orm.column) = { name: "actor_id" }];
+  string kind = 4 [(airim.orm.column) = { name: "kind" }];
+  int64 seq = 5 [(airim.orm.column) = { name: "seq" }];
+  int64 created_at_ms = 6 [(airim.orm.column) = { name: "created_at_ms" }];
+  string content_text = 7 [(airim.orm.column) = { name: "content_text" }];
+  bool active = 8 [(airim.orm.column) = { name: "active" }];
+  string notification_id = 9 [(airim.orm.column) = { name: "notification_id" }];
+}
+
+message ModelNotification {
+  option (airim.orm.table) = {
+    name: "timeline_notifications"
+    indexes: { name: "timeline_notifications_recipient_id_seq" columns: ["recipient_id", "seq"] }
+    indexes: { name: "timeline_notifications_post_id" columns: ["post_id"] }
+  };
+  string notification_id = 1 [(airim.orm.column) = { name: "notification_id" primary_key: true }];
+  int64 recipient_id = 2 [(airim.orm.column) = { name: "recipient_id" }];
+  int64 seq = 3 [(airim.orm.column) = { name: "seq" }];
+  string post_id = 4 [(airim.orm.column) = { name: "post_id" }];
+  int64 actor_id = 5 [(airim.orm.column) = { name: "actor_id" }];
+  string kind = 6 [(airim.orm.column) = { name: "kind" }];
+  string interaction_key = 7 [(airim.orm.column) = { name: "interaction_key" }];
+  int64 created_at_ms = 8 [(airim.orm.column) = { name: "created_at_ms" }];
+  bool active = 9 [(airim.orm.column) = { name: "active" }];
+  int64 friendship_version = 10 [(airim.orm.column) = { name: "friendship_version" }];
+  int64 block_version = 11 [(airim.orm.column) = { name: "block_version" }];
+  int64 permission_version = 12 [(airim.orm.column) = { name: "permission_version" }];
+}
+
+message ModelOperation {
+  option (airim.orm.table) = {
+    name: "timeline_operations"
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string fingerprint = 2 [(airim.orm.column) = { name: "fingerprint" }];
+  bytes result = 3 [(airim.orm.column) = { name: "result" }];
+}
+
+message ModelOutbox {
+  option (airim.orm.table) = {
+    name: "timeline_outbox"
+    indexes: { name: "timeline_outbox_due_at_ms" columns: ["due_at_ms"] }
+  };
+  string event_id = 1 [(airim.orm.column) = { name: "event_id" primary_key: true }];
+  string event_type = 2 [(airim.orm.column) = { name: "event_type" }];
+  int64 recipient_id = 3 [(airim.orm.column) = { name: "recipient_id" }];
+  int64 author_id = 4 [(airim.orm.column) = { name: "author_id" }];
+  string post_id = 5 [(airim.orm.column) = { name: "post_id" }];
+  string notification_id = 6 [(airim.orm.column) = { name: "notification_id" }];
+  int64 due_at_ms = 7 [(airim.orm.column) = { name: "due_at_ms" }];
+}

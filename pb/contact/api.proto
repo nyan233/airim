@@ -26,6 +26,10 @@ service contact {
   rpc List(ListRequest) returns (ListResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc ListFriends(FriendsRequest) returns (FriendsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "friends.go";
+  }
   rpc CheckRelationship(RelationshipRequest) returns (RelationshipResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
@@ -100,7 +104,11 @@ message ListRequest {
 }
 message ListResponse { Status status = 1; repeated Contact contacts = 2; int64 next_peer_id = 3; }
 message RelationshipRequest { int64 user_id = 1; int64 peer_id = 2; }
-message RelationshipResponse { Status status = 1; bool accepted = 2; }
+message RelationshipResponse { Status status = 1; bool accepted = 2; int64 application_version = 3; }
 
 // contact.changed is an invalidation hint; clients fetch authoritative contact state.
 message NotificationHint { int64 peer_id = 1; }
+
+message FriendsRequest { int64 user_id = 1; int64 after_peer_id = 2; }
+message Friend { int64 peer_id = 1; int64 application_version = 2; }
+message FriendsResponse { Status status = 1; repeated Friend friends = 2; int64 next_peer_id = 3; }
