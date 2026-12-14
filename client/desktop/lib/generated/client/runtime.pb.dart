@@ -15,10 +15,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import '../infra/mqtt/api.pb.dart' as $2;
-import '../message/api.pb.dart' as $1;
+import '../contact/api.pb.dart' as $1;
+import '../infra/mqtt/api.pb.dart' as $4;
+import '../message/api.pb.dart' as $3;
+import '../timeline/api.pb.dart' as $2;
 import '../user/api.pb.dart' as $0;
-import 'protocol.pb.dart' as $3;
+import 'protocol.pb.dart' as $5;
 import 'runtime.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -33,6 +35,13 @@ class RuntimeState extends $pb.GeneratedMessage {
     $core.Iterable<PendingSend>? pendingSends,
     $fixnum.Int64? ownerId,
     $core.String? gatewayEndpoint,
+    $core.Iterable<$1.Contact>? contacts,
+    $core.Iterable<$1.Contact>? applications,
+    $core.Iterable<Greeting>? greetings,
+    $core.Iterable<GreetingDismissal>? dismissedGreetings,
+    $core.Iterable<$core.String>? contactEventIds,
+    $core.Iterable<PendingApplication>? pendingApplications,
+    TimelineState? timeline,
   }) {
     final result = RuntimeState._();
     if (deviceInstanceId != null) result.deviceInstanceId = deviceInstanceId;
@@ -41,6 +50,15 @@ class RuntimeState extends $pb.GeneratedMessage {
     if (pendingSends != null) result.pendingSends.addAll(pendingSends);
     if (ownerId != null) result.ownerId = ownerId;
     if (gatewayEndpoint != null) result.gatewayEndpoint = gatewayEndpoint;
+    if (contacts != null) result.contacts.addAll(contacts);
+    if (applications != null) result.applications.addAll(applications);
+    if (greetings != null) result.greetings.addAll(greetings);
+    if (dismissedGreetings != null)
+      result.dismissedGreetings.addAll(dismissedGreetings);
+    if (contactEventIds != null) result.contactEventIds.addAll(contactEventIds);
+    if (pendingApplications != null)
+      result.pendingApplications.addAll(pendingApplications);
+    if (timeline != null) result.timeline = timeline;
     return result;
   }
 
@@ -66,6 +84,19 @@ class RuntimeState extends $pb.GeneratedMessage {
         subBuilder: PendingSend.$_createMessage)
     ..aInt64(5, _omitFieldNames ? '' : 'ownerId')
     ..aOS(6, _omitFieldNames ? '' : 'gatewayEndpoint')
+    ..pPM<$1.Contact>(7, _omitFieldNames ? '' : 'contacts',
+        subBuilder: $1.Contact.$_createMessage)
+    ..pPM<$1.Contact>(8, _omitFieldNames ? '' : 'applications',
+        subBuilder: $1.Contact.$_createMessage)
+    ..pPM<Greeting>(9, _omitFieldNames ? '' : 'greetings',
+        subBuilder: Greeting.$_createMessage)
+    ..pPM<GreetingDismissal>(10, _omitFieldNames ? '' : 'dismissedGreetings',
+        subBuilder: GreetingDismissal.$_createMessage)
+    ..pPS(11, _omitFieldNames ? '' : 'contactEventIds')
+    ..pPM<PendingApplication>(12, _omitFieldNames ? '' : 'pendingApplications',
+        subBuilder: PendingApplication.$_createMessage)
+    ..aOM<TimelineState>(13, _omitFieldNames ? '' : 'timeline',
+        subBuilder: TimelineState.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -133,6 +164,440 @@ class RuntimeState extends $pb.GeneratedMessage {
   $core.bool hasGatewayEndpoint() => $_has(5);
   @$pb.TagNumber(6)
   void clearGatewayEndpoint() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<$1.Contact> get contacts => $_getList(6);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<$1.Contact> get applications => $_getList(7);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<Greeting> get greetings => $_getList(8);
+
+  /// Keep dismissals per account across logout and account changes.
+  @$pb.TagNumber(10)
+  $pb.PbList<GreetingDismissal> get dismissedGreetings => $_getList(9);
+
+  @$pb.TagNumber(11)
+  $pb.PbList<$core.String> get contactEventIds => $_getList(10);
+
+  @$pb.TagNumber(12)
+  $pb.PbList<PendingApplication> get pendingApplications => $_getList(11);
+
+  @$pb.TagNumber(13)
+  TimelineState get timeline => $_getN(12);
+  @$pb.TagNumber(13)
+  set timeline(TimelineState value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasTimeline() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearTimeline() => $_clearField(13);
+  @$pb.TagNumber(13)
+  TimelineState ensureTimeline() => $_ensure(12);
+}
+
+class TimelineState extends $pb.GeneratedMessage {
+  factory TimelineState({
+    $fixnum.Int64? syncedSeq,
+    $fixnum.Int64? readThrough,
+    $fixnum.Int64? unreadCount,
+    $core.Iterable<$2.Notification>? notifications,
+    $2.SettingsResponse? settings,
+    $core.Iterable<$core.String>? eventIds,
+    $2.FeedResponse? feed,
+    $fixnum.Int64? checkedAtMs,
+  }) {
+    final result = TimelineState._();
+    if (syncedSeq != null) result.syncedSeq = syncedSeq;
+    if (readThrough != null) result.readThrough = readThrough;
+    if (unreadCount != null) result.unreadCount = unreadCount;
+    if (notifications != null) result.notifications.addAll(notifications);
+    if (settings != null) result.settings = settings;
+    if (eventIds != null) result.eventIds.addAll(eventIds);
+    if (feed != null) result.feed = feed;
+    if (checkedAtMs != null) result.checkedAtMs = checkedAtMs;
+    return result;
+  }
+
+  TimelineState._();
+
+  factory TimelineState.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimelineState()..mergeFromBuffer(data, registry);
+  factory TimelineState.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimelineState()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TimelineState',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: TimelineState.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'syncedSeq')
+    ..aInt64(2, _omitFieldNames ? '' : 'readThrough')
+    ..aInt64(3, _omitFieldNames ? '' : 'unreadCount')
+    ..pPM<$2.Notification>(4, _omitFieldNames ? '' : 'notifications',
+        subBuilder: $2.Notification.$_createMessage)
+    ..aOM<$2.SettingsResponse>(5, _omitFieldNames ? '' : 'settings',
+        subBuilder: $2.SettingsResponse.$_createMessage)
+    ..pPS(6, _omitFieldNames ? '' : 'eventIds')
+    ..aOM<$2.FeedResponse>(7, _omitFieldNames ? '' : 'feed',
+        subBuilder: $2.FeedResponse.$_createMessage)
+    ..aInt64(8, _omitFieldNames ? '' : 'checkedAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimelineState clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimelineState copyWith(void Function(TimelineState) updates) =>
+      super.copyWith((message) => updates(message as TimelineState))
+          as TimelineState;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TimelineState() / TimelineState.new instead')
+  static TimelineState create() => TimelineState._();
+  static $pb.GeneratedMessage $_createMessage() => TimelineState._();
+  @$core.override
+  TimelineState createEmptyInstance() => TimelineState._();
+  @$core.pragma('dart2js:noInline')
+  static TimelineState getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TimelineState>(
+          TimelineState.$_createMessage);
+  static TimelineState? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get syncedSeq => $_getI64(0);
+  @$pb.TagNumber(1)
+  set syncedSeq($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSyncedSeq() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSyncedSeq() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get readThrough => $_getI64(1);
+  @$pb.TagNumber(2)
+  set readThrough($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReadThrough() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReadThrough() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get unreadCount => $_getI64(2);
+  @$pb.TagNumber(3)
+  set unreadCount($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUnreadCount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUnreadCount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$2.Notification> get notifications => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $2.SettingsResponse get settings => $_getN(4);
+  @$pb.TagNumber(5)
+  set settings($2.SettingsResponse value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSettings() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSettings() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $2.SettingsResponse ensureSettings() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get eventIds => $_getList(5);
+
+  /// Only an in-memory, revalidated first page. Never persist a friend's content.
+  @$pb.TagNumber(7)
+  $2.FeedResponse get feed => $_getN(6);
+  @$pb.TagNumber(7)
+  set feed($2.FeedResponse value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasFeed() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearFeed() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $2.FeedResponse ensureFeed() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get checkedAtMs => $_getI64(7);
+  @$pb.TagNumber(8)
+  set checkedAtMs($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCheckedAtMs() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCheckedAtMs() => $_clearField(8);
+}
+
+class PendingApplication extends $pb.GeneratedMessage {
+  factory PendingApplication({
+    $fixnum.Int64? contactId,
+    $core.String? requestId,
+  }) {
+    final result = PendingApplication._();
+    if (contactId != null) result.contactId = contactId;
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  PendingApplication._();
+
+  factory PendingApplication.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingApplication()..mergeFromBuffer(data, registry);
+  factory PendingApplication.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingApplication()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PendingApplication',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: PendingApplication.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'contactId')
+    ..aOS(2, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingApplication clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingApplication copyWith(void Function(PendingApplication) updates) =>
+      super.copyWith((message) => updates(message as PendingApplication))
+          as PendingApplication;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PendingApplication() / PendingApplication.new instead')
+  static PendingApplication create() => PendingApplication._();
+  static $pb.GeneratedMessage $_createMessage() => PendingApplication._();
+  @$core.override
+  PendingApplication createEmptyInstance() => PendingApplication._();
+  @$core.pragma('dart2js:noInline')
+  static PendingApplication getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PendingApplication>(
+          PendingApplication.$_createMessage);
+  static PendingApplication? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get contactId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set contactId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasContactId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearContactId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get requestId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set requestId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRequestId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRequestId() => $_clearField(2);
+}
+
+class Greeting extends $pb.GeneratedMessage {
+  factory Greeting({
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? applicationVersion,
+    $fixnum.Int64? acceptedAtMs,
+    $core.String? name,
+    $core.String? avatarUrl,
+    $core.bool? pinned,
+  }) {
+    final result = Greeting._();
+    if (peerId != null) result.peerId = peerId;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
+    if (acceptedAtMs != null) result.acceptedAtMs = acceptedAtMs;
+    if (name != null) result.name = name;
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (pinned != null) result.pinned = pinned;
+    return result;
+  }
+
+  Greeting._();
+
+  factory Greeting.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Greeting()..mergeFromBuffer(data, registry);
+  factory Greeting.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Greeting()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Greeting',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: Greeting.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'applicationVersion')
+    ..aInt64(3, _omitFieldNames ? '' : 'acceptedAtMs')
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..aOS(5, _omitFieldNames ? '' : 'avatarUrl')
+    ..aOB(6, _omitFieldNames ? '' : 'pinned')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Greeting clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Greeting copyWith(void Function(Greeting) updates) =>
+      super.copyWith((message) => updates(message as Greeting)) as Greeting;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Greeting() / Greeting.new instead')
+  static Greeting create() => Greeting._();
+  static $pb.GeneratedMessage $_createMessage() => Greeting._();
+  @$core.override
+  Greeting createEmptyInstance() => Greeting._();
+  @$core.pragma('dart2js:noInline')
+  static Greeting getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Greeting>(Greeting.$_createMessage);
+  static Greeting? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get applicationVersion => $_getI64(1);
+  @$pb.TagNumber(2)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApplicationVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApplicationVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get acceptedAtMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set acceptedAtMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAcceptedAtMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAcceptedAtMs() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get avatarUrl => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set avatarUrl($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAvatarUrl() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAvatarUrl() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get pinned => $_getBF(5);
+  @$pb.TagNumber(6)
+  set pinned($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPinned() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPinned() => $_clearField(6);
+}
+
+class GreetingDismissal extends $pb.GeneratedMessage {
+  factory GreetingDismissal({
+    $fixnum.Int64? ownerId,
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? applicationVersion,
+  }) {
+    final result = GreetingDismissal._();
+    if (ownerId != null) result.ownerId = ownerId;
+    if (peerId != null) result.peerId = peerId;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
+    return result;
+  }
+
+  GreetingDismissal._();
+
+  factory GreetingDismissal.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GreetingDismissal()..mergeFromBuffer(data, registry);
+  factory GreetingDismissal.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GreetingDismissal()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GreetingDismissal',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: GreetingDismissal.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'ownerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(3, _omitFieldNames ? '' : 'applicationVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GreetingDismissal clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GreetingDismissal copyWith(void Function(GreetingDismissal) updates) =>
+      super.copyWith((message) => updates(message as GreetingDismissal))
+          as GreetingDismissal;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GreetingDismissal() / GreetingDismissal.new instead')
+  static GreetingDismissal create() => GreetingDismissal._();
+  static $pb.GeneratedMessage $_createMessage() => GreetingDismissal._();
+  @$core.override
+  GreetingDismissal createEmptyInstance() => GreetingDismissal._();
+  @$core.pragma('dart2js:noInline')
+  static GreetingDismissal getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GreetingDismissal>(
+          GreetingDismissal.$_createMessage);
+  static GreetingDismissal? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get ownerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set ownerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOwnerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOwnerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get peerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set peerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeerId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get applicationVersion => $_getI64(2);
+  @$pb.TagNumber(3)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasApplicationVersion() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearApplicationVersion() => $_clearField(3);
 }
 
 class ConversationState extends $pb.GeneratedMessage {
@@ -141,9 +606,9 @@ class ConversationState extends $pb.GeneratedMessage {
     $core.String? groupId,
     $fixnum.Int64? cursor,
     $fixnum.Int64? confirmedCursor,
-    $core.Iterable<$1.Entry>? messages,
-    $1.ReadState? ownRead,
-    $1.ReadState? peerRead,
+    $core.Iterable<$3.Entry>? messages,
+    $3.ReadState? ownRead,
+    $3.ReadState? peerRead,
   }) {
     final result = ConversationState._();
     if (peerId != null) result.peerId = peerId;
@@ -173,12 +638,12 @@ class ConversationState extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'groupId')
     ..aInt64(3, _omitFieldNames ? '' : 'cursor')
     ..aInt64(4, _omitFieldNames ? '' : 'confirmedCursor')
-    ..pPM<$1.Entry>(5, _omitFieldNames ? '' : 'messages',
-        subBuilder: $1.Entry.$_createMessage)
-    ..aOM<$1.ReadState>(6, _omitFieldNames ? '' : 'ownRead',
-        subBuilder: $1.ReadState.$_createMessage)
-    ..aOM<$1.ReadState>(7, _omitFieldNames ? '' : 'peerRead',
-        subBuilder: $1.ReadState.$_createMessage)
+    ..pPM<$3.Entry>(5, _omitFieldNames ? '' : 'messages',
+        subBuilder: $3.Entry.$_createMessage)
+    ..aOM<$3.ReadState>(6, _omitFieldNames ? '' : 'ownRead',
+        subBuilder: $3.ReadState.$_createMessage)
+    ..aOM<$3.ReadState>(7, _omitFieldNames ? '' : 'peerRead',
+        subBuilder: $3.ReadState.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -240,29 +705,29 @@ class ConversationState extends $pb.GeneratedMessage {
   void clearConfirmedCursor() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $pb.PbList<$1.Entry> get messages => $_getList(4);
+  $pb.PbList<$3.Entry> get messages => $_getList(4);
 
   @$pb.TagNumber(6)
-  $1.ReadState get ownRead => $_getN(5);
+  $3.ReadState get ownRead => $_getN(5);
   @$pb.TagNumber(6)
-  set ownRead($1.ReadState value) => $_setField(6, value);
+  set ownRead($3.ReadState value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasOwnRead() => $_has(5);
   @$pb.TagNumber(6)
   void clearOwnRead() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.ReadState ensureOwnRead() => $_ensure(5);
+  $3.ReadState ensureOwnRead() => $_ensure(5);
 
   @$pb.TagNumber(7)
-  $1.ReadState get peerRead => $_getN(6);
+  $3.ReadState get peerRead => $_getN(6);
   @$pb.TagNumber(7)
-  set peerRead($1.ReadState value) => $_setField(7, value);
+  set peerRead($3.ReadState value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasPeerRead() => $_has(6);
   @$pb.TagNumber(7)
   void clearPeerRead() => $_clearField(7);
   @$pb.TagNumber(7)
-  $1.ReadState ensurePeerRead() => $_ensure(6);
+  $3.ReadState ensurePeerRead() => $_ensure(6);
 }
 
 class PendingSend extends $pb.GeneratedMessage {
@@ -270,8 +735,8 @@ class PendingSend extends $pb.GeneratedMessage {
     $core.String? clientMsgId,
     $fixnum.Int64? peerId,
     $core.String? groupId,
-    $1.Kind? kind,
-    $1.MessageContent? content,
+    $3.Kind? kind,
+    $3.MessageContent? content,
   }) {
     final result = PendingSend._();
     if (clientMsgId != null) result.clientMsgId = clientMsgId;
@@ -298,9 +763,9 @@ class PendingSend extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'clientMsgId')
     ..aInt64(2, _omitFieldNames ? '' : 'peerId')
     ..aOS(3, _omitFieldNames ? '' : 'groupId')
-    ..aE<$1.Kind>(5, _omitFieldNames ? '' : 'kind', enumValues: $1.Kind.values)
-    ..aOM<$1.MessageContent>(6, _omitFieldNames ? '' : 'content',
-        subBuilder: $1.MessageContent.$_createMessage)
+    ..aE<$3.Kind>(5, _omitFieldNames ? '' : 'kind', enumValues: $3.Kind.values)
+    ..aOM<$3.MessageContent>(6, _omitFieldNames ? '' : 'content',
+        subBuilder: $3.MessageContent.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -353,24 +818,24 @@ class PendingSend extends $pb.GeneratedMessage {
   void clearGroupId() => $_clearField(3);
 
   @$pb.TagNumber(5)
-  $1.Kind get kind => $_getN(3);
+  $3.Kind get kind => $_getN(3);
   @$pb.TagNumber(5)
-  set kind($1.Kind value) => $_setField(5, value);
+  set kind($3.Kind value) => $_setField(5, value);
   @$pb.TagNumber(5)
   $core.bool hasKind() => $_has(3);
   @$pb.TagNumber(5)
   void clearKind() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $1.MessageContent get content => $_getN(4);
+  $3.MessageContent get content => $_getN(4);
   @$pb.TagNumber(6)
-  set content($1.MessageContent value) => $_setField(6, value);
+  set content($3.MessageContent value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasContent() => $_has(4);
   @$pb.TagNumber(6)
   void clearContent() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.MessageContent ensureContent() => $_ensure(4);
+  $3.MessageContent ensureContent() => $_ensure(4);
 }
 
 class RuntimeEvent extends $pb.GeneratedMessage {
@@ -381,9 +846,9 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     $fixnum.Int64? messageId,
     $core.String? detail,
     $core.String? eventId,
-    $2.Notification? notification,
-    $3.ServiceError? error,
-    $1.Entry? message,
+    $4.Notification? notification,
+    $5.ServiceError? error,
+    $3.Entry? message,
   }) {
     final result = RuntimeEvent._();
     if (kind != null) result.kind = kind;
@@ -418,12 +883,12 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'messageId')
     ..aOS(5, _omitFieldNames ? '' : 'detail')
     ..aOS(6, _omitFieldNames ? '' : 'eventId')
-    ..aOM<$2.Notification>(7, _omitFieldNames ? '' : 'notification',
-        subBuilder: $2.Notification.$_createMessage)
-    ..aOM<$3.ServiceError>(8, _omitFieldNames ? '' : 'error',
-        subBuilder: $3.ServiceError.$_createMessage)
-    ..aOM<$1.Entry>(9, _omitFieldNames ? '' : 'message',
-        subBuilder: $1.Entry.$_createMessage)
+    ..aOM<$4.Notification>(7, _omitFieldNames ? '' : 'notification',
+        subBuilder: $4.Notification.$_createMessage)
+    ..aOM<$5.ServiceError>(8, _omitFieldNames ? '' : 'error',
+        subBuilder: $5.ServiceError.$_createMessage)
+    ..aOM<$3.Entry>(9, _omitFieldNames ? '' : 'message',
+        subBuilder: $3.Entry.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -503,37 +968,37 @@ class RuntimeEvent extends $pb.GeneratedMessage {
   void clearEventId() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $2.Notification get notification => $_getN(6);
+  $4.Notification get notification => $_getN(6);
   @$pb.TagNumber(7)
-  set notification($2.Notification value) => $_setField(7, value);
+  set notification($4.Notification value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasNotification() => $_has(6);
   @$pb.TagNumber(7)
   void clearNotification() => $_clearField(7);
   @$pb.TagNumber(7)
-  $2.Notification ensureNotification() => $_ensure(6);
+  $4.Notification ensureNotification() => $_ensure(6);
 
   @$pb.TagNumber(8)
-  $3.ServiceError get error => $_getN(7);
+  $5.ServiceError get error => $_getN(7);
   @$pb.TagNumber(8)
-  set error($3.ServiceError value) => $_setField(8, value);
+  set error($5.ServiceError value) => $_setField(8, value);
   @$pb.TagNumber(8)
   $core.bool hasError() => $_has(7);
   @$pb.TagNumber(8)
   void clearError() => $_clearField(8);
   @$pb.TagNumber(8)
-  $3.ServiceError ensureError() => $_ensure(7);
+  $5.ServiceError ensureError() => $_ensure(7);
 
   @$pb.TagNumber(9)
-  $1.Entry get message => $_getN(8);
+  $3.Entry get message => $_getN(8);
   @$pb.TagNumber(9)
-  set message($1.Entry value) => $_setField(9, value);
+  set message($3.Entry value) => $_setField(9, value);
   @$pb.TagNumber(9)
   $core.bool hasMessage() => $_has(8);
   @$pb.TagNumber(9)
   void clearMessage() => $_clearField(9);
   @$pb.TagNumber(9)
-  $1.Entry ensureMessage() => $_ensure(8);
+  $3.Entry ensureMessage() => $_ensure(8);
 }
 
 const $core.bool _omitFieldNames =
