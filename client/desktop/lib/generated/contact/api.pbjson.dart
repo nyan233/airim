@@ -96,6 +96,10 @@ const Contact$json = {
     },
     {'1': 'remark', '3': 5, '4': 1, '5': 9, '10': 'remark'},
     {'1': 'label', '3': 6, '4': 1, '5': 9, '10': 'label'},
+    {'1': 'applied_at_ms', '3': 7, '4': 1, '5': 3, '10': 'appliedAtMs'},
+    {'1': 'expires_at_ms', '3': 8, '4': 1, '5': 3, '10': 'expiresAtMs'},
+    {'1': 'accepted_at_ms', '3': 9, '4': 1, '5': 3, '10': 'acceptedAtMs'},
+    {'1': 'can_greet', '3': 10, '4': 1, '5': 8, '10': 'canGreet'},
   ],
 };
 
@@ -104,7 +108,48 @@ final $typed_data.Uint8List contactDescriptor = $convert.base64Decode(
     'CgdDb250YWN0EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZBIhCgxyZXF1ZXN0ZWRfYnkYAiABKA'
     'NSC3JlcXVlc3RlZEJ5Ei8KE2FwcGxpY2F0aW9uX3ZlcnNpb24YAyABKANSEmFwcGxpY2F0aW9u'
     'VmVyc2lvbhIqCgVzdGF0ZRgEIAEoDjIULmFpcmltLmNvbnRhY3QuU3RhdGVSBXN0YXRlEhYKBn'
-    'JlbWFyaxgFIAEoCVIGcmVtYXJrEhQKBWxhYmVsGAYgASgJUgVsYWJlbA==');
+    'JlbWFyaxgFIAEoCVIGcmVtYXJrEhQKBWxhYmVsGAYgASgJUgVsYWJlbBIiCg1hcHBsaWVkX2F0'
+    'X21zGAcgASgDUgthcHBsaWVkQXRNcxIiCg1leHBpcmVzX2F0X21zGAggASgDUgtleHBpcmVzQX'
+    'RNcxIkCg5hY2NlcHRlZF9hdF9tcxgJIAEoA1IMYWNjZXB0ZWRBdE1zEhsKCWNhbl9ncmVldBgK'
+    'IAEoCFIIY2FuR3JlZXQ=');
+
+@$core.Deprecated('Use applyRequestDescriptor instead')
+const ApplyRequest$json = {
+  '1': 'ApplyRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'contact_id', '3': 2, '4': 1, '5': 3, '10': 'contactId'},
+    {'1': 'request_id', '3': 3, '4': 1, '5': 9, '10': 'requestId'},
+  ],
+};
+
+/// Descriptor for `ApplyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List applyRequestDescriptor = $convert.base64Decode(
+    'CgxBcHBseVJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2VuEh0KCm'
+    'NvbnRhY3RfaWQYAiABKANSCWNvbnRhY3RJZBIdCgpyZXF1ZXN0X2lkGAMgASgJUglyZXF1ZXN0'
+    'SWQ=');
+
+@$core.Deprecated('Use contactAcceptedHintDescriptor instead')
+const ContactAcceptedHint$json = {
+  '1': 'ContactAcceptedHint',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+    {
+      '1': 'application_version',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'applicationVersion'
+    },
+    {'1': 'accepted_at_ms', '3': 3, '4': 1, '5': 3, '10': 'acceptedAtMs'},
+  ],
+};
+
+/// Descriptor for `ContactAcceptedHint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactAcceptedHintDescriptor = $convert.base64Decode(
+    'ChNDb250YWN0QWNjZXB0ZWRIaW50EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZBIvChNhcHBsaW'
+    'NhdGlvbl92ZXJzaW9uGAIgASgDUhJhcHBsaWNhdGlvblZlcnNpb24SJAoOYWNjZXB0ZWRfYXRf'
+    'bXMYAyABKANSDGFjY2VwdGVkQXRNcw==');
 
 @$core.Deprecated('Use peerRequestDescriptor instead')
 const PeerRequest$json = {
@@ -274,13 +319,21 @@ const RelationshipResponse$json = {
       '10': 'status'
     },
     {'1': 'accepted', '3': 2, '4': 1, '5': 8, '10': 'accepted'},
+    {
+      '1': 'application_version',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '10': 'applicationVersion'
+    },
   ],
 };
 
 /// Descriptor for `RelationshipResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List relationshipResponseDescriptor = $convert.base64Decode(
     'ChRSZWxhdGlvbnNoaXBSZXNwb25zZRItCgZzdGF0dXMYASABKAsyFS5haXJpbS5jb250YWN0Ll'
-    'N0YXR1c1IGc3RhdHVzEhoKCGFjY2VwdGVkGAIgASgIUghhY2NlcHRlZA==');
+    'N0YXR1c1IGc3RhdHVzEhoKCGFjY2VwdGVkGAIgASgIUghhY2NlcHRlZBIvChNhcHBsaWNhdGlv'
+    'bl92ZXJzaW9uGAMgASgDUhJhcHBsaWNhdGlvblZlcnNpb24=');
 
 @$core.Deprecated('Use notificationHintDescriptor instead')
 const NotificationHint$json = {
@@ -294,12 +347,82 @@ const NotificationHint$json = {
 final $typed_data.Uint8List notificationHintDescriptor = $convert.base64Decode(
     'ChBOb3RpZmljYXRpb25IaW50EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZA==');
 
+@$core.Deprecated('Use friendsRequestDescriptor instead')
+const FriendsRequest$json = {
+  '1': 'FriendsRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'after_peer_id', '3': 2, '4': 1, '5': 3, '10': 'afterPeerId'},
+  ],
+};
+
+/// Descriptor for `FriendsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List friendsRequestDescriptor = $convert.base64Decode(
+    'Cg5GcmllbmRzUmVxdWVzdBIXCgd1c2VyX2lkGAEgASgDUgZ1c2VySWQSIgoNYWZ0ZXJfcGVlcl'
+    '9pZBgCIAEoA1ILYWZ0ZXJQZWVySWQ=');
+
+@$core.Deprecated('Use friendDescriptor instead')
+const Friend$json = {
+  '1': 'Friend',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+    {
+      '1': 'application_version',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'applicationVersion'
+    },
+  ],
+};
+
+/// Descriptor for `Friend`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List friendDescriptor = $convert.base64Decode(
+    'CgZGcmllbmQSFwoHcGVlcl9pZBgBIAEoA1IGcGVlcklkEi8KE2FwcGxpY2F0aW9uX3ZlcnNpb2'
+    '4YAiABKANSEmFwcGxpY2F0aW9uVmVyc2lvbg==');
+
+@$core.Deprecated('Use friendsResponseDescriptor instead')
+const FriendsResponse$json = {
+  '1': 'FriendsResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.contact.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'friends',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.contact.Friend',
+      '10': 'friends'
+    },
+    {'1': 'next_peer_id', '3': 3, '4': 1, '5': 3, '10': 'nextPeerId'},
+  ],
+};
+
+/// Descriptor for `FriendsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List friendsResponseDescriptor = $convert.base64Decode(
+    'Cg9GcmllbmRzUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0uY29udGFjdC5TdGF0dX'
+    'NSBnN0YXR1cxIvCgdmcmllbmRzGAIgAygLMhUuYWlyaW0uY29udGFjdC5GcmllbmRSB2ZyaWVu'
+    'ZHMSIAoMbmV4dF9wZWVyX2lkGAMgASgDUgpuZXh0UGVlcklk');
+
 const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
   '1': 'contact',
   '2': [
     {
-      '1': 'Apply',
+      '1': 'Get',
       '2': '.airim.contact.PeerRequest',
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
+    },
+    {
+      '1': 'Apply',
+      '2': '.airim.contact.ApplyRequest',
       '3': '.airim.contact.ContactResponse',
       '4': {}
     },
@@ -328,6 +451,12 @@ const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
       '4': {}
     },
     {
+      '1': 'ListFriends',
+      '2': '.airim.contact.FriendsRequest',
+      '3': '.airim.contact.FriendsResponse',
+      '4': {}
+    },
+    {
       '1': 'CheckRelationship',
       '2': '.airim.contact.RelationshipRequest',
       '3': '.airim.contact.RelationshipResponse',
@@ -344,23 +473,30 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.contact.ContactResponse': ContactResponse$json,
   '.airim.contact.Status': Status$json,
   '.airim.contact.Contact': Contact$json,
+  '.airim.contact.ApplyRequest': ApplyRequest$json,
   '.airim.contact.RespondRequest': RespondRequest$json,
   '.airim.contact.UpdateRequest': UpdateRequest$json,
   '.airim.contact.ListRequest': ListRequest$json,
   '.airim.contact.ListResponse': ListResponse$json,
+  '.airim.contact.FriendsRequest': FriendsRequest$json,
+  '.airim.contact.FriendsResponse': FriendsResponse$json,
+  '.airim.contact.Friend': Friend$json,
   '.airim.contact.RelationshipRequest': RelationshipRequest$json,
   '.airim.contact.RelationshipResponse': RelationshipResponse$json,
 };
 
 /// Descriptor for `contact`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List contactServiceDescriptor = $convert.base64Decode(
-    'Cgdjb250YWN0EkkKBUFwcGx5EhouYWlyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLm'
-    'NvbnRhY3QuQ29udGFjdFJlc3BvbnNlIgTQ8xgCEk4KB1Jlc3BvbmQSHS5haXJpbS5jb250YWN0'
-    'LlJlc3BvbmRSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISSg'
-    'oGUmVtb3ZlEhouYWlyaW0uY29udGFjdC5QZWVyUmVxdWVzdBoeLmFpcmltLmNvbnRhY3QuQ29u'
-    'dGFjdFJlc3BvbnNlIgTQ8xgCEkwKBlVwZGF0ZRIcLmFpcmltLmNvbnRhY3QuVXBkYXRlUmVxdW'
-    'VzdBoeLmFpcmltLmNvbnRhY3QuQ29udGFjdFJlc3BvbnNlIgTQ8xgCEkUKBExpc3QSGi5haXJp'
-    'bS5jb250YWN0Lkxpc3RSZXF1ZXN0GhsuYWlyaW0uY29udGFjdC5MaXN0UmVzcG9uc2UiBNDzGA'
-    'ISYgoRQ2hlY2tSZWxhdGlvbnNoaXASIi5haXJpbS5jb250YWN0LlJlbGF0aW9uc2hpcFJlcXVl'
-    'c3QaIy5haXJpbS5jb250YWN0LlJlbGF0aW9uc2hpcFJlc3BvbnNlIgTQ8xgBGgjg8xgB6PMYAg'
-    '==');
+    'Cgdjb250YWN0ElYKA0dldBIaLmFpcmltLmNvbnRhY3QuUGVlclJlcXVlc3QaHi5haXJpbS5jb2'
+    '50YWN0LkNvbnRhY3RSZXNwb25zZSITyvMYC2NvbnRhY3RzLmdv0PMYAhJKCgVBcHBseRIbLmFp'
+    'cmltLmNvbnRhY3QuQXBwbHlSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2'
+    'UiBNDzGAISTgoHUmVzcG9uZBIdLmFpcmltLmNvbnRhY3QuUmVzcG9uZFJlcXVlc3QaHi5haXJp'
+    'bS5jb250YWN0LkNvbnRhY3RSZXNwb25zZSIE0PMYAhJKCgZSZW1vdmUSGi5haXJpbS5jb250YW'
+    'N0LlBlZXJSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISTAoG'
+    'VXBkYXRlEhwuYWlyaW0uY29udGFjdC5VcGRhdGVSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db2'
+    '50YWN0UmVzcG9uc2UiBNDzGAISRQoETGlzdBIaLmFpcmltLmNvbnRhY3QuTGlzdFJlcXVlc3Qa'
+    'Gy5haXJpbS5jb250YWN0Lkxpc3RSZXNwb25zZSIE0PMYAhJgCgtMaXN0RnJpZW5kcxIdLmFpcm'
+    'ltLmNvbnRhY3QuRnJpZW5kc1JlcXVlc3QaHi5haXJpbS5jb250YWN0LkZyaWVuZHNSZXNwb25z'
+    'ZSISyvMYCmZyaWVuZHMuZ2/Q8xgBEmIKEUNoZWNrUmVsYXRpb25zaGlwEiIuYWlyaW0uY29udG'
+    'FjdC5SZWxhdGlvbnNoaXBSZXF1ZXN0GiMuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXNw'
+    'b25zZSIE0PMYARoI4PMYAejzGAI=');

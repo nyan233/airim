@@ -111,6 +111,10 @@ class Contact extends $pb.GeneratedMessage {
     State? state,
     $core.String? remark,
     $core.String? label,
+    $fixnum.Int64? appliedAtMs,
+    $fixnum.Int64? expiresAtMs,
+    $fixnum.Int64? acceptedAtMs,
+    $core.bool? canGreet,
   }) {
     final result = Contact._();
     if (peerId != null) result.peerId = peerId;
@@ -120,6 +124,10 @@ class Contact extends $pb.GeneratedMessage {
     if (state != null) result.state = state;
     if (remark != null) result.remark = remark;
     if (label != null) result.label = label;
+    if (appliedAtMs != null) result.appliedAtMs = appliedAtMs;
+    if (expiresAtMs != null) result.expiresAtMs = expiresAtMs;
+    if (acceptedAtMs != null) result.acceptedAtMs = acceptedAtMs;
+    if (canGreet != null) result.canGreet = canGreet;
     return result;
   }
 
@@ -142,6 +150,10 @@ class Contact extends $pb.GeneratedMessage {
     ..aE<State>(4, _omitFieldNames ? '' : 'state', enumValues: State.values)
     ..aOS(5, _omitFieldNames ? '' : 'remark')
     ..aOS(6, _omitFieldNames ? '' : 'label')
+    ..aInt64(7, _omitFieldNames ? '' : 'appliedAtMs')
+    ..aInt64(8, _omitFieldNames ? '' : 'expiresAtMs')
+    ..aInt64(9, _omitFieldNames ? '' : 'acceptedAtMs')
+    ..aOB(10, _omitFieldNames ? '' : 'canGreet')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -217,6 +229,206 @@ class Contact extends $pb.GeneratedMessage {
   $core.bool hasLabel() => $_has(5);
   @$pb.TagNumber(6)
   void clearLabel() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get appliedAtMs => $_getI64(6);
+  @$pb.TagNumber(7)
+  set appliedAtMs($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAppliedAtMs() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAppliedAtMs() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get expiresAtMs => $_getI64(7);
+  @$pb.TagNumber(8)
+  set expiresAtMs($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasExpiresAtMs() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearExpiresAtMs() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get acceptedAtMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set acceptedAtMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAcceptedAtMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAcceptedAtMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get canGreet => $_getBF(9);
+  @$pb.TagNumber(10)
+  set canGreet($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCanGreet() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCanGreet() => $_clearField(10);
+}
+
+class ApplyRequest extends $pb.GeneratedMessage {
+  factory ApplyRequest({
+    $core.String? sessionToken,
+    $fixnum.Int64? contactId,
+    $core.String? requestId,
+  }) {
+    final result = ApplyRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (contactId != null) result.contactId = contactId;
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  ApplyRequest._();
+
+  factory ApplyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApplyRequest()..mergeFromBuffer(data, registry);
+  factory ApplyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApplyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ApplyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: ApplyRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aInt64(2, _omitFieldNames ? '' : 'contactId')
+    ..aOS(3, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApplyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApplyRequest copyWith(void Function(ApplyRequest) updates) =>
+      super.copyWith((message) => updates(message as ApplyRequest))
+          as ApplyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ApplyRequest() / ApplyRequest.new instead')
+  static ApplyRequest create() => ApplyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ApplyRequest._();
+  @$core.override
+  ApplyRequest createEmptyInstance() => ApplyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ApplyRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ApplyRequest>(
+          ApplyRequest.$_createMessage);
+  static ApplyRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get contactId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set contactId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasContactId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearContactId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get requestId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set requestId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRequestId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRequestId() => $_clearField(3);
+}
+
+class ContactAcceptedHint extends $pb.GeneratedMessage {
+  factory ContactAcceptedHint({
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? applicationVersion,
+    $fixnum.Int64? acceptedAtMs,
+  }) {
+    final result = ContactAcceptedHint._();
+    if (peerId != null) result.peerId = peerId;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
+    if (acceptedAtMs != null) result.acceptedAtMs = acceptedAtMs;
+    return result;
+  }
+
+  ContactAcceptedHint._();
+
+  factory ContactAcceptedHint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactAcceptedHint()..mergeFromBuffer(data, registry);
+  factory ContactAcceptedHint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactAcceptedHint()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactAcceptedHint',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: ContactAcceptedHint.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'applicationVersion')
+    ..aInt64(3, _omitFieldNames ? '' : 'acceptedAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactAcceptedHint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactAcceptedHint copyWith(void Function(ContactAcceptedHint) updates) =>
+      super.copyWith((message) => updates(message as ContactAcceptedHint))
+          as ContactAcceptedHint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ContactAcceptedHint() / ContactAcceptedHint.new instead')
+  static ContactAcceptedHint create() => ContactAcceptedHint._();
+  static $pb.GeneratedMessage $_createMessage() => ContactAcceptedHint._();
+  @$core.override
+  ContactAcceptedHint createEmptyInstance() => ContactAcceptedHint._();
+  @$core.pragma('dart2js:noInline')
+  static ContactAcceptedHint getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ContactAcceptedHint>(
+          ContactAcceptedHint.$_createMessage);
+  static ContactAcceptedHint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get applicationVersion => $_getI64(1);
+  @$pb.TagNumber(2)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApplicationVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApplicationVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get acceptedAtMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set acceptedAtMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAcceptedAtMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAcceptedAtMs() => $_clearField(3);
 }
 
 class PeerRequest extends $pb.GeneratedMessage {
@@ -796,10 +1008,13 @@ class RelationshipResponse extends $pb.GeneratedMessage {
   factory RelationshipResponse({
     Status? status,
     $core.bool? accepted,
+    $fixnum.Int64? applicationVersion,
   }) {
     final result = RelationshipResponse._();
     if (status != null) result.status = status;
     if (accepted != null) result.accepted = accepted;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
     return result;
   }
 
@@ -819,6 +1034,7 @@ class RelationshipResponse extends $pb.GeneratedMessage {
     ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
         subBuilder: Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'accepted')
+    ..aInt64(3, _omitFieldNames ? '' : 'applicationVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -863,6 +1079,15 @@ class RelationshipResponse extends $pb.GeneratedMessage {
   $core.bool hasAccepted() => $_has(1);
   @$pb.TagNumber(2)
   void clearAccepted() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get applicationVersion => $_getI64(2);
+  @$pb.TagNumber(3)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasApplicationVersion() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearApplicationVersion() => $_clearField(3);
 }
 
 /// contact.changed is an invalidation hint; clients fetch authoritative contact state.
@@ -923,13 +1148,233 @@ class NotificationHint extends $pb.GeneratedMessage {
   void clearPeerId() => $_clearField(1);
 }
 
+class FriendsRequest extends $pb.GeneratedMessage {
+  factory FriendsRequest({
+    $fixnum.Int64? userId,
+    $fixnum.Int64? afterPeerId,
+  }) {
+    final result = FriendsRequest._();
+    if (userId != null) result.userId = userId;
+    if (afterPeerId != null) result.afterPeerId = afterPeerId;
+    return result;
+  }
+
+  FriendsRequest._();
+
+  factory FriendsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FriendsRequest()..mergeFromBuffer(data, registry);
+  factory FriendsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FriendsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FriendsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: FriendsRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'userId')
+    ..aInt64(2, _omitFieldNames ? '' : 'afterPeerId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FriendsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FriendsRequest copyWith(void Function(FriendsRequest) updates) =>
+      super.copyWith((message) => updates(message as FriendsRequest))
+          as FriendsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FriendsRequest() / FriendsRequest.new instead')
+  static FriendsRequest create() => FriendsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => FriendsRequest._();
+  @$core.override
+  FriendsRequest createEmptyInstance() => FriendsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static FriendsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<FriendsRequest>(
+          FriendsRequest.$_createMessage);
+  static FriendsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get userId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set userId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get afterPeerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set afterPeerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfterPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfterPeerId() => $_clearField(2);
+}
+
+class Friend extends $pb.GeneratedMessage {
+  factory Friend({
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? applicationVersion,
+  }) {
+    final result = Friend._();
+    if (peerId != null) result.peerId = peerId;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
+    return result;
+  }
+
+  Friend._();
+
+  factory Friend.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Friend()..mergeFromBuffer(data, registry);
+  factory Friend.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Friend()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Friend',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: Friend.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'applicationVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Friend clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Friend copyWith(void Function(Friend) updates) =>
+      super.copyWith((message) => updates(message as Friend)) as Friend;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Friend() / Friend.new instead')
+  static Friend create() => Friend._();
+  static $pb.GeneratedMessage $_createMessage() => Friend._();
+  @$core.override
+  Friend createEmptyInstance() => Friend._();
+  @$core.pragma('dart2js:noInline')
+  static Friend getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Friend>(Friend.$_createMessage);
+  static Friend? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get applicationVersion => $_getI64(1);
+  @$pb.TagNumber(2)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApplicationVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApplicationVersion() => $_clearField(2);
+}
+
+class FriendsResponse extends $pb.GeneratedMessage {
+  factory FriendsResponse({
+    Status? status,
+    $core.Iterable<Friend>? friends,
+    $fixnum.Int64? nextPeerId,
+  }) {
+    final result = FriendsResponse._();
+    if (status != null) result.status = status;
+    if (friends != null) result.friends.addAll(friends);
+    if (nextPeerId != null) result.nextPeerId = nextPeerId;
+    return result;
+  }
+
+  FriendsResponse._();
+
+  factory FriendsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FriendsResponse()..mergeFromBuffer(data, registry);
+  factory FriendsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FriendsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FriendsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: FriendsResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..pPM<Friend>(2, _omitFieldNames ? '' : 'friends',
+        subBuilder: Friend.$_createMessage)
+    ..aInt64(3, _omitFieldNames ? '' : 'nextPeerId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FriendsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FriendsResponse copyWith(void Function(FriendsResponse) updates) =>
+      super.copyWith((message) => updates(message as FriendsResponse))
+          as FriendsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FriendsResponse() / FriendsResponse.new instead')
+  static FriendsResponse create() => FriendsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => FriendsResponse._();
+  @$core.override
+  FriendsResponse createEmptyInstance() => FriendsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static FriendsResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<FriendsResponse>(
+          FriendsResponse.$_createMessage);
+  static FriendsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<Friend> get friends => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get nextPeerId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set nextPeerId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNextPeerId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNextPeerId() => $_clearField(3);
+}
+
 class contactApi {
   final $pb.RpcClient _client;
 
   contactApi(this._client);
 
-  $async.Future<ContactResponse> apply(
+  $async.Future<ContactResponse> get(
           $pb.ClientContext? ctx, PeerRequest request) =>
+      _client.invoke<ContactResponse>(
+          ctx, 'contact', 'Get', request, ContactResponse());
+  $async.Future<ContactResponse> apply(
+          $pb.ClientContext? ctx, ApplyRequest request) =>
       _client.invoke<ContactResponse>(
           ctx, 'contact', 'Apply', request, ContactResponse());
   $async.Future<ContactResponse> respond(
@@ -948,6 +1393,10 @@ class contactApi {
           $pb.ClientContext? ctx, ListRequest request) =>
       _client.invoke<ListResponse>(
           ctx, 'contact', 'List', request, ListResponse());
+  $async.Future<FriendsResponse> listFriends(
+          $pb.ClientContext? ctx, FriendsRequest request) =>
+      _client.invoke<FriendsResponse>(
+          ctx, 'contact', 'ListFriends', request, FriendsResponse());
   $async.Future<RelationshipResponse> checkRelationship(
           $pb.ClientContext? ctx, RelationshipRequest request) =>
       _client.invoke<RelationshipResponse>(
