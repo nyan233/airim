@@ -2,6 +2,8 @@
 
 airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）管理。项目所有微服务和所有客户端的源码都应放在本仓库中开发和维护。
 
+设计、实现或评审 Flutter 客户端和 adminweb 的界面与交互时，可按任务查阅 [`$airim-ux`](.agents/skills/airim-ux/SKILL.md) 中的状态、布局与验证指引。
+
 ## 后端
 
 开发或排查基础设施、从业务服务接入 infra 时，可按任务查阅 [`$airim-infra`](.agents/skills/airim-infra/SKILL.md) 中的操作与验证指引。
