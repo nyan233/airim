@@ -30,6 +30,7 @@ const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login AC
 /contacts    /peer USER_ID    /share CONTACT_ID    /confirm    /card MESSAGE_ID
 /remove USER_ID    /block USER_ID    /unblock USER_ID
 /name NAME    /signature [TEXT]    /remark USER_ID [TEXT]    /label USER_ID [TEXT]
+/tl help    /tl feed    /tl inbox    /tl text TEXT
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
 /revoke MESSAGE_ID    /history    /sync    /help    /quit
 Enter a message on its own line to send it to the selected chat.`
@@ -47,6 +48,7 @@ func (c conversation) String() string {
 }
 
 type terminal struct {
+	timeline  timelineCLI
 	discovery discovery
 	runtime   *core.Runtime
 	chat      conversation
@@ -188,6 +190,8 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 	command, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	switch command {
+	case "/tl":
+		return t.timelineCommand(ctx, arg)
 	case "/help":
 		t.out(commands)
 	case "/me":
@@ -200,6 +204,7 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		}
 		t.chat = conversation{}
 		t.discovery = discovery{}
+		t.timeline = timelineCLI{}
 		t.out("Signed out.")
 	case "/view", "/name", "/signature", "/remark", "/label", "/find", "/more", "/profile", "/apply", "/qr", "/refreshqr", "/scan", "/requests", "/accept", "/decline", "/contacts", "/share", "/confirm", "/card", "/remove", "/block", "/unblock":
 		return t.contactCommand(ctx, command, arg)
@@ -264,6 +269,7 @@ func (t *terminal) authenticate(ctx context.Context, command, arg string) error 
 	if err == nil {
 		t.chat = conversation{}
 		t.discovery = discovery{}
+		t.timeline = timelineCLI{}
 		clear(t.sent[:])
 		t.me()
 	}
@@ -365,6 +371,8 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 			}
 			t.printEntry(chat, entry)
 		}
+	case clientpb.EventKind_TIMELINE_CHANGED:
+		t.updateStatus()
 	case clientpb.EventKind_ERROR:
 		t.out("airim: " + visible(event.GetDetail()))
 	case clientpb.EventKind_CONNECTED, clientpb.EventKind_DISCONNECTED, clientpb.EventKind_STATE:
@@ -409,6 +417,9 @@ func (t *terminal) updateStatus() {
 	}
 	if incoming > 0 {
 		account += fmt.Sprintf(" · %d requests", incoming)
+	}
+	if n := state.GetTimeline().GetUnreadCount(); n > 0 {
+		account += fmt.Sprintf(" · Moments %d", n)
 	}
 	chat := "No chat selected"
 	if t.chat != (conversation{}) {

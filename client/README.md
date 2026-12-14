@@ -36,6 +36,20 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 
 为不同客户端实例选择独立的状态文件。文件内包含会话凭据、消息缓存及待发送消息。使用 `-state ""` 可以在进程内临时保存状态。
 
+### 朋友圈命令
+
+两个账号成为好友后，在第一个终端用 `/tl text 周末见` 发布。第二个终端用 `/tl feed` 读取动态 ID，依次执行 `/tl like POST` 和 `/tl comment POST 好的`。第一个终端用 `/tl inbox` 查看提醒，再执行 `/tl read` 确认本次读到的上界。将下列大写参数替换成实际值。
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看 | `/tl mine`、`/tl user USER_ID`、`/tl get POST`、`/tl check POST`、`/tl next` |
+| 图文与视频 | `/tl upload FILE` 返回资源 ID。用 `/tl images ID1,ID2 配文` 或 `/tl video VIDEO_ID 3000 COVER_ID 配文` 发布。时长单位为毫秒，无封面填 `-` |
+| 下载 | `/tl save POST RESOURCE FILE` 逐块鉴权，下载完整后写入新文件 |
+| 链接 | `/tl link URL 配文` 直接分享。`/tl preview URL 配文` 主动获取预览，失败时沿用原网址 |
+| 互动 | `/tl unlike POST`、`/tl likes POST`、`/tl comments POST`、`/tl inbox BEFORE_SEQ` |
+| 隐私 | `/tl window` 查询期限和版本，`/tl window 7d VERSION` 修改。可选 `3d`、`7d`、`1m`、`6m`、`all`。用 `/tl allow USER_ID` 查询我给对方的权限与版本，`/tl allow USER_ID no VERSION` 关闭，`yes` 恢复 |
+| 撤回与重试 | `/tl revoke POST` 撤回自己的动态。写入结果未知时，当前终端可用 `/tl retry` 沿用原请求标识，或用 `/tl discard` 丢弃待重试请求，后者不会撤销服务端写入 |
+
 ## Go 库
 
 将 `github.com/nyan233/airim/client/core` 和相应服务的 PB 包导入 Go 应用。在仓库内开发时，从 `client/` 执行 `go test ./...`。
