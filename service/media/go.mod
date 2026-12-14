@@ -7,6 +7,7 @@ toolchain go1.24.6
 require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/message v0.0.0
+	github.com/nyan233/airim/service/timeline v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
 	google.golang.org/protobuf v1.36.8
@@ -15,7 +16,6 @@ require (
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/kr/text v0.2.0 // indirect
 	github.com/lafikl/consistent v0.0.0-20220512074542-bdd3606bfc3e // indirect
 	github.com/lesismal/llib v1.2.5 // indirect
 	github.com/lesismal/nbio v1.7.2 // indirect
@@ -44,3 +44,5 @@ replace github.com/nyan233/airim/service/group => ../group
 replace github.com/nyan233/airim/service/key => ../key
 
 replace github.com/nyan233/airim/service/contact => ../contact
+
+replace github.com/nyan233/airim/service/timeline => ../timeline
