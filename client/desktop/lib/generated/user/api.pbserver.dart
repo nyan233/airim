@@ -27,6 +27,14 @@ abstract class userServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.LoginRequest request);
   $async.Future<$0.LogoutResponse> logout(
       $pb.ServerContext ctx, $0.LogoutRequest request);
+  $async.Future<$0.SearchProfilesResponse> searchProfiles(
+      $pb.ServerContext ctx, $0.SearchProfilesRequest request);
+  $async.Future<$0.ContactQRResponse> issueContactQR(
+      $pb.ServerContext ctx, $0.IssueContactQRRequest request);
+  $async.Future<$0.ProfileResponse> resolveContactQR(
+      $pb.ServerContext ctx, $0.ResolveContactQRRequest request);
+  $async.Future<$0.AllowedPeersResponse> allowedPeers(
+      $pb.ServerContext ctx, $0.AllowedPeersRequest request);
   $async.Future<$0.ProfileResponse> getProfile(
       $pb.ServerContext ctx, $0.GetProfileRequest request);
   $async.Future<$0.MyProfileResponse> getMyProfile(
@@ -72,6 +80,14 @@ abstract class userServiceBase extends $pb.GeneratedService {
         return $0.LoginRequest();
       case 'Logout':
         return $0.LogoutRequest();
+      case 'SearchProfiles':
+        return $0.SearchProfilesRequest();
+      case 'IssueContactQR':
+        return $0.IssueContactQRRequest();
+      case 'ResolveContactQR':
+        return $0.ResolveContactQRRequest();
+      case 'AllowedPeers':
+        return $0.AllowedPeersRequest();
       case 'GetProfile':
         return $0.GetProfileRequest();
       case 'GetMyProfile':
@@ -122,6 +138,14 @@ abstract class userServiceBase extends $pb.GeneratedService {
         return login(ctx, request as $0.LoginRequest);
       case 'Logout':
         return logout(ctx, request as $0.LogoutRequest);
+      case 'SearchProfiles':
+        return searchProfiles(ctx, request as $0.SearchProfilesRequest);
+      case 'IssueContactQR':
+        return issueContactQR(ctx, request as $0.IssueContactQRRequest);
+      case 'ResolveContactQR':
+        return resolveContactQR(ctx, request as $0.ResolveContactQRRequest);
+      case 'AllowedPeers':
+        return allowedPeers(ctx, request as $0.AllowedPeersRequest);
       case 'GetProfile':
         return getProfile(ctx, request as $0.GetProfileRequest);
       case 'GetMyProfile':

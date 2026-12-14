@@ -47,6 +47,14 @@ const ModelPreference$json = {
     {'1': 'hidden', '3': 6, '4': 1, '5': 8, '8': {}, '10': 'hidden'},
     {'1': 'blocked', '3': 7, '4': 1, '5': 8, '8': {}, '10': 'blocked'},
     {
+      '1': 'block_version',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'blockVersion'
+    },
+    {
       '1': 'share_read_receipts',
       '3': 8,
       '4': 1,
@@ -65,6 +73,25 @@ final $typed_data.Uint8List modelPreferenceDescriptor = $convert.base64Decode(
     'A0IN2vMYCQoHcGVlcl9pZFIGcGVlcklkEiQKBnBpbm5lZBgEIAEoCEIM2vMYCAoGcGlubmVkUg'
     'ZwaW5uZWQSIQoFbXV0ZWQYBSABKAhCC9rzGAcKBW11dGVkUgVtdXRlZBIkCgZoaWRkZW4YBiAB'
     'KAhCDNrzGAgKBmhpZGRlblIGaGlkZGVuEicKB2Jsb2NrZWQYByABKAhCDdrzGAkKB2Jsb2NrZW'
-    'RSB2Jsb2NrZWQSSQoTc2hhcmVfcmVhZF9yZWNlaXB0cxgIIAEoCEIZ2vMYFQoTc2hhcmVfcmVh'
-    'ZF9yZWNlaXB0c1IRc2hhcmVSZWFkUmVjZWlwdHM6I9LzGB8KHXVzZXJfY29udmVyc2F0aW9uX3'
-    'ByZWZlcmVuY2Vz');
+    'RSB2Jsb2NrZWQSOAoNYmxvY2tfdmVyc2lvbhgJIAEoA0IT2vMYDwoNYmxvY2tfdmVyc2lvblIM'
+    'YmxvY2tWZXJzaW9uEkkKE3NoYXJlX3JlYWRfcmVjZWlwdHMYCCABKAhCGdrzGBUKE3NoYXJlX3'
+    'JlYWRfcmVjZWlwdHNSEXNoYXJlUmVhZFJlY2VpcHRzOiPS8xgfCh11c2VyX2NvbnZlcnNhdGlv'
+    'bl9wcmVmZXJlbmNlcw==');
+
+@$core.Deprecated('Use modelPolicyOutboxDescriptor instead')
+const ModelPolicyOutbox$json = {
+  '1': 'ModelPolicyOutbox',
+  '2': [
+    {'1': 'event_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'eventId'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'userId'},
+    {'1': 'due_at_ms', '3': 3, '4': 1, '5': 3, '8': {}, '10': 'dueAtMs'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelPolicyOutbox`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelPolicyOutboxDescriptor = $convert.base64Decode(
+    'ChFNb2RlbFBvbGljeU91dGJveBIrCghldmVudF9pZBgBIAEoCUIQ2vMYDAoIZXZlbnRfaWQYAV'
+    'IHZXZlbnRJZBImCgd1c2VyX2lkGAIgASgDQg3a8xgJCgd1c2VyX2lkUgZ1c2VySWQSKwoJZHVl'
+    'X2F0X21zGAMgASgDQg/a8xgLCglkdWVfYXRfbXNSB2R1ZUF0TXM6GNLzGBQKEnVzZXJfcG9saW'
+    'N5X291dGJveA==');

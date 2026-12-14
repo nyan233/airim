@@ -364,6 +364,7 @@ class AuthResponse extends $pb.GeneratedMessage {
     $core.String? deviceKey,
     $core.String? mqttTopic,
     $core.String? mqttUrl,
+    $core.String? contactIssuer,
   }) {
     final result = AuthResponse._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -374,6 +375,7 @@ class AuthResponse extends $pb.GeneratedMessage {
     if (deviceKey != null) result.deviceKey = deviceKey;
     if (mqttTopic != null) result.mqttTopic = mqttTopic;
     if (mqttUrl != null) result.mqttUrl = mqttUrl;
+    if (contactIssuer != null) result.contactIssuer = contactIssuer;
     return result;
   }
 
@@ -400,6 +402,7 @@ class AuthResponse extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'deviceKey')
     ..aOS(7, _omitFieldNames ? '' : 'mqttTopic')
     ..aOS(8, _omitFieldNames ? '' : 'mqttUrl')
+    ..aOS(9, _omitFieldNames ? '' : 'contactIssuer')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -500,6 +503,15 @@ class AuthResponse extends $pb.GeneratedMessage {
   $core.bool hasMqttUrl() => $_has(7);
   @$pb.TagNumber(8)
   void clearMqttUrl() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get contactIssuer => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set contactIssuer($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasContactIssuer() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearContactIssuer() => $_clearField(9);
 }
 
 class LogoutRequest extends $pb.GeneratedMessage {
@@ -2154,11 +2166,13 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     Status? status,
     $core.bool? blocked,
     $core.bool? shareReadReceipts,
+    $fixnum.Int64? blockVersion,
   }) {
     final result = ChatPolicyResponse._();
     if (status != null) result.status = status;
     if (blocked != null) result.blocked = blocked;
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    if (blockVersion != null) result.blockVersion = blockVersion;
     return result;
   }
 
@@ -2179,6 +2193,7 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
         subBuilder: Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'blocked')
     ..aOB(3, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..aInt64(4, _omitFieldNames ? '' : 'blockVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2231,6 +2246,15 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
   $core.bool hasShareReadReceipts() => $_has(2);
   @$pb.TagNumber(3)
   void clearShareReadReceipts() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get blockVersion => $_getI64(3);
+  @$pb.TagNumber(4)
+  set blockVersion($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBlockVersion() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBlockVersion() => $_clearField(4);
 }
 
 class ManagedUser extends $pb.GeneratedMessage {
@@ -3398,6 +3422,670 @@ class InvitationCodeResponse extends $pb.GeneratedMessage {
   InvitationCode ensureInvitation() => $_ensure(1);
 }
 
+class SearchProfilesRequest extends $pb.GeneratedMessage {
+  factory SearchProfilesRequest({
+    $core.String? sessionToken,
+    $core.String? name,
+    $core.String? cursor,
+    $core.int? limit,
+  }) {
+    final result = SearchProfilesRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (name != null) result.name = name;
+    if (cursor != null) result.cursor = cursor;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  SearchProfilesRequest._();
+
+  factory SearchProfilesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchProfilesRequest()..mergeFromBuffer(data, registry);
+  factory SearchProfilesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchProfilesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchProfilesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: SearchProfilesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'cursor')
+    ..aI(4, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchProfilesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchProfilesRequest copyWith(
+          void Function(SearchProfilesRequest) updates) =>
+      super.copyWith((message) => updates(message as SearchProfilesRequest))
+          as SearchProfilesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchProfilesRequest() / SearchProfilesRequest.new instead')
+  static SearchProfilesRequest create() => SearchProfilesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SearchProfilesRequest._();
+  @$core.override
+  SearchProfilesRequest createEmptyInstance() => SearchProfilesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SearchProfilesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchProfilesRequest>(
+          SearchProfilesRequest.$_createMessage);
+  static SearchProfilesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get cursor => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set cursor($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCursor() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCursor() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get limit => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set limit($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLimit() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLimit() => $_clearField(4);
+}
+
+class SearchProfilesResponse extends $pb.GeneratedMessage {
+  factory SearchProfilesResponse({
+    Status? status,
+    $core.Iterable<Profile>? profiles,
+    $core.String? nextCursor,
+  }) {
+    final result = SearchProfilesResponse._();
+    if (status != null) result.status = status;
+    if (profiles != null) result.profiles.addAll(profiles);
+    if (nextCursor != null) result.nextCursor = nextCursor;
+    return result;
+  }
+
+  SearchProfilesResponse._();
+
+  factory SearchProfilesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchProfilesResponse()..mergeFromBuffer(data, registry);
+  factory SearchProfilesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchProfilesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchProfilesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: SearchProfilesResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..pPM<Profile>(2, _omitFieldNames ? '' : 'profiles',
+        subBuilder: Profile.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'nextCursor')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchProfilesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchProfilesResponse copyWith(
+          void Function(SearchProfilesResponse) updates) =>
+      super.copyWith((message) => updates(message as SearchProfilesResponse))
+          as SearchProfilesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchProfilesResponse() / SearchProfilesResponse.new instead')
+  static SearchProfilesResponse create() => SearchProfilesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SearchProfilesResponse._();
+  @$core.override
+  SearchProfilesResponse createEmptyInstance() => SearchProfilesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SearchProfilesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchProfilesResponse>(
+          SearchProfilesResponse.$_createMessage);
+  static SearchProfilesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<Profile> get profiles => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.String get nextCursor => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set nextCursor($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNextCursor() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNextCursor() => $_clearField(3);
+}
+
+class ContactQRCode extends $pb.GeneratedMessage {
+  factory ContactQRCode({
+    $core.int? version,
+    $core.String? purpose,
+    $core.String? issuer,
+    $fixnum.Int64? userId,
+    $fixnum.Int64? generatedAt,
+    $fixnum.Int64? expiresAt,
+    $core.List<$core.int>? proof,
+  }) {
+    final result = ContactQRCode._();
+    if (version != null) result.version = version;
+    if (purpose != null) result.purpose = purpose;
+    if (issuer != null) result.issuer = issuer;
+    if (userId != null) result.userId = userId;
+    if (generatedAt != null) result.generatedAt = generatedAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (proof != null) result.proof = proof;
+    return result;
+  }
+
+  ContactQRCode._();
+
+  factory ContactQRCode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactQRCode()..mergeFromBuffer(data, registry);
+  factory ContactQRCode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactQRCode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactQRCode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ContactQRCode.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'purpose')
+    ..aOS(3, _omitFieldNames ? '' : 'issuer')
+    ..aInt64(4, _omitFieldNames ? '' : 'userId')
+    ..aInt64(5, _omitFieldNames ? '' : 'generatedAt')
+    ..aInt64(6, _omitFieldNames ? '' : 'expiresAt')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'proof', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactQRCode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactQRCode copyWith(void Function(ContactQRCode) updates) =>
+      super.copyWith((message) => updates(message as ContactQRCode))
+          as ContactQRCode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactQRCode() / ContactQRCode.new instead')
+  static ContactQRCode create() => ContactQRCode._();
+  static $pb.GeneratedMessage $_createMessage() => ContactQRCode._();
+  @$core.override
+  ContactQRCode createEmptyInstance() => ContactQRCode._();
+  @$core.pragma('dart2js:noInline')
+  static ContactQRCode getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactQRCode>(
+          ContactQRCode.$_createMessage);
+  static ContactQRCode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get version => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set version($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get purpose => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set purpose($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPurpose() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPurpose() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get issuer => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set issuer($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIssuer() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIssuer() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get userId => $_getI64(3);
+  @$pb.TagNumber(4)
+  set userId($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUserId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUserId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get generatedAt => $_getI64(4);
+  @$pb.TagNumber(5)
+  set generatedAt($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasGeneratedAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearGeneratedAt() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get expiresAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get proof => $_getN(6);
+  @$pb.TagNumber(7)
+  set proof($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProof() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProof() => $_clearField(7);
+}
+
+class IssueContactQRRequest extends $pb.GeneratedMessage {
+  factory IssueContactQRRequest({
+    $core.String? sessionToken,
+    $core.bool? refresh,
+  }) {
+    final result = IssueContactQRRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (refresh != null) result.refresh = refresh;
+    return result;
+  }
+
+  IssueContactQRRequest._();
+
+  factory IssueContactQRRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueContactQRRequest()..mergeFromBuffer(data, registry);
+  factory IssueContactQRRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueContactQRRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IssueContactQRRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: IssueContactQRRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOB(2, _omitFieldNames ? '' : 'refresh')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueContactQRRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueContactQRRequest copyWith(
+          void Function(IssueContactQRRequest) updates) =>
+      super.copyWith((message) => updates(message as IssueContactQRRequest))
+          as IssueContactQRRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use IssueContactQRRequest() / IssueContactQRRequest.new instead')
+  static IssueContactQRRequest create() => IssueContactQRRequest._();
+  static $pb.GeneratedMessage $_createMessage() => IssueContactQRRequest._();
+  @$core.override
+  IssueContactQRRequest createEmptyInstance() => IssueContactQRRequest._();
+  @$core.pragma('dart2js:noInline')
+  static IssueContactQRRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<IssueContactQRRequest>(
+          IssueContactQRRequest.$_createMessage);
+  static IssueContactQRRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get refresh => $_getBF(1);
+  @$pb.TagNumber(2)
+  set refresh($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRefresh() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRefresh() => $_clearField(2);
+}
+
+class ContactQRResponse extends $pb.GeneratedMessage {
+  factory ContactQRResponse({
+    Status? status,
+    ContactQRCode? code,
+  }) {
+    final result = ContactQRResponse._();
+    if (status != null) result.status = status;
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  ContactQRResponse._();
+
+  factory ContactQRResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactQRResponse()..mergeFromBuffer(data, registry);
+  factory ContactQRResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactQRResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactQRResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ContactQRResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..aOM<ContactQRCode>(2, _omitFieldNames ? '' : 'code',
+        subBuilder: ContactQRCode.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactQRResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactQRResponse copyWith(void Function(ContactQRResponse) updates) =>
+      super.copyWith((message) => updates(message as ContactQRResponse))
+          as ContactQRResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactQRResponse() / ContactQRResponse.new instead')
+  static ContactQRResponse create() => ContactQRResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ContactQRResponse._();
+  @$core.override
+  ContactQRResponse createEmptyInstance() => ContactQRResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ContactQRResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactQRResponse>(
+          ContactQRResponse.$_createMessage);
+  static ContactQRResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  ContactQRCode get code => $_getN(1);
+  @$pb.TagNumber(2)
+  set code(ContactQRCode value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCode() => $_clearField(2);
+  @$pb.TagNumber(2)
+  ContactQRCode ensureCode() => $_ensure(1);
+}
+
+class ResolveContactQRRequest extends $pb.GeneratedMessage {
+  factory ResolveContactQRRequest({
+    $core.String? sessionToken,
+    ContactQRCode? code,
+  }) {
+    final result = ResolveContactQRRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (code != null) result.code = code;
+    return result;
+  }
+
+  ResolveContactQRRequest._();
+
+  factory ResolveContactQRRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveContactQRRequest()..mergeFromBuffer(data, registry);
+  factory ResolveContactQRRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveContactQRRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResolveContactQRRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ResolveContactQRRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOM<ContactQRCode>(2, _omitFieldNames ? '' : 'code',
+        subBuilder: ContactQRCode.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveContactQRRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveContactQRRequest copyWith(
+          void Function(ResolveContactQRRequest) updates) =>
+      super.copyWith((message) => updates(message as ResolveContactQRRequest))
+          as ResolveContactQRRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResolveContactQRRequest() / ResolveContactQRRequest.new instead')
+  static ResolveContactQRRequest create() => ResolveContactQRRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ResolveContactQRRequest._();
+  @$core.override
+  ResolveContactQRRequest createEmptyInstance() => ResolveContactQRRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ResolveContactQRRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResolveContactQRRequest>(
+          ResolveContactQRRequest.$_createMessage);
+  static ResolveContactQRRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  ContactQRCode get code => $_getN(1);
+  @$pb.TagNumber(2)
+  set code(ContactQRCode value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCode() => $_clearField(2);
+  @$pb.TagNumber(2)
+  ContactQRCode ensureCode() => $_ensure(1);
+}
+
+class AllowedPeersRequest extends $pb.GeneratedMessage {
+  factory AllowedPeersRequest({
+    $fixnum.Int64? userId,
+    $core.Iterable<$fixnum.Int64>? peerIds,
+  }) {
+    final result = AllowedPeersRequest._();
+    if (userId != null) result.userId = userId;
+    if (peerIds != null) result.peerIds.addAll(peerIds);
+    return result;
+  }
+
+  AllowedPeersRequest._();
+
+  factory AllowedPeersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AllowedPeersRequest()..mergeFromBuffer(data, registry);
+  factory AllowedPeersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AllowedPeersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AllowedPeersRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: AllowedPeersRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'userId')
+    ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'peerIds', $pb.PbFieldType.K6)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AllowedPeersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AllowedPeersRequest copyWith(void Function(AllowedPeersRequest) updates) =>
+      super.copyWith((message) => updates(message as AllowedPeersRequest))
+          as AllowedPeersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use AllowedPeersRequest() / AllowedPeersRequest.new instead')
+  static AllowedPeersRequest create() => AllowedPeersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AllowedPeersRequest._();
+  @$core.override
+  AllowedPeersRequest createEmptyInstance() => AllowedPeersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AllowedPeersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AllowedPeersRequest>(
+          AllowedPeersRequest.$_createMessage);
+  static AllowedPeersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get userId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set userId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$fixnum.Int64> get peerIds => $_getList(1);
+}
+
+class AllowedPeersResponse extends $pb.GeneratedMessage {
+  factory AllowedPeersResponse({
+    Status? status,
+    $core.Iterable<$fixnum.Int64>? peerIds,
+    $core.Iterable<$fixnum.Int64>? blockVersions,
+  }) {
+    final result = AllowedPeersResponse._();
+    if (status != null) result.status = status;
+    if (peerIds != null) result.peerIds.addAll(peerIds);
+    if (blockVersions != null) result.blockVersions.addAll(blockVersions);
+    return result;
+  }
+
+  AllowedPeersResponse._();
+
+  factory AllowedPeersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AllowedPeersResponse()..mergeFromBuffer(data, registry);
+  factory AllowedPeersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AllowedPeersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AllowedPeersResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: AllowedPeersResponse.$_createMessage)
+    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: Status.$_createMessage)
+    ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'peerIds', $pb.PbFieldType.K6)
+    ..p<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'blockVersions', $pb.PbFieldType.K6)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AllowedPeersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AllowedPeersResponse copyWith(void Function(AllowedPeersResponse) updates) =>
+      super.copyWith((message) => updates(message as AllowedPeersResponse))
+          as AllowedPeersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AllowedPeersResponse() / AllowedPeersResponse.new instead')
+  static AllowedPeersResponse create() => AllowedPeersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AllowedPeersResponse._();
+  @$core.override
+  AllowedPeersResponse createEmptyInstance() => AllowedPeersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AllowedPeersResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AllowedPeersResponse>(
+          AllowedPeersResponse.$_createMessage);
+  static AllowedPeersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$fixnum.Int64> get peerIds => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$fixnum.Int64> get blockVersions => $_getList(2);
+}
+
 /// user 提供账号注册、登录、会话管理以及用户资料维护。
 class userApi {
   final $pb.RpcClient _client;
@@ -3416,6 +4104,22 @@ class userApi {
           $pb.ClientContext? ctx, LogoutRequest request) =>
       _client.invoke<LogoutResponse>(
           ctx, 'user', 'Logout', request, LogoutResponse());
+  $async.Future<SearchProfilesResponse> searchProfiles(
+          $pb.ClientContext? ctx, SearchProfilesRequest request) =>
+      _client.invoke<SearchProfilesResponse>(
+          ctx, 'user', 'SearchProfiles', request, SearchProfilesResponse());
+  $async.Future<ContactQRResponse> issueContactQR(
+          $pb.ClientContext? ctx, IssueContactQRRequest request) =>
+      _client.invoke<ContactQRResponse>(
+          ctx, 'user', 'IssueContactQR', request, ContactQRResponse());
+  $async.Future<ProfileResponse> resolveContactQR(
+          $pb.ClientContext? ctx, ResolveContactQRRequest request) =>
+      _client.invoke<ProfileResponse>(
+          ctx, 'user', 'ResolveContactQR', request, ProfileResponse());
+  $async.Future<AllowedPeersResponse> allowedPeers(
+          $pb.ClientContext? ctx, AllowedPeersRequest request) =>
+      _client.invoke<AllowedPeersResponse>(
+          ctx, 'user', 'AllowedPeers', request, AllowedPeersResponse());
   $async.Future<ProfileResponse> getProfile(
           $pb.ClientContext? ctx, GetProfileRequest request) =>
       _client.invoke<ProfileResponse>(

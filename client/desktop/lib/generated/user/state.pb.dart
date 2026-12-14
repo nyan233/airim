@@ -108,6 +108,7 @@ class ModelPreference extends $pb.GeneratedMessage {
     $core.bool? hidden,
     $core.bool? blocked,
     $core.bool? shareReadReceipts,
+    $fixnum.Int64? blockVersion,
   }) {
     final result = ModelPreference._();
     if (key != null) result.key = key;
@@ -118,6 +119,7 @@ class ModelPreference extends $pb.GeneratedMessage {
     if (hidden != null) result.hidden = hidden;
     if (blocked != null) result.blocked = blocked;
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    if (blockVersion != null) result.blockVersion = blockVersion;
     return result;
   }
 
@@ -142,6 +144,7 @@ class ModelPreference extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'hidden')
     ..aOB(7, _omitFieldNames ? '' : 'blocked')
     ..aOB(8, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..aInt64(9, _omitFieldNames ? '' : 'blockVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -237,6 +240,96 @@ class ModelPreference extends $pb.GeneratedMessage {
   $core.bool hasShareReadReceipts() => $_has(7);
   @$pb.TagNumber(8)
   void clearShareReadReceipts() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get blockVersion => $_getI64(8);
+  @$pb.TagNumber(9)
+  set blockVersion($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasBlockVersion() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearBlockVersion() => $_clearField(9);
+}
+
+class ModelPolicyOutbox extends $pb.GeneratedMessage {
+  factory ModelPolicyOutbox({
+    $core.String? eventId,
+    $fixnum.Int64? userId,
+    $fixnum.Int64? dueAtMs,
+  }) {
+    final result = ModelPolicyOutbox._();
+    if (eventId != null) result.eventId = eventId;
+    if (userId != null) result.userId = userId;
+    if (dueAtMs != null) result.dueAtMs = dueAtMs;
+    return result;
+  }
+
+  ModelPolicyOutbox._();
+
+  factory ModelPolicyOutbox.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPolicyOutbox()..mergeFromBuffer(data, registry);
+  factory ModelPolicyOutbox.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPolicyOutbox()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelPolicyOutbox',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelPolicyOutbox.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'eventId')
+    ..aInt64(2, _omitFieldNames ? '' : 'userId')
+    ..aInt64(3, _omitFieldNames ? '' : 'dueAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPolicyOutbox clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPolicyOutbox copyWith(void Function(ModelPolicyOutbox) updates) =>
+      super.copyWith((message) => updates(message as ModelPolicyOutbox))
+          as ModelPolicyOutbox;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelPolicyOutbox() / ModelPolicyOutbox.new instead')
+  static ModelPolicyOutbox create() => ModelPolicyOutbox._();
+  static $pb.GeneratedMessage $_createMessage() => ModelPolicyOutbox._();
+  @$core.override
+  ModelPolicyOutbox createEmptyInstance() => ModelPolicyOutbox._();
+  @$core.pragma('dart2js:noInline')
+  static ModelPolicyOutbox getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelPolicyOutbox>(
+          ModelPolicyOutbox.$_createMessage);
+  static ModelPolicyOutbox? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get eventId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set eventId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEventId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEventId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get userId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set userId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get dueAtMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set dueAtMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDueAtMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDueAtMs() => $_clearField(3);
 }
 
 const $core.bool _omitFieldNames =
