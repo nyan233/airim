@@ -7,6 +7,7 @@ import '../core/chat_model.dart';
 import 'package:flutter/foundation.dart';
 
 import 'theme.dart';
+import 'timeline.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'mobile_shell.dart';
@@ -27,7 +28,7 @@ class ChatShell extends StatelessWidget {
           platform == TargetPlatform.android ||
           platform == TargetPlatform.iOS ||
           constraints.maxWidth < 700;
-      final session = ValueKey((model, model.myId));
+      final session = ValueKey((model, model.myId, model.timelineSession));
       return mobile
           ? MobileChatShell(
               key: session,
@@ -166,6 +167,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                         nav(Icons.chat_bubble_outline_rounded, '聊天', 0),
                         const SizedBox(height: 10),
                         nav(Icons.contacts_outlined, '通讯录', 1),
+                        const SizedBox(height: 10),
+                        nav(Icons.camera_outlined, '朋友圈', 2),
                         const Spacer(),
                         Tooltip(
                           message: m.online ? '实时连接正常' : '等待实时连接',
@@ -244,128 +247,138 @@ class _ChatShellState extends State<_DesktopChatShell>
                       ],
                     ),
                   ),
-                  SizedBox(
-                    width: constraints.maxWidth < 900 ? 228 : 280,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: listSurface,
-                        border: Border(right: BorderSide(color: chromeLine)),
-                      ),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    tab == 0 ? '聊天' : '通讯录',
-                                    style: const TextStyle(
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.w600,
+                  if (tab == 2)
+                    Expanded(child: TimelineHost(model: m))
+                  else ...[
+                    SizedBox(
+                      width: constraints.maxWidth < 900 ? 228 : 280,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          color: listSurface,
+                          border: Border(right: BorderSide(color: chromeLine)),
+                        ),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      tab == 0 ? '聊天' : '通讯录',
+                                      style: const TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                PopupMenuButton<String>(
-                                  tooltip: '添加朋友或创建群聊',
-                                  icon: const Icon(Icons.add, size: 22),
-                                  onSelected: add,
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                      value: 'friend',
-                                      child: Text('添加朋友'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'group',
-                                      child: Text('创建群聊'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                            child: TextField(
-                              key: const ValueKey('shell-search'),
-                              controller: search,
-                              focusNode: searchFocus,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: InputDecoration(
-                                hintText: tab == 0 ? '搜索会话' : '搜索通讯录',
-                                prefixIcon: const Icon(Icons.search, size: 18),
-                                prefixIconConstraints: const BoxConstraints(
-                                  minWidth: 36,
-                                ),
-                                suffixIconConstraints: const BoxConstraints(
-                                  minWidth: 34,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 9,
-                                ),
-                                suffixIcon: search.text.isEmpty
-                                    ? null
-                                    : IconButton(
-                                        key: const ValueKey(
-                                          'shell-clear-search',
-                                        ),
-                                        onPressed: () {
-                                          setState(search.clear);
-                                          searchFocus.requestFocus();
-                                        },
-                                        constraints:
-                                            const BoxConstraints.tightFor(
-                                              width: 34,
-                                              height: 34,
-                                            ),
-                                        padding: EdgeInsets.zero,
-                                        tooltip: '清除搜索',
-                                        icon: const Icon(Icons.close, size: 16),
+                                  PopupMenuButton<String>(
+                                    tooltip: '添加朋友或创建群聊',
+                                    icon: const Icon(Icons.add, size: 22),
+                                    onSelected: add,
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'friend',
+                                        child: Text('添加朋友'),
                                       ),
+                                      PopupMenuItem(
+                                        value: 'group',
+                                        child: Text('创建群聊'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: tab == 0
-                                ? ShellConversationList(
-                                    m: m,
-                                    query: query,
-                                    onOpen: (c) => m.run(() => m.select(c)),
-                                  )
-                                : ShellContactList(
-                                    m: m,
-                                    query: query,
-                                    onOpen: (c) {
-                                      setState(() {
-                                        tab = 0;
-                                        search.clear();
-                                      });
-                                      m.run(() => m.select(c));
-                                    },
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                              child: TextField(
+                                key: const ValueKey('shell-search'),
+                                controller: search,
+                                focusNode: searchFocus,
+                                onChanged: (_) => setState(() {}),
+                                style: const TextStyle(fontSize: 13),
+                                decoration: InputDecoration(
+                                  hintText: tab == 0 ? '搜索会话' : '搜索通讯录',
+                                  prefixIcon: const Icon(
+                                    Icons.search,
+                                    size: 18,
                                   ),
-                          ),
-                        ],
+                                  prefixIconConstraints: const BoxConstraints(
+                                    minWidth: 36,
+                                  ),
+                                  suffixIconConstraints: const BoxConstraints(
+                                    minWidth: 34,
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
+                                  suffixIcon: search.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          key: const ValueKey(
+                                            'shell-clear-search',
+                                          ),
+                                          onPressed: () {
+                                            setState(search.clear);
+                                            searchFocus.requestFocus();
+                                          },
+                                          constraints:
+                                              const BoxConstraints.tightFor(
+                                                width: 34,
+                                                height: 34,
+                                              ),
+                                          padding: EdgeInsets.zero,
+                                          tooltip: '清除搜索',
+                                          icon: const Icon(
+                                            Icons.close,
+                                            size: 16,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: tab == 0
+                                  ? ShellConversationList(
+                                      m: m,
+                                      query: query,
+                                      onOpen: (c) => m.run(() => m.select(c)),
+                                    )
+                                  : ShellContactList(
+                                      m: m,
+                                      query: query,
+                                      onOpen: (c) {
+                                        setState(() {
+                                          tab = 0;
+                                          search.clear();
+                                        });
+                                        m.run(() => m.select(c));
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: tab == 0 && active != null
-                        ? ConversationPane(
-                            key: ValueKey(m.selected),
-                            model: m,
-                            conversation: active,
-                            onInvite: () => showDialog<void>(
-                              context: context,
-                              barrierDismissible: false,
-                              builder: (_) => GroupInviteDialog(
-                                model: m,
-                                conversation: active,
+                    Expanded(
+                      child: tab == 0 && active != null
+                          ? ConversationPane(
+                              key: ValueKey(m.selected),
+                              model: m,
+                              conversation: active,
+                              onInvite: () => showDialog<void>(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (_) => GroupInviteDialog(
+                                  model: m,
+                                  conversation: active,
+                                ),
                               ),
-                            ),
-                          )
-                        : shellPlaceholder(),
-                  ),
+                            )
+                          : shellPlaceholder(),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -404,7 +417,11 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   Widget nav(IconData icon, String label, int index) {
     final selected = tab == index;
-    final count = index == 0 ? m.totalUnread : m.pendingApplications;
+    final count = index == 0
+        ? m.totalUnread
+        : index == 1
+        ? m.pendingApplications
+        : m.timelineUnread;
     return Semantics(
       selected: selected,
       child: IconButton(
@@ -431,7 +448,11 @@ class _ChatShellState extends State<_DesktopChatShell>
           children: [
             Badge(
               key: ValueKey(
-                index == 0 ? 'chat-unread-badge' : 'contact-unread-badge',
+                index == 0
+                    ? 'chat-unread-badge'
+                    : index == 1
+                    ? 'contact-unread-badge'
+                    : 'timeline-unread-badge',
               ),
               isLabelVisible: count > 0,
               label: Text(count > 99 ? '99+' : '$count'),
