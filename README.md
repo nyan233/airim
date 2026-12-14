@@ -2,7 +2,7 @@
 
 airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、群组 `group`、媒体 `media`、设备公开密钥 `key` 和管理服务 `admin`。
 
-[IM 业务架构](docs/IM_ARCHITECTURE.md) · [机器人接入框架设计草案](docs/BOT_PLATFORM.md)
+[IM 业务架构](docs/IM_ARCHITECTURE.md) · [Timeline 朋友圈设计草案](docs/TIMELINE.md) · [机器人接入框架设计草案](docs/BOT_PLATFORM.md)
 
 ## 本地开发启动
 
