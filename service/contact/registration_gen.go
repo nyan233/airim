@@ -44,6 +44,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Remove", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Update", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "List", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListFriends", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckRelationship", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
@@ -76,6 +77,11 @@ func (m *rpcHandlers) Update(ctx *lrpcctx.Context, req *pb.UpdateRequest) (*pb.C
 
 func (m *rpcHandlers) List(ctx *lrpcctx.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
 	response, err := m.server.List(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListFriends(ctx *lrpcctx.Context, req *pb.FriendsRequest) (*pb.FriendsResponse, error) {
+	response, err := m.server.ListFriends(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

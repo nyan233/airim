@@ -285,33 +285,7 @@ func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListRespons
 	if limit == 0 {
 		limit = 50
 	}
-	queryLimit := limit + 1
-	result := &pb.ListResponse{}
-	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		now := s.now().UnixMilli()
-		for _, side := range [][2]string{{"low_id", "high_id"}, {"high_id", "low_id"}} {
-			var rows []model.Pair
-			where := []db.Where{eq(side[0], identity.UserId), eq("state", state), {Column: side[1], Comparison: db.Greater, Value: req.GetAfterPeerId()}}
-			if state == pending {
-				where = append(where, db.Where{Column: "expires_at_ms", Comparison: db.Greater, Value: now})
-			}
-			if err := tx.Select(ctx, &rows, db.Query{
-				Where: where,
-				Order: []db.Order{{Column: side[1]}}, Limit: &queryLimit,
-			}); err != nil {
-				return err
-			}
-			for i := range rows {
-				result.Contacts = append(result.Contacts, view(&rows[i], identity.UserId))
-			}
-		}
-		return nil
-	})
-	slices.SortFunc(result.Contacts, func(a, b *pb.Contact) int { return cmp.Compare(a.PeerId, b.PeerId) })
-	if len(result.Contacts) > int(limit) {
-		result.Contacts = result.Contacts[:limit]
-		result.NextPeerId = result.Contacts[limit-1].PeerId
-	}
+	result, err := s.list(ctx, identity.UserId, state, req.GetAfterPeerId(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +315,10 @@ func (s *Server) CheckRelationship(ctx context.Context, req *pb.RelationshipRequ
 		return nil, reject(pb.ErrorCode_CONTACT_INVALID_ARGUMENT, "invalid pair")
 	}
 	row, err := db.First[model.Pair](ctx, s.db, eq("record_key", pairKey(req.GetUserId(), req.GetPeerId())))
-	return &pb.RelationshipResponse{Accepted: row != nil && row.State == accepted}, err
+	if row == nil || row.State != accepted {
+		return &pb.RelationshipResponse{}, err
+	}
+	return &pb.RelationshipResponse{Accepted: true, ApplicationVersion: row.ApplicationVersion}, err
 }
 
 func (s *Server) Get(ctx context.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
@@ -366,4 +343,38 @@ func (s *Server) Get(ctx context.Context, req *pb.PeerRequest) (*pb.ContactRespo
 		c.CanGreet = row.State == accepted && row.RequestedBy == owner && row.AcceptedAtMs > 0
 	}
 	return &pb.ContactResponse{Contact: c}, nil
+}
+
+func (s *Server) list(ctx context.Context, owner, state, after int64, limit uint32) (*pb.ListResponse, error) {
+	queryLimit := limit + 1
+	result := &pb.ListResponse{}
+	err := s.db.Transact(ctx, true, func(tx *db.Tx) error {
+		now := s.now().UnixMilli()
+		for _, side := range [][2]string{{"low_id", "high_id"}, {"high_id", "low_id"}} {
+			var rows []model.Pair
+			where := []db.Where{eq(side[0], owner), eq("state", state), {Column: side[1], Comparison: db.Greater, Value: after}}
+			if state == pending {
+				where = append(where, db.Where{Column: "expires_at_ms", Comparison: db.Greater, Value: now})
+			}
+			if err := tx.Select(ctx, &rows, db.Query{
+				Where: where,
+				Order: []db.Order{{Column: side[1]}}, Limit: &queryLimit,
+			}); err != nil {
+				return err
+			}
+			for i := range rows {
+				result.Contacts = append(result.Contacts, view(&rows[i], owner))
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(result.Contacts, func(a, b *pb.Contact) int { return cmp.Compare(a.PeerId, b.PeerId) })
+	if len(result.Contacts) > int(limit) {
+		result.Contacts = result.Contacts[:limit]
+		result.NextPeerId = result.Contacts[limit-1].PeerId
+	}
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }
