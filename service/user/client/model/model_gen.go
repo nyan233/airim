@@ -171,6 +171,7 @@ type Preference struct {
 	Muted             bool
 	Hidden            bool
 	Blocked           bool
+	BlockVersion      int64
 	ShareReadReceipts bool
 }
 
@@ -184,8 +185,26 @@ var tableForPreference = database.Table{
 		{Name: "muted", Field: "Muted", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "hidden", Field: "Hidden", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "blocked", Field: "Blocked", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "block_version", Field: "BlockVersion", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "share_read_receipts", Field: "ShareReadReceipts", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 }
 
 func (Preference) DatabaseTable() *database.Table { return &tableForPreference }
+
+type PolicyOutbox struct {
+	EventId string
+	UserId  int64
+	DueAtMs int64
+}
+
+var tableForPolicyOutbox = database.Table{
+	Name: "user_policy_outbox",
+	Columns: []database.Column{
+		{Name: "event_id", Field: "EventId", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (PolicyOutbox) DatabaseTable() *database.Table { return &tableForPolicyOutbox }
