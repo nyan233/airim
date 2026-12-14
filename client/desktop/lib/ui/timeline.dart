@@ -376,6 +376,12 @@ class _TimelinePageState extends State<TimelinePage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (!detail && !home && !mine)
+            IconButton(
+              tooltip: '朋友圈权限',
+              icon: const Icon(Icons.lock_outline),
+              onPressed: () => _settings(context, api, widget.author),
+            ),
           if (home || mine)
             IconButton(
               tooltip: '发布动态',
@@ -392,11 +398,13 @@ class _TimelinePageState extends State<TimelinePage> {
                     TimelinePage(model: widget.model, author: api.owner),
                   );
                 }
+                if (v == 'range') _settings(context, api, null);
                 if (v == 'refresh') refresh();
               },
               itemBuilder: (_) => [
                 if (home)
                   const PopupMenuItem(value: 'mine', child: Text('我的朋友圈')),
+                const PopupMenuItem(value: 'range', child: Text('允许朋友查看的范围')),
                 const PopupMenuItem(value: 'refresh', child: Text('刷新')),
               ],
             )
