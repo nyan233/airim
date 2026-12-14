@@ -82,9 +82,9 @@ MQTT 承载实时投递，`message` 对业务消息的持久化、排序、投�
 
 申请通过时，`contact` 向申请方投递 [`contact.accepted`](../service/contact/README.md#申请通过事件)。客户端在[聊天首页](CLIENT_CORE.md#好友通过后的首页问候)提供问候入口，复用双方的私聊。拒绝时不产生事件。
 
-## 扩展设计 · 朋友圈
+## 朋友圈
 
-[Timeline 朋友圈设计草案](TIMELINE.md) 描述图文、链接和视频的发布与撤回，以及点赞评论和多端互动提醒。`timeline` 按登录用户保存[好友可见期限](TIMELINE.md#好友可见期限)与每位好友的查看权限。好友关系由 `contact` 判断。任一方拉黑时，`user.GetChatPolicy` 的结果同时用于屏蔽彼此的动态和双方在共同好友动态下的互动。
+[Timeline 朋友圈](TIMELINE.md) 描述图文、链接和视频的发布与撤回，以及点赞评论和多端互动提醒。`timeline` 按登录用户保存[好友可见期限](TIMELINE.md#好友可见期限)与每位好友的查看权限。好友关系由 `contact` 判断。任一方拉黑时，`user.GetChatPolicy` 的结果同时用于屏蔽彼此的动态和双方在共同好友动态下的互动。
 
 ## 扩展设计 · 机器人接入
 
