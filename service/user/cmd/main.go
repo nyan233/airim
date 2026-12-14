@@ -13,6 +13,7 @@ func main() {
 		if err != nil {
 			return err
 		}
+		server.StartPolicyDelivery(ctx)
 		return service.Serve(ctx, server)
 	})
 }

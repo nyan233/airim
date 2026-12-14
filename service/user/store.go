@@ -195,6 +195,8 @@ var schemaStatements = []string{
 		pinned BOOLEAN NOT NULL, muted BOOLEAN NOT NULL, hidden BOOLEAN NOT NULL,
 		blocked BOOLEAN NOT NULL, share_read_receipts BOOLEAN NOT NULL
 	)`,
+	`ALTER TABLE user_conversation_preferences ADD COLUMN IF NOT EXISTS block_version INTEGER NOT NULL DEFAULT 0`,
+	`CREATE TABLE IF NOT EXISTS user_policy_outbox (event_id TEXT PRIMARY KEY,user_id INTEGER NOT NULL,due_at_ms INTEGER NOT NULL)`,
 }
 
 func migrate(ctx context.Context, orm *database.ORM) error {

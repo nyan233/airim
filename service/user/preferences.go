@@ -96,6 +96,13 @@ func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 			{"share_read_receipts", &row.ShareReadReceipts, req.ShareReadReceipts},
 		}
 		set := db.Set{}
+		if req.Blocked != nil && *req.Blocked != row.Blocked {
+			row.BlockVersion++
+			set["block_version"] = row.BlockVersion
+			if err := s.queuePolicyChange(ctx, tx, owner, req.PeerId); err != nil {
+				return err
+			}
+		}
 		for _, field := range fields {
 			if field.value != nil {
 				*field.current = *field.value
@@ -140,6 +147,7 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 		if err != nil {
 			return err
 		}
+		res.BlockVersion = a.BlockVersion + b.BlockVersion
 		res.Blocked = a.Blocked || b.Blocked
 		res.ShareReadReceipts = a.ShareReadReceipts && b.ShareReadReceipts && !res.Blocked
 		return nil

@@ -2,7 +2,7 @@ package contact
 
 import (
 	"context"
-	"fmt"
+
 	"log/slog"
 	"time"
 
@@ -10,7 +10,7 @@ import (
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -65,7 +65,7 @@ func (s *Server) deliver(ctx context.Context, hint model.Outbox) error {
 	if err != nil {
 		return err
 	}
-	return s.publishHint(ctx, hint.UserId, notification)
+	return user.PublishHint(ctx, s.mqtt, s.users, hint.UserId, notification)
 }
 
 func contactNotification(hint model.Outbox) (*mqttpb.Notification, error) {
@@ -82,46 +82,4 @@ func contactNotification(hint model.Outbox) (*mqttpb.Notification, error) {
 		return nil, err
 	}
 	return &mqttpb.Notification{EventId: hint.Id, EventType: kind, SchemaVersion: 1, Payload: payload}, nil
-}
-
-func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {
-	after := ""
-	for {
-		page, err := s.mqtt.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
-		if err != nil {
-			return err
-		}
-		var devices []string
-		for _, device := range page.Devices {
-			if device.Online {
-				devices = append(devices, device.DeviceId)
-			}
-		}
-		if len(devices) != 0 {
-			active, err := s.users.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: devices})
-			if err != nil {
-				return err
-			}
-			devices = active.DeviceIds
-		}
-		if len(devices) != 0 {
-			result, err := s.mqtt.Publish(ctx, &mqttpb.PublishRequest{UserId: userID, DeviceIds: devices, Notification: notification})
-			if err != nil {
-				return err
-			}
-			for _, target := range result.Results {
-				switch target.Status.GetCode() {
-				case mqttpb.ErrorCode_MQTT_SUCCESS, mqttpb.ErrorCode_MQTT_OFFLINE,
-					mqttpb.ErrorCode_MQTT_DEVICE_INACTIVE, mqttpb.ErrorCode_MQTT_NOT_FOUND:
-					// The offline device can discover the change through sync.
-				default:
-					return fmt.Errorf("MQTT device publish: %s", target.Status.GetCode())
-				}
-			}
-		}
-		after = page.GetNextAfterDeviceId()
-		if after == "" {
-			return nil
-		}
-	}
 }

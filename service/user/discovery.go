@@ -56,18 +56,23 @@ func (s *Server) initDiscovery(ctx context.Context) error {
 }
 
 func discoverable(ctx context.Context, tx *db.Tx, owner, id int64) (bool, error) {
+	ok, _, err := peerPolicy(ctx, tx, owner, id)
+	return ok, err
+}
+
+func peerPolicy(ctx context.Context, tx *db.Tx, owner, id int64) (bool, int64, error) {
 	if err := requireActiveAccount(ctx, tx, id); err != nil {
 		if errors.Is(err, ErrAccountDisabled) {
-			return false, nil
+			return false, 0, nil
 		}
-		return false, err
+		return false, 0, err
 	}
 	a, _, err := loadPreference(ctx, tx, owner, id, "")
 	if err != nil || a.Blocked {
-		return false, err
+		return false, 0, err
 	}
 	b, _, err := loadPreference(ctx, tx, id, owner, "")
-	return !b.Blocked, err
+	return !b.Blocked, a.BlockVersion + b.BlockVersion, err
 }
 
 func (s *Server) AllowedPeers(ctx context.Context, req *pb.AllowedPeersRequest) (*pb.AllowedPeersResponse, error) {
@@ -80,12 +85,13 @@ func (s *Server) AllowedPeers(ctx context.Context, req *pb.AllowedPeersRequest) 
 	out := &pb.AllowedPeersResponse{}
 	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
 		for _, id := range req.PeerIds {
-			ok, err := discoverable(ctx, tx, req.UserId, id)
+			ok, version, err := peerPolicy(ctx, tx, req.UserId, id)
 			if err != nil {
 				return err
 			}
 			if ok {
 				out.PeerIds = append(out.PeerIds, id)
+				out.BlockVersions = append(out.BlockVersions, version)
 			}
 		}
 		return nil
