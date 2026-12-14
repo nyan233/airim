@@ -227,6 +227,27 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
+  timeline:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}timeline:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: timeline}
+    depends_on:
+      nameserver: {condition: service_healthy}
+      database: {condition: service_healthy}
+      user: {condition: service_healthy}
+      contact: {condition: service_healthy}
+      media: {condition: service_healthy}
+    environment:
+      <<: *env
+      AIRIM_ADVERTISE_HOST: timeline
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, timeline, rpc]
+
   group:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}group:${AIRIM_VERSION:-dev}

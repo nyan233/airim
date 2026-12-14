@@ -20,7 +20,7 @@ docker node update --label-add airim.infra=true <infra-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
-for service in metakv nameserver database mq mqtt storage permission user contact group media key message admin gateway rpc-metrics; do
+for service in metakv nameserver database mq mqtt storage permission user contact timeline group media key message admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit

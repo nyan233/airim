@@ -212,6 +212,18 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
+  timeline:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}timeline:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, timeline, rpc]
+
   group:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}group:${AIRIM_VERSION:?set AIRIM_VERSION}
