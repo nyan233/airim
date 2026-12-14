@@ -3,5 +3,148 @@
 
 package timeline
 
+import (
+	"context"
+	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
+	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/service/timeline/client/pb"
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+)
+
 // ServiceName is the service name declared in protobuf.
 var ServiceName = "timeline"
+
+// ErrUnimplemented is returned by service method stubs.
+var ErrUnimplemented = errors.New("RPC method is unimplemented")
+
+type rpcMethods struct {
+	server *Server
+}
+
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
+func serve(ctx context.Context, server *Server) error {
+	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
+}
+
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "timeline",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "GetSettings", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetSettings", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetPeerPermission", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetPeerPermission", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PublishPost", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RevokePost", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetPost", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListFeed", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListUserPosts", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListLikes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListComments", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetLike", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AddComment", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListNotifications", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "MarkNotificationsRead", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CheckVisibility", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) GetSettings(ctx *lrpcctx.Context, req *pb.SettingsRequest) (*pb.SettingsResponse, error) {
+	response, err := m.server.GetSettings(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetSettings(ctx *lrpcctx.Context, req *pb.SetSettingsRequest) (*pb.SettingsResponse, error) {
+	response, err := m.server.SetSettings(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetPeerPermission(ctx *lrpcctx.Context, req *pb.PeerPermissionRequest) (*pb.PermissionResponse, error) {
+	response, err := m.server.GetPeerPermission(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetPeerPermission(ctx *lrpcctx.Context, req *pb.SetPeerPermissionRequest) (*pb.PermissionResponse, error) {
+	response, err := m.server.SetPeerPermission(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) PublishPost(ctx *lrpcctx.Context, req *pb.PublishPostRequest) (*pb.PostResponse, error) {
+	response, err := m.server.PublishPost(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) RevokePost(ctx *lrpcctx.Context, req *pb.RevokePostRequest) (*pb.PostResponse, error) {
+	response, err := m.server.RevokePost(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetPost(ctx *lrpcctx.Context, req *pb.GetPostRequest) (*pb.PostResponse, error) {
+	response, err := m.server.GetPost(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListFeed(ctx *lrpcctx.Context, req *pb.ListFeedRequest) (*pb.FeedResponse, error) {
+	response, err := m.server.ListFeed(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListUserPosts(ctx *lrpcctx.Context, req *pb.ListUserPostsRequest) (*pb.FeedResponse, error) {
+	response, err := m.server.ListUserPosts(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListLikes(ctx *lrpcctx.Context, req *pb.ListInteractionsRequest) (*pb.InteractionsResponse, error) {
+	response, err := m.server.ListLikes(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListComments(ctx *lrpcctx.Context, req *pb.ListInteractionsRequest) (*pb.InteractionsResponse, error) {
+	response, err := m.server.ListComments(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetLike(ctx *lrpcctx.Context, req *pb.SetLikeRequest) (*pb.InteractionResponse, error) {
+	response, err := m.server.SetLike(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AddComment(ctx *lrpcctx.Context, req *pb.AddCommentRequest) (*pb.InteractionResponse, error) {
+	response, err := m.server.AddComment(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListNotifications(ctx *lrpcctx.Context, req *pb.ListNotificationsRequest) (*pb.NotificationsResponse, error) {
+	response, err := m.server.ListNotifications(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) MarkNotificationsRead(ctx *lrpcctx.Context, req *pb.MarkNotificationsReadRequest) (*pb.NotificationsResponse, error) {
+	response, err := m.server.MarkNotificationsRead(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CheckVisibility(ctx *lrpcctx.Context, req *pb.CheckVisibilityRequest) (*pb.VisibilityResponse, error) {
+	response, err := m.server.CheckVisibility(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
+	response, err := m.server.AuthorizeMedia(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+// Serve starts the service using its registered RPC port.
+func Serve(ctx context.Context, server *Server) error {
+	return serve(ctx, server)
+}

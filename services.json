@@ -154,5 +154,14 @@
         "port": 15669
       }
     ]
+  },
+  {
+    "service": "timeline",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 19183
+      }
+    ]
   }
 ]
