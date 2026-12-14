@@ -7,6 +7,7 @@ import 'group_invite_dialog.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
+import 'timeline.dart';
 import 'user_settings.dart';
 
 class MobileChatShell extends StatefulWidget {
@@ -166,30 +167,32 @@ class _MobileHomeState extends State<_MobileHome> {
     animation: model,
     builder: (context, _) => Scaffold(
       backgroundColor: listSurface,
-      appBar: AppBar(
-        backgroundColor: listSurface,
-        title: Text(const ['聊天', '通讯录', '我'][tab]),
-        actions: [
-          if (tab != 2)
-            PopupMenuButton<String>(
-              useRootNavigator: false,
-              tooltip: '添加朋友或创建群聊',
-              icon: const Icon(Icons.add, size: 24),
-              onSelected: add,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'friend', child: Text('添加朋友')),
-                PopupMenuItem(value: 'group', child: Text('创建群聊')),
+      appBar: tab == 2
+          ? null
+          : AppBar(
+              backgroundColor: listSurface,
+              title: Text(const ['聊天', '通讯录', '朋友圈', '我'][tab]),
+              actions: [
+                if (tab < 2)
+                  PopupMenuButton<String>(
+                    useRootNavigator: false,
+                    tooltip: '添加朋友或创建群聊',
+                    icon: const Icon(Icons.add, size: 24),
+                    onSelected: add,
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'friend', child: Text('添加朋友')),
+                      PopupMenuItem(value: 'group', child: Text('创建群聊')),
+                    ],
+                  ),
               ],
             ),
-        ],
-      ),
       body: SafeArea(
         top: false,
         bottom: false,
         child: Column(
           children: [
             _MobileError(model),
-            if (tab != 2)
+            if (tab < 2)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: TextField(
@@ -244,6 +247,14 @@ class _MobileHomeState extends State<_MobileHome> {
             ),
             label: '通讯录',
           ),
+          NavigationDestination(
+            icon: badge(
+              'timeline-unread-badge',
+              Icons.camera_outlined,
+              model.timelineUnread,
+            ),
+            label: '朋友圈',
+          ),
           const NavigationDestination(
             icon: Icon(Icons.person_outline),
             label: '我',
@@ -275,6 +286,7 @@ class _MobileHomeState extends State<_MobileHome> {
         onOpen: widget.onOpen,
         mobile: true,
       ),
+      2 => TimelinePage(model: model),
       _ => ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
