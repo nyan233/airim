@@ -376,6 +376,20 @@ class _TimelinePageState extends State<TimelinePage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (home)
+            ListenableBuilder(
+              listenable: widget.model,
+              builder: (_, _) => IconButton(
+                tooltip: '互动消息',
+                onPressed: () => _push<void>(context, _Inbox(api)),
+                icon: Badge.count(
+                  count: widget.model.timelineUnread,
+                  maxCount: 99,
+                  isLabelVisible: widget.model.timelineUnread > 0,
+                  child: const Icon(Icons.notifications_none_rounded),
+                ),
+              ),
+            ),
           if (!detail && !home && !mine)
             IconButton(
               tooltip: '朋友圈权限',

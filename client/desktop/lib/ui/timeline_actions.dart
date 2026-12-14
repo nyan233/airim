@@ -227,3 +227,156 @@ class _SettingsState extends State<_Settings> {
     ],
   );
 }
+
+class _Inbox extends StatefulWidget {
+  final TimelineApi api;
+  const _Inbox(this.api);
+  @override
+  State<_Inbox> createState() => _InboxState();
+}
+
+class _InboxState extends State<_Inbox> {
+  TimelineApi get api => widget.api;
+  List<pb.Notification> items = [];
+  Int64? next;
+  Int64 read = Int64.ZERO;
+  int generation = 0;
+  bool loading = true;
+  String? error;
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    api.model.timelineRevision.addListener(changed);
+    load();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    api.model.timelineRevision.removeListener(changed);
+    super.dispose();
+  }
+
+  void changed() {
+    generation++;
+    timer?.cancel();
+    setState(() {
+      items = [];
+      next = null;
+      loading = true;
+    });
+    if (api.active) {
+      timer = Timer(const Duration(milliseconds: 160), () => load(mark: false));
+    }
+  }
+
+  Future<void> load({bool more = false, bool mark = true}) async {
+    final id = ++generation;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final result = await api.inbox(more ? next! : Int64.MAX_VALUE);
+      if (!mounted || id != generation || !api.active) return;
+      items = [if (more) ...items, ...result.notifications];
+      read = result.readThrough;
+      next = result.hasMore ? result.nextSeq : null;
+      if (mark && !more && result.unreadCount > Int64.ZERO) {
+        // Only acknowledge the upper bound presented to the foreground user.
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted ||
+              id != generation ||
+              !api.active ||
+              ModalRoute.isCurrentOf(context) != true) {
+            return;
+          }
+          try {
+            final updated = await api.call(
+              'MarkNotificationsRead',
+              pb.MarkNotificationsReadRequest(
+                throughSeq: result.latestSeq,
+                requestId: newMessageId(),
+              ),
+              pb.NotificationsResponse.fromBuffer,
+            );
+            if (mounted && id == generation) {
+              setState(() => read = updated.readThrough);
+            }
+          } catch (e) {
+            if (mounted && api.current) _notice(context, '未能同步已读状态，请刷新重试');
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted && id == generation) {
+        items = [];
+        error = timelineError(e);
+      }
+    } finally {
+      if (mounted && id == generation) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('互动消息'),
+      actions: [
+        IconButton(
+          tooltip: '刷新',
+          onPressed: () => load(),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: !api.current
+              ? const SizedBox.shrink()
+              : ListView(
+                  children: [
+                    if (loading) const LinearProgressIndicator(),
+                    if (!loading && items.isEmpty)
+                      _empty(error ?? '暂无互动消息', () => load()),
+                    for (final n in items)
+                      ListTile(
+                        leading: Badge(
+                          isLabelVisible: n.seq > read,
+                          child: Avatar(
+                            api.name(n.actorId),
+                            url: api.avatar(n.actorId),
+                          ),
+                        ),
+                        title: Text(
+                          api.name(n.actorId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          n.eventType == 'timeline.liked'
+                              ? '赞了你的动态'
+                              : '评论了你的动态',
+                        ),
+                        trailing: Text(timeLabel(n.createdAtMs)),
+                        onTap: () => _push<void>(
+                          context,
+                          TimelinePage(model: api.model, postId: n.postId),
+                        ),
+                      ),
+                    if (next != null && !loading)
+                      TextButton(
+                        onPressed: () => load(more: true),
+                        child: const Text('更早的消息'),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    ),
+  );
+}
