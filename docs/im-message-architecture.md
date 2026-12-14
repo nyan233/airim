@@ -100,6 +100,10 @@
 
 扫码或人工比对需要独立可信渠道。同一会话内互发截图无法独立核验对方设备。参考 [WhatsApp 安全码说明](https://engineering.fb.com/2023/04/13/security/whatsapp-key-transparency/) 和 [Telegram 秘密聊天密钥可视化](https://core.telegram.org/api/end-to-end)。
 
+### 机器人流式回复（设计草案）
+
+[流式回复](BOT_PLATFORM.md#流式回复) 拟在同一 `msg_id` 下按 `sequence` 追加内容，结束后固化正文。流内进度与设备同步游标、已读位置相互独立。普通消息保持现有写入和撤回规则。
+
 ## 9. 核心验收场景
 
 | 场景 | 预期 |
