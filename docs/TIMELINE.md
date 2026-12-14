@@ -1,6 +1,6 @@
 # Timeline 朋友圈设计
 
-**实现进度**　[Go 服务](../service/timeline/README.md)、[客户端核心](CLIENT_CORE.md) 与 [TUI 命令](../client/README.md#朋友圈命令) 已接入。下文的 Flutter 页面、相册选择和播放器交互仍为设计。
+**实现进度**　[Go 服务](../service/timeline/README.md)、[客户端核心](CLIENT_CORE.md) 与 [TUI 命令](../client/README.md#朋友圈命令) 已接入。[Flutter 客户端](../client/desktop/README.md#朋友圈) 已在 Windows 和 Android 接入动态、发布、互动、权限和媒体查看。
 
 [谁能看](#可见性) · [好友可见期限](#好友可见期限) · [三种内容类型](#三种内容类型) · [发布与互动](#发布与互动) · [事件与多端恢复](#事件与多端恢复) · [服务与接口](#服务与接口) · [客户端体验](#客户端体验) · [验收用例](#验收用例)
 

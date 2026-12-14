@@ -8,6 +8,22 @@ Flutter 实现 Windows x64 和 macOS 原生客户端，使用微信式三栏布�
 
 输入区的回形针按钮可发送图片、GIF、视频、音频、文件及网页链接。JPEG/PNG/WebP 原图可缩放查看，GIF 自动播放，视频/音频支持播放、暂停和进度拖动，文件可另存。网页链接自动提取标题、描述和图标，支持编辑后发送。私聊文字、媒体、文件和链接均支持端到端加密；群聊暂只支持普通模式，不提供音视频通话。单次上传上限 100 MiB（私密模式含加密开销），播放前先完整下载。应用关闭会保留登录状态；退出账号使用左下角菜单。此版本没有托盘驻留或操作系统通知。
 
+## 朋友圈
+
+Windows 从左侧栏打开朋友圈，Android 从底部导航进入。点右上角的加号发布图文、分享链接或发布视频。图文支持纯文字和最多 9 张可排序的图片。Windows 使用文件选择器，Android 支持相册和文件。发布失败可保留草稿重试。
+
+点头像进入个人朋友圈。点铃铛查看互动消息，右上角菜单可进入我的朋友圈或调整好友可见期限。自己的动态可通过更多菜单撤回。通讯录中点击好友旁的相机图标，再点锁形按钮，可单独设置这位好友的查看权限。
+
+从本目录运行以下测试。原生测试连接本机临时 HTTP 服务，使用测试会话，不会向开发机发布动态。
+
+```powershell
+flutter test test/timeline_test.dart
+# Windows 构建后检查随包发布的 Go 动态库
+dart run tool/timeline_smoke.dart build/windows/x64/runner/Release/airim.dll
+# Android 请将设备 ID 替换为本机模拟器
+flutter test -d emulator-6000 integration_test/timeline_native_test.dart
+```
+
 ## 工具链
 
 - Flutter **3.50.3** / Dart 3.14，依赖版本由 pubspec.lock 固定。
