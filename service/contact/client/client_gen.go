@@ -79,6 +79,14 @@ func (c *Client) List(ctx context.Context, req *pb.ListRequest) (*pb.ListRespons
 	return response, nil
 }
 
+func (c *Client) ListFriends(ctx context.Context, req *pb.FriendsRequest) (*pb.FriendsResponse, error) {
+	response := new(pb.FriendsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "ListFriends", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) CheckRelationship(ctx context.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
 	response := new(pb.RelationshipResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "CheckRelationship", req, response, c.codec); err != nil {

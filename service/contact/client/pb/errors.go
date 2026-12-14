@@ -15,3 +15,6 @@ func (r *ListResponse) RPCError() error             { return statusError(r.GetSt
 func (r *ListResponse) SetStatus(s *Status)         { r.Status = s }
 func (r *RelationshipResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *RelationshipResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *FriendsResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *FriendsResponse) SetStatus(s *Status) { r.Status = s }
