@@ -7,6 +7,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 
 import 'theme.dart';
+import 'timeline.dart';
 
 Widget listPlaceholder(String label) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
@@ -229,9 +230,11 @@ class ShellContactList extends StatelessWidget {
             ),
           ),
         if (rows.any((c) => c.groupId.isEmpty)) sectionLabel('联系人'),
-        for (final c in rows.where((c) => c.groupId.isEmpty)) contactRow(c),
+        for (final c in rows.where((c) => c.groupId.isEmpty))
+          contactRow(context, c),
         if (rows.any((c) => c.groupId.isNotEmpty)) sectionLabel('群聊'),
-        for (final c in rows.where((c) => c.groupId.isNotEmpty)) contactRow(c),
+        for (final c in rows.where((c) => c.groupId.isNotEmpty))
+          contactRow(context, c),
       ],
     );
   }
@@ -248,7 +251,7 @@ class ShellContactList extends StatelessWidget {
     ),
   );
 
-  Widget contactRow(ConversationState c) => Material(
+  Widget contactRow(BuildContext context, ConversationState c) => Material(
     color: Colors.transparent,
     child: ListTile(
       dense: !mobile,
@@ -266,6 +269,13 @@ class ShellContactList extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 13),
       ),
+      trailing: c.groupId.isNotEmpty
+          ? null
+          : IconButton(
+              tooltip: '查看朋友圈与权限',
+              icon: const Icon(Icons.camera_outlined, size: 21, color: muted),
+              onPressed: () => openFriendTimeline(context, m, c.peerId),
+            ),
       onTap: () => onOpen(c),
     ),
   );
