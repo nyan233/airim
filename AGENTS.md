@@ -4,6 +4,8 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 
 ## 后端
 
+开发或排查基础设施、从业务服务接入 infra 时，可按任务查阅 [`$airim-infra`](.agents/skills/airim-infra/SKILL.md) 中的操作与验证指引。
+
 - 使用 Go 编写微服务，使用 `littlerpc` 进行 RPC 通信。
 - 项目计划自研数据库中间件。关系数据库的 ORM 可按需自行实现，选型时应考虑与该中间件的兼容性。
 - B-tree KV 存储使用 `sokv`。

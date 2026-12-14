@@ -2,6 +2,8 @@
 
 本文约定基础设施服务、开发工具，以及 airim 所有服务的部署和运维方式。下文标为「建议」的内容是首版实现提案，示例中的字段名和端口号用于说明约定。
 
+Agent 开发与排查可使用 [`$airim-infra`](../.agents/skills/airim-infra/SKILL.md)。例如「用 $airim-infra 排查服务已在 nameserver 注册，但新增接口仍返回 404 的原因」。
+
 ## 仓库布局
 
 仓库根目录的 `service/` 存放业务服务，每个业务服务各自维护 `go.mod`。与它并列的 `infra/` 维护基础设施服务、工具和部署文件。每个基础设施服务在 `infra/service/<服务名>/` 下维护服务实现、Go 客户端和自己的进程入口 `main.go`。这些服务与 `infra/cmd/` 下的工具共用 `infra/go.mod`，各服务可独立构建和启动。
@@ -97,9 +99,9 @@ reply, err := client.GetUser(ctx, request)
 
 ## service-gen
 
-`service-gen` 面向在仓库内开发服务的人。一个服务 proto 最多声明一个 `service`，其中可以有多个 `rpc` 方法。例如，`service profile { rpc GetUser(GetUserRequest) returns (GetUserResponse); }` 的服务名是 `profile`，方法名是 `GetUser`。生成器使用声明中的服务名定位目录、注册 RPC 和构造客户端。修改 proto 文件名不影响服务名。
+`service-gen` 按 proto 声明的服务名定位目录、注册 RPC 和构造客户端。一个 proto 最多声明一个服务，可包含多个一元 RPC。导入 `options/method.proto` 后，服务须显式声明 `airim.service_kind`，每个方法须显式声明 `airim.visibility`。infra 的方法只能标为 internal。参见[接口声明示例](../docs/GATEWAY.md#pb-定义)。
 
-从仓库根目录执行 `go -C infra install ./cmd/service-gen ./cmd/orm-model-gen ./cmd/metakvctl` 安装命令。代码生成需要在 PATH 中提供 `protoc` 和 `protoc-gen-go`。当前仓库生成物使用 protoc 31.1 和 protoc-gen-go v1.36.6，可用 `go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6` 安装对应 Go 插件。
+从仓库根目录可直接执行 `go -C infra run ./cmd/service-gen ../pb/infra/gateway` 生成指定服务，或执行 `go -C infra install ./cmd/service-gen ./cmd/orm-model-gen ./cmd/metakvctl` 安装命令。代码生成需要在 PATH 中提供 `protoc` 和 `protoc-gen-go`。仓库中已有生成物使用的版本不完全相同，生成前检查目标 `*.pb.go` 的版本头，避免无关的工具链差异。
 
 ### 从哪里运行
 
@@ -179,7 +181,7 @@ docker compose ps
 | --- | --- |
 | `AIRIM_STORAGE_APPLY_TOKEN` | 可信调用方申请上传通道时在 `apply_token` 字段提供此凭证。终端上传文件只需要业务后端转交的临时上传地址。 |
 | `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。Compose 本地默认值为 `http://localhost:8081`，对外部署时指向 HTTPS 入口。 |
-| `AIRIM_GATEWAY_METHODS` | 允许从网关访问的 `服务/方法` 列表，逗号分隔，Compose 默认只开放 user 服务的注册、登录、资料、头像接口。 |
+| `AIRIM_GATEWAY_METHODS` | 逗号分隔的 `服务/方法` 列表。默认空，按已注册的 biz/external 路由转发。设置后只能进一步收窄范围。 |
 | `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、database、storage 设置 `gateway`，拒绝经网关转发的外部调用；nameserver 因网关服务发现需要而不设置。 |
 | `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
 
