@@ -273,6 +273,19 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
 
+  bot:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}bot:${AIRIM_VERSION:?set AIRIM_VERSION}
+    environment:
+      <<: *rpc-env
+      AIRIM_BOT_MASTER_KEY: "${AIRIM_BOT_MASTER_KEY:-}"
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    deploy: *business-deploy
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, bot, rpc]
+
   admin:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}admin:${AIRIM_VERSION:?set AIRIM_VERSION}
