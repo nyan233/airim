@@ -1,0 +1,139 @@
+syntax = "proto3";
+package airim.bot;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/service/bot/client/pb;pb";
+
+message ModelMerchant {
+  option (airim.orm.table) = {
+    name: "bot_merchants"
+    indexes: { name: "bot_merchants_account" columns: ["account"] unique: true }
+  };
+  int64 id = 1 [(airim.orm.column) = { name: "id" primary_key: true auto_increment: true }];
+  string account = 2 [(airim.orm.column) = { name: "account" }];
+  string password_hash = 3 [(airim.orm.column) = { name: "password_hash" }];
+  string name = 4 [(airim.orm.column) = { name: "name" }];
+  bool disabled = 5 [(airim.orm.column) = { name: "disabled" }];
+  int64 epoch = 6 [(airim.orm.column) = { name: "epoch" }];
+}
+
+message ModelSession {
+  option (airim.orm.table) = {
+    name: "bot_sessions"
+  };
+  string digest = 1 [(airim.orm.column) = { name: "digest" primary_key: true }];
+  int64 merchant_id = 2 [(airim.orm.column) = { name: "merchant_id" }];
+  int64 epoch = 3 [(airim.orm.column) = { name: "epoch" }];
+  int64 expires_at = 4 [(airim.orm.column) = { name: "expires_at" }];
+}
+
+message ModelBot {
+  option (airim.orm.table) = {
+    name: "bot_accounts"
+    indexes: { name: "bot_username" columns: ["username"] unique: true }
+    indexes: { name: "bot_user" columns: ["user_id"] unique: true }
+    indexes: { name: "bot_token" columns: ["token_hash"] unique: true }
+    indexes: { name: "bot_owned" columns: ["merchant_id"] }
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  string username = 2 [(airim.orm.column) = { name: "username" }];
+  int64 user_id = 3 [(airim.orm.column) = { name: "user_id" }];
+  int64 merchant_id = 4 [(airim.orm.column) = { name: "merchant_id" }];
+  string name = 5 [(airim.orm.column) = { name: "name" }];
+  string description = 6 [(airim.orm.column) = { name: "description" }];
+  string avatar_url = 7 [(airim.orm.column) = { name: "avatar_url" }];
+  string category = 8 [(airim.orm.column) = { name: "category" }];
+  string webhook_url = 9 [(airim.orm.column) = { name: "webhook_url" }];
+  string token_hash = 10 [(airim.orm.column) = { name: "token_hash" }];
+  bool listed = 11 [(airim.orm.column) = { name: "listed" }];
+  bool disabled = 12 [(airim.orm.column) = { name: "disabled" }];
+  bool banned = 13 [(airim.orm.column) = { name: "banned" }];
+  bool can_read_all = 14 [(airim.orm.column) = { name: "can_read_all" }];
+  bool can_send_message = 15 [(airim.orm.column) = { name: "can_send_message" }];
+  int64 epoch = 16 [(airim.orm.column) = { name: "epoch" }];
+  bytes commands = 17 [(airim.orm.column) = { name: "commands" }];
+  bytes menu = 18 [(airim.orm.column) = { name: "menu" }];
+}
+
+message ModelInvite {
+  option (airim.orm.table) = {
+    name: "bot_invitations"
+  };
+  string digest = 1 [(airim.orm.column) = { name: "digest" primary_key: true }];
+  string bot_id = 2 [(airim.orm.column) = { name: "bot_id" }];
+  string scope = 3 [(airim.orm.column) = { name: "scope" }];
+  int64 max_uses = 4 [(airim.orm.column) = { name: "max_uses" }];
+  int64 uses = 5 [(airim.orm.column) = { name: "uses" }];
+  int64 expires_at_ms = 6 [(airim.orm.column) = { name: "expires_at_ms" }];
+  bool disabled = 7 [(airim.orm.column) = { name: "disabled" }];
+}
+
+message ModelInstallation {
+  option (airim.orm.table) = {
+    name: "bot_installations"
+    indexes: { name: "bot_install_id" columns: ["id"] unique: true }
+    indexes: { name: "bot_target" columns: ["group_id", "target_id"] }
+    indexes: { name: "bot_conversation" columns: ["bot_id", "conversation_id"] unique: true }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string id = 2 [(airim.orm.column) = { name: "id" }];
+  string bot_id = 3 [(airim.orm.column) = { name: "bot_id" }];
+  int64 target_id = 4 [(airim.orm.column) = { name: "target_id" }];
+  string group_id = 5 [(airim.orm.column) = { name: "group_id" }];
+  string conversation_id = 6 [(airim.orm.column) = { name: "conversation_id" }];
+  int64 mode = 7 [(airim.orm.column) = { name: "mode" }];
+  bool can_send_message = 8 [(airim.orm.column) = { name: "can_send_message" }];
+  bool active = 9 [(airim.orm.column) = { name: "active" }];
+  string request_id = 10 [(airim.orm.column) = { name: "request_id" }];
+  string fingerprint = 11 [(airim.orm.column) = { name: "fingerprint" }];
+  string invite_digest = 12 [(airim.orm.column) = { name: "invite_digest" }];
+  int64 boundary = 13 [(airim.orm.column) = { name: "boundary" }];
+  int64 epoch = 14 [(airim.orm.column) = { name: "epoch" }];
+  int64 created_at_ms = 15 [(airim.orm.column) = { name: "created_at_ms" }];
+}
+
+message ModelDelivery {
+  option (airim.orm.table) = {
+    name: "bot_deliveries"
+    indexes: { name: "bot_due" columns: ["state", "due_at_ms"] }
+    indexes: { name: "bot_reply" columns: ["stream_key"] }
+    indexes: { name: "bot_audit" columns: ["bot_id", "event_time"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string event_id = 2 [(airim.orm.column) = { name: "event_id" }];
+  string event_type = 3 [(airim.orm.column) = { name: "event_type" }];
+  string installation_id = 4 [(airim.orm.column) = { name: "installation_id" }];
+  string bot_id = 5 [(airim.orm.column) = { name: "bot_id" }];
+  int64 bot_epoch = 6 [(airim.orm.column) = { name: "bot_epoch" }];
+  int64 merchant_epoch = 7 [(airim.orm.column) = { name: "merchant_epoch" }];
+  int64 permission_epoch = 8 [(airim.orm.column) = { name: "permission_epoch" }];
+  int64 actor_id = 9 [(airim.orm.column) = { name: "actor_id" }];
+  int64 msg_id = 10 [(airim.orm.column) = { name: "msg_id" }];
+  int64 event_time = 11 [(airim.orm.column) = { name: "event_time" }];
+  bytes payload = 12 [(airim.orm.column) = { name: "payload" }];
+  string state = 13 [(airim.orm.column) = { name: "state" }];
+  int64 attempts = 14 [(airim.orm.column) = { name: "attempts" }];
+  int64 due_at_ms = 15 [(airim.orm.column) = { name: "due_at_ms" }];
+  string stream_key = 16 [(airim.orm.column) = { name: "stream_key" }];
+}
+
+message ModelStream {
+  option (airim.orm.table) = {
+    name: "bot_streams"
+  };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  string bot_id = 2 [(airim.orm.column) = { name: "bot_id" }];
+  string installation_id = 3 [(airim.orm.column) = { name: "installation_id" }];
+  int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
+  int64 last_block_id = 5 [(airim.orm.column) = { name: "last_block_id" }];
+  bool ended = 6 [(airim.orm.column) = { name: "ended" }];
+  int64 permission_epoch = 7 [(airim.orm.column) = { name: "permission_epoch" }];
+  int64 bot_epoch = 8 [(airim.orm.column) = { name: "bot_epoch" }];
+  int64 merchant_epoch = 9 [(airim.orm.column) = { name: "merchant_epoch" }];
+}
+
+message ModelResource {
+  option (airim.orm.table) = { name: "bot_resources" };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  string bot_id = 2 [(airim.orm.column) = { name: "bot_id" }];
+  string resource_id = 3 [(airim.orm.column) = { name: "resource_id" }];
+}
