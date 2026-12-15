@@ -19,6 +19,7 @@ message ModelConversation {
 message ModelMeta {
   option (airim.orm.table) = {
     name: "message_meta"
+    indexes: { name: "message_unfinished" columns: ["kind", "is_finished", "sent_at_ms", "record_key"] }
     indexes: { name: "message_sequence" columns: ["conversation_id", "msg_id"] unique: true }
     indexes: { name: "message_retry" columns: ["conversation_id", "sender_id", "client_msg_id"] unique: true }
   };
@@ -31,6 +32,12 @@ message ModelMeta {
   string fingerprint = 7 [(airim.orm.column) = { name: "fingerprint" }];
   int64 sent_at_ms = 8 [(airim.orm.column) = { name: "sent_at_ms" }];
   int64 revoked_at_ms = 9 [(airim.orm.column) = { name: "revoked_at_ms" }];
+  int64 last_block_id = 10 [(airim.orm.column) = { name: "last_block_id" }];
+  bool is_finished = 11 [(airim.orm.column) = { name: "is_finished" }];
+  bool finished_normally = 12 [(airim.orm.column) = { name: "finished_normally" }];
+  string installation_id = 13 [(airim.orm.column) = { name: "installation_id" }];
+  int64 initiator_id = 14 [(airim.orm.column) = { name: "initiator_id" }];
+  int64 total_bytes = 15 [(airim.orm.column) = { name: "total_bytes" }];
 }
 
 message ModelPayload {
@@ -60,6 +67,7 @@ message ModelGroupHint {
   string event_type = 4 [(airim.orm.column) = { name: "event_type" }];
   int64 due_at_ms = 5 [(airim.orm.column) = { name: "due_at_ms" }];
   int64 after_user_id = 6 [(airim.orm.column) = { name: "after_user_id" }];
+  int64 block_id = 7 [(airim.orm.column) = { name: "block_id" }];
 }
 
 message ModelCursor {
@@ -91,4 +99,36 @@ message ModelOutbox {
   int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
   string event_type = 5 [(airim.orm.column) = { name: "event_type" }];
   int64 due_at_ms = 6 [(airim.orm.column) = { name: "due_at_ms" }];
+  int64 block_id = 7 [(airim.orm.column) = { name: "block_id" }];
+}
+
+message ModelBlock {
+  option (airim.orm.table) = {
+    name: "message_multi_block"
+    indexes: { name: "message_blocks" columns: ["conversation_id", "msg_id", "block_id"] unique: true }
+    indexes: { name: "message_blocks_retry" columns: ["conversation_id", "msg_id", "client_block_id"] unique: true }
+    indexes: { name: "message_block_media" columns: ["conversation_id", "msg_id", "resource_id"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 conversation_id = 2 [(airim.orm.column) = { name: "conversation_id" }];
+  int64 msg_id = 3 [(airim.orm.column) = { name: "msg_id" }];
+  int64 block_id = 4 [(airim.orm.column) = { name: "block_id" }];
+  string client_block_id = 5 [(airim.orm.column) = { name: "client_block_id" }];
+  string fingerprint = 6 [(airim.orm.column) = { name: "fingerprint" }];
+  int64 kind = 7 [(airim.orm.column) = { name: "kind" }];
+  bytes content = 8 [(airim.orm.column) = { name: "content" }];
+  string resource_id = 9 [(airim.orm.column) = { name: "resource_id" }];
+  bool is_end = 10 [(airim.orm.column) = { name: "is_end" }];
+  int64 created_at_ms = 11 [(airim.orm.column) = { name: "created_at_ms" }];
+}
+
+message ModelBotEvent {
+  option (airim.orm.table) = {
+    name: "message_bot_outbox"
+    indexes: { name: "message_bot_due" columns: ["due_at_ms"] }
+  };
+  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string event_type = 2 [(airim.orm.column) = { name: "event_type" }];
+  bytes payload = 3 [(airim.orm.column) = { name: "payload" }];
+  int64 due_at_ms = 4 [(airim.orm.column) = { name: "due_at_ms" }];
 }

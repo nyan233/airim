@@ -31,15 +31,21 @@ var tableForConversation = database.Table{
 func (Conversation) DatabaseTable() *database.Table { return &tableForConversation }
 
 type Meta struct {
-	Key            string
-	ConversationId int64
-	MsgId          int64
-	SenderId       int64
-	ClientMsgId    string
-	Kind           int64
-	Fingerprint    string
-	SentAtMs       int64
-	RevokedAtMs    int64
+	Key              string
+	ConversationId   int64
+	MsgId            int64
+	SenderId         int64
+	ClientMsgId      string
+	Kind             int64
+	Fingerprint      string
+	SentAtMs         int64
+	RevokedAtMs      int64
+	LastBlockId      int64
+	IsFinished       bool
+	FinishedNormally bool
+	InstallationId   string
+	InitiatorId      int64
+	TotalBytes       int64
 }
 
 var tableForMeta = database.Table{
@@ -54,8 +60,15 @@ var tableForMeta = database.Table{
 		{Name: "fingerprint", Field: "Fingerprint", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "sent_at_ms", Field: "SentAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "revoked_at_ms", Field: "RevokedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "last_block_id", Field: "LastBlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "is_finished", Field: "IsFinished", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "finished_normally", Field: "FinishedNormally", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "installation_id", Field: "InstallationId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "initiator_id", Field: "InitiatorId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "total_bytes", Field: "TotalBytes", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
+		{Name: "message_unfinished", Columns: []string{"kind", "is_finished", "sent_at_ms", "record_key"}, Unique: false},
 		{Name: "message_sequence", Columns: []string{"conversation_id", "msg_id"}, Unique: true},
 		{Name: "message_retry", Columns: []string{"conversation_id", "sender_id", "client_msg_id"}, Unique: true},
 	},
@@ -105,6 +118,7 @@ type GroupHint struct {
 	EventType   string
 	DueAtMs     int64
 	AfterUserId int64
+	BlockId     int64
 }
 
 var tableForGroupHint = database.Table{
@@ -116,6 +130,7 @@ var tableForGroupHint = database.Table{
 		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "after_user_id", Field: "AfterUserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "block_id", Field: "BlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "message_group_due", Columns: []string{"due_at_ms"}, Unique: false},
@@ -161,6 +176,7 @@ type Outbox struct {
 	MsgId     int64
 	EventType string
 	DueAtMs   int64
+	BlockId   int64
 }
 
 var tableForOutbox = database.Table{
@@ -172,6 +188,7 @@ var tableForOutbox = database.Table{
 		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "block_id", Field: "BlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "message_outbox_due", Columns: []string{"due_at_ms"}, Unique: false},
@@ -179,3 +196,63 @@ var tableForOutbox = database.Table{
 }
 
 func (Outbox) DatabaseTable() *database.Table { return &tableForOutbox }
+
+type Block struct {
+	RecordKey      string
+	ConversationId int64
+	MsgId          int64
+	BlockId        int64
+	ClientBlockId  string
+	Fingerprint    string
+	Kind           int64
+	Content        []byte
+	ResourceId     string
+	IsEnd          bool
+	CreatedAtMs    int64
+}
+
+var tableForBlock = database.Table{
+	Name: "message_multi_block",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "RecordKey", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "conversation_id", Field: "ConversationId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "block_id", Field: "BlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "client_block_id", Field: "ClientBlockId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "fingerprint", Field: "Fingerprint", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "kind", Field: "Kind", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "content", Field: "Content", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "resource_id", Field: "ResourceId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "is_end", Field: "IsEnd", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "created_at_ms", Field: "CreatedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "message_blocks", Columns: []string{"conversation_id", "msg_id", "block_id"}, Unique: true},
+		{Name: "message_blocks_retry", Columns: []string{"conversation_id", "msg_id", "client_block_id"}, Unique: true},
+		{Name: "message_block_media", Columns: []string{"conversation_id", "msg_id", "resource_id"}, Unique: false},
+	},
+}
+
+func (Block) DatabaseTable() *database.Table { return &tableForBlock }
+
+type BotEvent struct {
+	RecordKey string
+	EventType string
+	Payload   []byte
+	DueAtMs   int64
+}
+
+var tableForBotEvent = database.Table{
+	Name: "message_bot_outbox",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "RecordKey", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "payload", Field: "Payload", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "message_bot_due", Columns: []string{"due_at_ms"}, Unique: false},
+	},
+}
+
+func (BotEvent) DatabaseTable() *database.Table { return &tableForBotEvent }

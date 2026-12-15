@@ -31,6 +31,62 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) SendAsBot(ctx context.Context, req *pb.BotSendRequest) (*pb.MessageResponse, error) {
+	response := new(pb.MessageResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "SendAsBot", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) AppendBlock(ctx context.Context, req *pb.AppendBlockRequest) (*pb.BlockResponse, error) {
+	response := new(pb.BlockResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "AppendBlock", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) FinishStream(ctx context.Context, req *pb.FinishStreamRequest) (*pb.BlockResponse, error) {
+	response := new(pb.BlockResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "FinishStream", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ListBlocks(ctx context.Context, req *pb.ListBlocksRequest) (*pb.BlocksResponse, error) {
+	response := new(pb.BlocksResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "ListBlocks", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) CancelStream(ctx context.Context, req *pb.MessageRequest) (*pb.BlockResponse, error) {
+	response := new(pb.BlockResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "CancelStream", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetBotVisibleMessage(ctx context.Context, req *pb.BotEvent) (*pb.MessageResponse, error) {
+	response := new(pb.MessageResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "GetBotVisibleMessage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetConversationBoundary(ctx context.Context, req *pb.BotEvent) (*pb.BoundaryResponse, error) {
+	response := new(pb.BoundaryResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "GetConversationBoundary", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
 	response := new(pb.MessageResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "message", "Send", req, response, c.codec); err != nil {

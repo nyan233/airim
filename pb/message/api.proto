@@ -8,6 +8,34 @@ service message {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.default_rate_per_second) = 500;
   option (airim.map_status_errors) = true;
+  rpc SendAsBot(BotSendRequest) returns (MessageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc AppendBlock(AppendBlockRequest) returns (BlockResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc FinishStream(FinishStreamRequest) returns (BlockResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc ListBlocks(ListBlocksRequest) returns (BlocksResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc CancelStream(MessageRequest) returns (BlockResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc GetBotVisibleMessage(BotEvent) returns (MessageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
+  rpc GetConversationBoundary(BotEvent) returns (BoundaryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "blocks.go";
+  }
   rpc Send(SendRequest) returns (MessageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -52,6 +80,8 @@ enum ErrorCode {
   MESSAGE_IDEMPOTENCY_CONFLICT = 10003;
   MESSAGE_REVOKE_EXPIRED = 10004;
   MESSAGE_DEVICE_REQUIRED = 10005;
+  MESSAGE_STREAM_CLOSED = 10006;
+  MESSAGE_BLOCK_CONFLICT = 10007;
 }
 
 // code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
@@ -73,6 +103,7 @@ enum Kind {
   KIND_LINK = 7;
   KIND_ENCRYPTED = 8;
   KIND_CONTACT_CARD = 9;
+  KIND_MULTI_BLOCK = 10;
 }
 message TextContent { string text = 1; }
 message RichTextNode { string text = 1; int64 mention_user_id = 2; }
@@ -110,6 +141,7 @@ message Entry {
   MessageContent content = 5;
   int64 sent_at_ms = 6;
   int64 revoked_at_ms = 7;
+  int64 last_block_id = 8;
 }
 message SendRequest {
   string session_token = 1;
@@ -183,7 +215,7 @@ message Conversation {
 message ListResponse { Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
 
 // Payload of MQTT notifications. Clients pull authoritative message and read state through the API.
-message NotificationHint { int64 peer_id = 1; int64 msg_id = 2; string group_id = 3; }
+message NotificationHint { int64 peer_id = 1; int64 msg_id = 2; string group_id = 3; optional int64 block_id = 4; }
 
 message ListGroupConversationsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
 message ListGroupConversationsResponse { Status status = 1; repeated Conversation conversations = 2; string next_group_id = 3; }
@@ -192,3 +224,35 @@ message AuthorizeMediaRequest {
   int64 msg_id = 4; string resource_id = 5;
 }
 message AuthorizeMediaResponse { Status status = 1; bool allowed = 2; }
+
+// Exactly one new conversation entry. Subsequent writes address this stream.
+message BotSendRequest {
+  int64 bot_user_id = 1; int64 peer_id = 2; string group_id = 3;
+  string client_msg_id = 4; Kind kind = 5; MessageContent content = 6;
+  bool multi_block = 7; string installation_id = 8; int64 initiator_id = 9;
+}
+message StreamRef {
+  int64 bot_user_id = 1; int64 peer_id = 2; string group_id = 3;
+  int64 msg_id = 4; string installation_id = 5;
+}
+message AppendBlockRequest {
+  StreamRef stream = 1; string client_block_id = 2; int64 expected_last_block_id = 3;
+  Kind kind = 4; MessageContent content = 5;
+}
+message FinishStreamRequest { StreamRef stream = 1; bool normal = 2; }
+message BlockResponse { Status status = 1; int64 block_id = 2; }
+message ListBlocksRequest {
+  string session_token = 1; int64 peer_id = 2; string group_id = 3;
+  int64 msg_id = 4; optional int64 after_block_id = 5; uint32 limit = 6;
+}
+message Block {
+  int64 msg_id = 1; int64 block_id = 2;
+  string type = 3; // content or end. No completion reason on the wire.
+  Kind kind = 4; MessageContent content = 5;
+}
+message BlocksResponse { Status status = 1; repeated Block blocks = 2; bool has_more = 3; int64 last_block_id = 4; }
+message BotEvent {
+  int64 sender_id = 1; int64 peer_id = 2; string group_id = 3; int64 msg_id = 4;
+  int64 bot_user_id = 5; int64 sent_at_ms = 6;
+}
+message BoundaryResponse { Status status = 1; int64 latest_msg_id = 2; }

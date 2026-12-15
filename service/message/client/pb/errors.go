@@ -26,3 +26,12 @@ func (r *ReadResponse) RPCError() error        { return statusError(r.GetStatus(
 func (r *ReadResponse) SetStatus(s *Status)    { r.Status = s }
 func (r *ListResponse) RPCError() error        { return statusError(r.GetStatus()) }
 func (r *ListResponse) SetStatus(s *Status)    { r.Status = s }
+
+func (r *BlockResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *BlockResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *BlocksResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *BlocksResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *BoundaryResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *BoundaryResponse) SetStatus(s *Status) { r.Status = s }
