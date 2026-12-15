@@ -609,6 +609,7 @@ class ConversationState extends $pb.GeneratedMessage {
     $core.Iterable<$3.Entry>? messages,
     $3.ReadState? ownRead,
     $3.ReadState? peerRead,
+    $core.Iterable<$3.Block>? blocks,
   }) {
     final result = ConversationState._();
     if (peerId != null) result.peerId = peerId;
@@ -618,6 +619,7 @@ class ConversationState extends $pb.GeneratedMessage {
     if (messages != null) result.messages.addAll(messages);
     if (ownRead != null) result.ownRead = ownRead;
     if (peerRead != null) result.peerRead = peerRead;
+    if (blocks != null) result.blocks.addAll(blocks);
     return result;
   }
 
@@ -644,6 +646,8 @@ class ConversationState extends $pb.GeneratedMessage {
         subBuilder: $3.ReadState.$_createMessage)
     ..aOM<$3.ReadState>(7, _omitFieldNames ? '' : 'peerRead',
         subBuilder: $3.ReadState.$_createMessage)
+    ..pPM<$3.Block>(8, _omitFieldNames ? '' : 'blocks',
+        subBuilder: $3.Block.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -728,6 +732,9 @@ class ConversationState extends $pb.GeneratedMessage {
   void clearPeerRead() => $_clearField(7);
   @$pb.TagNumber(7)
   $3.ReadState ensurePeerRead() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<$3.Block> get blocks => $_getList(7);
 }
 
 class PendingSend extends $pb.GeneratedMessage {
@@ -849,6 +856,7 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     $4.Notification? notification,
     $5.ServiceError? error,
     $3.Entry? message,
+    $core.Iterable<$3.Block>? blocks,
   }) {
     final result = RuntimeEvent._();
     if (kind != null) result.kind = kind;
@@ -860,6 +868,7 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     if (notification != null) result.notification = notification;
     if (error != null) result.error = error;
     if (message != null) result.message = message;
+    if (blocks != null) result.blocks.addAll(blocks);
     return result;
   }
 
@@ -889,6 +898,8 @@ class RuntimeEvent extends $pb.GeneratedMessage {
         subBuilder: $5.ServiceError.$_createMessage)
     ..aOM<$3.Entry>(9, _omitFieldNames ? '' : 'message',
         subBuilder: $3.Entry.$_createMessage)
+    ..pPM<$3.Block>(10, _omitFieldNames ? '' : 'blocks',
+        subBuilder: $3.Block.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -999,6 +1010,9 @@ class RuntimeEvent extends $pb.GeneratedMessage {
   void clearMessage() => $_clearField(9);
   @$pb.TagNumber(9)
   $3.Entry ensureMessage() => $_ensure(8);
+
+  @$pb.TagNumber(10)
+  $pb.PbList<$3.Block> get blocks => $_getList(9);
 }
 
 const $core.bool _omitFieldNames =

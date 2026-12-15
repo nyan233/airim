@@ -30,6 +30,7 @@ const EventKind$json = {
     {'1': 'MESSAGE_PEER_READ', '2': 8},
     {'1': 'NOTIFICATION', '2': 9},
     {'1': 'TIMELINE_CHANGED', '2': 10},
+    {'1': 'MESSAGE_BLOCK_WRITTEN', '2': 11},
   ],
 };
 
@@ -38,7 +39,8 @@ final $typed_data.Uint8List eventKindDescriptor = $convert.base64Decode(
     'CglFdmVudEtpbmQSFQoRRVZFTlRfVU5TUEVDSUZJRUQQABIJCgVTVEFURRABEg0KCUNPTk5FQ1'
     'RFRBACEhAKDERJU0NPTk5FQ1RFRBADEg8KC01FU1NBR0VfTkVXEAQSEwoPTUVTU0FHRV9SRVZP'
     'S0VEEAUSEAoMTUVTU0FHRV9SRUFEEAYSCQoFRVJST1IQBxIVChFNRVNTQUdFX1BFRVJfUkVBRB'
-    'AIEhAKDE5PVElGSUNBVElPThAJEhQKEFRJTUVMSU5FX0NIQU5HRUQQCg==');
+    'AIEhAKDE5PVElGSUNBVElPThAJEhQKEFRJTUVMSU5FX0NIQU5HRUQQChIZChVNRVNTQUdFX0JM'
+    'T0NLX1dSSVRURU4QCw==');
 
 @$core.Deprecated('Use runtimeStateDescriptor instead')
 const RuntimeState$json = {
@@ -292,6 +294,14 @@ const ConversationState$json = {
       '6': '.airim.message.ReadState',
       '10': 'peerRead'
     },
+    {
+      '1': 'blocks',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.Block',
+      '10': 'blocks'
+    },
   ],
 };
 
@@ -302,7 +312,8 @@ final $typed_data.Uint8List conversationStateDescriptor = $convert.base64Decode(
     'cnNvchgEIAEoA1IPY29uZmlybWVkQ3Vyc29yEjAKCG1lc3NhZ2VzGAUgAygLMhQuYWlyaW0ubW'
     'Vzc2FnZS5FbnRyeVIIbWVzc2FnZXMSMwoIb3duX3JlYWQYBiABKAsyGC5haXJpbS5tZXNzYWdl'
     'LlJlYWRTdGF0ZVIHb3duUmVhZBI1CglwZWVyX3JlYWQYByABKAsyGC5haXJpbS5tZXNzYWdlLl'
-    'JlYWRTdGF0ZVIIcGVlclJlYWQ=');
+    'JlYWRTdGF0ZVIIcGVlclJlYWQSLAoGYmxvY2tzGAggAygLMhQuYWlyaW0ubWVzc2FnZS5CbG9j'
+    'a1IGYmxvY2tz');
 
 @$core.Deprecated('Use pendingSendDescriptor instead')
 const PendingSend$json = {
@@ -381,6 +392,14 @@ const RuntimeEvent$json = {
       '6': '.airim.message.Entry',
       '10': 'message'
     },
+    {
+      '1': 'blocks',
+      '3': 10,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.Block',
+      '10': 'blocks'
+    },
   ],
 };
 
@@ -392,4 +411,5 @@ final $typed_data.Uint8List runtimeEventDescriptor = $convert.base64Decode(
     'IZCghldmVudF9pZBgGIAEoCVIHZXZlbnRJZBJCCgxub3RpZmljYXRpb24YByABKAsyHi5haXJp'
     'bS5pbmZyYS5tcXR0Lk5vdGlmaWNhdGlvblIMbm90aWZpY2F0aW9uEjAKBWVycm9yGAggASgLMh'
     'ouYWlyaW0uY2xpZW50LlNlcnZpY2VFcnJvclIFZXJyb3ISLgoHbWVzc2FnZRgJIAEoCzIULmFp'
-    'cmltLm1lc3NhZ2UuRW50cnlSB21lc3NhZ2U=');
+    'cmltLm1lc3NhZ2UuRW50cnlSB21lc3NhZ2USLAoGYmxvY2tzGAogAygLMhQuYWlyaW0ubWVzc2'
+    'FnZS5CbG9ja1IGYmxvY2tz');

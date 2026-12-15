@@ -92,6 +92,19 @@ class ChatModel extends ChangeNotifier {
       .length;
   String displayText(ConversationState c, msg.Entry e) {
     if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+    if (e.kind == msg.Kind.KIND_MULTI_BLOCK) {
+      final body = StringBuffer();
+      for (final b in c.blocks) {
+        if (b.msgId != e.msgId) continue;
+        if (b.type == 'end') break;
+        body.write(
+          b.content.hasText()
+              ? b.content.text.text
+              : messageText(msg.Entry(kind: b.kind, content: b.content)),
+        );
+      }
+      return body.isEmpty ? '正在生成…' : body.toString();
+    }
     if (e.kind != msg.Kind.KIND_ENCRYPTED) return messageText(e);
     final key = privacy.cacheKey(c, e);
     if (e.content.encrypted.protocol == 'airim-sealed-media-v1' &&

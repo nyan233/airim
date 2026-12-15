@@ -77,6 +77,13 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 	switch route := request.GetRoute(); route {
 	case "runtime/ContactQR", "runtime/ScanContactQR", "runtime/ContactProfile", "runtime/ApplyContact", "runtime/OpenPrivateChat", "runtime/RefreshContacts":
 		return c.contact(ctx, request)
+	case "runtime/ReadBlocks":
+		input := new(messagepb.MessageRequest)
+		if err := request.GetRequest().UnmarshalTo(input); err != nil {
+			return nil, err
+		}
+		blocks, err := c.runtime.ReadBlocks(ctx, input.PeerId, input.GroupId, input.MsgId)
+		return &messagepb.BlocksResponse{Blocks: blocks}, err
 	case "runtime/UploadAvatar":
 		input := new(pb.UploadAvatarRequest)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {
