@@ -2,6 +2,8 @@
 
 `bot` 是业务服务，默认 RPC 端口为 `9721`。HTTP 请求统一使用 `POST /api/<service>/<method>`。完整字段见 [bot PB](../../pb/bot/api.proto)、[message PB](../../pb/message/api.proto) 和 [设计文档](../../docs/BOT_PLATFORM.md)。
 
+[Flutter 机器人入口与操作说明](../../client/desktop/README.md#机器人) 涵盖私聊和群聊授权、同步菜单及分块回复。
+
 | 调用方 | HTTP Header | 可以做什么 |
 | --- | --- | --- |
 | 平台管理员 | `ADMIN_SESSION_ID` | 通过 `admin` 创建或停用商户、封禁机器人、查询或重试投递 |
