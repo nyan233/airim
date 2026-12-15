@@ -30,6 +30,13 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# Keep C++/WinRT coroutine support and exception handling local to camera capture.
+add_library(contact_camera STATIC contact_camera.cpp)
+target_compile_features(contact_camera PRIVATE cxx_std_20)
+target_compile_definitions(contact_camera PRIVATE NOMINMAX)
+target_link_libraries(contact_camera PRIVATE flutter flutter_wrapper_app windowsapp.lib)
+target_link_libraries(${BINARY_NAME} PRIVATE contact_camera)
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
