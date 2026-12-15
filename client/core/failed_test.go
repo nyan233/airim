@@ -16,7 +16,7 @@ func deniedSend() error {
 	return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_FORBIDDEN), Message: "sending to this user is not allowed"})
 }
 
-func TestReplayDenialStopsQueueAndOnlyNotifiesState(t *testing.T) {
+func TestReplayDenialStopsQueueAndPublishesTypedEvent(t *testing.T) {
 	ctx := t.Context()
 	attempts := 0
 	r := testRuntime(t, NewMemoryStore(), func(_ context.Context, in proto.Message, route string) (proto.Message, error) {
@@ -49,30 +49,23 @@ func TestReplayDenialStopsQueueAndOnlyNotifiesState(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	state := r.Snapshot()
-	if attempts != 2 || len(state.FailedSends) != 1 || len(state.PendingSends) != 0 || state.FailedSends[0].BlockedByMe ||
-		state.FailedSends[0].Send.ClientMsgId == "" || state.FailedSends[0].Send.GroupId != "project" {
-		t.Fatalf("unexpected send state after replay: %v", state)
+	if attempts != 2 || len(r.Snapshot().PendingSends) != 0 {
+		t.Fatalf("attempts %d, pending %v", attempts, r.Snapshot().PendingSends)
 	}
+	failures := 0
 	for len(r.Events()) > 0 {
-		if e := <-r.Events(); e.Kind == clientpb.EventKind_ERROR {
-			t.Fatalf("unexpected global error: %v", e)
+		e := <-r.Events()
+		switch e.Kind {
+		case clientpb.EventKind_ERROR:
+			t.Fatalf("duplicate unscoped error: %v", e)
+		case clientpb.EventKind_SEND_FAILED:
+			failures++
+			if !proto.Equal(e.Error, ErrorStatus(deniedSend())) || e.Send.ClientMsgId == "" || e.Send.GroupId != "project" || e.Send.Content.GetText().Text != "hello" {
+				t.Fatalf("missing failure context: %v", e)
+			}
 		}
 	}
-}
-
-func TestFailedSendConfirmationRequiresOwnerAndConversation(t *testing.T) {
-	r := testRuntime(t, NewMemoryStore(), nil)
-	f := &clientpb.FailedSend{Send: &clientpb.PendingSend{PeerId: 3, ClientMsgId: "id"}}
-	state := &clientpb.RuntimeState{OwnerId: 1, FailedSends: []*clientpb.FailedSend{f}}
-	for _, tc := range []struct {
-		peer, sender int64
-		left         int
-	}{{3, 3, 1}, {4, 1, 1}, {3, 1, 0}} {
-		chat := &clientpb.ConversationState{PeerId: tc.peer}
-		e := &messagepb.Entry{MsgId: 1, ClientMsgId: "id", SenderId: tc.sender}
-		if err := r.confirmFailed(state, chat, []*messagepb.Entry{e}); err != nil || len(state.FailedSends) != tc.left {
-			t.Fatalf("confirmation %+v, %v, %v", tc, state, err)
-		}
+	if failures != 1 {
+		t.Fatalf("expected one failure, got %d", failures)
 	}
 }

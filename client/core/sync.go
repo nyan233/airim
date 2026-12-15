@@ -5,14 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"google.golang.org/protobuf/proto"
 	"slices"
 	"strings"
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 type conversationKey struct {
@@ -80,9 +79,22 @@ func (r *Runtime) send(ctx context.Context, key conversationKey, content string)
 	return err
 }
 
-// SendMessage persists a message under its idempotency key before submitting it.
+// SendMessage queues the request until the server returns a definitive result.
 // An empty client_msg_id receives a freshly generated identifier.
 func (r *Runtime) SendMessage(ctx context.Context, message *messagepb.SendRequest) (*messagepb.Entry, error) {
+	return r.sendMessage(ctx, message, true)
+}
+
+// SendOnce makes a single attempt under a host-supplied ID. Even an
+// ambiguous transport failure must not enter the background replay queue.
+func (r *Runtime) SendOnce(ctx context.Context, message *messagepb.SendRequest) (*messagepb.Entry, error) {
+	if message.GetClientMsgId() == "" {
+		return nil, errors.New("one-shot send requires client_msg_id")
+	}
+	return r.sendMessage(ctx, message, false)
+}
+
+func (r *Runtime) sendMessage(ctx context.Context, message *messagepb.SendRequest, queue bool) (*messagepb.Entry, error) {
 	key := conversationKey{peer: message.GetPeerId(), group: message.GetGroupId()}
 	if !key.valid() || message.GetContent() == nil {
 		return nil, errors.New("message requires a destination and content")
@@ -105,34 +117,29 @@ func (r *Runtime) SendMessage(ctx context.Context, message *messagepb.SendReques
 		}
 		pending := &clientpb.PendingSend{ClientMsgId: id, PeerId: key.peer, GroupId: key.group, Kind: message.GetKind(), Content: message.GetContent()}
 		var existing *clientpb.PendingSend
-		if f := failedSend(state, pending); f != nil {
-			// A manual retry stays out of the automatic replay queue.
-			existing = f.Send
-		} else {
-			for _, p := range state.PendingSends {
-				if sameSend(p, pending) {
-					existing = p
-					break
-				}
+		for _, p := range state.PendingSends {
+			if sameSend(p, pending) {
+				existing = p
+				break
 			}
 		}
 		if existing != nil {
-			if !proto.Equal(existing, pending) {
+			if !queue || !proto.Equal(existing, pending) {
 				return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
 			}
-		} else {
+		} else if queue {
 			state.PendingSends = append(state.PendingSends, pending)
 			if err := r.commit(state); err != nil {
 				return err
 			}
 		}
-		entry, err = r.sendPending(ctx, state, token, pending)
+		entry, err = r.sendPending(ctx, state, token, pending, queue)
 		return err
 	})
 	return entry, err
 }
 
-func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState, token string, pending *clientpb.PendingSend) (*messagepb.Entry, error) {
+func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState, token string, pending *clientpb.PendingSend, queue bool) (*messagepb.Entry, error) {
 	request := &messagepb.SendRequest{
 		SessionToken: token,
 		PeerId:       pending.PeerId, GroupId: pending.GroupId,
@@ -143,15 +150,7 @@ func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState,
 	response, err := invoke[*messagepb.MessageResponse](ctx, r, "message/Send", request)
 	entry := response.GetMessage()
 	if err != nil {
-		var remote *rpcerror.RemoteError
-		if sendForbidden(err) || failedSend(state, pending) != nil {
-			if saveErr := r.recordFailure(ctx, state, pending, err); saveErr != nil {
-				// Never auto-send a denied message, even if SQLite is not
-				// writable. Preserve the previous durable row on a retry.
-				state = r.cloneState()
-				err = fmt.Errorf("save failed message: %w", saveErr)
-			}
-		} else if !errors.As(err, &remote) || remote.Source == "user" && remote.Code == int32(userpb.ErrorCode_USER_UNAUTHENTICATED) {
+		if queue && !definitiveFailure(err) {
 			return nil, err
 		}
 	} else {
@@ -160,14 +159,14 @@ func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState,
 		}
 		conversation := conversationFor(state, conversationKey{peer: pending.PeerId, group: pending.GroupId})
 		mergeEntries(conversation, entry)
-		if err := r.confirmFailed(state, conversation, []*messagepb.Entry{entry}); err != nil {
-			return nil, err
-		}
 	}
 	state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool {
 		return sameSend(p, pending)
 	})
-	return entry, errors.Join(err, r.commit(state))
+	if err != nil {
+		return nil, r.reportSendFailure(state, pending, err)
+	}
+	return entry, r.commit(state)
 }
 
 // Sync reconciles every server conversation with the local cache.
@@ -184,17 +183,11 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 		if expectedToken != "" && token != expectedToken {
 			return context.Canceled
 		}
-		if len(state.PendingSends) > 0 {
-			// A previous SQLite write may have succeeded even if the
-			// following snapshot write failed. Never replay such a message.
-			if err := r.restoreFailed(state); err != nil {
-				return err
-			}
-		}
 		for _, pending := range slices.Clone(state.PendingSends) {
-			if _, err := r.sendPending(ctx, state, token, pending); err != nil {
+			if _, err := r.sendPending(ctx, state, token, pending, true); err != nil {
 				state = r.cloneState()
-				if failedSend(state, pending) == nil {
+				// Definitive rejections already emitted SEND_FAILED.
+				if slices.ContainsFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return sameSend(p, pending) }) {
 					r.emitError(err)
 				}
 			}
@@ -304,9 +297,6 @@ func (r *Runtime) syncConversation(ctx context.Context, state *clientpb.RuntimeS
 			return err
 		}
 		mergeEntries(conversation, page.Messages...)
-		if err := r.confirmFailed(state, conversation, page.Messages); err != nil {
-			return err
-		}
 		conversation.Cursor = page.Cursor
 		if err := r.commit(state); err != nil {
 			return err

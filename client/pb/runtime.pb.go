@@ -41,6 +41,7 @@ const (
 	EventKind_NOTIFICATION          EventKind = 9
 	EventKind_TIMELINE_CHANGED      EventKind = 10
 	EventKind_MESSAGE_BLOCK_WRITTEN EventKind = 11
+	EventKind_SEND_FAILED           EventKind = 12
 )
 
 // Enum value maps for EventKind.
@@ -58,6 +59,7 @@ var (
 		9:  "NOTIFICATION",
 		10: "TIMELINE_CHANGED",
 		11: "MESSAGE_BLOCK_WRITTEN",
+		12: "SEND_FAILED",
 	}
 	EventKind_value = map[string]int32{
 		"EVENT_UNSPECIFIED":     0,
@@ -72,6 +74,7 @@ var (
 		"NOTIFICATION":          9,
 		"TIMELINE_CHANGED":      10,
 		"MESSAGE_BLOCK_WRITTEN": 11,
+		"SEND_FAILED":           12,
 	}
 )
 
@@ -118,10 +121,8 @@ type RuntimeState struct {
 	ContactEventIds     []string              `protobuf:"bytes,11,rep,name=contact_event_ids,json=contactEventIds,proto3" json:"contact_event_ids,omitempty"`
 	PendingApplications []*PendingApplication `protobuf:"bytes,12,rep,name=pending_applications,json=pendingApplications,proto3" json:"pending_applications,omitempty"`
 	Timeline            *TimelineState        `protobuf:"bytes,13,opt,name=timeline,proto3" json:"timeline,omitempty"`
-	// Local only. Rejected sends are never replayed by background sync.
-	FailedSends   []*FailedSend `protobuf:"bytes,14,rep,name=failed_sends,json=failedSends,proto3" json:"failed_sends,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RuntimeState) Reset() {
@@ -241,13 +242,6 @@ func (x *RuntimeState) GetPendingApplications() []*PendingApplication {
 func (x *RuntimeState) GetTimeline() *TimelineState {
 	if x != nil {
 		return x.Timeline
-	}
-	return nil
-}
-
-func (x *RuntimeState) GetFailedSends() []*FailedSend {
-	if x != nil {
-		return x.FailedSends
 	}
 	return nil
 }
@@ -725,30 +719,30 @@ func (x *PendingSend) GetContent() *pb3.MessageContent {
 	return nil
 }
 
-type FailedSend struct {
+// A host may accept these transitions synchronously before protocol
+// acknowledgements. A snapshot is never sent over the network.
+type StateChange struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Send          *PendingSend           `protobuf:"bytes,1,opt,name=send,proto3" json:"send,omitempty"`
-	CreatedAtMs   int64                  `protobuf:"varint,2,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
-	Error         *ServiceError          `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
-	BlockedByMe   bool                   `protobuf:"varint,4,opt,name=blocked_by_me,json=blockedByMe,proto3" json:"blocked_by_me,omitempty"`
+	State         *RuntimeState          `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Event         *RuntimeEvent          `protobuf:"bytes,2,opt,name=event,proto3" json:"event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FailedSend) Reset() {
-	*x = FailedSend{}
+func (x *StateChange) Reset() {
+	*x = StateChange{}
 	mi := &file_client_runtime_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FailedSend) String() string {
+func (x *StateChange) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FailedSend) ProtoMessage() {}
+func (*StateChange) ProtoMessage() {}
 
-func (x *FailedSend) ProtoReflect() protoreflect.Message {
+func (x *StateChange) ProtoReflect() protoreflect.Message {
 	mi := &file_client_runtime_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -760,51 +754,39 @@ func (x *FailedSend) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FailedSend.ProtoReflect.Descriptor instead.
-func (*FailedSend) Descriptor() ([]byte, []int) {
+// Deprecated: Use StateChange.ProtoReflect.Descriptor instead.
+func (*StateChange) Descriptor() ([]byte, []int) {
 	return file_client_runtime_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *FailedSend) GetSend() *PendingSend {
+func (x *StateChange) GetState() *RuntimeState {
 	if x != nil {
-		return x.Send
+		return x.State
 	}
 	return nil
 }
 
-func (x *FailedSend) GetCreatedAtMs() int64 {
+func (x *StateChange) GetEvent() *RuntimeEvent {
 	if x != nil {
-		return x.CreatedAtMs
-	}
-	return 0
-}
-
-func (x *FailedSend) GetError() *ServiceError {
-	if x != nil {
-		return x.Error
+		return x.Event
 	}
 	return nil
-}
-
-func (x *FailedSend) GetBlockedByMe() bool {
-	if x != nil {
-		return x.BlockedByMe
-	}
-	return false
 }
 
 type RuntimeEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          EventKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=airim.client.EventKind" json:"kind,omitempty"`
-	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
-	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	MessageId     int64                  `protobuf:"varint,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	Detail        string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
-	EventId       string                 `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	Notification  *pb4.Notification      `protobuf:"bytes,7,opt,name=notification,proto3" json:"notification,omitempty"`
-	Error         *ServiceError          `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
-	Message       *pb3.Entry             `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
-	Blocks        []*pb3.Block           `protobuf:"bytes,10,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Kind         EventKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=airim.client.EventKind" json:"kind,omitempty"`
+	PeerId       int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	GroupId      string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MessageId    int64                  `protobuf:"varint,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Detail       string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	EventId      string                 `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Notification *pb4.Notification      `protobuf:"bytes,7,opt,name=notification,proto3" json:"notification,omitempty"`
+	Error        *ServiceError          `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
+	Message      *pb3.Entry             `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	Blocks       []*pb3.Block           `protobuf:"bytes,10,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	// SEND_FAILED carries the exact request without a session credential.
+	Send          *PendingSend `protobuf:"bytes,11,opt,name=send,proto3" json:"send,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -909,11 +891,18 @@ func (x *RuntimeEvent) GetBlocks() []*pb3.Block {
 	return nil
 }
 
+func (x *RuntimeEvent) GetSend() *PendingSend {
+	if x != nil {
+		return x.Send
+	}
+	return nil
+}
+
 var File_client_runtime_proto protoreflect.FileDescriptor
 
 const file_client_runtime_proto_rawDesc = "" +
 	"\n" +
-	"\x14client/runtime.proto\x12\fairim.client\x1a\x15client/protocol.proto\x1a\x11contact/api.proto\x1a\x11message/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x0euser/api.proto\x1a\x12timeline/api.proto\"\xac\x06\n" +
+	"\x14client/runtime.proto\x12\fairim.client\x1a\x15client/protocol.proto\x1a\x11contact/api.proto\x1a\x11message/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x0euser/api.proto\x1a\x12timeline/api.proto\"\x83\x06\n" +
 	"\fRuntimeState\x12,\n" +
 	"\x12device_instance_id\x18\x01 \x01(\tR\x10deviceInstanceId\x122\n" +
 	"\asession\x18\x02 \x01(\v2\x18.airim.user.AuthResponseR\asession\x12E\n" +
@@ -928,8 +917,7 @@ const file_client_runtime_proto_rawDesc = "" +
 	" \x03(\v2\x1f.airim.client.GreetingDismissalR\x12dismissedGreetings\x12*\n" +
 	"\x11contact_event_ids\x18\v \x03(\tR\x0fcontactEventIds\x12S\n" +
 	"\x14pending_applications\x18\f \x03(\v2 .airim.client.PendingApplicationR\x13pendingApplications\x127\n" +
-	"\btimeline\x18\r \x01(\v2\x1b.airim.client.TimelineStateR\btimeline\x12;\n" +
-	"\ffailed_sends\x18\x0e \x03(\v2\x18.airim.client.FailedSendR\vfailedSends\"\xe9\x02\n" +
+	"\btimeline\x18\r \x01(\v2\x1b.airim.client.TimelineStateR\btimelineJ\x04\b\x0e\x10\x0fR\ffailed_sends\"\xe9\x02\n" +
 	"\rTimelineState\x12\x1d\n" +
 	"\n" +
 	"synced_seq\x18\x01 \x01(\x03R\tsyncedSeq\x12!\n" +
@@ -971,13 +959,10 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12'\n" +
 	"\x04kind\x18\x05 \x01(\x0e2\x13.airim.message.KindR\x04kind\x127\n" +
-	"\acontent\x18\x06 \x01(\v2\x1d.airim.message.MessageContentR\acontentJ\x04\b\x04\x10\x05\"\xb5\x01\n" +
-	"\n" +
-	"FailedSend\x12-\n" +
-	"\x04send\x18\x01 \x01(\v2\x19.airim.client.PendingSendR\x04send\x12\"\n" +
-	"\rcreated_at_ms\x18\x02 \x01(\x03R\vcreatedAtMs\x120\n" +
-	"\x05error\x18\x03 \x01(\v2\x1a.airim.client.ServiceErrorR\x05error\x12\"\n" +
-	"\rblocked_by_me\x18\x04 \x01(\bR\vblockedByMe\"\x95\x03\n" +
+	"\acontent\x18\x06 \x01(\v2\x1d.airim.message.MessageContentR\acontentJ\x04\b\x04\x10\x05\"q\n" +
+	"\vStateChange\x120\n" +
+	"\x05state\x18\x01 \x01(\v2\x1a.airim.client.RuntimeStateR\x05state\x120\n" +
+	"\x05event\x18\x02 \x01(\v2\x1a.airim.client.RuntimeEventR\x05event\"\xc4\x03\n" +
 	"\fRuntimeEvent\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.airim.client.EventKindR\x04kind\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
@@ -990,7 +975,8 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\v2\x1a.airim.client.ServiceErrorR\x05error\x12.\n" +
 	"\amessage\x18\t \x01(\v2\x14.airim.message.EntryR\amessage\x12,\n" +
 	"\x06blocks\x18\n" +
-	" \x03(\v2\x14.airim.message.BlockR\x06blocks*\xeb\x01\n" +
+	" \x03(\v2\x14.airim.message.BlockR\x06blocks\x12-\n" +
+	"\x04send\x18\v \x01(\v2\x19.airim.client.PendingSendR\x04send*\xfc\x01\n" +
 	"\tEventKind\x12\x15\n" +
 	"\x11EVENT_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05STATE\x10\x01\x12\r\n" +
@@ -1004,7 +990,8 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\fNOTIFICATION\x10\t\x12\x14\n" +
 	"\x10TIMELINE_CHANGED\x10\n" +
 	"\x12\x19\n" +
-	"\x15MESSAGE_BLOCK_WRITTEN\x10\vB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"\x15MESSAGE_BLOCK_WRITTEN\x10\v\x12\x0f\n" +
+	"\vSEND_FAILED\x10\fB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_runtime_proto_rawDescOnce sync.Once
@@ -1029,7 +1016,7 @@ var file_client_runtime_proto_goTypes = []any{
 	(*GreetingDismissal)(nil),    // 5: airim.client.GreetingDismissal
 	(*ConversationState)(nil),    // 6: airim.client.ConversationState
 	(*PendingSend)(nil),          // 7: airim.client.PendingSend
-	(*FailedSend)(nil),           // 8: airim.client.FailedSend
+	(*StateChange)(nil),          // 8: airim.client.StateChange
 	(*RuntimeEvent)(nil),         // 9: airim.client.RuntimeEvent
 	(*pb.AuthResponse)(nil),      // 10: airim.user.AuthResponse
 	(*pb1.Contact)(nil),          // 11: airim.contact.Contact
@@ -1041,8 +1028,8 @@ var file_client_runtime_proto_goTypes = []any{
 	(*pb3.Block)(nil),            // 17: airim.message.Block
 	(pb3.Kind)(0),                // 18: airim.message.Kind
 	(*pb3.MessageContent)(nil),   // 19: airim.message.MessageContent
-	(*ServiceError)(nil),         // 20: airim.client.ServiceError
-	(*pb4.Notification)(nil),     // 21: airim.infra.mqtt.Notification
+	(*pb4.Notification)(nil),     // 20: airim.infra.mqtt.Notification
+	(*ServiceError)(nil),         // 21: airim.client.ServiceError
 }
 var file_client_runtime_proto_depIdxs = []int32{
 	10, // 0: airim.client.RuntimeState.session:type_name -> airim.user.AuthResponse
@@ -1054,23 +1041,23 @@ var file_client_runtime_proto_depIdxs = []int32{
 	5,  // 6: airim.client.RuntimeState.dismissed_greetings:type_name -> airim.client.GreetingDismissal
 	3,  // 7: airim.client.RuntimeState.pending_applications:type_name -> airim.client.PendingApplication
 	2,  // 8: airim.client.RuntimeState.timeline:type_name -> airim.client.TimelineState
-	8,  // 9: airim.client.RuntimeState.failed_sends:type_name -> airim.client.FailedSend
-	12, // 10: airim.client.TimelineState.notifications:type_name -> airim.timeline.Notification
-	13, // 11: airim.client.TimelineState.settings:type_name -> airim.timeline.SettingsResponse
-	14, // 12: airim.client.TimelineState.feed:type_name -> airim.timeline.FeedResponse
-	15, // 13: airim.client.ConversationState.messages:type_name -> airim.message.Entry
-	16, // 14: airim.client.ConversationState.own_read:type_name -> airim.message.ReadState
-	16, // 15: airim.client.ConversationState.peer_read:type_name -> airim.message.ReadState
-	17, // 16: airim.client.ConversationState.blocks:type_name -> airim.message.Block
-	18, // 17: airim.client.PendingSend.kind:type_name -> airim.message.Kind
-	19, // 18: airim.client.PendingSend.content:type_name -> airim.message.MessageContent
-	7,  // 19: airim.client.FailedSend.send:type_name -> airim.client.PendingSend
-	20, // 20: airim.client.FailedSend.error:type_name -> airim.client.ServiceError
-	0,  // 21: airim.client.RuntimeEvent.kind:type_name -> airim.client.EventKind
-	21, // 22: airim.client.RuntimeEvent.notification:type_name -> airim.infra.mqtt.Notification
-	20, // 23: airim.client.RuntimeEvent.error:type_name -> airim.client.ServiceError
-	15, // 24: airim.client.RuntimeEvent.message:type_name -> airim.message.Entry
-	17, // 25: airim.client.RuntimeEvent.blocks:type_name -> airim.message.Block
+	12, // 9: airim.client.TimelineState.notifications:type_name -> airim.timeline.Notification
+	13, // 10: airim.client.TimelineState.settings:type_name -> airim.timeline.SettingsResponse
+	14, // 11: airim.client.TimelineState.feed:type_name -> airim.timeline.FeedResponse
+	15, // 12: airim.client.ConversationState.messages:type_name -> airim.message.Entry
+	16, // 13: airim.client.ConversationState.own_read:type_name -> airim.message.ReadState
+	16, // 14: airim.client.ConversationState.peer_read:type_name -> airim.message.ReadState
+	17, // 15: airim.client.ConversationState.blocks:type_name -> airim.message.Block
+	18, // 16: airim.client.PendingSend.kind:type_name -> airim.message.Kind
+	19, // 17: airim.client.PendingSend.content:type_name -> airim.message.MessageContent
+	1,  // 18: airim.client.StateChange.state:type_name -> airim.client.RuntimeState
+	9,  // 19: airim.client.StateChange.event:type_name -> airim.client.RuntimeEvent
+	0,  // 20: airim.client.RuntimeEvent.kind:type_name -> airim.client.EventKind
+	20, // 21: airim.client.RuntimeEvent.notification:type_name -> airim.infra.mqtt.Notification
+	21, // 22: airim.client.RuntimeEvent.error:type_name -> airim.client.ServiceError
+	15, // 23: airim.client.RuntimeEvent.message:type_name -> airim.message.Entry
+	17, // 24: airim.client.RuntimeEvent.blocks:type_name -> airim.message.Block
+	7,  // 25: airim.client.RuntimeEvent.send:type_name -> airim.client.PendingSend
 	26, // [26:26] is the sub-list for method output_type
 	26, // [26:26] is the sub-list for method input_type
 	26, // [26:26] is the sub-list for extension type_name

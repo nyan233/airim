@@ -90,12 +90,16 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 			return nil, err
 		}
 		return c.runtime.UploadAvatar(ctx, input)
-	case "runtime/Send":
+	case "runtime/Send", "runtime/SendOnce":
 		input := new(messagepb.SendRequest)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {
 			return nil, err
 		}
-		entry, err := c.runtime.SendMessage(ctx, input)
+		send := c.runtime.SendMessage
+		if route == "runtime/SendOnce" {
+			send = c.runtime.SendOnce
+		}
+		entry, err := send(ctx, input)
 		return &messagepb.MessageResponse{Message: entry}, err
 	case "runtime/Login", "runtime/Register":
 		input := new(pb.RuntimeCredentials)

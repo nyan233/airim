@@ -25,8 +25,9 @@ message RuntimeState {
   repeated string contact_event_ids = 11;
   repeated PendingApplication pending_applications = 12;
   TimelineState timeline = 13;
-  // Local only. Rejected sends are never replayed by background sync.
-  repeated FailedSend failed_sends = 14;
+  // Local delivery history belongs to the host.
+  reserved 14;
+  reserved "failed_sends";
 }
 
 message TimelineState {
@@ -81,11 +82,11 @@ message PendingSend {
   airim.message.MessageContent content = 6;
 }
 
-message FailedSend {
-  PendingSend send = 1;
-  int64 created_at_ms = 2;
-  ServiceError error = 3;
-  bool blocked_by_me = 4;
+// A host may accept these transitions synchronously before protocol
+// acknowledgements. A snapshot is never sent over the network.
+message StateChange {
+  RuntimeState state = 1;
+  RuntimeEvent event = 2;
 }
 
 enum EventKind {
@@ -101,6 +102,7 @@ enum EventKind {
   NOTIFICATION = 9;
   TIMELINE_CHANGED = 10;
   MESSAGE_BLOCK_WRITTEN = 11;
+  SEND_FAILED = 12;
 }
 
 message RuntimeEvent {
@@ -114,4 +116,6 @@ message RuntimeEvent {
   ServiceError error = 8;
   airim.message.Entry message = 9;
   repeated airim.message.Block blocks = 10;
+  // SEND_FAILED carries the exact request without a session credential.
+  PendingSend send = 11;
 }

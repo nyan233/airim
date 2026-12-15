@@ -82,10 +82,6 @@ func newRuntime(gateway rpcInvoker, store Store, endpoint string) (*Runtime, err
 	state.GatewayEndpoint = endpoint
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
-	if err := r.restoreFailed(state); err != nil {
-		cancel()
-		return nil, fmt.Errorf("load failed messages: %w", err)
-	}
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
 		if err == nil {
@@ -170,7 +166,6 @@ func (r *Runtime) Snapshot() *clientpb.RuntimeState {
 		state.OwnerId = 0
 		state.Conversations = nil
 		state.PendingSends = nil
-		state.FailedSends = nil
 		state.PendingApplications = nil
 		state.ContactEventIds = nil
 		state.Greetings = nil
@@ -220,10 +215,14 @@ func (r *Runtime) emitLocked(event *clientpb.RuntimeEvent) {
 }
 
 func (r *Runtime) commit(state *clientpb.RuntimeState) error {
+	return r.commitEvent(state, &clientpb.RuntimeEvent{Kind: clientpb.EventKind_STATE})
+}
+
+func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) error {
 	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
 		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
 	})
-	data, err := r.marshalState(state)
+	data, err := proto.Marshal(state)
 	if err == nil {
 		err = r.store.Save(data)
 	}
@@ -240,7 +239,7 @@ func (r *Runtime) commit(state *clientpb.RuntimeState) error {
 		r.signalLocked()
 	}
 	r.state = proto.Clone(state).(*clientpb.RuntimeState)
-	r.emitLocked(&clientpb.RuntimeEvent{Kind: clientpb.EventKind_STATE})
+	r.emitLocked(event)
 	return nil
 }
 
@@ -310,16 +309,12 @@ func (r *Runtime) authenticate(ctx context.Context, route string, request func(s
 			state.Timeline = nil
 			state.Conversations = nil
 			state.PendingSends = nil
-			state.FailedSends = nil
 			state.PendingApplications = nil
 			state.ContactEventIds = nil
 			state.Contacts = nil
 			state.Applications = nil
 		}
 		state.OwnerId, state.Session = auth.Profile.Id, auth
-		if err := r.restoreFailed(state); err != nil {
-			return err
-		}
 		if err := r.commit(state); err != nil {
 			return err
 		}
