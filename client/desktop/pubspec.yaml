@@ -8,6 +8,7 @@ dependencies:
   flutter:
     sdk: flutter
   ffi: ^2.1.4
+  sqlite3: ^3.9.3
   fixnum: ^1.1.1
   protobuf: ^6.0.0
   path: ^1.9.1

@@ -33,6 +33,10 @@ go.work.sum
 .airim-tui.pb
 /client/*.pb
 
+# Flutter device state and SQLite journal files
+*.pb.sqlite
+*.pb.sqlite-*
+
 # Editor/IDE
 # .idea/
 # .vscode/
