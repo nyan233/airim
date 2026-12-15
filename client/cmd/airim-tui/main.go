@@ -17,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/nyan233/airim/client/core"
+	"github.com/nyan233/airim/client/internal/statefile"
 	clientpb "github.com/nyan233/airim/client/pb"
 	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
@@ -96,11 +97,11 @@ func run(ctx context.Context, url, path, startupBot string) (err error) {
 	if err != nil {
 		return err
 	}
-	var store core.Store = core.NewMemoryStore()
-	if path != "" {
-		store = core.NewFileStore(path)
+	opts, err := statefile.Open(path)
+	if err != nil {
+		return err
 	}
-	runtime, err := core.NewRuntime(gateway, store)
+	runtime, err := core.NewRuntime(gateway, opts)
 	if err != nil {
 		return err
 	}

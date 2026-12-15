@@ -1,68 +1,30 @@
 package core
 
 import (
-	"errors"
-	"os"
-	"path/filepath"
-	"sync"
+	"fmt"
+
+	clientpb "github.com/nyan233/airim/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
-// Store persists a complete protobuf runtime snapshot. A failed Save must leave
-// the previous value readable.
-type Store interface {
-	Load() ([]byte, error)
-	Save([]byte) error
+// RuntimeOptions lets a host resume and observe a protocol session. Both
+// fields are optional. A nil options pointer means an in-memory session.
+type RuntimeOptions struct {
+	// Initial is copied. Its gateway must match the current connection.
+	Initial *clientpb.RuntimeState
+	// OnState observes ordered changes before publication or confirmation
+	// to the server. Return an error to reject a transition. The callback
+	// owns its copy and must not re-enter operations on this runtime.
+	OnState func(*clientpb.StateChange) error
 }
 
-type memoryStore struct {
-	mu   sync.Mutex
-	data []byte
-}
-
-func NewMemoryStore() Store { return &memoryStore{} }
-
-func (s *memoryStore) Load() ([]byte, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]byte(nil), s.data...), nil
-}
-
-func (s *memoryStore) Save(data []byte) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.data = append([]byte(nil), data...)
+func (r *Runtime) accept(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) error {
+	if r.onState == nil {
+		return nil
+	}
+	change := &clientpb.StateChange{State: state, Event: event}
+	if err := r.onState(proto.CloneOf(change)); err != nil {
+		return fmt.Errorf("host rejected client state: %w", err)
+	}
 	return nil
-}
-
-type fileStore struct{ path string }
-
-func NewFileStore(path string) Store { return &fileStore{path: path} }
-
-func (s *fileStore) Load() ([]byte, error) {
-	data, err := os.ReadFile(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	return data, err
-}
-
-func (s *fileStore) Save(data []byte) error {
-	dir := filepath.Dir(s.path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".airim-state-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(data)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	closeErr := tmp.Close()
-	if err != nil || closeErr != nil {
-		return errors.Join(err, closeErr)
-	}
-	return os.Rename(tmp.Name(), s.path)
 }

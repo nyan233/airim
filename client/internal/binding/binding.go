@@ -26,12 +26,12 @@ type Client struct {
 	mu      sync.RWMutex
 }
 
-func Open(url string, store core.Store) (*Client, error) {
+func Open(url string, opts *core.RuntimeOptions) (*Client, error) {
 	gateway, err := core.NewGateway(url)
 	if err != nil {
 		return nil, err
 	}
-	runtime, err := core.NewRuntime(gateway, store)
+	runtime, err := core.NewRuntime(gateway, opts)
 	if err != nil {
 		return nil, err
 	}

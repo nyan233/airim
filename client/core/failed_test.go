@@ -69,3 +69,103 @@ func TestReplayDenialStopsQueueAndPublishesTypedEvent(t *testing.T) {
 		t.Fatalf("expected one failure, got %d", failures)
 	}
 }
+
+func TestOneShotNeverReplaysAndHostCanRetainItsOwnState(t *testing.T) {
+	var last *clientpb.StateChange
+	attempts := 0
+	ctx := t.Context()
+	host := &RuntimeOptions{OnState: func(change *clientpb.StateChange) error {
+		last = change
+		return nil
+	}}
+	invoke := testInvoker(func(_ context.Context, in proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "user/Login":
+			return testSession(), nil
+		case "message/Send":
+			attempts++
+			if attempts == 1 {
+				return nil, deniedSend()
+			}
+			return nil, io.ErrUnexpectedEOF
+		case "message/ListConversations":
+			return &messagepb.ListResponse{}, nil
+		case "message/ListGroupConversations":
+			return &messagepb.ListGroupConversationsResponse{}, nil
+		default:
+			t.Fatalf("unexpected route %s", route)
+			return nil, nil
+		}
+	})
+	r, err := newRuntime(invoke, host, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.Login(ctx, "owner", "pass"); err != nil {
+		t.Fatal(err)
+	}
+	var typed *MessageError
+	if err := r.Send(ctx, 8, "test"); !errors.As(err, &typed) || typed.Code != messagepb.ErrorCode_MESSAGE_FORBIDDEN {
+		t.Fatalf("lost typed error: %v", err)
+	}
+	if last.Event.Kind != clientpb.EventKind_SEND_FAILED || len(last.State.PendingSends) != 0 {
+		t.Fatalf("unexpected host change: %v", last)
+	}
+	initial := last.State
+	p := last.Event.Send
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := newRuntime(invoke, &RuntimeOptions{Initial: initial}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resumed.Close()
+	initial.Session = nil
+	if err := resumed.Sync(ctx); err != nil || attempts != 1 {
+		t.Fatalf("replay or state alias: %v", err)
+	}
+	if _, err := resumed.SendOnce(ctx, &messagepb.SendRequest{PeerId: p.PeerId, ClientMsgId: p.ClientMsgId, Kind: p.Kind, Content: p.Content}); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatal(err)
+	}
+	if err := resumed.Sync(ctx); err != nil || attempts != 2 || len(resumed.Snapshot().PendingSends) != 0 {
+		t.Fatal("one-shot request was queued")
+	}
+}
+
+func TestHostRejectsFailurePreservesServiceError(t *testing.T) {
+	ctx := t.Context()
+	rejected := errors.New("local history unavailable")
+	host := &RuntimeOptions{OnState: func(change *clientpb.StateChange) error {
+		if change.Event.Kind == clientpb.EventKind_SEND_FAILED {
+			return rejected
+		}
+		return nil
+	}}
+	r, err := newRuntime(testInvoker(func(_ context.Context, _ proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "user/Login":
+			return testSession(), nil
+		case "message/Send":
+			return nil, deniedSend()
+		}
+		t.Fatalf("unexpected route %s", route)
+		return nil, nil
+	}), host, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.Login(ctx, "owner", "pass"); err != nil {
+		t.Fatal(err)
+	}
+	err = r.Send(ctx, 8, "test")
+	var typed *MessageError
+	if !errors.Is(err, rejected) || !errors.As(err, &typed) || !proto.Equal(ErrorStatus(err), ErrorStatus(deniedSend())) {
+		t.Fatalf("missing host or service error: %v", err)
+	}
+	if len(r.Snapshot().PendingSends) != 0 {
+		t.Fatal("rejected request left in replay queue")
+	}
+}

@@ -31,7 +31,7 @@ func TestContactJourney(t *testing.T) {
 	codes := invitationCodes(t, 3)
 	name := fmt.Sprintf("%d", time.Now().UnixNano())
 	open := func(i int, n string) *core.Runtime {
-		r, err := core.NewRuntime(g, core.NewMemoryStore())
+		r, err := core.NewRuntime(g, nil)
 		must(err)
 		t.Cleanup(func() { r.Close() })
 		must(r.Register(ctx, fmt.Sprintf("ct_%s_%d", name, i), "test-contact-password", n, codes[i]))

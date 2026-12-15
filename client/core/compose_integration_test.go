@@ -15,6 +15,7 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	"github.com/nyan233/airim/client/internal/binding"
+	"github.com/nyan233/airim/client/internal/statefile"
 	clientpb "github.com/nyan233/airim/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
@@ -57,7 +58,11 @@ func TestComposeClient(t *testing.T) {
 	defer cancel()
 	open := func(path string) *core.Runtime {
 		t.Helper()
-		runtime, err := core.NewRuntime(gateway, core.NewFileStore(path))
+		opts, err := statefile.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runtime, err := core.NewRuntime(gateway, opts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +205,11 @@ func TestComposeClientBinding(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.pb")
 	open := func() *binding.Client {
 		t.Helper()
-		c, err := binding.Open(os.Getenv("AIRIM_TEST_GATEWAY_URL"), core.NewFileStore(path))
+		opts, err := statefile.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := binding.Open(os.Getenv("AIRIM_TEST_GATEWAY_URL"), opts)
 		if err != nil {
 			t.Fatal(err)
 		}

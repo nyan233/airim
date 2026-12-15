@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -72,7 +71,7 @@ func TestRegistrationForwardsInvitation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			runtime, err := NewRuntime(gateway, NewFileStore(filepath.Join(t.TempDir(), "state.pb")))
+			runtime, err := NewRuntime(gateway, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

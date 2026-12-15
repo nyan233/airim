@@ -14,8 +14,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/nyan233/airim/client/core"
 	"github.com/nyan233/airim/client/internal/binding"
+	"github.com/nyan233/airim/client/internal/statefile"
 )
 
 var clients binding.Handles
@@ -29,12 +29,11 @@ func AirimOpen(gatewayURL, statePath *C.char, handle *C.uint64_t, output **C.uin
 	if gatewayURL == nil {
 		return result(nil, errors.New("gateway URL is required"), output, outputSize)
 	}
-	path := C.GoString(statePath)
-	store := core.NewMemoryStore()
-	if path != "" {
-		store = core.NewFileStore(path)
+	opts, err := statefile.Open(C.GoString(statePath))
+	if err != nil {
+		return result(nil, err, output, outputSize)
 	}
-	client, err := binding.Open(C.GoString(gatewayURL), store)
+	client, err := binding.Open(C.GoString(gatewayURL), opts)
 	if err != nil {
 		return result(nil, err, output, outputSize)
 	}

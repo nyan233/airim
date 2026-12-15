@@ -13,6 +13,8 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	"github.com/nyan233/airim/client/internal/binding"
+	clientpb "github.com/nyan233/airim/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 var clients binding.Handles
@@ -28,21 +30,20 @@ func main() {
 }
 
 func open(_ js.Value, args []js.Value) any {
-	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString ||
-		(len(args) == 2 && args[1].Type() != js.TypeString) {
+	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
 		return rejected(errors.New("open expects a gateway URL and an optional storage key"))
 	}
 	url := args[0].String()
-	var key string
+	var host js.Value
 	if len(args) == 2 {
-		key = args[1].String()
+		host = args[1]
+	}
+	opts, err := browserOptions(host)
+	if err != nil {
+		return rejected(err)
 	}
 	return promise(func() (any, error) {
-		var store core.Store = core.NewMemoryStore()
-		if key != "" {
-			store = browserStore{key: "airim:" + key}
-		}
-		client, err := binding.Open(url, store)
+		client, err := binding.Open(url, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -152,23 +153,44 @@ func promise(work func() (any, error)) js.Value {
 	return js.Global().Get("Promise").New(executor)
 }
 
-type browserStore struct {
-	key string
-}
-
-func (s browserStore) Load() (data []byte, err error) {
+func browserOptions(host js.Value) (opts *core.RuntimeOptions, err error) {
 	defer storageError(&err)
-	value := js.Global().Get("localStorage").Call("getItem", s.key)
-	if value.IsNull() {
+	var initial []byte
+	opts = &core.RuntimeOptions{}
+	switch host.Type() {
+	case js.TypeUndefined, js.TypeNull:
 		return nil, nil
+	case js.TypeString:
+		if host.String() == "" {
+			return nil, nil
+		}
+		key := "airim:" + host.String()
+		storage := js.Global().Get("localStorage")
+		if raw := storage.Call("getItem", key); !raw.IsNull() {
+			initial, err = base64.StdEncoding.DecodeString(raw.String())
+			if err != nil {
+				return nil, err
+			}
+		}
+		opts.OnState = func(change *clientpb.StateChange) (err error) {
+			defer storageError(&err)
+			b, err := proto.Marshal(change.State)
+			if err != nil {
+				return err
+			}
+			storage.Call("setItem", key, base64.StdEncoding.EncodeToString(b))
+			return nil
+		}
+	default:
+		return nil, errors.New("expected a storage key")
 	}
-	return base64.StdEncoding.DecodeString(value.String())
-}
-
-func (s browserStore) Save(data []byte) (err error) {
-	defer storageError(&err)
-	js.Global().Get("localStorage").Call("setItem", s.key, base64.StdEncoding.EncodeToString(data))
-	return nil
+	if len(initial) > 0 {
+		opts.Initial = new(clientpb.RuntimeState)
+		if err := proto.Unmarshal(initial, opts.Initial); err != nil {
+			return nil, err
+		}
+	}
+	return opts, nil
 }
 
 func storageError(err *error) {

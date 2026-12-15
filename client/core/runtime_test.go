@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -29,7 +28,7 @@ func testSession() *userpb.AuthResponse {
 
 func testRuntime(t *testing.T, store Store, invoke testInvoker) *Runtime {
 	t.Helper()
-	r, err := newRuntime(invoke, store, "https://example.invalid")
+	r, err := newRuntime(invoke, testOptions(t, store), "https://example.invalid")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +38,7 @@ func testRuntime(t *testing.T, store Store, invoke testInvoker) *Runtime {
 
 func TestPendingMessageReplayedAfterRestart(t *testing.T) {
 	ctx := t.Context()
-	store := NewFileStore(filepath.Join(t.TempDir(), "state.pb"))
+	store := NewMemoryStore()
 	var first *messagepb.SendRequest
 	var replied *messagepb.Entry
 	calls := 0
@@ -116,7 +115,7 @@ func TestPendingMessageReplayedAfterRestart(t *testing.T) {
 }
 
 func TestRuntimeStateIsScopedToGateway(t *testing.T) {
-	store := NewFileStore(filepath.Join(t.TempDir(), "shared.pb"))
+	store := NewMemoryStore()
 	newGateway := func(raw string) *Gateway {
 		t.Helper()
 		gateway, err := NewGateway(raw)
@@ -125,7 +124,7 @@ func TestRuntimeStateIsScopedToGateway(t *testing.T) {
 		}
 		return gateway
 	}
-	first, err := NewRuntime(newGateway("https://EXAMPLE.invalid:443/api/"), store)
+	first, err := NewRuntime(newGateway("https://EXAMPLE.invalid:443/api/"), testOptions(t, store))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +143,7 @@ func TestRuntimeStateIsScopedToGateway(t *testing.T) {
 		"https://example.invalid:444/api",
 		"https://example.invalid/other",
 	} {
-		runtime, err := NewRuntime(newGateway(endpoint), store)
+		runtime, err := NewRuntime(newGateway(endpoint), testOptions(t, store))
 		if !errors.Is(err, ErrStateGateway) {
 			if runtime != nil {
 				runtime.Close()
@@ -152,7 +151,7 @@ func TestRuntimeStateIsScopedToGateway(t *testing.T) {
 			t.Fatalf("opened another gateway's state for %q: %v", endpoint, err)
 		}
 	}
-	same, err := NewRuntime(newGateway("https://example.invalid/api"), store)
+	same, err := NewRuntime(newGateway("https://example.invalid/api"), testOptions(t, store))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +167,7 @@ func TestRuntimeStateIsScopedToGateway(t *testing.T) {
 	if err := unbound.Save(data); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewRuntime(newGateway("https://example.invalid/api"), unbound); !errors.Is(err, ErrStateGateway) {
+	if _, err := NewRuntime(newGateway("https://example.invalid/api"), testOptions(t, unbound)); !errors.Is(err, ErrStateGateway) {
 		t.Fatalf("state with no gateway binding returned %v", err)
 	}
 }

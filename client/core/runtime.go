@@ -34,7 +34,7 @@ type rpcInvoker interface {
 // Runtime owns a single local device, one active session, and its message cache.
 type Runtime struct {
 	gateway rpcInvoker
-	store   Store
+	onState func(*clientpb.StateChange) error
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -55,33 +55,32 @@ type Runtime struct {
 	closeOnce          sync.Once
 }
 
-func NewRuntime(gateway *Gateway, store Store) (*Runtime, error) {
+func NewRuntime(gateway *Gateway, options *RuntimeOptions) (*Runtime, error) {
 	if gateway == nil || gateway.canonicalURL == "" {
 		return nil, errors.New("client runtime requires a gateway")
 	}
-	return newRuntime(gateway, store, gateway.canonicalURL)
+	return newRuntime(gateway, options, gateway.canonicalURL)
 }
 
-func newRuntime(gateway rpcInvoker, store Store, endpoint string) (*Runtime, error) {
-	if store == nil {
-		return nil, errors.New("client runtime requires a store")
+func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*Runtime, error) {
+	if options == nil {
+		options = &RuntimeOptions{}
 	}
-	data, err := store.Load()
-	if err != nil {
-		return nil, fmt.Errorf("load client state: %w", err)
+	state := &clientpb.RuntimeState{GatewayEndpoint: endpoint}
+	if options.Initial != nil {
+		if options.Initial.GatewayEndpoint != endpoint {
+			return nil, ErrStateGateway
+		}
+		state = proto.CloneOf(options.Initial)
+		// Only revalidated data can be shown after resuming a session.
+		state.Greetings = nil
+		if state.Timeline != nil {
+			state.Timeline.Feed = nil
+		}
 	}
-	state := &clientpb.RuntimeState{}
-	if err := proto.Unmarshal(data, state); err != nil {
-		return nil, fmt.Errorf("decode client state: %w", err)
-	}
-	if len(data) != 0 && state.GetGatewayEndpoint() != endpoint {
-		return nil, ErrStateGateway
-	}
-	// Revalidate approvals before showing greetings restored from disk.
-	state.Greetings = nil
-	state.GatewayEndpoint = endpoint
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, store: store, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
 		if err == nil {
@@ -222,12 +221,8 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
 		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
 	})
-	data, err := proto.Marshal(state)
-	if err == nil {
-		err = r.store.Save(data)
-	}
-	if err != nil {
-		return fmt.Errorf("save client state: %w", err)
+	if err := r.accept(state, event); err != nil {
+		return err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

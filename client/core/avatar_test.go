@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -97,7 +96,7 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 	}))
 	defer storage.Close()
 	storageURL = storage.URL
-	store := NewFileStore(filepath.Join(t.TempDir(), "state.pb"))
+	store := NewMemoryStore()
 	var routes []string
 	r := avatarRuntime(t, store, func(_ context.Context, req proto.Message, route string) (proto.Message, error) {
 		routes = append(routes, route)
@@ -170,7 +169,7 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 			defer storage.Close()
 			storageURL = storage.URL
 			serviceErr := errors.New("save rejected")
-			store := NewFileStore(filepath.Join(t.TempDir(), "state.pb"))
+			store := NewMemoryStore()
 			r := avatarRuntime(t, store, func(_ context.Context, request proto.Message, route string) (proto.Message, error) {
 				if route == "user/ApplyAvatarUpload" {
 					expires := time.Now().Add(time.Minute).Unix()
@@ -211,7 +210,7 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 func TestUploadAvatarRejectsInvalidImagesBeforeApplying(t *testing.T) {
 	valid := avatarPNG(t, 8, 8)
 	animated := avatarGIF(t, 2, 2, 2)
-	r := avatarRuntime(t, NewFileStore(filepath.Join(t.TempDir(), "state.pb")), func(context.Context, proto.Message, string) (proto.Message, error) {
+	r := avatarRuntime(t, NewMemoryStore(), func(context.Context, proto.Message, string) (proto.Message, error) {
 		t.Fatal("invalid avatar reached user service")
 		return nil, nil
 	})

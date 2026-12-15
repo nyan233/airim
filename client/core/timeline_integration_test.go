@@ -36,7 +36,7 @@ func TestTimelineJourney(t *testing.T) {
 	nonce := time.Now().UnixNano()
 	device := func(i int, login bool) *core.Runtime {
 		t.Helper()
-		r, err := core.NewRuntime(g, core.NewMemoryStore())
+		r, err := core.NewRuntime(g, nil)
 		must(err)
 		t.Cleanup(func() { r.Close() })
 		account := fmt.Sprintf("moment_%x_%d", nonce, i)

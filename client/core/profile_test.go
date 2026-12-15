@@ -5,14 +5,13 @@ import (
 	clientpb "github.com/nyan233/airim/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
-	"path/filepath"
 	"testing"
 )
 
 func TestOwnProfileUpdatesPersistWithoutReplacingSession(t *testing.T) {
 	for _, route := range []string{"user/GetMyProfile", "user/UpdateProfile", "user/SetAvatar"} {
 		t.Run(route, func(t *testing.T) {
-			store := NewFileStore(filepath.Join(t.TempDir(), "state.pb"))
+			store := NewMemoryStore()
 			profile := &userpb.Profile{Id: 100, Name: "updated", Signature: "new signature"}
 			r := testRuntime(t, store, func(_ context.Context, _ proto.Message, _ string) (proto.Message, error) {
 				if route == "user/GetMyProfile" {
