@@ -16,6 +16,7 @@ type screenUpdate struct {
 	text   string
 	header bool
 	prefix string
+	stream bool
 }
 
 type chatScreen struct {
@@ -49,6 +50,7 @@ func runScreen(parent context.Context, client *terminal) error {
 		}
 	}
 	client.out = func(text string) { publish(screenUpdate{text: text}) }
+	client.stream = func(prefix, text string) { publish(screenUpdate{prefix: prefix, text: text, stream: true}) }
 	client.replace = func(prefix, text string) { publish(screenUpdate{text: text, prefix: prefix}) }
 	client.status = func(text string) { publish(screenUpdate{text: text, header: true}) }
 	done := make(chan struct{})
@@ -72,7 +74,9 @@ func runScreen(parent context.Context, client *terminal) error {
 			return loopError
 		case update := <-updates:
 			if update.prefix != "" {
-				view.replace(update.prefix, update.text)
+				if !view.replace(update.prefix, update.text) && update.stream {
+					view.appendMessage(update.text)
+				}
 			} else if update.header {
 				view.header = update.text
 			} else {
@@ -90,8 +94,13 @@ func runScreen(parent context.Context, client *terminal) error {
 }
 
 func (v *chatScreen) append(text string) {
+	for _, line := range strings.Split(text, "\n") {
+		v.appendMessage(line)
+	}
+}
+func (v *chatScreen) appendMessage(text string) {
 	const maxLines = 500
-	v.messages = append(v.messages, strings.Split(text, "\n")...)
+	v.messages = append(v.messages, text)
 	if len(v.messages) > maxLines {
 		copy(v.messages, v.messages[len(v.messages)-maxLines:])
 		v.messages = v.messages[:maxLines]
@@ -168,7 +177,9 @@ func (v *chatScreen) draw() {
 	area := h - 3
 	rows := make([]string, 0, len(v.messages))
 	for _, message := range v.messages {
-		rows = append(rows, wrap(message, w-2)...)
+		for _, line := range strings.Split(message, "\n") {
+			rows = append(rows, wrap(line, w-2)...)
+		}
 	}
 	v.offset = min(v.offset, max(0, len(rows)-area))
 	end := len(rows) - v.offset
@@ -185,10 +196,14 @@ func (v *chatScreen) draw() {
 	v.screen.Show()
 }
 
+var botInvitation = regexp.MustCompile(`^ */bot-invite +(\S+)`)
 var credentials = regexp.MustCompile(`^ *(/login|/register) +\S+ +(\S+)(?: +(\S+))?`)
 
 func maskedDraft(draft []rune) []rune {
 	text := string(draft)
+	if code := botInvitation.FindStringSubmatchIndex(text); code != nil {
+		return []rune(text[:code[2]] + strings.Repeat("*", utf8.RuneCountInString(text[code[2]:code[3]])) + text[code[3]:])
+	}
 	match := credentials.FindStringSubmatchIndex(text)
 	if match == nil {
 		return draft
@@ -256,10 +271,13 @@ func tailWithin(value string, width int) (string, int) {
 }
 
 // replace scrubs all displayed copies, including earlier /history output.
-func (v *chatScreen) replace(prefix, text string) {
+func (v *chatScreen) replace(prefix, text string) bool {
+	found := false
 	for i, line := range v.messages {
 		if strings.HasPrefix(line, prefix) {
 			v.messages[i] = text
+			found = true
 		}
 	}
+	return found
 }

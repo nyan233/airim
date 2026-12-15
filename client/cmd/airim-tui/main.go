@@ -18,6 +18,7 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
+	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	"golang.org/x/term"
@@ -32,6 +33,10 @@ const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login AC
 /name NAME    /signature [TEXT]    /remark USER_ID [TEXT]    /label USER_ID [TEXT]
 /tl help    /tl feed    /tl inbox    /tl text TEXT
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
+/bots [SEARCH]    /mybots [group]    /bot-use USERNAME [group]
+/bot-add ID MODE [send] [group]    /bot-invite CODE [MODE] [send] [group]
+/bot-mode MODE [send]    /bot-remove    /at TEXT    /stop MESSAGE_ID
+/bot-menu    /bot-run NAME [ARGS]    /bot-click VALUE    MODE = none | mention | all
 /revoke MESSAGE_ID    /history    /sync    /help    /quit
 Enter a message on its own line to send it to the selected chat.`
 
@@ -48,16 +53,19 @@ func (c conversation) String() string {
 }
 
 type terminal struct {
-	timeline  timelineCLI
-	discovery discovery
-	runtime   *core.Runtime
-	chat      conversation
-	out       func(string)
-	status    func(string)
-	replace   func(string, string)
-	sent      [128]sentMessage
-	next      int
-	online    bool
+	startupBot string
+	bot        *botpb.Installation
+	stream     func(string, string)
+	timeline   timelineCLI
+	discovery  discovery
+	runtime    *core.Runtime
+	chat       conversation
+	out        func(string)
+	status     func(string)
+	replace    func(string, string)
+	sent       [128]sentMessage
+	next       int
+	online     bool
 }
 
 type sentMessage struct {
@@ -73,16 +81,17 @@ type input struct {
 func main() {
 	url := flag.String("gateway", "http://127.0.0.1:8080", "gateway base URL")
 	state := flag.String("state", ".airim-tui.pb", "protobuf state file (empty for temporary state)")
+	startupBot := flag.String("bot", "", "open an installed private bot by username after restoring the session")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *url, *state); err != nil {
+	if err := run(ctx, *url, *state, *startupBot); err != nil {
 		fmt.Fprintln(os.Stderr, "airim:", visible(err.Error()))
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, url, path string) (err error) {
+func run(ctx context.Context, url, path, startupBot string) (err error) {
 	gateway, err := core.NewGateway(url)
 	if err != nil {
 		return err
@@ -97,7 +106,7 @@ func run(ctx context.Context, url, path string) (err error) {
 	}
 	runtime.Start(ctx)
 	defer func() { err = errors.Join(err, runtime.Close()) }()
-	client := terminal{runtime: runtime}
+	client := terminal{runtime: runtime, startupBot: startupBot}
 	if term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
 		return runScreen(ctx, &client)
 	}
@@ -132,6 +141,13 @@ func (t *terminal) loop(ctx context.Context, lines <-chan input) error {
 	t.out(commands)
 	if t.runtime.Snapshot().GetSession() != nil {
 		t.me()
+		if t.startupBot != "" {
+			op, cancel := context.WithTimeout(ctx, 10*time.Second)
+			if err := t.botCommand(op, "/bot-use", t.startupBot); err != nil {
+				t.out(visible(err.Error()))
+			}
+			cancel()
+		}
 	}
 	t.updateStatus()
 	for {
@@ -182,14 +198,14 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		if err != nil {
 			return err
 		}
-		t.sent[t.next] = sentMessage{chat: t.chat, id: entry.GetMsgId()}
-		t.next = (t.next + 1) % len(t.sent)
-		t.printEntry(t.chat, entry)
+		t.recordSent(entry)
 		return nil
 	}
 	command, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	switch command {
+	case "/bots", "/mybots", "/bot-use", "/bot-add", "/bot-invite", "/bot-mode", "/bot-remove", "/at", "/stop", "/bot-menu", "/bot-run", "/bot-click":
+		return t.botCommand(ctx, command, arg)
 	case "/tl":
 		return t.timelineCommand(ctx, arg)
 	case "/help":
@@ -202,6 +218,7 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		if err := t.runtime.Logout(ctx); err != nil {
 			return err
 		}
+		t.bot = nil
 		t.chat = conversation{}
 		t.discovery = discovery{}
 		t.timeline = timelineCLI{}
@@ -267,6 +284,7 @@ func (t *terminal) authenticate(ctx context.Context, command, arg string) error 
 		err = t.runtime.Login(ctx, fields[0], fields[1])
 	}
 	if err == nil {
+		t.bot = nil
 		t.chat = conversation{}
 		t.discovery = discovery{}
 		t.timeline = timelineCLI{}
@@ -292,6 +310,7 @@ func (t *terminal) userCommand(ctx context.Context, command string, id int64) er
 			return err
 		}
 		t.discovery.share = 0
+		t.bot = nil
 		t.chat = conversation{peer: id}
 		t.out(fmt.Sprintf("Selected %s.", t.chat))
 	case "/invite":
@@ -326,6 +345,7 @@ func (t *terminal) newGroup(ctx context.Context, name string) error {
 
 func (t *terminal) selectGroup(group *grouppb.Group) {
 	t.discovery.share = 0
+	t.bot = nil
 	t.chat = conversation{group: group.GetGroupId()}
 	t.out(fmt.Sprintf("Selected group %s (%s).", visible(group.GetName()), visible(t.chat.group)))
 }
@@ -337,6 +357,17 @@ func (t *terminal) history(ctx context.Context) error {
 	for _, state := range t.runtime.Snapshot().GetConversations() {
 		if state.GetPeerId() == t.chat.peer && state.GetGroupId() == t.chat.group && len(state.GetMessages()) > 0 {
 			for _, entry := range state.GetMessages() {
+				if entry.GetKind() == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+					blocks := core.MessageBlocks(state, entry.MsgId)
+					if len(blocks) == 0 || blocks[len(blocks)-1].Type != "end" {
+						var err error
+						if blocks, err = t.runtime.ReadBlocks(ctx, t.chat.peer, t.chat.group, entry.MsgId); err != nil {
+							return err
+						}
+					}
+					t.printStream(t.chat, entry, blocks)
+					continue
+				}
 				t.printEntry(t.chat, entry)
 			}
 			return nil
@@ -352,14 +383,22 @@ func (t *terminal) history(ctx context.Context) error {
 		t.out("No messages.")
 	}
 	for i := len(entries) - 1; i >= 0; i-- {
-		t.printEntry(t.chat, entries[i])
+		if entry := entries[i]; entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+			blocks, err := t.runtime.ReadBlocks(ctx, t.chat.peer, t.chat.group, entry.MsgId)
+			if err != nil {
+				return err
+			}
+			t.printStream(t.chat, entry, blocks)
+		} else {
+			t.printEntry(t.chat, entries[i])
+		}
 	}
 	return nil
 }
 
 func (t *terminal) event(event *clientpb.RuntimeEvent) {
 	switch event.GetKind() {
-	case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED:
+	case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED, clientpb.EventKind_MESSAGE_BLOCK_WRITTEN:
 		if entry := event.GetMessage(); entry != nil {
 			chat := conversation{peer: event.GetPeerId(), group: event.GetGroupId()}
 			if event.GetKind() == clientpb.EventKind_MESSAGE_NEW {
@@ -369,7 +408,11 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 					}
 				}
 			}
-			t.printEntry(chat, entry)
+			if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+				t.printStream(chat, entry, event.Blocks)
+			} else {
+				t.printEntry(chat, entry)
+			}
 		}
 	case clientpb.EventKind_TIMELINE_CHANGED:
 		t.updateStatus()
@@ -432,6 +475,13 @@ func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
 	content := entry.GetKind().String()
 	if text := entry.GetContent().GetText(); text != nil {
 		content = text.GetText()
+	}
+	if rich := entry.GetContent().GetRichText(); rich != nil {
+		var plain strings.Builder
+		for _, node := range rich.Nodes {
+			plain.WriteString(node.Text)
+		}
+		content = plain.String()
 	}
 	if card := entry.GetContent().GetContactCard(); card != nil {
 		content = "[个人名片] " + card.UserName
