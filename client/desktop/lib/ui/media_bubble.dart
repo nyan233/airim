@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +15,8 @@ import '../generated/message/api.pb.dart' as msg;
 import 'platform_media.dart';
 import 'platform_playback.dart';
 import 'theme.dart';
+import 'contact_profile.dart';
+import '../core/social.dart';
 
 class RichMessage extends StatelessWidget {
   final ChatModel model;
@@ -30,6 +33,85 @@ class RichMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     try {
+      if (entry.kind == msg.Kind.KIND_MULTI_BLOCK) {
+        return _StreamBubble(
+          key: ValueKey((
+            conversation.peerId,
+            conversation.groupId,
+            entry.msgId,
+          )),
+          model: model,
+          chat: conversation,
+          entry: entry,
+          selectable: selectable,
+        );
+      }
+      if (entry.content.hasContactCard()) {
+        final card = entry.content.contactCard;
+        if (entry.msgId == Int64.ZERO) {
+          final name =
+              model.profiles['${card.contactId}']?.name ?? card.userName;
+          return Text('[个人名片] $name'.trimRight());
+        }
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => contactProfile(context, model, card.contactId),
+            child: SizedBox(
+              width: 236,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Avatar(card.userName, url: card.userAvatar),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              card.userName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (card.userSign.isNotEmpty)
+                              Text(
+                                card.userSign,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  const Row(
+                    children: [
+                      Icon(Icons.badge_outlined, size: 15, color: muted),
+                      SizedBox(width: 6),
+                      Text(
+                        '个人名片',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                      Spacer(),
+                      Icon(Icons.chevron_right, size: 16, color: muted),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       final payload = model.privatePayload(conversation, entry);
       if (payload?['type'] == 'media') {
         return AttachmentBubble(
@@ -614,4 +696,150 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
       ],
     ),
   );
+}
+
+/// The Go core stores contiguous blocks and fetches gaps on MQTT notifications.
+/// Historical headers outside its sync window need an explicit ReadBlocks.
+class _StreamBubble extends StatefulWidget {
+  final ChatModel model;
+  final ConversationState chat;
+  final msg.Entry entry;
+  final bool selectable;
+  const _StreamBubble({
+    super.key,
+    required this.model,
+    required this.chat,
+    required this.entry,
+    required this.selectable,
+  });
+  @override
+  State<_StreamBubble> createState() => _StreamBubbleState();
+}
+
+class _StreamBubbleState extends State<_StreamBubble> {
+  late final api = SocialSession(widget.model);
+  List<msg.Block> loaded = [];
+  bool loading = false, stopping = false;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.chat.blocks.any((b) => b.msgId == widget.entry.msgId)) read();
+  }
+
+  Future<void> read({bool cancel = false}) async {
+    if (loading || stopping) return;
+    final id = widget.entry.msgId;
+    setState(() {
+      error = null;
+      loading = !cancel;
+      stopping = cancel;
+    });
+    try {
+      if (cancel) await api.cancel(widget.chat, id);
+      if (!mounted) return;
+      loaded = await api.blocks(widget.chat, id);
+      if (mounted) await widget.model.refresh();
+    } catch (e) {
+      error = socialError(e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          stopping = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.entry;
+    final current = widget.chat.blocks
+        .where((b) => b.msgId == e.msgId)
+        .toList();
+    final blocks = current.length >= loaded.length ? current : loaded;
+    final children = <Widget>[];
+    final text = StringBuffer();
+    void flush() {
+      if (text.isEmpty) return;
+      const style = TextStyle(fontSize: 14, height: 1.5);
+      children.add(
+        widget.selectable
+            ? SelectableText(text.toString(), style: style)
+            : Text(text.toString(), style: style),
+      );
+      text.clear();
+    }
+
+    bool finished = false;
+    for (final b in blocks) {
+      if (b.type == 'end') {
+        finished = true;
+        break;
+      }
+      if (b.content.hasText()) {
+        text.write(b.content.text.text);
+        continue;
+      }
+      if (b.content.hasRichText()) {
+        text.write(b.content.richText.nodes.map((n) => n.text).join());
+        continue;
+      }
+      flush();
+      if (b.kind == msg.Kind.KIND_MULTI_BLOCK) continue;
+      children.add(
+        RichMessage(
+          key: ValueKey(b.blockId),
+          model: widget.model,
+          conversation: widget.chat,
+          selectable: widget.selectable,
+          entry: msg.Entry(
+            msgId: e.msgId,
+            senderId: e.senderId,
+            sentAtMs: e.sentAtMs,
+            kind: b.kind,
+            content: b.content,
+          ),
+        ),
+      );
+    }
+    flush();
+    if (!finished) {
+      children.add(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              stopping
+                  ? '正在停止…'
+                  : loading
+                  ? '正在加载…'
+                  : '正在生成…',
+              style: const TextStyle(fontSize: 12, color: muted),
+            ),
+            if (blocks.isNotEmpty)
+              TextButton(
+                onPressed: loading || stopping
+                    ? null
+                    : () => read(cancel: true),
+                child: const Text('停止生成'),
+              ),
+            if (error != null)
+              TextButton(onPressed: read, child: const Text('重新加载')),
+          ],
+        ),
+      );
+      if (error != null) {
+        children.add(
+          Text(error!, style: const TextStyle(fontSize: 12, color: muted)),
+        );
+      }
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
+  }
 }

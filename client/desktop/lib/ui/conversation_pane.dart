@@ -12,6 +12,10 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 
 import 'theme.dart';
+import '../core/social.dart';
+import '../generated/bot/api.pb.dart' as bot;
+import 'bot_hub.dart';
+import 'contact_profile.dart';
 import 'emoji_picker.dart';
 import 'conversation_settings.dart';
 import 'media_composer.dart';
@@ -21,7 +25,8 @@ class ConversationDraftController extends TextEditingController {
   bool _sending = false;
   bool _privateSend = false;
   Set<String> _selectedDevices = {};
-  ({String text, Set<String>? devices, String id})? _retry;
+  bot.Installation? _mention;
+  ({String text, Set<String>? devices, String? mention, String id})? _retry;
   bool _disposed = false;
 
   void _setSending(bool sending) {
@@ -64,6 +69,16 @@ class _ConversationPaneState extends State<ConversationPane> {
   bool get sending => draft._sending;
   bool get privateSend => draft._privateSend;
   Set<String> get selectedDevices => draft._selectedDevices;
+  bool get isBot =>
+      c.groupId.isEmpty && m.profiles['${c.peerId}']?.isBot == true;
+  Future<void> robots() async {
+    if (privateSend || sending) return;
+    final choice = await botHub(context, m, chat: c);
+    if (!mounted || choice == null || !choice.mention) return;
+    setState(() => draft._mention = choice.item);
+    focus.requestFocus();
+  }
+
   Future<void> settings() async {
     final activeDraft = draft;
     final devices = await showConversationSettings(
@@ -96,23 +111,37 @@ class _ConversationPaneState extends State<ConversationPane> {
     final text = activeDraft.text;
     if (sending || text.trim().isEmpty) return;
     final devices = privateSend ? {...selectedDevices} : null;
+    final mention = activeDraft._mention;
+    if (mention != null && devices != null) return;
     final retry = activeDraft._retry;
     if (retry == null ||
         retry.text != text ||
+        retry.mention != mention?.installationId ||
         !setEquals(retry.devices, devices)) {
-      activeDraft._retry = (text: text, devices: devices, id: newMessageId());
+      activeDraft._retry = (
+        text: text,
+        devices: devices,
+        mention: mention?.installationId,
+        id: newMessageId(),
+      );
     }
     final id = activeDraft._retry!.id;
     final model = m;
     final conversation = c;
     activeDraft._setSending(true);
     final ok = await model.run(
-      () => model.send(conversation, text, id, encryptedDevices: devices),
+      () => mention == null
+          ? model.send(conversation, text, id, encryptedDevices: devices)
+          : SocialSession(model).mention(conversation, mention, text, id),
     );
     if (activeDraft._disposed) return;
     if (ok) {
       activeDraft._retry = null;
-      if (activeDraft.text == text) activeDraft.clear();
+      if (activeDraft.text == text) {
+        activeDraft._mention = null;
+        activeDraft.clear();
+        if (mounted) setState(() {});
+      }
     }
     activeDraft._setSending(false);
     if (!widget.mobile && mounted && identical(draft, activeDraft)) {
@@ -157,11 +186,18 @@ class _ConversationPaneState extends State<ConversationPane> {
                       icon: const Icon(Icons.arrow_back),
                       onPressed: widget.onBack,
                     ),
-                  Avatar(
-                    m.title(c),
-                    group: c.groupId.isNotEmpty,
-                    size: widget.mobile ? 32 : 36,
-                    url: m.profiles['${c.peerId}']?.avatarUrl,
+                  InkWell(
+                    onTap: c.groupId.isNotEmpty
+                        ? null
+                        : isBot
+                        ? robots
+                        : () => contactProfile(context, m, c.peerId),
+                    child: Avatar(
+                      m.title(c),
+                      group: c.groupId.isNotEmpty,
+                      size: widget.mobile ? 32 : 36,
+                      url: m.profiles['${c.peerId}']?.avatarUrl,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -185,6 +221,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                         Text(
                           c.groupId.isNotEmpty
                               ? '群聊'
+                              : isBot
+                              ? '机器人 · 点菜单提及或执行命令'
                               : privateSend
                               ? '单聊 · 私密发送'
                               : '单聊',
@@ -200,7 +238,13 @@ class _ConversationPaneState extends State<ConversationPane> {
                       listenable: draft,
                       builder: (_, _) => conversationMenu(),
                     ),
-                  if (!widget.mobile && c.groupId.isEmpty)
+                  if (!widget.mobile && (c.groupId.isNotEmpty || isBot))
+                    IconButton(
+                      onPressed: robots,
+                      tooltip: '机器人菜单',
+                      icon: const Icon(Icons.smart_toy_outlined, size: 22),
+                    ),
+                  if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     IconButton(
                       onPressed: settings,
                       tooltip: '会话与隐私',
@@ -259,6 +303,19 @@ class _ConversationPaneState extends State<ConversationPane> {
                       },
                     ),
             ),
+            if (draft._mention != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12, bottom: 4),
+                  child: InputChip(
+                    label: Text('@${draft._mention!.bot.username}'),
+                    onDeleted: sending
+                        ? null
+                        : () => setState(() => draft._mention = null),
+                  ),
+                ),
+              ),
             if (pending.isNotEmpty)
               Container(
                 color: const Color(0xfffff5df),
@@ -295,6 +352,10 @@ class _ConversationPaneState extends State<ConversationPane> {
     tooltip: '会话操作',
     onSelected: (action) {
       switch (action) {
+        case 'bots':
+          unawaited(robots());
+        case 'profile':
+          contactProfile(context, m, c.peerId);
         case 'invite':
           widget.onInvite();
         case 'settings':
@@ -304,9 +365,12 @@ class _ConversationPaneState extends State<ConversationPane> {
       }
     },
     itemBuilder: (_) => [
+      if (c.groupId.isNotEmpty || isBot)
+        const PopupMenuItem(value: 'bots', child: Text('机器人菜单')),
       if (c.groupId.isNotEmpty)
         const PopupMenuItem(value: 'invite', child: Text('邀请成员'))
-      else ...[
+      else if (!isBot) ...[
+        const PopupMenuItem(value: 'profile', child: Text('查看资料')),
         PopupMenuItem(
           value: 'settings',
           enabled: !sending,
@@ -349,7 +413,10 @@ class _ConversationPaneState extends State<ConversationPane> {
           : Column(
               children: [
                 Row(
-                  children: [...tools, if (c.groupId.isEmpty) privacyToggle()],
+                  children: [
+                    ...tools,
+                    if (c.groupId.isEmpty && !isBot) privacyToggle(),
+                  ],
                 ),
                 Expanded(
                   child: Focus(
@@ -474,7 +541,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     icon: const Icon(Icons.attach_file, size: 20),
     onSelected: (value) {
       final devices = privateSend ? {...selectedDevices} : null;
-      if (value == 'link') {
+      if (value == 'card') {
+        if (devices == null) shareContact(context, m, c);
+      } else if (value == 'link') {
         showDialog<void>(
           context: context,
           barrierDismissible: false,
@@ -493,10 +562,12 @@ class _ConversationPaneState extends State<ConversationPane> {
         );
       }
     },
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'media', child: Text('图片 / GIF / 视频 / 音频')),
-      PopupMenuItem(value: 'file', child: Text('文件')),
-      PopupMenuItem(value: 'link', child: Text('网页链接')),
+    itemBuilder: (_) => [
+      if (!privateSend && c.groupId.isEmpty && !isBot)
+        const PopupMenuItem(value: 'card', child: Text('个人名片')),
+      const PopupMenuItem(value: 'media', child: Text('图片 / GIF / 视频 / 音频')),
+      const PopupMenuItem(value: 'file', child: Text('文件')),
+      const PopupMenuItem(value: 'link', child: Text('网页链接')),
     ],
   );
 
