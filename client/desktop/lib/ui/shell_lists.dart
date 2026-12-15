@@ -7,6 +7,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 
 import 'theme.dart';
+import 'contact_profile.dart';
 import 'timeline.dart';
 
 Widget listPlaceholder(String label) => Padding(
@@ -160,7 +161,7 @@ class ShellContactList extends StatelessWidget {
   Widget build(BuildContext context) {
     final requests = [
       for (final c in m.contacts)
-        if (c.state == contact.State.STATE_PENDING &&
+        if (m.activeApplication(c) &&
             (m
                     .title(ConversationState(peerId: c.peerId))
                     .toLowerCase()
@@ -198,11 +199,21 @@ class ShellContactList extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    m.title(ConversationState(peerId: c.peerId)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  InkWell(
+                    onTap: () => viewProfile(context, c.peerId),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            m.title(ConversationState(peerId: c.peerId)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: muted, size: 20),
+                      ],
+                    ),
                   ),
                   if (c.requestedBy == m.myId)
                     const Padding(
@@ -251,17 +262,27 @@ class ShellContactList extends StatelessWidget {
     ),
   );
 
+  Future<void> viewProfile(BuildContext context, Int64 id) async {
+    final chat = await contactProfile(context, m, id, allowChat: true);
+    if (context.mounted && chat != null) onOpen(chat);
+  }
+
   Widget contactRow(BuildContext context, ConversationState c) => Material(
     color: Colors.transparent,
     child: ListTile(
       dense: !mobile,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      leading: Avatar(
-        m.title(c),
-        group: c.groupId.isNotEmpty,
-        size: 36,
-        url: m.profiles['${c.peerId}']?.avatarUrl,
+      leading: InkWell(
+        onTap: c.groupId.isNotEmpty || m.profiles['${c.peerId}']?.isBot == true
+            ? null
+            : () => viewProfile(context, c.peerId),
+        child: Avatar(
+          m.title(c),
+          group: c.groupId.isNotEmpty,
+          size: 36,
+          url: m.profiles['${c.peerId}']?.avatarUrl,
+        ),
       ),
       title: Text(
         m.title(c),
@@ -269,7 +290,9 @@ class ShellContactList extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 13),
       ),
-      trailing: c.groupId.isNotEmpty
+      trailing: m.profiles['${c.peerId}']?.isBot == true
+          ? const Icon(Icons.smart_toy_outlined, color: muted, size: 20)
+          : c.groupId.isNotEmpty
           ? null
           : IconButton(
               tooltip: '查看朋友圈与权限',
