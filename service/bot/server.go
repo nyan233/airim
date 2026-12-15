@@ -1,0 +1,171 @@
+package bot
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/nyan233/airim/infra/rpc"
+	db "github.com/nyan233/airim/infra/service/database/client"
+	meta "github.com/nyan233/airim/infra/service/metakv/client"
+	metapb "github.com/nyan233/airim/infra/service/metakv/client/pb"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	"github.com/nyan233/airim/service/bot/client/model"
+	"github.com/nyan233/airim/service/bot/client/pb"
+	contact "github.com/nyan233/airim/service/contact/client"
+	group "github.com/nyan233/airim/service/group/client"
+	media "github.com/nyan233/airim/service/media/client"
+	message "github.com/nyan233/airim/service/message/client"
+	user "github.com/nyan233/airim/service/user/client"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
+)
+
+type Server struct {
+	db           *db.ORM
+	users        *user.Client
+	groups       *group.Client
+	contacts     *contact.Client
+	messages     *message.Client
+	media        *media.Client
+	master       []byte
+	http         *http.Client
+	localWebhook string
+}
+
+func NewFromEnv(ctx context.Context) (*Server, error) {
+	s := &Server{
+		media:        media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")),
+		db:           db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")),
+		users:        user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
+		contacts:     contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")),
+		groups:       group.NewClient(os.Getenv("AIRIM_GROUP_ADDR")),
+		messages:     message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
+		localWebhook: os.Getenv("AIRIM_BOT_DEV_WEBHOOK"),
+	}
+	if err := s.db.Migrate(ctx, schema...); err != nil {
+		return nil, err
+	}
+	master, err := masterKey(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.master = master
+	s.http = s.webhookClient()
+	return s, nil
+}
+
+// All replicas must use one durable secret. Keep development bootstrap separate
+// from business tables and allow production to provide a managed key instead.
+func masterKey(ctx context.Context) ([]byte, error) {
+	if raw := os.Getenv("AIRIM_BOT_MASTER_KEY"); raw != "" {
+		key, err := hex.DecodeString(raw)
+		if err != nil || len(key) != 32 {
+			return nil, fmt.Errorf("AIRIM_BOT_MASTER_KEY requires 32 hex-encoded bytes")
+		}
+		return key, nil
+	}
+	kv := meta.NewClient(os.Getenv("AIRIM_METAKV_ADDR"))
+	const key = "bot/private/identity-key-v1"
+	for {
+		v, err := kv.Get(ctx, &metapb.GetRequest{Key: key})
+		if err != nil {
+			return nil, err
+		}
+		if v.Exists {
+			if len(v.Value) != 32 {
+				return nil, fmt.Errorf("invalid bot key")
+			}
+			return v.Value, nil
+		}
+		if v.Version != 0 {
+			return nil, fmt.Errorf("missing bot identity key")
+		}
+		b := make([]byte, 32)
+		rand.Read(b)
+		res, err := kv.Put(ctx, &metapb.PutRequest{Key: key, Value: b, Version: proto.Uint64(1)})
+		if err != nil {
+			return nil, err
+		}
+		if !res.Conflict {
+			return b, nil
+		}
+	}
+}
+
+func eq(column string, value any) db.Where {
+	return db.Where{Column: column, Comparison: db.Equal, Value: value}
+}
+
+func random(prefix string) string {
+	var b [16]byte
+	rand.Read(b[:])
+	return prefix + hex.EncodeToString(b[:])
+}
+
+func token(prefix string) string { return random(prefix) + random("") }
+func digest(value string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(value))) }
+func (s *Server) scoped(prefix string, merchant int64, key string) string {
+	mac := hmac.New(sha256.New, s.master)
+	fmt.Fprintf(mac, "%s/%d/%s", prefix, merchant, key)
+	return prefix + hex.EncodeToString(mac.Sum(nil)[:16])
+}
+
+func (s *Server) signingKey(b *model.Bot) string {
+	return s.scoped("wh_", b.MerchantId, b.Id+"/"+b.TokenHash)
+}
+
+func (s *Server) identity(ctx context.Context, session string) (int64, error) {
+	v, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: session})
+	return v.GetUserId(), err
+}
+
+func reject(code pb.ErrorCode, message string) error {
+	return &rpc.RemoteError{Source: ServiceName, Code: int32(code), Message: message}
+}
+
+func invalid(msg string) error { return reject(pb.ErrorCode_BOT_INVALID_ARGUMENT, msg) }
+func forbidden() error         { return reject(pb.ErrorCode_BOT_FORBIDDEN, "operation not permitted") }
+func unauthorized() error {
+	return reject(pb.ErrorCode_BOT_UNAUTHENTICATED, "invalid or expired credential")
+}
+
+func unavailable() error {
+	return reject(pb.ErrorCode_BOT_UNAVAILABLE, "bot or installation unavailable")
+}
+
+func conflict() error {
+	return reject(pb.ErrorCode_BOT_CONFLICT, "operation conflicts with current state")
+}
+
+func notFound() error { return reject(pb.ErrorCode_BOT_NOT_FOUND, "not found") }
+func isCaller(ctx context.Context, name string) bool {
+	return rpc.HeadersFromContext(ctx).FromService == name
+}
+
+// MQ delivery uses its own acknowledgment protocol, distinct from the business RPC status.
+func rpcResult[T any](ctx context.Context, v *T, err error) (*T, error) {
+	if err == nil {
+		return v, nil
+	}
+	remote := rpc.PublicError(ctx, ServiceName, err)
+	result := new(T)
+	switch r := any(result).(type) {
+	case *mqpb.DeliveryResponse:
+		r.Status = &mqpb.Status{Source: ServiceName, Code: mqpb.ErrorCode_MQ_BUSY, Message: "cannot commit delivery"}
+		r.Retryable = true
+	case interface{ SetStatus(*pb.Status) }:
+		r.SetStatus(&pb.Status{Source: remote.Source, Code: pb.ErrorCode(remote.Code), Message: remote.Message})
+	default:
+		return nil, err
+	}
+	return result, nil
+}
+
+func nowMS() int64 { return time.Now().UnixMilli() }
