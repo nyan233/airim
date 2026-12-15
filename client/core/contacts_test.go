@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
@@ -145,4 +146,52 @@ func TestGreetingReconciliation(t *testing.T) {
 	expect(0)
 	must(r.RefreshContacts(ctx))
 	expect(0)
+}
+
+func TestLegacyQRSessionChecksIssuerBeforeResolving(t *testing.T) {
+	now := time.Now().Unix()
+	code := &userpb.ContactQRCode{Version: 1, Purpose: "airim.contact", UserId: 42, Issuer: "other", GeneratedAt: now, ExpiresAt: now + 300, Proof: make([]byte, 32)}
+	issued, resolved := 0, 0
+	r := testRuntime(t, NewMemoryStore(), func(_ context.Context, req proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "user/Login":
+			auth := testSession()
+			auth.ContactIssuer = ""
+			return auth, nil
+		case "user/IssueContactQR":
+			issued++
+			in := req.(*userpb.IssueContactQRRequest)
+			if in.Refresh || in.SessionToken != "session" {
+				t.Fatal("unsafe issuer lookup")
+			}
+			return &userpb.ContactQRResponse{Code: &userpb.ContactQRCode{UserId: 100, Issuer: "local"}}, nil
+		case "user/ResolveContactQR":
+			resolved++
+			return &userpb.ProfileResponse{Profile: &userpb.Profile{Id: 42}}, nil
+		}
+		t.Fatal(route)
+		return nil, nil
+	})
+	defer r.Close()
+	if err := r.Login(t.Context(), "a", "b"); err != nil {
+		t.Fatal(err)
+	}
+	scan := func() error {
+		raw, err := proto.Marshal(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = r.ResolveContactQR(t.Context(), raw)
+		return err
+	}
+	if err := scan(); err == nil || resolved != 0 {
+		t.Fatal("foreign code reached server")
+	}
+	code.Issuer = "local"
+	if err := scan(); err != nil {
+		t.Fatal(err)
+	}
+	if issued != 1 || resolved != 1 || r.Snapshot().Session.ContactIssuer != "local" {
+		t.Fatal("issuer not cached")
+	}
 }

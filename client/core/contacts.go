@@ -46,12 +46,30 @@ func (r *Runtime) ResolveContactQR(ctx context.Context, data []byte) (*userpb.Pr
 		}
 		c := &userpb.ContactQRCode{}
 		if len(data) > 512 || proto.Unmarshal(data, c) != nil || c.Version != 1 || c.Purpose != "airim.contact" ||
-			c.Issuer == "" || c.Issuer != state.Session.ContactIssuer || c.UserId <= 0 || c.GeneratedAt <= 0 ||
+			c.Issuer == "" || c.UserId <= 0 || c.GeneratedAt <= 0 ||
 			c.ExpiresAt <= c.GeneratedAt || len(c.Proof) != 32 || len(c.ProtoReflect().GetUnknown()) != 0 {
 			return errors.New("invalid contact QR code for this server")
 		}
 		if c.ExpiresAt <= time.Now().Unix() {
 			return errors.New("contact QR code expired, ask for a refresh")
+		}
+		// Sessions saved before contact discovery do not pin the issuing server.
+		// Learn it from our own non-rotating code, never from the scanned input.
+		if state.Session.ContactIssuer == "" {
+			own, err := invoke[*userpb.ContactQRResponse](ctx, r, "user/IssueContactQR", &userpb.IssueContactQRRequest{SessionToken: token})
+			if err != nil {
+				return err
+			}
+			if own.GetCode().GetUserId() != state.OwnerId || own.Code.GetIssuer() == "" {
+				return errors.New("invalid contact QR issuer")
+			}
+			state.Session.ContactIssuer = own.Code.Issuer
+			if err := r.commit(state); err != nil {
+				return err
+			}
+		}
+		if c.Issuer != state.Session.ContactIssuer {
+			return errors.New("invalid contact QR code for this server")
 		}
 		res, err := invoke[*userpb.ProfileResponse](ctx, r, "user/ResolveContactQR", &userpb.ResolveContactQRRequest{SessionToken: token, Code: c})
 		if err != nil {

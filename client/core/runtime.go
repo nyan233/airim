@@ -374,6 +374,9 @@ func (r *Runtime) refreshSession(ctx context.Context, expectedToken string) (*us
 			return errors.New("user/RefreshSession returned inconsistent session identity")
 		}
 		session.SessionToken, session.ExpiresAt, session.Profile = auth.SessionToken, auth.ExpiresAt, auth.Profile
+		if auth.GetContactIssuer() != "" {
+			session.ContactIssuer = auth.ContactIssuer
+		}
 		if auth.GetMqttUrl() != "" {
 			session.MqttUrl = auth.MqttUrl
 		}
