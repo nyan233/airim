@@ -15,6 +15,9 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../contact/api.pb.dart' as $1;
+import '../user/api.pb.dart' as $0;
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 class RuntimeCredentials extends $pb.GeneratedMessage {
@@ -247,6 +250,226 @@ class RuntimeActive extends $pb.GeneratedMessage {
   $core.bool hasActive() => $_has(0);
   @$pb.TagNumber(1)
   void clearActive() => $_clearField(1);
+}
+
+/// Local UI operations are pinned to the account that opened the preview.
+class RuntimeContactTarget extends $pb.GeneratedMessage {
+  factory RuntimeContactTarget({
+    $fixnum.Int64? ownerId,
+    $fixnum.Int64? peerId,
+  }) {
+    final result = RuntimeContactTarget._();
+    if (ownerId != null) result.ownerId = ownerId;
+    if (peerId != null) result.peerId = peerId;
+    return result;
+  }
+
+  RuntimeContactTarget._();
+
+  factory RuntimeContactTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactTarget()..mergeFromBuffer(data, registry);
+  factory RuntimeContactTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeContactTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeContactTarget.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'ownerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'peerId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactTarget copyWith(void Function(RuntimeContactTarget) updates) =>
+      super.copyWith((message) => updates(message as RuntimeContactTarget))
+          as RuntimeContactTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RuntimeContactTarget() / RuntimeContactTarget.new instead')
+  static RuntimeContactTarget create() => RuntimeContactTarget._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeContactTarget._();
+  @$core.override
+  RuntimeContactTarget createEmptyInstance() => RuntimeContactTarget._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeContactTarget getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeContactTarget>(
+          RuntimeContactTarget.$_createMessage);
+  static RuntimeContactTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get ownerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set ownerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOwnerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOwnerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get peerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set peerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeerId() => $_clearField(2);
+}
+
+class RuntimeContactPreview extends $pb.GeneratedMessage {
+  factory RuntimeContactPreview({
+    $0.Profile? profile,
+    $1.Contact? contact,
+  }) {
+    final result = RuntimeContactPreview._();
+    if (profile != null) result.profile = profile;
+    if (contact != null) result.contact = contact;
+    return result;
+  }
+
+  RuntimeContactPreview._();
+
+  factory RuntimeContactPreview.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactPreview()..mergeFromBuffer(data, registry);
+  factory RuntimeContactPreview.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactPreview()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeContactPreview',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeContactPreview.$_createMessage)
+    ..aOM<$0.Profile>(1, _omitFieldNames ? '' : 'profile',
+        subBuilder: $0.Profile.$_createMessage)
+    ..aOM<$1.Contact>(2, _omitFieldNames ? '' : 'contact',
+        subBuilder: $1.Contact.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactPreview clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactPreview copyWith(
+          void Function(RuntimeContactPreview) updates) =>
+      super.copyWith((message) => updates(message as RuntimeContactPreview))
+          as RuntimeContactPreview;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RuntimeContactPreview() / RuntimeContactPreview.new instead')
+  static RuntimeContactPreview create() => RuntimeContactPreview._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeContactPreview._();
+  @$core.override
+  RuntimeContactPreview createEmptyInstance() => RuntimeContactPreview._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeContactPreview getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeContactPreview>(
+          RuntimeContactPreview.$_createMessage);
+  static RuntimeContactPreview? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Profile get profile => $_getN(0);
+  @$pb.TagNumber(1)
+  set profile($0.Profile value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProfile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProfile() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Profile ensureProfile() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $1.Contact get contact => $_getN(1);
+  @$pb.TagNumber(2)
+  set contact($1.Contact value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasContact() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearContact() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.Contact ensureContact() => $_ensure(1);
+}
+
+/// The QR payload itself remains the binary airim.user.ContactQRCode.
+class RuntimeContactImage extends $pb.GeneratedMessage {
+  factory RuntimeContactImage({
+    $core.List<$core.int>? image,
+    $fixnum.Int64? expiresAt,
+  }) {
+    final result = RuntimeContactImage._();
+    if (image != null) result.image = image;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  RuntimeContactImage._();
+
+  factory RuntimeContactImage.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactImage()..mergeFromBuffer(data, registry);
+  factory RuntimeContactImage.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeContactImage()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeContactImage',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeContactImage.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'image', $pb.PbFieldType.OY)
+    ..aInt64(2, _omitFieldNames ? '' : 'expiresAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactImage clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeContactImage copyWith(void Function(RuntimeContactImage) updates) =>
+      super.copyWith((message) => updates(message as RuntimeContactImage))
+          as RuntimeContactImage;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RuntimeContactImage() / RuntimeContactImage.new instead')
+  static RuntimeContactImage create() => RuntimeContactImage._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeContactImage._();
+  @$core.override
+  RuntimeContactImage createEmptyInstance() => RuntimeContactImage._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeContactImage getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeContactImage>(
+          RuntimeContactImage.$_createMessage);
+  static RuntimeContactImage? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get image => $_getN(0);
+  @$pb.TagNumber(1)
+  set image($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasImage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearImage() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get expiresAt => $_getI64(1);
+  @$pb.TagNumber(2)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpiresAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpiresAt() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

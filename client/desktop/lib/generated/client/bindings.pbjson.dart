@@ -58,3 +58,60 @@ const RuntimeActive$json = {
 /// Descriptor for `RuntimeActive`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List runtimeActiveDescriptor = $convert
     .base64Decode('Cg1SdW50aW1lQWN0aXZlEhYKBmFjdGl2ZRgBIAEoCFIGYWN0aXZl');
+
+@$core.Deprecated('Use runtimeContactTargetDescriptor instead')
+const RuntimeContactTarget$json = {
+  '1': 'RuntimeContactTarget',
+  '2': [
+    {'1': 'owner_id', '3': 1, '4': 1, '5': 3, '10': 'ownerId'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+  ],
+};
+
+/// Descriptor for `RuntimeContactTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeContactTargetDescriptor = $convert.base64Decode(
+    'ChRSdW50aW1lQ29udGFjdFRhcmdldBIZCghvd25lcl9pZBgBIAEoA1IHb3duZXJJZBIXCgdwZW'
+    'VyX2lkGAIgASgDUgZwZWVySWQ=');
+
+@$core.Deprecated('Use runtimeContactPreviewDescriptor instead')
+const RuntimeContactPreview$json = {
+  '1': 'RuntimeContactPreview',
+  '2': [
+    {
+      '1': 'profile',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.user.Profile',
+      '10': 'profile'
+    },
+    {
+      '1': 'contact',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.contact.Contact',
+      '10': 'contact'
+    },
+  ],
+};
+
+/// Descriptor for `RuntimeContactPreview`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeContactPreviewDescriptor = $convert.base64Decode(
+    'ChVSdW50aW1lQ29udGFjdFByZXZpZXcSLQoHcHJvZmlsZRgBIAEoCzITLmFpcmltLnVzZXIuUH'
+    'JvZmlsZVIHcHJvZmlsZRIwCgdjb250YWN0GAIgASgLMhYuYWlyaW0uY29udGFjdC5Db250YWN0'
+    'Ugdjb250YWN0');
+
+@$core.Deprecated('Use runtimeContactImageDescriptor instead')
+const RuntimeContactImage$json = {
+  '1': 'RuntimeContactImage',
+  '2': [
+    {'1': 'image', '3': 1, '4': 1, '5': 12, '10': 'image'},
+    {'1': 'expires_at', '3': 2, '4': 1, '5': 3, '10': 'expiresAt'},
+  ],
+};
+
+/// Descriptor for `RuntimeContactImage`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeContactImageDescriptor = $convert.base64Decode(
+    'ChNSdW50aW1lQ29udGFjdEltYWdlEhQKBWltYWdlGAEgASgMUgVpbWFnZRIdCgpleHBpcmVzX2'
+    'F0GAIgASgDUglleHBpcmVzQXQ=');

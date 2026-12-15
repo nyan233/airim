@@ -1,6 +1,9 @@
 syntax = "proto3";
 
 package airim.client;
+
+import "contact/api.proto";
+import "user/api.proto";
 option go_package = "github.com/nyan233/airim/client/pb;pb";
 
 message RuntimeCredentials {
@@ -19,4 +22,21 @@ message RuntimeSendText {
 
 message RuntimeActive {
   bool active = 1;
+}
+
+// Local UI operations are pinned to the account that opened the preview.
+message RuntimeContactTarget {
+  int64 owner_id = 1;
+  int64 peer_id = 2;
+}
+
+message RuntimeContactPreview {
+  airim.user.Profile profile = 1;
+  airim.contact.Contact contact = 2;
+}
+
+// The QR payload itself remains the binary airim.user.ContactQRCode.
+message RuntimeContactImage {
+  bytes image = 1;
+  int64 expires_at = 2;
 }

@@ -75,6 +75,8 @@ func (c *Client) Call(data []byte) ([]byte, error) {
 
 func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.Message, error) {
 	switch route := request.GetRoute(); route {
+	case "runtime/ContactQR", "runtime/ScanContactQR", "runtime/ContactProfile", "runtime/ApplyContact", "runtime/OpenPrivateChat", "runtime/RefreshContacts":
+		return c.contact(ctx, request)
 	case "runtime/UploadAvatar":
 		input := new(pb.UploadAvatarRequest)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {

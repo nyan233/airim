@@ -7,6 +7,8 @@
 package pb
 
 import (
+	pb1 "github.com/nyan233/airim/service/contact/client/pb"
+	pb "github.com/nyan233/airim/service/user/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -194,11 +196,169 @@ func (x *RuntimeActive) GetActive() bool {
 	return false
 }
 
+// Local UI operations are pinned to the account that opened the preview.
+type RuntimeContactTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OwnerId       int64                  `protobuf:"varint,1,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuntimeContactTarget) Reset() {
+	*x = RuntimeContactTarget{}
+	mi := &file_client_bindings_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuntimeContactTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuntimeContactTarget) ProtoMessage() {}
+
+func (x *RuntimeContactTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_client_bindings_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuntimeContactTarget.ProtoReflect.Descriptor instead.
+func (*RuntimeContactTarget) Descriptor() ([]byte, []int) {
+	return file_client_bindings_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RuntimeContactTarget) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *RuntimeContactTarget) GetPeerId() int64 {
+	if x != nil {
+		return x.PeerId
+	}
+	return 0
+}
+
+type RuntimeContactPreview struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *pb.Profile            `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Contact       *pb1.Contact           `protobuf:"bytes,2,opt,name=contact,proto3" json:"contact,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuntimeContactPreview) Reset() {
+	*x = RuntimeContactPreview{}
+	mi := &file_client_bindings_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuntimeContactPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuntimeContactPreview) ProtoMessage() {}
+
+func (x *RuntimeContactPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_client_bindings_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuntimeContactPreview.ProtoReflect.Descriptor instead.
+func (*RuntimeContactPreview) Descriptor() ([]byte, []int) {
+	return file_client_bindings_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RuntimeContactPreview) GetProfile() *pb.Profile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+func (x *RuntimeContactPreview) GetContact() *pb1.Contact {
+	if x != nil {
+		return x.Contact
+	}
+	return nil
+}
+
+// The QR payload itself remains the binary airim.user.ContactQRCode.
+type RuntimeContactImage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Image         []byte                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuntimeContactImage) Reset() {
+	*x = RuntimeContactImage{}
+	mi := &file_client_bindings_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuntimeContactImage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuntimeContactImage) ProtoMessage() {}
+
+func (x *RuntimeContactImage) ProtoReflect() protoreflect.Message {
+	mi := &file_client_bindings_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuntimeContactImage.ProtoReflect.Descriptor instead.
+func (*RuntimeContactImage) Descriptor() ([]byte, []int) {
+	return file_client_bindings_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RuntimeContactImage) GetImage() []byte {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+func (x *RuntimeContactImage) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
 var File_client_bindings_proto protoreflect.FileDescriptor
 
 const file_client_bindings_proto_rawDesc = "" +
 	"\n" +
-	"\x15client/bindings.proto\x12\fairim.client\"\x87\x01\n" +
+	"\x15client/bindings.proto\x12\fairim.client\x1a\x11contact/api.proto\x1a\x0euser/api.proto\"\x87\x01\n" +
 	"\x12RuntimeCredentials\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x12\n" +
@@ -209,7 +369,17 @@ const file_client_bindings_proto_rawDesc = "" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\"'\n" +
 	"\rRuntimeActive\x12\x16\n" +
-	"\x06active\x18\x01 \x01(\bR\x06activeB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"\x06active\x18\x01 \x01(\bR\x06active\"J\n" +
+	"\x14RuntimeContactTarget\x12\x19\n" +
+	"\bowner_id\x18\x01 \x01(\x03R\aownerId\x12\x17\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\"x\n" +
+	"\x15RuntimeContactPreview\x12-\n" +
+	"\aprofile\x18\x01 \x01(\v2\x13.airim.user.ProfileR\aprofile\x120\n" +
+	"\acontact\x18\x02 \x01(\v2\x16.airim.contact.ContactR\acontact\"J\n" +
+	"\x13RuntimeContactImage\x12\x14\n" +
+	"\x05image\x18\x01 \x01(\fR\x05image\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\x03R\texpiresAtB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_bindings_proto_rawDescOnce sync.Once
@@ -223,18 +393,25 @@ func file_client_bindings_proto_rawDescGZIP() []byte {
 	return file_client_bindings_proto_rawDescData
 }
 
-var file_client_bindings_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_client_bindings_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_client_bindings_proto_goTypes = []any{
-	(*RuntimeCredentials)(nil), // 0: airim.client.RuntimeCredentials
-	(*RuntimeSendText)(nil),    // 1: airim.client.RuntimeSendText
-	(*RuntimeActive)(nil),      // 2: airim.client.RuntimeActive
+	(*RuntimeCredentials)(nil),    // 0: airim.client.RuntimeCredentials
+	(*RuntimeSendText)(nil),       // 1: airim.client.RuntimeSendText
+	(*RuntimeActive)(nil),         // 2: airim.client.RuntimeActive
+	(*RuntimeContactTarget)(nil),  // 3: airim.client.RuntimeContactTarget
+	(*RuntimeContactPreview)(nil), // 4: airim.client.RuntimeContactPreview
+	(*RuntimeContactImage)(nil),   // 5: airim.client.RuntimeContactImage
+	(*pb.Profile)(nil),            // 6: airim.user.Profile
+	(*pb1.Contact)(nil),           // 7: airim.contact.Contact
 }
 var file_client_bindings_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	6, // 0: airim.client.RuntimeContactPreview.profile:type_name -> airim.user.Profile
+	7, // 1: airim.client.RuntimeContactPreview.contact:type_name -> airim.contact.Contact
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_client_bindings_proto_init() }
@@ -248,7 +425,7 @@ func file_client_bindings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_client_bindings_proto_rawDesc), len(file_client_bindings_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
