@@ -51,7 +51,8 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                 .where(
                   (f) =>
                       f.state == contact.State.STATE_ACCEPTED &&
-                      f.peerId != m.myId,
+                      f.peerId != m.myId &&
+                      m.profiles['${f.peerId}']?.isBot != true,
                 )
                 .toList()
               ..sort((a, b) => name(a).compareTo(name(b)));
