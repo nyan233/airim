@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:airim_desktop/ui/contact_camera.dart';
 
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
@@ -210,6 +214,98 @@ void desktopTest(String description, WidgetTesterCallback test) => testWidgets(
 );
 
 void main() {
+  const camera = MethodChannel('airim/contact_camera');
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  tearDown(() => messenger.setMockMethodCallHandler(camera, null));
+
+  for (final size in [const Size(320, 640), const Size(760, 560)]) {
+    testWidgets('camera permission, retry and cancel at $size', (t) async {
+      final core = Fixture();
+      final model = await home(t, core, size: size);
+      final lateFrame = Completer<Uint8List>();
+      int attempts = 0, stops = 0;
+      messenger.setMockMethodCallHandler(camera, (call) async {
+        if (call.method == 'start' && attempts++ == 0) {
+          throw PlatformException(code: 'permission');
+        }
+        if (call.method == 'stop') stops++;
+        if (call.method == 'frame') return lateFrame.future;
+        return null;
+      });
+      final result = scanContactCamera(
+        t.element(find.byType(Scaffold).last),
+        SocialSession(model),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('未获得摄像头权限'), findsOneWidget);
+      await t.tap(find.text('重试'));
+      await t.pump();
+      await t.tap(find.byTooltip('关闭扫码'));
+      await t.pumpAndSettle();
+      expect(await result, isNull);
+      lateFrame.complete(Uint8List(1));
+      await t.pumpAndSettle();
+      expect(stops, 2);
+      expect(core.calls['runtime/ScanContactFrame'], isNull);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('cancelled document or account change never exports QR bytes', (
+    t,
+  ) async {
+    final core = Fixture();
+    final model = await home(t, core);
+    final api = SocialSession(model);
+    var changed = false;
+    messenger.setMockMethodCallHandler(camera, (call) async {
+      expect(call.method, 'chooseDestination');
+      if (changed) model.state.session.sessionToken = 'next-session';
+      return changed;
+    });
+    expect(await saveContactQR(api, Uint8List(1)), isFalse);
+    changed = true;
+    await expectLater(saveContactQR(api, Uint8List(1)), throwsStateError);
+  });
+
+  testWidgets(
+    'Android greeting and contact card use the selected conversation',
+    (t) async {
+      final core = Fixture();
+      core.snapshot.contacts.add(accepted(other));
+      core.snapshot.conversations.add(ConversationState(peerId: friend));
+      core.snapshot.greetings.add(
+        Greeting(peerId: friend, name: '许杉', acceptedAtMs: Int64(12345678)),
+      );
+      await home(t, core, size: const Size(320, 640));
+      await tap(t, find.text('已通过你的好友申请，打个招呼吧'));
+      expect(core.sends, isEmpty);
+      await tap(t, find.byKey(const ValueKey('media-menu')));
+      await tap(t, find.text('个人名片'));
+      await tap(t, find.text('苏木').last);
+      await tap(t, find.text('发送名片'));
+      expect(core.sends.single.peerId, friend);
+      expect(core.sends.single.content.contactCard.contactId, other);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('Android group menu sends a structured bot mention', (t) async {
+    final core = Fixture()..install(groupId: 'team');
+    core.snapshot.conversations.add(ConversationState(groupId: 'team'));
+    await home(t, core, size: const Size(390, 844));
+    await tap(t, find.text('小组讨论'));
+    await tap(t, find.byTooltip('会话操作'));
+    await tap(t, find.text('机器人菜单'));
+    await tap(t, find.text('@ 机器人'));
+    await t.enterText(find.byKey(const ValueKey('message-input')), '翻译');
+    await t.pump();
+    await tap(t, find.byKey(const ValueKey('send-message')));
+    expect(core.sends.single.groupId, 'team');
+    expect(core.sends.single.content.richText.nodes.first.mentionUserId, robot);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('market and search at 320 logical pixels with a keyboard', (
     tester,
   ) async {
