@@ -31,6 +31,7 @@ const EventKind$json = {
     {'1': 'NOTIFICATION', '2': 9},
     {'1': 'TIMELINE_CHANGED', '2': 10},
     {'1': 'MESSAGE_BLOCK_WRITTEN', '2': 11},
+    {'1': 'SEND_FAILED', '2': 12},
   ],
 };
 
@@ -40,7 +41,7 @@ final $typed_data.Uint8List eventKindDescriptor = $convert.base64Decode(
     'RFRBACEhAKDERJU0NPTk5FQ1RFRBADEg8KC01FU1NBR0VfTkVXEAQSEwoPTUVTU0FHRV9SRVZP'
     'S0VEEAUSEAoMTUVTU0FHRV9SRUFEEAYSCQoFRVJST1IQBxIVChFNRVNTQUdFX1BFRVJfUkVBRB'
     'AIEhAKDE5PVElGSUNBVElPThAJEhQKEFRJTUVMSU5FX0NIQU5HRUQQChIZChVNRVNTQUdFX0JM'
-    'T0NLX1dSSVRURU4QCw==');
+    'T0NLX1dSSVRURU4QCxIPCgtTRU5EX0ZBSUxFRBAM');
 
 @$core.Deprecated('Use runtimeStateDescriptor instead')
 const RuntimeState$json = {
@@ -134,15 +135,11 @@ const RuntimeState$json = {
       '6': '.airim.client.TimelineState',
       '10': 'timeline'
     },
-    {
-      '1': 'failed_sends',
-      '3': 14,
-      '4': 3,
-      '5': 11,
-      '6': '.airim.client.FailedSend',
-      '10': 'failedSends'
-    },
   ],
+  '9': [
+    {'1': 14, '2': 15},
+  ],
+  '10': ['failed_sends'],
 };
 
 /// Descriptor for `RuntimeState`. Decode as a `google.protobuf.DescriptorProto`.
@@ -160,8 +157,7 @@ final $typed_data.Uint8List runtimeStateDescriptor = $convert.base64Decode(
     'ZEdyZWV0aW5ncxIqChFjb250YWN0X2V2ZW50X2lkcxgLIAMoCVIPY29udGFjdEV2ZW50SWRzEl'
     'MKFHBlbmRpbmdfYXBwbGljYXRpb25zGAwgAygLMiAuYWlyaW0uY2xpZW50LlBlbmRpbmdBcHBs'
     'aWNhdGlvblITcGVuZGluZ0FwcGxpY2F0aW9ucxI3Cgh0aW1lbGluZRgNIAEoCzIbLmFpcmltLm'
-    'NsaWVudC5UaW1lbGluZVN0YXRlUgh0aW1lbGluZRI7CgxmYWlsZWRfc2VuZHMYDiADKAsyGC5h'
-    'aXJpbS5jbGllbnQuRmFpbGVkU2VuZFILZmFpbGVkU2VuZHM=');
+    'NsaWVudC5UaW1lbGluZVN0YXRlUgh0aW1lbGluZUoECA4QD1IMZmFpbGVkX3NlbmRz');
 
 @$core.Deprecated('Use timelineStateDescriptor instead')
 const TimelineState$json = {
@@ -360,37 +356,34 @@ final $typed_data.Uint8List pendingSendDescriptor = $convert.base64Decode(
     'IAEoDjITLmFpcmltLm1lc3NhZ2UuS2luZFIEa2luZBI3Cgdjb250ZW50GAYgASgLMh0uYWlyaW'
     '0ubWVzc2FnZS5NZXNzYWdlQ29udGVudFIHY29udGVudEoECAQQBQ==');
 
-@$core.Deprecated('Use failedSendDescriptor instead')
-const FailedSend$json = {
-  '1': 'FailedSend',
+@$core.Deprecated('Use stateChangeDescriptor instead')
+const StateChange$json = {
+  '1': 'StateChange',
   '2': [
     {
-      '1': 'send',
+      '1': 'state',
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.client.PendingSend',
-      '10': 'send'
+      '6': '.airim.client.RuntimeState',
+      '10': 'state'
     },
-    {'1': 'created_at_ms', '3': 2, '4': 1, '5': 3, '10': 'createdAtMs'},
     {
-      '1': 'error',
-      '3': 3,
+      '1': 'event',
+      '3': 2,
       '4': 1,
       '5': 11,
-      '6': '.airim.client.ServiceError',
-      '10': 'error'
+      '6': '.airim.client.RuntimeEvent',
+      '10': 'event'
     },
-    {'1': 'blocked_by_me', '3': 4, '4': 1, '5': 8, '10': 'blockedByMe'},
   ],
 };
 
-/// Descriptor for `FailedSend`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List failedSendDescriptor = $convert.base64Decode(
-    'CgpGYWlsZWRTZW5kEi0KBHNlbmQYASABKAsyGS5haXJpbS5jbGllbnQuUGVuZGluZ1NlbmRSBH'
-    'NlbmQSIgoNY3JlYXRlZF9hdF9tcxgCIAEoA1ILY3JlYXRlZEF0TXMSMAoFZXJyb3IYAyABKAsy'
-    'Gi5haXJpbS5jbGllbnQuU2VydmljZUVycm9yUgVlcnJvchIiCg1ibG9ja2VkX2J5X21lGAQgAS'
-    'gIUgtibG9ja2VkQnlNZQ==');
+/// Descriptor for `StateChange`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List stateChangeDescriptor = $convert.base64Decode(
+    'CgtTdGF0ZUNoYW5nZRIwCgVzdGF0ZRgBIAEoCzIaLmFpcmltLmNsaWVudC5SdW50aW1lU3RhdG'
+    'VSBXN0YXRlEjAKBWV2ZW50GAIgASgLMhouYWlyaW0uY2xpZW50LlJ1bnRpbWVFdmVudFIFZXZl'
+    'bnQ=');
 
 @$core.Deprecated('Use runtimeEventDescriptor instead')
 const RuntimeEvent$json = {
@@ -441,6 +434,14 @@ const RuntimeEvent$json = {
       '6': '.airim.message.Block',
       '10': 'blocks'
     },
+    {
+      '1': 'send',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.PendingSend',
+      '10': 'send'
+    },
   ],
 };
 
@@ -453,4 +454,5 @@ final $typed_data.Uint8List runtimeEventDescriptor = $convert.base64Decode(
     'bS5pbmZyYS5tcXR0Lk5vdGlmaWNhdGlvblIMbm90aWZpY2F0aW9uEjAKBWVycm9yGAggASgLMh'
     'ouYWlyaW0uY2xpZW50LlNlcnZpY2VFcnJvclIFZXJyb3ISLgoHbWVzc2FnZRgJIAEoCzIULmFp'
     'cmltLm1lc3NhZ2UuRW50cnlSB21lc3NhZ2USLAoGYmxvY2tzGAogAygLMhQuYWlyaW0ubWVzc2'
-    'FnZS5CbG9ja1IGYmxvY2tz');
+    'FnZS5CbG9ja1IGYmxvY2tzEi0KBHNlbmQYCyABKAsyGS5haXJpbS5jbGllbnQuUGVuZGluZ1Nl'
+    'bmRSBHNlbmQ=');

@@ -131,6 +131,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   RuntimeState state = RuntimeState();
+  List<FailedSend> failedSends = const [];
   List<contact.Contact> contacts = [];
   List<group.Group> groups = [];
   final Map<String, user.Profile> profiles = {};
@@ -227,9 +228,25 @@ class ChatModel extends ChangeNotifier {
     }
   }
 
+  Future<void> _snapshot() async {
+    final next = await call(
+      'runtime/Snapshot',
+      Empty(),
+      RuntimeState.fromBuffer,
+    );
+    final host = core;
+    final local =
+        host is FailedMessageSource && next.session.sessionToken.isNotEmpty
+        ? await (host as FailedMessageSource).failedFor(next)
+        : const <FailedSend>[];
+    if (disposed) return;
+    state = next;
+    failedSends = local;
+  }
+
   Future<void> _load(bool directory) async {
     final before = state.session.sessionToken;
-    state = await call('runtime/Snapshot', Empty(), RuntimeState.fromBuffer);
+    await _snapshot();
     if (before != state.session.sessionToken) {
       timelineSession = Object();
       invalidateTimeline();
@@ -237,7 +254,7 @@ class ChatModel extends ChangeNotifier {
     if (directory && loggedIn) {
       // Use the same versioned relationships and greetings as the Go runtime.
       await core.invoke('runtime/RefreshContacts', Empty());
-      state = await call('runtime/Snapshot', Empty(), RuntimeState.fromBuffer);
+      await _snapshot();
       if (!loggedIn || disposed) return;
       contacts = [
         ...state.contacts,
@@ -257,7 +274,7 @@ class ChatModel extends ChangeNotifier {
       groups = allGroups;
       final ids = {
         ...contacts.map((c) => c.peerId),
-        ...state.failedSends
+        ...failedSends
             .where((f) => f.send.groupId.isEmpty)
             .map((f) => f.send.peerId),
         ...state.conversations
@@ -288,7 +305,7 @@ class ChatModel extends ChangeNotifier {
       for (final c in state.conversations) {
         await privacy.decrypt(state, c, messages(c));
       }
-      for (final f in state.failedSends) {
+      for (final f in failedSends) {
         if (f.send.kind != msg.Kind.KIND_ENCRYPTED) continue;
         final chat = ConversationState(
           peerId: f.send.peerId,
@@ -356,6 +373,7 @@ class ChatModel extends ChangeNotifier {
   Future<void> logout() async {
     await core.invoke('runtime/Logout', Empty());
     state = RuntimeState();
+    failedSends = const [];
     invalidateTimeline();
     selected = null;
     contacts = [];
@@ -412,7 +430,7 @@ class ChatModel extends ChangeNotifier {
       );
     }
     final failedTimes = <String, Int64>{};
-    for (final f in state.failedSends) {
+    for (final f in failedSends) {
       final key = conversationKey(f.send.peerId, f.send.groupId);
       values.putIfAbsent(
         key,
@@ -466,7 +484,7 @@ class ChatModel extends ChangeNotifier {
 
   List<ChatRow> chatRows(ConversationState c) {
     final rows = <ChatRow>[];
-    final failed = state.failedSends.where((f) => f.belongsTo(c)).iterator;
+    final failed = failedSends.where((f) => f.belongsTo(c)).iterator;
     var more = failed.moveNext();
     void appendFailure() {
       final f = failed.current;
@@ -573,7 +591,7 @@ class ChatModel extends ChangeNotifier {
       _sending.contains((myId, send.peerId, send.groupId, send.clientMsgId));
 
   Future<void> retry(FailedSend failure) async {
-    if (!loggedIn || !state.failedSends.any((f) => identical(f, failure))) {
+    if (!loggedIn || !failedSends.any((f) => identical(f, failure))) {
       return;
     }
     final p = failure.send;
@@ -598,7 +616,10 @@ class ChatModel extends ChangeNotifier {
     if (retrying) _notify();
     try {
       try {
-        await core.invoke('runtime/Send', request);
+        await core.invoke(
+          retrying ? 'runtime/SendOnce' : 'runtime/Send',
+          request,
+        );
       } on CoreException catch (error) {
         if (!retrying &&
             (error.source != 'message' ||
@@ -607,8 +628,8 @@ class ChatModel extends ChangeNotifier {
         }
         await refresh();
         if (token != state.session.sessionToken) return;
-        // Clear the composer only after the core has saved this exact send.
-        if (!state.failedSends.any(
+        // Clear the composer only after the host has saved this exact send.
+        if (!failedSends.any(
           (f) =>
               f.send.clientMsgId == id &&
               f.send.peerId == request.peerId &&

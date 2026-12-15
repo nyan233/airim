@@ -37,6 +37,8 @@ class EventKind extends $pb.ProtobufEnum {
       EventKind._(10, _omitEnumNames ? '' : 'TIMELINE_CHANGED');
   static const EventKind MESSAGE_BLOCK_WRITTEN =
       EventKind._(11, _omitEnumNames ? '' : 'MESSAGE_BLOCK_WRITTEN');
+  static const EventKind SEND_FAILED =
+      EventKind._(12, _omitEnumNames ? '' : 'SEND_FAILED');
 
   static const $core.List<EventKind> values = <EventKind>[
     EVENT_UNSPECIFIED,
@@ -51,10 +53,11 @@ class EventKind extends $pb.ProtobufEnum {
     NOTIFICATION,
     TIMELINE_CHANGED,
     MESSAGE_BLOCK_WRITTEN,
+    SEND_FAILED,
   ];
 
   static final $core.List<EventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 11);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static EventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -18,7 +18,12 @@ const reason = '你已拉黑对方，解除拉黑后可重试';
 final input = find.byKey(const ValueKey('message-input'));
 final submit = find.byKey(const ValueKey('send-message'));
 
-class BlockedCore extends Fixture {
+class BlockedCore extends Fixture implements FailedMessageSource {
+  final failed = <FailedSend>[];
+  @override
+  Future<List<FailedSend>> failedFor(RuntimeState state) async =>
+      List.of(failed);
+
   bool blocked = true;
   Completer<void>? gate;
   @override
@@ -32,7 +37,9 @@ class BlockedCore extends Fixture {
         text: '本机解密 ${envelope.clientMsgId}',
       ).writeToBuffer();
     }
-    if (route != 'runtime/Send') return super.invoke(route, input);
+    if (route != 'runtime/Send' && route != 'runtime/SendOnce') {
+      return super.invoke(route, input);
+    }
     final request = input as msg.SendRequest;
     sends.add(request.deepCopy());
     await gate?.future;
@@ -50,8 +57,8 @@ class BlockedCore extends Fixture {
         code: msg.ErrorCode.MESSAGE_FORBIDDEN.value,
         message: 'permission denied',
       );
-      if (!snapshot.failedSends.any((f) => f.send.clientMsgId == id)) {
-        snapshot.failedSends.add(
+      if (!failed.any((f) => f.send.clientMsgId == id)) {
+        failed.add(
           FailedSend(
             send: pending,
             createdAtMs: Int64(DateTime.now().millisecondsSinceEpoch),
@@ -62,7 +69,7 @@ class BlockedCore extends Fixture {
       }
       throw CoreException.fromStatus(status);
     }
-    snapshot.failedSends.removeWhere((f) => f.send.clientMsgId == id);
+    failed.removeWhere((f) => f.send.clientMsgId == id);
     snapshot.conversations.add(
       ConversationState(
         peerId: request.peerId,
@@ -127,7 +134,7 @@ void main() {
         ['本机解密 a', '本机解密 b'],
       );
       expect(find.text('[发送失败] [私密消息]'), findsOneWidget);
-      await model.retry(model.state.failedSends.first);
+      await model.retry(model.failedSends.first);
       expect(core.sends.last.clientMsgId, 'a');
       expect(core.sends.last.content, core.sends.first.content);
       expect(core.sends.last.content.encrypted.envelopes, hasLength(2));
@@ -178,7 +185,7 @@ void main() {
       await t.tap(retry);
       await t.pump();
       expect(find.text('重试中'), findsOneWidget);
-      await model.retry(model.state.failedSends.single);
+      await model.retry(model.failedSends.single);
       expect(core.sends, hasLength(3));
       core.gate!.complete();
       await t.pumpAndSettle();
