@@ -113,6 +113,14 @@ class RichMessage extends StatelessWidget {
         );
       }
       final payload = model.privatePayload(conversation, entry);
+      // The download API requires a real server message ID.
+      if (entry.msgId == Int64.ZERO &&
+          (entry.content.hasMedia() || payload?['type'] == 'media')) {
+        final filename = payload?['name'] ?? entry.content.media.caption;
+        return Text(
+          '${model.displayText(conversation, entry)} $filename'.trimRight(),
+        );
+      }
       if (payload?['type'] == 'media') {
         return AttachmentBubble(
           model: model,

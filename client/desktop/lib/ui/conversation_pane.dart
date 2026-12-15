@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:fixnum/fixnum.dart';
 
 import '../core/chat_model.dart';
+import '../core/failed_messages.dart';
 import '../core/media_transfers.dart' show newMessageId;
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
@@ -151,11 +152,14 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   @override
   Widget build(BuildContext context) {
-    final messages = m.messages(c);
+    final messages = m.chatRows(c);
     final hasMoreHistory =
         m.historyMore[conversationKey(c.peerId, c.groupId)] != false;
     final pending = m.state.pendingSends
-        .where((p) => p.peerId == c.peerId && p.groupId == c.groupId)
+        .where(
+          (p) =>
+              p.peerId == c.peerId && p.groupId == c.groupId && !m.isSending(p),
+        )
         .toList();
     return LayoutBuilder(
       builder: (context, box) {
@@ -273,7 +277,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                         horizontal: horizontalPadding,
                         vertical: 16,
                       ),
-                      itemCount: messages.length + 1,
+                      itemCount:
+                          messages.length +
+                          (messages.any((row) => row.failure == null) ? 1 : 0),
                       itemBuilder: (_, index) {
                         if (index == messages.length) {
                           return Center(
@@ -298,8 +304,11 @@ class _ConversationPaneState extends State<ConversationPane> {
                             ),
                           );
                         }
-                        final e = messages[messages.length - index - 1];
-                        return bubble(e, box.maxWidth - horizontalPadding * 2);
+                        final row = messages[messages.length - index - 1];
+                        return bubble(
+                          row,
+                          box.maxWidth - horizontalPadding * 2,
+                        );
                       },
                     ),
             ),
@@ -585,7 +594,7 @@ class _ConversationPaneState extends State<ConversationPane> {
       ),
       items: [
         const PopupMenuItem(value: 'copy', child: Text('复制')),
-        if (entry.senderId == model.myId)
+        if (entry.senderId == model.myId && entry.msgId > Int64.ZERO)
           const PopupMenuItem(value: 'revoke', child: Text('撤回')),
       ],
     );
@@ -599,7 +608,36 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
   }
 
-  Widget bubble(msg.Entry e, double rowWidth) {
+  Widget retryButton(FailedSend failure) {
+    final busy = m.isSending(failure.send);
+    return TextButton.icon(
+      key: ValueKey('retry-${failure.send.clientMsgId}'),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.error,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 40),
+        tapTargetSize: widget.mobile
+            ? MaterialTapTargetSize.padded
+            : MaterialTapTargetSize.shrinkWrap,
+        textStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      onPressed: busy ? null : () => m.run(() => m.retry(failure)),
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh_rounded, size: 18),
+      label: Text(busy ? '重试中' : '重试'),
+    );
+  }
+
+  Widget bubble(ChatRow row, double rowWidth) {
+    final e = row.entry;
+    final failure = row.failure;
     final mine = e.senderId == m.myId;
     if (e.revokedAtMs > Int64.ZERO) {
       return Padding(
@@ -618,6 +656,33 @@ class _ConversationPaneState extends State<ConversationPane> {
               (c.groupId.isEmpty ? m.title(c) : '用户 ${e.senderId}');
     final avatarSize = widget.mobile ? 28.0 : 33.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
+    final content = GestureDetector(
+      onSecondaryTapUp: (details) => messageActions(e, details.globalPosition),
+      onLongPressStart: widget.mobile
+          ? (details) => messageActions(e, details.globalPosition)
+          : null,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: max(
+            0,
+            min(480, rowWidth - avatarSize - 9 - oppositeMargin),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: mine ? outgoingSurface : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: mine ? null : Border.all(color: chromeLine),
+        ),
+        child: RichMessage(
+          key: ValueKey((e.msgId, e.clientMsgId, e.content.encrypted.protocol)),
+          model: m,
+          conversation: c,
+          entry: e,
+          selectable: !widget.mobile,
+        ),
+      ),
+    );
     final body = Flexible(
       child: Column(
         crossAxisAlignment: mine
@@ -633,35 +698,32 @@ class _ConversationPaneState extends State<ConversationPane> {
               style: const TextStyle(color: muted, fontSize: 11),
             ),
           ),
-          GestureDetector(
-            onSecondaryTapUp: (details) =>
-                messageActions(e, details.globalPosition),
-            onLongPressStart: widget.mobile
-                ? (details) => messageActions(e, details.globalPosition)
-                : null,
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: max(
-                  0,
-                  min(480, rowWidth - avatarSize - 9 - oppositeMargin),
+          if (failure == null)
+            content
+          else
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                retryButton(failure),
+                const SizedBox(width: 3),
+                Flexible(child: content),
+              ],
+            ),
+          if (failure != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                failure.reason,
+                key: ValueKey('failure-${e.clientMsgId}'),
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                  height: 1.4,
                 ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: mine ? outgoingSurface : Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: mine ? null : Border.all(color: chromeLine),
-              ),
-              child: RichMessage(
-                key: ValueKey('${e.msgId}/${e.content.encrypted.protocol}'),
-                model: m,
-                conversation: c,
-                entry: e,
-                selectable: !widget.mobile,
-              ),
-            ),
-          ),
-          if (mine && c.groupId.isEmpty)
+            )
+          else if (mine && c.groupId.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
