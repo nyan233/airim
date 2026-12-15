@@ -31,7 +31,7 @@ func main() {
 
 func open(_ js.Value, args []js.Value) any {
 	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
-		return rejected(errors.New("open expects a gateway URL and an optional storage key"))
+		return rejected(errors.New("open expects a gateway URL and optional host state"))
 	}
 	url := args[0].String()
 	var host js.Value
@@ -153,6 +153,8 @@ func promise(work func() (any, error)) js.Value {
 	return js.Global().Get("Promise").New(executor)
 }
 
+// Strings keep the original browser adapter. An options object gives JS
+// full control, including asynchronous IndexedDB transactions.
 func browserOptions(host js.Value) (opts *core.RuntimeOptions, err error) {
 	defer storageError(&err)
 	var initial []byte
@@ -181,8 +183,33 @@ func browserOptions(host js.Value) (opts *core.RuntimeOptions, err error) {
 			storage.Call("setItem", key, base64.StdEncoding.EncodeToString(b))
 			return nil
 		}
+	case js.TypeObject:
+		if raw := host.Get("initialState"); !raw.IsUndefined() && !raw.IsNull() {
+			if !raw.InstanceOf(js.Global().Get("Uint8Array")) {
+				return nil, errors.New("initialState must be a Uint8Array")
+			}
+			initial = make([]byte, raw.Get("byteLength").Int())
+			js.CopyBytesToGo(initial, raw)
+		}
+		if accept := host.Get("onState"); !accept.IsUndefined() {
+			if accept.Type() != js.TypeFunction {
+				return nil, errors.New("onState must be a function")
+			}
+			opts.OnState = func(change *clientpb.StateChange) (err error) {
+				defer storageError(&err)
+				state, err := bytesResult(proto.Marshal(change.State))
+				if err != nil {
+					return err
+				}
+				event, err := bytesResult(proto.Marshal(change.Event))
+				if err != nil {
+					return err
+				}
+				return acknowledge(accept.Invoke(state, event))
+			}
+		}
 	default:
-		return nil, errors.New("expected a storage key")
+		return nil, errors.New("expected host options or a storage key")
 	}
 	if len(initial) > 0 {
 		opts.Initial = new(clientpb.RuntimeState)
@@ -191,6 +218,22 @@ func browserOptions(host js.Value) (opts *core.RuntimeOptions, err error) {
 		}
 	}
 	return opts, nil
+}
+
+func acknowledge(value js.Value) error {
+	done := make(chan bool, 1)
+	success := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		done <- len(args) == 0 || args[0].Type() != js.TypeBoolean || args[0].Bool()
+		return nil
+	})
+	failure := js.FuncOf(func(_ js.Value, _ []js.Value) any { done <- false; return nil })
+	defer success.Release()
+	defer failure.Release()
+	js.Global().Get("Promise").Call("resolve", value).Call("then", success, failure)
+	if !<-done {
+		return errors.New("browser host declined state")
+	}
+	return nil
 }
 
 func storageError(err *error) {

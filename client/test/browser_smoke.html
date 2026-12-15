@@ -10,6 +10,29 @@
     const utf8 = value => new TextEncoder().encode(value);
     const any = field(10, utf8("type.googleapis.com/google.protobuf.Empty"));
     const snapshot = new Uint8Array([...field(10, utf8("runtime/Snapshot")), ...field(18, any)]);
+    // A JS host can restore state without localStorage. Its asynchronous
+    // callback must complete before open or a protocol acknowledgement.
+    let initialState;
+    const firstHandle = await airim.open(location.origin, {
+      onState: async (state, event) => {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        if (!event.length) throw new Error("missing transition event");
+        initialState = state;
+      },
+    });
+    if (!initialState || localStorage.length) throw new Error("unexpected browser storage");
+    const original = await airim.call(firstHandle, snapshot);
+    await airim.close(firstHandle);
+    const restored = await airim.open(location.origin, {initialState});
+    if ((await airim.call(restored, snapshot)).toString() !== original.toString()) {
+      throw new Error("host restore failed");
+    }
+    await airim.close(restored);
+    let rejected = false;
+    try { await airim.open(location.origin, {onState: async () => false}); }
+    catch { rejected = true; }
+    if (!rejected) throw new Error("host rejection ignored");
+
     let first;
     for (let i = 0; i < 2; i++) {
       const handle = await airim.open(location.origin, "smoke");
