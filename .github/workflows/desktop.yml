@@ -31,10 +31,13 @@ jobs:
           install: mingw-w64-x86_64-gcc
       - name: Configure GCC
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: msys2 {0}
         run: |
-          'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
-          'CC=C:\msys64\mingw64\bin\gcc.exe' >> $env:GITHUB_ENV
+          set -euo pipefail
+          gcc_path="$(command -v gcc.exe)"
+          "$gcc_path" --version
+          cygpath -w "$(dirname "$gcc_path")" >> "$GITHUB_PATH"
+          printf 'CC=%s\n' "$(cygpath -w "$gcc_path")" >> "$GITHUB_ENV"
       - run: flutter pub get
         working-directory: client/desktop
       - run: flutter analyze
