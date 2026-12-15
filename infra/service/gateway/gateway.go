@@ -259,7 +259,7 @@ func writeError(w http.ResponseWriter, status int, message string) {
 func writeGatewayStatus(w http.ResponseWriter, status int, code gatewaypb.ErrorCode, message string) {
 	body, err := jsoncodec.Marshal(struct {
 		Status *gatewaypb.Status `json:"status"`
-	}{Status: &gatewaypb.Status{Source: ServiceName, Code: code, Message: message}})
+	}{Status: &gatewaypb.Status{Source: ServiceName, Code: int32(code), Message: message}})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "gateway error")
 		return

@@ -27,8 +27,9 @@ service gateway {
 }
 
 enum ErrorCode {
-  GATEWAY_SUCCESS = 0;
-  GATEWAY_SYSTEM = -1;
+  GATEWAY_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "GATEWAY_SUCCESS", "GATEWAY_SYSTEM";
   GATEWAY_INVALID_ARGUMENT = 10001;
   GATEWAY_NOT_FOUND = 10002;
   GATEWAY_CONFLICT = 10003;
@@ -37,8 +38,9 @@ enum ErrorCode {
   GATEWAY_PERMISSION_DENIED = 10006;
 }
 
+// Keep the gateway's original field numbers. Code follows airim.common.Status.
 message Status {
-  ErrorCode code = 1;
+  int32 code = 1;
   string message = 2;
   string source = 3;
 }

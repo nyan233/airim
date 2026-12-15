@@ -206,21 +206,20 @@ func gatewayHTTPError(res *http.Response) *HTTPError {
 	if err := json.Unmarshal(data, &reply); err != nil {
 		return result
 	}
-	if status := reply.Status; status.GetSource() != "" && status.GetCode() != gatewaypb.ErrorCode_GATEWAY_SUCCESS {
-		result.cause = serviceError(&rpcerror.RemoteError{
-			Source: status.GetSource(), Code: int32(status.GetCode()), Message: status.GetMessage(),
-		})
+	if status := reply.Status; status.GetSource() != "" {
+		result.cause = serviceError(status.RPCError())
 	}
 	return result
 }
 
-// ServiceError gives callers the originating service's protobuf enum type.
+// ServiceError carries either a common code or the originating service's business enum.
 // It unwraps to the original source, code and message for forwarded errors.
 type ServiceError[Code ~int32] struct {
 	Code Code
 	*rpcerror.RemoteError
 }
 
+type CommonError = ServiceError[rpcerror.ErrorCode]
 type GatewayError = ServiceError[gatewaypb.ErrorCode]
 type UserError = ServiceError[userpb.ErrorCode]
 type TimelineError = ServiceError[timelinepb.ErrorCode]
@@ -237,6 +236,9 @@ func serviceError(err error) error {
 	var remote *rpcerror.RemoteError
 	if !errors.As(err, &remote) {
 		return err
+	}
+	if remote.Code == rpcerror.SystemError {
+		return &CommonError{Code: rpcerror.ErrorCode_SYSTEM_ERROR, RemoteError: remote}
 	}
 	switch remote.Source {
 	case "gateway":
@@ -267,7 +269,7 @@ func ErrorStatus(err error) *pb.ServiceError {
 	if err == nil {
 		return nil
 	}
-	result := &pb.ServiceError{Source: "client", Code: -1}
+	result := &pb.ServiceError{Source: "client", Code: rpcerror.SystemError}
 	var transport *HTTPError
 	if errors.As(err, &transport) {
 		result.Source = "gateway"

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	jsoncodec "github.com/nyan233/jjs-go"
 	"golang.org/x/sync/singleflight"
 )
@@ -225,10 +226,10 @@ func parsePrincipal(domain string, response []byte) (int64, error) {
 		}
 		identity, status = reply.Profile, reply.Status
 	}
-	if status.Code == -1 || (status.Code == 0 && identity.ID <= 0) {
+	if status.Code == rpcerror.SystemError || (status.Code == rpcerror.Success && identity.ID <= 0) {
 		return 0, errIdentityUnavailable
 	}
-	if status.Code != 0 {
+	if status.Code != rpcerror.Success {
 		return 0, nil
 	}
 	return identity.ID, nil

@@ -119,7 +119,7 @@ func (r *Runtime) ApplyContact(ctx context.Context, owner, peer int64) (*contact
 		res, err := invoke[*contactpb.ContactResponse](ctx, r, "contact/Apply", &contactpb.ApplyRequest{SessionToken: token, ContactId: peer, RequestId: state.PendingApplications[i].RequestId})
 		if err != nil {
 			var remote *rpcerror.RemoteError
-			if !errors.As(err, &remote) || remote.Code <= 0 || (remote.Source != "contact" && remote.Source != "user") {
+			if !errors.As(err, &remote) || !rpcerror.IsBusiness(remote.Code) || (remote.Source != "contact" && remote.Source != "user") {
 				return err
 			}
 		}

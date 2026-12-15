@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -88,6 +89,60 @@ func TestRegistrationForwardsInvitation(t *testing.T) {
 	}
 }
 
+func TestLegacyStatusCodes(t *testing.T) {
+	type response interface {
+		proto.Message
+		RPCError() error
+	}
+	// Captured with the old service-specific enum fields. Gateway uses a
+	// different tag order. Both responses forward errors originating in user.
+	for _, tc := range []struct {
+		name  string
+		reply response
+		wire  string
+		code  int32
+	}{
+		{"missing status", &messagepb.MessageResponse{}, "", rpcerror.Success},
+		{"empty status", &messagepb.MessageResponse{}, "0a00", rpcerror.Success},
+		{"system", &messagepb.MessageResponse{}, "0a170a047573657210ffffffffffffffffff011a04646f776e", rpcerror.SystemError},
+		{"gateway system", &gatewaypb.RouteResponse{}, "0a1708ffffffffffffffffff011204646f776e1a0475736572", rpcerror.SystemError},
+		{"business", &messagepb.MessageResponse{}, "0a0f0a047573657210974e1a04646f776e", int32(userpb.ErrorCode_USER_INVITATION_CODE_USED)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wire, err := hex.DecodeString(tc.wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := proto.Unmarshal(wire, tc.reply); err != nil {
+				t.Fatal(err)
+			}
+			err = serviceError(tc.reply.RPCError())
+			if tc.code == rpcerror.Success {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			var remote *rpcerror.RemoteError
+			if !errors.As(err, &remote) || remote.Source != "user" || remote.Code != tc.code || remote.Message != "down" {
+				t.Fatalf("lost original error: %v", err)
+			}
+			var common *CommonError
+			var user *UserError
+			if tc.code == rpcerror.SystemError {
+				if !errors.As(err, &common) || common.Code != rpcerror.ErrorCode_SYSTEM_ERROR || errors.As(err, &user) {
+					t.Fatalf("expected a common system error, got %T", err)
+				}
+			} else if !errors.As(err, &user) || user.Code != userpb.ErrorCode_USER_INVITATION_CODE_USED {
+				t.Fatalf("expected the source service's business code, got %v", err)
+			}
+			if got := ErrorStatus(err); got.Source != "user" || got.Code != tc.code || got.Message != "down" {
+				t.Fatalf("binding error = %v", got)
+			}
+		})
+	}
+}
+
 func TestGatewayPreservesForwardedServiceError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/message/Send" {
@@ -140,22 +195,23 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 		httpStatus int
 		retryAfter string
 		body       string
-		code       gatewaypb.ErrorCode
+		code       int32
+		proxy      bool
 		message    string
 	}{
 		{
 			name: "rate limit", httpStatus: http.StatusTooManyRequests, retryAfter: "3",
 			body: `{"status":{"source":"gateway","code":10004,"message":"rate limited"}}`,
-			code: gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED, message: "rate limited",
+			code: int32(gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED), message: "rate limited",
 		},
 		{
 			name: "limiter unavailable", httpStatus: http.StatusServiceUnavailable,
 			body: `{"status":{"source":"gateway","code":10005,"message":"limiter unavailable"}}`,
-			code: gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, message: "limiter unavailable",
+			code: int32(gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE), message: "limiter unavailable",
 		},
 		{
 			name: "proxy failure", httpStatus: http.StatusBadGateway, retryAfter: "Wed, 21 Oct 2026 07:28:00 GMT",
-			body: "<html>Bad Gateway</html>", code: gatewaypb.ErrorCode_GATEWAY_SYSTEM,
+			body: "<html>Bad Gateway</html>", code: rpcerror.SystemError, proxy: true,
 			message: "gateway HTTP 502 (request ID req-123)",
 		},
 	} {
@@ -185,12 +241,12 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 			}
 			var typed *GatewayError
 			var remote *rpcerror.RemoteError
-			if tc.code == gatewaypb.ErrorCode_GATEWAY_SYSTEM {
+			if tc.proxy {
 				if errors.As(err, &typed) || errors.As(err, &remote) {
 					t.Fatalf("proxy response returned a structured service error: %v", err)
 				}
-			} else if !errors.As(err, &typed) || typed.Code != tc.code ||
-				!errors.As(err, &remote) || remote.Source != "gateway" || remote.Code != int32(tc.code) || remote.Message != tc.message {
+			} else if !errors.As(err, &typed) || int32(typed.Code) != tc.code ||
+				!errors.As(err, &remote) || remote.Source != "gateway" || remote.Code != tc.code || remote.Message != tc.message {
 				t.Fatalf("unexpected structured HTTP error %v", err)
 			}
 			if calls.Load() != 1 {
@@ -214,7 +270,7 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := &pb.ServiceError{
-				Source: "gateway", Code: int32(tc.code), Message: tc.message,
+				Source: "gateway", Code: tc.code, Message: tc.message,
 				HttpStatus: int32(tc.httpStatus), RequestId: "req-123", RetryAfter: tc.retryAfter,
 			}
 			if !proto.Equal(reply.GetError(), want) {

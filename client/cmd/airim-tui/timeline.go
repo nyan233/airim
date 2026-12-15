@@ -12,6 +12,7 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	pb "github.com/nyan233/airim/service/timeline/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -187,7 +188,7 @@ func (t *terminal) runTimeline(ctx context.Context, method string, req proto.Mes
 	res, err := t.runtime.Invoke(ctx, req, "timeline/"+method)
 	if err != nil {
 		status := core.ErrorStatus(err)
-		if write && (status.Source == "timeline" || status.Source == "media" || status.Source == "user") && status.Code > 0 {
+		if write && (status.Source == "timeline" || status.Source == "media" || status.Source == "user") && rpcerror.IsBusiness(status.Code) {
 			d.retry = nil
 		}
 		if write && d.retry != nil {

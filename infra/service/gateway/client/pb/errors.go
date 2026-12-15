@@ -6,15 +6,10 @@ func (r *RegisterServiceResponse) SetStatus(status *Status) { r.Status = status 
 func (r *ListRoutesResponse) SetStatus(status *Status)      { r.Status = status }
 func (r *RouteResponse) SetStatus(status *Status)           { r.Status = status }
 
-func (r *RegisterServiceResponse) RPCError() error { return statusError(r.GetStatus()) }
-func (r *ListRoutesResponse) RPCError() error      { return statusError(r.GetStatus()) }
-func (r *RouteResponse) RPCError() error           { return statusError(r.GetStatus()) }
+func (r *RegisterServiceResponse) RPCError() error { return r.GetStatus().RPCError() }
+func (r *ListRoutesResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *RouteResponse) RPCError() error           { return r.GetStatus().RPCError() }
 
-func statusError(status *Status) error {
-	if status.GetCode() == ErrorCode_GATEWAY_SUCCESS {
-		return nil
-	}
-	return &rpcerror.RemoteError{
-		Source: status.GetSource(), Code: int32(status.GetCode()), Message: status.GetMessage(),
-	}
+func (s *Status) RPCError() error {
+	return rpcerror.FromStatus(s.GetSource(), s.GetCode(), s.GetMessage())
 }
