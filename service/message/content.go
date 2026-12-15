@@ -27,6 +27,10 @@ func invalidContent(explanation string) error {
 func validText(value string, max int) bool { return len(value) <= max && utf8.ValidString(value) }
 
 func checkedContent(req *pb.SendRequest) ([]byte, error) {
+	return encodeContent(req, false)
+}
+
+func encodeContent(req *pb.SendRequest, block bool) ([]byte, error) {
 	content := req.GetContent()
 	if content == nil || !clientIDPattern.MatchString(req.GetClientMsgId()) {
 		return nil, invalidContent("client_msg_id and structured content required")
@@ -44,7 +48,7 @@ func checkedContent(req *pb.SendRequest) ([]byte, error) {
 		content = cardContent(&pb.ContactCardContent{ContactId: id})
 	case pb.Kind_KIND_TEXT:
 		value := content.GetText().GetText()
-		if !validText(value, 8192) || strings.TrimSpace(value) == "" {
+		if !validText(value, 8192) || value == "" || (!block && strings.TrimSpace(value) == "") {
 			return nil, invalidContent("invalid text content")
 		}
 	case pb.Kind_KIND_RICH_TEXT:

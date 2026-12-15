@@ -154,6 +154,14 @@ func (s *Server) AuthorizeMedia(ctx context.Context, req *pb.AuthorizeMediaReque
 		if err != nil || row == nil || row.RevokedAtMs != 0 {
 			return err
 		}
+		if pb.Kind(row.Kind) == pb.Kind_KIND_MULTI_BLOCK {
+			if req.ResourceId == "" {
+				return nil
+			}
+			block, err := db.First[model.Block](ctx, tx, eq("conversation_id", c.id), eq("msg_id", row.MsgId), eq("resource_id", req.ResourceId))
+			res.Allowed = block != nil && !block.IsEnd
+			return err
+		}
 		entry, err := getEntry(ctx, tx, t.owner, t.device, row)
 		if err != nil {
 			return err

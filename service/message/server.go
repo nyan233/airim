@@ -66,6 +66,24 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 			event_type TEXT NOT NULL, due_at_ms INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS message_outbox_due ON message_outbox(due_at_ms)`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS last_block_id INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS is_finished BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS finished_normally BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS installation_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS initiator_id INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS total_bytes INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE message_group_outbox ADD COLUMN IF NOT EXISTS block_id INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE message_outbox ADD COLUMN IF NOT EXISTS block_id INTEGER NOT NULL DEFAULT 0`,
+		`CREATE INDEX IF NOT EXISTS message_unfinished ON message_meta(kind, is_finished, sent_at_ms, record_key)`,
+		`CREATE TABLE IF NOT EXISTS message_multi_block (
+    record_key TEXT PRIMARY KEY, conversation_id INTEGER NOT NULL, msg_id INTEGER NOT NULL, block_id INTEGER NOT NULL,
+    client_block_id TEXT NOT NULL, fingerprint TEXT NOT NULL, kind INTEGER NOT NULL, content BLOB NOT NULL,
+    resource_id TEXT NOT NULL, is_end BOOLEAN NOT NULL, created_at_ms INTEGER NOT NULL)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS message_blocks ON message_multi_block(conversation_id,msg_id,block_id)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS message_blocks_retry ON message_multi_block(conversation_id,msg_id,client_block_id)`,
+		`CREATE INDEX IF NOT EXISTS message_block_media ON message_multi_block(conversation_id,msg_id,resource_id)`,
+		`CREATE TABLE IF NOT EXISTS message_bot_outbox (record_key TEXT PRIMARY KEY,event_type TEXT NOT NULL,payload BLOB NOT NULL,due_at_ms INTEGER NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS message_bot_due ON message_bot_outbox(due_at_ms)`,
 	)
 	return s, err
 }
@@ -99,6 +117,11 @@ func getEntry(ctx context.Context, tx db.Selector, viewer int64, device string, 
 		entry.ClientMsgId = row.ClientMsgId
 	}
 	if row.RevokedAtMs != 0 {
+		return entry, nil
+	}
+	if pb.Kind(row.Kind) == pb.Kind_KIND_MULTI_BLOCK {
+		entry.Kind = pb.Kind_KIND_MULTI_BLOCK
+		entry.LastBlockId = row.LastBlockId
 		return entry, nil
 	}
 	body, err := db.First[model.Payload](ctx, tx, eq("record_key", row.Key))

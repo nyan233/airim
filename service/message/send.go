@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
@@ -63,12 +64,20 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 	if err != nil {
 		return nil, err
 	}
-	data, err := checkedContent(req)
+	return s.send(ctx, t, req, nil)
+}
+
+func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendRequest, bot *pb.BotSendRequest) (*pb.MessageResponse, error) {
+	multi := bot.GetMultiBlock()
+	data, err := encodeContent(req, multi)
 	if err != nil {
 		return nil, err
 	}
 	digest := sha256.Sum256(append([]byte{byte(req.Kind)}, data...))
 	fingerprint := hex.EncodeToString(digest[:])
+	if bot != nil {
+		fingerprint = fmt.Sprintf("bot:%s:%t:%d:%s", bot.InstallationId, multi, bot.InitiatorId, fingerprint)
+	}
 	response := &pb.MessageResponse{}
 	findPrior := func(tx *db.Tx) (*stream, error) {
 		c, err := t.find(ctx, tx)
@@ -126,17 +135,39 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 		}
 		row := &model.Meta{Key: key(c.id, c.latest), ConversationId: c.id, MsgId: c.latest, SenderId: t.owner, ClientMsgId: req.ClientMsgId,
 			Kind: int64(req.Kind), Fingerprint: fingerprint, SentAtMs: time.Now().UnixMilli()}
+		if bot != nil {
+			row.InstallationId = bot.InstallationId
+			row.InitiatorId = bot.InitiatorId
+		}
+		if multi {
+			row.Kind = int64(pb.Kind_KIND_MULTI_BLOCK)
+			row.TotalBytes = int64(len(data))
+		}
 		if _, err := tx.Insert(ctx, row); err != nil {
 			return err
 		}
-		if _, err := tx.Insert(ctx, &model.Payload{Key: row.Key, Data: data}); err != nil {
+		if multi {
+			err = insertBlock(ctx, tx, t, row, 0, "#first", fingerprint, req.Kind, data, content, false, row.SentAtMs)
+		} else {
+			_, err = tx.Insert(ctx, &model.Payload{Key: row.Key, Data: data})
+		}
+		if err != nil {
 			return err
+		}
+		if bot == nil && req.Kind != pb.Kind_KIND_ENCRYPTED && req.Kind != pb.Kind_KIND_CONTACT_CARD {
+			if err = enqueueBotEvent(ctx, tx, t, row, "message.new"); err != nil {
+				return err
+			}
 		}
 		if err := t.enqueueMessage(ctx, tx, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
 			return err
 		}
 		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
 			Content: contentForDevice(content, t.device), SentAtMs: row.SentAtMs}
+		if multi {
+			response.Message.Kind = pb.Kind_KIND_MULTI_BLOCK
+			response.Message.Content = nil
+		}
 		return nil
 	})
 	return response, err
@@ -177,6 +208,11 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			row.RevokedAtMs = now
 			if _, err := tx.Update(ctx, row, db.Set{"revoked_at_ms": now}, eq("record_key", row.Key)); err != nil {
 				return err
+			}
+			if row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD {
+				if err = enqueueBotEvent(ctx, tx, t, row, "message.revoked"); err != nil {
+					return err
+				}
 			}
 			if _, err := tx.Delete(ctx, &model.Payload{}, eq("record_key", row.Key)); err != nil {
 				return err

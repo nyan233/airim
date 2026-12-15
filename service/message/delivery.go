@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
@@ -37,6 +38,8 @@ func (t conversationTarget) enqueueMessage(ctx context.Context, tx *db.Tx, c *st
 // StartDelivery retries committed hints. Duplicate deliveries use the same ID.
 func (s *Server) StartDelivery(ctx context.Context) {
 	go s.deliverGroupLoop(ctx)
+	go s.scanStreams(ctx)
+	go s.publishBotEvents(ctx)
 	go func() {
 		ticker := time.NewTicker(500 * time.Millisecond)
 		defer ticker.Stop()
@@ -88,7 +91,11 @@ func (s *Server) deliver(ctx context.Context, hint model.Outbox) error {
 			return err
 		}
 	}
-	payload, err := proto.Marshal(&pb.NotificationHint{PeerId: hint.PeerId, MsgId: hint.MsgId})
+	notice := &pb.NotificationHint{PeerId: hint.PeerId, MsgId: hint.MsgId}
+	if hint.EventType == blockWritten {
+		notice.BlockId = proto.Int64(hint.BlockId)
+	}
+	payload, err := proto.Marshal(notice)
 	if err != nil {
 		return err
 	}
@@ -97,6 +104,10 @@ func (s *Server) deliver(ctx context.Context, hint model.Outbox) error {
 }
 
 func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {
+	// Storage keys are colon-delimited. MQTT event identifiers allow only name characters.
+	if notification.EventType == blockWritten {
+		notification.EventId = strings.ReplaceAll(notification.EventId, ":", "-")
+	}
 	after := ""
 	for {
 		page, err := s.mqtt.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
@@ -188,7 +199,11 @@ func (s *Server) deliverGroupPage(ctx context.Context, hint model.GroupHint) (in
 	if err != nil {
 		return 0, err
 	}
-	data, err := proto.Marshal(&pb.NotificationHint{GroupId: hint.GroupId, MsgId: hint.MsgId})
+	notice := &pb.NotificationHint{GroupId: hint.GroupId, MsgId: hint.MsgId}
+	if hint.EventType == blockWritten {
+		notice.BlockId = proto.Int64(hint.BlockId)
+	}
+	data, err := proto.Marshal(notice)
 	if err != nil {
 		return 0, err
 	}

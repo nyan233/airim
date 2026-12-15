@@ -38,6 +38,13 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "message",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "SendAsBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "AppendBlock", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "FinishStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "ListBlocks", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "CancelStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "GetBotVisibleMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "GetConversationBoundary", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Send", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Revoke", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
@@ -51,6 +58,41 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 		},
 	}
+}
+
+func (m *rpcHandlers) SendAsBot(ctx *lrpcctx.Context, req *pb.BotSendRequest) (*pb.MessageResponse, error) {
+	response, err := m.server.SendAsBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AppendBlock(ctx *lrpcctx.Context, req *pb.AppendBlockRequest) (*pb.BlockResponse, error) {
+	response, err := m.server.AppendBlock(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) FinishStream(ctx *lrpcctx.Context, req *pb.FinishStreamRequest) (*pb.BlockResponse, error) {
+	response, err := m.server.FinishStream(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListBlocks(ctx *lrpcctx.Context, req *pb.ListBlocksRequest) (*pb.BlocksResponse, error) {
+	response, err := m.server.ListBlocks(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CancelStream(ctx *lrpcctx.Context, req *pb.MessageRequest) (*pb.BlockResponse, error) {
+	response, err := m.server.CancelStream(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetBotVisibleMessage(ctx *lrpcctx.Context, req *pb.BotEvent) (*pb.MessageResponse, error) {
+	response, err := m.server.GetBotVisibleMessage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetConversationBoundary(ctx *lrpcctx.Context, req *pb.BotEvent) (*pb.BoundaryResponse, error) {
+	response, err := m.server.GetConversationBoundary(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) Send(ctx *lrpcctx.Context, req *pb.SendRequest) (*pb.MessageResponse, error) {
