@@ -67,7 +67,7 @@ gateway, err := core.NewGateway("http://127.0.0.1:8080")
 if err != nil {
     return err
 }
-runtime, err := core.NewRuntime(gateway, core.NewFileStore("device.pb"))
+runtime, err := core.NewRuntime(gateway, nil)
 if err != nil {
     return err
 }
@@ -82,9 +82,11 @@ if runtime.Snapshot().GetSession() == nil {
 return runtime.Send(ctx, peerID, "你好")
 ```
 
+以上示例只使用内存。需要恢复设备时，可将第二个参数换成 `&core.RuntimeOptions{Initial: previous, OnState: accept}`。`previous` 是宿主读出的 `*clientpb.RuntimeState`，新设备可用 `nil`。`accept` 的签名是 `func(*clientpb.StateChange) error`，可在同一事务中保存协议状态和本地消息记录。回调应在写入完成后返回，避免重入运行时。详见[宿主存储](../docs/CLIENT_CORE.md#宿主存储)和 [TUI 实现](internal/statefile/file.go)。
+
 创建账号时使用 `runtime.Register(ctx, account, password, name, invitationCode)`。邀请码由管理员发放，注册成功后即被消耗。
 
-`Runtime.RevokeMessage(ctx, request)` 撤回指定会话和消息 ID，成功后持久化占位并产生 `MESSAGE_REVOKED` 事件。跨语言宿主通过 `message/Revoke` 路由使用同一流程；重复请求可安全重试。
+`Runtime.RevokeMessage(ctx, request)` 撤回指定会话和消息 ID，成功后更新本地占位并产生 `MESSAGE_REVOKED` 事件。跨语言宿主通过 `message/Revoke` 路由使用同一流程；重复请求可安全重试。
 
 `Runtime.Events()` 提供实时事件，`Runtime.Snapshot()` 提供本地状态。使用 `SendMessage` 发送任意受支持的消息内容，并可提供自己的 `client_msg_id`。使用 `Runtime.Invoke(ctx, request, "group/ListMyGroups")` 等方法执行其他公共操作，运行时为支持该字段且未填写的请求补入当前 `session_token`。
 
@@ -108,10 +110,10 @@ protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error
 | `runtime/Logout`、`runtime/Sync` | `google.protobuf.Empty` | `google.protobuf.Empty` |
 | `runtime/Snapshot` | `google.protobuf.Empty` | `airim.client.RuntimeState` |
 | `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
-| `runtime/Send`、`message/Send` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
+| `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
 
-运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。调用 `runtime/Register` 时填写 `RuntimeCredentials.invitation_code`，调用 `runtime/Login` 时仅需账号和密码。`runtime/Send` 和 `message/Send` 使用当前会话及持久化发送队列。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
+运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。调用 `runtime/Register` 时填写 `RuntimeCredentials.invitation_code`，调用 `runtime/Login` 时仅需账号和密码。`runtime/Send` 和 `message/Send` 使用当前会话和待确认队列。`runtime/SendOnce` 要求提供 `client_msg_id`，只发送一次，适合手动重试。宿主可用 `SEND_FAILED` 获取原消息和错误信息。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
 
 当前桌面 E2EE 不使用 `local/Exchange` 返回的设备对密钥：`local/SealText` / `local/OpenText` 按接收设备公钥封装并签名，承载文字或结构化 JSON。媒体通过 `local/GenerateMediaKey` 生成独立文件密钥，再由 `local/TransformMediaChunk` 逐片加解密；文件密钥只放入加密正文，不交给媒体服务。`local/PreviewLink` 在发送端提取网页信息。详见 [E2EE 协议与安全边界](../docs/CLIENT_E2EE.md)。
 
@@ -130,7 +132,11 @@ $env:CGO_ENABLED = '1'
 go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 ```
 
-在宿主程序中包含生成的头文件。用 `AirimOpen(gateway_url, state_path, &handle, &out, &size)` 获取句柄，空路径表示内存存储。用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
+在宿主程序中包含生成的头文件。内存模式使用 `AirimOpen(gateway_url, NULL, &handle, &out, &size)`。旧接口传入非空路径会返回错误，需改用 `AirimOpenWithState(gateway_url, initial, initial_size, callback, context, &handle, &out, &size)` 并由宿主自行读写。`initial` 是序列化的 `RuntimeState`，新设备传 `NULL, 0`。回调可为空。
+
+`callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，并在 30 秒内调用一次 `AirimAckState(ticket, 1)` 表示接受，或传 `0` 表示拒绝。用独立线程或 isolate 接收异步回调，避免阻塞等待同一调用返回。参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
+
+用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
 
 返回 0 表示 ABI 调用成功，业务结果由 protobuf 响应给出。返回 -1 时，输出缓冲区可包含 UTF-8 错误文字。输出按长度读取，每个非空输出用 `AirimFree(out)` 释放。输入缓冲区在调用期间有效，调用完成后由宿主管理。可用 `python test/native_smoke.py ./libairim.so` 验证导出和设备状态恢复。
 
@@ -160,7 +166,9 @@ cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
 </script>
 ```
 
-`open(url, storageKey?)`、`call(handle, bytes)`、`nextEvent(handle, timeoutMs)` 和 `close(handle)` 都返回 Promise。请求和响应使用 `Uint8Array`，事件轮询在超时时解析为 `null`。参数和绑定错误会拒绝 Promise，业务错误出现在 `InvokeResponse` 中。省略存储键时使用内存状态。提供存储键后，状态保存在当前源的 `localStorage` 中，每个同时运行的客户端实例使用独立的键。
+`open(url, storageKeyOrOptions?)`、`call(handle, bytes)`、`nextEvent(handle, timeoutMs)` 和 `close(handle)` 都返回 Promise。请求和响应使用 `Uint8Array`，事件轮询在超时时解析为 `null`。参数和绑定错误会拒绝 Promise，业务错误出现在 `InvokeResponse` 中。省略存储键时使用内存状态。提供存储键后，状态保存在当前源的 `localStorage` 中，每个同时运行的客户端实例使用独立的键。
+
+也可以传入 `await api.open(url, {initialState, onState})`。`initialState` 是可选的 `RuntimeState` 字节。`onState(stateBytes, eventBytes)` 依次接收每次变更的 `RuntimeState` 和 `RuntimeEvent`，均为 `Uint8Array`。回调可以返回 Promise，例如等待 IndexedDB 事务完成。返回 `false`、抛出异常或拒绝 Promise 可阻止本次变更。
 
 ### Android 和 iOS
 
@@ -172,9 +180,9 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 ```
 
 - Android 在 Linux 或 macOS 上使用 NDK，生成面向 API 24 及以上的 `arm64-v8a/libairim.so` 和 `libairim.h`。将共享库放入宿主 Android 模块的 `src/main/jniLibs/arm64-v8a/`，通过 `DynamicLibrary.open('libairim.so')` 加载。
-- iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 五个 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
+- iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimOpenWithState`、`AirimAckState`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 这些 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
 
-将状态文件放在宿主应用的私有持久化目录。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
+Flutter 在应用私有目录管理设备数据库。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
 
 ## Flutter 桌面客户端
 

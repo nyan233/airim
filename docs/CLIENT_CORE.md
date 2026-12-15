@@ -1,6 +1,6 @@
 # IM 客户端核心库设计
 
-Go 核心库管理一个设备的会话，负责网关请求、实时通知、消息收发、离线恢复和设备密钥协商。Go TUI 直接导入核心库。Flutter 的 Windows、macOS、Linux 和移动端通过 C 接口交换 PB 字节，浏览器通过 WASM 使用同一套 PB 契约。
+Go 核心库负责网关请求、连接、事件、消息同步和设备密钥协议。运行时只在内存中维护协议状态，设备数据由各客户端自行管理。Go TUI 直接导入核心库。Flutter 原生端通过 C 接口交换 PB 字节，浏览器通过 WASM 使用同一套 PB 契约。
 
 Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打包 arm64-v8a / x86_64 的 `libairim.so`；iOS 将 Go 静态库链接到应用，从进程解析相同的 C ABI，头像 JSON 使用无需 JIT 的实现。移动端以生命周期事件调用 `runtime/SetActive`，回到前台自动恢复连接和同步；尚未接入 APNs / FCM 后台推送。平台构建、系统选择器和设备连接方式见 [移动客户端说明](../client/mobile/README.md)。
 
@@ -8,7 +8,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 | 功能 | 客户端与服务端的分工 |
 | --- | --- |
-| 身份与设备 | 核心库保存稳定的设备实例标识，在注册、登录和恢复会话时使用。账号切换时，消息、游标和待发送记录归属于各自的账号。 |
+| 身份与设备 | 核心库生成设备实例标识。宿主可在重启时传回该标识，沿用原设备身份。账号切换时，消息、游标和待发送记录归属于各自的账号。 |
 | 头像 | 宿主负责图片选择、静态图片裁切及 PNG 编码，GIF 保留完整原文件；核心库校验格式、申请上传通道、直传 storage、保存头像 URL 并更新本地资料。头像属于公开用户资料。 |
 | 消息 | 私聊由对端用户 ID 定位，群聊由群 ID 定位。各端共用 `MessageContent` 的正文分支。历史、补拉、撤回、已读状态及附件授权沿用现有业务 PB。 |
 | 联系人和群 | 核心库提供申请、回应和联系人维护，以及群资料、成员、权限和列表等公开协议。服务端判断是否有权发起操作。 |
@@ -19,7 +19,24 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，可用 `runtime/Sync` 和 `runtime/Snapshot` 重建当前会话视图。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
 
-核心库使用本地 PB 快照保存会话、已确认消息和等待确认的发送请求。原生客户端把明确拒发的消息单独保存在设备状态文件旁的 SQLite 数据库。状态绑定网关地址，一个运行中的设备实例独占一份状态文件或浏览器存储键。快照会随本地消息量增长，浏览器写入配额耗尽时，保存返回错误，核心库保留原游标。原生宿主应将文件放在应用私有目录，设备私钥和已核验指纹由宿主保存。
+## 宿主存储
+
+[Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
+
+- `Initial` 是可选的 `RuntimeState`，包含设备标识、会话、消息、游标和待确认请求。核心复制输入并检查网关地址。宿主应按网关和设备隔离状态，并保护会话凭据。设备私钥由宿主另行管理。
+- `OnState` 按顺序收到独立的 `StateChange` 副本，包含完整的协议状态及本次变更的 `RuntimeEvent`。首次分配设备标识时也可能触发。宿主可自行存储 PB、拆表或只提取需要的字段。回调期间请勿重新调用同一运行时的操作。
+- 宿主接受后，核心才发布新状态并确认对应的同步页。需要可靠恢复的客户端应在写入成功后再接受。写入失败可返回错误，避免推进同步游标。`Events()` 面向界面刷新，队列满时会丢弃旧事件，持久化应使用 `OnState`。
+
+| 客户端 | 本地策略 |
+| --- | --- |
+| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立的 Dart isolate 中操作 SQLite。`device_state` 和 `failed_messages` 在同一事务中更新。首次打开旧设备时导入原 PB 文件并复用失败记录，保留旧文件。 |
+| [Go TUI](../client/internal/statefile/file.go) | 使用独立的私有 PB 文件，`-state ""` 可关闭持久化。 |
+| [浏览器](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |
+| 其他宿主 | 可只处理请求和事件，也可用宿主已有的存储系统恢复会话。 |
+
+具体接入方式见 [Go、C ABI 与 WASM 示例](../client/README.md#go-库)。
+
+## 设备密钥
 
 设备密钥能力分为两条独立路径。`local/Exchange` 验证对端 Ed25519 签名及指定的身份指纹，再用 X25519 和 HKDF-SHA256 派生设备对的 32 字节密钥；该结果不自动建立消息会话，也未接入当前桌面消息加密。桌面文字和结构化私密正文使用 `local/SealText` / `local/OpenText`，按接收设备公钥独立封装并签名，无需提前执行 Exchange。媒体每个文件另用随机 AES 密钥加密，文件密钥位于上述加密正文内。协议、密钥职责及安全限制见 [客户端 E2EE](CLIENT_E2EE.md)。TUI 默认发送普通文本。
 
@@ -31,17 +48,17 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ## 发送和恢复
 
-1. 首次发送前保存目标、正文和 `client_msg_id`。网络超时导致结果未知时，以同一个标识重试。调用方可据此把待发送记录关联到服务端返回的消息。
+1. `runtime/Send` 在首次请求前将目标、正文和 `client_msg_id` 加入待确认队列。网络超时导致结果未知时，后续同步复用同一标识。宿主可从状态变更中保存队列，供重启恢复。
 2. 设备连接 MQTT 并订阅会话指定的主题，连接恢复后枚举私聊和群聊，从本机游标补拉。按会话和 `msg_id` 合并记录，避免在线通知和离线补拉同时抵达时重复展示。
-3. 一页消息和对应游标成功保存在设备后，向服务端确认。应用重启时从已保存状态恢复。收到撤回或已读提示时，更新已有消息或读状态。
+3. 一页消息和对应游标在同一次变更中提交。启用 `OnState` 时等待宿主接受后再向服务端确认。收到撤回或已读提示时，更新已有消息或读状态。
 4. 退出登录或切换账号时，结束旧会话的订阅及后台任务。终端退出可以保留设备状态，供同一用户再次启动。
 
 ### 权限拒发与手动重试
 
-- `message/Send` 返回 `source=message`、`MESSAGE_FORBIDDEN` 时，[Go 核心](../client/core/failed.go)将原请求从自动重试队列转为 `RuntimeState.failed_sends`。私聊仅在 `user/GetConversationPreferences` 确认自己已拉黑对方时给出黑名单提示。好友关系变化、群聊发言受限等情况分别给出权限提示。
-- 原生文件存储使用 [SQLite](../client/core/failed_sqlite.go) 的 `<设备状态路径>.sqlite` 文件。`failed_messages` 按网关、当前用户、私聊或群聊目标和 `client_msg_id` 唯一定位，保留本地时间、消息类型、原 PB 消息体、错误来源、错误码和说明。私密消息仅保存原密文及设备信封，重试保留相同的接收设备。内存、浏览器及未启用 CGO 的宿主使用原快照存储。
-- Flutter 收到拒发错误后，确认快照已有该记录才清空对应草稿。气泡旁提供「重试」，下方显示失败原因，聊天页顶部不再重复提示。失败消息没有服务端 `msg_id`，不参与同步游标、未读、已读和撤回。
-- 恢复网络、重启应用或解除拉黑都不会自动重发。手动重试复用原 `client_msg_id` 和请求内容。再次失败只更新原因，成功回包或同步收到同一账号和会话下的本人消息后，服务端消息替换本地失败记录。
+- 服务端明确拒发时，[Go 核心](../client/core/failed.go)将请求移出待确认队列，通过 `SEND_FAILED` 通知宿主。`event.send` 包含原始目标、`client_msg_id`、类型和 PB 消息体，不含会话令牌。`event.error` 保留来源、错误码和说明。失败历史由宿主决定是否保留。
+- Flutter 对 `source=message` 且为 `MESSAGE_FORBIDDEN` 的拒发记录本地时间、原请求和失败原因，以网关、账号、私聊或群聊目标和 `client_msg_id` 唯一定位。仅在 `user/GetConversationPreferences` 确认自己已拉黑对方时显示黑名单提示。私密消息保存原密文和设备信封，重试时接收设备保持不变。
+- Flutter 收到拒发错误后，确认本地数据库已有该记录才清空对应草稿。气泡旁提供「重试」，下方显示失败原因，聊天页顶部不再重复提示。失败消息没有服务端 `msg_id`，不参与同步游标、未读、已读和撤回。
+- 恢复网络、重启应用或解除拉黑都不会自动重发。手动重试调用 `runtime/SendOnce`，复用原 `client_msg_id` 和请求内容。该请求即使超时也不会进入自动重试队列。再次失败只更新原因，成功回包或同步收到同一账号和会话下的本人消息后，服务端消息替换本地失败记录。
 
 桌面端将窗口焦点和实时连接分开管理。窗口失焦或最小化时保持 MQTT 订阅，继续更新未读数，暂停已读上报并隐藏朋友圈内容。恢复焦点时补拉数据并重新校验朋友圈可见性。`runtime/SetActive` 用于移动端挂起和恢复，不随桌面窗口焦点切换。
 
@@ -86,7 +103,7 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 
 ## 媒体本地接口
 
-`runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心使用当前会话依次执行 `user/ApplyAvatarUpload`、向临时地址 POST 图片、`user/SetAvatar`，成功后持久化 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，storage 请求不携带会话令牌、不跟随重定向；上传失败不调用 `SetAvatar`。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG；GIF 原字节上传，完整保留帧、时长、循环、透明及帧处置设置，在预览和头像位置播放动画并居中显示。预览后单独保存，不提交尚未保存的昵称等字段。头像使用现有 storage 公开 URL，不走聊天附件或 E2EE 路径。
+`runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心使用当前会话依次执行 `user/ApplyAvatarUpload`、向临时地址 POST 图片、`user/SetAvatar`，成功后更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，storage 请求不携带会话令牌、不跟随重定向；上传失败不调用 `SetAvatar`。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG；GIF 原字节上传，完整保留帧、时长、循环、透明及帧处置设置，在预览和头像位置播放动画并居中显示。预览后单独保存，不提交尚未保存的昵称等字段。头像使用现有 storage 公开 URL，不走聊天附件或 E2EE 路径。
 
 `local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。媒体传输仍通过核心调用已有 `media/BeginUpload`、`UploadChunk`、`CompleteUpload`、`Get`、`DownloadChunk`，不增加 Flutter 独立网络实现。嵌套的 `DownloadRequest` 需显式提供会话令牌。宿主负责文件选择、进度、播放、缓存和私密临时文件生命周期，协议说明见 [客户端 E2EE](CLIENT_E2EE.md)。
 

@@ -437,7 +437,7 @@ can_append = kind == KIND_MULTI_BLOCK && !is_finished
 1. **事务投递。** 扩展[私聊和群聊 outbox](../service/message/delivery.go) 保存块号。事件 ID 纳入会话、`msg_id`、事件类型、`block_id` 和投递目标，避免同一消息的不同块互相去重。与块同事务写入，提交后由投递器向有权接收的在线设备发布，重投沿用同一个 `event_id`。
 2. **MQTT 载荷。** 沿用 [`Notification`](../pb/infra/mqtt/api.proto) 信封，`schema_version = 1`。扩展 `NotificationHint`，使用 `peer_id` 或 `group_id` 定位会话，携带 `msg_id` 和 `optional int64 block_id`。明确传递首块的零值。提示不含正文和附件内容。
 3. **拉取消息块。** 新增外部 RPC `message/ListBlocks`，以 IM 会话鉴权。请求指定 `peer_id` 或 `group_id`、`msg_id`、`optional int64 after_block_id` 和 `limit`。省略游标从块 0 开始，显式传 0 从块 1 开始。每页重新校验可见性和撤回状态，从同一快照读取主表和块表。按 `block_id` 升序返回块列表、`has_more` 和 `last_block_id`。内容块携带现有的 `kind + content`，结束块只携带消息号、块号和 `type=end`。
-4. **设备恢复。** Go 核心按服务器、账号、会话和 `msg_id` 持久化已连续落盘的最大块号。未知消息先同步消息头，再拉缺块。重复或乱序提示可以共用一次分页拉取，游标只推进到连续落盘的位置。消息头与待补拉任务一并落盘后才确认会话同步。MQTT 确认、会话 `synced_through` 和已读位置都不能代替块游标。
+4. **设备恢复。** Go 核心按会话和 `msg_id` 维护已连续接收的最大块号，宿主按服务器和账号保存该状态。未知消息先同步消息头，再拉缺块。重复或乱序提示可以共用一次分页拉取，游标只推进到连续落盘的位置。消息头与待补拉任务一并落盘后才确认会话同步。MQTT 确认、会话 `synced_through` 和已读位置都不能代替块游标。
 5. **丢失提示。** 设备重连、回到前台、打开历史或长时间没有新块时，检查所有未结束或尚有缺块的消息。`has_more=false` 仅表示该页已读到当前末尾。即使主表已结束，也要连续拉齐至 `type=end` 才能移除补拉任务。撤回优先于任何迟到的块和旧响应。
 
 例如设备已保存消息 42 的块 0，先收到结束块 4 的提示。调用 `ListBlocks(msg_id=42, after_block_id=0, limit=2)` 得到块 1 和 2，落盘后从 2 继续拉取，得到内容块 3 和结束块 4。客户端只渲染内容块。稍后块 1 的提示重投时，气泡内容和未读数都不会变化。
