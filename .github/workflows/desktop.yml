@@ -52,10 +52,18 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: client/desktop
         run: dart run tool/native_abi_smoke.dart native/libairim.dylib
+      - name: macOS Flutter state and message retry
+        if: runner.os == 'macOS'
+        working-directory: client/desktop
+        run: dart run tool/host_state_smoke.dart native/libairim.dylib
       - name: Windows native ABI
         if: runner.os == 'Windows'
         working-directory: client/desktop
         run: dart run tool/native_abi_smoke.dart native/airim.dll
+      - name: Windows Flutter state and message retry
+        if: runner.os == 'Windows'
+        working-directory: client/desktop
+        run: dart run tool/host_state_smoke.dart native/airim.dll
       - uses: actions/upload-artifact@v4
         with:
           name: airim-${{ runner.os }}
