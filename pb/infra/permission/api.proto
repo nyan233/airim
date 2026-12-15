@@ -2,24 +2,20 @@ syntax = "proto3";
 
 package airim.infra.permission;
 
+import "common/error.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/infra/service/permission/client/pb;pb";
 
 enum ErrorCode {
-  PERMISSION_SUCCESS = 0;
-  PERMISSION_SYSTEM_ERROR = -1;
+  PERMISSION_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "PERMISSION_SUCCESS", "PERMISSION_SYSTEM_ERROR";
   PERMISSION_INVALID_ARGUMENT = 10001;
   PERMISSION_NOT_FOUND = 10002;
   PERMISSION_VERSION_CONFLICT = 10003;
   PERMISSION_BUILTIN_ROLE = 10004;
   PERMISSION_ROLE_IN_USE = 10005;
   PERMISSION_DENIED = 10006;
-}
-
-message Status {
-  string source = 1;
-  ErrorCode code = 2;
-  string message = 3;
 }
 
 // Permission names are exact matches. Only the built-in superadmin may use "*".
@@ -44,7 +40,7 @@ message PutRoleRequest {
   int64 expected_version = 4;
 }
 message GetRoleRequest { string role_id = 1; }
-message RoleResponse { Status status = 1; Role role = 2; }
+message RoleResponse { airim.common.Status status = 1; Role role = 2; }
 message DeleteRoleRequest { string role_id = 1; int64 expected_version = 2; }
 message ListRolesRequest {
   string after_role_id = 1;
@@ -52,7 +48,7 @@ message ListRolesRequest {
   bool include_deleted = 3;
 }
 message ListRolesResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated Role roles = 2;
   string next_after_role_id = 3;
 }
@@ -71,10 +67,10 @@ message SetSubjectRoleRequest {
   int64 expected_version = 3;
 }
 message GetSubjectRequest { string key = 1; }
-message SubjectResponse { Status status = 1; Subject subject = 2; }
+message SubjectResponse { airim.common.Status status = 1; Subject subject = 2; }
 message ListSubjectsRequest { string after_key = 1; uint32 limit = 2; }
 message ListSubjectsResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated Subject subjects = 2;
   string next_after_key = 3;
 }
@@ -87,13 +83,13 @@ message Decision {
 }
 // A denied decision is a successful check, not a storage or RPC error.
 message CheckResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated Decision decisions = 2;
   bool all_allowed = 3;
   int64 subject_version = 4;
 }
 message NodeStatusRequest {}
-message NodeStatusResponse { Status status = 1; bool ready = 2; }
+message NodeStatusResponse { airim.common.Status status = 1; bool ready = 2; }
 
 service permission {
   option (airim.service_kind) = SERVICE_KIND_INFRA;

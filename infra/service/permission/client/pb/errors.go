@@ -1,17 +1,12 @@
 package pb
 
-import "github.com/nyan233/airim/infra/rpc"
+import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
-func statusError(s *Status) error {
-	if s == nil || s.Code == ErrorCode_PERMISSION_SUCCESS {
-		return nil
-	}
-	return &rpc.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
-}
+type Status = rpcerror.Status
 
-func (r *RoleResponse) RPCError() error         { return statusError(r.Status) }
-func (r *ListRolesResponse) RPCError() error    { return statusError(r.Status) }
-func (r *SubjectResponse) RPCError() error      { return statusError(r.Status) }
-func (r *ListSubjectsResponse) RPCError() error { return statusError(r.Status) }
-func (r *CheckResponse) RPCError() error        { return statusError(r.Status) }
-func (r *NodeStatusResponse) RPCError() error   { return statusError(r.Status) }
+func (r *RoleResponse) RPCError() error         { return r.GetStatus().RPCError() }
+func (r *ListRolesResponse) RPCError() error    { return r.GetStatus().RPCError() }
+func (r *SubjectResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *ListSubjectsResponse) RPCError() error { return r.GetStatus().RPCError() }
+func (r *CheckResponse) RPCError() error        { return r.GetStatus().RPCError() }
+func (r *NodeStatusResponse) RPCError() error   { return r.GetStatus().RPCError() }

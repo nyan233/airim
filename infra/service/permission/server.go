@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"
 )
@@ -44,12 +45,12 @@ func resultStatus(err error) *pb.Status {
 	var remote *rpc.RemoteError
 	switch {
 	case errors.As(err, &f):
-		s.Code, s.Message = f.code, f.message
+		s.Code, s.Message = int32(f.code), f.message
 	case errors.As(err, &remote):
-		s.Source, s.Code, s.Message = remote.Source, pb.ErrorCode(remote.Code), remote.Message
+		return remote.Status()
 	default:
 		slog.Error("permission operation failed", "error", err)
-		s.Code, s.Message = pb.ErrorCode_PERMISSION_SYSTEM_ERROR, "permission storage unavailable"
+		s.Code, s.Message = rpcerror.SystemError, "permission storage unavailable"
 	}
 	return s
 }

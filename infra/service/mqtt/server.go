@@ -12,6 +12,7 @@ import (
 
 	mochi "github.com/mochi-mqtt/server/v2"
 	"github.com/mochi-mqtt/server/v2/packets"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
@@ -60,9 +61,9 @@ func resultStatus(err error) *pb.Status {
 	}
 	var f *fault
 	if errors.As(err, &f) {
-		status.Code, status.Message = f.code, f.message
+		status.Code, status.Message = int32(f.code), f.message
 	} else {
-		status.Code, status.Message = pb.ErrorCode_MQTT_SYSTEM_ERROR, "MQTT storage or runtime unavailable"
+		status.Code, status.Message = rpcerror.SystemError, "MQTT storage or runtime unavailable"
 	}
 	return status
 }

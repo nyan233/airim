@@ -133,12 +133,8 @@ func (s *Server) publishHint(ctx context.Context, userID int64, notification *mq
 				return err
 			}
 			for _, target := range result.Results {
-				switch target.Status.GetCode() {
-				case mqttpb.ErrorCode_MQTT_SUCCESS, mqttpb.ErrorCode_MQTT_OFFLINE,
-					mqttpb.ErrorCode_MQTT_DEVICE_INACTIVE, mqttpb.ErrorCode_MQTT_NOT_FOUND:
-					// The offline device can discover the change through sync.
-				default:
-					return fmt.Errorf("MQTT device publish: %s", target.Status.GetCode())
+				if err := target.HintError(); err != nil {
+					return fmt.Errorf("MQTT device publish: %w", err)
 				}
 			}
 		}

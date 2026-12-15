@@ -8,6 +8,7 @@ package pb
 
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
+	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,21 +26,19 @@ const (
 type ErrorCode int32
 
 const (
-	ErrorCode_PERMISSION_SUCCESS          ErrorCode = 0
-	ErrorCode_PERMISSION_SYSTEM_ERROR     ErrorCode = -1
-	ErrorCode_PERMISSION_INVALID_ARGUMENT ErrorCode = 10001
-	ErrorCode_PERMISSION_NOT_FOUND        ErrorCode = 10002
-	ErrorCode_PERMISSION_VERSION_CONFLICT ErrorCode = 10003
-	ErrorCode_PERMISSION_BUILTIN_ROLE     ErrorCode = 10004
-	ErrorCode_PERMISSION_ROLE_IN_USE      ErrorCode = 10005
-	ErrorCode_PERMISSION_DENIED           ErrorCode = 10006
+	ErrorCode_PERMISSION_ERROR_CODE_UNSPECIFIED ErrorCode = 0
+	ErrorCode_PERMISSION_INVALID_ARGUMENT       ErrorCode = 10001
+	ErrorCode_PERMISSION_NOT_FOUND              ErrorCode = 10002
+	ErrorCode_PERMISSION_VERSION_CONFLICT       ErrorCode = 10003
+	ErrorCode_PERMISSION_BUILTIN_ROLE           ErrorCode = 10004
+	ErrorCode_PERMISSION_ROLE_IN_USE            ErrorCode = 10005
+	ErrorCode_PERMISSION_DENIED                 ErrorCode = 10006
 )
 
 // Enum value maps for ErrorCode.
 var (
 	ErrorCode_name = map[int32]string{
-		0:     "PERMISSION_SUCCESS",
-		-1:    "PERMISSION_SYSTEM_ERROR",
+		0:     "PERMISSION_ERROR_CODE_UNSPECIFIED",
 		10001: "PERMISSION_INVALID_ARGUMENT",
 		10002: "PERMISSION_NOT_FOUND",
 		10003: "PERMISSION_VERSION_CONFLICT",
@@ -48,14 +47,13 @@ var (
 		10006: "PERMISSION_DENIED",
 	}
 	ErrorCode_value = map[string]int32{
-		"PERMISSION_SUCCESS":          0,
-		"PERMISSION_SYSTEM_ERROR":     -1,
-		"PERMISSION_INVALID_ARGUMENT": 10001,
-		"PERMISSION_NOT_FOUND":        10002,
-		"PERMISSION_VERSION_CONFLICT": 10003,
-		"PERMISSION_BUILTIN_ROLE":     10004,
-		"PERMISSION_ROLE_IN_USE":      10005,
-		"PERMISSION_DENIED":           10006,
+		"PERMISSION_ERROR_CODE_UNSPECIFIED": 0,
+		"PERMISSION_INVALID_ARGUMENT":       10001,
+		"PERMISSION_NOT_FOUND":              10002,
+		"PERMISSION_VERSION_CONFLICT":       10003,
+		"PERMISSION_BUILTIN_ROLE":           10004,
+		"PERMISSION_ROLE_IN_USE":            10005,
+		"PERMISSION_DENIED":                 10006,
 	}
 )
 
@@ -86,66 +84,6 @@ func (ErrorCode) EnumDescriptor() ([]byte, []int) {
 	return file_infra_permission_api_proto_rawDescGZIP(), []int{0}
 }
 
-type Status struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
-	Code          ErrorCode              `protobuf:"varint,2,opt,name=code,proto3,enum=airim.infra.permission.ErrorCode" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Status) Reset() {
-	*x = Status{}
-	mi := &file_infra_permission_api_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Status) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Status) ProtoMessage() {}
-
-func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Status.ProtoReflect.Descriptor instead.
-func (*Status) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *Status) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-func (x *Status) GetCode() ErrorCode {
-	if x != nil {
-		return x.Code
-	}
-	return ErrorCode_PERMISSION_SUCCESS
-}
-
-func (x *Status) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 // Permission names are exact matches. Only the built-in superadmin may use "*".
 type PermissionSet struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -156,7 +94,7 @@ type PermissionSet struct {
 
 func (x *PermissionSet) Reset() {
 	*x = PermissionSet{}
-	mi := &file_infra_permission_api_proto_msgTypes[1]
+	mi := &file_infra_permission_api_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -168,7 +106,7 @@ func (x *PermissionSet) String() string {
 func (*PermissionSet) ProtoMessage() {}
 
 func (x *PermissionSet) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[1]
+	mi := &file_infra_permission_api_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -181,7 +119,7 @@ func (x *PermissionSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionSet.ProtoReflect.Descriptor instead.
 func (*PermissionSet) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{1}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PermissionSet) GetPermissions() []string {
@@ -207,7 +145,7 @@ type Role struct {
 
 func (x *Role) Reset() {
 	*x = Role{}
-	mi := &file_infra_permission_api_proto_msgTypes[2]
+	mi := &file_infra_permission_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -219,7 +157,7 @@ func (x *Role) String() string {
 func (*Role) ProtoMessage() {}
 
 func (x *Role) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[2]
+	mi := &file_infra_permission_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -232,7 +170,7 @@ func (x *Role) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Role.ProtoReflect.Descriptor instead.
 func (*Role) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{2}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Role) GetRoleId() string {
@@ -304,7 +242,7 @@ type PutRoleRequest struct {
 
 func (x *PutRoleRequest) Reset() {
 	*x = PutRoleRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[3]
+	mi := &file_infra_permission_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +254,7 @@ func (x *PutRoleRequest) String() string {
 func (*PutRoleRequest) ProtoMessage() {}
 
 func (x *PutRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[3]
+	mi := &file_infra_permission_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +267,7 @@ func (x *PutRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutRoleRequest.ProtoReflect.Descriptor instead.
 func (*PutRoleRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{3}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PutRoleRequest) GetRoleId() string {
@@ -369,7 +307,7 @@ type GetRoleRequest struct {
 
 func (x *GetRoleRequest) Reset() {
 	*x = GetRoleRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[4]
+	mi := &file_infra_permission_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -381,7 +319,7 @@ func (x *GetRoleRequest) String() string {
 func (*GetRoleRequest) ProtoMessage() {}
 
 func (x *GetRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[4]
+	mi := &file_infra_permission_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -394,7 +332,7 @@ func (x *GetRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRoleRequest.ProtoReflect.Descriptor instead.
 func (*GetRoleRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{4}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetRoleRequest) GetRoleId() string {
@@ -406,7 +344,7 @@ func (x *GetRoleRequest) GetRoleId() string {
 
 type RoleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Role          *Role                  `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -414,7 +352,7 @@ type RoleResponse struct {
 
 func (x *RoleResponse) Reset() {
 	*x = RoleResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[5]
+	mi := &file_infra_permission_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +364,7 @@ func (x *RoleResponse) String() string {
 func (*RoleResponse) ProtoMessage() {}
 
 func (x *RoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[5]
+	mi := &file_infra_permission_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,10 +377,10 @@ func (x *RoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoleResponse.ProtoReflect.Descriptor instead.
 func (*RoleResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{5}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *RoleResponse) GetStatus() *Status {
+func (x *RoleResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -466,7 +404,7 @@ type DeleteRoleRequest struct {
 
 func (x *DeleteRoleRequest) Reset() {
 	*x = DeleteRoleRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[6]
+	mi := &file_infra_permission_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +416,7 @@ func (x *DeleteRoleRequest) String() string {
 func (*DeleteRoleRequest) ProtoMessage() {}
 
 func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[6]
+	mi := &file_infra_permission_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +429,7 @@ func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRoleRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{6}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DeleteRoleRequest) GetRoleId() string {
@@ -519,7 +457,7 @@ type ListRolesRequest struct {
 
 func (x *ListRolesRequest) Reset() {
 	*x = ListRolesRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[7]
+	mi := &file_infra_permission_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +469,7 @@ func (x *ListRolesRequest) String() string {
 func (*ListRolesRequest) ProtoMessage() {}
 
 func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[7]
+	mi := &file_infra_permission_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +482,7 @@ func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
 func (*ListRolesRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{7}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListRolesRequest) GetAfterRoleId() string {
@@ -570,7 +508,7 @@ func (x *ListRolesRequest) GetIncludeDeleted() bool {
 
 type ListRolesResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
-	Status          *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status          *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Roles           []*Role                `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
 	NextAfterRoleId string                 `protobuf:"bytes,3,opt,name=next_after_role_id,json=nextAfterRoleId,proto3" json:"next_after_role_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -579,7 +517,7 @@ type ListRolesResponse struct {
 
 func (x *ListRolesResponse) Reset() {
 	*x = ListRolesResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[8]
+	mi := &file_infra_permission_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +529,7 @@ func (x *ListRolesResponse) String() string {
 func (*ListRolesResponse) ProtoMessage() {}
 
 func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[8]
+	mi := &file_infra_permission_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,10 +542,10 @@ func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
 func (*ListRolesResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{8}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *ListRolesResponse) GetStatus() *Status {
+func (x *ListRolesResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -641,7 +579,7 @@ type Subject struct {
 
 func (x *Subject) Reset() {
 	*x = Subject{}
-	mi := &file_infra_permission_api_proto_msgTypes[9]
+	mi := &file_infra_permission_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +591,7 @@ func (x *Subject) String() string {
 func (*Subject) ProtoMessage() {}
 
 func (x *Subject) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[9]
+	mi := &file_infra_permission_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +604,7 @@ func (x *Subject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subject.ProtoReflect.Descriptor instead.
 func (*Subject) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{9}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Subject) GetKey() string {
@@ -709,7 +647,7 @@ type SetSubjectRoleRequest struct {
 
 func (x *SetSubjectRoleRequest) Reset() {
 	*x = SetSubjectRoleRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[10]
+	mi := &file_infra_permission_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +659,7 @@ func (x *SetSubjectRoleRequest) String() string {
 func (*SetSubjectRoleRequest) ProtoMessage() {}
 
 func (x *SetSubjectRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[10]
+	mi := &file_infra_permission_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +672,7 @@ func (x *SetSubjectRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSubjectRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetSubjectRoleRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{10}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetSubjectRoleRequest) GetKey() string {
@@ -767,7 +705,7 @@ type GetSubjectRequest struct {
 
 func (x *GetSubjectRequest) Reset() {
 	*x = GetSubjectRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[11]
+	mi := &file_infra_permission_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +717,7 @@ func (x *GetSubjectRequest) String() string {
 func (*GetSubjectRequest) ProtoMessage() {}
 
 func (x *GetSubjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[11]
+	mi := &file_infra_permission_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +730,7 @@ func (x *GetSubjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSubjectRequest.ProtoReflect.Descriptor instead.
 func (*GetSubjectRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{11}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetSubjectRequest) GetKey() string {
@@ -804,7 +742,7 @@ func (x *GetSubjectRequest) GetKey() string {
 
 type SubjectResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Subject       *Subject               `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -812,7 +750,7 @@ type SubjectResponse struct {
 
 func (x *SubjectResponse) Reset() {
 	*x = SubjectResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[12]
+	mi := &file_infra_permission_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -824,7 +762,7 @@ func (x *SubjectResponse) String() string {
 func (*SubjectResponse) ProtoMessage() {}
 
 func (x *SubjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[12]
+	mi := &file_infra_permission_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -837,10 +775,10 @@ func (x *SubjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubjectResponse.ProtoReflect.Descriptor instead.
 func (*SubjectResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{12}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *SubjectResponse) GetStatus() *Status {
+func (x *SubjectResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -864,7 +802,7 @@ type ListSubjectsRequest struct {
 
 func (x *ListSubjectsRequest) Reset() {
 	*x = ListSubjectsRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[13]
+	mi := &file_infra_permission_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +814,7 @@ func (x *ListSubjectsRequest) String() string {
 func (*ListSubjectsRequest) ProtoMessage() {}
 
 func (x *ListSubjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[13]
+	mi := &file_infra_permission_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +827,7 @@ func (x *ListSubjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListSubjectsRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{13}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListSubjectsRequest) GetAfterKey() string {
@@ -908,7 +846,7 @@ func (x *ListSubjectsRequest) GetLimit() uint32 {
 
 type ListSubjectsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Subjects      []*Subject             `protobuf:"bytes,2,rep,name=subjects,proto3" json:"subjects,omitempty"`
 	NextAfterKey  string                 `protobuf:"bytes,3,opt,name=next_after_key,json=nextAfterKey,proto3" json:"next_after_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -917,7 +855,7 @@ type ListSubjectsResponse struct {
 
 func (x *ListSubjectsResponse) Reset() {
 	*x = ListSubjectsResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[14]
+	mi := &file_infra_permission_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -929,7 +867,7 @@ func (x *ListSubjectsResponse) String() string {
 func (*ListSubjectsResponse) ProtoMessage() {}
 
 func (x *ListSubjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[14]
+	mi := &file_infra_permission_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -942,10 +880,10 @@ func (x *ListSubjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListSubjectsResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{14}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *ListSubjectsResponse) GetStatus() *Status {
+func (x *ListSubjectsResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -976,7 +914,7 @@ type CheckRequest struct {
 
 func (x *CheckRequest) Reset() {
 	*x = CheckRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[15]
+	mi := &file_infra_permission_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +926,7 @@ func (x *CheckRequest) String() string {
 func (*CheckRequest) ProtoMessage() {}
 
 func (x *CheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[15]
+	mi := &file_infra_permission_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +939,7 @@ func (x *CheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRequest.ProtoReflect.Descriptor instead.
 func (*CheckRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{15}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CheckRequest) GetKey() string {
@@ -1029,7 +967,7 @@ type Decision struct {
 
 func (x *Decision) Reset() {
 	*x = Decision{}
-	mi := &file_infra_permission_api_proto_msgTypes[16]
+	mi := &file_infra_permission_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1041,7 +979,7 @@ func (x *Decision) String() string {
 func (*Decision) ProtoMessage() {}
 
 func (x *Decision) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[16]
+	mi := &file_infra_permission_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1054,7 +992,7 @@ func (x *Decision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Decision.ProtoReflect.Descriptor instead.
 func (*Decision) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{16}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Decision) GetPermission() string {
@@ -1081,7 +1019,7 @@ func (x *Decision) GetMatchedRoleId() string {
 // A denied decision is a successful check, not a storage or RPC error.
 type CheckResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Status         *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status         *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Decisions      []*Decision            `protobuf:"bytes,2,rep,name=decisions,proto3" json:"decisions,omitempty"`
 	AllAllowed     bool                   `protobuf:"varint,3,opt,name=all_allowed,json=allAllowed,proto3" json:"all_allowed,omitempty"`
 	SubjectVersion int64                  `protobuf:"varint,4,opt,name=subject_version,json=subjectVersion,proto3" json:"subject_version,omitempty"`
@@ -1091,7 +1029,7 @@ type CheckResponse struct {
 
 func (x *CheckResponse) Reset() {
 	*x = CheckResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[17]
+	mi := &file_infra_permission_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1103,7 +1041,7 @@ func (x *CheckResponse) String() string {
 func (*CheckResponse) ProtoMessage() {}
 
 func (x *CheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[17]
+	mi := &file_infra_permission_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1116,10 +1054,10 @@ func (x *CheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResponse.ProtoReflect.Descriptor instead.
 func (*CheckResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{17}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *CheckResponse) GetStatus() *Status {
+func (x *CheckResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1155,7 +1093,7 @@ type NodeStatusRequest struct {
 
 func (x *NodeStatusRequest) Reset() {
 	*x = NodeStatusRequest{}
-	mi := &file_infra_permission_api_proto_msgTypes[18]
+	mi := &file_infra_permission_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1105,7 @@ func (x *NodeStatusRequest) String() string {
 func (*NodeStatusRequest) ProtoMessage() {}
 
 func (x *NodeStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[18]
+	mi := &file_infra_permission_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,12 +1118,12 @@ func (x *NodeStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStatusRequest.ProtoReflect.Descriptor instead.
 func (*NodeStatusRequest) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{18}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{17}
 }
 
 type NodeStatusResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Ready         bool                   `protobuf:"varint,2,opt,name=ready,proto3" json:"ready,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1193,7 +1131,7 @@ type NodeStatusResponse struct {
 
 func (x *NodeStatusResponse) Reset() {
 	*x = NodeStatusResponse{}
-	mi := &file_infra_permission_api_proto_msgTypes[19]
+	mi := &file_infra_permission_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1143,7 @@ func (x *NodeStatusResponse) String() string {
 func (*NodeStatusResponse) ProtoMessage() {}
 
 func (x *NodeStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_permission_api_proto_msgTypes[19]
+	mi := &file_infra_permission_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,10 +1156,10 @@ func (x *NodeStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStatusResponse.ProtoReflect.Descriptor instead.
 func (*NodeStatusResponse) Descriptor() ([]byte, []int) {
-	return file_infra_permission_api_proto_rawDescGZIP(), []int{19}
+	return file_infra_permission_api_proto_rawDescGZIP(), []int{18}
 }
 
-func (x *NodeStatusResponse) GetStatus() *Status {
+func (x *NodeStatusResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1239,11 +1177,7 @@ var File_infra_permission_api_proto protoreflect.FileDescriptor
 
 const file_infra_permission_api_proto_rawDesc = "" +
 	"\n" +
-	"\x1ainfra/permission/api.proto\x12\x16airim.infra.permission\x1a\x14options/method.proto\"q\n" +
-	"\x06Status\x12\x16\n" +
-	"\x06source\x18\x01 \x01(\tR\x06source\x125\n" +
-	"\x04code\x18\x02 \x01(\x0e2!.airim.infra.permission.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"1\n" +
+	"\x1ainfra/permission/api.proto\x12\x16airim.infra.permission\x1a\x12common/error.proto\x1a\x14options/method.proto\"1\n" +
 	"\rPermissionSet\x12 \n" +
 	"\vpermissions\x18\x01 \x03(\tR\vpermissions\"\xeb\x01\n" +
 	"\x04Role\x12\x17\n" +
@@ -1261,9 +1195,9 @@ const file_infra_permission_api_proto_rawDesc = "" +
 	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12)\n" +
 	"\x10expected_version\x18\x04 \x01(\x03R\x0fexpectedVersion\")\n" +
 	"\x0eGetRoleRequest\x12\x17\n" +
-	"\arole_id\x18\x01 \x01(\tR\x06roleId\"x\n" +
-	"\fRoleResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x120\n" +
+	"\arole_id\x18\x01 \x01(\tR\x06roleId\"n\n" +
+	"\fRoleResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x120\n" +
 	"\x04role\x18\x02 \x01(\v2\x1c.airim.infra.permission.RoleR\x04role\"W\n" +
 	"\x11DeleteRoleRequest\x12\x17\n" +
 	"\arole_id\x18\x01 \x01(\tR\x06roleId\x12)\n" +
@@ -1271,9 +1205,9 @@ const file_infra_permission_api_proto_rawDesc = "" +
 	"\x10ListRolesRequest\x12\"\n" +
 	"\rafter_role_id\x18\x01 \x01(\tR\vafterRoleId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\rR\x05limit\x12'\n" +
-	"\x0finclude_deleted\x18\x03 \x01(\bR\x0eincludeDeleted\"\xac\x01\n" +
-	"\x11ListRolesResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x122\n" +
+	"\x0finclude_deleted\x18\x03 \x01(\bR\x0eincludeDeleted\"\xa2\x01\n" +
+	"\x11ListRolesResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x122\n" +
 	"\x05roles\x18\x02 \x03(\v2\x1c.airim.infra.permission.RoleR\x05roles\x12+\n" +
 	"\x12next_after_role_id\x18\x03 \x01(\tR\x0fnextAfterRoleId\"r\n" +
 	"\aSubject\x12\x10\n" +
@@ -1286,15 +1220,15 @@ const file_infra_permission_api_proto_rawDesc = "" +
 	"\arole_id\x18\x02 \x01(\tR\x06roleId\x12)\n" +
 	"\x10expected_version\x18\x03 \x01(\x03R\x0fexpectedVersion\"%\n" +
 	"\x11GetSubjectRequest\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\"\x84\x01\n" +
-	"\x0fSubjectResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x129\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\"z\n" +
+	"\x0fSubjectResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x129\n" +
 	"\asubject\x18\x02 \x01(\v2\x1f.airim.infra.permission.SubjectR\asubject\"H\n" +
 	"\x13ListSubjectsRequest\x12\x1b\n" +
 	"\tafter_key\x18\x01 \x01(\tR\bafterKey\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\rR\x05limit\"\xb1\x01\n" +
-	"\x14ListSubjectsResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x12;\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"\xa7\x01\n" +
+	"\x14ListSubjectsResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12;\n" +
 	"\bsubjects\x18\x02 \x03(\v2\x1f.airim.infra.permission.SubjectR\bsubjects\x12$\n" +
 	"\x0enext_after_key\x18\x03 \x01(\tR\fnextAfterKey\"B\n" +
 	"\fCheckRequest\x12\x10\n" +
@@ -1305,26 +1239,25 @@ const file_infra_permission_api_proto_rawDesc = "" +
 	"permission\x18\x01 \x01(\tR\n" +
 	"permission\x12\x18\n" +
 	"\aallowed\x18\x02 \x01(\bR\aallowed\x12&\n" +
-	"\x0fmatched_role_id\x18\x03 \x01(\tR\rmatchedRoleId\"\xd1\x01\n" +
-	"\rCheckResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x12>\n" +
+	"\x0fmatched_role_id\x18\x03 \x01(\tR\rmatchedRoleId\"\xc7\x01\n" +
+	"\rCheckResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12>\n" +
 	"\tdecisions\x18\x02 \x03(\v2 .airim.infra.permission.DecisionR\tdecisions\x12\x1f\n" +
 	"\vall_allowed\x18\x03 \x01(\bR\n" +
 	"allAllowed\x12'\n" +
 	"\x0fsubject_version\x18\x04 \x01(\x03R\x0esubjectVersion\"\x13\n" +
-	"\x11NodeStatusRequest\"b\n" +
-	"\x12NodeStatusResponse\x126\n" +
-	"\x06status\x18\x01 \x01(\v2\x1e.airim.infra.permission.StatusR\x06status\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready*\xfb\x01\n" +
-	"\tErrorCode\x12\x16\n" +
-	"\x12PERMISSION_SUCCESS\x10\x00\x12$\n" +
-	"\x17PERMISSION_SYSTEM_ERROR\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12 \n" +
+	"\x11NodeStatusRequest\"X\n" +
+	"\x12NodeStatusResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x14\n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready*\xa9\x02\n" +
+	"\tErrorCode\x12%\n" +
+	"!PERMISSION_ERROR_CODE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1bPERMISSION_INVALID_ARGUMENT\x10\x91N\x12\x19\n" +
 	"\x14PERMISSION_NOT_FOUND\x10\x92N\x12 \n" +
 	"\x1bPERMISSION_VERSION_CONFLICT\x10\x93N\x12\x1c\n" +
 	"\x17PERMISSION_BUILTIN_ROLE\x10\x94N\x12\x1b\n" +
 	"\x16PERMISSION_ROLE_IN_USE\x10\x95N\x12\x16\n" +
-	"\x11PERMISSION_DENIED\x10\x96N2\xb0\a\n" +
+	"\x11PERMISSION_DENIED\x10\x96N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\x12PERMISSION_SUCCESS*\x17PERMISSION_SYSTEM_ERROR2\xb0\a\n" +
 	"\n" +
 	"permission\x12]\n" +
 	"\aPutRole\x12&.airim.infra.permission.PutRoleRequest\x1a$.airim.infra.permission.RoleResponse\"\x04\xd0\xf3\x18\x01\x12]\n" +
@@ -1352,66 +1285,65 @@ func file_infra_permission_api_proto_rawDescGZIP() []byte {
 }
 
 var file_infra_permission_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_infra_permission_api_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_infra_permission_api_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_infra_permission_api_proto_goTypes = []any{
 	(ErrorCode)(0),                // 0: airim.infra.permission.ErrorCode
-	(*Status)(nil),                // 1: airim.infra.permission.Status
-	(*PermissionSet)(nil),         // 2: airim.infra.permission.PermissionSet
-	(*Role)(nil),                  // 3: airim.infra.permission.Role
-	(*PutRoleRequest)(nil),        // 4: airim.infra.permission.PutRoleRequest
-	(*GetRoleRequest)(nil),        // 5: airim.infra.permission.GetRoleRequest
-	(*RoleResponse)(nil),          // 6: airim.infra.permission.RoleResponse
-	(*DeleteRoleRequest)(nil),     // 7: airim.infra.permission.DeleteRoleRequest
-	(*ListRolesRequest)(nil),      // 8: airim.infra.permission.ListRolesRequest
-	(*ListRolesResponse)(nil),     // 9: airim.infra.permission.ListRolesResponse
-	(*Subject)(nil),               // 10: airim.infra.permission.Subject
-	(*SetSubjectRoleRequest)(nil), // 11: airim.infra.permission.SetSubjectRoleRequest
-	(*GetSubjectRequest)(nil),     // 12: airim.infra.permission.GetSubjectRequest
-	(*SubjectResponse)(nil),       // 13: airim.infra.permission.SubjectResponse
-	(*ListSubjectsRequest)(nil),   // 14: airim.infra.permission.ListSubjectsRequest
-	(*ListSubjectsResponse)(nil),  // 15: airim.infra.permission.ListSubjectsResponse
-	(*CheckRequest)(nil),          // 16: airim.infra.permission.CheckRequest
-	(*Decision)(nil),              // 17: airim.infra.permission.Decision
-	(*CheckResponse)(nil),         // 18: airim.infra.permission.CheckResponse
-	(*NodeStatusRequest)(nil),     // 19: airim.infra.permission.NodeStatusRequest
-	(*NodeStatusResponse)(nil),    // 20: airim.infra.permission.NodeStatusResponse
+	(*PermissionSet)(nil),         // 1: airim.infra.permission.PermissionSet
+	(*Role)(nil),                  // 2: airim.infra.permission.Role
+	(*PutRoleRequest)(nil),        // 3: airim.infra.permission.PutRoleRequest
+	(*GetRoleRequest)(nil),        // 4: airim.infra.permission.GetRoleRequest
+	(*RoleResponse)(nil),          // 5: airim.infra.permission.RoleResponse
+	(*DeleteRoleRequest)(nil),     // 6: airim.infra.permission.DeleteRoleRequest
+	(*ListRolesRequest)(nil),      // 7: airim.infra.permission.ListRolesRequest
+	(*ListRolesResponse)(nil),     // 8: airim.infra.permission.ListRolesResponse
+	(*Subject)(nil),               // 9: airim.infra.permission.Subject
+	(*SetSubjectRoleRequest)(nil), // 10: airim.infra.permission.SetSubjectRoleRequest
+	(*GetSubjectRequest)(nil),     // 11: airim.infra.permission.GetSubjectRequest
+	(*SubjectResponse)(nil),       // 12: airim.infra.permission.SubjectResponse
+	(*ListSubjectsRequest)(nil),   // 13: airim.infra.permission.ListSubjectsRequest
+	(*ListSubjectsResponse)(nil),  // 14: airim.infra.permission.ListSubjectsResponse
+	(*CheckRequest)(nil),          // 15: airim.infra.permission.CheckRequest
+	(*Decision)(nil),              // 16: airim.infra.permission.Decision
+	(*CheckResponse)(nil),         // 17: airim.infra.permission.CheckResponse
+	(*NodeStatusRequest)(nil),     // 18: airim.infra.permission.NodeStatusRequest
+	(*NodeStatusResponse)(nil),    // 19: airim.infra.permission.NodeStatusResponse
+	(*rpcerror.Status)(nil),       // 20: airim.common.Status
 }
 var file_infra_permission_api_proto_depIdxs = []int32{
-	0,  // 0: airim.infra.permission.Status.code:type_name -> airim.infra.permission.ErrorCode
-	1,  // 1: airim.infra.permission.RoleResponse.status:type_name -> airim.infra.permission.Status
-	3,  // 2: airim.infra.permission.RoleResponse.role:type_name -> airim.infra.permission.Role
-	1,  // 3: airim.infra.permission.ListRolesResponse.status:type_name -> airim.infra.permission.Status
-	3,  // 4: airim.infra.permission.ListRolesResponse.roles:type_name -> airim.infra.permission.Role
-	1,  // 5: airim.infra.permission.SubjectResponse.status:type_name -> airim.infra.permission.Status
-	10, // 6: airim.infra.permission.SubjectResponse.subject:type_name -> airim.infra.permission.Subject
-	1,  // 7: airim.infra.permission.ListSubjectsResponse.status:type_name -> airim.infra.permission.Status
-	10, // 8: airim.infra.permission.ListSubjectsResponse.subjects:type_name -> airim.infra.permission.Subject
-	1,  // 9: airim.infra.permission.CheckResponse.status:type_name -> airim.infra.permission.Status
-	17, // 10: airim.infra.permission.CheckResponse.decisions:type_name -> airim.infra.permission.Decision
-	1,  // 11: airim.infra.permission.NodeStatusResponse.status:type_name -> airim.infra.permission.Status
-	4,  // 12: airim.infra.permission.permission.PutRole:input_type -> airim.infra.permission.PutRoleRequest
-	5,  // 13: airim.infra.permission.permission.GetRole:input_type -> airim.infra.permission.GetRoleRequest
-	7,  // 14: airim.infra.permission.permission.DeleteRole:input_type -> airim.infra.permission.DeleteRoleRequest
-	8,  // 15: airim.infra.permission.permission.ListRoles:input_type -> airim.infra.permission.ListRolesRequest
-	11, // 16: airim.infra.permission.permission.SetSubjectRole:input_type -> airim.infra.permission.SetSubjectRoleRequest
-	12, // 17: airim.infra.permission.permission.GetSubject:input_type -> airim.infra.permission.GetSubjectRequest
-	14, // 18: airim.infra.permission.permission.ListSubjects:input_type -> airim.infra.permission.ListSubjectsRequest
-	16, // 19: airim.infra.permission.permission.Check:input_type -> airim.infra.permission.CheckRequest
-	19, // 20: airim.infra.permission.permission.GetNodeStatus:input_type -> airim.infra.permission.NodeStatusRequest
-	6,  // 21: airim.infra.permission.permission.PutRole:output_type -> airim.infra.permission.RoleResponse
-	6,  // 22: airim.infra.permission.permission.GetRole:output_type -> airim.infra.permission.RoleResponse
-	6,  // 23: airim.infra.permission.permission.DeleteRole:output_type -> airim.infra.permission.RoleResponse
-	9,  // 24: airim.infra.permission.permission.ListRoles:output_type -> airim.infra.permission.ListRolesResponse
-	13, // 25: airim.infra.permission.permission.SetSubjectRole:output_type -> airim.infra.permission.SubjectResponse
-	13, // 26: airim.infra.permission.permission.GetSubject:output_type -> airim.infra.permission.SubjectResponse
-	15, // 27: airim.infra.permission.permission.ListSubjects:output_type -> airim.infra.permission.ListSubjectsResponse
-	18, // 28: airim.infra.permission.permission.Check:output_type -> airim.infra.permission.CheckResponse
-	20, // 29: airim.infra.permission.permission.GetNodeStatus:output_type -> airim.infra.permission.NodeStatusResponse
-	21, // [21:30] is the sub-list for method output_type
-	12, // [12:21] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	20, // 0: airim.infra.permission.RoleResponse.status:type_name -> airim.common.Status
+	2,  // 1: airim.infra.permission.RoleResponse.role:type_name -> airim.infra.permission.Role
+	20, // 2: airim.infra.permission.ListRolesResponse.status:type_name -> airim.common.Status
+	2,  // 3: airim.infra.permission.ListRolesResponse.roles:type_name -> airim.infra.permission.Role
+	20, // 4: airim.infra.permission.SubjectResponse.status:type_name -> airim.common.Status
+	9,  // 5: airim.infra.permission.SubjectResponse.subject:type_name -> airim.infra.permission.Subject
+	20, // 6: airim.infra.permission.ListSubjectsResponse.status:type_name -> airim.common.Status
+	9,  // 7: airim.infra.permission.ListSubjectsResponse.subjects:type_name -> airim.infra.permission.Subject
+	20, // 8: airim.infra.permission.CheckResponse.status:type_name -> airim.common.Status
+	16, // 9: airim.infra.permission.CheckResponse.decisions:type_name -> airim.infra.permission.Decision
+	20, // 10: airim.infra.permission.NodeStatusResponse.status:type_name -> airim.common.Status
+	3,  // 11: airim.infra.permission.permission.PutRole:input_type -> airim.infra.permission.PutRoleRequest
+	4,  // 12: airim.infra.permission.permission.GetRole:input_type -> airim.infra.permission.GetRoleRequest
+	6,  // 13: airim.infra.permission.permission.DeleteRole:input_type -> airim.infra.permission.DeleteRoleRequest
+	7,  // 14: airim.infra.permission.permission.ListRoles:input_type -> airim.infra.permission.ListRolesRequest
+	10, // 15: airim.infra.permission.permission.SetSubjectRole:input_type -> airim.infra.permission.SetSubjectRoleRequest
+	11, // 16: airim.infra.permission.permission.GetSubject:input_type -> airim.infra.permission.GetSubjectRequest
+	13, // 17: airim.infra.permission.permission.ListSubjects:input_type -> airim.infra.permission.ListSubjectsRequest
+	15, // 18: airim.infra.permission.permission.Check:input_type -> airim.infra.permission.CheckRequest
+	18, // 19: airim.infra.permission.permission.GetNodeStatus:input_type -> airim.infra.permission.NodeStatusRequest
+	5,  // 20: airim.infra.permission.permission.PutRole:output_type -> airim.infra.permission.RoleResponse
+	5,  // 21: airim.infra.permission.permission.GetRole:output_type -> airim.infra.permission.RoleResponse
+	5,  // 22: airim.infra.permission.permission.DeleteRole:output_type -> airim.infra.permission.RoleResponse
+	8,  // 23: airim.infra.permission.permission.ListRoles:output_type -> airim.infra.permission.ListRolesResponse
+	12, // 24: airim.infra.permission.permission.SetSubjectRole:output_type -> airim.infra.permission.SubjectResponse
+	12, // 25: airim.infra.permission.permission.GetSubject:output_type -> airim.infra.permission.SubjectResponse
+	14, // 26: airim.infra.permission.permission.ListSubjects:output_type -> airim.infra.permission.ListSubjectsResponse
+	17, // 27: airim.infra.permission.permission.Check:output_type -> airim.infra.permission.CheckResponse
+	19, // 28: airim.infra.permission.permission.GetNodeStatus:output_type -> airim.infra.permission.NodeStatusResponse
+	20, // [20:29] is the sub-list for method output_type
+	11, // [11:20] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_infra_permission_api_proto_init() }
@@ -1425,7 +1357,7 @@ func file_infra_permission_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_permission_api_proto_rawDesc), len(file_infra_permission_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

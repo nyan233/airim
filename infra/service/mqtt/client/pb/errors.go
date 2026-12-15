@@ -2,14 +2,23 @@ package pb
 
 import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
-func asError(status *Status) error {
-	if status == nil || status.Code == ErrorCode_MQTT_SUCCESS {
-		return nil
+type Status = rpcerror.Status
+
+func (r *RegisterResponse) RPCError() error    { return r.GetStatus().RPCError() }
+func (r *DeviceResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *ListDevicesResponse) RPCError() error { return r.GetStatus().RPCError() }
+func (r *PublishResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *NodeStatusResponse) RPCError() error  { return r.GetStatus().RPCError() }
+
+// HintError ignores devices that can catch up on their next sync.
+// Only MQTT owns the device availability codes.
+func (r *PublishResult) HintError() error {
+	s := r.GetStatus()
+	if s.GetSource() == "mqtt" {
+		switch ErrorCode(s.GetCode()) {
+		case ErrorCode_MQTT_OFFLINE, ErrorCode_MQTT_DEVICE_INACTIVE, ErrorCode_MQTT_NOT_FOUND:
+			return nil
+		}
 	}
-	return &rpcerror.RemoteError{Source: status.Source, Code: int32(status.Code), Message: status.Message}
+	return s.RPCError()
 }
-func (r *RegisterResponse) RPCError() error    { return asError(r.Status) }
-func (r *DeviceResponse) RPCError() error      { return asError(r.Status) }
-func (r *ListDevicesResponse) RPCError() error { return asError(r.Status) }
-func (r *PublishResponse) RPCError() error     { return asError(r.Status) }
-func (r *NodeStatusResponse) RPCError() error  { return asError(r.Status) }

@@ -24,6 +24,7 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	db "github.com/nyan233/airim/infra/service/database/client"
 	mqclient "github.com/nyan233/airim/infra/service/mq/client"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
@@ -378,7 +379,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, r := range res.Results {
-			if r.Status.Code != 0 {
+			if r.Status.Code != rpcerror.Success {
 				t.Fatalf("publish %s: %v", r.DeviceId, r.Status)
 			}
 		}
