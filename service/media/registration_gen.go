@@ -38,6 +38,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "media",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "UploadAsBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "BeginUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UploadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CompleteUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -46,6 +47,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "CheckAttachment", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) UploadAsBot(ctx *lrpcctx.Context, req *pb.BotUploadRequest) (*pb.UploadResponse, error) {
+	response, err := m.server.UploadAsBot(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) BeginUpload(ctx *lrpcctx.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {

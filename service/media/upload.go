@@ -24,6 +24,9 @@ func (s *Server) BeginUpload(ctx context.Context, req *pb.BeginUploadRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	return s.beginUpload(ctx, user, req)
+}
+func (s *Server) beginUpload(ctx context.Context, user int64, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
 	mediaType, _, err := mime.ParseMediaType(req.GetMediaType())
 	if err != nil || len(mediaType) > 128 || !strings.Contains(mediaType, "/") || strings.Contains(mediaType, "*") ||
 		req.GetSize() <= 0 || req.GetSize() > maxSize || !uploadID.MatchString(req.GetRequestId()) ||
@@ -71,13 +74,9 @@ func (s *Server) BeginUpload(ctx context.Context, req *pb.BeginUploadRequest) (*
 	return res, err
 }
 
-func (s *Server) updateUpload(ctx context.Context, token, id string, apply func(*db.Tx, *model.Asset) error) (*pb.UploadResponse, error) {
-	user, err := s.user(ctx, token)
-	if err != nil {
-		return nil, err
-	}
+func (s *Server) updateUpload(ctx context.Context, user int64, id string, apply func(*db.Tx, *model.Asset) error) (*pb.UploadResponse, error) {
 	res := &pb.UploadResponse{}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		row, err := findAsset(ctx, tx, id)
 		if err != nil {
 			return err
@@ -95,12 +94,19 @@ func (s *Server) updateUpload(ctx context.Context, token, id string, apply func(
 }
 
 func (s *Server) UploadChunk(ctx context.Context, req *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
+	user, err := s.user(ctx, req.GetSessionToken())
+	if err != nil {
+		return nil, err
+	}
+	return s.uploadChunk(ctx, user, req)
+}
+func (s *Server) uploadChunk(ctx context.Context, user int64, req *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
 	index := req.GetIndex()
 	data := req.GetData()
 	if index < 0 || index >= maxSize/chunkSize+1 || len(data) == 0 || len(data) > chunkSize {
 		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid chunk")
 	}
-	return s.updateUpload(ctx, req.GetSessionToken(), req.GetResourceId(), func(tx *db.Tx, row *model.Asset) error {
+	return s.updateUpload(ctx, user, req.GetResourceId(), func(tx *db.Tx, row *model.Asset) error {
 		if expected := min(int64(chunkSize), row.Size-index*chunkSize); int64(len(data)) != expected {
 			return reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "chunk size differs from declared upload")
 		}
@@ -144,7 +150,14 @@ func (s *Server) UploadChunk(ctx context.Context, req *pb.UploadChunkRequest) (*
 }
 
 func (s *Server) CompleteUpload(ctx context.Context, req *pb.CompleteUploadRequest) (*pb.UploadResponse, error) {
-	return s.updateUpload(ctx, req.GetSessionToken(), req.GetResourceId(), func(tx *db.Tx, row *model.Asset) error {
+	user, err := s.user(ctx, req.GetSessionToken())
+	if err != nil {
+		return nil, err
+	}
+	return s.completeUpload(ctx, user, req)
+}
+func (s *Server) completeUpload(ctx context.Context, user int64, req *pb.CompleteUploadRequest) (*pb.UploadResponse, error) {
+	return s.updateUpload(ctx, user, req.GetResourceId(), func(tx *db.Tx, row *model.Asset) error {
 		if row.Ready {
 			return nil
 		}

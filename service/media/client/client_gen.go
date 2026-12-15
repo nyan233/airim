@@ -31,6 +31,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) UploadAsBot(ctx context.Context, req *pb.BotUploadRequest) (*pb.UploadResponse, error) {
+	response := new(pb.UploadResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "media", "UploadAsBot", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) BeginUpload(ctx context.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
 	response := new(pb.UploadResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "media", "BeginUpload", req, response, c.codec); err != nil {

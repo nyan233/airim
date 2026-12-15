@@ -7,6 +7,10 @@ option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
 service media {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc UploadAsBot(BotUploadRequest) returns (UploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "bot.go";
+  }
   rpc BeginUpload(BeginUploadRequest) returns (UploadResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -60,6 +64,12 @@ message BeginUploadRequest {
 message UploadChunkRequest { string session_token = 1; string resource_id = 2; int64 index = 3; bytes data = 4; }
 message CompleteUploadRequest { string session_token = 1; string resource_id = 2; }
 message UploadResponse { Status status = 1; Asset asset = 2; int64 next_chunk = 3; }
+message BotUploadRequest {
+  int64 bot_user_id = 1;
+  BeginUploadRequest begin = 2;
+  UploadChunkRequest chunk = 3;
+  CompleteUploadRequest complete = 4;
+}
 message DownloadRequest {
   string session_token = 1; string resource_id = 2;
   int64 peer_id = 3; string group_id = 4; int64 msg_id = 5;
