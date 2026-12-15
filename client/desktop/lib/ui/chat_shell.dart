@@ -58,7 +58,6 @@ class _ChatShellState extends State<_DesktopChatShell>
   final search = TextEditingController();
   final searchFocus = FocusNode();
   String get query => search.text.trim().toLowerCase();
-  bool foreground = true;
   bool reading = false;
   ChatModel get m => widget.model;
   @override
@@ -70,7 +69,12 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   void markVisible() {
     final c = m.active;
-    if (!foreground || tab != 0 || reading || c == null || m.unread(c) == 0) {
+    if (!m.inForeground ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        tab != 0 ||
+        reading ||
+        c == null ||
+        m.unread(c) == 0) {
       return;
     }
     reading = true;
@@ -79,7 +83,7 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    foreground = state == AppLifecycleState.resumed;
+    final foreground = state == AppLifecycleState.resumed;
     unawaited(m.run(() => m.setActive(foreground)));
     if (foreground) markVisible();
   }

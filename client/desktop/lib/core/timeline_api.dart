@@ -25,7 +25,7 @@ class TimelineApi {
       model.loggedIn &&
       model.myId == owner &&
       model.state.session.sessionToken == _token;
-  bool get active => current && model.timelineActive;
+  bool get active => current && model.inForeground;
   int get revision => model.timelineRevision.value;
 
   String name(Int64 user) => user == owner

@@ -75,9 +75,10 @@ class ChatModel extends ChangeNotifier {
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
   final timelineRevision = ValueNotifier<int>(0);
-  bool timelineActive = true;
+  bool _inForeground = true;
+  bool get inForeground => _inForeground;
   int get timelineUnread =>
-      timelineActive ? state.timeline.unreadCount.toInt() : 0;
+      inForeground ? state.timeline.unreadCount.toInt() : 0;
 
   void invalidateTimeline() {
     if (!disposed) timelineRevision.value++;
@@ -177,17 +178,24 @@ class ChatModel extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh({bool directory = false}) async {
-    if (_refreshing != null) {
-      await _refreshing;
-      if (!directory) return;
-    }
-    final future = _load(directory);
-    _refreshing = future;
-    try {
-      await future;
-    } finally {
-      _refreshing = null;
+  bool _pendingSnapshot = false;
+  bool _pendingDirectory = false;
+
+  Future<void> refresh({bool directory = false}) {
+    // A later notification may arrive while the first snapshot is being
+    // decoded. Drain it once so the last stream block cannot be missed.
+    _pendingSnapshot = true;
+    _pendingDirectory |= directory;
+    return _refreshing ??= _drainSnapshots().whenComplete(
+      () => _refreshing = null,
+    );
+  }
+
+  Future<void> _drainSnapshots() async {
+    while (_pendingSnapshot && !disposed) {
+      final directory = _pendingDirectory;
+      _pendingDirectory = _pendingSnapshot = false;
+      await _load(directory);
     }
   }
 
@@ -782,12 +790,17 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> setActive(bool active) async {
-    if (timelineActive != active) {
-      timelineActive = active;
-      invalidateTimeline();
-    }
+    // Desktop window and lifecycle callbacks can report the same transition.
+    if (_inForeground == active) return;
+    _inForeground = active;
+    invalidateTimeline();
     if (active && loggedIn) unawaited(run(sync));
-    await core.invoke('runtime/SetActive', RuntimeActive(active: active));
+    // Losing desktop focus hides the feed and pauses read receipts, but the
+    // Go runtime must keep its MQTT subscription until logout or shutdown.
+    if (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      await core.invoke('runtime/SetActive', RuntimeActive(active: active));
+    }
   }
 
   Future<void> shutdown() async {
