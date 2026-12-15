@@ -19,7 +19,7 @@ func PublicError(ctx context.Context, source string, err error) *RemoteError {
 		return remote
 	}
 	slog.ErrorContext(ctx, "business RPC failed", "error", err)
-	return &RemoteError{Source: source, Code: -1, Message: "internal service error"}
+	return &RemoteError{Source: source, Code: rpcerror.SystemError, Message: "internal service error"}
 }
 
 // DiscoveryError means the target RPC was never attempted.

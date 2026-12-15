@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package airim.common;
+
+option go_package = "github.com/nyan233/airim/infra/rpc/rpcerror";
+
+// All services share these two codes. Business codes belong to the source service.
+enum ErrorCode {
+  SUCCESS = 0;
+  SYSTEM_ERROR = -1;
+}
+
+message Status {
+  string source = 1;
+  // Keep the numeric value even when a downstream service owns the code.
+  // It is either a common ErrorCode or a business code from source.
+  int32 code = 2;
+  string message = 3;
+}
