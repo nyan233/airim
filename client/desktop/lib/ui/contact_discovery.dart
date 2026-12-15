@@ -12,6 +12,7 @@ import '../core/social.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
+import 'contact_camera.dart';
 import 'contact_profile.dart';
 import 'platform_media.dart';
 import 'social_sheet.dart';
@@ -89,6 +90,11 @@ class _DiscoveryState extends State<_Discovery> {
   Future<void> scan(bool camera) async {
     Int64? peer;
     await run(() async {
+      if (camera && (Platform.isWindows || Platform.isAndroid)) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        peer = await scanContactCamera(context, api);
+        return;
+      }
       Uint8List? bytes;
       if (camera && Platform.isMacOS) {
         bytes = await const MethodChannel(
@@ -172,7 +178,7 @@ class _DiscoveryState extends State<_Discovery> {
               icon: const Icon(Icons.qr_code),
               label: const Text('我的二维码'),
             ),
-            if (Platform.isMacOS || usesMobileMediaPicker)
+            if (Platform.isWindows || Platform.isMacOS || usesMobileMediaPicker)
               TextButton.icon(
                 onPressed: () => scan(true),
                 icon: const Icon(Icons.qr_code_scanner),
@@ -275,16 +281,18 @@ class _MyQRState extends State<_MyQR> {
     }
   }
 
-  Future<void> save() async {
+  Future<void> save({bool share = false}) async {
+    if (busy || code == null) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
     const filename = 'AirIM-QR.png';
     try {
       widget.api.check();
-      final file = XFile.fromData(
-        Uint8List.fromList(code!.image),
-        mimeType: 'image/png',
-        name: filename,
-      );
-      if (usesMobileMediaPicker) {
+      final png = Uint8List.fromList(code!.image);
+      final file = XFile.fromData(png, mimeType: 'image/png', name: filename);
+      if (share) {
         await SharePlus.instance.share(
           ShareParams(
             files: [file],
@@ -292,19 +300,28 @@ class _MyQRState extends State<_MyQR> {
             sharePositionOrigin: shareOrigin(context),
           ),
         );
+        return;
+      } else if (Platform.isAndroid) {
+        if (!await saveContactQR(widget.api, png)) {
+          return;
+        }
       } else {
         final dest = await getSaveLocation(suggestedName: filename);
         if (dest == null || !mounted) return;
         widget.api.check();
         await file.saveTo(dest.path);
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('二维码已保存')));
-        }
+      }
+      if (mounted && widget.api.current) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('二维码已保存')));
       }
     } catch (e) {
-      if (mounted) setState(() => error = socialError(e));
+      if (mounted && widget.api.current) {
+        error = e is PlatformException ? '无法保存或分享二维码，请重试' : socialError(e);
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -322,9 +339,11 @@ class _MyQRState extends State<_MyQR> {
           onPressed: () => load(img != null),
           child: Text(img == null ? '重试' : '刷新二维码'),
         ),
+        if (img != null && Platform.isAndroid)
+          TextButton(onPressed: save, child: const Text('保存图片')),
         if (img != null)
           FilledButton(
-            onPressed: save,
+            onPressed: () => save(share: usesMobileMediaPicker),
             child: Text(usesMobileMediaPicker ? '分享图片' : '保存图片'),
           ),
       ],
