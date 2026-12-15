@@ -72,6 +72,15 @@ class SocialSession {
     return result.profile.id;
   }
 
+  Future<Int64?> scanFrame(List<int> bytes) async {
+    final result = await call(
+      'runtime/ScanContactFrame',
+      RuntimeContactImage(image: bytes),
+      user.ProfileResponse.fromBuffer,
+    );
+    return result.hasProfile() ? result.profile.id : null;
+  }
+
   Future<void> sendCard(
     ConversationState chat,
     Int64 id,

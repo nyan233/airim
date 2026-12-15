@@ -127,6 +127,18 @@ Future<void> verifySocial(
         await core.invoke('runtime/ContactQR', user.IssueContactQRRequest()),
       );
       check(qr.image.isNotEmpty && qr.image.first == 137, 'missing PNG');
+      final empty = user.ProfileResponse.fromBuffer(
+        await core.invoke(
+          'runtime/ScanContactFrame',
+          RuntimeContactImage(image: [1, 2]),
+        ),
+      );
+      check(!empty.hasProfile() && !scanned, 'unreadable frame was submitted');
+      final camera = user.ProfileResponse.fromBuffer(
+        await core.invoke('runtime/ScanContactFrame', qr),
+      );
+      check(scanned && camera.profile.id == Int64(12), 'binary camera QR');
+      scanned = false;
       final resolved = user.ProfileResponse.fromBuffer(
         await core.invoke('runtime/ScanContactQR', qr),
       );

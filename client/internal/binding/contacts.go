@@ -35,12 +35,17 @@ func (c *Client) contact(ctx context.Context, request *pb.InvokeRequest) (proto.
 			return nil, err
 		}
 		return &pb.RuntimeContactImage{Image: buf.Bytes(), ExpiresAt: code.ExpiresAt}, nil
-	case "runtime/ScanContactQR":
+	case "runtime/ScanContactQR", "runtime/ScanContactFrame":
 		in := new(pb.RuntimeContactImage)
 		if err := unmarshal(in); err != nil {
 			return nil, err
 		}
 		payload, err := contactqr.Decode(in.Image)
+		// Most live frames contain no readable code. Keep looking locally,
+		// but propagate errors from resolving an actual binary QR.
+		if err != nil && request.Route == "runtime/ScanContactFrame" {
+			return &userpb.ProfileResponse{}, nil
+		}
 		if err != nil {
 			return nil, errors.New("无法识别二维码，请选择清晰的 AirIM 个人二维码图片")
 		}
