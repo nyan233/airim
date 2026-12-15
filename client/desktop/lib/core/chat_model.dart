@@ -55,6 +55,10 @@ String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
 String messageText(msg.Entry e) {
   if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+  if (e.content.hasContactCard()) {
+    return '[个人名片] ${e.content.contactCard.userName}';
+  }
+  if (e.kind == msg.Kind.KIND_MULTI_BLOCK) return '[机器人回复]';
   if (e.content.hasText()) return e.content.text.text;
   if (e.content.hasRichText()) {
     return e.content.richText.nodes.map((n) => n.text).join();
@@ -85,10 +89,20 @@ class ChatModel extends ChangeNotifier {
   }
 
   int get totalUnread => conversations.fold(0, (count, c) => count + unread(c));
+  bool activeApplication(contact.Contact c) =>
+      c.state == contact.State.STATE_PENDING &&
+      (c.expiresAtMs == Int64.ZERO ||
+          c.expiresAtMs.toInt() > DateTime.now().millisecondsSinceEpoch);
+  Greeting? greeting(ConversationState c) {
+    if (c.groupId.isNotEmpty) return null;
+    for (final g in state.greetings) {
+      if (g.peerId == c.peerId) return g;
+    }
+    return null;
+  }
+
   int get pendingApplications => contacts
-      .where(
-        (c) => c.state == contact.State.STATE_PENDING && c.requestedBy != myId,
-      )
+      .where((c) => activeApplication(c) && c.requestedBy != myId)
       .length;
   String displayText(ConversationState c, msg.Entry e) {
     if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
@@ -220,23 +234,14 @@ class ChatModel extends ChangeNotifier {
       invalidateTimeline();
     }
     if (directory && loggedIn) {
-      final allContacts = <contact.Contact>[];
-      for (final filter in [
-        contact.State.STATE_ACCEPTED,
-        contact.State.STATE_PENDING,
-      ]) {
-        var after = Int64.ZERO;
-        do {
-          final page = await call(
-            'contact/List',
-            contact.ListRequest(state: filter, afterPeerId: after, limit: 100),
-            contact.ListResponse.fromBuffer,
-          );
-          allContacts.addAll(page.contacts);
-          after = page.nextPeerId;
-        } while (after != Int64.ZERO);
-      }
-      contacts = allContacts;
+      // Use the same versioned relationships and greetings as the Go runtime.
+      await core.invoke('runtime/RefreshContacts', Empty());
+      state = await call('runtime/Snapshot', Empty(), RuntimeState.fromBuffer);
+      if (!loggedIn || disposed) return;
+      contacts = [
+        ...state.contacts,
+        ...state.applications.where(activeApplication),
+      ];
       final allGroups = <group.Group>[];
       var afterGroup = '';
       do {
@@ -364,7 +369,9 @@ class ChatModel extends ChangeNotifier {
     for (final p in contacts) {
       if (p.peerId == c.peerId && p.remark.isNotEmpty) return p.remark;
     }
-    return profiles['${c.peerId}']?.name ?? '用户 ${c.peerId}';
+    return profiles['${c.peerId}']?.name ??
+        greeting(c)?.name ??
+        '用户 ${c.peerId}';
   }
 
   List<ConversationState> get conversations {
@@ -378,6 +385,12 @@ class ChatModel extends ChangeNotifier {
       values.putIfAbsent(
         conversationKey(p.peerId, ''),
         () => ConversationState(peerId: p.peerId),
+      );
+    }
+    for (final g in state.greetings) {
+      values.putIfAbsent(
+        conversationKey(g.peerId, ''),
+        () => ConversationState(peerId: g.peerId),
       );
     }
     for (final g in groups) {
@@ -431,6 +444,13 @@ class ChatModel extends ChangeNotifier {
   Future<void> select(ConversationState c, {bool markAsRead = true}) async {
     selected = conversationKey(c.peerId, c.groupId);
     _notify();
+    if (greeting(c) != null) {
+      await core.invoke(
+        'runtime/OpenPrivateChat',
+        RuntimeContactTarget(ownerId: myId, peerId: c.peerId),
+      );
+      await refresh();
+    }
     if (markAsRead) await markRead(c);
   }
 
