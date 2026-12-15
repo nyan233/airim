@@ -14,11 +14,10 @@
 | 7 | `LinkContent`，原始 HTTP(S) URL、可选标题、说明和内嵌 PNG 图标 |
 | 8 | `EncryptedContent`，私聊的协议标识、逐设备密文信封及加密媒体资源引用 |
 
-网关发送文字的 JSON 形状如下。
+向网关发送文字时使用 `IM_SESSION_ID` 请求头，JSON 正文示例如下。
 
 ```json
 {
-  "session_token": "…",
   "peer_id": 123,
   "client_msg_id": "example-1",
   "kind": 1,
@@ -27,6 +26,14 @@
 ```
 
 纯文字上限 8 KiB，序列化正文上限 12 KiB。外部链接由客户端提取预览和打开，消息服务只保留链接字段，不代为访问网站。普通链接的 `logo_png` 不超过 4096 字节，PNG 尺寸不超过 128×128；JSON 二进制字段使用 Base64。已有开发输入应切换到结构化正文。测试旧版本留下的本地消息数据时，使用新的开发数据库。
+
+## 机器人多块消息
+
+`KIND_MULTI_BLOCK = 10` 只标识主表里的消息头。普通 IM 发送接口不接受这个类型。`SendAsBot`、`AppendBlock`、`FinishStream` 仅接受来自 bot 的内部 RPC。首块创建一条 `message_meta`，全部内容从块 0 起写入 `message_multi_block`。每个内容块都复用本服务的 `Kind` 和 `MessageContent`，不产生 `message_payloads` 副本。文本直接拼接，换行要写在文本内。
+
+每次写入都登记 `message.block.written`，首块额外登记一次 `message.new`。用 `message/ListBlocks` 按会话和 `msg_id` 读取，首次不传 `after_block_id`，之后传上次连续保存的块号，单页最多 50 块。`has_more=false` 只表示已到当前末尾，收到 `type=end` 才算结束。发起人可用 `message/CancelStream` 主动停止。`is_finished` 和 `finished_normally` 只保存在服务端。首块满 24 小时后禁止新增块，启动时与每日零点自动补齐到期消息的结束块。
+
+[机器人服务与演示](../bot/README.md) · [协议设计](../../docs/BOT_PLATFORM.md)
 
 ## 个人名片消息
 

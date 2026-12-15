@@ -2,6 +2,12 @@
 
 客户端 Go 模块位于 `client/`。Go 程序、原生 C ABI 和浏览器 WebAssembly 都使用同一个 Go 运行时处理设备会话、待发送队列、消息补拉和实时事件。
 
+## 在 TUI 体验机器人
+
+先按[机器人接入指南](../service/bot/README.md)运行演示回调。登录后输入 `/bots` 查看公开机器人。`/bot-add <bot_id> all` 确认授权并打开私聊，`/bot-invite <code>` 可预览未上架的机器人。文本流会原位更新，`/stop <msg_id>` 停止自己发起的生成，`/history` 补拉并查看完整内容。
+
+`/mybots` 查看已安装的机器人，`/bot-use <username>` 选中，`/bot-menu` 列出命令和按钮。群聊里先选择群，再执行 `/bot-use <username> group` 和 `/at <正文>`。已有登录状态时可以直接运行 `go -C client run ./cmd/airim-tui -bot <username>`。
+
 ## 在两个终端聊天
 
 TUI 通过[按名字搜索、个人码或名片](../service/user/README.md#添加联系人与用户资料)预览资料，确认后提交申请。数字搜索词也只匹配昵称。处理已有申请、选择会话和邀请好友仍可使用列表里的用户 ID。
