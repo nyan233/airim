@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -154,6 +155,7 @@ func trimTrailingSlash(value string) string {
 func (s *Server) toProfile(user *model.User) *pb.Profile {
 	return &pb.Profile{
 		Id:        user.Id,
+		IsBot:     strings.HasPrefix(user.Account, "bot:"),
 		Name:      user.Name,
 		AvatarUrl: user.AvatarUrl,
 		Gender:    user.Gender,

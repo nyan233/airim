@@ -1077,6 +1077,7 @@ type AccessResponse struct {
 	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	CanRead       bool                   `protobuf:"varint,2,opt,name=can_read,json=canRead,proto3" json:"can_read,omitempty"`
 	CanSend       bool                   `protobuf:"varint,3,opt,name=can_send,json=canSend,proto3" json:"can_send,omitempty"`
+	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1130,6 +1131,13 @@ func (x *AccessResponse) GetCanSend() bool {
 		return x.CanSend
 	}
 	return false
+}
+
+func (x *AccessResponse) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
 }
 
 type DeliveryRequest struct {
@@ -1328,11 +1336,12 @@ const file_group_api_proto_rawDesc = "" +
 	"\rnext_group_id\x18\x03 \x01(\tR\vnextGroupId\"C\n" +
 	"\rAccessRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\x03R\x06userId\"s\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x9a\x01\n" +
 	"\x0eAccessResponse\x12+\n" +
 	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12\x19\n" +
 	"\bcan_read\x18\x02 \x01(\bR\acanRead\x12\x19\n" +
-	"\bcan_send\x18\x03 \x01(\bR\acanSend\"f\n" +
+	"\bcan_send\x18\x03 \x01(\bR\acanSend\x12%\n" +
+	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\"f\n" +
 	"\x0fDeliveryRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x02 \x01(\x03R\vafterUserId\x12\x14\n" +
@@ -1418,32 +1427,33 @@ var file_group_api_proto_depIdxs = []int32{
 	2,  // 9: airim.group.GroupsResponse.status:type_name -> airim.group.Status
 	3,  // 10: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
 	2,  // 11: airim.group.AccessResponse.status:type_name -> airim.group.Status
-	2,  // 12: airim.group.DeliveryResponse.status:type_name -> airim.group.Status
-	5,  // 13: airim.group.group.Create:input_type -> airim.group.CreateRequest
-	6,  // 14: airim.group.group.Get:input_type -> airim.group.GroupRequest
-	7,  // 15: airim.group.group.Update:input_type -> airim.group.UpdateRequest
-	9,  // 16: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
-	9,  // 17: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
-	10, // 18: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
-	12, // 19: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
-	14, // 20: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
-	16, // 21: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
-	18, // 22: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
-	8,  // 23: airim.group.group.Create:output_type -> airim.group.GroupResponse
-	8,  // 24: airim.group.group.Get:output_type -> airim.group.GroupResponse
-	8,  // 25: airim.group.group.Update:output_type -> airim.group.GroupResponse
-	11, // 26: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
-	11, // 27: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
-	11, // 28: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
-	13, // 29: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
-	15, // 30: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
-	17, // 31: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
-	19, // 32: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
-	23, // [23:33] is the sub-list for method output_type
-	13, // [13:23] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	1,  // 12: airim.group.AccessResponse.role:type_name -> airim.group.Role
+	2,  // 13: airim.group.DeliveryResponse.status:type_name -> airim.group.Status
+	5,  // 14: airim.group.group.Create:input_type -> airim.group.CreateRequest
+	6,  // 15: airim.group.group.Get:input_type -> airim.group.GroupRequest
+	7,  // 16: airim.group.group.Update:input_type -> airim.group.UpdateRequest
+	9,  // 17: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
+	9,  // 18: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
+	10, // 19: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
+	12, // 20: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
+	14, // 21: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
+	16, // 22: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
+	18, // 23: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
+	8,  // 24: airim.group.group.Create:output_type -> airim.group.GroupResponse
+	8,  // 25: airim.group.group.Get:output_type -> airim.group.GroupResponse
+	8,  // 26: airim.group.group.Update:output_type -> airim.group.GroupResponse
+	11, // 27: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
+	11, // 28: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
+	11, // 29: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
+	13, // 30: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
+	15, // 31: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
+	17, // 32: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
+	19, // 33: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
+	24, // [24:34] is the sub-list for method output_type
+	14, // [14:24] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_group_api_proto_init() }

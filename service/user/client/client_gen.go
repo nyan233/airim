@@ -31,6 +31,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) CreateBotAccount(ctx context.Context, req *pb.CreateBotAccountRequest) (*pb.ProfileResponse, error) {
+	response := new(pb.ProfileResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "CreateBotAccount", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.AuthResponse, error) {
 	response := new(pb.AuthResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "Register", req, response, c.codec); err != nil {

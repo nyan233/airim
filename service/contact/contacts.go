@@ -175,6 +175,13 @@ func (s *Server) Apply(ctx context.Context, req *pb.ApplyRequest) (*pb.ContactRe
 	if err != nil {
 		return nil, err
 	}
+	profile, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: peer})
+	if err != nil {
+		return nil, err
+	}
+	if profile.GetProfile().GetIsBot() {
+		return nil, reject(pb.ErrorCode_CONTACT_FORBIDDEN, "use bot installation")
+	}
 	id := req.GetRequestId()
 	if strings.TrimSpace(id) == "" || len(id) > 128 || !utf8.ValidString(id) {
 		return nil, reject(pb.ErrorCode_CONTACT_INVALID_ARGUMENT, "request_id required (max 128 bytes)")

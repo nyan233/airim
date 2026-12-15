@@ -59,8 +59,12 @@ func (s *Server) AddMember(ctx context.Context, req *pb.MemberRequest) (*pb.Memb
 	if req.GetUserId() <= 0 {
 		return nil, reject(pb.ErrorCode_GROUP_INVALID_ARGUMENT, "invalid user_id")
 	}
-	if _, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: req.UserId}); err != nil {
+	p, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: req.UserId})
+	if err != nil {
 		return nil, err
+	}
+	if p.GetProfile().GetIsBot() && rpc.HeadersFromContext(ctx).FromService != "bot" {
+		return nil, reject(pb.ErrorCode_GROUP_FORBIDDEN, "use bot installation")
 	}
 	return s.changeMember(ctx, req.GetSessionToken(), req.GetGroupId(), req.GetUserId(), func(tx *db.Tx, actor, row *model.Member) (*pb.Member, error) {
 		if actor == nil || actor.Role < admin {

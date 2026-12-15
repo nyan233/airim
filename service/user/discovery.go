@@ -143,7 +143,7 @@ func (s *Server) SearchProfiles(ctx context.Context, req *pb.SearchProfilesReque
 				where[0].Comparison = db.Greater
 			}
 			var rows []model.User
-			if err := tx.Select(ctx, &rows, db.Query{Columns: []string{"id", "name", "avatar_url", "signature"}, Where: where, Order: []db.Order{{Column: "name"}, {Column: "id"}}, Limit: &size}); err != nil {
+			if err := tx.Select(ctx, &rows, db.Query{Columns: []string{"id", "name", "avatar_url", "signature", "account"}, Where: where, Order: []db.Order{{Column: "name"}, {Column: "id"}}, Limit: &size}); err != nil {
 				return err
 			}
 			for _, row := range rows {
@@ -151,7 +151,7 @@ func (s *Server) SearchProfiles(ctx context.Context, req *pb.SearchProfilesReque
 					return nil
 				}
 				name, after = row.Name, row.Id
-				if row.Id == owner.Id {
+				if row.Id == owner.Id || strings.HasPrefix(row.Account, "bot:") {
 					continue
 				}
 				ok, err := discoverable(ctx, tx, owner.Id, row.Id)

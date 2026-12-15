@@ -210,6 +210,7 @@ func (s *Server) CheckAccess(ctx context.Context, req *pb.AccessRequest) (*pb.Ac
 			return err
 		}
 		res.CanRead = true
+		res.Role = pb.Role(m.Role)
 		res.CanSend = !m.Muted && (!g.Muted || pb.Role(m.Role) >= pb.Role_ROLE_ADMIN)
 		return nil
 	})

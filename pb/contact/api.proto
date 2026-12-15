@@ -7,6 +7,10 @@ option go_package = "github.com/nyan233/airim/service/contact/client/pb;pb";
 service contact {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc InstallBot(PeerRequest) returns (ContactResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "bot.go";
+  }
   rpc Get(PeerRequest) returns (ContactResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "contacts.go";

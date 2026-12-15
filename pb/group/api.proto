@@ -81,6 +81,6 @@ message MembersResponse { Status status = 1; repeated Member members = 2; int64 
 message ListMyGroupsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
 message GroupsResponse { Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
 message AccessRequest { string group_id = 1; int64 user_id = 2; }
-message AccessResponse { Status status = 1; bool can_read = 2; bool can_send = 3; }
+message AccessResponse { Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; }
 message DeliveryRequest { string group_id = 1; int64 after_user_id = 2; uint32 limit = 3; }
 message DeliveryResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }

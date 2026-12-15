@@ -38,6 +38,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "contact",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "InstallBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Apply", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Respond", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -48,6 +49,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "CheckRelationship", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) InstallBot(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+	response, err := m.server.InstallBot(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) Get(ctx *lrpcctx.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {

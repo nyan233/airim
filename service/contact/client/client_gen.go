@@ -31,6 +31,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) InstallBot(ctx context.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
+	response := new(pb.ContactResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "InstallBot", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Get(ctx context.Context, req *pb.PeerRequest) (*pb.ContactResponse, error) {
 	response := new(pb.ContactResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "Get", req, response, c.codec); err != nil {

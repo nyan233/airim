@@ -9,6 +9,10 @@ option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
 service user {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc CreateBotAccount(CreateBotAccountRequest) returns (ProfileResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "bot.go";
+  }
   rpc Register(RegisterRequest) returns (AuthResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -104,6 +108,7 @@ message Profile {
   int64 created_at = 7;
   // Unix time in seconds.
   int64 updated_at = 8;
+  bool is_bot = 9;
 }
 
 message RegisterRequest {
@@ -310,3 +315,5 @@ message ContactQRResponse { Status status = 1; ContactQRCode code = 2; }
 message ResolveContactQRRequest { string session_token = 1; ContactQRCode code = 2; }
 message AllowedPeersRequest { int64 user_id = 1; repeated int64 peer_ids = 2; }
 message AllowedPeersResponse { Status status = 1; repeated int64 peer_ids = 2; repeated int64 block_versions = 3; }
+
+message CreateBotAccountRequest { string bot_id = 1; string name = 2; string description = 3; string avatar_url = 4; }
