@@ -104,18 +104,27 @@ func (r *Runtime) SendMessage(ctx context.Context, message *messagepb.SendReques
 			}
 		}
 		pending := &clientpb.PendingSend{ClientMsgId: id, PeerId: key.peer, GroupId: key.group, Kind: message.GetKind(), Content: message.GetContent()}
-		for _, existing := range state.PendingSends {
-			if existing.GetClientMsgId() == id && existing.GetPeerId() == key.peer && existing.GetGroupId() == key.group {
-				if !proto.Equal(existing, pending) {
-					return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
+		var existing *clientpb.PendingSend
+		if f := failedSend(state, pending); f != nil {
+			// A manual retry stays out of the automatic replay queue.
+			existing = f.Send
+		} else {
+			for _, p := range state.PendingSends {
+				if sameSend(p, pending) {
+					existing = p
+					break
 				}
-				entry, err = r.sendPending(ctx, state, token, existing)
-				return err
 			}
 		}
-		state.PendingSends = append(state.PendingSends, pending)
-		if err := r.commit(state); err != nil {
-			return err
+		if existing != nil {
+			if !proto.Equal(existing, pending) {
+				return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
+			}
+		} else {
+			state.PendingSends = append(state.PendingSends, pending)
+			if err := r.commit(state); err != nil {
+				return err
+			}
 		}
 		entry, err = r.sendPending(ctx, state, token, pending)
 		return err
@@ -135,7 +144,14 @@ func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState,
 	entry := response.GetMessage()
 	if err != nil {
 		var remote *rpcerror.RemoteError
-		if !errors.As(err, &remote) || remote.Source == "user" && remote.Code == int32(userpb.ErrorCode_USER_UNAUTHENTICATED) {
+		if sendForbidden(err) || failedSend(state, pending) != nil {
+			if saveErr := r.recordFailure(ctx, state, pending, err); saveErr != nil {
+				// Never auto-send a denied message, even if SQLite is not
+				// writable. Preserve the previous durable row on a retry.
+				state = r.cloneState()
+				err = fmt.Errorf("save failed message: %w", saveErr)
+			}
+		} else if !errors.As(err, &remote) || remote.Source == "user" && remote.Code == int32(userpb.ErrorCode_USER_UNAUTHENTICATED) {
 			return nil, err
 		}
 	} else {
@@ -144,9 +160,12 @@ func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState,
 		}
 		conversation := conversationFor(state, conversationKey{peer: pending.PeerId, group: pending.GroupId})
 		mergeEntries(conversation, entry)
+		if err := r.confirmFailed(state, conversation, []*messagepb.Entry{entry}); err != nil {
+			return nil, err
+		}
 	}
 	state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool {
-		return p.GetClientMsgId() == pending.ClientMsgId && p.GetPeerId() == pending.PeerId && p.GetGroupId() == pending.GroupId
+		return sameSend(p, pending)
 	})
 	return entry, errors.Join(err, r.commit(state))
 }
@@ -165,11 +184,19 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 		if expectedToken != "" && token != expectedToken {
 			return context.Canceled
 		}
+		if len(state.PendingSends) > 0 {
+			// A previous SQLite write may have succeeded even if the
+			// following snapshot write failed. Never replay such a message.
+			if err := r.restoreFailed(state); err != nil {
+				return err
+			}
+		}
 		for _, pending := range slices.Clone(state.PendingSends) {
 			if _, err := r.sendPending(ctx, state, token, pending); err != nil {
-				r.emitError(err)
-				// Re-read durable state after a failed write while processing the queue.
 				state = r.cloneState()
+				if failedSend(state, pending) == nil {
+					r.emitError(err)
+				}
 			}
 		}
 		return r.syncConversations(ctx, state, token)
@@ -277,6 +304,9 @@ func (r *Runtime) syncConversation(ctx context.Context, state *clientpb.RuntimeS
 			return err
 		}
 		mergeEntries(conversation, page.Messages...)
+		if err := r.confirmFailed(state, conversation, page.Messages); err != nil {
+			return err
+		}
 		conversation.Cursor = page.Cursor
 		if err := r.commit(state); err != nil {
 			return err
