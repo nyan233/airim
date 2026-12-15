@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:path_provider/path_provider.dart';
 import 'media_transfers.dart';
+import 'failed_messages.dart';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -256,6 +257,9 @@ class ChatModel extends ChangeNotifier {
       groups = allGroups;
       final ids = {
         ...contacts.map((c) => c.peerId),
+        ...state.failedSends
+            .where((f) => f.send.groupId.isEmpty)
+            .map((f) => f.send.peerId),
         ...state.conversations
             .where((c) => c.groupId.isEmpty)
             .map((c) => c.peerId),
@@ -283,6 +287,14 @@ class ChatModel extends ChangeNotifier {
       }
       for (final c in state.conversations) {
         await privacy.decrypt(state, c, messages(c));
+      }
+      for (final f in state.failedSends) {
+        if (f.send.kind != msg.Kind.KIND_ENCRYPTED) continue;
+        final chat = ConversationState(
+          peerId: f.send.peerId,
+          groupId: f.send.groupId,
+        );
+        await privacy.decrypt(state, chat, [f.forDisplay(myId)]);
       }
     }
     _notify();
@@ -399,12 +411,33 @@ class ChatModel extends ChangeNotifier {
         () => ConversationState(groupId: g.groupId),
       );
     }
+    final failedTimes = <String, Int64>{};
+    for (final f in state.failedSends) {
+      final key = conversationKey(f.send.peerId, f.send.groupId);
+      values.putIfAbsent(
+        key,
+        () => ConversationState(peerId: f.send.peerId, groupId: f.send.groupId),
+      );
+      failedTimes[key] = f.createdAtMs;
+    }
     final result = values.values.toList();
+    Int64 time(ConversationState c) {
+      final latest =
+          greeting(c)?.acceptedAtMs ??
+          (c.messages.isEmpty ? Int64.ZERO : c.messages.last.sentAtMs);
+      final failed =
+          failedTimes[conversationKey(c.peerId, c.groupId)] ?? Int64.ZERO;
+      return failed > latest ? failed : latest;
+    }
+
+    bool pinned(ConversationState c) =>
+        greeting(c)?.pinned ??
+        preferences[conversationKey(c.peerId, c.groupId)]?.pinned ??
+        false;
     result.sort(
-      (a, b) => (b.messages.isEmpty ? Int64.ZERO : b.messages.last.sentAtMs)
-          .compareTo(
-            a.messages.isEmpty ? Int64.ZERO : a.messages.last.sentAtMs,
-          ),
+      (a, b) => pinned(a) != pinned(b)
+          ? (pinned(a) ? -1 : 1)
+          : time(b).compareTo(time(a)),
     );
     return result;
   }
@@ -429,6 +462,29 @@ class ChatModel extends ChangeNotifier {
       entries[e.msgId] = e;
     }
     return entries.values.toList()..sort((a, b) => a.msgId.compareTo(b.msgId));
+  }
+
+  List<ChatRow> chatRows(ConversationState c) {
+    final rows = <ChatRow>[];
+    final failed = state.failedSends.where((f) => f.belongsTo(c)).iterator;
+    var more = failed.moveNext();
+    void appendFailure() {
+      final f = failed.current;
+      rows.add((entry: f.forDisplay(myId), failure: f));
+      more = failed.moveNext();
+    }
+
+    // Preserve server sequence order, including when timestamps tie.
+    for (final e in messages(c)) {
+      while (more && failed.current.createdAtMs < e.sentAtMs) {
+        appendFailure();
+      }
+      rows.add((entry: e, failure: null));
+    }
+    while (more) {
+      appendFailure();
+    }
+    return rows;
   }
 
   int unread(ConversationState c) => c.messages
@@ -493,8 +549,7 @@ class ChatModel extends ChangeNotifier {
     String clientMsgId, {
     Set<String>? encryptedDevices,
   }) async {
-    await core.invoke(
-      'runtime/Send',
+    await submit(
       encryptedDevices != null
           ? await privacy.seal(
               state,
@@ -511,14 +566,73 @@ class ChatModel extends ChangeNotifier {
               content: msg.MessageContent(text: msg.TextContent(text: text)),
             ),
     );
-    if (encryptedDevices != null) {
-      try {
-        await privacy.acknowledged(clientMsgId);
-      } catch (e) {
-        privacyProblem = e.toString();
-      }
+  }
+
+  final _sending = <(Int64, Int64, String, String)>{};
+  bool isSending(PendingSend send) =>
+      _sending.contains((myId, send.peerId, send.groupId, send.clientMsgId));
+
+  Future<void> retry(FailedSend failure) async {
+    if (!loggedIn || !state.failedSends.any((f) => identical(f, failure))) {
+      return;
     }
-    await refresh();
+    final p = failure.send;
+    await submit(
+      msg.SendRequest(
+        sessionToken: state.session.sessionToken,
+        peerId: p.peerId,
+        groupId: p.groupId,
+        clientMsgId: p.clientMsgId,
+        kind: p.kind,
+        content: p.content,
+      ),
+      retrying: true,
+    );
+  }
+
+  Future<void> submit(msg.SendRequest request, {bool retrying = false}) async {
+    final token = state.session.sessionToken;
+    final id = request.clientMsgId;
+    final key = (myId, request.peerId, request.groupId, id);
+    if (!_sending.add(key)) return;
+    if (retrying) _notify();
+    try {
+      try {
+        await core.invoke('runtime/Send', request);
+      } on CoreException catch (error) {
+        if (!retrying &&
+            (error.source != 'message' ||
+                error.code != msg.ErrorCode.MESSAGE_FORBIDDEN.value)) {
+          rethrow;
+        }
+        await refresh();
+        if (token != state.session.sessionToken) return;
+        // Clear the composer only after the core has saved this exact send.
+        if (!state.failedSends.any(
+          (f) =>
+              f.send.clientMsgId == id &&
+              f.send.peerId == request.peerId &&
+              f.send.groupId == request.groupId &&
+              f.error.source == error.source &&
+              f.error.code == error.code,
+        )) {
+          rethrow;
+        }
+        return;
+      }
+      if (token != state.session.sessionToken) return;
+      if (request.kind == msg.Kind.KIND_ENCRYPTED) {
+        try {
+          await privacy.acknowledged(id);
+        } catch (e) {
+          privacyProblem = e.toString();
+        }
+      }
+      await refresh();
+    } finally {
+      _sending.remove(key);
+      _notify();
+    }
   }
 
   Map<String, dynamic>? privatePayload(ConversationState c, msg.Entry e) {
@@ -563,15 +677,7 @@ class ChatModel extends ChangeNotifier {
             resourceIds: [attachment.resourceId],
             mediaPayload: true,
           );
-    await core.invoke('runtime/Send', request);
-    if (devices != null) {
-      try {
-        await privacy.acknowledged(id);
-      } catch (e) {
-        privacyProblem = '$e';
-      }
-    }
-    await refresh();
+    await submit(request);
   }
 
   Future<void> sendLink(
@@ -602,15 +708,7 @@ class ChatModel extends ChangeNotifier {
             devices,
             mediaPayload: true,
           );
-    await core.invoke('runtime/Send', request);
-    if (devices != null) {
-      try {
-        await privacy.acknowledged(id);
-      } catch (e) {
-        privacyProblem = '$e';
-      }
-    }
-    await refresh();
+    await submit(request);
   }
 
   Future<void>? _syncing;

@@ -266,7 +266,7 @@ class PrivacyController {
   }
 
   String cacheKey(ConversationState c, m.Entry e) =>
-      '${c.peerId}/${c.groupId}/${e.senderId}/${e.msgId}';
+      '${c.peerId}/${c.groupId}/${e.senderId}/${e.msgId == Int64.ZERO ? "local-${e.clientMsgId}" : e.msgId}';
   Future<void> decrypt(
     RuntimeState state,
     ConversationState c,
@@ -289,9 +289,15 @@ class PrivacyController {
         }.contains(e.content.encrypted.protocol)) {
           throw StateError('不支持的加密协议');
         }
-        final envelope = SealedEnvelope.fromBuffer(
-          e.content.encrypted.envelopes.single.ciphertext,
-        );
+        // Rejected sends retain the entire sealed request. Open only the
+        // local sender copy, leaving all recipient envelopes intact for retry.
+        final envelopes = e.content.encrypted.envelopes;
+        final device = e.msgId == Int64.ZERO
+            ? envelopes.firstWhere(
+                (item) => item.deviceId == state.session.deviceId,
+              )
+            : envelopes.single;
+        final envelope = SealedEnvelope.fromBuffer(device.ciphertext);
         final pin =
             (record['verified'] as Map?)?[deviceKey(envelope.sender)]
                 as String?;
