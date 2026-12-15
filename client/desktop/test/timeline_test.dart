@@ -247,7 +247,8 @@ void main() {
         expect(find.text('雨停了，今天沿着河边走了很久。'), findsOneWidget);
         expect(find.text('example.org'), findsOneWidget);
         expect(core.reads, isEmpty);
-        await capture(t, 'timeline-${size.width.toInt()}');
+        final platform = Theme.of(t.element(find.byType(ChatShell))).platform;
+        await capture(t, 'timeline-${platform.name}-${size.width.toInt()}');
         await t.tap(find.text('赞').first);
         await settle(t);
         expect(core.liked, isTrue);
@@ -269,11 +270,64 @@ void main() {
         expect(find.text('收到'), findsNothing);
         expect(t.takeException(), isNull);
       },
-      variant: TargetPlatformVariant.only(
-        size.width < 500 ? TargetPlatform.android : TargetPlatform.windows,
-      ),
+      variant: size.width < 500
+          ? TargetPlatformVariant.only(TargetPlatform.android)
+          : const TargetPlatformVariant({
+              TargetPlatform.windows,
+              TargetPlatform.macOS,
+            }),
     );
   }
+  testWidgets(
+    'desktop timeline opens the publish menu at the button and keeps chat drafts',
+    (t) async {
+      final core = _Core();
+      final model = await _start(t, core, const Size(760, 560));
+      final first = ConversationState(peerId: core.peer);
+      final second = ConversationState(peerId: Int64(19));
+      model.state.conversations.addAll([first, second]);
+      await model.select(first, markAsRead: false);
+      await settle(t);
+      final editor = find.byKey(const ValueKey('message-input'));
+      await t.enterText(editor, '聊到这里，稍后继续');
+      await t.tap(find.byTooltip('朋友圈'));
+      await settle(t);
+      final publish = find.byTooltip('发布动态');
+      expect(find.text('发布动态'), findsOneWidget);
+      final button = t.getRect(publish);
+      await t.tap(publish);
+      await settle(t);
+      expect(find.text('分享链接'), findsOneWidget);
+      expect(find.text('视频'), findsOneWidget);
+      final photo = find.text('图文');
+      expect(t.getCenter(photo).dy - button.bottom, inInclusiveRange(0, 80));
+      await t.tapAt(const Offset(130, 180));
+      await settle(t);
+      expect(photo, findsNothing);
+      expect(core.published, isEmpty);
+      await t.tap(find.byTooltip('聊天'));
+      await settle(t);
+      expect(t.widget<TextField>(editor).controller!.text, '聊到这里，稍后继续');
+      await model.select(second, markAsRead: false);
+      await settle(t);
+      expect(t.widget<TextField>(editor).controller!.text, isEmpty);
+      await model.select(first, markAsRead: false);
+      await settle(t);
+      expect(t.widget<TextField>(editor).controller!.text, '聊到这里，稍后继续');
+
+      // A new session can have the same selected conversation.
+      core.snapshot = model.state.deepCopy()
+        ..session.sessionToken = 'next-session';
+      await model.refresh();
+      await settle(t);
+      expect(t.widget<TextField>(editor).controller!.text, isEmpty);
+      expect(core.sends, isEmpty);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
   testWidgets('permission deadline stops a pending video download', (t) async {
     final core = _Core();
     core.post.content = pb.PostContent(video: pb.Video(videoId: 'image'));

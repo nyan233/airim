@@ -7,6 +7,7 @@ import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
 import '../core/timeline_api.dart';
 import '../generated/timeline/api.pb.dart' as pb;
+import 'adaptive_dialog.dart';
 import 'theme.dart';
 import 'timeline_compose.dart';
 import 'timeline_media.dart';
@@ -312,8 +313,8 @@ class _TimelinePageState extends State<TimelinePage> {
     }
   }
 
-  Future<void> compose() async {
-    final kind = await showModalBottomSheet<PostKind>(
+  Future<void> compose([PostKind? kind]) async {
+    kind ??= await showModalBottomSheet<PostKind>(
       context: context,
       useSafeArea: true,
       builder: (ctx) => SafeArea(
@@ -397,10 +398,9 @@ class _TimelinePageState extends State<TimelinePage> {
               onPressed: () => _settings(context, api, widget.author),
             ),
           if (home || mine)
-            IconButton(
-              tooltip: '发布动态',
-              icon: const Icon(Icons.add_box_outlined, color: green),
-              onPressed: compose,
+            Padding(
+              padding: EdgeInsets.only(left: usesMobileLayout(context) ? 0 : 8),
+              child: publishButton(),
             ),
           if (home || mine)
             PopupMenuButton<String>(
@@ -526,6 +526,51 @@ class _TimelinePageState extends State<TimelinePage> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget publishButton() {
+    if (usesMobileLayout(context)) {
+      return IconButton(
+        tooltip: '发布动态',
+        icon: const Icon(Icons.add_box_outlined, color: green),
+        onPressed: compose,
+      );
+    }
+    return PopupMenuButton<PostKind>(
+      tooltip: '发布动态',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      borderRadius: BorderRadius.circular(8),
+      onSelected: compose,
+      itemBuilder: (_) => [
+        for (final kind in PostKind.values)
+          PopupMenuItem(
+            value: kind,
+            child: Row(
+              children: [
+                Icon(kind.icon, size: 19, color: green),
+                const SizedBox(width: 12),
+                Text(kind.label),
+              ],
+            ),
+          ),
+      ],
+      child: Ink(
+        decoration: BoxDecoration(
+          color: green,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add, color: Colors.white, size: 18),
+            SizedBox(width: 5),
+            Text('发布动态', style: TextStyle(color: Colors.white, fontSize: 14)),
+          ],
         ),
       ),
     );

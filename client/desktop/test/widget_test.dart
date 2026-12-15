@@ -71,6 +71,10 @@ class FakeCore implements ClientCore {
 Future<void> loadFonts() async {
   final fonts = <String, String>{
     'Roboto': '/System/Library/Fonts/Supplemental/Arial.ttf',
+    if (Platform.isMacOS) ...{
+      '.AppleSystemUIFont': '/System/Library/Fonts/SFNS.ttf',
+      'Segoe UI': '/System/Library/Fonts/Supplemental/Arial.ttf',
+    },
     'PingFang SC':
         Platform.environment['AIRIM_TEST_CJK_FONT'] ??
         '/System/Library/Fonts/PingFang.ttc',

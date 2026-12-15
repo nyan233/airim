@@ -57,6 +57,9 @@ class _ChatShellState extends State<_DesktopChatShell>
   int tab = 0;
   final search = TextEditingController();
   final searchFocus = FocusNode();
+  // The shell is keyed by account and session. Switching tabs can dispose the
+  // conversation pane while a draft or a retry is still pending.
+  final drafts = <String, ConversationDraftController>{};
   String get query => search.text.trim().toLowerCase();
   bool reading = false;
   ChatModel get m => widget.model;
@@ -92,6 +95,9 @@ class _ChatShellState extends State<_DesktopChatShell>
   void dispose() {
     search.dispose();
     searchFocus.dispose();
+    for (final draft in drafts.values) {
+      draft.dispose();
+    }
     m.removeListener(markVisible);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -371,6 +377,10 @@ class _ChatShellState extends State<_DesktopChatShell>
                               key: ValueKey(m.selected),
                               model: m,
                               conversation: active,
+                              draftController: drafts.putIfAbsent(
+                                m.selected!,
+                                ConversationDraftController.new,
+                              ),
                               onInvite: () => showDialog<void>(
                                 context: context,
                                 barrierDismissible: false,
