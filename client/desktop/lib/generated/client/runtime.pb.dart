@@ -16,11 +16,11 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../contact/api.pb.dart' as $1;
-import '../infra/mqtt/api.pb.dart' as $4;
+import '../infra/mqtt/api.pb.dart' as $5;
 import '../message/api.pb.dart' as $3;
 import '../timeline/api.pb.dart' as $2;
 import '../user/api.pb.dart' as $0;
-import 'protocol.pb.dart' as $5;
+import 'protocol.pb.dart' as $4;
 import 'runtime.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -42,6 +42,7 @@ class RuntimeState extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? contactEventIds,
     $core.Iterable<PendingApplication>? pendingApplications,
     TimelineState? timeline,
+    $core.Iterable<FailedSend>? failedSends,
   }) {
     final result = RuntimeState._();
     if (deviceInstanceId != null) result.deviceInstanceId = deviceInstanceId;
@@ -59,6 +60,7 @@ class RuntimeState extends $pb.GeneratedMessage {
     if (pendingApplications != null)
       result.pendingApplications.addAll(pendingApplications);
     if (timeline != null) result.timeline = timeline;
+    if (failedSends != null) result.failedSends.addAll(failedSends);
     return result;
   }
 
@@ -97,6 +99,8 @@ class RuntimeState extends $pb.GeneratedMessage {
         subBuilder: PendingApplication.$_createMessage)
     ..aOM<TimelineState>(13, _omitFieldNames ? '' : 'timeline',
         subBuilder: TimelineState.$_createMessage)
+    ..pPM<FailedSend>(14, _omitFieldNames ? '' : 'failedSends',
+        subBuilder: FailedSend.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -194,6 +198,10 @@ class RuntimeState extends $pb.GeneratedMessage {
   void clearTimeline() => $_clearField(13);
   @$pb.TagNumber(13)
   TimelineState ensureTimeline() => $_ensure(12);
+
+  /// Local only. Rejected sends are never replayed by background sync.
+  @$pb.TagNumber(14)
+  $pb.PbList<FailedSend> get failedSends => $_getList(13);
 }
 
 class TimelineState extends $pb.GeneratedMessage {
@@ -845,6 +853,103 @@ class PendingSend extends $pb.GeneratedMessage {
   $3.MessageContent ensureContent() => $_ensure(4);
 }
 
+class FailedSend extends $pb.GeneratedMessage {
+  factory FailedSend({
+    PendingSend? send,
+    $fixnum.Int64? createdAtMs,
+    $4.ServiceError? error,
+    $core.bool? blockedByMe,
+  }) {
+    final result = FailedSend._();
+    if (send != null) result.send = send;
+    if (createdAtMs != null) result.createdAtMs = createdAtMs;
+    if (error != null) result.error = error;
+    if (blockedByMe != null) result.blockedByMe = blockedByMe;
+    return result;
+  }
+
+  FailedSend._();
+
+  factory FailedSend.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FailedSend()..mergeFromBuffer(data, registry);
+  factory FailedSend.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      FailedSend()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FailedSend',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: FailedSend.$_createMessage)
+    ..aOM<PendingSend>(1, _omitFieldNames ? '' : 'send',
+        subBuilder: PendingSend.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'createdAtMs')
+    ..aOM<$4.ServiceError>(3, _omitFieldNames ? '' : 'error',
+        subBuilder: $4.ServiceError.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'blockedByMe')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FailedSend clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FailedSend copyWith(void Function(FailedSend) updates) =>
+      super.copyWith((message) => updates(message as FailedSend)) as FailedSend;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use FailedSend() / FailedSend.new instead')
+  static FailedSend create() => FailedSend._();
+  static $pb.GeneratedMessage $_createMessage() => FailedSend._();
+  @$core.override
+  FailedSend createEmptyInstance() => FailedSend._();
+  @$core.pragma('dart2js:noInline')
+  static FailedSend getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FailedSend>(FailedSend.$_createMessage);
+  static FailedSend? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  PendingSend get send => $_getN(0);
+  @$pb.TagNumber(1)
+  set send(PendingSend value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSend() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSend() => $_clearField(1);
+  @$pb.TagNumber(1)
+  PendingSend ensureSend() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get createdAtMs => $_getI64(1);
+  @$pb.TagNumber(2)
+  set createdAtMs($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCreatedAtMs() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCreatedAtMs() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $4.ServiceError get error => $_getN(2);
+  @$pb.TagNumber(3)
+  set error($4.ServiceError value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearError() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $4.ServiceError ensureError() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $core.bool get blockedByMe => $_getBF(3);
+  @$pb.TagNumber(4)
+  set blockedByMe($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBlockedByMe() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBlockedByMe() => $_clearField(4);
+}
+
 class RuntimeEvent extends $pb.GeneratedMessage {
   factory RuntimeEvent({
     EventKind? kind,
@@ -853,8 +958,8 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     $fixnum.Int64? messageId,
     $core.String? detail,
     $core.String? eventId,
-    $4.Notification? notification,
-    $5.ServiceError? error,
+    $5.Notification? notification,
+    $4.ServiceError? error,
     $3.Entry? message,
     $core.Iterable<$3.Block>? blocks,
   }) {
@@ -892,10 +997,10 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'messageId')
     ..aOS(5, _omitFieldNames ? '' : 'detail')
     ..aOS(6, _omitFieldNames ? '' : 'eventId')
-    ..aOM<$4.Notification>(7, _omitFieldNames ? '' : 'notification',
-        subBuilder: $4.Notification.$_createMessage)
-    ..aOM<$5.ServiceError>(8, _omitFieldNames ? '' : 'error',
-        subBuilder: $5.ServiceError.$_createMessage)
+    ..aOM<$5.Notification>(7, _omitFieldNames ? '' : 'notification',
+        subBuilder: $5.Notification.$_createMessage)
+    ..aOM<$4.ServiceError>(8, _omitFieldNames ? '' : 'error',
+        subBuilder: $4.ServiceError.$_createMessage)
     ..aOM<$3.Entry>(9, _omitFieldNames ? '' : 'message',
         subBuilder: $3.Entry.$_createMessage)
     ..pPM<$3.Block>(10, _omitFieldNames ? '' : 'blocks',
@@ -979,26 +1084,26 @@ class RuntimeEvent extends $pb.GeneratedMessage {
   void clearEventId() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $4.Notification get notification => $_getN(6);
+  $5.Notification get notification => $_getN(6);
   @$pb.TagNumber(7)
-  set notification($4.Notification value) => $_setField(7, value);
+  set notification($5.Notification value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasNotification() => $_has(6);
   @$pb.TagNumber(7)
   void clearNotification() => $_clearField(7);
   @$pb.TagNumber(7)
-  $4.Notification ensureNotification() => $_ensure(6);
+  $5.Notification ensureNotification() => $_ensure(6);
 
   @$pb.TagNumber(8)
-  $5.ServiceError get error => $_getN(7);
+  $4.ServiceError get error => $_getN(7);
   @$pb.TagNumber(8)
-  set error($5.ServiceError value) => $_setField(8, value);
+  set error($4.ServiceError value) => $_setField(8, value);
   @$pb.TagNumber(8)
   $core.bool hasError() => $_has(7);
   @$pb.TagNumber(8)
   void clearError() => $_clearField(8);
   @$pb.TagNumber(8)
-  $5.ServiceError ensureError() => $_ensure(7);
+  $4.ServiceError ensureError() => $_ensure(7);
 
   @$pb.TagNumber(9)
   $3.Entry get message => $_getN(8);

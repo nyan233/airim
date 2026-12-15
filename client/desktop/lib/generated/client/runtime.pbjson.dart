@@ -134,6 +134,14 @@ const RuntimeState$json = {
       '6': '.airim.client.TimelineState',
       '10': 'timeline'
     },
+    {
+      '1': 'failed_sends',
+      '3': 14,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.client.FailedSend',
+      '10': 'failedSends'
+    },
   ],
 };
 
@@ -152,7 +160,8 @@ final $typed_data.Uint8List runtimeStateDescriptor = $convert.base64Decode(
     'ZEdyZWV0aW5ncxIqChFjb250YWN0X2V2ZW50X2lkcxgLIAMoCVIPY29udGFjdEV2ZW50SWRzEl'
     'MKFHBlbmRpbmdfYXBwbGljYXRpb25zGAwgAygLMiAuYWlyaW0uY2xpZW50LlBlbmRpbmdBcHBs'
     'aWNhdGlvblITcGVuZGluZ0FwcGxpY2F0aW9ucxI3Cgh0aW1lbGluZRgNIAEoCzIbLmFpcmltLm'
-    'NsaWVudC5UaW1lbGluZVN0YXRlUgh0aW1lbGluZQ==');
+    'NsaWVudC5UaW1lbGluZVN0YXRlUgh0aW1lbGluZRI7CgxmYWlsZWRfc2VuZHMYDiADKAsyGC5h'
+    'aXJpbS5jbGllbnQuRmFpbGVkU2VuZFILZmFpbGVkU2VuZHM=');
 
 @$core.Deprecated('Use timelineStateDescriptor instead')
 const TimelineState$json = {
@@ -350,6 +359,38 @@ final $typed_data.Uint8List pendingSendDescriptor = $convert.base64Decode(
     'VyX2lkGAIgASgDUgZwZWVySWQSGQoIZ3JvdXBfaWQYAyABKAlSB2dyb3VwSWQSJwoEa2luZBgF'
     'IAEoDjITLmFpcmltLm1lc3NhZ2UuS2luZFIEa2luZBI3Cgdjb250ZW50GAYgASgLMh0uYWlyaW'
     '0ubWVzc2FnZS5NZXNzYWdlQ29udGVudFIHY29udGVudEoECAQQBQ==');
+
+@$core.Deprecated('Use failedSendDescriptor instead')
+const FailedSend$json = {
+  '1': 'FailedSend',
+  '2': [
+    {
+      '1': 'send',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.PendingSend',
+      '10': 'send'
+    },
+    {'1': 'created_at_ms', '3': 2, '4': 1, '5': 3, '10': 'createdAtMs'},
+    {
+      '1': 'error',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.client.ServiceError',
+      '10': 'error'
+    },
+    {'1': 'blocked_by_me', '3': 4, '4': 1, '5': 8, '10': 'blockedByMe'},
+  ],
+};
+
+/// Descriptor for `FailedSend`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List failedSendDescriptor = $convert.base64Decode(
+    'CgpGYWlsZWRTZW5kEi0KBHNlbmQYASABKAsyGS5haXJpbS5jbGllbnQuUGVuZGluZ1NlbmRSBH'
+    'NlbmQSIgoNY3JlYXRlZF9hdF9tcxgCIAEoA1ILY3JlYXRlZEF0TXMSMAoFZXJyb3IYAyABKAsy'
+    'Gi5haXJpbS5jbGllbnQuU2VydmljZUVycm9yUgVlcnJvchIiCg1ibG9ja2VkX2J5X21lGAQgAS'
+    'gIUgtibG9ja2VkQnlNZQ==');
 
 @$core.Deprecated('Use runtimeEventDescriptor instead')
 const RuntimeEvent$json = {

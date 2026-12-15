@@ -25,6 +25,8 @@ message RuntimeState {
   repeated string contact_event_ids = 11;
   repeated PendingApplication pending_applications = 12;
   TimelineState timeline = 13;
+  // Local only. Rejected sends are never replayed by background sync.
+  repeated FailedSend failed_sends = 14;
 }
 
 message TimelineState {
@@ -77,6 +79,13 @@ message PendingSend {
   reserved 4;
   airim.message.Kind kind = 5;
   airim.message.MessageContent content = 6;
+}
+
+message FailedSend {
+  PendingSend send = 1;
+  int64 created_at_ms = 2;
+  ServiceError error = 3;
+  bool blocked_by_me = 4;
 }
 
 enum EventKind {
