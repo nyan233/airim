@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -117,7 +118,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 		switch action {
 		case "CreateTopic", "UpdateTopic", "DeleteTopic", "CreateSubscription", "UpdateSubscription", "DeleteSubscription", "PausePublish", "ResumePublish", "PauseDelivery", "ResumeDelivery", "RetryDelivery", "CreateReplay", "DrainNode":
 			code := response.GetStatus().GetCode()
-			slog.InfoContext(ctx, "mq admin operation", "module", "mq.admin", "action", action, "operation_id", req.OperationId, "reason", req.Reason, "topic", req.Topic, "subscription_id", req.SubscriptionId, "code", int32(code), "error", resultErr)
+			slog.InfoContext(ctx, "mq admin operation", "module", "mq.admin", "action", action, "operation_id", req.OperationId, "reason", req.Reason, "topic", req.Topic, "subscription_id", req.SubscriptionId, "code", code, "error", resultErr)
 		}
 	}()
 	s.mu.Lock()
@@ -144,7 +145,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 	}
 	existing, err := s.operation(req.OperationId)
 	if err != nil {
-		return failure(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error()), nil
+		return failure(rpcerror.SystemError, err.Error()), nil
 	}
 	if existing != nil {
 		if !bytes.Equal(existing.RequestHash, operationHash(action, req)) {
@@ -188,7 +189,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 		}
 		if err := s.openLogs(t); err != nil {
 			s.failStorage(err)
-			return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+			return failure(rpcerror.SystemError, err.Error()), nil
 		}
 		next.Topics = append(next.Topics, t)
 		target = t.Name
@@ -359,7 +360,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 		if errors.Is(err, errCAS) {
 			return bad(pb.ErrorCode_MQ_VERSION_CONFLICT, "catalog changed; refresh and retry")
 		}
-		return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+		return failure(rpcerror.SystemError, err.Error()), nil
 	}
 	s.catalog = next
 	s.version = version
@@ -425,7 +426,7 @@ func (s *Server) runtimeOperation(ctx context.Context, req *pb.AdminRequest, act
 	err := s.engine.write(context.Background(), entries...)
 	if err != nil {
 		s.failStorage(err)
-		return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+		return failure(rpcerror.SystemError, err.Error()), nil
 	}
 	if delivery != nil {
 		s.states[deliveryKey(delivery.SubscriptionId, delivery.Location.Partition, delivery.Location.Offset)] = delivery
@@ -624,7 +625,7 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 	case "GetOperation":
 		op, err := s.operation(req.OperationId)
 		if err != nil {
-			return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+			return failure(rpcerror.SystemError, err.Error()), nil
 		}
 		if op == nil {
 			return bad(pb.ErrorCode_MQ_NOT_FOUND, "operation not found")
@@ -636,7 +637,7 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 		for _, row := range rows {
 			op := new(pb.Operation)
 			if err := proto.Unmarshal(row.Value, op); err != nil {
-				return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+				return failure(rpcerror.SystemError, err.Error()), nil
 			}
 			ops = append(ops, op)
 		}

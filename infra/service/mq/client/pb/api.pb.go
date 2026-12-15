@@ -8,6 +8,7 @@ package pb
 
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
+	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,24 +26,22 @@ const (
 type ErrorCode int32
 
 const (
-	ErrorCode_MQ_SUCCESS           ErrorCode = 0
-	ErrorCode_MQ_SYSTEM_ERROR      ErrorCode = -1
-	ErrorCode_MQ_INVALID_ARGUMENT  ErrorCode = 10000
-	ErrorCode_MQ_NOT_FOUND         ErrorCode = 10001
-	ErrorCode_MQ_VERSION_CONFLICT  ErrorCode = 10002
-	ErrorCode_MQ_BUSY              ErrorCode = 10003
-	ErrorCode_MQ_PAUSED            ErrorCode = 10004
-	ErrorCode_MQ_CAPACITY_EXCEEDED ErrorCode = 10005
-	ErrorCode_MQ_ORDER_CONFLICT    ErrorCode = 10006
-	ErrorCode_MQ_HISTORY_LOST      ErrorCode = 10007
-	ErrorCode_MQ_PERMISSION_DENIED ErrorCode = 10008
+	ErrorCode_MQ_ERROR_CODE_UNSPECIFIED ErrorCode = 0
+	ErrorCode_MQ_INVALID_ARGUMENT       ErrorCode = 10000
+	ErrorCode_MQ_NOT_FOUND              ErrorCode = 10001
+	ErrorCode_MQ_VERSION_CONFLICT       ErrorCode = 10002
+	ErrorCode_MQ_BUSY                   ErrorCode = 10003
+	ErrorCode_MQ_PAUSED                 ErrorCode = 10004
+	ErrorCode_MQ_CAPACITY_EXCEEDED      ErrorCode = 10005
+	ErrorCode_MQ_ORDER_CONFLICT         ErrorCode = 10006
+	ErrorCode_MQ_HISTORY_LOST           ErrorCode = 10007
+	ErrorCode_MQ_PERMISSION_DENIED      ErrorCode = 10008
 )
 
 // Enum value maps for ErrorCode.
 var (
 	ErrorCode_name = map[int32]string{
-		0:     "MQ_SUCCESS",
-		-1:    "MQ_SYSTEM_ERROR",
+		0:     "MQ_ERROR_CODE_UNSPECIFIED",
 		10000: "MQ_INVALID_ARGUMENT",
 		10001: "MQ_NOT_FOUND",
 		10002: "MQ_VERSION_CONFLICT",
@@ -54,17 +53,16 @@ var (
 		10008: "MQ_PERMISSION_DENIED",
 	}
 	ErrorCode_value = map[string]int32{
-		"MQ_SUCCESS":           0,
-		"MQ_SYSTEM_ERROR":      -1,
-		"MQ_INVALID_ARGUMENT":  10000,
-		"MQ_NOT_FOUND":         10001,
-		"MQ_VERSION_CONFLICT":  10002,
-		"MQ_BUSY":              10003,
-		"MQ_PAUSED":            10004,
-		"MQ_CAPACITY_EXCEEDED": 10005,
-		"MQ_ORDER_CONFLICT":    10006,
-		"MQ_HISTORY_LOST":      10007,
-		"MQ_PERMISSION_DENIED": 10008,
+		"MQ_ERROR_CODE_UNSPECIFIED": 0,
+		"MQ_INVALID_ARGUMENT":       10000,
+		"MQ_NOT_FOUND":              10001,
+		"MQ_VERSION_CONFLICT":       10002,
+		"MQ_BUSY":                   10003,
+		"MQ_PAUSED":                 10004,
+		"MQ_CAPACITY_EXCEEDED":      10005,
+		"MQ_ORDER_CONFLICT":         10006,
+		"MQ_HISTORY_LOST":           10007,
+		"MQ_PERMISSION_DENIED":      10008,
 	}
 )
 
@@ -199,66 +197,6 @@ func (DeliveryState) EnumDescriptor() ([]byte, []int) {
 	return file_infra_mq_api_proto_rawDescGZIP(), []int{2}
 }
 
-type Status struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
-	Code          ErrorCode              `protobuf:"varint,2,opt,name=code,proto3,enum=airim.mq.ErrorCode" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Status) Reset() {
-	*x = Status{}
-	mi := &file_infra_mq_api_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Status) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Status) ProtoMessage() {}
-
-func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Status.ProtoReflect.Descriptor instead.
-func (*Status) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *Status) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-func (x *Status) GetCode() ErrorCode {
-	if x != nil {
-		return x.Code
-	}
-	return ErrorCode_MQ_SUCCESS
-}
-
-func (x *Status) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 type HeaderKeyValue struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -269,7 +207,7 @@ type HeaderKeyValue struct {
 
 func (x *HeaderKeyValue) Reset() {
 	*x = HeaderKeyValue{}
-	mi := &file_infra_mq_api_proto_msgTypes[1]
+	mi := &file_infra_mq_api_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -281,7 +219,7 @@ func (x *HeaderKeyValue) String() string {
 func (*HeaderKeyValue) ProtoMessage() {}
 
 func (x *HeaderKeyValue) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[1]
+	mi := &file_infra_mq_api_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -294,7 +232,7 @@ func (x *HeaderKeyValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeaderKeyValue.ProtoReflect.Descriptor instead.
 func (*HeaderKeyValue) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{1}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *HeaderKeyValue) GetKey() string {
@@ -327,7 +265,7 @@ type Message struct {
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_infra_mq_api_proto_msgTypes[2]
+	mi := &file_infra_mq_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -339,7 +277,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[2]
+	mi := &file_infra_mq_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -352,7 +290,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{2}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Message) GetEventId() string {
@@ -426,7 +364,7 @@ type Topic struct {
 
 func (x *Topic) Reset() {
 	*x = Topic{}
-	mi := &file_infra_mq_api_proto_msgTypes[3]
+	mi := &file_infra_mq_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -438,7 +376,7 @@ func (x *Topic) String() string {
 func (*Topic) ProtoMessage() {}
 
 func (x *Topic) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[3]
+	mi := &file_infra_mq_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -451,7 +389,7 @@ func (x *Topic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Topic.ProtoReflect.Descriptor instead.
 func (*Topic) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{3}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Topic) GetName() string {
@@ -514,7 +452,7 @@ type ReplayRange struct {
 
 func (x *ReplayRange) Reset() {
 	*x = ReplayRange{}
-	mi := &file_infra_mq_api_proto_msgTypes[4]
+	mi := &file_infra_mq_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -526,7 +464,7 @@ func (x *ReplayRange) String() string {
 func (*ReplayRange) ProtoMessage() {}
 
 func (x *ReplayRange) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[4]
+	mi := &file_infra_mq_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -539,7 +477,7 @@ func (x *ReplayRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayRange.ProtoReflect.Descriptor instead.
 func (*ReplayRange) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{4}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ReplayRange) GetPartition() uint32 {
@@ -582,7 +520,7 @@ type Subscription struct {
 
 func (x *Subscription) Reset() {
 	*x = Subscription{}
-	mi := &file_infra_mq_api_proto_msgTypes[5]
+	mi := &file_infra_mq_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +532,7 @@ func (x *Subscription) String() string {
 func (*Subscription) ProtoMessage() {}
 
 func (x *Subscription) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[5]
+	mi := &file_infra_mq_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +545,7 @@ func (x *Subscription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subscription.ProtoReflect.Descriptor instead.
 func (*Subscription) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{5}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Subscription) GetId() string {
@@ -698,7 +636,7 @@ type Location struct {
 
 func (x *Location) Reset() {
 	*x = Location{}
-	mi := &file_infra_mq_api_proto_msgTypes[6]
+	mi := &file_infra_mq_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +648,7 @@ func (x *Location) String() string {
 func (*Location) ProtoMessage() {}
 
 func (x *Location) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[6]
+	mi := &file_infra_mq_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +661,7 @@ func (x *Location) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Location.ProtoReflect.Descriptor instead.
 func (*Location) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{6}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Location) GetTopic() string {
@@ -756,7 +694,7 @@ type PublishRequest struct {
 
 func (x *PublishRequest) Reset() {
 	*x = PublishRequest{}
-	mi := &file_infra_mq_api_proto_msgTypes[7]
+	mi := &file_infra_mq_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -768,7 +706,7 @@ func (x *PublishRequest) String() string {
 func (*PublishRequest) ProtoMessage() {}
 
 func (x *PublishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[7]
+	mi := &file_infra_mq_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -781,7 +719,7 @@ func (x *PublishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishRequest.ProtoReflect.Descriptor instead.
 func (*PublishRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{7}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PublishRequest) GetMessage() *Message {
@@ -793,7 +731,7 @@ func (x *PublishRequest) GetMessage() *Message {
 
 type PublishResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Location      *Location              `protobuf:"bytes,2,opt,name=location,proto3" json:"location,omitempty"`
 	Duplicate     bool                   `protobuf:"varint,3,opt,name=duplicate,proto3" json:"duplicate,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -802,7 +740,7 @@ type PublishResponse struct {
 
 func (x *PublishResponse) Reset() {
 	*x = PublishResponse{}
-	mi := &file_infra_mq_api_proto_msgTypes[8]
+	mi := &file_infra_mq_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +752,7 @@ func (x *PublishResponse) String() string {
 func (*PublishResponse) ProtoMessage() {}
 
 func (x *PublishResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[8]
+	mi := &file_infra_mq_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,10 +765,10 @@ func (x *PublishResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishResponse.ProtoReflect.Descriptor instead.
 func (*PublishResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{8}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *PublishResponse) GetStatus() *Status {
+func (x *PublishResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -860,7 +798,7 @@ type PublishBatchRequest struct {
 
 func (x *PublishBatchRequest) Reset() {
 	*x = PublishBatchRequest{}
-	mi := &file_infra_mq_api_proto_msgTypes[9]
+	mi := &file_infra_mq_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +810,7 @@ func (x *PublishBatchRequest) String() string {
 func (*PublishBatchRequest) ProtoMessage() {}
 
 func (x *PublishBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[9]
+	mi := &file_infra_mq_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +823,7 @@ func (x *PublishBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishBatchRequest.ProtoReflect.Descriptor instead.
 func (*PublishBatchRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{9}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PublishBatchRequest) GetMessages() []*Message {
@@ -898,14 +836,14 @@ func (x *PublishBatchRequest) GetMessages() []*Message {
 type PublishBatchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Results       []*PublishResponse     `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	Status        *Status                `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PublishBatchResponse) Reset() {
 	*x = PublishBatchResponse{}
-	mi := &file_infra_mq_api_proto_msgTypes[10]
+	mi := &file_infra_mq_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +855,7 @@ func (x *PublishBatchResponse) String() string {
 func (*PublishBatchResponse) ProtoMessage() {}
 
 func (x *PublishBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[10]
+	mi := &file_infra_mq_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +868,7 @@ func (x *PublishBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishBatchResponse.ProtoReflect.Descriptor instead.
 func (*PublishBatchResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{10}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PublishBatchResponse) GetResults() []*PublishResponse {
@@ -940,7 +878,7 @@ func (x *PublishBatchResponse) GetResults() []*PublishResponse {
 	return nil
 }
 
-func (x *PublishBatchResponse) GetStatus() *Status {
+func (x *PublishBatchResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -961,7 +899,7 @@ type DeliveryRequest struct {
 
 func (x *DeliveryRequest) Reset() {
 	*x = DeliveryRequest{}
-	mi := &file_infra_mq_api_proto_msgTypes[11]
+	mi := &file_infra_mq_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +911,7 @@ func (x *DeliveryRequest) String() string {
 func (*DeliveryRequest) ProtoMessage() {}
 
 func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[11]
+	mi := &file_infra_mq_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +924,7 @@ func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryRequest.ProtoReflect.Descriptor instead.
 func (*DeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{11}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeliveryRequest) GetMessage() *Message {
@@ -1035,7 +973,7 @@ func (x *DeliveryRequest) GetOwnerEpoch() uint64 {
 // other failures retain the message for operator recovery.
 type DeliveryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Retryable     bool                   `protobuf:"varint,2,opt,name=retryable,proto3" json:"retryable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1043,7 +981,7 @@ type DeliveryResponse struct {
 
 func (x *DeliveryResponse) Reset() {
 	*x = DeliveryResponse{}
-	mi := &file_infra_mq_api_proto_msgTypes[12]
+	mi := &file_infra_mq_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +993,7 @@ func (x *DeliveryResponse) String() string {
 func (*DeliveryResponse) ProtoMessage() {}
 
 func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[12]
+	mi := &file_infra_mq_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,10 +1006,10 @@ func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryResponse.ProtoReflect.Descriptor instead.
 func (*DeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{12}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *DeliveryResponse) GetStatus() *Status {
+func (x *DeliveryResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1093,7 +1031,7 @@ type Delivery struct {
 	State          DeliveryState          `protobuf:"varint,4,opt,name=state,proto3,enum=airim.mq.DeliveryState" json:"state,omitempty"`
 	Attempts       uint32                 `protobuf:"varint,5,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	NextRetryAtMs  int64                  `protobuf:"varint,6,opt,name=next_retry_at_ms,json=nextRetryAtMs,proto3" json:"next_retry_at_ms,omitempty"`
-	LastError      *Status                `protobuf:"bytes,7,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	LastError      *rpcerror.Status       `protobuf:"bytes,7,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	OwnerEpoch     uint64                 `protobuf:"varint,8,opt,name=owner_epoch,json=ownerEpoch,proto3" json:"owner_epoch,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1101,7 +1039,7 @@ type Delivery struct {
 
 func (x *Delivery) Reset() {
 	*x = Delivery{}
-	mi := &file_infra_mq_api_proto_msgTypes[13]
+	mi := &file_infra_mq_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1113,7 +1051,7 @@ func (x *Delivery) String() string {
 func (*Delivery) ProtoMessage() {}
 
 func (x *Delivery) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[13]
+	mi := &file_infra_mq_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1126,7 +1064,7 @@ func (x *Delivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delivery.ProtoReflect.Descriptor instead.
 func (*Delivery) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{13}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Delivery) GetLocation() *Location {
@@ -1171,7 +1109,7 @@ func (x *Delivery) GetNextRetryAtMs() int64 {
 	return 0
 }
 
-func (x *Delivery) GetLastError() *Status {
+func (x *Delivery) GetLastError() *rpcerror.Status {
 	if x != nil {
 		return x.LastError
 	}
@@ -1204,7 +1142,7 @@ type PartitionStats struct {
 
 func (x *PartitionStats) Reset() {
 	*x = PartitionStats{}
-	mi := &file_infra_mq_api_proto_msgTypes[14]
+	mi := &file_infra_mq_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1216,7 +1154,7 @@ func (x *PartitionStats) String() string {
 func (*PartitionStats) ProtoMessage() {}
 
 func (x *PartitionStats) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[14]
+	mi := &file_infra_mq_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1229,7 +1167,7 @@ func (x *PartitionStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PartitionStats.ProtoReflect.Descriptor instead.
 func (*PartitionStats) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{14}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PartitionStats) GetPartition() uint32 {
@@ -1324,7 +1262,7 @@ type Node struct {
 
 func (x *Node) Reset() {
 	*x = Node{}
-	mi := &file_infra_mq_api_proto_msgTypes[15]
+	mi := &file_infra_mq_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1336,7 +1274,7 @@ func (x *Node) String() string {
 func (*Node) ProtoMessage() {}
 
 func (x *Node) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[15]
+	mi := &file_infra_mq_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1349,7 +1287,7 @@ func (x *Node) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Node.ProtoReflect.Descriptor instead.
 func (*Node) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{15}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Node) GetId() string {
@@ -1420,7 +1358,7 @@ type Operation struct {
 
 func (x *Operation) Reset() {
 	*x = Operation{}
-	mi := &file_infra_mq_api_proto_msgTypes[16]
+	mi := &file_infra_mq_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1432,7 +1370,7 @@ func (x *Operation) String() string {
 func (*Operation) ProtoMessage() {}
 
 func (x *Operation) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[16]
+	mi := &file_infra_mq_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1445,7 +1383,7 @@ func (x *Operation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Operation.ProtoReflect.Descriptor instead.
 func (*Operation) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{16}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Operation) GetId() string {
@@ -1550,7 +1488,7 @@ type AdminRequest struct {
 
 func (x *AdminRequest) Reset() {
 	*x = AdminRequest{}
-	mi := &file_infra_mq_api_proto_msgTypes[17]
+	mi := &file_infra_mq_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1500,7 @@ func (x *AdminRequest) String() string {
 func (*AdminRequest) ProtoMessage() {}
 
 func (x *AdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[17]
+	mi := &file_infra_mq_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1513,7 @@ func (x *AdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRequest.ProtoReflect.Descriptor instead.
 func (*AdminRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{17}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AdminRequest) GetTopic() string {
@@ -1685,7 +1623,7 @@ func (x *AdminRequest) GetReplaySubscriptionId() string {
 
 type AdminResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Status         *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status         *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Topics         []*Topic               `protobuf:"bytes,2,rep,name=topics,proto3" json:"topics,omitempty"`
 	Subscriptions  []*Subscription        `protobuf:"bytes,3,rep,name=subscriptions,proto3" json:"subscriptions,omitempty"`
 	Messages       []*Message             `protobuf:"bytes,4,rep,name=messages,proto3" json:"messages,omitempty"`
@@ -1705,7 +1643,7 @@ type AdminResponse struct {
 
 func (x *AdminResponse) Reset() {
 	*x = AdminResponse{}
-	mi := &file_infra_mq_api_proto_msgTypes[18]
+	mi := &file_infra_mq_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +1655,7 @@ func (x *AdminResponse) String() string {
 func (*AdminResponse) ProtoMessage() {}
 
 func (x *AdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[18]
+	mi := &file_infra_mq_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1730,10 +1668,10 @@ func (x *AdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminResponse.ProtoReflect.Descriptor instead.
 func (*AdminResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{18}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *AdminResponse) GetStatus() *Status {
+func (x *AdminResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1844,7 +1782,7 @@ type Catalog struct {
 
 func (x *Catalog) Reset() {
 	*x = Catalog{}
-	mi := &file_infra_mq_api_proto_msgTypes[19]
+	mi := &file_infra_mq_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1794,7 @@ func (x *Catalog) String() string {
 func (*Catalog) ProtoMessage() {}
 
 func (x *Catalog) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[19]
+	mi := &file_infra_mq_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,7 +1807,7 @@ func (x *Catalog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Catalog.ProtoReflect.Descriptor instead.
 func (*Catalog) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{19}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Catalog) GetTopics() []*Topic {
@@ -1902,7 +1840,7 @@ type EpochRecord struct {
 
 func (x *EpochRecord) Reset() {
 	*x = EpochRecord{}
-	mi := &file_infra_mq_api_proto_msgTypes[20]
+	mi := &file_infra_mq_api_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1914,7 +1852,7 @@ func (x *EpochRecord) String() string {
 func (*EpochRecord) ProtoMessage() {}
 
 func (x *EpochRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[20]
+	mi := &file_infra_mq_api_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1927,7 +1865,7 @@ func (x *EpochRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EpochRecord.ProtoReflect.Descriptor instead.
 func (*EpochRecord) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{20}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *EpochRecord) GetOwnerEpoch() uint64 {
@@ -1947,7 +1885,7 @@ type PublishIndex struct {
 
 func (x *PublishIndex) Reset() {
 	*x = PublishIndex{}
-	mi := &file_infra_mq_api_proto_msgTypes[21]
+	mi := &file_infra_mq_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1959,7 +1897,7 @@ func (x *PublishIndex) String() string {
 func (*PublishIndex) ProtoMessage() {}
 
 func (x *PublishIndex) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[21]
+	mi := &file_infra_mq_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1972,7 +1910,7 @@ func (x *PublishIndex) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishIndex.ProtoReflect.Descriptor instead.
 func (*PublishIndex) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{21}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PublishIndex) GetHash() []byte {
@@ -2001,7 +1939,7 @@ type StateEntry struct {
 
 func (x *StateEntry) Reset() {
 	*x = StateEntry{}
-	mi := &file_infra_mq_api_proto_msgTypes[22]
+	mi := &file_infra_mq_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +1951,7 @@ func (x *StateEntry) String() string {
 func (*StateEntry) ProtoMessage() {}
 
 func (x *StateEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[22]
+	mi := &file_infra_mq_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +1964,7 @@ func (x *StateEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateEntry.ProtoReflect.Descriptor instead.
 func (*StateEntry) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{22}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StateEntry) GetKey() string {
@@ -2052,7 +1990,7 @@ type StateBatch struct {
 
 func (x *StateBatch) Reset() {
 	*x = StateBatch{}
-	mi := &file_infra_mq_api_proto_msgTypes[23]
+	mi := &file_infra_mq_api_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2064,7 +2002,7 @@ func (x *StateBatch) String() string {
 func (*StateBatch) ProtoMessage() {}
 
 func (x *StateBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mq_api_proto_msgTypes[23]
+	mi := &file_infra_mq_api_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2077,7 +2015,7 @@ func (x *StateBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateBatch.ProtoReflect.Descriptor instead.
 func (*StateBatch) Descriptor() ([]byte, []int) {
-	return file_infra_mq_api_proto_rawDescGZIP(), []int{23}
+	return file_infra_mq_api_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StateBatch) GetUpdates() []*StateEntry {
@@ -2091,11 +2029,7 @@ var File_infra_mq_api_proto protoreflect.FileDescriptor
 
 const file_infra_mq_api_proto_rawDesc = "" +
 	"\n" +
-	"\x12infra/mq/api.proto\x12\bairim.mq\x1a\x14options/method.proto\"c\n" +
-	"\x06Status\x12\x16\n" +
-	"\x06source\x18\x01 \x01(\tR\x06source\x12'\n" +
-	"\x04code\x18\x02 \x01(\x0e2\x13.airim.mq.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"8\n" +
+	"\x12infra/mq/api.proto\x12\bairim.mq\x1a\x12common/error.proto\x1a\x14options/method.proto\"8\n" +
 	"\x0eHeaderKeyValue\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"\x97\x02\n" +
@@ -2143,16 +2077,16 @@ const file_infra_mq_api_proto_rawDesc = "" +
 	"\tpartition\x18\x02 \x01(\rR\tpartition\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x04R\x06offset\"=\n" +
 	"\x0ePublishRequest\x12+\n" +
-	"\amessage\x18\x01 \x01(\v2\x11.airim.mq.MessageR\amessage\"\x89\x01\n" +
-	"\x0fPublishResponse\x12(\n" +
-	"\x06status\x18\x01 \x01(\v2\x10.airim.mq.StatusR\x06status\x12.\n" +
+	"\amessage\x18\x01 \x01(\v2\x11.airim.mq.MessageR\amessage\"\x8d\x01\n" +
+	"\x0fPublishResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12.\n" +
 	"\blocation\x18\x02 \x01(\v2\x12.airim.mq.LocationR\blocation\x12\x1c\n" +
 	"\tduplicate\x18\x03 \x01(\bR\tduplicate\"D\n" +
 	"\x13PublishBatchRequest\x12-\n" +
-	"\bmessages\x18\x01 \x03(\v2\x11.airim.mq.MessageR\bmessages\"u\n" +
+	"\bmessages\x18\x01 \x03(\v2\x11.airim.mq.MessageR\bmessages\"y\n" +
 	"\x14PublishBatchResponse\x123\n" +
-	"\aresults\x18\x01 \x03(\v2\x19.airim.mq.PublishResponseR\aresults\x12(\n" +
-	"\x06status\x18\x02 \x01(\v2\x10.airim.mq.StatusR\x06status\"\xd8\x01\n" +
+	"\aresults\x18\x01 \x03(\v2\x19.airim.mq.PublishResponseR\aresults\x12,\n" +
+	"\x06status\x18\x02 \x01(\v2\x14.airim.common.StatusR\x06status\"\xd8\x01\n" +
 	"\x0fDeliveryRequest\x12+\n" +
 	"\amessage\x18\x01 \x01(\v2\x11.airim.mq.MessageR\amessage\x12'\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tR\x0esubscriptionId\x12\x1c\n" +
@@ -2160,19 +2094,19 @@ const file_infra_mq_api_proto_rawDesc = "" +
 	"\x06offset\x18\x04 \x01(\x04R\x06offset\x12\x18\n" +
 	"\aattempt\x18\x05 \x01(\rR\aattempt\x12\x1f\n" +
 	"\vowner_epoch\x18\x06 \x01(\x04R\n" +
-	"ownerEpoch\"Z\n" +
-	"\x10DeliveryResponse\x12(\n" +
-	"\x06status\x18\x01 \x01(\v2\x10.airim.mq.StatusR\x06status\x12\x1c\n" +
-	"\tretryable\x18\x02 \x01(\bR\tretryable\"\xc4\x02\n" +
+	"ownerEpoch\"^\n" +
+	"\x10DeliveryResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x1c\n" +
+	"\tretryable\x18\x02 \x01(\bR\tretryable\"\xc8\x02\n" +
 	"\bDelivery\x12.\n" +
 	"\blocation\x18\x01 \x01(\v2\x12.airim.mq.LocationR\blocation\x12'\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tR\x0esubscriptionId\x12\x19\n" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12-\n" +
 	"\x05state\x18\x04 \x01(\x0e2\x17.airim.mq.DeliveryStateR\x05state\x12\x1a\n" +
 	"\battempts\x18\x05 \x01(\rR\battempts\x12'\n" +
-	"\x10next_retry_at_ms\x18\x06 \x01(\x03R\rnextRetryAtMs\x12/\n" +
+	"\x10next_retry_at_ms\x18\x06 \x01(\x03R\rnextRetryAtMs\x123\n" +
 	"\n" +
-	"last_error\x18\a \x01(\v2\x10.airim.mq.StatusR\tlastError\x12\x1f\n" +
+	"last_error\x18\a \x01(\v2\x14.airim.common.StatusR\tlastError\x12\x1f\n" +
 	"\vowner_epoch\x18\b \x01(\x04R\n" +
 	"ownerEpoch\"\x96\x03\n" +
 	"\x0ePartitionStats\x12\x1c\n" +
@@ -2232,9 +2166,9 @@ const file_infra_mq_api_proto_rawDesc = "" +
 	"page_token\x18\f \x01(\tR\tpageToken\x12\x17\n" +
 	"\anode_id\x18\r \x01(\tR\x06nodeId\x12:\n" +
 	"\rreplay_ranges\x18\x0e \x03(\v2\x15.airim.mq.ReplayRangeR\freplayRanges\x124\n" +
-	"\x16replay_subscription_id\x18\x0f \x01(\tR\x14replaySubscriptionId\"\xf9\x04\n" +
-	"\rAdminResponse\x12(\n" +
-	"\x06status\x18\x01 \x01(\v2\x10.airim.mq.StatusR\x06status\x12'\n" +
+	"\x16replay_subscription_id\x18\x0f \x01(\tR\x14replaySubscriptionId\"\xfd\x04\n" +
+	"\rAdminResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12'\n" +
 	"\x06topics\x18\x02 \x03(\v2\x0f.airim.mq.TopicR\x06topics\x12<\n" +
 	"\rsubscriptions\x18\x03 \x03(\v2\x16.airim.mq.SubscriptionR\rsubscriptions\x12-\n" +
 	"\bmessages\x18\x04 \x03(\v2\x11.airim.mq.MessageR\bmessages\x122\n" +
@@ -2273,11 +2207,9 @@ const file_infra_mq_api_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\fR\x05value\"<\n" +
 	"\n" +
 	"StateBatch\x12.\n" +
-	"\aupdates\x18\x01 \x03(\v2\x14.airim.mq.StateEntryR\aupdates*\x82\x02\n" +
-	"\tErrorCode\x12\x0e\n" +
-	"\n" +
-	"MQ_SUCCESS\x10\x00\x12\x1c\n" +
-	"\x0fMQ_SYSTEM_ERROR\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12\x18\n" +
+	"\aupdates\x18\x01 \x03(\v2\x14.airim.mq.StateEntryR\aupdates*\xa8\x02\n" +
+	"\tErrorCode\x12\x1d\n" +
+	"\x19MQ_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x13MQ_INVALID_ARGUMENT\x10\x90N\x12\x11\n" +
 	"\fMQ_NOT_FOUND\x10\x91N\x12\x18\n" +
 	"\x13MQ_VERSION_CONFLICT\x10\x92N\x12\f\n" +
@@ -2286,7 +2218,8 @@ const file_infra_mq_api_proto_rawDesc = "" +
 	"\x14MQ_CAPACITY_EXCEEDED\x10\x95N\x12\x16\n" +
 	"\x11MQ_ORDER_CONFLICT\x10\x96N\x12\x14\n" +
 	"\x0fMQ_HISTORY_LOST\x10\x97N\x12\x19\n" +
-	"\x14MQ_PERMISSION_DENIED\x10\x98N*J\n" +
+	"\x14MQ_PERMISSION_DENIED\x10\x98N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\n" +
+	"MQ_SUCCESS*\x0fMQ_SYSTEM_ERROR*J\n" +
 	"\fDeliveryMode\x12\x1d\n" +
 	"\x19DELIVERY_MODE_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aORDERED\x10\x01\x12\x0e\n" +
@@ -2346,136 +2279,135 @@ func file_infra_mq_api_proto_rawDescGZIP() []byte {
 }
 
 var file_infra_mq_api_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_infra_mq_api_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_infra_mq_api_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_infra_mq_api_proto_goTypes = []any{
 	(ErrorCode)(0),               // 0: airim.mq.ErrorCode
 	(DeliveryMode)(0),            // 1: airim.mq.DeliveryMode
 	(DeliveryState)(0),           // 2: airim.mq.DeliveryState
-	(*Status)(nil),               // 3: airim.mq.Status
-	(*HeaderKeyValue)(nil),       // 4: airim.mq.HeaderKeyValue
-	(*Message)(nil),              // 5: airim.mq.Message
-	(*Topic)(nil),                // 6: airim.mq.Topic
-	(*ReplayRange)(nil),          // 7: airim.mq.ReplayRange
-	(*Subscription)(nil),         // 8: airim.mq.Subscription
-	(*Location)(nil),             // 9: airim.mq.Location
-	(*PublishRequest)(nil),       // 10: airim.mq.PublishRequest
-	(*PublishResponse)(nil),      // 11: airim.mq.PublishResponse
-	(*PublishBatchRequest)(nil),  // 12: airim.mq.PublishBatchRequest
-	(*PublishBatchResponse)(nil), // 13: airim.mq.PublishBatchResponse
-	(*DeliveryRequest)(nil),      // 14: airim.mq.DeliveryRequest
-	(*DeliveryResponse)(nil),     // 15: airim.mq.DeliveryResponse
-	(*Delivery)(nil),             // 16: airim.mq.Delivery
-	(*PartitionStats)(nil),       // 17: airim.mq.PartitionStats
-	(*Node)(nil),                 // 18: airim.mq.Node
-	(*Operation)(nil),            // 19: airim.mq.Operation
-	(*AdminRequest)(nil),         // 20: airim.mq.AdminRequest
-	(*AdminResponse)(nil),        // 21: airim.mq.AdminResponse
-	(*Catalog)(nil),              // 22: airim.mq.Catalog
-	(*EpochRecord)(nil),          // 23: airim.mq.EpochRecord
-	(*PublishIndex)(nil),         // 24: airim.mq.PublishIndex
-	(*StateEntry)(nil),           // 25: airim.mq.StateEntry
-	(*StateBatch)(nil),           // 26: airim.mq.StateBatch
+	(*HeaderKeyValue)(nil),       // 3: airim.mq.HeaderKeyValue
+	(*Message)(nil),              // 4: airim.mq.Message
+	(*Topic)(nil),                // 5: airim.mq.Topic
+	(*ReplayRange)(nil),          // 6: airim.mq.ReplayRange
+	(*Subscription)(nil),         // 7: airim.mq.Subscription
+	(*Location)(nil),             // 8: airim.mq.Location
+	(*PublishRequest)(nil),       // 9: airim.mq.PublishRequest
+	(*PublishResponse)(nil),      // 10: airim.mq.PublishResponse
+	(*PublishBatchRequest)(nil),  // 11: airim.mq.PublishBatchRequest
+	(*PublishBatchResponse)(nil), // 12: airim.mq.PublishBatchResponse
+	(*DeliveryRequest)(nil),      // 13: airim.mq.DeliveryRequest
+	(*DeliveryResponse)(nil),     // 14: airim.mq.DeliveryResponse
+	(*Delivery)(nil),             // 15: airim.mq.Delivery
+	(*PartitionStats)(nil),       // 16: airim.mq.PartitionStats
+	(*Node)(nil),                 // 17: airim.mq.Node
+	(*Operation)(nil),            // 18: airim.mq.Operation
+	(*AdminRequest)(nil),         // 19: airim.mq.AdminRequest
+	(*AdminResponse)(nil),        // 20: airim.mq.AdminResponse
+	(*Catalog)(nil),              // 21: airim.mq.Catalog
+	(*EpochRecord)(nil),          // 22: airim.mq.EpochRecord
+	(*PublishIndex)(nil),         // 23: airim.mq.PublishIndex
+	(*StateEntry)(nil),           // 24: airim.mq.StateEntry
+	(*StateBatch)(nil),           // 25: airim.mq.StateBatch
+	(*rpcerror.Status)(nil),      // 26: airim.common.Status
 }
 var file_infra_mq_api_proto_depIdxs = []int32{
-	0,  // 0: airim.mq.Status.code:type_name -> airim.mq.ErrorCode
-	4,  // 1: airim.mq.Message.headers:type_name -> airim.mq.HeaderKeyValue
-	1,  // 2: airim.mq.Topic.mode:type_name -> airim.mq.DeliveryMode
-	7,  // 3: airim.mq.Subscription.replay_ranges:type_name -> airim.mq.ReplayRange
-	5,  // 4: airim.mq.PublishRequest.message:type_name -> airim.mq.Message
-	3,  // 5: airim.mq.PublishResponse.status:type_name -> airim.mq.Status
-	9,  // 6: airim.mq.PublishResponse.location:type_name -> airim.mq.Location
-	5,  // 7: airim.mq.PublishBatchRequest.messages:type_name -> airim.mq.Message
-	11, // 8: airim.mq.PublishBatchResponse.results:type_name -> airim.mq.PublishResponse
-	3,  // 9: airim.mq.PublishBatchResponse.status:type_name -> airim.mq.Status
-	5,  // 10: airim.mq.DeliveryRequest.message:type_name -> airim.mq.Message
-	3,  // 11: airim.mq.DeliveryResponse.status:type_name -> airim.mq.Status
-	9,  // 12: airim.mq.Delivery.location:type_name -> airim.mq.Location
-	2,  // 13: airim.mq.Delivery.state:type_name -> airim.mq.DeliveryState
-	3,  // 14: airim.mq.Delivery.last_error:type_name -> airim.mq.Status
-	4,  // 15: airim.mq.Operation.headers:type_name -> airim.mq.HeaderKeyValue
-	6,  // 16: airim.mq.AdminRequest.topic_config:type_name -> airim.mq.Topic
-	8,  // 17: airim.mq.AdminRequest.subscription_config:type_name -> airim.mq.Subscription
-	7,  // 18: airim.mq.AdminRequest.replay_ranges:type_name -> airim.mq.ReplayRange
-	3,  // 19: airim.mq.AdminResponse.status:type_name -> airim.mq.Status
-	6,  // 20: airim.mq.AdminResponse.topics:type_name -> airim.mq.Topic
-	8,  // 21: airim.mq.AdminResponse.subscriptions:type_name -> airim.mq.Subscription
-	5,  // 22: airim.mq.AdminResponse.messages:type_name -> airim.mq.Message
-	16, // 23: airim.mq.AdminResponse.deliveries:type_name -> airim.mq.Delivery
-	17, // 24: airim.mq.AdminResponse.partitions:type_name -> airim.mq.PartitionStats
-	18, // 25: airim.mq.AdminResponse.nodes:type_name -> airim.mq.Node
-	19, // 26: airim.mq.AdminResponse.operations:type_name -> airim.mq.Operation
-	6,  // 27: airim.mq.Catalog.topics:type_name -> airim.mq.Topic
-	8,  // 28: airim.mq.Catalog.subscriptions:type_name -> airim.mq.Subscription
-	19, // 29: airim.mq.Catalog.operations:type_name -> airim.mq.Operation
-	9,  // 30: airim.mq.PublishIndex.location:type_name -> airim.mq.Location
-	25, // 31: airim.mq.StateBatch.updates:type_name -> airim.mq.StateEntry
-	10, // 32: airim.mq.mq.Publish:input_type -> airim.mq.PublishRequest
-	12, // 33: airim.mq.mq.PublishBatch:input_type -> airim.mq.PublishBatchRequest
-	20, // 34: airim.mq.mq.CreateTopic:input_type -> airim.mq.AdminRequest
-	20, // 35: airim.mq.mq.GetTopic:input_type -> airim.mq.AdminRequest
-	20, // 36: airim.mq.mq.ListTopics:input_type -> airim.mq.AdminRequest
-	20, // 37: airim.mq.mq.UpdateTopic:input_type -> airim.mq.AdminRequest
-	20, // 38: airim.mq.mq.DeleteTopic:input_type -> airim.mq.AdminRequest
-	20, // 39: airim.mq.mq.CreateSubscription:input_type -> airim.mq.AdminRequest
-	20, // 40: airim.mq.mq.GetSubscription:input_type -> airim.mq.AdminRequest
-	20, // 41: airim.mq.mq.ListSubscriptions:input_type -> airim.mq.AdminRequest
-	20, // 42: airim.mq.mq.UpdateSubscription:input_type -> airim.mq.AdminRequest
-	20, // 43: airim.mq.mq.DeleteSubscription:input_type -> airim.mq.AdminRequest
-	20, // 44: airim.mq.mq.GetTopicStats:input_type -> airim.mq.AdminRequest
-	20, // 45: airim.mq.mq.ListPartitions:input_type -> airim.mq.AdminRequest
-	20, // 46: airim.mq.mq.GetSubscriptionStats:input_type -> airim.mq.AdminRequest
-	20, // 47: airim.mq.mq.ListDeliveries:input_type -> airim.mq.AdminRequest
-	20, // 48: airim.mq.mq.GetDelivery:input_type -> airim.mq.AdminRequest
-	20, // 49: airim.mq.mq.GetMessage:input_type -> airim.mq.AdminRequest
-	20, // 50: airim.mq.mq.ListMessages:input_type -> airim.mq.AdminRequest
-	20, // 51: airim.mq.mq.PausePublish:input_type -> airim.mq.AdminRequest
-	20, // 52: airim.mq.mq.ResumePublish:input_type -> airim.mq.AdminRequest
-	20, // 53: airim.mq.mq.PauseDelivery:input_type -> airim.mq.AdminRequest
-	20, // 54: airim.mq.mq.ResumeDelivery:input_type -> airim.mq.AdminRequest
-	20, // 55: airim.mq.mq.RetryDelivery:input_type -> airim.mq.AdminRequest
-	20, // 56: airim.mq.mq.CreateReplay:input_type -> airim.mq.AdminRequest
-	20, // 57: airim.mq.mq.GetOperation:input_type -> airim.mq.AdminRequest
-	20, // 58: airim.mq.mq.ListOperations:input_type -> airim.mq.AdminRequest
-	20, // 59: airim.mq.mq.ListAdminOperations:input_type -> airim.mq.AdminRequest
-	20, // 60: airim.mq.mq.ListNodes:input_type -> airim.mq.AdminRequest
-	20, // 61: airim.mq.mq.GetNodeStatus:input_type -> airim.mq.AdminRequest
-	20, // 62: airim.mq.mq.DrainNode:input_type -> airim.mq.AdminRequest
-	11, // 63: airim.mq.mq.Publish:output_type -> airim.mq.PublishResponse
-	13, // 64: airim.mq.mq.PublishBatch:output_type -> airim.mq.PublishBatchResponse
-	21, // 65: airim.mq.mq.CreateTopic:output_type -> airim.mq.AdminResponse
-	21, // 66: airim.mq.mq.GetTopic:output_type -> airim.mq.AdminResponse
-	21, // 67: airim.mq.mq.ListTopics:output_type -> airim.mq.AdminResponse
-	21, // 68: airim.mq.mq.UpdateTopic:output_type -> airim.mq.AdminResponse
-	21, // 69: airim.mq.mq.DeleteTopic:output_type -> airim.mq.AdminResponse
-	21, // 70: airim.mq.mq.CreateSubscription:output_type -> airim.mq.AdminResponse
-	21, // 71: airim.mq.mq.GetSubscription:output_type -> airim.mq.AdminResponse
-	21, // 72: airim.mq.mq.ListSubscriptions:output_type -> airim.mq.AdminResponse
-	21, // 73: airim.mq.mq.UpdateSubscription:output_type -> airim.mq.AdminResponse
-	21, // 74: airim.mq.mq.DeleteSubscription:output_type -> airim.mq.AdminResponse
-	21, // 75: airim.mq.mq.GetTopicStats:output_type -> airim.mq.AdminResponse
-	21, // 76: airim.mq.mq.ListPartitions:output_type -> airim.mq.AdminResponse
-	21, // 77: airim.mq.mq.GetSubscriptionStats:output_type -> airim.mq.AdminResponse
-	21, // 78: airim.mq.mq.ListDeliveries:output_type -> airim.mq.AdminResponse
-	21, // 79: airim.mq.mq.GetDelivery:output_type -> airim.mq.AdminResponse
-	21, // 80: airim.mq.mq.GetMessage:output_type -> airim.mq.AdminResponse
-	21, // 81: airim.mq.mq.ListMessages:output_type -> airim.mq.AdminResponse
-	21, // 82: airim.mq.mq.PausePublish:output_type -> airim.mq.AdminResponse
-	21, // 83: airim.mq.mq.ResumePublish:output_type -> airim.mq.AdminResponse
-	21, // 84: airim.mq.mq.PauseDelivery:output_type -> airim.mq.AdminResponse
-	21, // 85: airim.mq.mq.ResumeDelivery:output_type -> airim.mq.AdminResponse
-	21, // 86: airim.mq.mq.RetryDelivery:output_type -> airim.mq.AdminResponse
-	21, // 87: airim.mq.mq.CreateReplay:output_type -> airim.mq.AdminResponse
-	21, // 88: airim.mq.mq.GetOperation:output_type -> airim.mq.AdminResponse
-	21, // 89: airim.mq.mq.ListOperations:output_type -> airim.mq.AdminResponse
-	21, // 90: airim.mq.mq.ListAdminOperations:output_type -> airim.mq.AdminResponse
-	21, // 91: airim.mq.mq.ListNodes:output_type -> airim.mq.AdminResponse
-	21, // 92: airim.mq.mq.GetNodeStatus:output_type -> airim.mq.AdminResponse
-	21, // 93: airim.mq.mq.DrainNode:output_type -> airim.mq.AdminResponse
-	63, // [63:94] is the sub-list for method output_type
-	32, // [32:63] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	3,  // 0: airim.mq.Message.headers:type_name -> airim.mq.HeaderKeyValue
+	1,  // 1: airim.mq.Topic.mode:type_name -> airim.mq.DeliveryMode
+	6,  // 2: airim.mq.Subscription.replay_ranges:type_name -> airim.mq.ReplayRange
+	4,  // 3: airim.mq.PublishRequest.message:type_name -> airim.mq.Message
+	26, // 4: airim.mq.PublishResponse.status:type_name -> airim.common.Status
+	8,  // 5: airim.mq.PublishResponse.location:type_name -> airim.mq.Location
+	4,  // 6: airim.mq.PublishBatchRequest.messages:type_name -> airim.mq.Message
+	10, // 7: airim.mq.PublishBatchResponse.results:type_name -> airim.mq.PublishResponse
+	26, // 8: airim.mq.PublishBatchResponse.status:type_name -> airim.common.Status
+	4,  // 9: airim.mq.DeliveryRequest.message:type_name -> airim.mq.Message
+	26, // 10: airim.mq.DeliveryResponse.status:type_name -> airim.common.Status
+	8,  // 11: airim.mq.Delivery.location:type_name -> airim.mq.Location
+	2,  // 12: airim.mq.Delivery.state:type_name -> airim.mq.DeliveryState
+	26, // 13: airim.mq.Delivery.last_error:type_name -> airim.common.Status
+	3,  // 14: airim.mq.Operation.headers:type_name -> airim.mq.HeaderKeyValue
+	5,  // 15: airim.mq.AdminRequest.topic_config:type_name -> airim.mq.Topic
+	7,  // 16: airim.mq.AdminRequest.subscription_config:type_name -> airim.mq.Subscription
+	6,  // 17: airim.mq.AdminRequest.replay_ranges:type_name -> airim.mq.ReplayRange
+	26, // 18: airim.mq.AdminResponse.status:type_name -> airim.common.Status
+	5,  // 19: airim.mq.AdminResponse.topics:type_name -> airim.mq.Topic
+	7,  // 20: airim.mq.AdminResponse.subscriptions:type_name -> airim.mq.Subscription
+	4,  // 21: airim.mq.AdminResponse.messages:type_name -> airim.mq.Message
+	15, // 22: airim.mq.AdminResponse.deliveries:type_name -> airim.mq.Delivery
+	16, // 23: airim.mq.AdminResponse.partitions:type_name -> airim.mq.PartitionStats
+	17, // 24: airim.mq.AdminResponse.nodes:type_name -> airim.mq.Node
+	18, // 25: airim.mq.AdminResponse.operations:type_name -> airim.mq.Operation
+	5,  // 26: airim.mq.Catalog.topics:type_name -> airim.mq.Topic
+	7,  // 27: airim.mq.Catalog.subscriptions:type_name -> airim.mq.Subscription
+	18, // 28: airim.mq.Catalog.operations:type_name -> airim.mq.Operation
+	8,  // 29: airim.mq.PublishIndex.location:type_name -> airim.mq.Location
+	24, // 30: airim.mq.StateBatch.updates:type_name -> airim.mq.StateEntry
+	9,  // 31: airim.mq.mq.Publish:input_type -> airim.mq.PublishRequest
+	11, // 32: airim.mq.mq.PublishBatch:input_type -> airim.mq.PublishBatchRequest
+	19, // 33: airim.mq.mq.CreateTopic:input_type -> airim.mq.AdminRequest
+	19, // 34: airim.mq.mq.GetTopic:input_type -> airim.mq.AdminRequest
+	19, // 35: airim.mq.mq.ListTopics:input_type -> airim.mq.AdminRequest
+	19, // 36: airim.mq.mq.UpdateTopic:input_type -> airim.mq.AdminRequest
+	19, // 37: airim.mq.mq.DeleteTopic:input_type -> airim.mq.AdminRequest
+	19, // 38: airim.mq.mq.CreateSubscription:input_type -> airim.mq.AdminRequest
+	19, // 39: airim.mq.mq.GetSubscription:input_type -> airim.mq.AdminRequest
+	19, // 40: airim.mq.mq.ListSubscriptions:input_type -> airim.mq.AdminRequest
+	19, // 41: airim.mq.mq.UpdateSubscription:input_type -> airim.mq.AdminRequest
+	19, // 42: airim.mq.mq.DeleteSubscription:input_type -> airim.mq.AdminRequest
+	19, // 43: airim.mq.mq.GetTopicStats:input_type -> airim.mq.AdminRequest
+	19, // 44: airim.mq.mq.ListPartitions:input_type -> airim.mq.AdminRequest
+	19, // 45: airim.mq.mq.GetSubscriptionStats:input_type -> airim.mq.AdminRequest
+	19, // 46: airim.mq.mq.ListDeliveries:input_type -> airim.mq.AdminRequest
+	19, // 47: airim.mq.mq.GetDelivery:input_type -> airim.mq.AdminRequest
+	19, // 48: airim.mq.mq.GetMessage:input_type -> airim.mq.AdminRequest
+	19, // 49: airim.mq.mq.ListMessages:input_type -> airim.mq.AdminRequest
+	19, // 50: airim.mq.mq.PausePublish:input_type -> airim.mq.AdminRequest
+	19, // 51: airim.mq.mq.ResumePublish:input_type -> airim.mq.AdminRequest
+	19, // 52: airim.mq.mq.PauseDelivery:input_type -> airim.mq.AdminRequest
+	19, // 53: airim.mq.mq.ResumeDelivery:input_type -> airim.mq.AdminRequest
+	19, // 54: airim.mq.mq.RetryDelivery:input_type -> airim.mq.AdminRequest
+	19, // 55: airim.mq.mq.CreateReplay:input_type -> airim.mq.AdminRequest
+	19, // 56: airim.mq.mq.GetOperation:input_type -> airim.mq.AdminRequest
+	19, // 57: airim.mq.mq.ListOperations:input_type -> airim.mq.AdminRequest
+	19, // 58: airim.mq.mq.ListAdminOperations:input_type -> airim.mq.AdminRequest
+	19, // 59: airim.mq.mq.ListNodes:input_type -> airim.mq.AdminRequest
+	19, // 60: airim.mq.mq.GetNodeStatus:input_type -> airim.mq.AdminRequest
+	19, // 61: airim.mq.mq.DrainNode:input_type -> airim.mq.AdminRequest
+	10, // 62: airim.mq.mq.Publish:output_type -> airim.mq.PublishResponse
+	12, // 63: airim.mq.mq.PublishBatch:output_type -> airim.mq.PublishBatchResponse
+	20, // 64: airim.mq.mq.CreateTopic:output_type -> airim.mq.AdminResponse
+	20, // 65: airim.mq.mq.GetTopic:output_type -> airim.mq.AdminResponse
+	20, // 66: airim.mq.mq.ListTopics:output_type -> airim.mq.AdminResponse
+	20, // 67: airim.mq.mq.UpdateTopic:output_type -> airim.mq.AdminResponse
+	20, // 68: airim.mq.mq.DeleteTopic:output_type -> airim.mq.AdminResponse
+	20, // 69: airim.mq.mq.CreateSubscription:output_type -> airim.mq.AdminResponse
+	20, // 70: airim.mq.mq.GetSubscription:output_type -> airim.mq.AdminResponse
+	20, // 71: airim.mq.mq.ListSubscriptions:output_type -> airim.mq.AdminResponse
+	20, // 72: airim.mq.mq.UpdateSubscription:output_type -> airim.mq.AdminResponse
+	20, // 73: airim.mq.mq.DeleteSubscription:output_type -> airim.mq.AdminResponse
+	20, // 74: airim.mq.mq.GetTopicStats:output_type -> airim.mq.AdminResponse
+	20, // 75: airim.mq.mq.ListPartitions:output_type -> airim.mq.AdminResponse
+	20, // 76: airim.mq.mq.GetSubscriptionStats:output_type -> airim.mq.AdminResponse
+	20, // 77: airim.mq.mq.ListDeliveries:output_type -> airim.mq.AdminResponse
+	20, // 78: airim.mq.mq.GetDelivery:output_type -> airim.mq.AdminResponse
+	20, // 79: airim.mq.mq.GetMessage:output_type -> airim.mq.AdminResponse
+	20, // 80: airim.mq.mq.ListMessages:output_type -> airim.mq.AdminResponse
+	20, // 81: airim.mq.mq.PausePublish:output_type -> airim.mq.AdminResponse
+	20, // 82: airim.mq.mq.ResumePublish:output_type -> airim.mq.AdminResponse
+	20, // 83: airim.mq.mq.PauseDelivery:output_type -> airim.mq.AdminResponse
+	20, // 84: airim.mq.mq.ResumeDelivery:output_type -> airim.mq.AdminResponse
+	20, // 85: airim.mq.mq.RetryDelivery:output_type -> airim.mq.AdminResponse
+	20, // 86: airim.mq.mq.CreateReplay:output_type -> airim.mq.AdminResponse
+	20, // 87: airim.mq.mq.GetOperation:output_type -> airim.mq.AdminResponse
+	20, // 88: airim.mq.mq.ListOperations:output_type -> airim.mq.AdminResponse
+	20, // 89: airim.mq.mq.ListAdminOperations:output_type -> airim.mq.AdminResponse
+	20, // 90: airim.mq.mq.ListNodes:output_type -> airim.mq.AdminResponse
+	20, // 91: airim.mq.mq.GetNodeStatus:output_type -> airim.mq.AdminResponse
+	20, // 92: airim.mq.mq.DrainNode:output_type -> airim.mq.AdminResponse
+	62, // [62:93] is the sub-list for method output_type
+	31, // [31:62] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_infra_mq_api_proto_init() }
@@ -2489,7 +2421,7 @@ func file_infra_mq_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_mq_api_proto_rawDesc), len(file_infra_mq_api_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   24,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

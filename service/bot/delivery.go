@@ -120,7 +120,7 @@ func (s *Server) lifecycle(ctx context.Context, tx *db.Tx, b *model.Bot, m *mode
 func (s *Server) HandleMessage(ctx context.Context, r *mqpb.DeliveryRequest) (*mqpb.DeliveryResponse, error) {
 	wire := r.GetMessage()
 	if !isCaller(ctx, "mq") || r.SubscriptionId != subscription || wire.GetTopic() != topic || wire.SchemaVersion != 1 {
-		return &mqpb.DeliveryResponse{Status: &mqpb.Status{Code: mqpb.ErrorCode_MQ_INVALID_ARGUMENT, Message: "unexpected message source"}}, nil
+		return &mqpb.DeliveryResponse{Status: &mqpb.Status{Code: int32(mqpb.ErrorCode_MQ_INVALID_ARGUMENT), Message: "unexpected message source"}}, nil
 	}
 	ok := &mqpb.DeliveryResponse{Status: &mqpb.Status{}}
 	e := &msg.BotEvent{}

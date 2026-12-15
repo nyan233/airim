@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 package airim.admin;
+import "common/error.proto";
 import "options/method.proto";
 import "user/api.proto";
 import "bot/api.proto";
@@ -140,8 +141,9 @@ service admin {
 }
 
 enum ErrorCode {
-  ADMIN_SUCCESS = 0;
-  ADMIN_SYSTEM = -1;
+  ADMIN_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "ADMIN_SUCCESS", "ADMIN_SYSTEM";
   ADMIN_INVALID_ARGUMENT = 10000;
   ADMIN_UNAUTHENTICATED = 10001;
   ADMIN_FORBIDDEN = 10002;
@@ -151,8 +153,7 @@ enum ErrorCode {
   ADMIN_UNAVAILABLE = 10006;
 }
 
-message Status { string source = 1; ErrorCode code = 2; string message = 3; }
-message EmptyResponse { Status status = 1; }
+message EmptyResponse { airim.common.Status status = 1; }
 message LoginRequest { string account = 1; string password = 2; }
 message SessionRequest { string session_token = 1; }
 message ChangePasswordRequest {
@@ -167,12 +168,12 @@ message Account {
   bool disabled = 4;
   bool must_change_password = 5;
 }
-message SessionResponse { Status status = 1; string session_token = 2; int64 expires_at = 3; Account account = 4; }
+message SessionResponse { airim.common.Status status = 1; string session_token = 2; int64 expires_at = 3; Account account = 4; }
 message CreateAccountRequest { string session_token = 1; string account = 2; string password = 3; }
 message ListAccountsRequest { string session_token = 1; int64 after_id = 2; uint32 limit = 3; }
 message SetAccountDisabledRequest { string session_token = 1; int64 account_id = 2; bool disabled = 3; string reason = 4; }
-message AccountResponse { Status status = 1; Account account = 2; }
-message AccountsResponse { Status status = 1; repeated Account accounts = 2; int64 next_after_id = 3; }
+message AccountResponse { airim.common.Status status = 1; Account account = 2; }
+message AccountsResponse { airim.common.Status status = 1; repeated Account accounts = 2; int64 next_after_id = 3; }
 message UserRequest { string session_token = 1; int64 user_id = 2; }
 message ListUsersRequest { string session_token = 1; int64 after_id = 2; uint32 limit = 3; string account = 4; }
 message UpdateUserRequest {
@@ -183,21 +184,21 @@ message UpdateUserRequest {
   bool revoke_sessions = 5;
   string reason = 6;
 }
-message UserResponse { Status status = 1; airim.user.ManagedUser user = 2; }
-message UsersResponse { Status status = 1; repeated airim.user.ManagedUser users = 2; int64 next_after_id = 3; }
+message UserResponse { airim.common.Status status = 1; airim.user.ManagedUser user = 2; }
+message UsersResponse { airim.common.Status status = 1; repeated airim.user.ManagedUser users = 2; int64 next_after_id = 3; }
 
 message GetRoleRequest { string session_token = 1; string role_id = 2; }
 message ListRolesRequest { string session_token = 1; airim.infra.permission.ListRolesRequest options = 2; }
 message PutRoleRequest { string session_token = 1; airim.infra.permission.PutRoleRequest role = 2; string reason = 3; }
 message DeleteRoleRequest { string session_token = 1; airim.infra.permission.DeleteRoleRequest role = 2; string reason = 3; }
-message RoleResponse { Status status = 1; airim.infra.permission.Role role = 2; }
-message RolesResponse { Status status = 1; repeated airim.infra.permission.Role roles = 2; string next_after_role_id = 3; }
+message RoleResponse { airim.common.Status status = 1; airim.infra.permission.Role role = 2; }
+message RolesResponse { airim.common.Status status = 1; repeated airim.infra.permission.Role roles = 2; string next_after_role_id = 3; }
 message AccountRoleRequest { string session_token = 1; int64 account_id = 2; }
 message SetAccountRoleRequest {
   string session_token = 1; int64 account_id = 2; string role_id = 3; int64 expected_version = 4; string reason = 5;
 }
 message AccountRoleResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   int64 account_id = 2;
   string role_id = 3;
   int64 version = 4;
@@ -205,24 +206,24 @@ message AccountRoleResponse {
 
 message ServicePort { string kind = 1; uint32 port = 2; }
 message Service { string name = 1; repeated ServicePort ports = 2; }
-message ServicesResponse { Status status = 1; repeated Service services = 2; }
+message ServicesResponse { airim.common.Status status = 1; repeated Service services = 2; }
 message DiscoverServiceRequest { string session_token = 1; string service = 2; }
-message NodesResponse { Status status = 1; repeated airim.nameserver.Node nodes = 2; }
+message NodesResponse { airim.common.Status status = 1; repeated airim.nameserver.Node nodes = 2; }
 message NodeMetricsRequest { string session_token = 1; string service = 2; string node_id = 3; }
-message NodeMetricsResponse { Status status = 1; string prometheus_text = 2; }
+message NodeMetricsResponse { airim.common.Status status = 1; string prometheus_text = 2; }
 message MQRequest { string session_token = 1; string topic = 2; string cursor = 3; uint32 limit = 4; }
-message MQResponse { Status status = 1; airim.mq.AdminResponse result = 2; }
+message MQResponse { airim.common.Status status = 1; airim.mq.AdminResponse result = 2; }
 message MQTTDevicesRequest { string session_token = 1; airim.infra.mqtt.ListDevicesRequest options = 2; }
-message MQTTDevicesResponse { Status status = 1; repeated airim.infra.mqtt.Device devices = 2; string next_after_device_id = 3; }
-message MQTTStatusResponse { Status status = 1; airim.infra.mqtt.NodeStatusResponse node = 2; }
-message PermissionStatusResponse { Status status = 1; bool ready = 2; }
+message MQTTDevicesResponse { airim.common.Status status = 1; repeated airim.infra.mqtt.Device devices = 2; string next_after_device_id = 3; }
+message MQTTStatusResponse { airim.common.Status status = 1; airim.infra.mqtt.NodeStatusResponse node = 2; }
+message PermissionStatusResponse { airim.common.Status status = 1; bool ready = 2; }
 message LogsRequest { string session_token = 1; string request_id = 2; uint32 limit = 3; }
 message LogEntry { map<string,string> fields = 1; }
 message LogCall {
   string call_id = 1; string call_from_id = 2; string service = 3;
   bool parent_missing = 4; repeated uint32 entry_indexes = 5;
 }
-message LogsResponse { Status status = 1; repeated LogEntry entries = 2; repeated LogCall calls = 3; bool truncated = 4; }
+message LogsResponse { airim.common.Status status = 1; repeated LogEntry entries = 2; repeated LogCall calls = 3; bool truncated = 4; }
 message GetServiceConfigRequest { string session_token = 1; string service = 2; string name = 3; }
 message PutServiceConfigRequest {
   string session_token = 1; string service = 2; string name = 3;
@@ -230,7 +231,7 @@ message PutServiceConfigRequest {
   optional uint64 expected_version = 5;
   string reason = 6;
 }
-message ServiceConfigResponse { Status status = 1; bool exists = 2; uint64 version = 3; string json = 4; }
+message ServiceConfigResponse { airim.common.Status status = 1; bool exists = 2; uint64 version = 3; string json = 4; }
 
 message ListGatewayRoutesRequest {
   string session_token = 1;
@@ -254,11 +255,11 @@ message ResetGatewayRateLimitRequest {
   string reason = 4;
 }
 message GatewayRoutesResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated airim.gateway.Route routes = 2;
   string next_route = 3;
 }
-message GatewayRateLimitResponse { Status status = 1; airim.gateway.Route route = 2; }
+message GatewayRateLimitResponse { airim.common.Status status = 1; airim.gateway.Route route = 2; }
 
 message GenerateInvitationCodesRequest { string session_token = 1; uint32 count = 2; string reason = 3; }
 message ListInvitationCodesRequest {
@@ -271,15 +272,15 @@ message ListInvitationCodesRequest {
 }
 message DisableInvitationCodeRequest { string session_token = 1; string code = 2; string reason = 3; }
 message InvitationCodesResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated airim.user.InvitationCode invitations = 2;
   string next_after_code = 3;
 }
-message InvitationCodeResponse { Status status = 1; airim.user.InvitationCode invitation = 2; }
+message InvitationCodeResponse { airim.common.Status status = 1; airim.user.InvitationCode invitation = 2; }
 
 message MerchantRequest {
   string session_token = 1; string account = 2; string password = 3; string name = 4;
   int64 merchant_id = 5; string bot_id = 6; bool disabled = 7; string reason = 8; string event_id = 9;
 }
-message MerchantResponse { Status status = 1; int64 merchant_id = 2; }
-message BotDeliveriesResponse { Status status = 1; repeated airim.bot.Delivery deliveries = 2; }
+message MerchantResponse { airim.common.Status status = 1; int64 merchant_id = 2; }
+message BotDeliveriesResponse { airim.common.Status status = 1; repeated airim.bot.Delivery deliveries = 2; }

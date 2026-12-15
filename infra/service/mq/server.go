@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -131,10 +132,10 @@ func (s *Server) close() error {
 	}
 	return result
 }
-func status(code pb.ErrorCode, message string) *pb.Status {
-	return &pb.Status{Source: "mq", Code: code, Message: message}
+func status[Code ~int32](code Code, message string) *pb.Status {
+	return &pb.Status{Source: "mq", Code: int32(code), Message: message}
 }
-func failure(code pb.ErrorCode, text string) *pb.AdminResponse {
+func failure[Code ~int32](code Code, text string) *pb.AdminResponse {
 	return &pb.AdminResponse{Status: status(code, text)}
 }
 func (s *Server) failStorage(err error) {
@@ -251,7 +252,7 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 	offset, err := s.engine.append(context.Background(), msg.Topic, partition, data)
 	if err != nil {
 		s.failStorage(err)
-		return bad(pb.ErrorCode_MQ_SYSTEM_ERROR, err.Error())
+		return &pb.PublishResponse{Status: status(rpcerror.SystemError, err.Error())}, nil
 	}
 	location := &pb.Location{Topic: msg.Topic, Partition: partition, Offset: offset}
 	index := &pb.PublishIndex{Hash: hash, Location: location}

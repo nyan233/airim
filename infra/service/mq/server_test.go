@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -74,7 +75,7 @@ func TestChannelCursorOwnsProgressAcrossRestart(t *testing.T) {
 	publishTest(t, s, "A")
 	publishTest(t, s, "B")
 	s.deliver = func(context.Context, string, string, *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	tickUntil(t, s, func() bool { return stateIs(s, 1, pb.DeliveryState_COMPLETED) })
 	offset, err := s.engine.cursor(context.Background(), s.subscription("business"), 0)
@@ -128,7 +129,7 @@ func TestPauseOperationIsMonotonicAndStatsIncludeSubscription(t *testing.T) {
 	s.deliver = func(ctx context.Context, _, _ string, _ *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
 		select {
 		case <-release:
-			return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+			return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
@@ -157,10 +158,10 @@ func TestResumeSelectedPartitionFromGlobalPause(t *testing.T) {
 	store := fixture(pb.DeliveryMode_ORDERED)
 	store.catalog.Topics[0].Partitions = 2
 	s := openTest(t, t.TempDir(), store)
-	if reply, _ := s.PauseDelivery(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", ExpectedVersion: 1, OperationId: "pause-all", Reason: "maintenance"}); reply.Status.GetCode() != 0 {
+	if reply, _ := s.PauseDelivery(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", ExpectedVersion: 1, OperationId: "pause-all", Reason: "maintenance"}); reply.Status.GetCode() != rpcerror.Success {
 		t.Fatal(reply)
 	}
-	if reply, _ := s.ResumeDelivery(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", ExpectedVersion: 2, Partitions: []uint32{1}, OperationId: "resume-part", Reason: "partial resume"}); reply.Status.GetCode() != 0 {
+	if reply, _ := s.ResumeDelivery(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", ExpectedVersion: 2, Partitions: []uint32{1}, OperationId: "resume-part", Reason: "partial resume"}); reply.Status.GetCode() != rpcerror.Success {
 		t.Fatal(reply)
 	}
 	sub := s.subscription("business")
@@ -179,7 +180,7 @@ func adminCtx(t *testing.T) context.Context {
 func publishTest(t *testing.T, s *Server, id string) *pb.PublishResponse {
 	t.Helper()
 	result, err := s.Publish(adminCtx(t), &pb.PublishRequest{Message: &pb.Message{EventId: id, Topic: "events", Payload: []byte(id)}})
-	if err != nil || result.Status.GetCode() != 0 {
+	if err != nil || result.Status.GetCode() != rpcerror.Success {
 		t.Fatalf("publish: %v %v", result, err)
 	}
 	return result
@@ -241,7 +242,7 @@ func TestPublishReopenIdempotencyAndHeaderSnapshot(t *testing.T) {
 		t.Fatalf("not deduplicated: %v", result)
 	}
 	bad, _ := s.Publish(adminCtx(t), &pb.PublishRequest{Message: &pb.Message{EventId: "A", Topic: "events", Payload: []byte("different")}})
-	if bad.Status.GetCode() != pb.ErrorCode_MQ_VERSION_CONFLICT {
+	if bad.Status.GetCode() != int32(pb.ErrorCode_MQ_VERSION_CONFLICT) {
 		t.Fatal("accepted conflicting event id")
 	}
 	if s.logs["events"][0].next != 1 {
@@ -262,7 +263,7 @@ func TestOrderedFailureHoldsFollowingMessage(t *testing.T) {
 		if req.Message.EventId == "A" && !allowA.Load() {
 			return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_BUSY, "try later"), Retryable: true}, nil
 		}
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	tickUntil(t, s, func() bool { return stateIs(s, 0, pb.DeliveryState_RETRY) })
 	for range 10 {
@@ -294,7 +295,7 @@ func TestConcurrentCompletionSurvivesRestartWithoutSkippingFailure(t *testing.T)
 			return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_BUSY, "manual repair"), Retryable: false}, nil
 		}
 		bCount.Add(1)
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	s.schedule(context.Background())
 	<-startedA
@@ -319,10 +320,10 @@ func TestConcurrentCompletionSurvivesRestartWithoutSkippingFailure(t *testing.T)
 		if req.Message.EventId == "B" {
 			bCount.Add(1)
 		}
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	retry, err := s.RetryDelivery(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", Offset: 0, ExpectedVersion: 1, OperationId: "repair-A", Reason: "consumer verified"})
-	if err != nil || retry.Status.GetCode() != 0 {
+	if err != nil || retry.Status.GetCode() != rpcerror.Success {
 		t.Fatalf("retry: %v %v", retry, err)
 	}
 	tickUntil(t, s, func() bool { return stateIs(s, 0, pb.DeliveryState_COMPLETED) })
@@ -371,37 +372,37 @@ func TestAdminVersionIdempotencyPauseWithoutCredentials(t *testing.T) {
 	defer s.Close()
 	ctx := adminCtx(t)
 	listed, err := s.ListTopics(context.Background(), &pb.AdminRequest{})
-	if err != nil || listed.Status.GetCode() != 0 || len(listed.Topics) != 1 {
+	if err != nil || listed.Status.GetCode() != rpcerror.Success || len(listed.Topics) != 1 {
 		t.Fatalf("internal query requires no credential: %v %v", listed, err)
 	}
 	pause := &pb.AdminRequest{Topic: "events", ExpectedVersion: 1, OperationId: "pause", Reason: "maintenance"}
 	reply, err := s.PausePublish(ctx, pause)
-	if err != nil || reply.Status.GetCode() != 0 {
+	if err != nil || reply.Status.GetCode() != rpcerror.Success {
 		t.Fatalf("pause: %v %v", reply, err)
 	}
 	again, _ := s.PausePublish(ctx, pause)
-	if again.Status.GetCode() != 0 || len(again.Operations) != 1 {
+	if again.Status.GetCode() != rpcerror.Success || len(again.Operations) != 1 {
 		t.Fatal("idempotent operation failed")
 	}
 	bad := proto.Clone(pause).(*pb.AdminRequest)
 	bad.Reason = "changed"
 	conflict, _ := s.PausePublish(ctx, bad)
-	if conflict.Status.GetCode() != pb.ErrorCode_MQ_VERSION_CONFLICT {
+	if conflict.Status.GetCode() != int32(pb.ErrorCode_MQ_VERSION_CONFLICT) {
 		t.Fatal("operation_id content changed")
 	}
 	result, _ := s.Publish(ctx, &pb.PublishRequest{Message: &pb.Message{EventId: "A", Topic: "events"}})
-	if result.Status.GetCode() != pb.ErrorCode_MQ_PAUSED {
+	if result.Status.GetCode() != int32(pb.ErrorCode_MQ_PAUSED) {
 		t.Fatal("pause publication ignored")
 	}
 	stale, _ := s.ResumePublish(ctx, &pb.AdminRequest{Topic: "events", ExpectedVersion: 1, OperationId: "resume", Reason: "maintenance complete"})
-	if stale.Status.GetCode() != pb.ErrorCode_MQ_VERSION_CONFLICT {
+	if stale.Status.GetCode() != int32(pb.ErrorCode_MQ_VERSION_CONFLICT) {
 		t.Fatal("stale version accepted")
 	}
 	update := proto.Clone(s.topic("events")).(*pb.Topic)
 	update.Mode = pb.DeliveryMode_CONCURRENT
 	update.MaxInflightPerPartition = 2
 	mode, _ := s.UpdateTopic(ctx, &pb.AdminRequest{Topic: "events", TopicConfig: update, ExpectedVersion: 2, OperationId: "mode", Reason: "change"})
-	if mode.Status.GetCode() != pb.ErrorCode_MQ_ORDER_CONFLICT {
+	if mode.Status.GetCode() != int32(pb.ErrorCode_MQ_ORDER_CONFLICT) {
 		t.Fatal("mode changed with no migration")
 	}
 }
@@ -424,11 +425,11 @@ func TestReplayRetainsIdentityAndOriginalProgress(t *testing.T) {
 	defer s.Close()
 	publishTest(t, s, "A")
 	s.deliver = func(context.Context, string, string, *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	tickUntil(t, s, func() bool { return stateIs(s, 0, pb.DeliveryState_COMPLETED) })
 	out, err := s.CreateReplay(adminCtx(t), &pb.AdminRequest{SubscriptionId: "business", ExpectedVersion: 1, ReplaySubscriptionId: "rebuild", ReplayRanges: []*pb.ReplayRange{{Partition: 0, StartOffset: 0, EndOffset: 0}}, OperationId: "replay", Reason: "rebuild view"})
-	if err != nil || out.Status.GetCode() != 0 {
+	if err != nil || out.Status.GetCode() != rpcerror.Success {
 		t.Fatalf("replay: %v %v", out, err)
 	}
 	var replayed atomic.Bool
@@ -437,7 +438,7 @@ func TestReplayRetainsIdentityAndOriginalProgress(t *testing.T) {
 			return nil, fmt.Errorf("replay identity changed")
 		}
 		replayed.Store(true)
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	tickUntil(t, s, func() bool { s.mu.Lock(); defer s.mu.Unlock(); return s.cursorCache[partitionKey("rebuild", 0)] == 1 })
 	if !replayed.Load() || s.cursorCache[partitionKey("business", 0)] != 1 {

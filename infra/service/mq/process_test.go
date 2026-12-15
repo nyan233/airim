@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	mqclient "github.com/nyan233/airim/infra/service/mq/client"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	nsclient "github.com/nyan233/airim/infra/service/nameserver/client"
@@ -51,7 +52,7 @@ func (c *smokeConsumer) Handle(ctx *lrpcctx.Context, req *pb.DeliveryRequest) (*
 	if req.Message.EventId == "A" && req.Attempt == 1 {
 		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_BUSY, "temporary failure"), Retryable: true}, nil
 	}
-	return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+	return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 }
 
 type smokeProcess struct {

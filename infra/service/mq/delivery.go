@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -138,7 +139,7 @@ func (s *Server) attempt(workerCtx context.Context, sub *pb.Subscription, msg *p
 		}
 	} else if reply == nil || reply.Status == nil {
 		delivery.LastError = status(pb.ErrorCode_MQ_INVALID_ARGUMENT, "consumer must return explicit delivery status")
-	} else if reply.Status.Code == pb.ErrorCode_MQ_SUCCESS {
+	} else if reply.Status.Code == rpcerror.Success {
 		delivery.State = pb.DeliveryState_COMPLETED
 		delivery.LastError = nil
 	} else {
@@ -146,8 +147,7 @@ func (s *Server) attempt(workerCtx context.Context, sub *pb.Subscription, msg *p
 		if delivery.LastError.Source == "" {
 			delivery.LastError.Source = sub.TargetService
 		}
-		validBusinessCode := reply.Status.Code >= 10000 && reply.Status.Code <= 20000
-		if reply.Retryable && validBusinessCode {
+		if reply.Retryable && rpcerror.IsBusiness(reply.Status.Code) {
 			delivery.State = pb.DeliveryState_RETRY
 		}
 	}

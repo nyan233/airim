@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -15,7 +16,7 @@ func TestAcknowledgementAndCursorShareOneJournalRecord(t *testing.T) {
 	s := openTest(t, t.TempDir(), fixture(pb.DeliveryMode_ORDERED))
 	publishTest(t, s, "A")
 	s.deliver = func(context.Context, string, string, *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
-		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_SUCCESS, "")}, nil
+		return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
 	}
 	tickUntil(t, s, func() bool { return stateIs(s, 0, pb.DeliveryState_COMPLETED) })
 	s.mu.Lock()

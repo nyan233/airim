@@ -1,5 +1,6 @@
 syntax = "proto3";
 package airim.bot;
+import "common/error.proto";
 import "options/method.proto";
 import "message/api.proto";
 import "media/api.proto";
@@ -210,8 +211,9 @@ service bot {
 }
 
 enum ErrorCode {
-  BOT_SUCCESS = 0;
-  BOT_SYSTEM = -1;
+  BOT_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "BOT_SUCCESS", "BOT_SYSTEM";
   BOT_INVALID_ARGUMENT = 10000;
   BOT_UNAUTHENTICATED = 10001;
   BOT_FORBIDDEN = 10002;
@@ -220,16 +222,15 @@ enum ErrorCode {
   BOT_INVITATION_UNAVAILABLE = 10005;
   BOT_UNAVAILABLE = 10006;
 }
-message Status { string source = 1; ErrorCode code = 2; string message = 3; }
 enum ReceiveMode { DEFAULT = 0; NONE = 1; MENTION = 2; ALL = 3; }
 message AdminRequest {
   string account = 1; string password = 2; string name = 3; int64 merchant_id = 4;
   string bot_id = 5; bool disabled = 6; string event_id = 7;
 }
-message AdminResponse { Status status = 1; int64 merchant_id = 2; }
+message AdminResponse { airim.common.Status status = 1; int64 merchant_id = 2; }
 message SessionRequest { string session_token = 1; }
 message MerchantLoginRequest { string account = 1; string password = 2; }
-message CredentialResponse { Status status = 1; string session_token = 2; int64 id = 3; }
+message CredentialResponse { airim.common.Status status = 1; string session_token = 2; int64 id = 3; }
 message Bot {
   string bot_id = 1; string username = 2; string name = 3; string description = 4;
   string merchant = 5; string avatar_url = 6; bool listed = 7; bool disabled = 8;
@@ -247,13 +248,13 @@ message UpdateBotRequest {
 message ManageRequest { string session_token = 1; string bot_id = 2; }
 message ListingRequest { string session_token = 1; string bot_id = 2; bool listed = 3; bool disabled = 4; optional string webhook_url = 5; }
 message MarketRequest { string session_token = 1; string query = 2; string category = 3; }
-message BotResponse { Status status = 1; Bot bot = 2; string token = 3; string webhook_secret = 4; }
-message BotsResponse { Status status = 1; repeated Bot bots = 2; }
+message BotResponse { airim.common.Status status = 1; Bot bot = 2; string token = 3; string webhook_secret = 4; }
+message BotsResponse { airim.common.Status status = 1; repeated Bot bots = 2; }
 message InviteRequest {
   string session_token = 1; string bot_id = 2; string invitation_code = 3;
   int64 max_uses = 4; int64 expires_at_ms = 5; string scope = 6;
 }
-message InvitationResponse { Status status = 1; string invitation_code = 2; }
+message InvitationResponse { airim.common.Status status = 1; string invitation_code = 2; }
 message InstallRequest {
   string session_token = 1; string bot_id = 2; string group_id = 3;
   string invitation_code = 4; ReceiveMode receive_mode = 5; bool can_send_message = 6;
@@ -264,9 +265,9 @@ message Installation {
   ReceiveMode receive_mode = 5; bool can_send_message = 6; string conversation_id = 7;
   string conversation_type = 8;
 }
-message InstallationResponse { Status status = 1; Installation installation = 2; }
-message InstallationsResponse { Status status = 1; repeated Installation installations = 2; }
-message UploadResponse { Status status = 1; airim.media.Asset asset = 2; int64 next_chunk = 3; }
+message InstallationResponse { airim.common.Status status = 1; Installation installation = 2; }
+message InstallationsResponse { airim.common.Status status = 1; repeated Installation installations = 2; }
+message UploadResponse { airim.common.Status status = 1; airim.media.Asset asset = 2; int64 next_chunk = 3; }
 message SendRequest {
   string session_token = 1; string conversation_id = 2; string client_msg_id = 3;
   airim.message.Kind kind = 4; airim.message.MessageContent content = 5;
@@ -276,7 +277,7 @@ message AppendRequest {
   airim.message.Kind kind = 4; airim.message.MessageContent content = 5;
 }
 message FinishRequest { string session_token = 1; string stream_id = 2; }
-message SentResponse { Status status = 1; string message_id = 2; string stream_id = 3; }
+message SentResponse { airim.common.Status status = 1; string message_id = 2; string stream_id = 3; }
 message Command { string name = 1; string description = 2; }
 message Button { string title = 1; string value = 2; }
 message MenuRequest { string session_token = 1; repeated Command commands = 2; repeated Button menu = 3; }
@@ -284,7 +285,7 @@ message InteractionRequest {
   string session_token = 1; string installation_id = 2;
   string name = 3; string arguments = 4; string request_id = 5;
 }
-message MenuResponse { Status status = 1; repeated Command commands = 2; repeated Button menu = 3; }
-message InteractionResponse { Status status = 1; string event_id = 2; }
+message MenuResponse { airim.common.Status status = 1; repeated Command commands = 2; repeated Button menu = 3; }
+message InteractionResponse { airim.common.Status status = 1; string event_id = 2; }
 message Delivery { string event_id = 1; string event_type = 2; string state = 3; int64 attempts = 4; int64 event_time_ms = 5; }
-message DeliveriesResponse { Status status = 1; repeated Delivery deliveries = 2; }
+message DeliveriesResponse { airim.common.Status status = 1; repeated Delivery deliveries = 2; }

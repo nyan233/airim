@@ -158,10 +158,10 @@ func rpcResult[T any](ctx context.Context, v *T, err error) (*T, error) {
 	result := new(T)
 	switch r := any(result).(type) {
 	case *mqpb.DeliveryResponse:
-		r.Status = &mqpb.Status{Source: ServiceName, Code: mqpb.ErrorCode_MQ_BUSY, Message: "cannot commit delivery"}
+		r.Status = &mqpb.Status{Source: ServiceName, Code: int32(mqpb.ErrorCode_MQ_BUSY), Message: "cannot commit delivery"}
 		r.Retryable = true
 	case interface{ SetStatus(*pb.Status) }:
-		r.SetStatus(&pb.Status{Source: remote.Source, Code: pb.ErrorCode(remote.Code), Message: remote.Message})
+		r.SetStatus(remote.Status())
 	default:
 		return nil, err
 	}
