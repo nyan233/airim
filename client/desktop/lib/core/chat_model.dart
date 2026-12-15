@@ -764,15 +764,6 @@ class ChatModel extends ChangeNotifier {
     await refresh();
   }
 
-  Future<void> apply(String id) async {
-    final peer = Int64.parseInt(id);
-    if (peer <= Int64.ZERO || peer == myId) {
-      throw ArgumentError('请输入其他用户的有效 ID');
-    }
-    await core.invoke('contact/Apply', contact.PeerRequest(peerId: peer));
-    await refresh(directory: true);
-  }
-
   Future<void> respond(contact.Contact c, bool accept) async {
     await core.invoke(
       'contact/Respond',

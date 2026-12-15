@@ -5,6 +5,8 @@ import '../generated/client/runtime.pb.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
 import 'shell_dialogs.dart';
+import 'contact_discovery.dart';
+import 'bot_hub.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
 import 'timeline.dart';
@@ -140,20 +142,21 @@ class _MobileHomeState extends State<_MobileHome> {
   }
 
   Future<void> add(String action) async {
-    final creatingGroup = action == 'group';
-    final value = await showShellAddDialog(
-      context,
-      creatingGroup: creatingGroup,
-      mobile: true,
-    );
-    if (value == null || !mounted) return;
-    if (creatingGroup) {
+    if (action == 'friend') {
+      final chat = await findFriend(context, model);
+      if (mounted && chat != null) widget.onOpen(chat);
+    } else if (action == 'bots') {
+      final choice = await botHub(context, model);
+      if (mounted && choice != null) {
+        widget.onOpen(botConversation(choice.item));
+      }
+    } else {
+      final value = await showCreateGroupDialog(context, mobile: true);
+      if (value == null || !mounted) return;
       final created = await model.run(() => model.createGroup(value));
       if (!mounted || !created) return;
       final group = model.active;
       if (group != null) widget.onOpen(group);
-    } else {
-      await model.run(() => model.apply(value));
     }
   }
 
@@ -182,6 +185,7 @@ class _MobileHomeState extends State<_MobileHome> {
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'friend', child: Text('添加朋友')),
                       PopupMenuItem(value: 'group', child: Text('创建群聊')),
+                      PopupMenuItem(value: 'bots', child: Text('机器人')),
                     ],
                   ),
               ],

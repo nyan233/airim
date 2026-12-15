@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-Future<String?> showShellAddDialog(
+Future<String?> showCreateGroupDialog(
   BuildContext context, {
-  required bool creatingGroup,
   bool mobile = false,
 }) => showDialog<String>(
   context: context,
   useRootNavigator: !mobile,
-  builder: (_) => _AddDialog(creatingGroup: creatingGroup, mobile: mobile),
+  builder: (_) => _AddDialog(mobile: mobile),
 );
 
 Future<bool?> confirmShellLogout(BuildContext context, {bool mobile = false}) =>
@@ -34,10 +33,9 @@ Future<bool?> confirmShellLogout(BuildContext context, {bool mobile = false}) =>
     );
 
 class _AddDialog extends StatefulWidget {
-  final bool creatingGroup;
   final bool mobile;
 
-  const _AddDialog({required this.creatingGroup, required this.mobile});
+  const _AddDialog({required this.mobile});
 
   @override
   State<_AddDialog> createState() => _AddDialogState();
@@ -60,19 +58,14 @@ class _AddDialogState extends State<_AddDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: widget.mobile,
-    title: Text(widget.creatingGroup ? '发起群聊' : '添加朋友'),
+    title: Text('发起群聊'),
     content: SizedBox(
       width: 330,
       child: TextField(
         controller: controller,
         autofocus: true,
         textInputAction: TextInputAction.done,
-        keyboardType: widget.mobile && !widget.creatingGroup
-            ? TextInputType.number
-            : null,
-        decoration: InputDecoration(
-          labelText: widget.creatingGroup ? '群聊名称' : '对方的用户 ID',
-        ),
+        decoration: InputDecoration(labelText: '群聊名称'),
         onSubmitted: (_) => submit(),
       ),
     ),

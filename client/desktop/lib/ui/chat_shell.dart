@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
+import '../generated/client/runtime.pb.dart';
 
 import 'package:flutter/foundation.dart';
 
 import 'theme.dart';
 import 'timeline.dart';
 import 'shell_dialogs.dart';
+import 'contact_discovery.dart';
+import 'bot_hub.dart';
 import 'shell_lists.dart';
 import 'mobile_shell.dart';
 import 'conversation_pane.dart';
@@ -103,14 +106,31 @@ class _ChatShellState extends State<_DesktopChatShell>
     super.dispose();
   }
 
+  void openChat(ConversationState chat) {
+    setState(() {
+      tab = 0;
+      search.clear();
+    });
+    m.run(() => m.select(chat));
+  }
+
   Future<void> add(String action) async {
-    final creatingGroup = action == 'group';
-    final value = await showShellAddDialog(
-      context,
-      creatingGroup: creatingGroup,
-    );
-    if (!mounted || value == null) return;
-    await m.run(() => creatingGroup ? m.createGroup(value) : m.apply(value));
+    if (action == 'friend') {
+      final chat = await findFriend(context, m);
+      if (mounted && chat != null) openChat(chat);
+    } else if (action == 'bots') {
+      final choice = await botHub(context, m);
+      if (mounted && choice != null) openChat(botConversation(choice.item));
+    } else {
+      final value = await showCreateGroupDialog(context);
+      if (!mounted || value == null) return;
+      if (await m.run(() => m.createGroup(value)) && mounted) {
+        setState(() {
+          tab = 0;
+          search.clear();
+        });
+      }
+    }
   }
 
   Future<void> logout() async {
@@ -179,6 +199,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                         nav(Icons.contacts_outlined, '通讯录', 1),
                         const SizedBox(height: 10),
                         nav(Icons.camera_outlined, '朋友圈', 2),
+                        const SizedBox(height: 10),
+                        nav(Icons.smart_toy_outlined, '机器人', 3),
                         const Spacer(),
                         Tooltip(
                           message: m.online ? '实时连接正常' : '等待实时连接',
@@ -358,13 +380,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                   : ShellContactList(
                                       m: m,
                                       query: query,
-                                      onOpen: (c) {
-                                        setState(() {
-                                          tab = 0;
-                                          search.clear();
-                                        });
-                                        m.run(() => m.select(c));
-                                      },
+                                      onOpen: openChat,
                                     ),
                             ),
                           ],
@@ -435,11 +451,17 @@ class _ChatShellState extends State<_DesktopChatShell>
         ? m.totalUnread
         : index == 1
         ? m.pendingApplications
-        : m.timelineUnread;
+        : index == 2
+        ? m.timelineUnread
+        : 0;
     return Semantics(
       selected: selected,
       child: IconButton(
         onPressed: () {
+          if (index == 3) {
+            add('bots');
+            return;
+          }
           if (tab == index) return;
           setState(() {
             tab = index;
@@ -466,7 +488,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                     ? 'chat-unread-badge'
                     : index == 1
                     ? 'contact-unread-badge'
-                    : 'timeline-unread-badge',
+                    : index == 2
+                    ? 'timeline-unread-badge'
+                    : 'bot-entry',
               ),
               isLabelVisible: count > 0,
               label: Text(count > 99 ? '99+' : '$count'),

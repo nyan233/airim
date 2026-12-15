@@ -51,8 +51,23 @@ class ShellConversationList extends StatelessWidget {
       itemCount: rows.length,
       itemBuilder: (_, index) {
         final c = rows[index];
-        final entries = m.messages(c);
-        final last = entries.isEmpty ? null : entries.last;
+        final greeting = m.greeting(c);
+        final latest = m.chatRows(c).lastOrNull;
+        final last = latest?.entry;
+        final failed = latest?.failure != null;
+        final String preview;
+        if (!failed && greeting != null) {
+          preview = '已通过你的好友申请，打个招呼吧';
+        } else if (last == null) {
+          preview = '暂无消息';
+        } else {
+          final summary =
+              last.kind == msg.Kind.KIND_ENCRYPTED &&
+                  last.revokedAtMs == Int64.ZERO
+              ? '[私密消息]'
+              : m.displayText(c, last).replaceAll('\n', ' ');
+          preview = failed ? '[发送失败] $summary' : summary;
+        }
         final unread = m.unread(c);
         final selected =
             !mobile && m.selected == conversationKey(c.peerId, c.groupId);
@@ -80,7 +95,9 @@ class ShellConversationList extends StatelessWidget {
                           m.title(c),
                           group: c.groupId.isNotEmpty,
                           size: 40,
-                          url: m.profiles['${c.peerId}']?.avatarUrl,
+                          url:
+                              greeting?.avatarUrl ??
+                              m.profiles['${c.peerId}']?.avatarUrl,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -102,10 +119,15 @@ class ShellConversationList extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                if (last != null) ...[
+                                if (last != null || greeting != null) ...[
                                   const SizedBox(width: 6),
                                   Text(
-                                    timeLabel(last.sentAtMs),
+                                    timeLabel(
+                                      failed
+                                          ? last!.sentAtMs
+                                          : greeting?.acceptedAtMs ??
+                                                last!.sentAtMs,
+                                    ),
                                     style: const TextStyle(
                                       color: muted,
                                       fontSize: 11,
@@ -116,16 +138,13 @@ class ShellConversationList extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              last == null
-                                  ? '暂无消息'
-                                  : last.kind == msg.Kind.KIND_ENCRYPTED &&
-                                        last.revokedAtMs == Int64.ZERO
-                                  ? '[私密消息]'
-                                  : messageText(last).replaceAll('\n', ' '),
+                              preview,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: muted,
+                              style: TextStyle(
+                                color: failed
+                                    ? Theme.of(context).colorScheme.error
+                                    : muted,
                                 fontSize: 12,
                               ),
                             ),
