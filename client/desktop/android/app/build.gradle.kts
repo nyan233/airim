@@ -47,6 +47,12 @@ kotlin {
     }
 }
 
+dependencies {
+    val cameraVersion = "1.5.1"
+    implementation("androidx.camera:camera-camera2:$cameraVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraVersion")
+}
+
 flutter {
     source = "../.."
 }
