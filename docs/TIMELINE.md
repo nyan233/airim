@@ -271,7 +271,7 @@ sequenceDiagram
 | `Notification`、`NotificationState` | `(recipient_id, seq)` 唯一，同一互动来源唯一。记录有效状态、账号最新序号和已读位置 |
 | `Operation`、`Outbox` | 业务幂等键、参数指纹与结果引用。投递事件按事件 ID 去重，按下次投递时间扫描 |
 
-`timeline.ErrorCode` 使用 PB enum，成功为 `TIMELINE_SUCCESS = 0`，系统异常为 `TIMELINE_SYSTEM = -1`，业务码在 10000–20000 分配。区分无效参数、动态不可见、无权操作、幂等键冲突和权限版本冲突。缺失、撤回和无可见权对外统一使用 `TIMELINE_POST_UNAVAILABLE`。下游真实服务故障保留 `source/code/message`，客户端按来源与 PB 枚举分支，Go 端支持 `errors.As`。
+成功和系统错误复用[公共错误码](../pb/common/error.proto)。`timeline.ErrorCode` 在 10000–20000 范围内定义业务码。区分无效参数、动态不可见、无权操作、幂等键冲突和权限版本冲突。缺失、撤回和无可见权对外统一使用 `TIMELINE_POST_UNAVAILABLE`。下游真实服务故障保留 `source/code/message`，客户端按来源与 PB 枚举分支，Go 端支持 `errors.As`。
 
 ## 客户端体验
 

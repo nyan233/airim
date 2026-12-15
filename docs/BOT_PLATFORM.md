@@ -571,7 +571,7 @@ DEFAULT              机器人默认配置
 | `bot` | `message` | internal | `SendAsBot` 发送普通消息或首块，`AppendBlock` 追加一块，`FinishStream` 结束生成，`GetBotVisibleMessage`、`GetConversationBoundary` 查询授权范围内的消息与边界 |
 | gateway、MQ、`message` | `bot` | internal | 分别用于凭证校验、业务事件消费、取消生成通知。内部 RPC 不开放 HTTP |
 
-新增 `bot.ErrorCode` 按服务 PB 定义，成功 `BOT_SUCCESS = 0`，系统错误 `BOT_SYSTEM = -1`，业务错误在 10000–20000 内分配。至少区分凭证失效、商户或机器人停用、邀请码不可用、安装失效、能力不足、配置冲突、重复请求内容冲突、按钮失效及流序号冲突。跨服务保留 `source/code/message` 和请求 ID，错误说明不含内部标识或凭据。SDK 按来源和枚举处理，Go 调用方可用 `errors.As` 提取。版本冲突先刷新，结果未知的写请求沿用原幂等键。
+成功和系统错误复用[公共错误码](../pb/common/error.proto)。`bot.ErrorCode` 在 10000–20000 范围内定义业务码。至少区分凭证失效、商户或机器人停用、邀请码不可用、安装失效、能力不足、配置冲突、重复请求内容冲突、按钮失效及流序号冲突。跨服务保留 `source/code/message` 和请求 ID，错误说明不含内部标识或凭据。SDK 按来源和枚举处理，Go 调用方可用 `errors.As` 提取。版本冲突先刷新，结果未知的写请求沿用原幂等键。
 
 ### 主要持久化记录
 

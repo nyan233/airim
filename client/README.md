@@ -86,7 +86,11 @@ return runtime.Send(ctx, peerID, "你好")
 
 `Runtime.RevokeMessage(ctx, request)` 撤回指定会话和消息 ID，成功后持久化占位并产生 `MESSAGE_REVOKED` 事件。跨语言宿主通过 `message/Revoke` 路由使用同一流程；重复请求可安全重试。
 
-`Runtime.Events()` 提供实时事件，`Runtime.Snapshot()` 提供本地状态。使用 `SendMessage` 发送任意受支持的消息内容，并可提供自己的 `client_msg_id`。使用 `Runtime.Invoke(ctx, request, "group/ListMyGroups")` 等方法执行其他公共操作，运行时为支持该字段且未填写的请求补入当前 `session_token`。用 `errors.As` 提取服务类型化错误，再按源服务和 PB 错误码处理。
+`Runtime.Events()` 提供实时事件，`Runtime.Snapshot()` 提供本地状态。使用 `SendMessage` 发送任意受支持的消息内容，并可提供自己的 `client_msg_id`。使用 `Runtime.Invoke(ctx, request, "group/ListMyGroups")` 等方法执行其他公共操作，运行时为支持该字段且未填写的请求补入当前 `session_token`。
+
+[公共错误码](../pb/common/error.proto) 统一定义成功和系统错误。Go 调用成功时返回 `nil`。远端返回 `SYSTEM_ERROR` 时可用 `errors.As` 提取 `*core.CommonError`，业务错误按来源提取 `*core.UserError`、`*core.MessageError` 等。两者都能解包为 `*rpcerror.RemoteError`，读取原始 `Source`、`Code` 和 `Message`。
+
+更新已有客户端时，`Status.code` 改用 `int32`。判断公共码用 `rpcerror.Success` 和 `rpcerror.SystemError`，判断业务码先核对来源，再与 `int32(userpb.ErrorCode_USER_UNAUTHENTICATED)` 等比较。PB 字段编号和二进制编码保持不变。
 
 ## C 和 WebAssembly 的 protobuf 接口
 
@@ -95,7 +99,7 @@ return runtime.Send(ctx, peerID, "你好")
 生成 Dart 或其他语言的绑定时，以仓库根目录的 `pb/` 作为 Protobuf 导入根目录。下列命令可从仓库根目录导出包含公共请求、事件及依赖类型的描述符集，用于检查类型或接入宿主的代码生成流程。
 
 ```sh
-protoc -I pb --include_imports --descriptor_set_out=airim-client.pb client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto message/api.proto key/api.proto media/api.proto infra/gateway/api.proto
+protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error.proto client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto message/api.proto key/api.proto media/api.proto infra/gateway/api.proto
 ```
 
 | Route | 输入 | 成功输出 |

@@ -53,9 +53,9 @@ go -C infra run ./cmd/orm-model-gen ../pb/infra/permission
 
 ## 保留服务错误归属
 
-1. 对新错误按 [仓库约定](../../../../AGENTS.md) 声明 PB enum。成功为 0，系统错误为 -1，业务码为 10000–20000。跨服务转发保留 `source/code/message`，已发布值不重用，删除项用 `reserved`。
-2. 先检查本服务的错误传输方式。`map_status_errors = true` 的服务需要手写 `rpcResult` 和响应类型的 `SetStatus`、`RPCError() error`。参照 [gateway 服务端](../../../../infra/service/gateway/server.go) 与 [响应适配](../../../../infra/service/gateway/client/pb/errors.go)。`rpc.PublicError` 保留已有远程错误并隐藏内部原因。permission 在方法内设置 Status，database 有自身的 Failure 约定，沿用现有协议。
-3. `rpc.CallWithCodec` 仅对实现了 `RPCError()` 的响应解码业务错误。漏写可能导致调用方拿到 nil 错误。用 `errors.As` 提取 `*rpc.RemoteError`，先比来源再比对应 PB 常量。覆盖“下游拒绝 → 中间服务转发 → 上游仍识别原码”。可重试写操作沿用原幂等 ID。
+1. 导入 [common/error.proto](../../../../pb/common/error.proto)，响应使用 `airim.common.Status`。`SUCCESS = 0` 和 `SYSTEM_ERROR = -1` 只在公共枚举中定义。服务的 `ErrorCode` 只保留 proto3 的 `*_ERROR_CODE_UNSPECIFIED = 0` 占位和 10000–20000 的业务码。遵循[仓库约定](../../../../AGENTS.md)，已发布的名称与数值不重用，删除项用 `reserved`。
+2. 先检查本服务的错误传输方式。`map_status_errors = true` 的服务需要手写 `rpcResult` 和响应类型的 `SetStatus`、`RPCError() error`。参照 [message 服务端](../../../../service/message/errors.go) 与 [响应适配](../../../../service/message/client/pb/errors.go)。`rpc.PublicError(ctx, ServiceName, err).Status()` 保留已有远程错误并隐藏内部原因。gateway 的历史字段编号与公共状态不同，必须保留。permission 在方法内设置 Status，database 沿用自身的 Failure 约定。
+3. `rpc.CallWithCodec` 仅对实现了 `RPCError()` 的响应解码业务错误。漏写可能导致调用方拿到 nil 错误。用 `errors.As` 提取 `*rpc.RemoteError`。`code` 为 `int32`，先识别 `rpcerror.Success` 和 `rpcerror.SystemError`，业务码再按 `source` 匹配对应的 PB 常量。覆盖“下游拒绝 → 中间服务转发 → 上游仍识别原码”。可重试写操作沿用原幂等 ID。
 4. 新增面向终端的接口时检查 `client/core/protocol.go` 中的 `publicRoutes`、错误映射和相关调用方。影响 Flutter 使用的 PB 时检查 `client/desktop/tool/generate.sh` 的输入范围并重新生成。后台接口同时检查 admin 鉴权和 adminweb 请求封装。
 
 验证生成器用 `go -C infra test -count=1 -v ./cmd/service-gen ./cmd/orm-model-gen`。确认 `TestRegenerateSelectedService` 实际执行。改生成器时检查重跑无额外差异、已写业务逻辑保留、错误签名不留下部分产物。
