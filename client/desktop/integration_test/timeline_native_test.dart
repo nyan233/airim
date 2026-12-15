@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/platform_state.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
@@ -13,11 +14,8 @@ import '../tool/timeline_smoke.dart' show verifyTimeline;
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('timeline through the packaged native client', (tester) async {
-    final lib = Platform.isAndroid
-        ? 'libairim.so'
-        : '${File(Platform.resolvedExecutable).parent.path}/airim.dll';
     await verifyTimeline(
-      lib,
+      nativeLibraryPath(),
       exerciseUI: (core) async {
         // Keep the local HTTP fixture independent from MQTT and background sync.
         await core.invoke('runtime/SetActive', RuntimeActive(active: false));
@@ -47,5 +45,5 @@ void main() {
         }
       },
     );
-  }, skip: !Platform.isAndroid && !Platform.isWindows);
+  }, skip: !Platform.isAndroid && !Platform.isWindows && !Platform.isMacOS);
 }

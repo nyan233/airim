@@ -133,17 +133,6 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     }
   }
 
-  String nativeLibrary() {
-    if (Platform.isIOS) return '';
-    if (Platform.isAndroid) return 'libairim.so';
-    final override = Platform.environment['AIRIM_LIBRARY'];
-    if (override != null) return override;
-    final executable = File(Platform.resolvedExecutable).parent.path;
-    return Platform.isMacOS
-        ? p.normalize(p.join(executable, '..', 'Frameworks', 'libairim.dylib'))
-        : p.join(executable, 'airim.dll');
-  }
-
   Future<void> loadModel() async {
     ChatModel? pending;
     try {
@@ -152,7 +141,13 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         slot,
         override: _isMobile ? null : Platform.environment['AIRIM_STATE'],
       );
-      final core = await NativeCore.open(nativeLibrary(), gateway, state);
+      final core = await NativeCore.open(
+        nativeLibraryPath(
+          desktopOverride: Platform.environment['AIRIM_LIBRARY'],
+        ),
+        gateway,
+        state,
+      );
       final next = ChatModel(core);
       pending = next;
       await next.refresh();
