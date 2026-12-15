@@ -55,3 +55,9 @@ func (r *GatewayRoutesResponse) RPCError() error        { return statusError(r.G
 func (r *GatewayRoutesResponse) SetStatus(s *Status)    { r.Status = s }
 func (r *GatewayRateLimitResponse) RPCError() error     { return statusError(r.GetStatus()) }
 func (r *GatewayRateLimitResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *MerchantResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *MerchantResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *BotDeliveriesResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *BotDeliveriesResponse) SetStatus(s *Status) { r.Status = s }

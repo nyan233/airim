@@ -3,6 +3,7 @@ syntax = "proto3";
 package airim.admin;
 import "options/method.proto";
 import "user/api.proto";
+import "bot/api.proto";
 import "infra/permission/api.proto";
 import "infra/mq/api.proto";
 import "infra/mqtt/api.proto";
@@ -14,6 +15,26 @@ option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
 service admin {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc ListBotDeliveries(MerchantRequest) returns (BotDeliveriesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "bots.go";
+  }
+  rpc RetryBotDelivery(MerchantRequest) returns (BotDeliveriesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "bots.go";
+  }
+  rpc CreateMerchant(MerchantRequest) returns (MerchantResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "bots.go";
+  }
+  rpc SetMerchantStatus(MerchantRequest) returns (MerchantResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "bots.go";
+  }
+  rpc BanBot(MerchantRequest) returns (MerchantResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "bots.go";
+  }
   rpc Login(LoginRequest) returns (SessionResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -255,3 +276,10 @@ message InvitationCodesResponse {
   string next_after_code = 3;
 }
 message InvitationCodeResponse { Status status = 1; airim.user.InvitationCode invitation = 2; }
+
+message MerchantRequest {
+  string session_token = 1; string account = 2; string password = 3; string name = 4;
+  int64 merchant_id = 5; string bot_id = 6; bool disabled = 7; string reason = 8; string event_id = 9;
+}
+message MerchantResponse { Status status = 1; int64 merchant_id = 2; }
+message BotDeliveriesResponse { Status status = 1; repeated airim.bot.Delivery deliveries = 2; }

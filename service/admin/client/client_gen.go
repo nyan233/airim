@@ -31,6 +31,46 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) ListBotDeliveries(ctx context.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {
+	response := new(pb.BotDeliveriesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListBotDeliveries", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) RetryBotDelivery(ctx context.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {
+	response := new(pb.BotDeliveriesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "RetryBotDelivery", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) CreateMerchant(ctx context.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response := new(pb.MerchantResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "CreateMerchant", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SetMerchantStatus(ctx context.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response := new(pb.MerchantResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "SetMerchantStatus", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) BanBot(ctx context.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response := new(pb.MerchantResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "BanBot", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionResponse, error) {
 	response := new(pb.SessionResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "Login", req, response, c.codec); err != nil {

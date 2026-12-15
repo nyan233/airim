@@ -38,6 +38,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "admin",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "ListBotDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "RetryBotDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateMerchant", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetMerchantStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "BanBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ChangePassword", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -74,6 +79,31 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ResetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) ListBotDeliveries(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {
+	response, err := m.server.ListBotDeliveries(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) RetryBotDelivery(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {
+	response, err := m.server.RetryBotDelivery(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CreateMerchant(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response, err := m.server.CreateMerchant(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetMerchantStatus(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response, err := m.server.SetMerchantStatus(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) BanBot(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.MerchantResponse, error) {
+	response, err := m.server.BanBot(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) Login(ctx *lrpcctx.Context, req *pb.LoginRequest) (*pb.SessionResponse, error) {
