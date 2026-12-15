@@ -1,0 +1,642 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/chat_model.dart';
+import '../core/media_transfers.dart' show newMessageId;
+import '../core/social.dart';
+import '../generated/bot/api.pb.dart' as bot;
+import '../generated/client/runtime.pb.dart';
+import '../generated/user/api.pb.dart' as user;
+import 'bot_permissions.dart';
+import 'social_sheet.dart';
+import 'theme.dart';
+
+ConversationState botConversation(bot.Installation item) => item.groupId.isEmpty
+    ? ConversationState(peerId: item.peerId)
+    : ConversationState(groupId: item.groupId);
+
+typedef BotChoice = ({bot.Installation item, bool mention});
+
+Future<BotChoice?> botHub(
+  BuildContext context,
+  ChatModel model, {
+  ConversationState? chat,
+}) {
+  final api = SocialSession(model);
+  return showDialog<BotChoice>(
+    context: context,
+    useRootNavigator: false,
+    barrierDismissible: false,
+    builder: (_) => _BotHub(api, chat),
+  );
+}
+
+class _BotHub extends StatefulWidget {
+  final SocialSession api;
+  final ConversationState? chat;
+  const _BotHub(this.api, this.chat);
+  @override
+  State<_BotHub> createState() => _BotHubState();
+}
+
+class _BotHubState extends State<_BotHub> {
+  SocialSession get api => widget.api;
+  ChatModel get model => api.model;
+  late String group = widget.chat?.groupId ?? '';
+  late int tab = widget.chat == null ? 0 : 1;
+  final query = TextEditingController(), code = TextEditingController();
+  String? error;
+  String category = '';
+  bool busy = false;
+  List<bot.Bot> market = [];
+  List<bot.Installation> installed = [];
+  String get target =>
+      group.isEmpty ? '我的私聊' : model.title(ConversationState(groupId: group));
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> run(Future<void> Function() action) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await action();
+    } catch (e) {
+      error = socialError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load() => run(() async {
+    installed = await api.installations(group);
+    if (tab == 0) {
+      market = await api.market(query.text);
+      category = '';
+    }
+  });
+  Future<void> preview({bot.Bot? listed, bot.Installation? current}) async {
+    if (busy) return;
+    final invitation = listed == null && current == null
+        ? code.text.trim()
+        : '';
+    if (current == null && listed == null && invitation.isEmpty) {
+      setState(() => error = '请输入机器人邀请码');
+      return;
+    }
+    bot.Bot? info;
+    await run(() async {
+      info =
+          current?.bot ??
+          (listed != null
+              ? await api.details(listed.botId)
+              : await api.invitation(invitation, group));
+    });
+    if (!mounted || info == null) return;
+    final existing =
+        current ??
+        installed.where((i) => i.bot.botId == info!.botId).firstOrNull;
+    final result = await showDialog<bot.Installation>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => BotPermissions(
+        api: api,
+        info: info!,
+        group: group,
+        target: target,
+        invitation: invitation,
+        installed: existing,
+      ),
+    );
+    if (!mounted || result == null || !api.current) return;
+    code.clear();
+    if (group.isEmpty) {
+      model.profiles['${result.peerId}'] = user.Profile(
+        id: result.peerId,
+        name: result.bot.name,
+        avatarUrl: result.bot.avatarUrl,
+        isBot: true,
+      );
+    }
+    setState(() {
+      tab = 1;
+      installed = [
+        result,
+        ...installed.where((v) => v.installationId != result.installationId),
+      ];
+    });
+    await model.run(() => model.refresh(directory: true));
+    if (mounted && api.current && existing == null && widget.chat == null) {
+      choose(result, false);
+    }
+  }
+
+  void choose(bot.Installation i, bool mention) {
+    if (!api.current) return;
+    Navigator.pop(context, (item: i, mention: mention));
+  }
+
+  Future<void> remove(bot.Installation i) async {
+    if (!await confirmSocial(
+          context,
+          '移除机器人？',
+          '「${i.bot.name}」将无法继续访问「$target」。',
+          '移除',
+        ) ||
+        !mounted) {
+      return;
+    }
+    await run(() async {
+      await api.remove(i);
+      installed = installed
+          .where((v) => v.installationId != i.installationId)
+          .toList();
+      await model.run(() => model.refresh(directory: true));
+    });
+  }
+
+  void selectTab(int next) {
+    if (next == tab || busy) return;
+    setState(() {
+      tab = next;
+      error = null;
+      code.clear();
+    });
+    load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final privateChat = widget.chat != null && group.isEmpty;
+    final rows = installed
+        .where((i) => !privateChat || i.peerId == widget.chat!.peerId)
+        .toList();
+    return SocialSheet(
+      title: privateChat ? '机器人菜单' : '机器人',
+      busy: busy,
+      height: 572,
+      error: error,
+      child: Column(
+        children: [
+          if (!privateChat) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.chat_bubble_outline, size: 17, color: muted),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: widget.chat != null
+                        ? Text(
+                            target,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : PopupMenuButton<String>(
+                            tooltip: '选择安装会话',
+                            onSelected: (value) {
+                              setState(() {
+                                group = value;
+                                installed = [];
+                                code.clear();
+                              });
+                              load();
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: '',
+                                child: Text('我的私聊'),
+                              ),
+                              for (final g in model.groups)
+                                PopupMenuItem(
+                                  value: g.groupId,
+                                  child: Text(
+                                    g.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    target,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const Icon(Icons.expand_more),
+                              ],
+                            ),
+                          ),
+                  ),
+                  IconButton(
+                    onPressed: load,
+                    tooltip: '刷新机器人',
+                    icon: const Icon(Icons.refresh, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 0, label: Text('机器人市场')),
+                ButtonSegment(value: 1, label: Text('已添加')),
+                ButtonSegment(value: 2, label: Text('邀请码')),
+              ],
+              selected: {tab},
+              onSelectionChanged: (s) => selectTab(s.first),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Expanded(
+            child: switch (tab) {
+              0 => marketPage(),
+              1 =>
+                rows.isEmpty
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Flexible(
+                            child: SocialHint(
+                              Icons.smart_toy_outlined,
+                              '此会话没有已添加的机器人',
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: load,
+                            child: const Text('重新加载'),
+                          ),
+                        ],
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          for (final i in rows)
+                            _InstalledBot(
+                              key: ValueKey(i.installationId),
+                              api: api,
+                              item: i,
+                              chat: widget.chat != null,
+                              choose: (mention) => choose(i, mention),
+                              onEdit: () => preview(current: i),
+                              onRemove: () => remove(i),
+                            ),
+                        ],
+                      ),
+              _ => ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  TextField(
+                    controller: code,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    obscureText: true,
+                    onSubmitted: (_) => preview(),
+                    decoration: const InputDecoration(labelText: '机器人邀请码'),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    '预览不会使用邀请码。请核对商户和会话权限后再确认添加。',
+                    style: TextStyle(color: muted),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: () => preview(),
+                    child: const Text('预览机器人'),
+                  ),
+                ],
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget marketPage() {
+    final categories = market
+        .map((v) => v.category)
+        .where((v) => v.isNotEmpty)
+        .toSet();
+    final rows = market
+        .where((b) => category.isEmpty || category == b.category)
+        .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          child: TextField(
+            controller: query,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => load(),
+            decoration: InputDecoration(
+              hintText: '搜索机器人',
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: '搜索机器人',
+                onPressed: load,
+              ),
+            ),
+          ),
+        ),
+        if (categories.isNotEmpty)
+          SizedBox(
+            height: 46,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              children: [
+                for (final v in ['', ...categories])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(v.isEmpty ? '全部' : v),
+                      selected: v == category,
+                      onSelected: (_) => setState(() => category = v),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: rows.isEmpty
+              ? SocialHint(
+                  Icons.smart_toy_outlined,
+                  busy ? '加载中…' : '没有找到公开的机器人',
+                )
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (_, index) {
+                    final b = rows[index];
+                    final existing = installed
+                        .where((i) => i.bot.botId == b.botId)
+                        .firstOrNull;
+                    return ListTile(
+                      leading: Avatar(b.name, url: b.avatarUrl),
+                      title: Text(
+                        b.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${b.merchant} · @${b.username}\n${b.description}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      isThreeLine: true,
+                      trailing: Text(
+                        existing == null ? '查看' : '已添加',
+                        style: const TextStyle(color: green),
+                      ),
+                      onTap: () => preview(listed: b, current: existing),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InstalledBot extends StatefulWidget {
+  final SocialSession api;
+  final bot.Installation item;
+  final bool chat;
+  final ValueChanged<bool> choose;
+  final VoidCallback onEdit, onRemove;
+  const _InstalledBot({
+    super.key,
+    required this.api,
+    required this.item,
+    required this.chat,
+    required this.choose,
+    required this.onEdit,
+    required this.onRemove,
+  });
+  @override
+  State<_InstalledBot> createState() => _InstalledBotState();
+}
+
+class _InstalledBotState extends State<_InstalledBot> {
+  bot.MenuResponse? menu;
+  final args = TextEditingController();
+  final ids = <(bool, String, String), String>{};
+  bool busy = false;
+  String? error, selected, notice;
+  bot.Installation get item => widget.item;
+  bool get enabled =>
+      !item.bot.disabled && item.receiveMode != bot.ReceiveMode.NONE;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.chat && item.groupId.isEmpty && enabled) load();
+  }
+
+  @override
+  void didUpdateWidget(_InstalledBot old) {
+    super.didUpdateWidget(old);
+    if (old.item.receiveMode != item.receiveMode ||
+        old.item.bot.disabled != item.bot.disabled) {
+      menu = null;
+      selected = null;
+      args.clear();
+      error = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    args.dispose();
+    super.dispose();
+  }
+
+  Future<void> run(Future<void> Function() work) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+      notice = null;
+    });
+    try {
+      await work();
+    } catch (e) {
+      error = socialError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load() => run(() async {
+    selected = null;
+    args.clear();
+    menu = null;
+    menu = await widget.api.interactions(item);
+  });
+  Future<void> invoke(String name, bool command) => run(() async {
+    final value = command ? args.text.trim() : '';
+    final key = (command, name, value);
+    await widget.api.invoke(
+      item,
+      command: command,
+      name: name,
+      arguments: value,
+      request: ids.putIfAbsent(key, newMessageId),
+    );
+    ids.remove(key);
+    if (!mounted) return;
+    notice = command ? '命令已提交' : '操作已提交';
+    selected = null;
+    args.clear();
+  });
+  @override
+  Widget build(BuildContext context) {
+    final b = item.bot;
+    final data = menu;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Avatar(b.name, url: b.avatarUrl),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '@${b.username} · ${b.merchant}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                enabled: !busy,
+                tooltip: '管理机器人',
+                onSelected: (s) =>
+                    s == 'edit' ? widget.onEdit() : widget.onRemove(),
+                itemBuilder: (_) => [
+                  if (!b.disabled)
+                    const PopupMenuItem(value: 'edit', child: Text('修改权限')),
+                  const PopupMenuItem(value: 'remove', child: Text('移除机器人')),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            b.disabled
+                ? '机器人已停用'
+                : '${receiveLabel(item.receiveMode)}${item.canSendMessage ? ' · 可主动发消息' : ''}',
+            style: const TextStyle(color: muted, fontSize: 13),
+          ),
+          Wrap(
+            children: [
+              if (!widget.chat && !b.disabled)
+                TextButton(
+                  onPressed: busy ? null : () => widget.choose(false),
+                  child: const Text('打开会话'),
+                ),
+              if (widget.chat && enabled)
+                TextButton(
+                  onPressed: busy ? null : () => widget.choose(true),
+                  child: const Text('@ 机器人'),
+                ),
+              if (enabled)
+                TextButton(
+                  onPressed: busy ? null : load,
+                  child: Text(data == null ? '命令与菜单' : '刷新菜单'),
+                ),
+            ],
+          ),
+          if (busy) const LinearProgressIndicator(minHeight: 2),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (notice != null)
+            Text(notice!, style: const TextStyle(color: green)),
+          if (enabled && data != null) ...[
+            if (data.commands.isEmpty && data.menu.isEmpty)
+              const Text('暂未设置命令或菜单', style: TextStyle(color: muted)),
+            for (final command in data.commands)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                enabled: !busy,
+                selected: selected == command.name,
+                title: Text('/${command.name}'),
+                subtitle: Text(command.description),
+                onTap: () => setState(() {
+                  args.clear();
+                  selected = command.name;
+                  notice = null;
+                }),
+              ),
+            if (selected != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: args,
+                      enabled: !busy,
+                      onSubmitted: (_) => invoke(selected!, true),
+                      decoration: InputDecoration(
+                        labelText: '/$selected 参数（可选）',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: busy ? null : () => invoke(selected!, true),
+                    child: const Text('执行'),
+                  ),
+                ],
+              ),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final button in data.menu)
+                  OutlinedButton(
+                    onPressed: busy ? null : () => invoke(button.value, false),
+                    child: Text(button.title),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          const Divider(),
+        ],
+      ),
+    );
+  }
+}
