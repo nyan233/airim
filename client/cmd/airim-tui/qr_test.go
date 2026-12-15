@@ -5,12 +5,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nyan233/airim/client/internal/contactqr"
 )
 
 func TestBinaryQR(t *testing.T) {
 	data := []byte("\x08\x01airim.contact\x00\xff\x80\x00\x0312345678901234567890")
 	var img bytes.Buffer
-	if err := encodeQR(&img, data); err != nil {
+	if err := contactqr.Encode(&img, data); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "contact.png")
