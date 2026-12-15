@@ -8,6 +8,7 @@ package pb
 
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
+	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,20 +26,18 @@ const (
 type ErrorCode int32
 
 const (
-	ErrorCode_KEY_SUCCESS           ErrorCode = 0
-	ErrorCode_KEY_SYSTEM            ErrorCode = -1
-	ErrorCode_KEY_INVALID_ARGUMENT  ErrorCode = 10000
-	ErrorCode_KEY_FORBIDDEN         ErrorCode = 10001
-	ErrorCode_KEY_NOT_FOUND         ErrorCode = 10002
-	ErrorCode_KEY_VERSION_CONFLICT  ErrorCode = 10003
-	ErrorCode_KEY_RECIPIENT_OFFLINE ErrorCode = 10004
+	ErrorCode_KEY_ERROR_CODE_UNSPECIFIED ErrorCode = 0
+	ErrorCode_KEY_INVALID_ARGUMENT       ErrorCode = 10000
+	ErrorCode_KEY_FORBIDDEN              ErrorCode = 10001
+	ErrorCode_KEY_NOT_FOUND              ErrorCode = 10002
+	ErrorCode_KEY_VERSION_CONFLICT       ErrorCode = 10003
+	ErrorCode_KEY_RECIPIENT_OFFLINE      ErrorCode = 10004
 )
 
 // Enum value maps for ErrorCode.
 var (
 	ErrorCode_name = map[int32]string{
-		0:     "KEY_SUCCESS",
-		-1:    "KEY_SYSTEM",
+		0:     "KEY_ERROR_CODE_UNSPECIFIED",
 		10000: "KEY_INVALID_ARGUMENT",
 		10001: "KEY_FORBIDDEN",
 		10002: "KEY_NOT_FOUND",
@@ -46,13 +45,12 @@ var (
 		10004: "KEY_RECIPIENT_OFFLINE",
 	}
 	ErrorCode_value = map[string]int32{
-		"KEY_SUCCESS":           0,
-		"KEY_SYSTEM":            -1,
-		"KEY_INVALID_ARGUMENT":  10000,
-		"KEY_FORBIDDEN":         10001,
-		"KEY_NOT_FOUND":         10002,
-		"KEY_VERSION_CONFLICT":  10003,
-		"KEY_RECIPIENT_OFFLINE": 10004,
+		"KEY_ERROR_CODE_UNSPECIFIED": 0,
+		"KEY_INVALID_ARGUMENT":       10000,
+		"KEY_FORBIDDEN":              10001,
+		"KEY_NOT_FOUND":              10002,
+		"KEY_VERSION_CONFLICT":       10003,
+		"KEY_RECIPIENT_OFFLINE":      10004,
 	}
 )
 
@@ -83,66 +81,6 @@ func (ErrorCode) EnumDescriptor() ([]byte, []int) {
 	return file_key_api_proto_rawDescGZIP(), []int{0}
 }
 
-type Status struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
-	Code          ErrorCode              `protobuf:"varint,2,opt,name=code,proto3,enum=airim.key.ErrorCode" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Status) Reset() {
-	*x = Status{}
-	mi := &file_key_api_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Status) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Status) ProtoMessage() {}
-
-func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Status.ProtoReflect.Descriptor instead.
-func (*Status) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *Status) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-func (x *Status) GetCode() ErrorCode {
-	if x != nil {
-		return x.Code
-	}
-	return ErrorCode_KEY_SUCCESS
-}
-
-func (x *Status) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 type Bundle struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	UserId             int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -160,7 +98,7 @@ type Bundle struct {
 
 func (x *Bundle) Reset() {
 	*x = Bundle{}
-	mi := &file_key_api_proto_msgTypes[1]
+	mi := &file_key_api_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -172,7 +110,7 @@ func (x *Bundle) String() string {
 func (*Bundle) ProtoMessage() {}
 
 func (x *Bundle) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[1]
+	mi := &file_key_api_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -185,7 +123,7 @@ func (x *Bundle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Bundle.ProtoReflect.Descriptor instead.
 func (*Bundle) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{1}
+	return file_key_api_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Bundle) GetUserId() int64 {
@@ -264,7 +202,7 @@ type PublishRequest struct {
 
 func (x *PublishRequest) Reset() {
 	*x = PublishRequest{}
-	mi := &file_key_api_proto_msgTypes[2]
+	mi := &file_key_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -276,7 +214,7 @@ func (x *PublishRequest) String() string {
 func (*PublishRequest) ProtoMessage() {}
 
 func (x *PublishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[2]
+	mi := &file_key_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -289,7 +227,7 @@ func (x *PublishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishRequest.ProtoReflect.Descriptor instead.
 func (*PublishRequest) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{2}
+	return file_key_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PublishRequest) GetSessionToken() string {
@@ -337,7 +275,7 @@ type RevokeRequest struct {
 
 func (x *RevokeRequest) Reset() {
 	*x = RevokeRequest{}
-	mi := &file_key_api_proto_msgTypes[3]
+	mi := &file_key_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +287,7 @@ func (x *RevokeRequest) String() string {
 func (*RevokeRequest) ProtoMessage() {}
 
 func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[3]
+	mi := &file_key_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -362,7 +300,7 @@ func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeRequest.ProtoReflect.Descriptor instead.
 func (*RevokeRequest) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{3}
+	return file_key_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RevokeRequest) GetSessionToken() string {
@@ -391,7 +329,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_key_api_proto_msgTypes[4]
+	mi := &file_key_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +341,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[4]
+	mi := &file_key_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +354,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{4}
+	return file_key_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListRequest) GetSessionToken() string {
@@ -449,7 +387,7 @@ func (x *ListRequest) GetLimit() uint32 {
 
 type BundleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Bundle        *Bundle                `protobuf:"bytes,2,opt,name=bundle,proto3" json:"bundle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -457,7 +395,7 @@ type BundleResponse struct {
 
 func (x *BundleResponse) Reset() {
 	*x = BundleResponse{}
-	mi := &file_key_api_proto_msgTypes[5]
+	mi := &file_key_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +407,7 @@ func (x *BundleResponse) String() string {
 func (*BundleResponse) ProtoMessage() {}
 
 func (x *BundleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[5]
+	mi := &file_key_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,10 +420,10 @@ func (x *BundleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleResponse.ProtoReflect.Descriptor instead.
 func (*BundleResponse) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{5}
+	return file_key_api_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *BundleResponse) GetStatus() *Status {
+func (x *BundleResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -501,7 +439,7 @@ func (x *BundleResponse) GetBundle() *Bundle {
 
 type ListResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Bundles       []*Bundle              `protobuf:"bytes,2,rep,name=bundles,proto3" json:"bundles,omitempty"`
 	NextDeviceId  string                 `protobuf:"bytes,3,opt,name=next_device_id,json=nextDeviceId,proto3" json:"next_device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -510,7 +448,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_key_api_proto_msgTypes[6]
+	mi := &file_key_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -522,7 +460,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[6]
+	mi := &file_key_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -535,10 +473,10 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{6}
+	return file_key_api_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *ListResponse) GetStatus() *Status {
+func (x *ListResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -569,7 +507,7 @@ type Recipient struct {
 
 func (x *Recipient) Reset() {
 	*x = Recipient{}
-	mi := &file_key_api_proto_msgTypes[7]
+	mi := &file_key_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -581,7 +519,7 @@ func (x *Recipient) String() string {
 func (*Recipient) ProtoMessage() {}
 
 func (x *Recipient) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[7]
+	mi := &file_key_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -594,7 +532,7 @@ func (x *Recipient) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Recipient.ProtoReflect.Descriptor instead.
 func (*Recipient) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{7}
+	return file_key_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Recipient) GetDeviceId() string {
@@ -622,7 +560,7 @@ type CheckRecipientsRequest struct {
 
 func (x *CheckRecipientsRequest) Reset() {
 	*x = CheckRecipientsRequest{}
-	mi := &file_key_api_proto_msgTypes[8]
+	mi := &file_key_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +572,7 @@ func (x *CheckRecipientsRequest) String() string {
 func (*CheckRecipientsRequest) ProtoMessage() {}
 
 func (x *CheckRecipientsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[8]
+	mi := &file_key_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +585,7 @@ func (x *CheckRecipientsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRecipientsRequest.ProtoReflect.Descriptor instead.
 func (*CheckRecipientsRequest) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{8}
+	return file_key_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CheckRecipientsRequest) GetSenderId() int64 {
@@ -673,14 +611,14 @@ func (x *CheckRecipientsRequest) GetRecipients() []*Recipient {
 
 type CheckRecipientsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CheckRecipientsResponse) Reset() {
 	*x = CheckRecipientsResponse{}
-	mi := &file_key_api_proto_msgTypes[9]
+	mi := &file_key_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +630,7 @@ func (x *CheckRecipientsResponse) String() string {
 func (*CheckRecipientsResponse) ProtoMessage() {}
 
 func (x *CheckRecipientsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_key_api_proto_msgTypes[9]
+	mi := &file_key_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,10 +643,10 @@ func (x *CheckRecipientsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRecipientsResponse.ProtoReflect.Descriptor instead.
 func (*CheckRecipientsResponse) Descriptor() ([]byte, []int) {
-	return file_key_api_proto_rawDescGZIP(), []int{9}
+	return file_key_api_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *CheckRecipientsResponse) GetStatus() *Status {
+func (x *CheckRecipientsResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -719,11 +657,7 @@ var File_key_api_proto protoreflect.FileDescriptor
 
 const file_key_api_proto_rawDesc = "" +
 	"\n" +
-	"\rkey/api.proto\x12\tairim.key\x1a\x14options/method.proto\"d\n" +
-	"\x06Status\x12\x16\n" +
-	"\x06source\x18\x01 \x01(\tR\x06source\x12(\n" +
-	"\x04code\x18\x02 \x01(\x0e2\x14.airim.key.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xac\x02\n" +
+	"\rkey/api.proto\x12\tairim.key\x1a\x12common/error.proto\x1a\x14options/method.proto\"\xac\x02\n" +
 	"\x06Bundle\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x18\n" +
@@ -747,12 +681,12 @@ const file_key_api_proto_rawDesc = "" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12&\n" +
 	"\x0fafter_device_id\x18\x03 \x01(\tR\rafterDeviceId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\"f\n" +
-	"\x0eBundleResponse\x12)\n" +
-	"\x06status\x18\x01 \x01(\v2\x11.airim.key.StatusR\x06status\x12)\n" +
-	"\x06bundle\x18\x02 \x01(\v2\x11.airim.key.BundleR\x06bundle\"\x8c\x01\n" +
-	"\fListResponse\x12)\n" +
-	"\x06status\x18\x01 \x01(\v2\x11.airim.key.StatusR\x06status\x12+\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\"i\n" +
+	"\x0eBundleResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12)\n" +
+	"\x06bundle\x18\x02 \x01(\v2\x11.airim.key.BundleR\x06bundle\"\x8f\x01\n" +
+	"\fListResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12+\n" +
 	"\abundles\x18\x02 \x03(\v2\x11.airim.key.BundleR\abundles\x12$\n" +
 	"\x0enext_device_id\x18\x03 \x01(\tR\fnextDeviceId\"O\n" +
 	"\tRecipient\x12\x1b\n" +
@@ -763,18 +697,17 @@ const file_key_api_proto_rawDesc = "" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x124\n" +
 	"\n" +
 	"recipients\x18\x03 \x03(\v2\x14.airim.key.RecipientR\n" +
-	"recipients\"D\n" +
-	"\x17CheckRecipientsResponse\x12)\n" +
-	"\x06status\x18\x01 \x01(\v2\x11.airim.key.StatusR\x06status*\xaf\x01\n" +
-	"\tErrorCode\x12\x0f\n" +
-	"\vKEY_SUCCESS\x10\x00\x12\x17\n" +
-	"\n" +
-	"KEY_SYSTEM\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12\x19\n" +
+	"recipients\"G\n" +
+	"\x17CheckRecipientsResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status*\xd6\x01\n" +
+	"\tErrorCode\x12\x1e\n" +
+	"\x1aKEY_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x14KEY_INVALID_ARGUMENT\x10\x90N\x12\x12\n" +
 	"\rKEY_FORBIDDEN\x10\x91N\x12\x12\n" +
 	"\rKEY_NOT_FOUND\x10\x92N\x12\x19\n" +
 	"\x14KEY_VERSION_CONFLICT\x10\x93N\x12\x1a\n" +
-	"\x15KEY_RECIPIENT_OFFLINE\x10\x94N2\xba\x02\n" +
+	"\x15KEY_RECIPIENT_OFFLINE\x10\x94N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\vKEY_SUCCESS*\n" +
+	"KEY_SYSTEM2\xba\x02\n" +
 	"\x03key\x12E\n" +
 	"\aPublish\x12\x19.airim.key.PublishRequest\x1a\x19.airim.key.BundleResponse\"\x04\xd0\xf3\x18\x02\x12C\n" +
 	"\x06Revoke\x12\x18.airim.key.RevokeRequest\x1a\x19.airim.key.BundleResponse\"\x04\xd0\xf3\x18\x02\x12=\n" +
@@ -794,41 +727,40 @@ func file_key_api_proto_rawDescGZIP() []byte {
 }
 
 var file_key_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_key_api_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_key_api_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_key_api_proto_goTypes = []any{
 	(ErrorCode)(0),                  // 0: airim.key.ErrorCode
-	(*Status)(nil),                  // 1: airim.key.Status
-	(*Bundle)(nil),                  // 2: airim.key.Bundle
-	(*PublishRequest)(nil),          // 3: airim.key.PublishRequest
-	(*RevokeRequest)(nil),           // 4: airim.key.RevokeRequest
-	(*ListRequest)(nil),             // 5: airim.key.ListRequest
-	(*BundleResponse)(nil),          // 6: airim.key.BundleResponse
-	(*ListResponse)(nil),            // 7: airim.key.ListResponse
-	(*Recipient)(nil),               // 8: airim.key.Recipient
-	(*CheckRecipientsRequest)(nil),  // 9: airim.key.CheckRecipientsRequest
-	(*CheckRecipientsResponse)(nil), // 10: airim.key.CheckRecipientsResponse
+	(*Bundle)(nil),                  // 1: airim.key.Bundle
+	(*PublishRequest)(nil),          // 2: airim.key.PublishRequest
+	(*RevokeRequest)(nil),           // 3: airim.key.RevokeRequest
+	(*ListRequest)(nil),             // 4: airim.key.ListRequest
+	(*BundleResponse)(nil),          // 5: airim.key.BundleResponse
+	(*ListResponse)(nil),            // 6: airim.key.ListResponse
+	(*Recipient)(nil),               // 7: airim.key.Recipient
+	(*CheckRecipientsRequest)(nil),  // 8: airim.key.CheckRecipientsRequest
+	(*CheckRecipientsResponse)(nil), // 9: airim.key.CheckRecipientsResponse
+	(*rpcerror.Status)(nil),         // 10: airim.common.Status
 }
 var file_key_api_proto_depIdxs = []int32{
-	0,  // 0: airim.key.Status.code:type_name -> airim.key.ErrorCode
-	1,  // 1: airim.key.BundleResponse.status:type_name -> airim.key.Status
-	2,  // 2: airim.key.BundleResponse.bundle:type_name -> airim.key.Bundle
-	1,  // 3: airim.key.ListResponse.status:type_name -> airim.key.Status
-	2,  // 4: airim.key.ListResponse.bundles:type_name -> airim.key.Bundle
-	8,  // 5: airim.key.CheckRecipientsRequest.recipients:type_name -> airim.key.Recipient
-	1,  // 6: airim.key.CheckRecipientsResponse.status:type_name -> airim.key.Status
-	3,  // 7: airim.key.key.Publish:input_type -> airim.key.PublishRequest
-	4,  // 8: airim.key.key.Revoke:input_type -> airim.key.RevokeRequest
-	5,  // 9: airim.key.key.List:input_type -> airim.key.ListRequest
-	9,  // 10: airim.key.key.CheckRecipients:input_type -> airim.key.CheckRecipientsRequest
-	6,  // 11: airim.key.key.Publish:output_type -> airim.key.BundleResponse
-	6,  // 12: airim.key.key.Revoke:output_type -> airim.key.BundleResponse
-	7,  // 13: airim.key.key.List:output_type -> airim.key.ListResponse
-	10, // 14: airim.key.key.CheckRecipients:output_type -> airim.key.CheckRecipientsResponse
-	11, // [11:15] is the sub-list for method output_type
-	7,  // [7:11] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	10, // 0: airim.key.BundleResponse.status:type_name -> airim.common.Status
+	1,  // 1: airim.key.BundleResponse.bundle:type_name -> airim.key.Bundle
+	10, // 2: airim.key.ListResponse.status:type_name -> airim.common.Status
+	1,  // 3: airim.key.ListResponse.bundles:type_name -> airim.key.Bundle
+	7,  // 4: airim.key.CheckRecipientsRequest.recipients:type_name -> airim.key.Recipient
+	10, // 5: airim.key.CheckRecipientsResponse.status:type_name -> airim.common.Status
+	2,  // 6: airim.key.key.Publish:input_type -> airim.key.PublishRequest
+	3,  // 7: airim.key.key.Revoke:input_type -> airim.key.RevokeRequest
+	4,  // 8: airim.key.key.List:input_type -> airim.key.ListRequest
+	8,  // 9: airim.key.key.CheckRecipients:input_type -> airim.key.CheckRecipientsRequest
+	5,  // 10: airim.key.key.Publish:output_type -> airim.key.BundleResponse
+	5,  // 11: airim.key.key.Revoke:output_type -> airim.key.BundleResponse
+	6,  // 12: airim.key.key.List:output_type -> airim.key.ListResponse
+	9,  // 13: airim.key.key.CheckRecipients:output_type -> airim.key.CheckRecipientsResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_key_api_proto_init() }
@@ -842,7 +774,7 @@ func file_key_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_key_api_proto_rawDesc), len(file_key_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

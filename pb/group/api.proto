@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 package airim.group;
+import "common/error.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/group/client/pb;pb";
 
@@ -40,15 +41,14 @@ service group {
 }
 
 enum ErrorCode {
-  GROUP_SUCCESS = 0;
-  GROUP_SYSTEM = -1;
+  GROUP_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "GROUP_SUCCESS", "GROUP_SYSTEM";
   GROUP_INVALID_ARGUMENT = 10000;
   GROUP_FORBIDDEN = 10001;
   GROUP_NOT_FOUND = 10002;
   GROUP_FULL = 10003;
 }
-
-message Status { string source = 1; ErrorCode code = 2; string message = 3; }
 
 enum Role { ROLE_UNSPECIFIED = 0; ROLE_MEMBER = 1; ROLE_ADMIN = 2; ROLE_OWNER = 3; }
 message Group {
@@ -68,19 +68,19 @@ message UpdateRequest {
   optional string description = 4;
   optional bool muted = 5;
 }
-message GroupResponse { Status status = 1; Group group = 2; }
+message GroupResponse { airim.common.Status status = 1; Group group = 2; }
 message MemberRequest { string session_token = 1; string group_id = 2; int64 user_id = 3; }
 message SetMemberRequest {
   string session_token = 1; string group_id = 2; int64 user_id = 3;
   optional Role role = 4;
   optional bool muted = 5;
 }
-message MemberResponse { Status status = 1; Member member = 2; }
+message MemberResponse { airim.common.Status status = 1; Member member = 2; }
 message ListMembersRequest { string session_token = 1; string group_id = 2; int64 after_user_id = 3; uint32 limit = 4; }
-message MembersResponse { Status status = 1; repeated Member members = 2; int64 next_user_id = 3; }
+message MembersResponse { airim.common.Status status = 1; repeated Member members = 2; int64 next_user_id = 3; }
 message ListMyGroupsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
-message GroupsResponse { Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
+message GroupsResponse { airim.common.Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
 message AccessRequest { string group_id = 1; int64 user_id = 2; }
-message AccessResponse { Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; }
+message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; }
 message DeliveryRequest { string group_id = 1; int64 after_user_id = 2; uint32 limit = 3; }
-message DeliveryResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }
+message DeliveryResponse { airim.common.Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }

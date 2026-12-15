@@ -2,22 +2,17 @@ package pb
 
 import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
-func statusError(s *Status) error {
-	if s.GetCode() == ErrorCode_GROUP_SUCCESS {
-		return nil
-	}
-	return &rpcerror.RemoteError{Source: s.Source, Code: int32(s.Code), Message: s.Message}
-}
+type Status = rpcerror.Status
 
-func (r *GroupResponse) RPCError() error        { return statusError(r.GetStatus()) }
+func (r *GroupResponse) RPCError() error        { return r.GetStatus().RPCError() }
 func (r *GroupResponse) SetStatus(s *Status)    { r.Status = s }
-func (r *MemberResponse) RPCError() error       { return statusError(r.GetStatus()) }
+func (r *MemberResponse) RPCError() error       { return r.GetStatus().RPCError() }
 func (r *MemberResponse) SetStatus(s *Status)   { r.Status = s }
-func (r *MembersResponse) RPCError() error      { return statusError(r.GetStatus()) }
+func (r *MembersResponse) RPCError() error      { return r.GetStatus().RPCError() }
 func (r *MembersResponse) SetStatus(s *Status)  { r.Status = s }
-func (r *GroupsResponse) RPCError() error       { return statusError(r.GetStatus()) }
+func (r *GroupsResponse) RPCError() error       { return r.GetStatus().RPCError() }
 func (r *GroupsResponse) SetStatus(s *Status)   { r.Status = s }
-func (r *AccessResponse) RPCError() error       { return statusError(r.GetStatus()) }
+func (r *AccessResponse) RPCError() error       { return r.GetStatus().RPCError() }
 func (r *AccessResponse) SetStatus(s *Status)   { r.Status = s }
-func (r *DeliveryResponse) RPCError() error     { return statusError(r.GetStatus()) }
+func (r *DeliveryResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *DeliveryResponse) SetStatus(s *Status) { r.Status = s }

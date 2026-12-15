@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 package airim.user;
+import "common/error.proto";
 import "options/method.proto";
 
 option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
@@ -133,7 +134,7 @@ message AuthResponse {
   // Unix time in seconds.
   int64 expires_at = 2;
   Profile profile = 3;
-  Status status = 4;
+  airim.common.Status status = 4;
   string device_id = 5;
   string device_key = 6;
   string mqtt_topic = 7;
@@ -145,7 +146,7 @@ message LogoutRequest {
   string session_token = 1;
 }
 
-message LogoutResponse { Status status = 1; }
+message LogoutResponse { airim.common.Status status = 1; }
 
 message GetProfileRequest {
   int64 user_id = 1;
@@ -153,7 +154,7 @@ message GetProfileRequest {
 
 message ProfileResponse {
   Profile profile = 1;
-  Status status = 2;
+  airim.common.Status status = 2;
 }
 
 message GetMyProfileRequest {
@@ -163,7 +164,7 @@ message GetMyProfileRequest {
 message MyProfileResponse {
   string account = 1;
   Profile profile = 2;
-  Status status = 3;
+  airim.common.Status status = 3;
 }
 
 message UpdateProfileRequest {
@@ -186,7 +187,7 @@ message ApplyAvatarUploadResponse {
   string upload_url = 1;
   // Unix time in seconds.
   int64 expires_at = 2;
-  Status status = 3;
+  airim.common.Status status = 3;
 }
 
 message SetAvatarRequest {
@@ -196,8 +197,9 @@ message SetAvatarRequest {
 }
 
 enum ErrorCode {
-  USER_SUCCESS = 0;
-  USER_SYSTEM = -1;
+  USER_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "USER_SUCCESS", "USER_SYSTEM";
   USER_INVALID_ARGUMENT = 10000;
   USER_UNAUTHENTICATED = 10001;
   USER_NOT_FOUND = 10002;
@@ -209,22 +211,15 @@ enum ErrorCode {
   USER_INVITATION_CODE_DISABLED = 10008;
 }
 
-// code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
-message Status {
-  string source = 1;
-  ErrorCode code = 2;
-  string message = 3;
-}
-
 message RefreshSessionRequest { string session_token = 1; }
 message InspectSessionRequest { string session_token = 1; }
 message InspectSessionResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   int64 user_id = 2;
   string device_id = 3;
 }
 message ActiveSessionDevicesRequest { repeated string device_ids = 1; }
-message ActiveSessionDevicesResponse { Status status = 1; repeated string device_ids = 2; }
+message ActiveSessionDevicesResponse { airim.common.Status status = 1; repeated string device_ids = 2; }
 
 message ConversationPreferences {
   bool pinned = 1;
@@ -244,9 +239,9 @@ message SetConversationPreferencesRequest {
   optional bool share_read_receipts = 7;
   string group_id = 8;
 }
-message PreferencesResponse { Status status = 1; ConversationPreferences preferences = 2; }
+message PreferencesResponse { airim.common.Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
-message ChatPolicyResponse { Status status = 1; bool blocked = 2; bool share_read_receipts = 3; int64 block_version = 4; }
+message ChatPolicyResponse { airim.common.Status status = 1; bool blocked = 2; bool share_read_receipts = 3; int64 block_version = 4; }
 
 message ManagedUser { string account = 1; Profile profile = 2; bool disabled = 3; }
 message AdminGetUserRequest { int64 user_id = 1; }
@@ -257,11 +252,11 @@ message AdminUpdateUserRequest {
   optional bool disabled = 3;
   bool revoke_sessions = 4;
 }
-message AdminUserResponse { Status status = 1; ManagedUser user = 2; }
-message AdminUsersResponse { Status status = 1; repeated ManagedUser users = 2; int64 next_after_id = 3; }
+message AdminUserResponse { airim.common.Status status = 1; ManagedUser user = 2; }
+message AdminUsersResponse { airim.common.Status status = 1; repeated ManagedUser users = 2; int64 next_after_id = 3; }
 
 message ListBlockedUsersRequest { string session_token = 1; int64 after_peer_id = 2; uint32 limit = 3; }
-message BlockedUsersResponse { Status status = 1; repeated int64 user_ids = 2; int64 next_peer_id = 3; }
+message BlockedUsersResponse { airim.common.Status status = 1; repeated int64 user_ids = 2; int64 next_peer_id = 3; }
 
 message InvitationCode {
   string code = 1;
@@ -284,11 +279,11 @@ message AdminListInvitationCodesRequest {
 }
 message AdminDisableInvitationCodeRequest { string code = 1; }
 message InvitationCodesResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated InvitationCode invitations = 2;
   string next_after_code = 3;
 }
-message InvitationCodeResponse { Status status = 1; InvitationCode invitation = 2; }
+message InvitationCodeResponse { airim.common.Status status = 1; InvitationCode invitation = 2; }
 
 message SearchProfilesRequest {
   string session_token = 1;
@@ -297,7 +292,7 @@ message SearchProfilesRequest {
   uint32 limit = 4;
 }
 message SearchProfilesResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated Profile profiles = 2;
   string next_cursor = 3;
 }
@@ -311,9 +306,9 @@ message ContactQRCode {
   bytes proof = 7;
 }
 message IssueContactQRRequest { string session_token = 1; bool refresh = 2; }
-message ContactQRResponse { Status status = 1; ContactQRCode code = 2; }
+message ContactQRResponse { airim.common.Status status = 1; ContactQRCode code = 2; }
 message ResolveContactQRRequest { string session_token = 1; ContactQRCode code = 2; }
 message AllowedPeersRequest { int64 user_id = 1; repeated int64 peer_ids = 2; }
-message AllowedPeersResponse { Status status = 1; repeated int64 peer_ids = 2; repeated int64 block_versions = 3; }
+message AllowedPeersResponse { airim.common.Status status = 1; repeated int64 peer_ids = 2; repeated int64 block_versions = 3; }
 
 message CreateBotAccountRequest { string bot_id = 1; string name = 2; string description = 3; string avatar_url = 4; }

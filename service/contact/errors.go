@@ -20,6 +20,6 @@ func rpcResult[T any, P interface {
 	}
 	remote := rpc.PublicError(ctx, ServiceName, err)
 	response = new(T)
-	response.SetStatus(&pb.Status{Source: remote.Source, Code: pb.ErrorCode(remote.Code), Message: remote.Message})
+	response.SetStatus(remote.Status())
 	return response, nil
 }

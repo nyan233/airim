@@ -8,6 +8,7 @@ package pb
 
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
+	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,31 +26,28 @@ const (
 type ErrorCode int32
 
 const (
-	ErrorCode_GROUP_SUCCESS          ErrorCode = 0
-	ErrorCode_GROUP_SYSTEM           ErrorCode = -1
-	ErrorCode_GROUP_INVALID_ARGUMENT ErrorCode = 10000
-	ErrorCode_GROUP_FORBIDDEN        ErrorCode = 10001
-	ErrorCode_GROUP_NOT_FOUND        ErrorCode = 10002
-	ErrorCode_GROUP_FULL             ErrorCode = 10003
+	ErrorCode_GROUP_ERROR_CODE_UNSPECIFIED ErrorCode = 0
+	ErrorCode_GROUP_INVALID_ARGUMENT       ErrorCode = 10000
+	ErrorCode_GROUP_FORBIDDEN              ErrorCode = 10001
+	ErrorCode_GROUP_NOT_FOUND              ErrorCode = 10002
+	ErrorCode_GROUP_FULL                   ErrorCode = 10003
 )
 
 // Enum value maps for ErrorCode.
 var (
 	ErrorCode_name = map[int32]string{
-		0:     "GROUP_SUCCESS",
-		-1:    "GROUP_SYSTEM",
+		0:     "GROUP_ERROR_CODE_UNSPECIFIED",
 		10000: "GROUP_INVALID_ARGUMENT",
 		10001: "GROUP_FORBIDDEN",
 		10002: "GROUP_NOT_FOUND",
 		10003: "GROUP_FULL",
 	}
 	ErrorCode_value = map[string]int32{
-		"GROUP_SUCCESS":          0,
-		"GROUP_SYSTEM":           -1,
-		"GROUP_INVALID_ARGUMENT": 10000,
-		"GROUP_FORBIDDEN":        10001,
-		"GROUP_NOT_FOUND":        10002,
-		"GROUP_FULL":             10003,
+		"GROUP_ERROR_CODE_UNSPECIFIED": 0,
+		"GROUP_INVALID_ARGUMENT":       10000,
+		"GROUP_FORBIDDEN":              10001,
+		"GROUP_NOT_FOUND":              10002,
+		"GROUP_FULL":                   10003,
 	}
 )
 
@@ -132,66 +130,6 @@ func (Role) EnumDescriptor() ([]byte, []int) {
 	return file_group_api_proto_rawDescGZIP(), []int{1}
 }
 
-type Status struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
-	Code          ErrorCode              `protobuf:"varint,2,opt,name=code,proto3,enum=airim.group.ErrorCode" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Status) Reset() {
-	*x = Status{}
-	mi := &file_group_api_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Status) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Status) ProtoMessage() {}
-
-func (x *Status) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Status.ProtoReflect.Descriptor instead.
-func (*Status) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *Status) GetSource() string {
-	if x != nil {
-		return x.Source
-	}
-	return ""
-}
-
-func (x *Status) GetCode() ErrorCode {
-	if x != nil {
-		return x.Code
-	}
-	return ErrorCode_GROUP_SUCCESS
-}
-
-func (x *Status) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 type Group struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
@@ -206,7 +144,7 @@ type Group struct {
 
 func (x *Group) Reset() {
 	*x = Group{}
-	mi := &file_group_api_proto_msgTypes[1]
+	mi := &file_group_api_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -218,7 +156,7 @@ func (x *Group) String() string {
 func (*Group) ProtoMessage() {}
 
 func (x *Group) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[1]
+	mi := &file_group_api_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -231,7 +169,7 @@ func (x *Group) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Group.ProtoReflect.Descriptor instead.
 func (*Group) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{1}
+	return file_group_api_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *Group) GetGroupId() string {
@@ -287,7 +225,7 @@ type Member struct {
 
 func (x *Member) Reset() {
 	*x = Member{}
-	mi := &file_group_api_proto_msgTypes[2]
+	mi := &file_group_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -299,7 +237,7 @@ func (x *Member) String() string {
 func (*Member) ProtoMessage() {}
 
 func (x *Member) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[2]
+	mi := &file_group_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -312,7 +250,7 @@ func (x *Member) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Member.ProtoReflect.Descriptor instead.
 func (*Member) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{2}
+	return file_group_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Member) GetUserId() int64 {
@@ -348,7 +286,7 @@ type CreateRequest struct {
 
 func (x *CreateRequest) Reset() {
 	*x = CreateRequest{}
-	mi := &file_group_api_proto_msgTypes[3]
+	mi := &file_group_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -360,7 +298,7 @@ func (x *CreateRequest) String() string {
 func (*CreateRequest) ProtoMessage() {}
 
 func (x *CreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[3]
+	mi := &file_group_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -373,7 +311,7 @@ func (x *CreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRequest.ProtoReflect.Descriptor instead.
 func (*CreateRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{3}
+	return file_group_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CreateRequest) GetSessionToken() string {
@@ -414,7 +352,7 @@ type GroupRequest struct {
 
 func (x *GroupRequest) Reset() {
 	*x = GroupRequest{}
-	mi := &file_group_api_proto_msgTypes[4]
+	mi := &file_group_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +364,7 @@ func (x *GroupRequest) String() string {
 func (*GroupRequest) ProtoMessage() {}
 
 func (x *GroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[4]
+	mi := &file_group_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +377,7 @@ func (x *GroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupRequest.ProtoReflect.Descriptor instead.
 func (*GroupRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{4}
+	return file_group_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GroupRequest) GetSessionToken() string {
@@ -469,7 +407,7 @@ type UpdateRequest struct {
 
 func (x *UpdateRequest) Reset() {
 	*x = UpdateRequest{}
-	mi := &file_group_api_proto_msgTypes[5]
+	mi := &file_group_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +419,7 @@ func (x *UpdateRequest) String() string {
 func (*UpdateRequest) ProtoMessage() {}
 
 func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[5]
+	mi := &file_group_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +432,7 @@ func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{5}
+	return file_group_api_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateRequest) GetSessionToken() string {
@@ -534,7 +472,7 @@ func (x *UpdateRequest) GetMuted() bool {
 
 type GroupResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Group         *Group                 `protobuf:"bytes,2,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -542,7 +480,7 @@ type GroupResponse struct {
 
 func (x *GroupResponse) Reset() {
 	*x = GroupResponse{}
-	mi := &file_group_api_proto_msgTypes[6]
+	mi := &file_group_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +492,7 @@ func (x *GroupResponse) String() string {
 func (*GroupResponse) ProtoMessage() {}
 
 func (x *GroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[6]
+	mi := &file_group_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,10 +505,10 @@ func (x *GroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupResponse.ProtoReflect.Descriptor instead.
 func (*GroupResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{6}
+	return file_group_api_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *GroupResponse) GetStatus() *Status {
+func (x *GroupResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -595,7 +533,7 @@ type MemberRequest struct {
 
 func (x *MemberRequest) Reset() {
 	*x = MemberRequest{}
-	mi := &file_group_api_proto_msgTypes[7]
+	mi := &file_group_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +545,7 @@ func (x *MemberRequest) String() string {
 func (*MemberRequest) ProtoMessage() {}
 
 func (x *MemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[7]
+	mi := &file_group_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +558,7 @@ func (x *MemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberRequest.ProtoReflect.Descriptor instead.
 func (*MemberRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{7}
+	return file_group_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MemberRequest) GetSessionToken() string {
@@ -657,7 +595,7 @@ type SetMemberRequest struct {
 
 func (x *SetMemberRequest) Reset() {
 	*x = SetMemberRequest{}
-	mi := &file_group_api_proto_msgTypes[8]
+	mi := &file_group_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -669,7 +607,7 @@ func (x *SetMemberRequest) String() string {
 func (*SetMemberRequest) ProtoMessage() {}
 
 func (x *SetMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[8]
+	mi := &file_group_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -682,7 +620,7 @@ func (x *SetMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{8}
+	return file_group_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetMemberRequest) GetSessionToken() string {
@@ -722,7 +660,7 @@ func (x *SetMemberRequest) GetMuted() bool {
 
 type MemberResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Member        *Member                `protobuf:"bytes,2,opt,name=member,proto3" json:"member,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -730,7 +668,7 @@ type MemberResponse struct {
 
 func (x *MemberResponse) Reset() {
 	*x = MemberResponse{}
-	mi := &file_group_api_proto_msgTypes[9]
+	mi := &file_group_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +680,7 @@ func (x *MemberResponse) String() string {
 func (*MemberResponse) ProtoMessage() {}
 
 func (x *MemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[9]
+	mi := &file_group_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,10 +693,10 @@ func (x *MemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberResponse.ProtoReflect.Descriptor instead.
 func (*MemberResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{9}
+	return file_group_api_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *MemberResponse) GetStatus() *Status {
+func (x *MemberResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -784,7 +722,7 @@ type ListMembersRequest struct {
 
 func (x *ListMembersRequest) Reset() {
 	*x = ListMembersRequest{}
-	mi := &file_group_api_proto_msgTypes[10]
+	mi := &file_group_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +734,7 @@ func (x *ListMembersRequest) String() string {
 func (*ListMembersRequest) ProtoMessage() {}
 
 func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[10]
+	mi := &file_group_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +747,7 @@ func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListMembersRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{10}
+	return file_group_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListMembersRequest) GetSessionToken() string {
@@ -842,7 +780,7 @@ func (x *ListMembersRequest) GetLimit() uint32 {
 
 type MembersResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Members       []*Member              `protobuf:"bytes,2,rep,name=members,proto3" json:"members,omitempty"`
 	NextUserId    int64                  `protobuf:"varint,3,opt,name=next_user_id,json=nextUserId,proto3" json:"next_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -851,7 +789,7 @@ type MembersResponse struct {
 
 func (x *MembersResponse) Reset() {
 	*x = MembersResponse{}
-	mi := &file_group_api_proto_msgTypes[11]
+	mi := &file_group_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -863,7 +801,7 @@ func (x *MembersResponse) String() string {
 func (*MembersResponse) ProtoMessage() {}
 
 func (x *MembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[11]
+	mi := &file_group_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -876,10 +814,10 @@ func (x *MembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembersResponse.ProtoReflect.Descriptor instead.
 func (*MembersResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{11}
+	return file_group_api_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *MembersResponse) GetStatus() *Status {
+func (x *MembersResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -911,7 +849,7 @@ type ListMyGroupsRequest struct {
 
 func (x *ListMyGroupsRequest) Reset() {
 	*x = ListMyGroupsRequest{}
-	mi := &file_group_api_proto_msgTypes[12]
+	mi := &file_group_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +861,7 @@ func (x *ListMyGroupsRequest) String() string {
 func (*ListMyGroupsRequest) ProtoMessage() {}
 
 func (x *ListMyGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[12]
+	mi := &file_group_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +874,7 @@ func (x *ListMyGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{12}
+	return file_group_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListMyGroupsRequest) GetSessionToken() string {
@@ -962,7 +900,7 @@ func (x *ListMyGroupsRequest) GetLimit() uint32 {
 
 type GroupsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Groups        []*Group               `protobuf:"bytes,2,rep,name=groups,proto3" json:"groups,omitempty"`
 	NextGroupId   string                 `protobuf:"bytes,3,opt,name=next_group_id,json=nextGroupId,proto3" json:"next_group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -971,7 +909,7 @@ type GroupsResponse struct {
 
 func (x *GroupsResponse) Reset() {
 	*x = GroupsResponse{}
-	mi := &file_group_api_proto_msgTypes[13]
+	mi := &file_group_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -983,7 +921,7 @@ func (x *GroupsResponse) String() string {
 func (*GroupsResponse) ProtoMessage() {}
 
 func (x *GroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[13]
+	mi := &file_group_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -996,10 +934,10 @@ func (x *GroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupsResponse.ProtoReflect.Descriptor instead.
 func (*GroupsResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{13}
+	return file_group_api_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *GroupsResponse) GetStatus() *Status {
+func (x *GroupsResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1030,7 +968,7 @@ type AccessRequest struct {
 
 func (x *AccessRequest) Reset() {
 	*x = AccessRequest{}
-	mi := &file_group_api_proto_msgTypes[14]
+	mi := &file_group_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +980,7 @@ func (x *AccessRequest) String() string {
 func (*AccessRequest) ProtoMessage() {}
 
 func (x *AccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[14]
+	mi := &file_group_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +993,7 @@ func (x *AccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessRequest.ProtoReflect.Descriptor instead.
 func (*AccessRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{14}
+	return file_group_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AccessRequest) GetGroupId() string {
@@ -1074,7 +1012,7 @@ func (x *AccessRequest) GetUserId() int64 {
 
 type AccessResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	CanRead       bool                   `protobuf:"varint,2,opt,name=can_read,json=canRead,proto3" json:"can_read,omitempty"`
 	CanSend       bool                   `protobuf:"varint,3,opt,name=can_send,json=canSend,proto3" json:"can_send,omitempty"`
 	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
@@ -1084,7 +1022,7 @@ type AccessResponse struct {
 
 func (x *AccessResponse) Reset() {
 	*x = AccessResponse{}
-	mi := &file_group_api_proto_msgTypes[15]
+	mi := &file_group_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1034,7 @@ func (x *AccessResponse) String() string {
 func (*AccessResponse) ProtoMessage() {}
 
 func (x *AccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[15]
+	mi := &file_group_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,10 +1047,10 @@ func (x *AccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessResponse.ProtoReflect.Descriptor instead.
 func (*AccessResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{15}
+	return file_group_api_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *AccessResponse) GetStatus() *Status {
+func (x *AccessResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1151,7 +1089,7 @@ type DeliveryRequest struct {
 
 func (x *DeliveryRequest) Reset() {
 	*x = DeliveryRequest{}
-	mi := &file_group_api_proto_msgTypes[16]
+	mi := &file_group_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1163,7 +1101,7 @@ func (x *DeliveryRequest) String() string {
 func (*DeliveryRequest) ProtoMessage() {}
 
 func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[16]
+	mi := &file_group_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1176,7 +1114,7 @@ func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryRequest.ProtoReflect.Descriptor instead.
 func (*DeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{16}
+	return file_group_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeliveryRequest) GetGroupId() string {
@@ -1202,7 +1140,7 @@ func (x *DeliveryRequest) GetLimit() uint32 {
 
 type DeliveryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *Status                `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	UserIds       []int64                `protobuf:"varint,2,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
 	NextUserId    int64                  `protobuf:"varint,3,opt,name=next_user_id,json=nextUserId,proto3" json:"next_user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1211,7 +1149,7 @@ type DeliveryResponse struct {
 
 func (x *DeliveryResponse) Reset() {
 	*x = DeliveryResponse{}
-	mi := &file_group_api_proto_msgTypes[17]
+	mi := &file_group_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1161,7 @@ func (x *DeliveryResponse) String() string {
 func (*DeliveryResponse) ProtoMessage() {}
 
 func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[17]
+	mi := &file_group_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,10 +1174,10 @@ func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryResponse.ProtoReflect.Descriptor instead.
 func (*DeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{17}
+	return file_group_api_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *DeliveryResponse) GetStatus() *Status {
+func (x *DeliveryResponse) GetStatus() *rpcerror.Status {
 	if x != nil {
 		return x.Status
 	}
@@ -1264,11 +1202,7 @@ var File_group_api_proto protoreflect.FileDescriptor
 
 const file_group_api_proto_rawDesc = "" +
 	"\n" +
-	"\x0fgroup/api.proto\x12\vairim.group\x1a\x14options/method.proto\"f\n" +
-	"\x06Status\x12\x16\n" +
-	"\x06source\x18\x01 \x01(\tR\x06source\x12*\n" +
-	"\x04code\x18\x02 \x01(\x0e2\x16.airim.group.ErrorCodeR\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xac\x01\n" +
+	"\x0fgroup/api.proto\x12\vairim.group\x1a\x12common/error.proto\x1a\x14options/method.proto\"\xac\x01\n" +
 	"\x05Group\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1297,9 +1231,9 @@ const file_group_api_proto_rawDesc = "" +
 	"\x05muted\x18\x05 \x01(\bH\x02R\x05muted\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\b\n" +
-	"\x06_muted\"f\n" +
-	"\rGroupResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12(\n" +
+	"\x06_muted\"g\n" +
+	"\rGroupResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12(\n" +
 	"\x05group\x18\x02 \x01(\v2\x12.airim.group.GroupR\x05group\"h\n" +
 	"\rMemberRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
@@ -1312,53 +1246,52 @@ const file_group_api_proto_rawDesc = "" +
 	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleH\x00R\x04role\x88\x01\x01\x12\x19\n" +
 	"\x05muted\x18\x05 \x01(\bH\x01R\x05muted\x88\x01\x01B\a\n" +
 	"\x05_roleB\b\n" +
-	"\x06_muted\"j\n" +
-	"\x0eMemberResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12+\n" +
+	"\x06_muted\"k\n" +
+	"\x0eMemberResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12+\n" +
 	"\x06member\x18\x02 \x01(\v2\x13.airim.group.MemberR\x06member\"\x8e\x01\n" +
 	"\x12ListMembersRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x03 \x01(\x03R\vafterUserId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\"\x8f\x01\n" +
-	"\x0fMembersResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12-\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\"\x90\x01\n" +
+	"\x0fMembersResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12-\n" +
 	"\amembers\x18\x02 \x03(\v2\x13.airim.group.MemberR\amembers\x12 \n" +
 	"\fnext_user_id\x18\x03 \x01(\x03R\n" +
 	"nextUserId\"v\n" +
 	"\x13ListMyGroupsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
 	"\x0eafter_group_id\x18\x02 \x01(\tR\fafterGroupId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x8d\x01\n" +
-	"\x0eGroupsResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12*\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x8e\x01\n" +
+	"\x0eGroupsResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12*\n" +
 	"\x06groups\x18\x02 \x03(\v2\x12.airim.group.GroupR\x06groups\x12\"\n" +
 	"\rnext_group_id\x18\x03 \x01(\tR\vnextGroupId\"C\n" +
 	"\rAccessRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x9a\x01\n" +
-	"\x0eAccessResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12\x19\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x9b\x01\n" +
+	"\x0eAccessResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\bcan_read\x18\x02 \x01(\bR\acanRead\x12\x19\n" +
 	"\bcan_send\x18\x03 \x01(\bR\acanSend\x12%\n" +
 	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\"f\n" +
 	"\x0fDeliveryRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x02 \x01(\x03R\vafterUserId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"|\n" +
-	"\x10DeliveryResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\v2\x13.airim.group.StatusR\x06status\x12\x19\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"}\n" +
+	"\x10DeliveryResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\buser_ids\x18\x02 \x03(\x03R\auserIds\x12 \n" +
 	"\fnext_user_id\x18\x03 \x01(\x03R\n" +
-	"nextUserId*\x93\x01\n" +
-	"\tErrorCode\x12\x11\n" +
-	"\rGROUP_SUCCESS\x10\x00\x12\x19\n" +
-	"\fGROUP_SYSTEM\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x12\x1b\n" +
+	"nextUserId*\xbc\x01\n" +
+	"\tErrorCode\x12 \n" +
+	"\x1cGROUP_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x16GROUP_INVALID_ARGUMENT\x10\x90N\x12\x14\n" +
 	"\x0fGROUP_FORBIDDEN\x10\x91N\x12\x14\n" +
 	"\x0fGROUP_NOT_FOUND\x10\x92N\x12\x0f\n" +
 	"\n" +
-	"GROUP_FULL\x10\x93N*M\n" +
+	"GROUP_FULL\x10\x93N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\rGROUP_SUCCESS*\fGROUP_SYSTEM*M\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vROLE_MEMBER\x10\x01\x12\x0e\n" +
@@ -1391,69 +1324,68 @@ func file_group_api_proto_rawDescGZIP() []byte {
 }
 
 var file_group_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_group_api_proto_goTypes = []any{
 	(ErrorCode)(0),              // 0: airim.group.ErrorCode
 	(Role)(0),                   // 1: airim.group.Role
-	(*Status)(nil),              // 2: airim.group.Status
-	(*Group)(nil),               // 3: airim.group.Group
-	(*Member)(nil),              // 4: airim.group.Member
-	(*CreateRequest)(nil),       // 5: airim.group.CreateRequest
-	(*GroupRequest)(nil),        // 6: airim.group.GroupRequest
-	(*UpdateRequest)(nil),       // 7: airim.group.UpdateRequest
-	(*GroupResponse)(nil),       // 8: airim.group.GroupResponse
-	(*MemberRequest)(nil),       // 9: airim.group.MemberRequest
-	(*SetMemberRequest)(nil),    // 10: airim.group.SetMemberRequest
-	(*MemberResponse)(nil),      // 11: airim.group.MemberResponse
-	(*ListMembersRequest)(nil),  // 12: airim.group.ListMembersRequest
-	(*MembersResponse)(nil),     // 13: airim.group.MembersResponse
-	(*ListMyGroupsRequest)(nil), // 14: airim.group.ListMyGroupsRequest
-	(*GroupsResponse)(nil),      // 15: airim.group.GroupsResponse
-	(*AccessRequest)(nil),       // 16: airim.group.AccessRequest
-	(*AccessResponse)(nil),      // 17: airim.group.AccessResponse
-	(*DeliveryRequest)(nil),     // 18: airim.group.DeliveryRequest
-	(*DeliveryResponse)(nil),    // 19: airim.group.DeliveryResponse
+	(*Group)(nil),               // 2: airim.group.Group
+	(*Member)(nil),              // 3: airim.group.Member
+	(*CreateRequest)(nil),       // 4: airim.group.CreateRequest
+	(*GroupRequest)(nil),        // 5: airim.group.GroupRequest
+	(*UpdateRequest)(nil),       // 6: airim.group.UpdateRequest
+	(*GroupResponse)(nil),       // 7: airim.group.GroupResponse
+	(*MemberRequest)(nil),       // 8: airim.group.MemberRequest
+	(*SetMemberRequest)(nil),    // 9: airim.group.SetMemberRequest
+	(*MemberResponse)(nil),      // 10: airim.group.MemberResponse
+	(*ListMembersRequest)(nil),  // 11: airim.group.ListMembersRequest
+	(*MembersResponse)(nil),     // 12: airim.group.MembersResponse
+	(*ListMyGroupsRequest)(nil), // 13: airim.group.ListMyGroupsRequest
+	(*GroupsResponse)(nil),      // 14: airim.group.GroupsResponse
+	(*AccessRequest)(nil),       // 15: airim.group.AccessRequest
+	(*AccessResponse)(nil),      // 16: airim.group.AccessResponse
+	(*DeliveryRequest)(nil),     // 17: airim.group.DeliveryRequest
+	(*DeliveryResponse)(nil),    // 18: airim.group.DeliveryResponse
+	(*rpcerror.Status)(nil),     // 19: airim.common.Status
 }
 var file_group_api_proto_depIdxs = []int32{
-	0,  // 0: airim.group.Status.code:type_name -> airim.group.ErrorCode
-	1,  // 1: airim.group.Member.role:type_name -> airim.group.Role
-	2,  // 2: airim.group.GroupResponse.status:type_name -> airim.group.Status
-	3,  // 3: airim.group.GroupResponse.group:type_name -> airim.group.Group
-	1,  // 4: airim.group.SetMemberRequest.role:type_name -> airim.group.Role
-	2,  // 5: airim.group.MemberResponse.status:type_name -> airim.group.Status
-	4,  // 6: airim.group.MemberResponse.member:type_name -> airim.group.Member
-	2,  // 7: airim.group.MembersResponse.status:type_name -> airim.group.Status
-	4,  // 8: airim.group.MembersResponse.members:type_name -> airim.group.Member
-	2,  // 9: airim.group.GroupsResponse.status:type_name -> airim.group.Status
-	3,  // 10: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
-	2,  // 11: airim.group.AccessResponse.status:type_name -> airim.group.Status
-	1,  // 12: airim.group.AccessResponse.role:type_name -> airim.group.Role
-	2,  // 13: airim.group.DeliveryResponse.status:type_name -> airim.group.Status
-	5,  // 14: airim.group.group.Create:input_type -> airim.group.CreateRequest
-	6,  // 15: airim.group.group.Get:input_type -> airim.group.GroupRequest
-	7,  // 16: airim.group.group.Update:input_type -> airim.group.UpdateRequest
-	9,  // 17: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
-	9,  // 18: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
-	10, // 19: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
-	12, // 20: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
-	14, // 21: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
-	16, // 22: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
-	18, // 23: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
-	8,  // 24: airim.group.group.Create:output_type -> airim.group.GroupResponse
-	8,  // 25: airim.group.group.Get:output_type -> airim.group.GroupResponse
-	8,  // 26: airim.group.group.Update:output_type -> airim.group.GroupResponse
-	11, // 27: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
-	11, // 28: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
-	11, // 29: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
-	13, // 30: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
-	15, // 31: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
-	17, // 32: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
-	19, // 33: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
-	24, // [24:34] is the sub-list for method output_type
-	14, // [14:24] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	1,  // 0: airim.group.Member.role:type_name -> airim.group.Role
+	19, // 1: airim.group.GroupResponse.status:type_name -> airim.common.Status
+	2,  // 2: airim.group.GroupResponse.group:type_name -> airim.group.Group
+	1,  // 3: airim.group.SetMemberRequest.role:type_name -> airim.group.Role
+	19, // 4: airim.group.MemberResponse.status:type_name -> airim.common.Status
+	3,  // 5: airim.group.MemberResponse.member:type_name -> airim.group.Member
+	19, // 6: airim.group.MembersResponse.status:type_name -> airim.common.Status
+	3,  // 7: airim.group.MembersResponse.members:type_name -> airim.group.Member
+	19, // 8: airim.group.GroupsResponse.status:type_name -> airim.common.Status
+	2,  // 9: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
+	19, // 10: airim.group.AccessResponse.status:type_name -> airim.common.Status
+	1,  // 11: airim.group.AccessResponse.role:type_name -> airim.group.Role
+	19, // 12: airim.group.DeliveryResponse.status:type_name -> airim.common.Status
+	4,  // 13: airim.group.group.Create:input_type -> airim.group.CreateRequest
+	5,  // 14: airim.group.group.Get:input_type -> airim.group.GroupRequest
+	6,  // 15: airim.group.group.Update:input_type -> airim.group.UpdateRequest
+	8,  // 16: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
+	8,  // 17: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
+	9,  // 18: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
+	11, // 19: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
+	13, // 20: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
+	15, // 21: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
+	17, // 22: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
+	7,  // 23: airim.group.group.Create:output_type -> airim.group.GroupResponse
+	7,  // 24: airim.group.group.Get:output_type -> airim.group.GroupResponse
+	7,  // 25: airim.group.group.Update:output_type -> airim.group.GroupResponse
+	10, // 26: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
+	10, // 27: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
+	10, // 28: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
+	12, // 29: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
+	14, // 30: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
+	16, // 31: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
+	18, // 32: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_group_api_proto_init() }
@@ -1461,15 +1393,15 @@ func file_group_api_proto_init() {
 	if File_group_api_proto != nil {
 		return
 	}
-	file_group_api_proto_msgTypes[5].OneofWrappers = []any{}
-	file_group_api_proto_msgTypes[8].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[4].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_api_proto_rawDesc), len(file_group_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
