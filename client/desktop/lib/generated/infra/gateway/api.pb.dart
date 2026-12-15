@@ -17,15 +17,15 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../../options/method.pb.dart' as $0;
-import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
 
+/// Keep the gateway's original field numbers. Code follows airim.common.Status.
 class Status extends $pb.GeneratedMessage {
   factory Status({
-    ErrorCode? code,
+    $core.int? code,
     $core.String? message,
     $core.String? source,
   }) {
@@ -49,8 +49,7 @@ class Status extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'Status',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.gateway'),
       createEmptyInstance: Status.$_createMessage)
-    ..aE<ErrorCode>(1, _omitFieldNames ? '' : 'code',
-        enumValues: ErrorCode.values)
+    ..aI(1, _omitFieldNames ? '' : 'code')
     ..aOS(2, _omitFieldNames ? '' : 'message')
     ..aOS(3, _omitFieldNames ? '' : 'source')
     ..hasRequiredFields = false;
@@ -76,9 +75,9 @@ class Status extends $pb.GeneratedMessage {
   static Status? _defaultInstance;
 
   @$pb.TagNumber(1)
-  ErrorCode get code => $_getN(0);
+  $core.int get code => $_getIZ(0);
   @$pb.TagNumber(1)
-  set code(ErrorCode value) => $_setField(1, value);
+  set code($core.int value) => $_setSignedInt32(0, value);
   @$pb.TagNumber(1)
   $core.bool hasCode() => $_has(0);
   @$pb.TagNumber(1)

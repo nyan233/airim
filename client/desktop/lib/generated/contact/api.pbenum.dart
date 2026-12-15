@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode CONTACT_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'CONTACT_SUCCESS');
-  static const ErrorCode CONTACT_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'CONTACT_SYSTEM');
+  static const ErrorCode CONTACT_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'CONTACT_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode CONTACT_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'CONTACT_INVALID_ARGUMENT');
   static const ErrorCode CONTACT_NOT_FOUND =
@@ -29,8 +27,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10003, _omitEnumNames ? '' : 'CONTACT_FORBIDDEN');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    CONTACT_SUCCESS,
-    CONTACT_SYSTEM,
+    CONTACT_ERROR_CODE_UNSPECIFIED,
     CONTACT_INVALID_ARGUMENT,
     CONTACT_NOT_FOUND,
     CONTACT_CONFLICT,

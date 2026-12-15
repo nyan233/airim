@@ -15,26 +15,31 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'MEDIA_SUCCESS', '2': 0},
-    {'1': 'MEDIA_SYSTEM', '2': -1},
+    {'1': 'MEDIA_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'MEDIA_INVALID_ARGUMENT', '2': 10000},
     {'1': 'MEDIA_FORBIDDEN', '2': 10001},
     {'1': 'MEDIA_NOT_FOUND', '2': 10002},
     {'1': 'MEDIA_CONFLICT', '2': 10003},
     {'1': 'MEDIA_UNAVAILABLE', '2': 10004},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['MEDIA_SUCCESS', 'MEDIA_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEQoNTUVESUFfU1VDQ0VTUxAAEhkKDE1FRElBX1NZU1RFTRD///////////'
-    '8BEhsKFk1FRElBX0lOVkFMSURfQVJHVU1FTlQQkE4SFAoPTUVESUFfRk9SQklEREVOEJFOEhQK'
-    'D01FRElBX05PVF9GT1VORBCSThITCg5NRURJQV9DT05GTElDVBCTThIWChFNRURJQV9VTkFWQU'
-    'lMQUJMRRCUTg==');
+    'CglFcnJvckNvZGUSIAocTUVESUFfRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhsKFk1FRElBX0'
+    'lOVkFMSURfQVJHVU1FTlQQkE4SFAoPTUVESUFfRk9SQklEREVOEJFOEhQKD01FRElBX05PVF9G'
+    'T1VORBCSThITCg5NRURJQV9DT05GTElDVBCTThIWChFNRURJQV9VTkFWQUlMQUJMRRCUTiIWCP'
+    '///////////wEQ////////////ASoNTUVESUFfU1VDQ0VTUyoMTUVESUFfU1lTVEVN');
 
 @$core.Deprecated('Use modeDescriptor instead')
 const Mode$json = {
@@ -50,28 +55,6 @@ const Mode$json = {
 final $typed_data.Uint8List modeDescriptor = $convert.base64Decode(
     'CgRNb2RlEhQKEE1PREVfVU5TUEVDSUZJRUQQABIZChVNT0RFX1NFUlZFUl9FTkNSWVBURUQQAR'
     'IZChVNT0RFX0NMSUVOVF9FTkNSWVBURUQQAg==');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.media.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USKgoEY29kZRgCIAEoDjIWLmFpcmltLm'
-    '1lZGlhLkVycm9yQ29kZVIEY29kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdl');
 
 @$core.Deprecated('Use assetDescriptor instead')
 const Asset$json = {
@@ -168,7 +151,7 @@ const UploadResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.media.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -185,9 +168,49 @@ const UploadResponse$json = {
 
 /// Descriptor for `UploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List uploadResponseDescriptor = $convert.base64Decode(
-    'Cg5VcGxvYWRSZXNwb25zZRIrCgZzdGF0dXMYASABKAsyEy5haXJpbS5tZWRpYS5TdGF0dXNSBn'
-    'N0YXR1cxIoCgVhc3NldBgCIAEoCzISLmFpcmltLm1lZGlhLkFzc2V0UgVhc3NldBIdCgpuZXh0'
-    'X2NodW5rGAMgASgDUgluZXh0Q2h1bms=');
+    'Cg5VcGxvYWRSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSKAoFYXNzZXQYAiABKAsyEi5haXJpbS5tZWRpYS5Bc3NldFIFYXNzZXQSHQoKbmV4'
+    'dF9jaHVuaxgDIAEoA1IJbmV4dENodW5r');
+
+@$core.Deprecated('Use botUploadRequestDescriptor instead')
+const BotUploadRequest$json = {
+  '1': 'BotUploadRequest',
+  '2': [
+    {'1': 'bot_user_id', '3': 1, '4': 1, '5': 3, '10': 'botUserId'},
+    {
+      '1': 'begin',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.media.BeginUploadRequest',
+      '10': 'begin'
+    },
+    {
+      '1': 'chunk',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.media.UploadChunkRequest',
+      '10': 'chunk'
+    },
+    {
+      '1': 'complete',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.media.CompleteUploadRequest',
+      '10': 'complete'
+    },
+  ],
+};
+
+/// Descriptor for `BotUploadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List botUploadRequestDescriptor = $convert.base64Decode(
+    'ChBCb3RVcGxvYWRSZXF1ZXN0Eh4KC2JvdF91c2VyX2lkGAEgASgDUglib3RVc2VySWQSNQoFYm'
+    'VnaW4YAiABKAsyHy5haXJpbS5tZWRpYS5CZWdpblVwbG9hZFJlcXVlc3RSBWJlZ2luEjUKBWNo'
+    'dW5rGAMgASgLMh8uYWlyaW0ubWVkaWEuVXBsb2FkQ2h1bmtSZXF1ZXN0UgVjaHVuaxI+Cghjb2'
+    '1wbGV0ZRgEIAEoCzIiLmFpcmltLm1lZGlhLkNvbXBsZXRlVXBsb2FkUmVxdWVzdFIIY29tcGxl'
+    'dGU=');
 
 @$core.Deprecated('Use downloadRequestDescriptor instead')
 const DownloadRequest$json = {
@@ -241,7 +264,7 @@ const AssetResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.media.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -257,8 +280,8 @@ const AssetResponse$json = {
 
 /// Descriptor for `AssetResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List assetResponseDescriptor = $convert.base64Decode(
-    'Cg1Bc3NldFJlc3BvbnNlEisKBnN0YXR1cxgBIAEoCzITLmFpcmltLm1lZGlhLlN0YXR1c1IGc3'
-    'RhdHVzEigKBWFzc2V0GAIgASgLMhIuYWlyaW0ubWVkaWEuQXNzZXRSBWFzc2V0');
+    'Cg1Bc3NldFJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dXNSBn'
+    'N0YXR1cxIoCgVhc3NldBgCIAEoCzISLmFpcmltLm1lZGlhLkFzc2V0UgVhc3NldA==');
 
 @$core.Deprecated('Use chunkResponseDescriptor instead')
 const ChunkResponse$json = {
@@ -269,7 +292,7 @@ const ChunkResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.media.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'data', '3': 2, '4': 1, '5': 12, '10': 'data'},
@@ -278,8 +301,8 @@ const ChunkResponse$json = {
 
 /// Descriptor for `ChunkResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List chunkResponseDescriptor = $convert.base64Decode(
-    'Cg1DaHVua1Jlc3BvbnNlEisKBnN0YXR1cxgBIAEoCzITLmFpcmltLm1lZGlhLlN0YXR1c1IGc3'
-    'RhdHVzEhIKBGRhdGEYAiABKAxSBGRhdGE=');
+    'Cg1DaHVua1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dXNSBn'
+    'N0YXR1cxISCgRkYXRhGAIgASgMUgRkYXRh');
 
 @$core.Deprecated('Use checkAttachmentRequestDescriptor instead')
 const CheckAttachmentRequest$json = {
@@ -299,6 +322,12 @@ final $typed_data.Uint8List checkAttachmentRequestDescriptor =
 const $core.Map<$core.String, $core.dynamic> mediaServiceBase$json = {
   '1': 'media',
   '2': [
+    {
+      '1': 'UploadAsBot',
+      '2': '.airim.media.BotUploadRequest',
+      '3': '.airim.media.UploadResponse',
+      '4': {}
+    },
     {
       '1': 'BeginUpload',
       '2': '.airim.media.BeginUploadRequest',
@@ -342,12 +371,13 @@ const $core.Map<$core.String, $core.dynamic> mediaServiceBase$json = {
 @$core.Deprecated('Use mediaServiceDescriptor instead')
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     mediaServiceBase$messageJson = {
+  '.airim.media.BotUploadRequest': BotUploadRequest$json,
   '.airim.media.BeginUploadRequest': BeginUploadRequest$json,
-  '.airim.media.UploadResponse': UploadResponse$json,
-  '.airim.media.Status': Status$json,
-  '.airim.media.Asset': Asset$json,
   '.airim.media.UploadChunkRequest': UploadChunkRequest$json,
   '.airim.media.CompleteUploadRequest': CompleteUploadRequest$json,
+  '.airim.media.UploadResponse': UploadResponse$json,
+  '.airim.common.Status': $0.Status$json,
+  '.airim.media.Asset': Asset$json,
   '.airim.media.DownloadRequest': DownloadRequest$json,
   '.airim.media.AssetResponse': AssetResponse$json,
   '.airim.media.DownloadChunkRequest': DownloadChunkRequest$json,
@@ -357,13 +387,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `media`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List mediaServiceDescriptor = $convert.base64Decode(
-    'CgVtZWRpYRJRCgtCZWdpblVwbG9hZBIfLmFpcmltLm1lZGlhLkJlZ2luVXBsb2FkUmVxdWVzdB'
-    'obLmFpcmltLm1lZGlhLlVwbG9hZFJlc3BvbnNlIgTQ8xgCElEKC1VwbG9hZENodW5rEh8uYWly'
-    'aW0ubWVkaWEuVXBsb2FkQ2h1bmtSZXF1ZXN0GhsuYWlyaW0ubWVkaWEuVXBsb2FkUmVzcG9uc2'
-    'UiBNDzGAISVwoOQ29tcGxldGVVcGxvYWQSIi5haXJpbS5tZWRpYS5Db21wbGV0ZVVwbG9hZFJl'
-    'cXVlc3QaGy5haXJpbS5tZWRpYS5VcGxvYWRSZXNwb25zZSIE0PMYAhJFCgNHZXQSHC5haXJpbS'
-    '5tZWRpYS5Eb3dubG9hZFJlcXVlc3QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlIgTQ8xgC'
-    'ElQKDURvd25sb2FkQ2h1bmsSIS5haXJpbS5tZWRpYS5Eb3dubG9hZENodW5rUmVxdWVzdBoaLm'
-    'FpcmltLm1lZGlhLkNodW5rUmVzcG9uc2UiBNDzGAISWAoPQ2hlY2tBdHRhY2htZW50EiMuYWly'
-    'aW0ubWVkaWEuQ2hlY2tBdHRhY2htZW50UmVxdWVzdBoaLmFpcmltLm1lZGlhLkFzc2V0UmVzcG'
-    '9uc2UiBNDzGAEaCODzGAHo8xgC');
+    'CgVtZWRpYRJZCgtVcGxvYWRBc0JvdBIdLmFpcmltLm1lZGlhLkJvdFVwbG9hZFJlcXVlc3QaGy'
+    '5haXJpbS5tZWRpYS5VcGxvYWRSZXNwb25zZSIOyvMYBmJvdC5nb9DzGAESUQoLQmVnaW5VcGxv'
+    'YWQSHy5haXJpbS5tZWRpYS5CZWdpblVwbG9hZFJlcXVlc3QaGy5haXJpbS5tZWRpYS5VcGxvYW'
+    'RSZXNwb25zZSIE0PMYAhJRCgtVcGxvYWRDaHVuaxIfLmFpcmltLm1lZGlhLlVwbG9hZENodW5r'
+    'UmVxdWVzdBobLmFpcmltLm1lZGlhLlVwbG9hZFJlc3BvbnNlIgTQ8xgCElcKDkNvbXBsZXRlVX'
+    'Bsb2FkEiIuYWlyaW0ubWVkaWEuQ29tcGxldGVVcGxvYWRSZXF1ZXN0GhsuYWlyaW0ubWVkaWEu'
+    'VXBsb2FkUmVzcG9uc2UiBNDzGAISRQoDR2V0EhwuYWlyaW0ubWVkaWEuRG93bmxvYWRSZXF1ZX'
+    'N0GhouYWlyaW0ubWVkaWEuQXNzZXRSZXNwb25zZSIE0PMYAhJUCg1Eb3dubG9hZENodW5rEiEu'
+    'YWlyaW0ubWVkaWEuRG93bmxvYWRDaHVua1JlcXVlc3QaGi5haXJpbS5tZWRpYS5DaHVua1Jlc3'
+    'BvbnNlIgTQ8xgCElgKD0NoZWNrQXR0YWNobWVudBIjLmFpcmltLm1lZGlhLkNoZWNrQXR0YWNo'
+    'bWVudFJlcXVlc3QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlIgTQ8xgBGgjg8xgB6PMYAg'
+    '==');

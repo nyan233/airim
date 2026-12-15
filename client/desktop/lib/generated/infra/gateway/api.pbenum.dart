@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode GATEWAY_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'GATEWAY_SUCCESS');
-  static const ErrorCode GATEWAY_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'GATEWAY_SYSTEM');
+  static const ErrorCode GATEWAY_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'GATEWAY_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode GATEWAY_INVALID_ARGUMENT =
       ErrorCode._(10001, _omitEnumNames ? '' : 'GATEWAY_INVALID_ARGUMENT');
   static const ErrorCode GATEWAY_NOT_FOUND =
@@ -33,8 +31,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10006, _omitEnumNames ? '' : 'GATEWAY_PERMISSION_DENIED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    GATEWAY_SUCCESS,
-    GATEWAY_SYSTEM,
+    GATEWAY_ERROR_CODE_UNSPECIFIED,
     GATEWAY_INVALID_ARGUMENT,
     GATEWAY_NOT_FOUND,
     GATEWAY_CONFLICT,

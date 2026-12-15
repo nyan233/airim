@@ -15,24 +15,30 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'GROUP_SUCCESS', '2': 0},
-    {'1': 'GROUP_SYSTEM', '2': -1},
+    {'1': 'GROUP_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'GROUP_INVALID_ARGUMENT', '2': 10000},
     {'1': 'GROUP_FORBIDDEN', '2': 10001},
     {'1': 'GROUP_NOT_FOUND', '2': 10002},
     {'1': 'GROUP_FULL', '2': 10003},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['GROUP_SUCCESS', 'GROUP_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEQoNR1JPVVBfU1VDQ0VTUxAAEhkKDEdST1VQX1NZU1RFTRD///////////'
-    '8BEhsKFkdST1VQX0lOVkFMSURfQVJHVU1FTlQQkE4SFAoPR1JPVVBfRk9SQklEREVOEJFOEhQK'
-    'D0dST1VQX05PVF9GT1VORBCSThIPCgpHUk9VUF9GVUxMEJNO');
+    'CglFcnJvckNvZGUSIAocR1JPVVBfRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhsKFkdST1VQX0'
+    'lOVkFMSURfQVJHVU1FTlQQkE4SFAoPR1JPVVBfRk9SQklEREVOEJFOEhQKD0dST1VQX05PVF9G'
+    'T1VORBCSThIPCgpHUk9VUF9GVUxMEJNOIhYI////////////ARD///////////8BKg1HUk9VUF'
+    '9TVUNDRVNTKgxHUk9VUF9TWVNURU0=');
 
 @$core.Deprecated('Use roleDescriptor instead')
 const Role$json = {
@@ -49,28 +55,6 @@ const Role$json = {
 final $typed_data.Uint8List roleDescriptor = $convert.base64Decode(
     'CgRSb2xlEhQKEFJPTEVfVU5TUEVDSUZJRUQQABIPCgtST0xFX01FTUJFUhABEg4KClJPTEVfQU'
     'RNSU4QAhIOCgpST0xFX09XTkVSEAM=');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.group.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USKgoEY29kZRgCIAEoDjIWLmFpcmltLm'
-    'dyb3VwLkVycm9yQ29kZVIEY29kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdl');
 
 @$core.Deprecated('Use groupDescriptor instead')
 const Group$json = {
@@ -186,7 +170,7 @@ const GroupResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -202,8 +186,8 @@ const GroupResponse$json = {
 
 /// Descriptor for `GroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List groupResponseDescriptor = $convert.base64Decode(
-    'Cg1Hcm91cFJlc3BvbnNlEisKBnN0YXR1cxgBIAEoCzITLmFpcmltLmdyb3VwLlN0YXR1c1IGc3'
-    'RhdHVzEigKBWdyb3VwGAIgASgLMhIuYWlyaW0uZ3JvdXAuR3JvdXBSBWdyb3Vw');
+    'Cg1Hcm91cFJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dXNSBn'
+    'N0YXR1cxIoCgVncm91cBgCIAEoCzISLmFpcmltLmdyb3VwLkdyb3VwUgVncm91cA==');
 
 @$core.Deprecated('Use memberRequestDescriptor instead')
 const MemberRequest$json = {
@@ -261,7 +245,7 @@ const MemberResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -277,8 +261,8 @@ const MemberResponse$json = {
 
 /// Descriptor for `MemberResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List memberResponseDescriptor = $convert.base64Decode(
-    'Cg5NZW1iZXJSZXNwb25zZRIrCgZzdGF0dXMYASABKAsyEy5haXJpbS5ncm91cC5TdGF0dXNSBn'
-    'N0YXR1cxIrCgZtZW1iZXIYAiABKAsyEy5haXJpbS5ncm91cC5NZW1iZXJSBm1lbWJlcg==');
+    'Cg5NZW1iZXJSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSKwoGbWVtYmVyGAIgASgLMhMuYWlyaW0uZ3JvdXAuTWVtYmVyUgZtZW1iZXI=');
 
 @$core.Deprecated('Use listMembersRequestDescriptor instead')
 const ListMembersRequest$json = {
@@ -306,7 +290,7 @@ const MembersResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -323,9 +307,9 @@ const MembersResponse$json = {
 
 /// Descriptor for `MembersResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List membersResponseDescriptor = $convert.base64Decode(
-    'Cg9NZW1iZXJzUmVzcG9uc2USKwoGc3RhdHVzGAEgASgLMhMuYWlyaW0uZ3JvdXAuU3RhdHVzUg'
-    'ZzdGF0dXMSLQoHbWVtYmVycxgCIAMoCzITLmFpcmltLmdyb3VwLk1lbWJlclIHbWVtYmVycxIg'
-    'CgxuZXh0X3VzZXJfaWQYAyABKANSCm5leHRVc2VySWQ=');
+    'Cg9NZW1iZXJzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1'
+    'IGc3RhdHVzEi0KB21lbWJlcnMYAiADKAsyEy5haXJpbS5ncm91cC5NZW1iZXJSB21lbWJlcnMS'
+    'IAoMbmV4dF91c2VyX2lkGAMgASgDUgpuZXh0VXNlcklk');
 
 @$core.Deprecated('Use listMyGroupsRequestDescriptor instead')
 const ListMyGroupsRequest$json = {
@@ -352,7 +336,7 @@ const GroupsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -369,9 +353,9 @@ const GroupsResponse$json = {
 
 /// Descriptor for `GroupsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List groupsResponseDescriptor = $convert.base64Decode(
-    'Cg5Hcm91cHNSZXNwb25zZRIrCgZzdGF0dXMYASABKAsyEy5haXJpbS5ncm91cC5TdGF0dXNSBn'
-    'N0YXR1cxIqCgZncm91cHMYAiADKAsyEi5haXJpbS5ncm91cC5Hcm91cFIGZ3JvdXBzEiIKDW5l'
-    'eHRfZ3JvdXBfaWQYAyABKAlSC25leHRHcm91cElk');
+    'Cg5Hcm91cHNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSKgoGZ3JvdXBzGAIgAygLMhIuYWlyaW0uZ3JvdXAuR3JvdXBSBmdyb3VwcxIiCg1u'
+    'ZXh0X2dyb3VwX2lkGAMgASgJUgtuZXh0R3JvdXBJZA==');
 
 @$core.Deprecated('Use accessRequestDescriptor instead')
 const AccessRequest$json = {
@@ -396,19 +380,27 @@ const AccessResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'can_read', '3': 2, '4': 1, '5': 8, '10': 'canRead'},
     {'1': 'can_send', '3': 3, '4': 1, '5': 8, '10': 'canSend'},
+    {
+      '1': 'role',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.group.Role',
+      '10': 'role'
+    },
   ],
 };
 
 /// Descriptor for `AccessResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List accessResponseDescriptor = $convert.base64Decode(
-    'Cg5BY2Nlc3NSZXNwb25zZRIrCgZzdGF0dXMYASABKAsyEy5haXJpbS5ncm91cC5TdGF0dXNSBn'
-    'N0YXR1cxIZCghjYW5fcmVhZBgCIAEoCFIHY2FuUmVhZBIZCghjYW5fc2VuZBgDIAEoCFIHY2Fu'
-    'U2VuZA==');
+    'Cg5BY2Nlc3NSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSGQoIY2FuX3JlYWQYAiABKAhSB2NhblJlYWQSGQoIY2FuX3NlbmQYAyABKAhSB2Nh'
+    'blNlbmQSJQoEcm9sZRgEIAEoDjIRLmFpcmltLmdyb3VwLlJvbGVSBHJvbGU=');
 
 @$core.Deprecated('Use deliveryRequestDescriptor instead')
 const DeliveryRequest$json = {
@@ -434,7 +426,7 @@ const DeliveryResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.group.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'user_ids', '3': 2, '4': 3, '5': 3, '10': 'userIds'},
@@ -444,9 +436,9 @@ const DeliveryResponse$json = {
 
 /// Descriptor for `DeliveryResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deliveryResponseDescriptor = $convert.base64Decode(
-    'ChBEZWxpdmVyeVJlc3BvbnNlEisKBnN0YXR1cxgBIAEoCzITLmFpcmltLmdyb3VwLlN0YXR1c1'
-    'IGc3RhdHVzEhkKCHVzZXJfaWRzGAIgAygDUgd1c2VySWRzEiAKDG5leHRfdXNlcl9pZBgDIAEo'
-    'A1IKbmV4dFVzZXJJZA==');
+    'ChBEZWxpdmVyeVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dX'
+    'NSBnN0YXR1cxIZCgh1c2VyX2lkcxgCIAMoA1IHdXNlcklkcxIgCgxuZXh0X3VzZXJfaWQYAyAB'
+    'KANSCm5leHRVc2VySWQ=');
 
 const $core.Map<$core.String, $core.dynamic> groupServiceBase$json = {
   '1': 'group',
@@ -520,7 +512,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     groupServiceBase$messageJson = {
   '.airim.group.CreateRequest': CreateRequest$json,
   '.airim.group.GroupResponse': GroupResponse$json,
-  '.airim.group.Status': Status$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.group.Group': Group$json,
   '.airim.group.GroupRequest': GroupRequest$json,
   '.airim.group.UpdateRequest': UpdateRequest$json,

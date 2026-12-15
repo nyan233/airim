@@ -15,12 +15,13 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'MQTT_SUCCESS', '2': 0},
-    {'1': 'MQTT_SYSTEM_ERROR', '2': -1},
+    {'1': 'MQTT_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'MQTT_INVALID_ARGUMENT', '2': 10001},
     {'1': 'MQTT_NOT_FOUND', '2': 10002},
     {'1': 'MQTT_FORBIDDEN', '2': 10003},
@@ -31,15 +32,20 @@ const ErrorCode$json = {
     {'1': 'MQTT_BUSY', '2': 10008},
     {'1': 'MQTT_VERSION_CONFLICT', '2': 10009},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['MQTT_SUCCESS', 'MQTT_SYSTEM_ERROR'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEAoMTVFUVF9TVUNDRVNTEAASHgoRTVFUVF9TWVNURU1fRVJST1IQ//////'
-    '//////ARIaChVNUVRUX0lOVkFMSURfQVJHVU1FTlQQkU4SEwoOTVFUVF9OT1RfRk9VTkQQkk4S'
-    'EwoOTVFUVF9GT1JCSURERU4Qk04SGQoUTVFUVF9ERVZJQ0VfSU5BQ1RJVkUQlE4SFQoQTVFUVF'
-    '9BVVRIX0ZBSUxFRBCVThIQCgtNUVRUX1JFUExBWRCWThIRCgxNUVRUX09GRkxJTkUQl04SDgoJ'
-    'TVFUVF9CVVNZEJhOEhoKFU1RVFRfVkVSU0lPTl9DT05GTElDVBCZTg==');
+    'CglFcnJvckNvZGUSHwobTVFUVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASGgoVTVFUVF9JTl'
+    'ZBTElEX0FSR1VNRU5UEJFOEhMKDk1RVFRfTk9UX0ZPVU5EEJJOEhMKDk1RVFRfRk9SQklEREVO'
+    'EJNOEhkKFE1RVFRfREVWSUNFX0lOQUNUSVZFEJROEhUKEE1RVFRfQVVUSF9GQUlMRUQQlU4SEA'
+    'oLTVFUVF9SRVBMQVkQlk4SEQoMTVFUVF9PRkZMSU5FEJdOEg4KCU1RVFRfQlVTWRCYThIaChVN'
+    'UVRUX1ZFUlNJT05fQ09ORkxJQ1QQmU4iFgj///////////8BEP///////////wEqDE1RVFRfU1'
+    'VDQ0VTUyoRTVFUVF9TWVNURU1fRVJST1I=');
 
 @$core.Deprecated('Use deviceStatusDescriptor instead')
 const DeviceStatus$json = {
@@ -56,28 +62,6 @@ const DeviceStatus$json = {
 final $typed_data.Uint8List deviceStatusDescriptor = $convert.base64Decode(
     'CgxEZXZpY2VTdGF0dXMSFgoSREVWSUNFX1VOU1BFQ0lGSUVEEAASEQoNREVWSUNFX0FDVElWRR'
     'ABEhIKDkRFVklDRV9SRVZPS0VEEAISFwoTREVWSUNFX1VOUkVHSVNURVJFRBAD');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.infra.mqtt.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USLwoEY29kZRgCIAEoDjIbLmFpcmltLm'
-    'luZnJhLm1xdHQuRXJyb3JDb2RlUgRjb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
 
 @$core.Deprecated('Use deviceDescriptor instead')
 const Device$json = {
@@ -138,7 +122,7 @@ const RegisterResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -156,10 +140,10 @@ const RegisterResponse$json = {
 
 /// Descriptor for `RegisterResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List registerResponseDescriptor = $convert.base64Decode(
-    'ChBSZWdpc3RlclJlc3BvbnNlEjAKBnN0YXR1cxgBIAEoCzIYLmFpcmltLmluZnJhLm1xdHQuU3'
-    'RhdHVzUgZzdGF0dXMSMAoGZGV2aWNlGAIgASgLMhguYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VS'
-    'BmRldmljZRIdCgpkZXZpY2Vfa2V5GAMgASgJUglkZXZpY2VLZXkSFAoFdG9waWMYBCABKAlSBX'
-    'RvcGlj');
+    'ChBSZWdpc3RlclJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dX'
+    'NSBnN0YXR1cxIwCgZkZXZpY2UYAiABKAsyGC5haXJpbS5pbmZyYS5tcXR0LkRldmljZVIGZGV2'
+    'aWNlEh0KCmRldmljZV9rZXkYAyABKAlSCWRldmljZUtleRIUCgV0b3BpYxgEIAEoCVIFdG9waW'
+    'M=');
 
 @$core.Deprecated('Use deviceRequestDescriptor instead')
 const DeviceRequest$json = {
@@ -185,7 +169,7 @@ const DeviceResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -201,9 +185,9 @@ const DeviceResponse$json = {
 
 /// Descriptor for `DeviceResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deviceResponseDescriptor = $convert.base64Decode(
-    'Cg5EZXZpY2VSZXNwb25zZRIwCgZzdGF0dXMYASABKAsyGC5haXJpbS5pbmZyYS5tcXR0LlN0YX'
-    'R1c1IGc3RhdHVzEjAKBmRldmljZRgCIAEoCzIYLmFpcmltLmluZnJhLm1xdHQuRGV2aWNlUgZk'
-    'ZXZpY2U=');
+    'Cg5EZXZpY2VSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSMAoGZGV2aWNlGAIgASgLMhguYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSBmRldmlj'
+    'ZQ==');
 
 @$core.Deprecated('Use listDevicesRequestDescriptor instead')
 const ListDevicesRequest$json = {
@@ -229,7 +213,7 @@ const ListDevicesResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -252,10 +236,10 @@ const ListDevicesResponse$json = {
 
 /// Descriptor for `ListDevicesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listDevicesResponseDescriptor = $convert.base64Decode(
-    'ChNMaXN0RGV2aWNlc1Jlc3BvbnNlEjAKBnN0YXR1cxgBIAEoCzIYLmFpcmltLmluZnJhLm1xdH'
-    'QuU3RhdHVzUgZzdGF0dXMSMgoHZGV2aWNlcxgCIAMoCzIYLmFpcmltLmluZnJhLm1xdHQuRGV2'
-    'aWNlUgdkZXZpY2VzEi8KFG5leHRfYWZ0ZXJfZGV2aWNlX2lkGAMgASgJUhFuZXh0QWZ0ZXJEZX'
-    'ZpY2VJZA==');
+    'ChNMaXN0RGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdG'
+    'F0dXNSBnN0YXR1cxIyCgdkZXZpY2VzGAIgAygLMhguYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VS'
+    'B2RldmljZXMSLwoUbmV4dF9hZnRlcl9kZXZpY2VfaWQYAyABKAlSEW5leHRBZnRlckRldmljZU'
+    'lk');
 
 @$core.Deprecated('Use notificationDescriptor instead')
 const Notification$json = {
@@ -309,7 +293,7 @@ const PublishResult$json = {
       '3': 2,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -317,8 +301,8 @@ const PublishResult$json = {
 
 /// Descriptor for `PublishResult`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List publishResultDescriptor = $convert.base64Decode(
-    'Cg1QdWJsaXNoUmVzdWx0EhsKCWRldmljZV9pZBgBIAEoCVIIZGV2aWNlSWQSMAoGc3RhdHVzGA'
-    'IgASgLMhguYWlyaW0uaW5mcmEubXF0dC5TdGF0dXNSBnN0YXR1cw==');
+    'Cg1QdWJsaXNoUmVzdWx0EhsKCWRldmljZV9pZBgBIAEoCVIIZGV2aWNlSWQSLAoGc3RhdHVzGA'
+    'IgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3RhdHVz');
 
 @$core.Deprecated('Use publishResponseDescriptor instead')
 const PublishResponse$json = {
@@ -329,7 +313,7 @@ const PublishResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -345,9 +329,9 @@ const PublishResponse$json = {
 
 /// Descriptor for `PublishResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List publishResponseDescriptor = $convert.base64Decode(
-    'Cg9QdWJsaXNoUmVzcG9uc2USMAoGc3RhdHVzGAEgASgLMhguYWlyaW0uaW5mcmEubXF0dC5TdG'
-    'F0dXNSBnN0YXR1cxI5CgdyZXN1bHRzGAIgAygLMh8uYWlyaW0uaW5mcmEubXF0dC5QdWJsaXNo'
-    'UmVzdWx0UgdyZXN1bHRz');
+    'Cg9QdWJsaXNoUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1'
+    'IGc3RhdHVzEjkKB3Jlc3VsdHMYAiADKAsyHy5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hSZXN1'
+    'bHRSB3Jlc3VsdHM=');
 
 @$core.Deprecated('Use nodeStatusRequestDescriptor instead')
 const NodeStatusRequest$json = {
@@ -367,7 +351,7 @@ const NodeStatusResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.infra.mqtt.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'ready', '3': 2, '4': 1, '5': 8, '10': 'ready'},
@@ -386,11 +370,11 @@ const NodeStatusResponse$json = {
 
 /// Descriptor for `NodeStatusResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List nodeStatusResponseDescriptor = $convert.base64Decode(
-    'ChJOb2RlU3RhdHVzUmVzcG9uc2USMAoGc3RhdHVzGAEgASgLMhguYWlyaW0uaW5mcmEubXF0dC'
-    '5TdGF0dXNSBnN0YXR1cxIUCgVyZWFkeRgCIAEoCFIFcmVhZHkSFwoHbm9kZV9pZBgDIAEoCVIG'
-    'bm9kZUlkEiUKDm9ubGluZV9kZXZpY2VzGAQgASgEUg1vbmxpbmVEZXZpY2VzEiUKDnByZXNlbm'
-    'NlX3RvcGljGAUgASgJUg1wcmVzZW5jZVRvcGljEi8KE3ByZXNlbmNlX3BhcnRpdGlvbnMYBiAB'
-    'KA1SEnByZXNlbmNlUGFydGl0aW9ucw==');
+    'ChJOb2RlU3RhdHVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
+    'R1c1IGc3RhdHVzEhQKBXJlYWR5GAIgASgIUgVyZWFkeRIXCgdub2RlX2lkGAMgASgJUgZub2Rl'
+    'SWQSJQoOb25saW5lX2RldmljZXMYBCABKARSDW9ubGluZURldmljZXMSJQoOcHJlc2VuY2VfdG'
+    '9waWMYBSABKAlSDXByZXNlbmNlVG9waWMSLwoTcHJlc2VuY2VfcGFydGl0aW9ucxgGIAEoDVIS'
+    'cHJlc2VuY2VQYXJ0aXRpb25z');
 
 const $core.Map<$core.String, $core.dynamic> mqttServiceBase$json = {
   '1': 'mqtt',
@@ -446,7 +430,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     mqttServiceBase$messageJson = {
   '.airim.infra.mqtt.RegisterRequest': RegisterRequest$json,
   '.airim.infra.mqtt.RegisterResponse': RegisterResponse$json,
-  '.airim.infra.mqtt.Status': Status$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.infra.mqtt.Device': Device$json,
   '.airim.infra.mqtt.DeviceRequest': DeviceRequest$json,
   '.airim.infra.mqtt.DeviceResponse': DeviceResponse$json,

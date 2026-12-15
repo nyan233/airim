@@ -15,31 +15,31 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $0;
+import 'api.pb.dart' as $1;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class keyServiceBase extends $pb.GeneratedService {
-  $async.Future<$0.BundleResponse> publish(
-      $pb.ServerContext ctx, $0.PublishRequest request);
-  $async.Future<$0.BundleResponse> revoke(
-      $pb.ServerContext ctx, $0.RevokeRequest request);
-  $async.Future<$0.ListResponse> list(
-      $pb.ServerContext ctx, $0.ListRequest request);
-  $async.Future<$0.CheckRecipientsResponse> checkRecipients(
-      $pb.ServerContext ctx, $0.CheckRecipientsRequest request);
+  $async.Future<$1.BundleResponse> publish(
+      $pb.ServerContext ctx, $1.PublishRequest request);
+  $async.Future<$1.BundleResponse> revoke(
+      $pb.ServerContext ctx, $1.RevokeRequest request);
+  $async.Future<$1.ListResponse> list(
+      $pb.ServerContext ctx, $1.ListRequest request);
+  $async.Future<$1.CheckRecipientsResponse> checkRecipients(
+      $pb.ServerContext ctx, $1.CheckRecipientsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'Publish':
-        return $0.PublishRequest();
+        return $1.PublishRequest();
       case 'Revoke':
-        return $0.RevokeRequest();
+        return $1.RevokeRequest();
       case 'List':
-        return $0.ListRequest();
+        return $1.ListRequest();
       case 'CheckRecipients':
-        return $0.CheckRecipientsRequest();
+        return $1.CheckRecipientsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -49,13 +49,13 @@ abstract class keyServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'Publish':
-        return publish(ctx, request as $0.PublishRequest);
+        return publish(ctx, request as $1.PublishRequest);
       case 'Revoke':
-        return revoke(ctx, request as $0.RevokeRequest);
+        return revoke(ctx, request as $1.RevokeRequest);
       case 'List':
-        return list(ctx, request as $0.ListRequest);
+        return list(ctx, request as $1.ListRequest);
       case 'CheckRecipients':
-        return checkRecipients(ctx, request as $0.CheckRecipientsRequest);
+        return checkRecipients(ctx, request as $1.CheckRecipientsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

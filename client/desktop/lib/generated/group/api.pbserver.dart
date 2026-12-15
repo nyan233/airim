@@ -15,55 +15,55 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $0;
+import 'api.pb.dart' as $1;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class groupServiceBase extends $pb.GeneratedService {
-  $async.Future<$0.GroupResponse> create(
-      $pb.ServerContext ctx, $0.CreateRequest request);
-  $async.Future<$0.GroupResponse> get(
-      $pb.ServerContext ctx, $0.GroupRequest request);
-  $async.Future<$0.GroupResponse> update(
-      $pb.ServerContext ctx, $0.UpdateRequest request);
-  $async.Future<$0.MemberResponse> addMember(
-      $pb.ServerContext ctx, $0.MemberRequest request);
-  $async.Future<$0.MemberResponse> removeMember(
-      $pb.ServerContext ctx, $0.MemberRequest request);
-  $async.Future<$0.MemberResponse> setMember(
-      $pb.ServerContext ctx, $0.SetMemberRequest request);
-  $async.Future<$0.MembersResponse> listMembers(
-      $pb.ServerContext ctx, $0.ListMembersRequest request);
-  $async.Future<$0.GroupsResponse> listMyGroups(
-      $pb.ServerContext ctx, $0.ListMyGroupsRequest request);
-  $async.Future<$0.AccessResponse> checkAccess(
-      $pb.ServerContext ctx, $0.AccessRequest request);
-  $async.Future<$0.DeliveryResponse> listDeliveryMembers(
-      $pb.ServerContext ctx, $0.DeliveryRequest request);
+  $async.Future<$1.GroupResponse> create(
+      $pb.ServerContext ctx, $1.CreateRequest request);
+  $async.Future<$1.GroupResponse> get(
+      $pb.ServerContext ctx, $1.GroupRequest request);
+  $async.Future<$1.GroupResponse> update(
+      $pb.ServerContext ctx, $1.UpdateRequest request);
+  $async.Future<$1.MemberResponse> addMember(
+      $pb.ServerContext ctx, $1.MemberRequest request);
+  $async.Future<$1.MemberResponse> removeMember(
+      $pb.ServerContext ctx, $1.MemberRequest request);
+  $async.Future<$1.MemberResponse> setMember(
+      $pb.ServerContext ctx, $1.SetMemberRequest request);
+  $async.Future<$1.MembersResponse> listMembers(
+      $pb.ServerContext ctx, $1.ListMembersRequest request);
+  $async.Future<$1.GroupsResponse> listMyGroups(
+      $pb.ServerContext ctx, $1.ListMyGroupsRequest request);
+  $async.Future<$1.AccessResponse> checkAccess(
+      $pb.ServerContext ctx, $1.AccessRequest request);
+  $async.Future<$1.DeliveryResponse> listDeliveryMembers(
+      $pb.ServerContext ctx, $1.DeliveryRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'Create':
-        return $0.CreateRequest();
+        return $1.CreateRequest();
       case 'Get':
-        return $0.GroupRequest();
+        return $1.GroupRequest();
       case 'Update':
-        return $0.UpdateRequest();
+        return $1.UpdateRequest();
       case 'AddMember':
-        return $0.MemberRequest();
+        return $1.MemberRequest();
       case 'RemoveMember':
-        return $0.MemberRequest();
+        return $1.MemberRequest();
       case 'SetMember':
-        return $0.SetMemberRequest();
+        return $1.SetMemberRequest();
       case 'ListMembers':
-        return $0.ListMembersRequest();
+        return $1.ListMembersRequest();
       case 'ListMyGroups':
-        return $0.ListMyGroupsRequest();
+        return $1.ListMyGroupsRequest();
       case 'CheckAccess':
-        return $0.AccessRequest();
+        return $1.AccessRequest();
       case 'ListDeliveryMembers':
-        return $0.DeliveryRequest();
+        return $1.DeliveryRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -73,25 +73,25 @@ abstract class groupServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'Create':
-        return create(ctx, request as $0.CreateRequest);
+        return create(ctx, request as $1.CreateRequest);
       case 'Get':
-        return get(ctx, request as $0.GroupRequest);
+        return get(ctx, request as $1.GroupRequest);
       case 'Update':
-        return update(ctx, request as $0.UpdateRequest);
+        return update(ctx, request as $1.UpdateRequest);
       case 'AddMember':
-        return addMember(ctx, request as $0.MemberRequest);
+        return addMember(ctx, request as $1.MemberRequest);
       case 'RemoveMember':
-        return removeMember(ctx, request as $0.MemberRequest);
+        return removeMember(ctx, request as $1.MemberRequest);
       case 'SetMember':
-        return setMember(ctx, request as $0.SetMemberRequest);
+        return setMember(ctx, request as $1.SetMemberRequest);
       case 'ListMembers':
-        return listMembers(ctx, request as $0.ListMembersRequest);
+        return listMembers(ctx, request as $1.ListMembersRequest);
       case 'ListMyGroups':
-        return listMyGroups(ctx, request as $0.ListMyGroupsRequest);
+        return listMyGroups(ctx, request as $1.ListMyGroupsRequest);
       case 'CheckAccess':
-        return checkAccess(ctx, request as $0.AccessRequest);
+        return checkAccess(ctx, request as $1.AccessRequest);
       case 'ListDeliveryMembers':
-        return listDeliveryMembers(ctx, request as $0.DeliveryRequest);
+        return listDeliveryMembers(ctx, request as $1.DeliveryRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

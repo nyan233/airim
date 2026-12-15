@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode USER_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'USER_SUCCESS');
-  static const ErrorCode USER_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'USER_SYSTEM');
+  static const ErrorCode USER_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'USER_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode USER_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'USER_INVALID_ARGUMENT');
   static const ErrorCode USER_UNAUTHENTICATED =
@@ -39,8 +37,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10008, _omitEnumNames ? '' : 'USER_INVITATION_CODE_DISABLED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    USER_SUCCESS,
-    USER_SYSTEM,
+    USER_ERROR_CODE_UNSPECIFIED,
     USER_INVALID_ARGUMENT,
     USER_UNAUTHENTICATED,
     USER_NOT_FOUND,

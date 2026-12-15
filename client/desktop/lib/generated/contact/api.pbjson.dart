@@ -15,24 +15,30 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'CONTACT_SUCCESS', '2': 0},
-    {'1': 'CONTACT_SYSTEM', '2': -1},
+    {'1': 'CONTACT_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'CONTACT_INVALID_ARGUMENT', '2': 10000},
     {'1': 'CONTACT_NOT_FOUND', '2': 10001},
     {'1': 'CONTACT_CONFLICT', '2': 10002},
     {'1': 'CONTACT_FORBIDDEN', '2': 10003},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['CONTACT_SUCCESS', 'CONTACT_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEwoPQ09OVEFDVF9TVUNDRVNTEAASGwoOQ09OVEFDVF9TWVNURU0Q//////'
-    '//////ARIdChhDT05UQUNUX0lOVkFMSURfQVJHVU1FTlQQkE4SFgoRQ09OVEFDVF9OT1RfRk9V'
-    'TkQQkU4SFQoQQ09OVEFDVF9DT05GTElDVBCSThIWChFDT05UQUNUX0ZPUkJJRERFThCTTg==');
+    'CglFcnJvckNvZGUSIgoeQ09OVEFDVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASHQoYQ09OVE'
+    'FDVF9JTlZBTElEX0FSR1VNRU5UEJBOEhYKEUNPTlRBQ1RfTk9UX0ZPVU5EEJFOEhUKEENPTlRB'
+    'Q1RfQ09ORkxJQ1QQkk4SFgoRQ09OVEFDVF9GT1JCSURERU4Qk04iFgj///////////8BEP////'
+    '///////wEqD0NPTlRBQ1RfU1VDQ0VTUyoOQ09OVEFDVF9TWVNURU0=');
 
 @$core.Deprecated('Use stateDescriptor instead')
 const State$json = {
@@ -50,28 +56,6 @@ const State$json = {
 final $typed_data.Uint8List stateDescriptor = $convert.base64Decode(
     'CgVTdGF0ZRIVChFTVEFURV9VTlNQRUNJRklFRBAAEhEKDVNUQVRFX1BFTkRJTkcQARISCg5TVE'
     'FURV9BQ0NFUFRFRBACEhIKDlNUQVRFX0RFQ0xJTkVEEAMSEQoNU1RBVEVfUkVNT1ZFRBAE');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.contact.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USLAoEY29kZRgCIAEoDjIYLmFpcmltLm'
-    'NvbnRhY3QuRXJyb3JDb2RlUgRjb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
 
 @$core.Deprecated('Use contactDescriptor instead')
 const Contact$json = {
@@ -218,7 +202,7 @@ const ContactResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.contact.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -234,9 +218,9 @@ const ContactResponse$json = {
 
 /// Descriptor for `ContactResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List contactResponseDescriptor = $convert.base64Decode(
-    'Cg9Db250YWN0UmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0uY29udGFjdC5TdGF0dX'
-    'NSBnN0YXR1cxIwCgdjb250YWN0GAIgASgLMhYuYWlyaW0uY29udGFjdC5Db250YWN0Ugdjb250'
-    'YWN0');
+    'Cg9Db250YWN0UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1'
+    'IGc3RhdHVzEjAKB2NvbnRhY3QYAiABKAsyFi5haXJpbS5jb250YWN0LkNvbnRhY3RSB2NvbnRh'
+    'Y3Q=');
 
 @$core.Deprecated('Use listRequestDescriptor instead')
 const ListRequest$json = {
@@ -271,7 +255,7 @@ const ListResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.contact.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -288,9 +272,9 @@ const ListResponse$json = {
 
 /// Descriptor for `ListResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listResponseDescriptor = $convert.base64Decode(
-    'CgxMaXN0UmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0uY29udGFjdC5TdGF0dXNSBn'
-    'N0YXR1cxIyCghjb250YWN0cxgCIAMoCzIWLmFpcmltLmNvbnRhY3QuQ29udGFjdFIIY29udGFj'
-    'dHMSIAoMbmV4dF9wZWVyX2lkGAMgASgDUgpuZXh0UGVlcklk');
+    'CgxMaXN0UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3'
+    'RhdHVzEjIKCGNvbnRhY3RzGAIgAygLMhYuYWlyaW0uY29udGFjdC5Db250YWN0Ughjb250YWN0'
+    'cxIgCgxuZXh0X3BlZXJfaWQYAyABKANSCm5leHRQZWVySWQ=');
 
 @$core.Deprecated('Use relationshipRequestDescriptor instead')
 const RelationshipRequest$json = {
@@ -315,7 +299,7 @@ const RelationshipResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.contact.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'accepted', '3': 2, '4': 1, '5': 8, '10': 'accepted'},
@@ -331,9 +315,9 @@ const RelationshipResponse$json = {
 
 /// Descriptor for `RelationshipResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List relationshipResponseDescriptor = $convert.base64Decode(
-    'ChRSZWxhdGlvbnNoaXBSZXNwb25zZRItCgZzdGF0dXMYASABKAsyFS5haXJpbS5jb250YWN0Ll'
-    'N0YXR1c1IGc3RhdHVzEhoKCGFjY2VwdGVkGAIgASgIUghhY2NlcHRlZBIvChNhcHBsaWNhdGlv'
-    'bl92ZXJzaW9uGAMgASgDUhJhcHBsaWNhdGlvblZlcnNpb24=');
+    'ChRSZWxhdGlvbnNoaXBSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSGgoIYWNjZXB0ZWQYAiABKAhSCGFjY2VwdGVkEi8KE2FwcGxpY2F0aW9u'
+    'X3ZlcnNpb24YAyABKANSEmFwcGxpY2F0aW9uVmVyc2lvbg==');
 
 @$core.Deprecated('Use notificationHintDescriptor instead')
 const NotificationHint$json = {
@@ -390,7 +374,7 @@ const FriendsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.contact.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -407,13 +391,19 @@ const FriendsResponse$json = {
 
 /// Descriptor for `FriendsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List friendsResponseDescriptor = $convert.base64Decode(
-    'Cg9GcmllbmRzUmVzcG9uc2USLQoGc3RhdHVzGAEgASgLMhUuYWlyaW0uY29udGFjdC5TdGF0dX'
-    'NSBnN0YXR1cxIvCgdmcmllbmRzGAIgAygLMhUuYWlyaW0uY29udGFjdC5GcmllbmRSB2ZyaWVu'
-    'ZHMSIAoMbmV4dF9wZWVyX2lkGAMgASgDUgpuZXh0UGVlcklk');
+    'Cg9GcmllbmRzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1'
+    'IGc3RhdHVzEi8KB2ZyaWVuZHMYAiADKAsyFS5haXJpbS5jb250YWN0LkZyaWVuZFIHZnJpZW5k'
+    'cxIgCgxuZXh0X3BlZXJfaWQYAyABKANSCm5leHRQZWVySWQ=');
 
 const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
   '1': 'contact',
   '2': [
+    {
+      '1': 'InstallBot',
+      '2': '.airim.contact.PeerRequest',
+      '3': '.airim.contact.ContactResponse',
+      '4': {}
+    },
     {
       '1': 'Get',
       '2': '.airim.contact.PeerRequest',
@@ -471,7 +461,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     contactServiceBase$messageJson = {
   '.airim.contact.PeerRequest': PeerRequest$json,
   '.airim.contact.ContactResponse': ContactResponse$json,
-  '.airim.contact.Status': Status$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.contact.Contact': Contact$json,
   '.airim.contact.ApplyRequest': ApplyRequest$json,
   '.airim.contact.RespondRequest': RespondRequest$json,
@@ -487,16 +477,17 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `contact`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List contactServiceDescriptor = $convert.base64Decode(
-    'Cgdjb250YWN0ElYKA0dldBIaLmFpcmltLmNvbnRhY3QuUGVlclJlcXVlc3QaHi5haXJpbS5jb2'
-    '50YWN0LkNvbnRhY3RSZXNwb25zZSITyvMYC2NvbnRhY3RzLmdv0PMYAhJKCgVBcHBseRIbLmFp'
-    'cmltLmNvbnRhY3QuQXBwbHlSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2'
-    'UiBNDzGAISTgoHUmVzcG9uZBIdLmFpcmltLmNvbnRhY3QuUmVzcG9uZFJlcXVlc3QaHi5haXJp'
-    'bS5jb250YWN0LkNvbnRhY3RSZXNwb25zZSIE0PMYAhJKCgZSZW1vdmUSGi5haXJpbS5jb250YW'
-    'N0LlBlZXJSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISTAoG'
-    'VXBkYXRlEhwuYWlyaW0uY29udGFjdC5VcGRhdGVSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db2'
-    '50YWN0UmVzcG9uc2UiBNDzGAISRQoETGlzdBIaLmFpcmltLmNvbnRhY3QuTGlzdFJlcXVlc3Qa'
-    'Gy5haXJpbS5jb250YWN0Lkxpc3RSZXNwb25zZSIE0PMYAhJgCgtMaXN0RnJpZW5kcxIdLmFpcm'
-    'ltLmNvbnRhY3QuRnJpZW5kc1JlcXVlc3QaHi5haXJpbS5jb250YWN0LkZyaWVuZHNSZXNwb25z'
-    'ZSISyvMYCmZyaWVuZHMuZ2/Q8xgBEmIKEUNoZWNrUmVsYXRpb25zaGlwEiIuYWlyaW0uY29udG'
-    'FjdC5SZWxhdGlvbnNoaXBSZXF1ZXN0GiMuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXNw'
-    'b25zZSIE0PMYARoI4PMYAejzGAI=');
+    'Cgdjb250YWN0ElgKCkluc3RhbGxCb3QSGi5haXJpbS5jb250YWN0LlBlZXJSZXF1ZXN0Gh4uYW'
+    'lyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiDsrzGAZib3QuZ2/Q8xgBElYKA0dldBIaLmFp'
+    'cmltLmNvbnRhY3QuUGVlclJlcXVlc3QaHi5haXJpbS5jb250YWN0LkNvbnRhY3RSZXNwb25zZS'
+    'ITyvMYC2NvbnRhY3RzLmdv0PMYAhJKCgVBcHBseRIbLmFpcmltLmNvbnRhY3QuQXBwbHlSZXF1'
+    'ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISTgoHUmVzcG9uZBIdLm'
+    'FpcmltLmNvbnRhY3QuUmVzcG9uZFJlcXVlc3QaHi5haXJpbS5jb250YWN0LkNvbnRhY3RSZXNw'
+    'b25zZSIE0PMYAhJKCgZSZW1vdmUSGi5haXJpbS5jb250YWN0LlBlZXJSZXF1ZXN0Gh4uYWlyaW'
+    '0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISTAoGVXBkYXRlEhwuYWlyaW0uY29udGFj'
+    'dC5VcGRhdGVSZXF1ZXN0Gh4uYWlyaW0uY29udGFjdC5Db250YWN0UmVzcG9uc2UiBNDzGAISRQ'
+    'oETGlzdBIaLmFpcmltLmNvbnRhY3QuTGlzdFJlcXVlc3QaGy5haXJpbS5jb250YWN0Lkxpc3RS'
+    'ZXNwb25zZSIE0PMYAhJgCgtMaXN0RnJpZW5kcxIdLmFpcmltLmNvbnRhY3QuRnJpZW5kc1JlcX'
+    'Vlc3QaHi5haXJpbS5jb250YWN0LkZyaWVuZHNSZXNwb25zZSISyvMYCmZyaWVuZHMuZ2/Q8xgB'
+    'EmIKEUNoZWNrUmVsYXRpb25zaGlwEiIuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXF1ZX'
+    'N0GiMuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');

@@ -16,92 +16,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../../common/error.pb.dart' as $0;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
-
-class Status extends $pb.GeneratedMessage {
-  factory Status({
-    $core.String? source,
-    ErrorCode? code,
-    $core.String? message,
-  }) {
-    final result = Status._();
-    if (source != null) result.source = source;
-    if (code != null) result.code = code;
-    if (message != null) result.message = message;
-    return result;
-  }
-
-  Status._();
-
-  factory Status.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromBuffer(data, registry);
-  factory Status.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'Status',
-      package:
-          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
-      createEmptyInstance: Status.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'source')
-    ..aE<ErrorCode>(2, _omitFieldNames ? '' : 'code',
-        enumValues: ErrorCode.values)
-    ..aOS(3, _omitFieldNames ? '' : 'message')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status copyWith(void Function(Status) updates) =>
-      super.copyWith((message) => updates(message as Status)) as Status;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use Status() / Status.new instead')
-  static Status create() => Status._();
-  static $pb.GeneratedMessage $_createMessage() => Status._();
-  @$core.override
-  Status createEmptyInstance() => Status._();
-  @$core.pragma('dart2js:noInline')
-  static Status getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<Status>(Status.$_createMessage);
-  static Status? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get source => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set source($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSource() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSource() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  ErrorCode get code => $_getN(1);
-  @$pb.TagNumber(2)
-  set code(ErrorCode value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasCode() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearCode() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get message => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set message($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasMessage() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearMessage() => $_clearField(3);
-}
 
 class Device extends $pb.GeneratedMessage {
   factory Device({
@@ -352,7 +272,7 @@ class RegisterRequest extends $pb.GeneratedMessage {
 
 class RegisterResponse extends $pb.GeneratedMessage {
   factory RegisterResponse({
-    Status? status,
+    $0.Status? status,
     Device? device,
     $core.String? deviceKey,
     $core.String? topic,
@@ -379,8 +299,8 @@ class RegisterResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: RegisterResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Device>(2, _omitFieldNames ? '' : 'device',
         subBuilder: Device.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'deviceKey')
@@ -410,15 +330,15 @@ class RegisterResponse extends $pb.GeneratedMessage {
   static RegisterResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Device get device => $_getN(1);
@@ -534,7 +454,7 @@ class DeviceRequest extends $pb.GeneratedMessage {
 
 class DeviceResponse extends $pb.GeneratedMessage {
   factory DeviceResponse({
-    Status? status,
+    $0.Status? status,
     Device? device,
   }) {
     final result = DeviceResponse._();
@@ -557,8 +477,8 @@ class DeviceResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: DeviceResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Device>(2, _omitFieldNames ? '' : 'device',
         subBuilder: Device.$_createMessage)
     ..hasRequiredFields = false;
@@ -586,15 +506,15 @@ class DeviceResponse extends $pb.GeneratedMessage {
   static DeviceResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Device get device => $_getN(1);
@@ -692,7 +612,7 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
 
 class ListDevicesResponse extends $pb.GeneratedMessage {
   factory ListDevicesResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Device>? devices,
     $core.String? nextAfterDeviceId,
   }) {
@@ -717,8 +637,8 @@ class ListDevicesResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: ListDevicesResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Device>(2, _omitFieldNames ? '' : 'devices',
         subBuilder: Device.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'nextAfterDeviceId')
@@ -748,15 +668,15 @@ class ListDevicesResponse extends $pb.GeneratedMessage {
   static ListDevicesResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Device> get devices => $_getList(1);
@@ -961,7 +881,7 @@ class PublishRequest extends $pb.GeneratedMessage {
 class PublishResult extends $pb.GeneratedMessage {
   factory PublishResult({
     $core.String? deviceId,
-    Status? status,
+    $0.Status? status,
   }) {
     final result = PublishResult._();
     if (deviceId != null) result.deviceId = deviceId;
@@ -984,8 +904,8 @@ class PublishResult extends $pb.GeneratedMessage {
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: PublishResult.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'deviceId')
-    ..aOM<Status>(2, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(2, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1020,20 +940,20 @@ class PublishResult extends $pb.GeneratedMessage {
   void clearDeviceId() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  Status get status => $_getN(1);
+  $0.Status get status => $_getN(1);
   @$pb.TagNumber(2)
-  set status(Status value) => $_setField(2, value);
+  set status($0.Status value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasStatus() => $_has(1);
   @$pb.TagNumber(2)
   void clearStatus() => $_clearField(2);
   @$pb.TagNumber(2)
-  Status ensureStatus() => $_ensure(1);
+  $0.Status ensureStatus() => $_ensure(1);
 }
 
 class PublishResponse extends $pb.GeneratedMessage {
   factory PublishResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<PublishResult>? results,
   }) {
     final result = PublishResponse._();
@@ -1056,8 +976,8 @@ class PublishResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: PublishResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<PublishResult>(2, _omitFieldNames ? '' : 'results',
         subBuilder: PublishResult.$_createMessage)
     ..hasRequiredFields = false;
@@ -1085,15 +1005,15 @@ class PublishResponse extends $pb.GeneratedMessage {
   static PublishResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<PublishResult> get results => $_getList(1);
@@ -1143,7 +1063,7 @@ class NodeStatusRequest extends $pb.GeneratedMessage {
 
 class NodeStatusResponse extends $pb.GeneratedMessage {
   factory NodeStatusResponse({
-    Status? status,
+    $0.Status? status,
     $core.bool? ready,
     $core.String? nodeId,
     $fixnum.Int64? onlineDevices,
@@ -1175,8 +1095,8 @@ class NodeStatusResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
       createEmptyInstance: NodeStatusResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'ready')
     ..aOS(3, _omitFieldNames ? '' : 'nodeId')
     ..a<$fixnum.Int64>(
@@ -1210,15 +1130,15 @@ class NodeStatusResponse extends $pb.GeneratedMessage {
   static NodeStatusResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.bool get ready => $_getBF(1);

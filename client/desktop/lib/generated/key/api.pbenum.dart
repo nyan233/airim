@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode KEY_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'KEY_SUCCESS');
-  static const ErrorCode KEY_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'KEY_SYSTEM');
+  static const ErrorCode KEY_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'KEY_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode KEY_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'KEY_INVALID_ARGUMENT');
   static const ErrorCode KEY_FORBIDDEN =
@@ -31,8 +29,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'KEY_RECIPIENT_OFFLINE');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    KEY_SUCCESS,
-    KEY_SYSTEM,
+    KEY_ERROR_CODE_UNSPECIFIED,
     KEY_INVALID_ARGUMENT,
     KEY_FORBIDDEN,
     KEY_NOT_FOUND,

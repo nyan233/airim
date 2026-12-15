@@ -16,91 +16,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../common/error.pb.dart' as $0;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
-
-class Status extends $pb.GeneratedMessage {
-  factory Status({
-    $core.String? source,
-    ErrorCode? code,
-    $core.String? message,
-  }) {
-    final result = Status._();
-    if (source != null) result.source = source;
-    if (code != null) result.code = code;
-    if (message != null) result.message = message;
-    return result;
-  }
-
-  Status._();
-
-  factory Status.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromBuffer(data, registry);
-  factory Status.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'Status',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
-      createEmptyInstance: Status.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'source')
-    ..aE<ErrorCode>(2, _omitFieldNames ? '' : 'code',
-        enumValues: ErrorCode.values)
-    ..aOS(3, _omitFieldNames ? '' : 'message')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status copyWith(void Function(Status) updates) =>
-      super.copyWith((message) => updates(message as Status)) as Status;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use Status() / Status.new instead')
-  static Status create() => Status._();
-  static $pb.GeneratedMessage $_createMessage() => Status._();
-  @$core.override
-  Status createEmptyInstance() => Status._();
-  @$core.pragma('dart2js:noInline')
-  static Status getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<Status>(Status.$_createMessage);
-  static Status? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get source => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set source($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSource() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSource() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  ErrorCode get code => $_getN(1);
-  @$pb.TagNumber(2)
-  set code(ErrorCode value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasCode() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearCode() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get message => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set message($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasMessage() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearMessage() => $_clearField(3);
-}
 
 class SettingsRequest extends $pb.GeneratedMessage {
   factory SettingsRequest({
@@ -255,7 +176,7 @@ class SetSettingsRequest extends $pb.GeneratedMessage {
 
 class SettingsResponse extends $pb.GeneratedMessage {
   factory SettingsResponse({
-    Status? status,
+    $0.Status? status,
     VisibilityWindow? visibilityWindow,
     $fixnum.Int64? version,
   }) {
@@ -279,8 +200,8 @@ class SettingsResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'SettingsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: SettingsResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aE<VisibilityWindow>(2, _omitFieldNames ? '' : 'visibilityWindow',
         enumValues: VisibilityWindow.values)
     ..aInt64(3, _omitFieldNames ? '' : 'version')
@@ -309,15 +230,15 @@ class SettingsResponse extends $pb.GeneratedMessage {
   static SettingsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   VisibilityWindow get visibilityWindow => $_getN(1);
@@ -519,7 +440,7 @@ class SetPeerPermissionRequest extends $pb.GeneratedMessage {
 
 class PermissionResponse extends $pb.GeneratedMessage {
   factory PermissionResponse({
-    Status? status,
+    $0.Status? status,
     $fixnum.Int64? peerId,
     $core.bool? allowView,
     $fixnum.Int64? version,
@@ -545,8 +466,8 @@ class PermissionResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'PermissionResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: PermissionResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aInt64(2, _omitFieldNames ? '' : 'peerId')
     ..aOB(3, _omitFieldNames ? '' : 'allowView')
     ..aInt64(4, _omitFieldNames ? '' : 'version')
@@ -575,15 +496,15 @@ class PermissionResponse extends $pb.GeneratedMessage {
   static PermissionResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $fixnum.Int64 get peerId => $_getI64(1);
@@ -1379,7 +1300,7 @@ class GetPostRequest extends $pb.GeneratedMessage {
 
 class PostResponse extends $pb.GeneratedMessage {
   factory PostResponse({
-    Status? status,
+    $0.Status? status,
     Post? post,
     $fixnum.Int64? serverNowMs,
   }) {
@@ -1403,8 +1324,8 @@ class PostResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'PostResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: PostResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Post>(2, _omitFieldNames ? '' : 'post',
         subBuilder: Post.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'serverNowMs')
@@ -1433,15 +1354,15 @@ class PostResponse extends $pb.GeneratedMessage {
   static PostResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Post get post => $_getN(1);
@@ -1641,7 +1562,7 @@ class ListUserPostsRequest extends $pb.GeneratedMessage {
 
 class FeedResponse extends $pb.GeneratedMessage {
   factory FeedResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Post>? posts,
     $core.String? nextCursor,
     $fixnum.Int64? serverNowMs,
@@ -1667,8 +1588,8 @@ class FeedResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'FeedResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: FeedResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Post>(2, _omitFieldNames ? '' : 'posts',
         subBuilder: Post.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'nextCursor')
@@ -1698,15 +1619,15 @@ class FeedResponse extends $pb.GeneratedMessage {
   static FeedResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Post> get posts => $_getList(1);
@@ -2011,7 +1932,7 @@ class Interaction extends $pb.GeneratedMessage {
 
 class InteractionResponse extends $pb.GeneratedMessage {
   factory InteractionResponse({
-    Status? status,
+    $0.Status? status,
     $core.bool? liked,
     Interaction? comment,
   }) {
@@ -2035,8 +1956,8 @@ class InteractionResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'InteractionResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: InteractionResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'liked')
     ..aOM<Interaction>(3, _omitFieldNames ? '' : 'comment',
         subBuilder: Interaction.$_createMessage)
@@ -2066,15 +1987,15 @@ class InteractionResponse extends $pb.GeneratedMessage {
   static InteractionResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.bool get liked => $_getBF(1);
@@ -2194,7 +2115,7 @@ class ListInteractionsRequest extends $pb.GeneratedMessage {
 
 class InteractionsResponse extends $pb.GeneratedMessage {
   factory InteractionsResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Interaction>? items,
     $core.String? nextCursor,
     $fixnum.Int64? serverNowMs,
@@ -2222,8 +2143,8 @@ class InteractionsResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'InteractionsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: InteractionsResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Interaction>(2, _omitFieldNames ? '' : 'items',
         subBuilder: Interaction.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'nextCursor')
@@ -2255,15 +2176,15 @@ class InteractionsResponse extends $pb.GeneratedMessage {
   static InteractionsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Interaction> get items => $_getList(1);
@@ -2610,7 +2531,7 @@ class MarkNotificationsReadRequest extends $pb.GeneratedMessage {
 
 class NotificationsResponse extends $pb.GeneratedMessage {
   factory NotificationsResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Notification>? notifications,
     $fixnum.Int64? nextSeq,
     $core.bool? hasMore,
@@ -2642,8 +2563,8 @@ class NotificationsResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'NotificationsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: NotificationsResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Notification>(2, _omitFieldNames ? '' : 'notifications',
         subBuilder: Notification.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextSeq')
@@ -2678,15 +2599,15 @@ class NotificationsResponse extends $pb.GeneratedMessage {
   static NotificationsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Notification> get notifications => $_getList(1);
@@ -2901,7 +2822,7 @@ class Visibility extends $pb.GeneratedMessage {
 
 class VisibilityResponse extends $pb.GeneratedMessage {
   factory VisibilityResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Visibility>? posts,
     $core.Iterable<Visibility>? notifications,
     $fixnum.Int64? serverNowMs,
@@ -2927,8 +2848,8 @@ class VisibilityResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'VisibilityResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: VisibilityResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Visibility>(2, _omitFieldNames ? '' : 'posts',
         subBuilder: Visibility.$_createMessage)
     ..pPM<Visibility>(3, _omitFieldNames ? '' : 'notifications',
@@ -2959,15 +2880,15 @@ class VisibilityResponse extends $pb.GeneratedMessage {
   static VisibilityResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Visibility> get posts => $_getList(1);
@@ -3070,7 +2991,7 @@ class AuthorizeMediaRequest extends $pb.GeneratedMessage {
 
 class AuthorizeMediaResponse extends $pb.GeneratedMessage {
   factory AuthorizeMediaResponse({
-    Status? status,
+    $0.Status? status,
     $core.bool? allowed,
   }) {
     final result = AuthorizeMediaResponse._();
@@ -3092,8 +3013,8 @@ class AuthorizeMediaResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'AuthorizeMediaResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.timeline'),
       createEmptyInstance: AuthorizeMediaResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'allowed')
     ..hasRequiredFields = false;
 
@@ -3122,15 +3043,15 @@ class AuthorizeMediaResponse extends $pb.GeneratedMessage {
   static AuthorizeMediaResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.bool get allowed => $_getBF(1);

@@ -15,43 +15,43 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $0;
+import 'api.pb.dart' as $1;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class mqttServiceBase extends $pb.GeneratedService {
-  $async.Future<$0.RegisterResponse> register(
-      $pb.ServerContext ctx, $0.RegisterRequest request);
-  $async.Future<$0.DeviceResponse> unregister(
-      $pb.ServerContext ctx, $0.DeviceRequest request);
-  $async.Future<$0.DeviceResponse> revokeDevice(
-      $pb.ServerContext ctx, $0.DeviceRequest request);
-  $async.Future<$0.DeviceResponse> disconnectDevice(
-      $pb.ServerContext ctx, $0.DeviceRequest request);
-  $async.Future<$0.ListDevicesResponse> listDevices(
-      $pb.ServerContext ctx, $0.ListDevicesRequest request);
-  $async.Future<$0.PublishResponse> publish(
-      $pb.ServerContext ctx, $0.PublishRequest request);
-  $async.Future<$0.NodeStatusResponse> getNodeStatus(
-      $pb.ServerContext ctx, $0.NodeStatusRequest request);
+  $async.Future<$1.RegisterResponse> register(
+      $pb.ServerContext ctx, $1.RegisterRequest request);
+  $async.Future<$1.DeviceResponse> unregister(
+      $pb.ServerContext ctx, $1.DeviceRequest request);
+  $async.Future<$1.DeviceResponse> revokeDevice(
+      $pb.ServerContext ctx, $1.DeviceRequest request);
+  $async.Future<$1.DeviceResponse> disconnectDevice(
+      $pb.ServerContext ctx, $1.DeviceRequest request);
+  $async.Future<$1.ListDevicesResponse> listDevices(
+      $pb.ServerContext ctx, $1.ListDevicesRequest request);
+  $async.Future<$1.PublishResponse> publish(
+      $pb.ServerContext ctx, $1.PublishRequest request);
+  $async.Future<$1.NodeStatusResponse> getNodeStatus(
+      $pb.ServerContext ctx, $1.NodeStatusRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'Register':
-        return $0.RegisterRequest();
+        return $1.RegisterRequest();
       case 'Unregister':
-        return $0.DeviceRequest();
+        return $1.DeviceRequest();
       case 'RevokeDevice':
-        return $0.DeviceRequest();
+        return $1.DeviceRequest();
       case 'DisconnectDevice':
-        return $0.DeviceRequest();
+        return $1.DeviceRequest();
       case 'ListDevices':
-        return $0.ListDevicesRequest();
+        return $1.ListDevicesRequest();
       case 'Publish':
-        return $0.PublishRequest();
+        return $1.PublishRequest();
       case 'GetNodeStatus':
-        return $0.NodeStatusRequest();
+        return $1.NodeStatusRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -61,19 +61,19 @@ abstract class mqttServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'Register':
-        return register(ctx, request as $0.RegisterRequest);
+        return register(ctx, request as $1.RegisterRequest);
       case 'Unregister':
-        return unregister(ctx, request as $0.DeviceRequest);
+        return unregister(ctx, request as $1.DeviceRequest);
       case 'RevokeDevice':
-        return revokeDevice(ctx, request as $0.DeviceRequest);
+        return revokeDevice(ctx, request as $1.DeviceRequest);
       case 'DisconnectDevice':
-        return disconnectDevice(ctx, request as $0.DeviceRequest);
+        return disconnectDevice(ctx, request as $1.DeviceRequest);
       case 'ListDevices':
-        return listDevices(ctx, request as $0.ListDevicesRequest);
+        return listDevices(ctx, request as $1.ListDevicesRequest);
       case 'Publish':
-        return publish(ctx, request as $0.PublishRequest);
+        return publish(ctx, request as $1.PublishRequest);
       case 'GetNodeStatus':
-        return getNodeStatus(ctx, request as $0.NodeStatusRequest);
+        return getNodeStatus(ctx, request as $1.NodeStatusRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

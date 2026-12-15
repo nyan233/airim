@@ -15,12 +15,13 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'USER_SUCCESS', '2': 0},
-    {'1': 'USER_SYSTEM', '2': -1},
+    {'1': 'USER_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'USER_INVALID_ARGUMENT', '2': 10000},
     {'1': 'USER_UNAUTHENTICATED', '2': 10001},
     {'1': 'USER_NOT_FOUND', '2': 10002},
@@ -31,16 +32,21 @@ const ErrorCode$json = {
     {'1': 'USER_INVITATION_CODE_USED', '2': 10007},
     {'1': 'USER_INVITATION_CODE_DISABLED', '2': 10008},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['USER_SUCCESS', 'USER_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEAoMVVNFUl9TVUNDRVNTEAASGAoLVVNFUl9TWVNURU0Q////////////AR'
-    'IaChVVU0VSX0lOVkFMSURfQVJHVU1FTlQQkE4SGQoUVVNFUl9VTkFVVEhFTlRJQ0FURUQQkU4S'
-    'EwoOVVNFUl9OT1RfRk9VTkQQkk4SEgoNVVNFUl9DT05GTElDVBCTThITCg5VU0VSX0ZPUkJJRE'
-    'RFThCUThIaChVVU0VSX0FDQ09VTlRfRElTQUJMRUQQlU4SIQocVVNFUl9JTlZJVEFUSU9OX0NP'
-    'REVfSU5WQUxJRBCWThIeChlVU0VSX0lOVklUQVRJT05fQ09ERV9VU0VEEJdOEiIKHVVTRVJfSU'
-    '5WSVRBVElPTl9DT0RFX0RJU0FCTEVEEJhO');
+    'CglFcnJvckNvZGUSHwobVVNFUl9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASGgoVVVNFUl9JTl'
+    'ZBTElEX0FSR1VNRU5UEJBOEhkKFFVTRVJfVU5BVVRIRU5USUNBVEVEEJFOEhMKDlVTRVJfTk9U'
+    'X0ZPVU5EEJJOEhIKDVVTRVJfQ09ORkxJQ1QQk04SEwoOVVNFUl9GT1JCSURERU4QlE4SGgoVVV'
+    'NFUl9BQ0NPVU5UX0RJU0FCTEVEEJVOEiEKHFVTRVJfSU5WSVRBVElPTl9DT0RFX0lOVkFMSUQQ'
+    'lk4SHgoZVVNFUl9JTlZJVEFUSU9OX0NPREVfVVNFRBCXThIiCh1VU0VSX0lOVklUQVRJT05fQ0'
+    '9ERV9ESVNBQkxFRBCYTiIWCP///////////wEQ////////////ASoMVVNFUl9TVUNDRVNTKgtV'
+    'U0VSX1NZU1RFTQ==');
 
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
@@ -54,6 +60,7 @@ const Profile$json = {
     {'1': 'mood', '3': 6, '4': 1, '5': 9, '10': 'mood'},
     {'1': 'created_at', '3': 7, '4': 1, '5': 3, '10': 'createdAt'},
     {'1': 'updated_at', '3': 8, '4': 1, '5': 3, '10': 'updatedAt'},
+    {'1': 'is_bot', '3': 9, '4': 1, '5': 8, '10': 'isBot'},
   ],
 };
 
@@ -62,7 +69,8 @@ final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
     'CgdQcm9maWxlEg4KAmlkGAEgASgDUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEh0KCmF2YXRhcl'
     '91cmwYAyABKAlSCWF2YXRhclVybBIWCgZnZW5kZXIYBCABKAlSBmdlbmRlchIcCglzaWduYXR1'
     'cmUYBSABKAlSCXNpZ25hdHVyZRISCgRtb29kGAYgASgJUgRtb29kEh0KCmNyZWF0ZWRfYXQYBy'
-    'ABKANSCWNyZWF0ZWRBdBIdCgp1cGRhdGVkX2F0GAggASgDUgl1cGRhdGVkQXQ=');
+    'ABKANSCWNyZWF0ZWRBdBIdCgp1cGRhdGVkX2F0GAggASgDUgl1cGRhdGVkQXQSFQoGaXNfYm90'
+    'GAkgASgIUgVpc0JvdA==');
 
 @$core.Deprecated('Use registerRequestDescriptor instead')
 const RegisterRequest$json = {
@@ -130,7 +138,7 @@ const AuthResponse$json = {
       '3': 4,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'device_id', '3': 5, '4': 1, '5': 9, '10': 'deviceId'},
@@ -145,10 +153,10 @@ const AuthResponse$json = {
 final $typed_data.Uint8List authResponseDescriptor = $convert.base64Decode(
     'CgxBdXRoUmVzcG9uc2USIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2lvblRva2VuEh0KCm'
     'V4cGlyZXNfYXQYAiABKANSCWV4cGlyZXNBdBItCgdwcm9maWxlGAMgASgLMhMuYWlyaW0udXNl'
-    'ci5Qcm9maWxlUgdwcm9maWxlEioKBnN0YXR1cxgEIAEoCzISLmFpcmltLnVzZXIuU3RhdHVzUg'
-    'ZzdGF0dXMSGwoJZGV2aWNlX2lkGAUgASgJUghkZXZpY2VJZBIdCgpkZXZpY2Vfa2V5GAYgASgJ'
-    'UglkZXZpY2VLZXkSHQoKbXF0dF90b3BpYxgHIAEoCVIJbXF0dFRvcGljEhkKCG1xdHRfdXJsGA'
-    'ggASgJUgdtcXR0VXJsEiUKDmNvbnRhY3RfaXNzdWVyGAkgASgJUg1jb250YWN0SXNzdWVy');
+    'ci5Qcm9maWxlUgdwcm9maWxlEiwKBnN0YXR1cxgEIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dX'
+    'NSBnN0YXR1cxIbCglkZXZpY2VfaWQYBSABKAlSCGRldmljZUlkEh0KCmRldmljZV9rZXkYBiAB'
+    'KAlSCWRldmljZUtleRIdCgptcXR0X3RvcGljGAcgASgJUgltcXR0VG9waWMSGQoIbXF0dF91cm'
+    'wYCCABKAlSB21xdHRVcmwSJQoOY29udGFjdF9pc3N1ZXIYCSABKAlSDWNvbnRhY3RJc3N1ZXI=');
 
 @$core.Deprecated('Use logoutRequestDescriptor instead')
 const LogoutRequest$json = {
@@ -171,7 +179,7 @@ const LogoutResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -179,8 +187,8 @@ const LogoutResponse$json = {
 
 /// Descriptor for `LogoutResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List logoutResponseDescriptor = $convert.base64Decode(
-    'Cg5Mb2dvdXRSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YXR1c1IGc3'
-    'RhdHVz');
+    'Cg5Mb2dvdXRSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXM=');
 
 @$core.Deprecated('Use getProfileRequestDescriptor instead')
 const GetProfileRequest$json = {
@@ -211,7 +219,7 @@ const ProfileResponse$json = {
       '3': 2,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -220,7 +228,7 @@ const ProfileResponse$json = {
 /// Descriptor for `ProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List profileResponseDescriptor = $convert.base64Decode(
     'Cg9Qcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzITLmFpcmltLnVzZXIuUHJvZmlsZV'
-    'IHcHJvZmlsZRIqCgZzdGF0dXMYAiABKAsyEi5haXJpbS51c2VyLlN0YXR1c1IGc3RhdHVz');
+    'IHcHJvZmlsZRIsCgZzdGF0dXMYAiABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUgZzdGF0dXM=');
 
 @$core.Deprecated('Use getMyProfileRequestDescriptor instead')
 const GetMyProfileRequest$json = {
@@ -253,7 +261,7 @@ const MyProfileResponse$json = {
       '3': 3,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -262,8 +270,8 @@ const MyProfileResponse$json = {
 /// Descriptor for `MyProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List myProfileResponseDescriptor = $convert.base64Decode(
     'ChFNeVByb2ZpbGVSZXNwb25zZRIYCgdhY2NvdW50GAEgASgJUgdhY2NvdW50Ei0KB3Byb2ZpbG'
-    'UYAiABKAsyEy5haXJpbS51c2VyLlByb2ZpbGVSB3Byb2ZpbGUSKgoGc3RhdHVzGAMgASgLMhIu'
-    'YWlyaW0udXNlci5TdGF0dXNSBnN0YXR1cw==');
+    'UYAiABKAsyEy5haXJpbS51c2VyLlByb2ZpbGVSB3Byb2ZpbGUSLAoGc3RhdHVzGAMgASgLMhQu'
+    'YWlyaW0uY29tbW9uLlN0YXR1c1IGc3RhdHVz');
 
 @$core.Deprecated('Use updateProfileRequestDescriptor instead')
 const UpdateProfileRequest$json = {
@@ -325,7 +333,7 @@ const ApplyAvatarUploadResponse$json = {
       '3': 3,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -334,8 +342,8 @@ const ApplyAvatarUploadResponse$json = {
 /// Descriptor for `ApplyAvatarUploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List applyAvatarUploadResponseDescriptor = $convert.base64Decode(
     'ChlBcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEh0KCnVwbG9hZF91cmwYASABKAlSCXVwbG9hZF'
-    'VybBIdCgpleHBpcmVzX2F0GAIgASgDUglleHBpcmVzQXQSKgoGc3RhdHVzGAMgASgLMhIuYWly'
-    'aW0udXNlci5TdGF0dXNSBnN0YXR1cw==');
+    'VybBIdCgpleHBpcmVzX2F0GAIgASgDUglleHBpcmVzQXQSLAoGc3RhdHVzGAMgASgLMhQuYWly'
+    'aW0uY29tbW9uLlN0YXR1c1IGc3RhdHVz');
 
 @$core.Deprecated('Use setAvatarRequestDescriptor instead')
 const SetAvatarRequest$json = {
@@ -350,28 +358,6 @@ const SetAvatarRequest$json = {
 final $typed_data.Uint8List setAvatarRequestDescriptor = $convert.base64Decode(
     'ChBTZXRBdmF0YXJSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbh'
     'IdCgphdmF0YXJfdXJsGAIgASgJUglhdmF0YXJVcmw=');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.user.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USKQoEY29kZRgCIAEoDjIVLmFpcmltLn'
-    'VzZXIuRXJyb3JDb2RlUgRjb2RlEhgKB21lc3NhZ2UYAyABKAlSB21lc3NhZ2U=');
 
 @$core.Deprecated('Use refreshSessionRequestDescriptor instead')
 const RefreshSessionRequest$json = {
@@ -408,7 +394,7 @@ const InspectSessionResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'user_id', '3': 2, '4': 1, '5': 3, '10': 'userId'},
@@ -418,9 +404,9 @@ const InspectSessionResponse$json = {
 
 /// Descriptor for `InspectSessionResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List inspectSessionResponseDescriptor = $convert.base64Decode(
-    'ChZJbnNwZWN0U2Vzc2lvblJlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3'
-    'RhdHVzUgZzdGF0dXMSFwoHdXNlcl9pZBgCIAEoA1IGdXNlcklkEhsKCWRldmljZV9pZBgDIAEo'
-    'CVIIZGV2aWNlSWQ=');
+    'ChZJbnNwZWN0U2Vzc2lvblJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi'
+    '5TdGF0dXNSBnN0YXR1cxIXCgd1c2VyX2lkGAIgASgDUgZ1c2VySWQSGwoJZGV2aWNlX2lkGAMg'
+    'ASgJUghkZXZpY2VJZA==');
 
 @$core.Deprecated('Use activeSessionDevicesRequestDescriptor instead')
 const ActiveSessionDevicesRequest$json = {
@@ -445,7 +431,7 @@ const ActiveSessionDevicesResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'device_ids', '3': 2, '4': 3, '5': 9, '10': 'deviceIds'},
@@ -455,8 +441,8 @@ const ActiveSessionDevicesResponse$json = {
 /// Descriptor for `ActiveSessionDevicesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List activeSessionDevicesResponseDescriptor =
     $convert.base64Decode(
-        'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLn'
-        'VzZXIuU3RhdHVzUgZzdGF0dXMSHQoKZGV2aWNlX2lkcxgCIAMoCVIJZGV2aWNlSWRz');
+        'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLm'
+        'NvbW1vbi5TdGF0dXNSBnN0YXR1cxIdCgpkZXZpY2VfaWRzGAIgAygJUglkZXZpY2VJZHM=');
 
 @$core.Deprecated('Use conversationPreferencesDescriptor instead')
 const ConversationPreferences$json = {
@@ -557,7 +543,7 @@ const PreferencesResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -573,9 +559,9 @@ const PreferencesResponse$json = {
 
 /// Descriptor for `PreferencesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List preferencesResponseDescriptor = $convert.base64Decode(
-    'ChNQcmVmZXJlbmNlc1Jlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3RhdH'
-    'VzUgZzdGF0dXMSRQoLcHJlZmVyZW5jZXMYAiABKAsyIy5haXJpbS51c2VyLkNvbnZlcnNhdGlv'
-    'blByZWZlcmVuY2VzUgtwcmVmZXJlbmNlcw==');
+    'ChNQcmVmZXJlbmNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdG'
+    'F0dXNSBnN0YXR1cxJFCgtwcmVmZXJlbmNlcxgCIAEoCzIjLmFpcmltLnVzZXIuQ29udmVyc2F0'
+    'aW9uUHJlZmVyZW5jZXNSC3ByZWZlcmVuY2Vz');
 
 @$core.Deprecated('Use chatPolicyRequestDescriptor instead')
 const ChatPolicyRequest$json = {
@@ -600,7 +586,7 @@ const ChatPolicyResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'blocked', '3': 2, '4': 1, '5': 8, '10': 'blocked'},
@@ -617,10 +603,10 @@ const ChatPolicyResponse$json = {
 
 /// Descriptor for `ChatPolicyResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List chatPolicyResponseDescriptor = $convert.base64Decode(
-    'ChJDaGF0UG9saWN5UmVzcG9uc2USKgoGc3RhdHVzGAEgASgLMhIuYWlyaW0udXNlci5TdGF0dX'
-    'NSBnN0YXR1cxIYCgdibG9ja2VkGAIgASgIUgdibG9ja2VkEi4KE3NoYXJlX3JlYWRfcmVjZWlw'
-    'dHMYAyABKAhSEXNoYXJlUmVhZFJlY2VpcHRzEiMKDWJsb2NrX3ZlcnNpb24YBCABKANSDGJsb2'
-    'NrVmVyc2lvbg==');
+    'ChJDaGF0UG9saWN5UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
+    'R1c1IGc3RhdHVzEhgKB2Jsb2NrZWQYAiABKAhSB2Jsb2NrZWQSLgoTc2hhcmVfcmVhZF9yZWNl'
+    'aXB0cxgDIAEoCFIRc2hhcmVSZWFkUmVjZWlwdHMSIwoNYmxvY2tfdmVyc2lvbhgEIAEoA1IMYm'
+    'xvY2tWZXJzaW9u');
 
 @$core.Deprecated('Use managedUserDescriptor instead')
 const ManagedUser$json = {
@@ -712,7 +698,7 @@ const AdminUserResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -728,8 +714,8 @@ const AdminUserResponse$json = {
 
 /// Descriptor for `AdminUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List adminUserResponseDescriptor = $convert.base64Decode(
-    'ChFBZG1pblVzZXJSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YXR1c1'
-    'IGc3RhdHVzEisKBHVzZXIYAiABKAsyFy5haXJpbS51c2VyLk1hbmFnZWRVc2VyUgR1c2Vy');
+    'ChFBZG1pblVzZXJSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdH'
+    'VzUgZzdGF0dXMSKwoEdXNlchgCIAEoCzIXLmFpcmltLnVzZXIuTWFuYWdlZFVzZXJSBHVzZXI=');
 
 @$core.Deprecated('Use adminUsersResponseDescriptor instead')
 const AdminUsersResponse$json = {
@@ -740,7 +726,7 @@ const AdminUsersResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -757,9 +743,9 @@ const AdminUsersResponse$json = {
 
 /// Descriptor for `AdminUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List adminUsersResponseDescriptor = $convert.base64Decode(
-    'ChJBZG1pblVzZXJzUmVzcG9uc2USKgoGc3RhdHVzGAEgASgLMhIuYWlyaW0udXNlci5TdGF0dX'
-    'NSBnN0YXR1cxItCgV1c2VycxgCIAMoCzIXLmFpcmltLnVzZXIuTWFuYWdlZFVzZXJSBXVzZXJz'
-    'EiIKDW5leHRfYWZ0ZXJfaWQYAyABKANSC25leHRBZnRlcklk');
+    'ChJBZG1pblVzZXJzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
+    'R1c1IGc3RhdHVzEi0KBXVzZXJzGAIgAygLMhcuYWlyaW0udXNlci5NYW5hZ2VkVXNlclIFdXNl'
+    'cnMSIgoNbmV4dF9hZnRlcl9pZBgDIAEoA1ILbmV4dEFmdGVySWQ=');
 
 @$core.Deprecated('Use listBlockedUsersRequestDescriptor instead')
 const ListBlockedUsersRequest$json = {
@@ -786,7 +772,7 @@ const BlockedUsersResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'user_ids', '3': 2, '4': 3, '5': 3, '10': 'userIds'},
@@ -796,9 +782,9 @@ const BlockedUsersResponse$json = {
 
 /// Descriptor for `BlockedUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List blockedUsersResponseDescriptor = $convert.base64Decode(
-    'ChRCbG9ja2VkVXNlcnNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YX'
-    'R1c1IGc3RhdHVzEhkKCHVzZXJfaWRzGAIgAygDUgd1c2VySWRzEiAKDG5leHRfcGVlcl9pZBgD'
-    'IAEoA1IKbmV4dFBlZXJJZA==');
+    'ChRCbG9ja2VkVXNlcnNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSGQoIdXNlcl9pZHMYAiADKANSB3VzZXJJZHMSIAoMbmV4dF9wZWVyX2lk'
+    'GAMgASgDUgpuZXh0UGVlcklk');
 
 @$core.Deprecated('Use invitationCodeDescriptor instead')
 const InvitationCode$json = {
@@ -890,7 +876,7 @@ const InvitationCodesResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -907,10 +893,10 @@ const InvitationCodesResponse$json = {
 
 /// Descriptor for `InvitationCodesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List invitationCodesResponseDescriptor = $convert.base64Decode(
-    'ChdJbnZpdGF0aW9uQ29kZXNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLl'
-    'N0YXR1c1IGc3RhdHVzEjwKC2ludml0YXRpb25zGAIgAygLMhouYWlyaW0udXNlci5JbnZpdGF0'
-    'aW9uQ29kZVILaW52aXRhdGlvbnMSJgoPbmV4dF9hZnRlcl9jb2RlGAMgASgJUg1uZXh0QWZ0ZX'
-    'JDb2Rl');
+    'ChdJbnZpdGF0aW9uQ29kZXNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb2'
+    '4uU3RhdHVzUgZzdGF0dXMSPAoLaW52aXRhdGlvbnMYAiADKAsyGi5haXJpbS51c2VyLkludml0'
+    'YXRpb25Db2RlUgtpbnZpdGF0aW9ucxImCg9uZXh0X2FmdGVyX2NvZGUYAyABKAlSDW5leHRBZn'
+    'RlckNvZGU=');
 
 @$core.Deprecated('Use invitationCodeResponseDescriptor instead')
 const InvitationCodeResponse$json = {
@@ -921,7 +907,7 @@ const InvitationCodeResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -937,9 +923,9 @@ const InvitationCodeResponse$json = {
 
 /// Descriptor for `InvitationCodeResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List invitationCodeResponseDescriptor = $convert.base64Decode(
-    'ChZJbnZpdGF0aW9uQ29kZVJlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3'
-    'RhdHVzUgZzdGF0dXMSOgoKaW52aXRhdGlvbhgCIAEoCzIaLmFpcmltLnVzZXIuSW52aXRhdGlv'
-    'bkNvZGVSCmludml0YXRpb24=');
+    'ChZJbnZpdGF0aW9uQ29kZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi'
+    '5TdGF0dXNSBnN0YXR1cxI6CgppbnZpdGF0aW9uGAIgASgLMhouYWlyaW0udXNlci5JbnZpdGF0'
+    'aW9uQ29kZVIKaW52aXRhdGlvbg==');
 
 @$core.Deprecated('Use searchProfilesRequestDescriptor instead')
 const SearchProfilesRequest$json = {
@@ -967,7 +953,7 @@ const SearchProfilesResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -984,9 +970,9 @@ const SearchProfilesResponse$json = {
 
 /// Descriptor for `SearchProfilesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List searchProfilesResponseDescriptor = $convert.base64Decode(
-    'ChZTZWFyY2hQcm9maWxlc1Jlc3BvbnNlEioKBnN0YXR1cxgBIAEoCzISLmFpcmltLnVzZXIuU3'
-    'RhdHVzUgZzdGF0dXMSLwoIcHJvZmlsZXMYAiADKAsyEy5haXJpbS51c2VyLlByb2ZpbGVSCHBy'
-    'b2ZpbGVzEh8KC25leHRfY3Vyc29yGAMgASgJUgpuZXh0Q3Vyc29y');
+    'ChZTZWFyY2hQcm9maWxlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi'
+    '5TdGF0dXNSBnN0YXR1cxIvCghwcm9maWxlcxgCIAMoCzITLmFpcmltLnVzZXIuUHJvZmlsZVII'
+    'cHJvZmlsZXMSHwoLbmV4dF9jdXJzb3IYAyABKAlSCm5leHRDdXJzb3I=');
 
 @$core.Deprecated('Use contactQRCodeDescriptor instead')
 const ContactQRCode$json = {
@@ -1032,7 +1018,7 @@ const ContactQRResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -1048,8 +1034,9 @@ const ContactQRResponse$json = {
 
 /// Descriptor for `ContactQRResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List contactQRResponseDescriptor = $convert.base64Decode(
-    'ChFDb250YWN0UVJSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YXR1c1'
-    'IGc3RhdHVzEi0KBGNvZGUYAiABKAsyGS5haXJpbS51c2VyLkNvbnRhY3RRUkNvZGVSBGNvZGU=');
+    'ChFDb250YWN0UVJSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdH'
+    'VzUgZzdGF0dXMSLQoEY29kZRgCIAEoCzIZLmFpcmltLnVzZXIuQ29udGFjdFFSQ29kZVIEY29k'
+    'ZQ==');
 
 @$core.Deprecated('Use resolveContactQRRequestDescriptor instead')
 const ResolveContactQRRequest$json = {
@@ -1095,7 +1082,7 @@ const AllowedPeersResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.user.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'peer_ids', '3': 2, '4': 3, '5': 3, '10': 'peerIds'},
@@ -1105,13 +1092,36 @@ const AllowedPeersResponse$json = {
 
 /// Descriptor for `AllowedPeersResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List allowedPeersResponseDescriptor = $convert.base64Decode(
-    'ChRBbGxvd2VkUGVlcnNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyEi5haXJpbS51c2VyLlN0YX'
-    'R1c1IGc3RhdHVzEhkKCHBlZXJfaWRzGAIgAygDUgdwZWVySWRzEiUKDmJsb2NrX3ZlcnNpb25z'
-    'GAMgAygDUg1ibG9ja1ZlcnNpb25z');
+    'ChRBbGxvd2VkUGVlcnNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSGQoIcGVlcl9pZHMYAiADKANSB3BlZXJJZHMSJQoOYmxvY2tfdmVyc2lv'
+    'bnMYAyADKANSDWJsb2NrVmVyc2lvbnM=');
+
+@$core.Deprecated('Use createBotAccountRequestDescriptor instead')
+const CreateBotAccountRequest$json = {
+  '1': 'CreateBotAccountRequest',
+  '2': [
+    {'1': 'bot_id', '3': 1, '4': 1, '5': 9, '10': 'botId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'description', '3': 3, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'avatar_url', '3': 4, '4': 1, '5': 9, '10': 'avatarUrl'},
+  ],
+};
+
+/// Descriptor for `CreateBotAccountRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createBotAccountRequestDescriptor = $convert.base64Decode(
+    'ChdDcmVhdGVCb3RBY2NvdW50UmVxdWVzdBIVCgZib3RfaWQYASABKAlSBWJvdElkEhIKBG5hbW'
+    'UYAiABKAlSBG5hbWUSIAoLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0aW9uEh0KCmF2YXRh'
+    'cl91cmwYBCABKAlSCWF2YXRhclVybA==');
 
 const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
   '1': 'user',
   '2': [
+    {
+      '1': 'CreateBotAccount',
+      '2': '.airim.user.CreateBotAccountRequest',
+      '3': '.airim.user.ProfileResponse',
+      '4': {}
+    },
     {
       '1': 'Register',
       '2': '.airim.user.RegisterRequest',
@@ -1269,10 +1279,12 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
 @$core.Deprecated('Use userServiceDescriptor instead')
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     userServiceBase$messageJson = {
+  '.airim.user.CreateBotAccountRequest': CreateBotAccountRequest$json,
+  '.airim.user.ProfileResponse': ProfileResponse$json,
+  '.airim.user.Profile': Profile$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.user.RegisterRequest': RegisterRequest$json,
   '.airim.user.AuthResponse': AuthResponse$json,
-  '.airim.user.Profile': Profile$json,
-  '.airim.user.Status': Status$json,
   '.airim.user.LoginRequest': LoginRequest$json,
   '.airim.user.LogoutRequest': LogoutRequest$json,
   '.airim.user.LogoutResponse': LogoutResponse$json,
@@ -1282,7 +1294,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.ContactQRResponse': ContactQRResponse$json,
   '.airim.user.ContactQRCode': ContactQRCode$json,
   '.airim.user.ResolveContactQRRequest': ResolveContactQRRequest$json,
-  '.airim.user.ProfileResponse': ProfileResponse$json,
   '.airim.user.AllowedPeersRequest': AllowedPeersRequest$json,
   '.airim.user.AllowedPeersResponse': AllowedPeersResponse$json,
   '.airim.user.GetProfileRequest': GetProfileRequest$json,
@@ -1326,47 +1337,49 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
-    'CgR1c2VyEkcKCFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS'
-    '51c2VyLkF1dGhSZXNwb25zZSIE0PMYAhJBCgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1'
-    'ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAISRQoGTG9nb3V0EhkuYWlyaW0udX'
-    'Nlci5Mb2dvdXRSZXF1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZSIE0PMYAhJxCg5T'
-    'ZWFyY2hQcm9maWxlcxIhLmFpcmltLnVzZXIuU2VhcmNoUHJvZmlsZXNSZXF1ZXN0GiIuYWlyaW'
-    '0udXNlci5TZWFyY2hQcm9maWxlc1Jlc3BvbnNlIhjK8xgMZGlzY292ZXJ5Lmdv0PMYAtjzGAoS'
-    'aAoOSXNzdWVDb250YWN0UVISIS5haXJpbS51c2VyLklzc3VlQ29udGFjdFFSUmVxdWVzdBodLm'
-    'FpcmltLnVzZXIuQ29udGFjdFFSUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmoKEFJl'
-    'c29sdmVDb250YWN0UVISIy5haXJpbS51c2VyLlJlc29sdmVDb250YWN0UVJSZXF1ZXN0GhsuYW'
-    'lyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmcKDEFsbG93'
-    'ZWRQZWVycxIfLmFpcmltLnVzZXIuQWxsb3dlZFBlZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQW'
-    'xsb3dlZFBlZXJzUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgBEk4KCkdldFByb2ZpbGUS'
-    'HS5haXJpbS51c2VyLkdldFByb2ZpbGVSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG'
-    '9uc2UiBNDzGAISVAoMR2V0TXlQcm9maWxlEh8uYWlyaW0udXNlci5HZXRNeVByb2ZpbGVSZXF1'
-    'ZXN0Gh0uYWlyaW0udXNlci5NeVByb2ZpbGVSZXNwb25zZSIE0PMYAhJUCg1VcGRhdGVQcm9maW'
-    'xlEiAuYWlyaW0udXNlci5VcGRhdGVQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmls'
-    'ZVJlc3BvbnNlIgTQ8xgCEmYKEUFwcGx5QXZhdGFyVXBsb2FkEiQuYWlyaW0udXNlci5BcHBseU'
-    'F2YXRhclVwbG9hZFJlcXVlc3QaJS5haXJpbS51c2VyLkFwcGx5QXZhdGFyVXBsb2FkUmVzcG9u'
-    'c2UiBNDzGAISTAoJU2V0QXZhdGFyEhwuYWlyaW0udXNlci5TZXRBdmF0YXJSZXF1ZXN0GhsuYW'
-    'lyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiBNDzGAISXQoOSW5zcGVjdFNlc3Npb24SIS5haXJp'
-    'bS51c2VyLkluc3BlY3RTZXNzaW9uUmVxdWVzdBoiLmFpcmltLnVzZXIuSW5zcGVjdFNlc3Npb2'
-    '5SZXNwb25zZSIE0PMYARJzChhMaXN0QWN0aXZlU2Vzc2lvbkRldmljZXMSJy5haXJpbS51c2Vy'
-    'LkFjdGl2ZVNlc3Npb25EZXZpY2VzUmVxdWVzdBooLmFpcmltLnVzZXIuQWN0aXZlU2Vzc2lvbk'
-    'RldmljZXNSZXNwb25zZSIE0PMYARJTCg5SZWZyZXNoU2Vzc2lvbhIhLmFpcmltLnVzZXIuUmVm'
-    'cmVzaFNlc3Npb25SZXF1ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAIScgoaR2'
-    'V0Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLkdldENvbnZlcnNhdGlvblBy'
-    'ZWZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0PMYAh'
-    'JyChpTZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlcxItLmFpcmltLnVzZXIuU2V0Q29udmVyc2F0'
-    'aW9uUHJlZmVyZW5jZXNSZXF1ZXN0Gh8uYWlyaW0udXNlci5QcmVmZXJlbmNlc1Jlc3BvbnNlIg'
-    'TQ8xgCEl8KEExpc3RCbG9ja2VkVXNlcnMSIy5haXJpbS51c2VyLkxpc3RCbG9ja2VkVXNlcnNS'
-    'ZXF1ZXN0GiAuYWlyaW0udXNlci5CbG9ja2VkVXNlcnNSZXNwb25zZSIE0PMYAhJUCg1HZXRDaG'
-    'F0UG9saWN5Eh0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIuQ2hh'
-    'dFBvbGljeVJlc3BvbnNlIgTQ8xgBElQKDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQWRtaW'
-    '5HZXRVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBNDzGAESWQoO'
-    'QWRtaW5MaXN0VXNlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLmFpcm'
-    'ltLnVzZXIuQWRtaW5Vc2Vyc1Jlc3BvbnNlIgTQ8xgBEloKD0FkbWluVXBkYXRlVXNlchIiLmFp'
-    'cmltLnVzZXIuQWRtaW5VcGRhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUm'
-    'VzcG9uc2UiBNDzGAESegocQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2RlcxIvLmFpcmltLnVz'
-    'ZXIuQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLkludm'
-    'l0YXRpb25Db2Rlc1Jlc3BvbnNlIgTQ8xgBEnIKGEFkbWluTGlzdEludml0YXRpb25Db2RlcxIr'
-    'LmFpcmltLnVzZXIuQWRtaW5MaXN0SW52aXRhdGlvbkNvZGVzUmVxdWVzdBojLmFpcmltLnVzZX'
-    'IuSW52aXRhdGlvbkNvZGVzUmVzcG9uc2UiBNDzGAESdQoaQWRtaW5EaXNhYmxlSW52aXRhdGlv'
-    'bkNvZGUSLS5haXJpbS51c2VyLkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlUmVxdWVzdBoiLm'
-    'FpcmltLnVzZXIuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');
+    'CgR1c2VyEmQKEENyZWF0ZUJvdEFjY291bnQSIy5haXJpbS51c2VyLkNyZWF0ZUJvdEFjY291bn'
+    'RSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiDsrzGAZib3QuZ2/Q8xgBEkcK'
+    'CFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS51c2VyLkF1dG'
+    'hSZXNwb25zZSIE0PMYAhJBCgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1ZXN0GhguYWly'
+    'aW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAISRQoGTG9nb3V0EhkuYWlyaW0udXNlci5Mb2dvdX'
+    'RSZXF1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZSIE0PMYAhJxCg5TZWFyY2hQcm9m'
+    'aWxlcxIhLmFpcmltLnVzZXIuU2VhcmNoUHJvZmlsZXNSZXF1ZXN0GiIuYWlyaW0udXNlci5TZW'
+    'FyY2hQcm9maWxlc1Jlc3BvbnNlIhjK8xgMZGlzY292ZXJ5Lmdv0PMYAtjzGAoSaAoOSXNzdWVD'
+    'b250YWN0UVISIS5haXJpbS51c2VyLklzc3VlQ29udGFjdFFSUmVxdWVzdBodLmFpcmltLnVzZX'
+    'IuQ29udGFjdFFSUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmoKEFJlc29sdmVDb250'
+    'YWN0UVISIy5haXJpbS51c2VyLlJlc29sdmVDb250YWN0UVJSZXF1ZXN0GhsuYWlyaW0udXNlci'
+    '5Qcm9maWxlUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmcKDEFsbG93ZWRQZWVycxIf'
+    'LmFpcmltLnVzZXIuQWxsb3dlZFBlZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQWxsb3dlZFBlZX'
+    'JzUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgBEk4KCkdldFByb2ZpbGUSHS5haXJpbS51'
+    'c2VyLkdldFByb2ZpbGVSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiBNDzGA'
+    'ISVAoMR2V0TXlQcm9maWxlEh8uYWlyaW0udXNlci5HZXRNeVByb2ZpbGVSZXF1ZXN0Gh0uYWly'
+    'aW0udXNlci5NeVByb2ZpbGVSZXNwb25zZSIE0PMYAhJUCg1VcGRhdGVQcm9maWxlEiAuYWlyaW'
+    '0udXNlci5VcGRhdGVQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNl'
+    'IgTQ8xgCEmYKEUFwcGx5QXZhdGFyVXBsb2FkEiQuYWlyaW0udXNlci5BcHBseUF2YXRhclVwbG'
+    '9hZFJlcXVlc3QaJS5haXJpbS51c2VyLkFwcGx5QXZhdGFyVXBsb2FkUmVzcG9uc2UiBNDzGAIS'
+    'TAoJU2V0QXZhdGFyEhwuYWlyaW0udXNlci5TZXRBdmF0YXJSZXF1ZXN0GhsuYWlyaW0udXNlci'
+    '5Qcm9maWxlUmVzcG9uc2UiBNDzGAISXQoOSW5zcGVjdFNlc3Npb24SIS5haXJpbS51c2VyLklu'
+    'c3BlY3RTZXNzaW9uUmVxdWVzdBoiLmFpcmltLnVzZXIuSW5zcGVjdFNlc3Npb25SZXNwb25zZS'
+    'IE0PMYARJzChhMaXN0QWN0aXZlU2Vzc2lvbkRldmljZXMSJy5haXJpbS51c2VyLkFjdGl2ZVNl'
+    'c3Npb25EZXZpY2VzUmVxdWVzdBooLmFpcmltLnVzZXIuQWN0aXZlU2Vzc2lvbkRldmljZXNSZX'
+    'Nwb25zZSIE0PMYARJTCg5SZWZyZXNoU2Vzc2lvbhIhLmFpcmltLnVzZXIuUmVmcmVzaFNlc3Np'
+    'b25SZXF1ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAIScgoaR2V0Q29udmVyc2'
+    'F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLkdldENvbnZlcnNhdGlvblByZWZlcmVuY2Vz'
+    'UmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0PMYAhJyChpTZXRDb2'
+    '52ZXJzYXRpb25QcmVmZXJlbmNlcxItLmFpcmltLnVzZXIuU2V0Q29udmVyc2F0aW9uUHJlZmVy'
+    'ZW5jZXNSZXF1ZXN0Gh8uYWlyaW0udXNlci5QcmVmZXJlbmNlc1Jlc3BvbnNlIgTQ8xgCEl8KEE'
+    'xpc3RCbG9ja2VkVXNlcnMSIy5haXJpbS51c2VyLkxpc3RCbG9ja2VkVXNlcnNSZXF1ZXN0GiAu'
+    'YWlyaW0udXNlci5CbG9ja2VkVXNlcnNSZXNwb25zZSIE0PMYAhJUCg1HZXRDaGF0UG9saWN5Eh'
+    '0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIuQ2hhdFBvbGljeVJl'
+    'c3BvbnNlIgTQ8xgBElQKDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQWRtaW5HZXRVc2VyUm'
+    'VxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBNDzGAESWQoOQWRtaW5MaXN0'
+    'VXNlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLmFpcmltLnVzZXIuQW'
+    'RtaW5Vc2Vyc1Jlc3BvbnNlIgTQ8xgBEloKD0FkbWluVXBkYXRlVXNlchIiLmFpcmltLnVzZXIu'
+    'QWRtaW5VcGRhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBN'
+    'DzGAESegocQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2RlcxIvLmFpcmltLnVzZXIuQWRtaW5H'
+    'ZW5lcmF0ZUludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLkludml0YXRpb25Db2'
+    'Rlc1Jlc3BvbnNlIgTQ8xgBEnIKGEFkbWluTGlzdEludml0YXRpb25Db2RlcxIrLmFpcmltLnVz'
+    'ZXIuQWRtaW5MaXN0SW52aXRhdGlvbkNvZGVzUmVxdWVzdBojLmFpcmltLnVzZXIuSW52aXRhdG'
+    'lvbkNvZGVzUmVzcG9uc2UiBNDzGAESdQoaQWRtaW5EaXNhYmxlSW52aXRhdGlvbkNvZGUSLS5h'
+    'aXJpbS51c2VyLkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlUmVxdWVzdBoiLmFpcmltLnVzZX'
+    'IuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');

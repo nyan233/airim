@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode GROUP_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'GROUP_SUCCESS');
-  static const ErrorCode GROUP_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'GROUP_SYSTEM');
+  static const ErrorCode GROUP_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'GROUP_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode GROUP_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'GROUP_INVALID_ARGUMENT');
   static const ErrorCode GROUP_FORBIDDEN =
@@ -29,8 +27,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10003, _omitEnumNames ? '' : 'GROUP_FULL');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    GROUP_SUCCESS,
-    GROUP_SYSTEM,
+    GROUP_ERROR_CODE_UNSPECIFIED,
     GROUP_INVALID_ARGUMENT,
     GROUP_FORBIDDEN,
     GROUP_NOT_FOUND,

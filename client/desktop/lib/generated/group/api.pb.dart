@@ -16,91 +16,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../common/error.pb.dart' as $0;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
-
-class Status extends $pb.GeneratedMessage {
-  factory Status({
-    $core.String? source,
-    ErrorCode? code,
-    $core.String? message,
-  }) {
-    final result = Status._();
-    if (source != null) result.source = source;
-    if (code != null) result.code = code;
-    if (message != null) result.message = message;
-    return result;
-  }
-
-  Status._();
-
-  factory Status.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromBuffer(data, registry);
-  factory Status.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'Status',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
-      createEmptyInstance: Status.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'source')
-    ..aE<ErrorCode>(2, _omitFieldNames ? '' : 'code',
-        enumValues: ErrorCode.values)
-    ..aOS(3, _omitFieldNames ? '' : 'message')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status copyWith(void Function(Status) updates) =>
-      super.copyWith((message) => updates(message as Status)) as Status;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use Status() / Status.new instead')
-  static Status create() => Status._();
-  static $pb.GeneratedMessage $_createMessage() => Status._();
-  @$core.override
-  Status createEmptyInstance() => Status._();
-  @$core.pragma('dart2js:noInline')
-  static Status getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<Status>(Status.$_createMessage);
-  static Status? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get source => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set source($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSource() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSource() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  ErrorCode get code => $_getN(1);
-  @$pb.TagNumber(2)
-  set code(ErrorCode value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasCode() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearCode() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get message => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set message($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasMessage() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearMessage() => $_clearField(3);
-}
 
 class Group extends $pb.GeneratedMessage {
   factory Group({
@@ -565,7 +486,7 @@ class UpdateRequest extends $pb.GeneratedMessage {
 
 class GroupResponse extends $pb.GeneratedMessage {
   factory GroupResponse({
-    Status? status,
+    $0.Status? status,
     Group? group,
   }) {
     final result = GroupResponse._();
@@ -587,8 +508,8 @@ class GroupResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'GroupResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: GroupResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Group>(2, _omitFieldNames ? '' : 'group',
         subBuilder: Group.$_createMessage)
     ..hasRequiredFields = false;
@@ -616,15 +537,15 @@ class GroupResponse extends $pb.GeneratedMessage {
   static GroupResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Group get group => $_getN(1);
@@ -826,7 +747,7 @@ class SetMemberRequest extends $pb.GeneratedMessage {
 
 class MemberResponse extends $pb.GeneratedMessage {
   factory MemberResponse({
-    Status? status,
+    $0.Status? status,
     Member? member,
   }) {
     final result = MemberResponse._();
@@ -848,8 +769,8 @@ class MemberResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'MemberResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: MemberResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Member>(2, _omitFieldNames ? '' : 'member',
         subBuilder: Member.$_createMessage)
     ..hasRequiredFields = false;
@@ -877,15 +798,15 @@ class MemberResponse extends $pb.GeneratedMessage {
   static MemberResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Member get member => $_getN(1);
@@ -994,7 +915,7 @@ class ListMembersRequest extends $pb.GeneratedMessage {
 
 class MembersResponse extends $pb.GeneratedMessage {
   factory MembersResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Member>? members,
     $fixnum.Int64? nextUserId,
   }) {
@@ -1018,8 +939,8 @@ class MembersResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'MembersResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: MembersResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Member>(2, _omitFieldNames ? '' : 'members',
         subBuilder: Member.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextUserId')
@@ -1048,15 +969,15 @@ class MembersResponse extends $pb.GeneratedMessage {
   static MembersResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Member> get members => $_getList(1);
@@ -1155,7 +1076,7 @@ class ListMyGroupsRequest extends $pb.GeneratedMessage {
 
 class GroupsResponse extends $pb.GeneratedMessage {
   factory GroupsResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<Group>? groups,
     $core.String? nextGroupId,
   }) {
@@ -1179,8 +1100,8 @@ class GroupsResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'GroupsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: GroupsResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..pPM<Group>(2, _omitFieldNames ? '' : 'groups',
         subBuilder: Group.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'nextGroupId')
@@ -1209,15 +1130,15 @@ class GroupsResponse extends $pb.GeneratedMessage {
   static GroupsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<Group> get groups => $_getList(1);
@@ -1303,14 +1224,16 @@ class AccessRequest extends $pb.GeneratedMessage {
 
 class AccessResponse extends $pb.GeneratedMessage {
   factory AccessResponse({
-    Status? status,
+    $0.Status? status,
     $core.bool? canRead,
     $core.bool? canSend,
+    Role? role,
   }) {
     final result = AccessResponse._();
     if (status != null) result.status = status;
     if (canRead != null) result.canRead = canRead;
     if (canSend != null) result.canSend = canSend;
+    if (role != null) result.role = role;
     return result;
   }
 
@@ -1327,10 +1250,11 @@ class AccessResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'AccessResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: AccessResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'canRead')
     ..aOB(3, _omitFieldNames ? '' : 'canSend')
+    ..aE<Role>(4, _omitFieldNames ? '' : 'role', enumValues: Role.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1356,15 +1280,15 @@ class AccessResponse extends $pb.GeneratedMessage {
   static AccessResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.bool get canRead => $_getBF(1);
@@ -1383,6 +1307,15 @@ class AccessResponse extends $pb.GeneratedMessage {
   $core.bool hasCanSend() => $_has(2);
   @$pb.TagNumber(3)
   void clearCanSend() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  Role get role => $_getN(3);
+  @$pb.TagNumber(4)
+  set role(Role value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRole() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRole() => $_clearField(4);
 }
 
 class DeliveryRequest extends $pb.GeneratedMessage {
@@ -1468,7 +1401,7 @@ class DeliveryRequest extends $pb.GeneratedMessage {
 
 class DeliveryResponse extends $pb.GeneratedMessage {
   factory DeliveryResponse({
-    Status? status,
+    $0.Status? status,
     $core.Iterable<$fixnum.Int64>? userIds,
     $fixnum.Int64? nextUserId,
   }) {
@@ -1492,8 +1425,8 @@ class DeliveryResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'DeliveryResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
       createEmptyInstance: DeliveryResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'userIds', $pb.PbFieldType.K6)
     ..aInt64(3, _omitFieldNames ? '' : 'nextUserId')
     ..hasRequiredFields = false;
@@ -1521,15 +1454,15 @@ class DeliveryResponse extends $pb.GeneratedMessage {
   static DeliveryResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $pb.PbList<$fixnum.Int64> get userIds => $_getList(1);

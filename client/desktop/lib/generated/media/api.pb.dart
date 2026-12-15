@@ -16,91 +16,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../common/error.pb.dart' as $0;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
-
-class Status extends $pb.GeneratedMessage {
-  factory Status({
-    $core.String? source,
-    ErrorCode? code,
-    $core.String? message,
-  }) {
-    final result = Status._();
-    if (source != null) result.source = source;
-    if (code != null) result.code = code;
-    if (message != null) result.message = message;
-    return result;
-  }
-
-  Status._();
-
-  factory Status.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromBuffer(data, registry);
-  factory Status.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      Status()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'Status',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
-      createEmptyInstance: Status.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'source')
-    ..aE<ErrorCode>(2, _omitFieldNames ? '' : 'code',
-        enumValues: ErrorCode.values)
-    ..aOS(3, _omitFieldNames ? '' : 'message')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  Status copyWith(void Function(Status) updates) =>
-      super.copyWith((message) => updates(message as Status)) as Status;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use Status() / Status.new instead')
-  static Status create() => Status._();
-  static $pb.GeneratedMessage $_createMessage() => Status._();
-  @$core.override
-  Status createEmptyInstance() => Status._();
-  @$core.pragma('dart2js:noInline')
-  static Status getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<Status>(Status.$_createMessage);
-  static Status? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get source => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set source($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSource() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSource() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  ErrorCode get code => $_getN(1);
-  @$pb.TagNumber(2)
-  set code(ErrorCode value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasCode() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearCode() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get message => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set message($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasMessage() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearMessage() => $_clearField(3);
-}
 
 class Asset extends $pb.GeneratedMessage {
   factory Asset({
@@ -513,7 +434,7 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
 
 class UploadResponse extends $pb.GeneratedMessage {
   factory UploadResponse({
-    Status? status,
+    $0.Status? status,
     Asset? asset,
     $fixnum.Int64? nextChunk,
   }) {
@@ -537,8 +458,8 @@ class UploadResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'UploadResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
       createEmptyInstance: UploadResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Asset>(2, _omitFieldNames ? '' : 'asset',
         subBuilder: Asset.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextChunk')
@@ -567,15 +488,15 @@ class UploadResponse extends $pb.GeneratedMessage {
   static UploadResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Asset get asset => $_getN(1);
@@ -596,6 +517,108 @@ class UploadResponse extends $pb.GeneratedMessage {
   $core.bool hasNextChunk() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextChunk() => $_clearField(3);
+}
+
+class BotUploadRequest extends $pb.GeneratedMessage {
+  factory BotUploadRequest({
+    $fixnum.Int64? botUserId,
+    BeginUploadRequest? begin,
+    UploadChunkRequest? chunk,
+    CompleteUploadRequest? complete,
+  }) {
+    final result = BotUploadRequest._();
+    if (botUserId != null) result.botUserId = botUserId;
+    if (begin != null) result.begin = begin;
+    if (chunk != null) result.chunk = chunk;
+    if (complete != null) result.complete = complete;
+    return result;
+  }
+
+  BotUploadRequest._();
+
+  factory BotUploadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BotUploadRequest()..mergeFromBuffer(data, registry);
+  factory BotUploadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BotUploadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BotUploadRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
+      createEmptyInstance: BotUploadRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'botUserId')
+    ..aOM<BeginUploadRequest>(2, _omitFieldNames ? '' : 'begin',
+        subBuilder: BeginUploadRequest.$_createMessage)
+    ..aOM<UploadChunkRequest>(3, _omitFieldNames ? '' : 'chunk',
+        subBuilder: UploadChunkRequest.$_createMessage)
+    ..aOM<CompleteUploadRequest>(4, _omitFieldNames ? '' : 'complete',
+        subBuilder: CompleteUploadRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BotUploadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BotUploadRequest copyWith(void Function(BotUploadRequest) updates) =>
+      super.copyWith((message) => updates(message as BotUploadRequest))
+          as BotUploadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BotUploadRequest() / BotUploadRequest.new instead')
+  static BotUploadRequest create() => BotUploadRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BotUploadRequest._();
+  @$core.override
+  BotUploadRequest createEmptyInstance() => BotUploadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BotUploadRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BotUploadRequest>(
+          BotUploadRequest.$_createMessage);
+  static BotUploadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get botUserId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set botUserId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBotUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBotUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  BeginUploadRequest get begin => $_getN(1);
+  @$pb.TagNumber(2)
+  set begin(BeginUploadRequest value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBegin() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBegin() => $_clearField(2);
+  @$pb.TagNumber(2)
+  BeginUploadRequest ensureBegin() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  UploadChunkRequest get chunk => $_getN(2);
+  @$pb.TagNumber(3)
+  set chunk(UploadChunkRequest value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChunk() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChunk() => $_clearField(3);
+  @$pb.TagNumber(3)
+  UploadChunkRequest ensureChunk() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  CompleteUploadRequest get complete => $_getN(3);
+  @$pb.TagNumber(4)
+  set complete(CompleteUploadRequest value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasComplete() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearComplete() => $_clearField(4);
+  @$pb.TagNumber(4)
+  CompleteUploadRequest ensureComplete() => $_ensure(3);
 }
 
 class DownloadRequest extends $pb.GeneratedMessage {
@@ -802,7 +825,7 @@ class DownloadChunkRequest extends $pb.GeneratedMessage {
 
 class AssetResponse extends $pb.GeneratedMessage {
   factory AssetResponse({
-    Status? status,
+    $0.Status? status,
     Asset? asset,
   }) {
     final result = AssetResponse._();
@@ -824,8 +847,8 @@ class AssetResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'AssetResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
       createEmptyInstance: AssetResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..aOM<Asset>(2, _omitFieldNames ? '' : 'asset',
         subBuilder: Asset.$_createMessage)
     ..hasRequiredFields = false;
@@ -853,15 +876,15 @@ class AssetResponse extends $pb.GeneratedMessage {
   static AssetResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   Asset get asset => $_getN(1);
@@ -877,7 +900,7 @@ class AssetResponse extends $pb.GeneratedMessage {
 
 class ChunkResponse extends $pb.GeneratedMessage {
   factory ChunkResponse({
-    Status? status,
+    $0.Status? status,
     $core.List<$core.int>? data,
   }) {
     final result = ChunkResponse._();
@@ -899,8 +922,8 @@ class ChunkResponse extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ChunkResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
       createEmptyInstance: ChunkResponse.$_createMessage)
-    ..aOM<Status>(1, _omitFieldNames ? '' : 'status',
-        subBuilder: Status.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -928,15 +951,15 @@ class ChunkResponse extends $pb.GeneratedMessage {
   static ChunkResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  Status get status => $_getN(0);
+  $0.Status get status => $_getN(0);
   @$pb.TagNumber(1)
-  set status(Status value) => $_setField(1, value);
+  set status($0.Status value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
   void clearStatus() => $_clearField(1);
   @$pb.TagNumber(1)
-  Status ensureStatus() => $_ensure(0);
+  $0.Status ensureStatus() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.List<$core.int> get data => $_getN(1);
@@ -1024,6 +1047,10 @@ class mediaApi {
 
   mediaApi(this._client);
 
+  $async.Future<UploadResponse> uploadAsBot(
+          $pb.ClientContext? ctx, BotUploadRequest request) =>
+      _client.invoke<UploadResponse>(
+          ctx, 'media', 'UploadAsBot', request, UploadResponse());
   $async.Future<UploadResponse> beginUpload(
           $pb.ClientContext? ctx, BeginUploadRequest request) =>
       _client.invoke<UploadResponse>(

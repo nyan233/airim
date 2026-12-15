@@ -15,59 +15,87 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $0;
+import 'api.pb.dart' as $1;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class messageServiceBase extends $pb.GeneratedService {
-  $async.Future<$0.MessageResponse> send(
-      $pb.ServerContext ctx, $0.SendRequest request);
-  $async.Future<$0.MessageResponse> revoke(
-      $pb.ServerContext ctx, $0.MessageRequest request);
-  $async.Future<$0.PageResponse> sync(
-      $pb.ServerContext ctx, $0.SyncRequest request);
-  $async.Future<$0.PageResponse> history(
-      $pb.ServerContext ctx, $0.HistoryRequest request);
-  $async.Future<$0.CursorResponse> confirmSync(
-      $pb.ServerContext ctx, $0.ConfirmSyncRequest request);
-  $async.Future<$0.StatusResponse> checkStatus(
-      $pb.ServerContext ctx, $0.CheckStatusRequest request);
-  $async.Future<$0.ReadResponse> markRead(
-      $pb.ServerContext ctx, $0.MarkReadRequest request);
-  $async.Future<$0.ReadResponse> getReadState(
-      $pb.ServerContext ctx, $0.ConversationRequest request);
-  $async.Future<$0.ListResponse> listConversations(
-      $pb.ServerContext ctx, $0.ListRequest request);
-  $async.Future<$0.ListGroupConversationsResponse> listGroupConversations(
-      $pb.ServerContext ctx, $0.ListGroupConversationsRequest request);
-  $async.Future<$0.AuthorizeMediaResponse> authorizeMedia(
-      $pb.ServerContext ctx, $0.AuthorizeMediaRequest request);
+  $async.Future<$1.MessageResponse> sendAsBot(
+      $pb.ServerContext ctx, $1.BotSendRequest request);
+  $async.Future<$1.BlockResponse> appendBlock(
+      $pb.ServerContext ctx, $1.AppendBlockRequest request);
+  $async.Future<$1.BlockResponse> finishStream(
+      $pb.ServerContext ctx, $1.FinishStreamRequest request);
+  $async.Future<$1.BlocksResponse> listBlocks(
+      $pb.ServerContext ctx, $1.ListBlocksRequest request);
+  $async.Future<$1.BlockResponse> cancelStream(
+      $pb.ServerContext ctx, $1.MessageRequest request);
+  $async.Future<$1.MessageResponse> getBotVisibleMessage(
+      $pb.ServerContext ctx, $1.BotEvent request);
+  $async.Future<$1.BoundaryResponse> getConversationBoundary(
+      $pb.ServerContext ctx, $1.BotEvent request);
+  $async.Future<$1.MessageResponse> send(
+      $pb.ServerContext ctx, $1.SendRequest request);
+  $async.Future<$1.MessageResponse> revoke(
+      $pb.ServerContext ctx, $1.MessageRequest request);
+  $async.Future<$1.PageResponse> sync(
+      $pb.ServerContext ctx, $1.SyncRequest request);
+  $async.Future<$1.PageResponse> history(
+      $pb.ServerContext ctx, $1.HistoryRequest request);
+  $async.Future<$1.CursorResponse> confirmSync(
+      $pb.ServerContext ctx, $1.ConfirmSyncRequest request);
+  $async.Future<$1.StatusResponse> checkStatus(
+      $pb.ServerContext ctx, $1.CheckStatusRequest request);
+  $async.Future<$1.ReadResponse> markRead(
+      $pb.ServerContext ctx, $1.MarkReadRequest request);
+  $async.Future<$1.ReadResponse> getReadState(
+      $pb.ServerContext ctx, $1.ConversationRequest request);
+  $async.Future<$1.ListResponse> listConversations(
+      $pb.ServerContext ctx, $1.ListRequest request);
+  $async.Future<$1.ListGroupConversationsResponse> listGroupConversations(
+      $pb.ServerContext ctx, $1.ListGroupConversationsRequest request);
+  $async.Future<$1.AuthorizeMediaResponse> authorizeMedia(
+      $pb.ServerContext ctx, $1.AuthorizeMediaRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
+      case 'SendAsBot':
+        return $1.BotSendRequest();
+      case 'AppendBlock':
+        return $1.AppendBlockRequest();
+      case 'FinishStream':
+        return $1.FinishStreamRequest();
+      case 'ListBlocks':
+        return $1.ListBlocksRequest();
+      case 'CancelStream':
+        return $1.MessageRequest();
+      case 'GetBotVisibleMessage':
+        return $1.BotEvent();
+      case 'GetConversationBoundary':
+        return $1.BotEvent();
       case 'Send':
-        return $0.SendRequest();
+        return $1.SendRequest();
       case 'Revoke':
-        return $0.MessageRequest();
+        return $1.MessageRequest();
       case 'Sync':
-        return $0.SyncRequest();
+        return $1.SyncRequest();
       case 'History':
-        return $0.HistoryRequest();
+        return $1.HistoryRequest();
       case 'ConfirmSync':
-        return $0.ConfirmSyncRequest();
+        return $1.ConfirmSyncRequest();
       case 'CheckStatus':
-        return $0.CheckStatusRequest();
+        return $1.CheckStatusRequest();
       case 'MarkRead':
-        return $0.MarkReadRequest();
+        return $1.MarkReadRequest();
       case 'GetReadState':
-        return $0.ConversationRequest();
+        return $1.ConversationRequest();
       case 'ListConversations':
-        return $0.ListRequest();
+        return $1.ListRequest();
       case 'ListGroupConversations':
-        return $0.ListGroupConversationsRequest();
+        return $1.ListGroupConversationsRequest();
       case 'AuthorizeMedia':
-        return $0.AuthorizeMediaRequest();
+        return $1.AuthorizeMediaRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -76,29 +104,43 @@ abstract class messageServiceBase extends $pb.GeneratedService {
   $async.Future<$pb.GeneratedMessage> handleCall($pb.ServerContext ctx,
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
+      case 'SendAsBot':
+        return sendAsBot(ctx, request as $1.BotSendRequest);
+      case 'AppendBlock':
+        return appendBlock(ctx, request as $1.AppendBlockRequest);
+      case 'FinishStream':
+        return finishStream(ctx, request as $1.FinishStreamRequest);
+      case 'ListBlocks':
+        return listBlocks(ctx, request as $1.ListBlocksRequest);
+      case 'CancelStream':
+        return cancelStream(ctx, request as $1.MessageRequest);
+      case 'GetBotVisibleMessage':
+        return getBotVisibleMessage(ctx, request as $1.BotEvent);
+      case 'GetConversationBoundary':
+        return getConversationBoundary(ctx, request as $1.BotEvent);
       case 'Send':
-        return send(ctx, request as $0.SendRequest);
+        return send(ctx, request as $1.SendRequest);
       case 'Revoke':
-        return revoke(ctx, request as $0.MessageRequest);
+        return revoke(ctx, request as $1.MessageRequest);
       case 'Sync':
-        return sync(ctx, request as $0.SyncRequest);
+        return sync(ctx, request as $1.SyncRequest);
       case 'History':
-        return history(ctx, request as $0.HistoryRequest);
+        return history(ctx, request as $1.HistoryRequest);
       case 'ConfirmSync':
-        return confirmSync(ctx, request as $0.ConfirmSyncRequest);
+        return confirmSync(ctx, request as $1.ConfirmSyncRequest);
       case 'CheckStatus':
-        return checkStatus(ctx, request as $0.CheckStatusRequest);
+        return checkStatus(ctx, request as $1.CheckStatusRequest);
       case 'MarkRead':
-        return markRead(ctx, request as $0.MarkReadRequest);
+        return markRead(ctx, request as $1.MarkReadRequest);
       case 'GetReadState':
-        return getReadState(ctx, request as $0.ConversationRequest);
+        return getReadState(ctx, request as $1.ConversationRequest);
       case 'ListConversations':
-        return listConversations(ctx, request as $0.ListRequest);
+        return listConversations(ctx, request as $1.ListRequest);
       case 'ListGroupConversations':
         return listGroupConversations(
-            ctx, request as $0.ListGroupConversationsRequest);
+            ctx, request as $1.ListGroupConversationsRequest);
       case 'AuthorizeMedia':
-        return authorizeMedia(ctx, request as $0.AuthorizeMediaRequest);
+        return authorizeMedia(ctx, request as $1.AuthorizeMediaRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

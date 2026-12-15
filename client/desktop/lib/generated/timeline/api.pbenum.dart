@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode TIMELINE_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'TIMELINE_SUCCESS');
-  static const ErrorCode TIMELINE_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'TIMELINE_SYSTEM');
+  static const ErrorCode TIMELINE_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'TIMELINE_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode TIMELINE_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'TIMELINE_INVALID_ARGUMENT');
   static const ErrorCode TIMELINE_POST_UNAVAILABLE =
@@ -31,8 +29,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'TIMELINE_VERSION_CONFLICT');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    TIMELINE_SUCCESS,
-    TIMELINE_SYSTEM,
+    TIMELINE_ERROR_CODE_UNSPECIFIED,
     TIMELINE_INVALID_ARGUMENT,
     TIMELINE_POST_UNAVAILABLE,
     TIMELINE_FORBIDDEN,

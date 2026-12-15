@@ -15,115 +15,119 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $0;
+import 'api.pb.dart' as $1;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class userServiceBase extends $pb.GeneratedService {
-  $async.Future<$0.AuthResponse> register(
-      $pb.ServerContext ctx, $0.RegisterRequest request);
-  $async.Future<$0.AuthResponse> login(
-      $pb.ServerContext ctx, $0.LoginRequest request);
-  $async.Future<$0.LogoutResponse> logout(
-      $pb.ServerContext ctx, $0.LogoutRequest request);
-  $async.Future<$0.SearchProfilesResponse> searchProfiles(
-      $pb.ServerContext ctx, $0.SearchProfilesRequest request);
-  $async.Future<$0.ContactQRResponse> issueContactQR(
-      $pb.ServerContext ctx, $0.IssueContactQRRequest request);
-  $async.Future<$0.ProfileResponse> resolveContactQR(
-      $pb.ServerContext ctx, $0.ResolveContactQRRequest request);
-  $async.Future<$0.AllowedPeersResponse> allowedPeers(
-      $pb.ServerContext ctx, $0.AllowedPeersRequest request);
-  $async.Future<$0.ProfileResponse> getProfile(
-      $pb.ServerContext ctx, $0.GetProfileRequest request);
-  $async.Future<$0.MyProfileResponse> getMyProfile(
-      $pb.ServerContext ctx, $0.GetMyProfileRequest request);
-  $async.Future<$0.ProfileResponse> updateProfile(
-      $pb.ServerContext ctx, $0.UpdateProfileRequest request);
-  $async.Future<$0.ApplyAvatarUploadResponse> applyAvatarUpload(
-      $pb.ServerContext ctx, $0.ApplyAvatarUploadRequest request);
-  $async.Future<$0.ProfileResponse> setAvatar(
-      $pb.ServerContext ctx, $0.SetAvatarRequest request);
-  $async.Future<$0.InspectSessionResponse> inspectSession(
-      $pb.ServerContext ctx, $0.InspectSessionRequest request);
-  $async.Future<$0.ActiveSessionDevicesResponse> listActiveSessionDevices(
-      $pb.ServerContext ctx, $0.ActiveSessionDevicesRequest request);
-  $async.Future<$0.AuthResponse> refreshSession(
-      $pb.ServerContext ctx, $0.RefreshSessionRequest request);
-  $async.Future<$0.PreferencesResponse> getConversationPreferences(
-      $pb.ServerContext ctx, $0.GetConversationPreferencesRequest request);
-  $async.Future<$0.PreferencesResponse> setConversationPreferences(
-      $pb.ServerContext ctx, $0.SetConversationPreferencesRequest request);
-  $async.Future<$0.BlockedUsersResponse> listBlockedUsers(
-      $pb.ServerContext ctx, $0.ListBlockedUsersRequest request);
-  $async.Future<$0.ChatPolicyResponse> getChatPolicy(
-      $pb.ServerContext ctx, $0.ChatPolicyRequest request);
-  $async.Future<$0.AdminUserResponse> adminGetUser(
-      $pb.ServerContext ctx, $0.AdminGetUserRequest request);
-  $async.Future<$0.AdminUsersResponse> adminListUsers(
-      $pb.ServerContext ctx, $0.AdminListUsersRequest request);
-  $async.Future<$0.AdminUserResponse> adminUpdateUser(
-      $pb.ServerContext ctx, $0.AdminUpdateUserRequest request);
-  $async.Future<$0.InvitationCodesResponse> adminGenerateInvitationCodes(
-      $pb.ServerContext ctx, $0.AdminGenerateInvitationCodesRequest request);
-  $async.Future<$0.InvitationCodesResponse> adminListInvitationCodes(
-      $pb.ServerContext ctx, $0.AdminListInvitationCodesRequest request);
-  $async.Future<$0.InvitationCodeResponse> adminDisableInvitationCode(
-      $pb.ServerContext ctx, $0.AdminDisableInvitationCodeRequest request);
+  $async.Future<$1.ProfileResponse> createBotAccount(
+      $pb.ServerContext ctx, $1.CreateBotAccountRequest request);
+  $async.Future<$1.AuthResponse> register(
+      $pb.ServerContext ctx, $1.RegisterRequest request);
+  $async.Future<$1.AuthResponse> login(
+      $pb.ServerContext ctx, $1.LoginRequest request);
+  $async.Future<$1.LogoutResponse> logout(
+      $pb.ServerContext ctx, $1.LogoutRequest request);
+  $async.Future<$1.SearchProfilesResponse> searchProfiles(
+      $pb.ServerContext ctx, $1.SearchProfilesRequest request);
+  $async.Future<$1.ContactQRResponse> issueContactQR(
+      $pb.ServerContext ctx, $1.IssueContactQRRequest request);
+  $async.Future<$1.ProfileResponse> resolveContactQR(
+      $pb.ServerContext ctx, $1.ResolveContactQRRequest request);
+  $async.Future<$1.AllowedPeersResponse> allowedPeers(
+      $pb.ServerContext ctx, $1.AllowedPeersRequest request);
+  $async.Future<$1.ProfileResponse> getProfile(
+      $pb.ServerContext ctx, $1.GetProfileRequest request);
+  $async.Future<$1.MyProfileResponse> getMyProfile(
+      $pb.ServerContext ctx, $1.GetMyProfileRequest request);
+  $async.Future<$1.ProfileResponse> updateProfile(
+      $pb.ServerContext ctx, $1.UpdateProfileRequest request);
+  $async.Future<$1.ApplyAvatarUploadResponse> applyAvatarUpload(
+      $pb.ServerContext ctx, $1.ApplyAvatarUploadRequest request);
+  $async.Future<$1.ProfileResponse> setAvatar(
+      $pb.ServerContext ctx, $1.SetAvatarRequest request);
+  $async.Future<$1.InspectSessionResponse> inspectSession(
+      $pb.ServerContext ctx, $1.InspectSessionRequest request);
+  $async.Future<$1.ActiveSessionDevicesResponse> listActiveSessionDevices(
+      $pb.ServerContext ctx, $1.ActiveSessionDevicesRequest request);
+  $async.Future<$1.AuthResponse> refreshSession(
+      $pb.ServerContext ctx, $1.RefreshSessionRequest request);
+  $async.Future<$1.PreferencesResponse> getConversationPreferences(
+      $pb.ServerContext ctx, $1.GetConversationPreferencesRequest request);
+  $async.Future<$1.PreferencesResponse> setConversationPreferences(
+      $pb.ServerContext ctx, $1.SetConversationPreferencesRequest request);
+  $async.Future<$1.BlockedUsersResponse> listBlockedUsers(
+      $pb.ServerContext ctx, $1.ListBlockedUsersRequest request);
+  $async.Future<$1.ChatPolicyResponse> getChatPolicy(
+      $pb.ServerContext ctx, $1.ChatPolicyRequest request);
+  $async.Future<$1.AdminUserResponse> adminGetUser(
+      $pb.ServerContext ctx, $1.AdminGetUserRequest request);
+  $async.Future<$1.AdminUsersResponse> adminListUsers(
+      $pb.ServerContext ctx, $1.AdminListUsersRequest request);
+  $async.Future<$1.AdminUserResponse> adminUpdateUser(
+      $pb.ServerContext ctx, $1.AdminUpdateUserRequest request);
+  $async.Future<$1.InvitationCodesResponse> adminGenerateInvitationCodes(
+      $pb.ServerContext ctx, $1.AdminGenerateInvitationCodesRequest request);
+  $async.Future<$1.InvitationCodesResponse> adminListInvitationCodes(
+      $pb.ServerContext ctx, $1.AdminListInvitationCodesRequest request);
+  $async.Future<$1.InvitationCodeResponse> adminDisableInvitationCode(
+      $pb.ServerContext ctx, $1.AdminDisableInvitationCodeRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
+      case 'CreateBotAccount':
+        return $1.CreateBotAccountRequest();
       case 'Register':
-        return $0.RegisterRequest();
+        return $1.RegisterRequest();
       case 'Login':
-        return $0.LoginRequest();
+        return $1.LoginRequest();
       case 'Logout':
-        return $0.LogoutRequest();
+        return $1.LogoutRequest();
       case 'SearchProfiles':
-        return $0.SearchProfilesRequest();
+        return $1.SearchProfilesRequest();
       case 'IssueContactQR':
-        return $0.IssueContactQRRequest();
+        return $1.IssueContactQRRequest();
       case 'ResolveContactQR':
-        return $0.ResolveContactQRRequest();
+        return $1.ResolveContactQRRequest();
       case 'AllowedPeers':
-        return $0.AllowedPeersRequest();
+        return $1.AllowedPeersRequest();
       case 'GetProfile':
-        return $0.GetProfileRequest();
+        return $1.GetProfileRequest();
       case 'GetMyProfile':
-        return $0.GetMyProfileRequest();
+        return $1.GetMyProfileRequest();
       case 'UpdateProfile':
-        return $0.UpdateProfileRequest();
+        return $1.UpdateProfileRequest();
       case 'ApplyAvatarUpload':
-        return $0.ApplyAvatarUploadRequest();
+        return $1.ApplyAvatarUploadRequest();
       case 'SetAvatar':
-        return $0.SetAvatarRequest();
+        return $1.SetAvatarRequest();
       case 'InspectSession':
-        return $0.InspectSessionRequest();
+        return $1.InspectSessionRequest();
       case 'ListActiveSessionDevices':
-        return $0.ActiveSessionDevicesRequest();
+        return $1.ActiveSessionDevicesRequest();
       case 'RefreshSession':
-        return $0.RefreshSessionRequest();
+        return $1.RefreshSessionRequest();
       case 'GetConversationPreferences':
-        return $0.GetConversationPreferencesRequest();
+        return $1.GetConversationPreferencesRequest();
       case 'SetConversationPreferences':
-        return $0.SetConversationPreferencesRequest();
+        return $1.SetConversationPreferencesRequest();
       case 'ListBlockedUsers':
-        return $0.ListBlockedUsersRequest();
+        return $1.ListBlockedUsersRequest();
       case 'GetChatPolicy':
-        return $0.ChatPolicyRequest();
+        return $1.ChatPolicyRequest();
       case 'AdminGetUser':
-        return $0.AdminGetUserRequest();
+        return $1.AdminGetUserRequest();
       case 'AdminListUsers':
-        return $0.AdminListUsersRequest();
+        return $1.AdminListUsersRequest();
       case 'AdminUpdateUser':
-        return $0.AdminUpdateUserRequest();
+        return $1.AdminUpdateUserRequest();
       case 'AdminGenerateInvitationCodes':
-        return $0.AdminGenerateInvitationCodesRequest();
+        return $1.AdminGenerateInvitationCodesRequest();
       case 'AdminListInvitationCodes':
-        return $0.AdminListInvitationCodesRequest();
+        return $1.AdminListInvitationCodesRequest();
       case 'AdminDisableInvitationCode':
-        return $0.AdminDisableInvitationCodeRequest();
+        return $1.AdminDisableInvitationCodeRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -132,62 +136,64 @@ abstract class userServiceBase extends $pb.GeneratedService {
   $async.Future<$pb.GeneratedMessage> handleCall($pb.ServerContext ctx,
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
+      case 'CreateBotAccount':
+        return createBotAccount(ctx, request as $1.CreateBotAccountRequest);
       case 'Register':
-        return register(ctx, request as $0.RegisterRequest);
+        return register(ctx, request as $1.RegisterRequest);
       case 'Login':
-        return login(ctx, request as $0.LoginRequest);
+        return login(ctx, request as $1.LoginRequest);
       case 'Logout':
-        return logout(ctx, request as $0.LogoutRequest);
+        return logout(ctx, request as $1.LogoutRequest);
       case 'SearchProfiles':
-        return searchProfiles(ctx, request as $0.SearchProfilesRequest);
+        return searchProfiles(ctx, request as $1.SearchProfilesRequest);
       case 'IssueContactQR':
-        return issueContactQR(ctx, request as $0.IssueContactQRRequest);
+        return issueContactQR(ctx, request as $1.IssueContactQRRequest);
       case 'ResolveContactQR':
-        return resolveContactQR(ctx, request as $0.ResolveContactQRRequest);
+        return resolveContactQR(ctx, request as $1.ResolveContactQRRequest);
       case 'AllowedPeers':
-        return allowedPeers(ctx, request as $0.AllowedPeersRequest);
+        return allowedPeers(ctx, request as $1.AllowedPeersRequest);
       case 'GetProfile':
-        return getProfile(ctx, request as $0.GetProfileRequest);
+        return getProfile(ctx, request as $1.GetProfileRequest);
       case 'GetMyProfile':
-        return getMyProfile(ctx, request as $0.GetMyProfileRequest);
+        return getMyProfile(ctx, request as $1.GetMyProfileRequest);
       case 'UpdateProfile':
-        return updateProfile(ctx, request as $0.UpdateProfileRequest);
+        return updateProfile(ctx, request as $1.UpdateProfileRequest);
       case 'ApplyAvatarUpload':
-        return applyAvatarUpload(ctx, request as $0.ApplyAvatarUploadRequest);
+        return applyAvatarUpload(ctx, request as $1.ApplyAvatarUploadRequest);
       case 'SetAvatar':
-        return setAvatar(ctx, request as $0.SetAvatarRequest);
+        return setAvatar(ctx, request as $1.SetAvatarRequest);
       case 'InspectSession':
-        return inspectSession(ctx, request as $0.InspectSessionRequest);
+        return inspectSession(ctx, request as $1.InspectSessionRequest);
       case 'ListActiveSessionDevices':
         return listActiveSessionDevices(
-            ctx, request as $0.ActiveSessionDevicesRequest);
+            ctx, request as $1.ActiveSessionDevicesRequest);
       case 'RefreshSession':
-        return refreshSession(ctx, request as $0.RefreshSessionRequest);
+        return refreshSession(ctx, request as $1.RefreshSessionRequest);
       case 'GetConversationPreferences':
         return getConversationPreferences(
-            ctx, request as $0.GetConversationPreferencesRequest);
+            ctx, request as $1.GetConversationPreferencesRequest);
       case 'SetConversationPreferences':
         return setConversationPreferences(
-            ctx, request as $0.SetConversationPreferencesRequest);
+            ctx, request as $1.SetConversationPreferencesRequest);
       case 'ListBlockedUsers':
-        return listBlockedUsers(ctx, request as $0.ListBlockedUsersRequest);
+        return listBlockedUsers(ctx, request as $1.ListBlockedUsersRequest);
       case 'GetChatPolicy':
-        return getChatPolicy(ctx, request as $0.ChatPolicyRequest);
+        return getChatPolicy(ctx, request as $1.ChatPolicyRequest);
       case 'AdminGetUser':
-        return adminGetUser(ctx, request as $0.AdminGetUserRequest);
+        return adminGetUser(ctx, request as $1.AdminGetUserRequest);
       case 'AdminListUsers':
-        return adminListUsers(ctx, request as $0.AdminListUsersRequest);
+        return adminListUsers(ctx, request as $1.AdminListUsersRequest);
       case 'AdminUpdateUser':
-        return adminUpdateUser(ctx, request as $0.AdminUpdateUserRequest);
+        return adminUpdateUser(ctx, request as $1.AdminUpdateUserRequest);
       case 'AdminGenerateInvitationCodes':
         return adminGenerateInvitationCodes(
-            ctx, request as $0.AdminGenerateInvitationCodesRequest);
+            ctx, request as $1.AdminGenerateInvitationCodesRequest);
       case 'AdminListInvitationCodes':
         return adminListInvitationCodes(
-            ctx, request as $0.AdminListInvitationCodesRequest);
+            ctx, request as $1.AdminListInvitationCodesRequest);
       case 'AdminDisableInvitationCode':
         return adminDisableInvitationCode(
-            ctx, request as $0.AdminDisableInvitationCodeRequest);
+            ctx, request as $1.AdminDisableInvitationCodeRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

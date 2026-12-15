@@ -15,26 +15,32 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'TIMELINE_SUCCESS', '2': 0},
-    {'1': 'TIMELINE_SYSTEM', '2': -1},
+    {'1': 'TIMELINE_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'TIMELINE_INVALID_ARGUMENT', '2': 10000},
     {'1': 'TIMELINE_POST_UNAVAILABLE', '2': 10001},
     {'1': 'TIMELINE_FORBIDDEN', '2': 10002},
     {'1': 'TIMELINE_IDEMPOTENCY_CONFLICT', '2': 10003},
     {'1': 'TIMELINE_VERSION_CONFLICT', '2': 10004},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['TIMELINE_SUCCESS', 'TIMELINE_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSFAoQVElNRUxJTkVfU1VDQ0VTUxAAEhwKD1RJTUVMSU5FX1NZU1RFTRD///'
-    '////////8BEh4KGVRJTUVMSU5FX0lOVkFMSURfQVJHVU1FTlQQkE4SHgoZVElNRUxJTkVfUE9T'
-    'VF9VTkFWQUlMQUJMRRCRThIXChJUSU1FTElORV9GT1JCSURERU4Qkk4SIgodVElNRUxJTkVfSU'
-    'RFTVBPVEVOQ1lfQ09ORkxJQ1QQk04SHgoZVElNRUxJTkVfVkVSU0lPTl9DT05GTElDVBCUTg==');
+    'CglFcnJvckNvZGUSIwofVElNRUxJTkVfRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEh4KGVRJTU'
+    'VMSU5FX0lOVkFMSURfQVJHVU1FTlQQkE4SHgoZVElNRUxJTkVfUE9TVF9VTkFWQUlMQUJMRRCR'
+    'ThIXChJUSU1FTElORV9GT1JCSURERU4Qkk4SIgodVElNRUxJTkVfSURFTVBPVEVOQ1lfQ09ORk'
+    'xJQ1QQk04SHgoZVElNRUxJTkVfVkVSU0lPTl9DT05GTElDVBCUTiIWCP///////////wEQ////'
+    '////////ASoQVElNRUxJTkVfU1VDQ0VTUyoPVElNRUxJTkVfU1lTVEVN');
 
 @$core.Deprecated('Use visibilityWindowDescriptor instead')
 const VisibilityWindow$json = {
@@ -54,28 +60,6 @@ final $typed_data.Uint8List visibilityWindowDescriptor = $convert.base64Decode(
     'ChBWaXNpYmlsaXR5V2luZG93EhYKEldJTkRPV19VTlNQRUNJRklFRBAAEhEKDVdJTkRPV18zX0'
     'RBWVMQARIRCg1XSU5ET1dfN19EQVlTEAISEgoOV0lORE9XXzFfTU9OVEgQAxITCg9XSU5ET1df'
     'Nl9NT05USFMQBBIOCgpXSU5ET1dfQUxMEAU=');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.timeline.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USLQoEY29kZRgCIAEoDjIZLmFpcmltLn'
-    'RpbWVsaW5lLkVycm9yQ29kZVIEY29kZRIYCgdtZXNzYWdlGAMgASgJUgdtZXNzYWdl');
 
 @$core.Deprecated('Use settingsRequestDescriptor instead')
 const SettingsRequest$json = {
@@ -123,7 +107,7 @@ const SettingsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -140,10 +124,10 @@ const SettingsResponse$json = {
 
 /// Descriptor for `SettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List settingsResponseDescriptor = $convert.base64Decode(
-    'ChBTZXR0aW5nc1Jlc3BvbnNlEi4KBnN0YXR1cxgBIAEoCzIWLmFpcmltLnRpbWVsaW5lLlN0YX'
-    'R1c1IGc3RhdHVzEk0KEXZpc2liaWxpdHlfd2luZG93GAIgASgOMiAuYWlyaW0udGltZWxpbmUu'
-    'VmlzaWJpbGl0eVdpbmRvd1IQdmlzaWJpbGl0eVdpbmRvdxIYCgd2ZXJzaW9uGAMgASgDUgd2ZX'
-    'JzaW9u');
+    'ChBTZXR0aW5nc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dX'
+    'NSBnN0YXR1cxJNChF2aXNpYmlsaXR5X3dpbmRvdxgCIAEoDjIgLmFpcmltLnRpbWVsaW5lLlZp'
+    'c2liaWxpdHlXaW5kb3dSEHZpc2liaWxpdHlXaW5kb3cSGAoHdmVyc2lvbhgDIAEoA1IHdmVyc2'
+    'lvbg==');
 
 @$core.Deprecated('Use peerPermissionRequestDescriptor instead')
 const PeerPermissionRequest$json = {
@@ -198,7 +182,7 @@ const PermissionResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
@@ -209,9 +193,9 @@ const PermissionResponse$json = {
 
 /// Descriptor for `PermissionResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List permissionResponseDescriptor = $convert.base64Decode(
-    'ChJQZXJtaXNzaW9uUmVzcG9uc2USLgoGc3RhdHVzGAEgASgLMhYuYWlyaW0udGltZWxpbmUuU3'
-    'RhdHVzUgZzdGF0dXMSFwoHcGVlcl9pZBgCIAEoA1IGcGVlcklkEh0KCmFsbG93X3ZpZXcYAyAB'
-    'KAhSCWFsbG93VmlldxIYCgd2ZXJzaW9uGAQgASgDUgd2ZXJzaW9u');
+    'ChJQZXJtaXNzaW9uUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
+    'R1c1IGc3RhdHVzEhcKB3BlZXJfaWQYAiABKANSBnBlZXJJZBIdCgphbGxvd192aWV3GAMgASgI'
+    'UglhbGxvd1ZpZXcSGAoHdmVyc2lvbhgEIAEoA1IHdmVyc2lvbg==');
 
 @$core.Deprecated('Use imageTextDescriptor instead')
 const ImageText$json = {
@@ -402,7 +386,7 @@ const PostResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -419,9 +403,9 @@ const PostResponse$json = {
 
 /// Descriptor for `PostResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List postResponseDescriptor = $convert.base64Decode(
-    'CgxQb3N0UmVzcG9uc2USLgoGc3RhdHVzGAEgASgLMhYuYWlyaW0udGltZWxpbmUuU3RhdHVzUg'
-    'ZzdGF0dXMSKAoEcG9zdBgCIAEoCzIULmFpcmltLnRpbWVsaW5lLlBvc3RSBHBvc3QSIgoNc2Vy'
-    'dmVyX25vd19tcxgDIAEoA1ILc2VydmVyTm93TXM=');
+    'CgxQb3N0UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3'
+    'RhdHVzEigKBHBvc3QYAiABKAsyFC5haXJpbS50aW1lbGluZS5Qb3N0UgRwb3N0EiIKDXNlcnZl'
+    'cl9ub3dfbXMYAyABKANSC3NlcnZlck5vd01z');
 
 @$core.Deprecated('Use listFeedRequestDescriptor instead')
 const ListFeedRequest$json = {
@@ -464,7 +448,7 @@ const FeedResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -482,10 +466,10 @@ const FeedResponse$json = {
 
 /// Descriptor for `FeedResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List feedResponseDescriptor = $convert.base64Decode(
-    'CgxGZWVkUmVzcG9uc2USLgoGc3RhdHVzGAEgASgLMhYuYWlyaW0udGltZWxpbmUuU3RhdHVzUg'
-    'ZzdGF0dXMSKgoFcG9zdHMYAiADKAsyFC5haXJpbS50aW1lbGluZS5Qb3N0UgVwb3N0cxIfCgtu'
-    'ZXh0X2N1cnNvchgDIAEoCVIKbmV4dEN1cnNvchIiCg1zZXJ2ZXJfbm93X21zGAQgASgDUgtzZX'
-    'J2ZXJOb3dNcw==');
+    'CgxGZWVkUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3'
+    'RhdHVzEioKBXBvc3RzGAIgAygLMhQuYWlyaW0udGltZWxpbmUuUG9zdFIFcG9zdHMSHwoLbmV4'
+    'dF9jdXJzb3IYAyABKAlSCm5leHRDdXJzb3ISIgoNc2VydmVyX25vd19tcxgEIAEoA1ILc2Vydm'
+    'VyTm93TXM=');
 
 @$core.Deprecated('Use setLikeRequestDescriptor instead')
 const SetLikeRequest$json = {
@@ -547,7 +531,7 @@ const InteractionResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'liked', '3': 2, '4': 1, '5': 8, '10': 'liked'},
@@ -564,9 +548,9 @@ const InteractionResponse$json = {
 
 /// Descriptor for `InteractionResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List interactionResponseDescriptor = $convert.base64Decode(
-    'ChNJbnRlcmFjdGlvblJlc3BvbnNlEi4KBnN0YXR1cxgBIAEoCzIWLmFpcmltLnRpbWVsaW5lLl'
-    'N0YXR1c1IGc3RhdHVzEhQKBWxpa2VkGAIgASgIUgVsaWtlZBI1Cgdjb21tZW50GAMgASgLMhsu'
-    'YWlyaW0udGltZWxpbmUuSW50ZXJhY3Rpb25SB2NvbW1lbnQ=');
+    'ChNJbnRlcmFjdGlvblJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdG'
+    'F0dXNSBnN0YXR1cxIUCgVsaWtlZBgCIAEoCFIFbGlrZWQSNQoHY29tbWVudBgDIAEoCzIbLmFp'
+    'cmltLnRpbWVsaW5lLkludGVyYWN0aW9uUgdjb21tZW50');
 
 @$core.Deprecated('Use listInteractionsRequestDescriptor instead')
 const ListInteractionsRequest$json = {
@@ -594,7 +578,7 @@ const InteractionsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -613,11 +597,11 @@ const InteractionsResponse$json = {
 
 /// Descriptor for `InteractionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List interactionsResponseDescriptor = $convert.base64Decode(
-    'ChRJbnRlcmFjdGlvbnNSZXNwb25zZRIuCgZzdGF0dXMYASABKAsyFi5haXJpbS50aW1lbGluZS'
-    '5TdGF0dXNSBnN0YXR1cxIxCgVpdGVtcxgCIAMoCzIbLmFpcmltLnRpbWVsaW5lLkludGVyYWN0'
-    'aW9uUgVpdGVtcxIfCgtuZXh0X2N1cnNvchgDIAEoCVIKbmV4dEN1cnNvchIiCg1zZXJ2ZXJfbm'
-    '93X21zGAQgASgDUgtzZXJ2ZXJOb3dNcxIoChB2aXNpYmxlX3VudGlsX21zGAUgASgDUg52aXNp'
-    'YmxlVW50aWxNcw==');
+    'ChRJbnRlcmFjdGlvbnNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSMQoFaXRlbXMYAiADKAsyGy5haXJpbS50aW1lbGluZS5JbnRlcmFjdGlv'
+    'blIFaXRlbXMSHwoLbmV4dF9jdXJzb3IYAyABKAlSCm5leHRDdXJzb3ISIgoNc2VydmVyX25vd1'
+    '9tcxgEIAEoA1ILc2VydmVyTm93TXMSKAoQdmlzaWJsZV91bnRpbF9tcxgFIAEoA1IOdmlzaWJs'
+    'ZVVudGlsTXM=');
 
 @$core.Deprecated('Use notificationDescriptor instead')
 const Notification$json = {
@@ -684,7 +668,7 @@ const NotificationsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -705,12 +689,12 @@ const NotificationsResponse$json = {
 
 /// Descriptor for `NotificationsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List notificationsResponseDescriptor = $convert.base64Decode(
-    'ChVOb3RpZmljYXRpb25zUmVzcG9uc2USLgoGc3RhdHVzGAEgASgLMhYuYWlyaW0udGltZWxpbm'
-    'UuU3RhdHVzUgZzdGF0dXMSQgoNbm90aWZpY2F0aW9ucxgCIAMoCzIcLmFpcmltLnRpbWVsaW5l'
-    'Lk5vdGlmaWNhdGlvblINbm90aWZpY2F0aW9ucxIZCghuZXh0X3NlcRgDIAEoA1IHbmV4dFNlcR'
-    'IZCghoYXNfbW9yZRgEIAEoCFIHaGFzTW9yZRIhCgxyZWFkX3Rocm91Z2gYBSABKANSC3JlYWRU'
-    'aHJvdWdoEiEKDHVucmVhZF9jb3VudBgGIAEoA1ILdW5yZWFkQ291bnQSHQoKbGF0ZXN0X3NlcR'
-    'gHIAEoA1IJbGF0ZXN0U2Vx');
+    'ChVOb3RpZmljYXRpb25zUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLl'
+    'N0YXR1c1IGc3RhdHVzEkIKDW5vdGlmaWNhdGlvbnMYAiADKAsyHC5haXJpbS50aW1lbGluZS5O'
+    'b3RpZmljYXRpb25SDW5vdGlmaWNhdGlvbnMSGQoIbmV4dF9zZXEYAyABKANSB25leHRTZXESGQ'
+    'oIaGFzX21vcmUYBCABKAhSB2hhc01vcmUSIQoMcmVhZF90aHJvdWdoGAUgASgDUgtyZWFkVGhy'
+    'b3VnaBIhCgx1bnJlYWRfY291bnQYBiABKANSC3VucmVhZENvdW50Eh0KCmxhdGVzdF9zZXEYBy'
+    'ABKANSCWxhdGVzdFNlcQ==');
 
 @$core.Deprecated('Use checkVisibilityRequestDescriptor instead')
 const CheckVisibilityRequest$json = {
@@ -754,7 +738,7 @@ const VisibilityResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -779,10 +763,10 @@ const VisibilityResponse$json = {
 
 /// Descriptor for `VisibilityResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List visibilityResponseDescriptor = $convert.base64Decode(
-    'ChJWaXNpYmlsaXR5UmVzcG9uc2USLgoGc3RhdHVzGAEgASgLMhYuYWlyaW0udGltZWxpbmUuU3'
-    'RhdHVzUgZzdGF0dXMSMAoFcG9zdHMYAiADKAsyGi5haXJpbS50aW1lbGluZS5WaXNpYmlsaXR5'
-    'UgVwb3N0cxJACg1ub3RpZmljYXRpb25zGAMgAygLMhouYWlyaW0udGltZWxpbmUuVmlzaWJpbG'
-    'l0eVINbm90aWZpY2F0aW9ucxIiCg1zZXJ2ZXJfbm93X21zGAQgASgDUgtzZXJ2ZXJOb3dNcw==');
+    'ChJWaXNpYmlsaXR5UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
+    'R1c1IGc3RhdHVzEjAKBXBvc3RzGAIgAygLMhouYWlyaW0udGltZWxpbmUuVmlzaWJpbGl0eVIF'
+    'cG9zdHMSQAoNbm90aWZpY2F0aW9ucxgDIAMoCzIaLmFpcmltLnRpbWVsaW5lLlZpc2liaWxpdH'
+    'lSDW5vdGlmaWNhdGlvbnMSIgoNc2VydmVyX25vd19tcxgEIAEoA1ILc2VydmVyTm93TXM=');
 
 @$core.Deprecated('Use authorizeMediaRequestDescriptor instead')
 const AuthorizeMediaRequest$json = {
@@ -808,7 +792,7 @@ const AuthorizeMediaResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.timeline.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {'1': 'allowed', '3': 2, '4': 1, '5': 8, '10': 'allowed'},
@@ -818,8 +802,8 @@ const AuthorizeMediaResponse$json = {
 /// Descriptor for `AuthorizeMediaResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List authorizeMediaResponseDescriptor =
     $convert.base64Decode(
-        'ChZBdXRob3JpemVNZWRpYVJlc3BvbnNlEi4KBnN0YXR1cxgBIAEoCzIWLmFpcmltLnRpbWVsaW'
-        '5lLlN0YXR1c1IGc3RhdHVzEhgKB2FsbG93ZWQYAiABKAhSB2FsbG93ZWQ=');
+        'ChZBdXRob3JpemVNZWRpYVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi'
+        '5TdGF0dXNSBnN0YXR1cxIYCgdhbGxvd2VkGAIgASgIUgdhbGxvd2Vk');
 
 @$core.Deprecated('Use notificationHintDescriptor instead')
 const NotificationHint$json = {
@@ -948,7 +932,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     timelineServiceBase$messageJson = {
   '.airim.timeline.SettingsRequest': SettingsRequest$json,
   '.airim.timeline.SettingsResponse': SettingsResponse$json,
-  '.airim.timeline.Status': Status$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.timeline.SetSettingsRequest': SetSettingsRequest$json,
   '.airim.timeline.PeerPermissionRequest': PeerPermissionRequest$json,
   '.airim.timeline.PermissionResponse': PermissionResponse$json,

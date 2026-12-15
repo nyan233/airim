@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode MEDIA_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'MEDIA_SUCCESS');
-  static const ErrorCode MEDIA_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'MEDIA_SYSTEM');
+  static const ErrorCode MEDIA_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'MEDIA_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode MEDIA_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'MEDIA_INVALID_ARGUMENT');
   static const ErrorCode MEDIA_FORBIDDEN =
@@ -31,8 +29,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'MEDIA_UNAVAILABLE');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    MEDIA_SUCCESS,
-    MEDIA_SYSTEM,
+    MEDIA_ERROR_CODE_UNSPECIFIED,
     MEDIA_INVALID_ARGUMENT,
     MEDIA_FORBIDDEN,
     MEDIA_NOT_FOUND,

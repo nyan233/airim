@@ -21,8 +21,7 @@ import '../../options/method.pbjson.dart' as $0;
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'GATEWAY_SUCCESS', '2': 0},
-    {'1': 'GATEWAY_SYSTEM', '2': -1},
+    {'1': 'GATEWAY_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'GATEWAY_INVALID_ARGUMENT', '2': 10001},
     {'1': 'GATEWAY_NOT_FOUND', '2': 10002},
     {'1': 'GATEWAY_CONFLICT', '2': 10003},
@@ -30,28 +29,25 @@ const ErrorCode$json = {
     {'1': 'GATEWAY_LIMITER_UNAVAILABLE', '2': 10005},
     {'1': 'GATEWAY_PERMISSION_DENIED', '2': 10006},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['GATEWAY_SUCCESS', 'GATEWAY_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSEwoPR0FURVdBWV9TVUNDRVNTEAASGwoOR0FURVdBWV9TWVNURU0Q//////'
-    '//////ARIdChhHQVRFV0FZX0lOVkFMSURfQVJHVU1FTlQQkU4SFgoRR0FURVdBWV9OT1RfRk9V'
-    'TkQQkk4SFQoQR0FURVdBWV9DT05GTElDVBCTThIZChRHQVRFV0FZX1JBVEVfTElNSVRFRBCUTh'
-    'IgChtHQVRFV0FZX0xJTUlURVJfVU5BVkFJTEFCTEUQlU4SHgoZR0FURVdBWV9QRVJNSVNTSU9O'
-    'X0RFTklFRBCWTg==');
+    'CglFcnJvckNvZGUSIgoeR0FURVdBWV9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASHQoYR0FURV'
+    'dBWV9JTlZBTElEX0FSR1VNRU5UEJFOEhYKEUdBVEVXQVlfTk9UX0ZPVU5EEJJOEhUKEEdBVEVX'
+    'QVlfQ09ORkxJQ1QQk04SGQoUR0FURVdBWV9SQVRFX0xJTUlURUQQlE4SIAobR0FURVdBWV9MSU'
+    '1JVEVSX1VOQVZBSUxBQkxFEJVOEh4KGUdBVEVXQVlfUEVSTUlTU0lPTl9ERU5JRUQQlk4iFgj/'
+    '//////////8BEP///////////wEqD0dBVEVXQVlfU1VDQ0VTUyoOR0FURVdBWV9TWVNURU0=');
 
 @$core.Deprecated('Use statusDescriptor instead')
 const Status$json = {
   '1': 'Status',
   '2': [
-    {
-      '1': 'code',
-      '3': 1,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.gateway.ErrorCode',
-      '10': 'code'
-    },
+    {'1': 'code', '3': 1, '4': 1, '5': 5, '10': 'code'},
     {'1': 'message', '3': 2, '4': 1, '5': 9, '10': 'message'},
     {'1': 'source', '3': 3, '4': 1, '5': 9, '10': 'source'},
   ],
@@ -59,8 +55,8 @@ const Status$json = {
 
 /// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSLAoEY29kZRgBIAEoDjIYLmFpcmltLmdhdGV3YXkuRXJyb3JDb2RlUgRjb2RlEh'
-    'gKB21lc3NhZ2UYAiABKAlSB21lc3NhZ2USFgoGc291cmNlGAMgASgJUgZzb3VyY2U=');
+    'CgZTdGF0dXMSEgoEY29kZRgBIAEoBVIEY29kZRIYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlEh'
+    'YKBnNvdXJjZRgDIAEoCVIGc291cmNl');
 
 @$core.Deprecated('Use registerServiceRequestDescriptor instead')
 const RegisterServiceRequest$json = {

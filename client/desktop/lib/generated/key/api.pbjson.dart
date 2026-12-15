@@ -15,48 +15,31 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import '../common/error.pbjson.dart' as $0;
+
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
   '1': 'ErrorCode',
   '2': [
-    {'1': 'KEY_SUCCESS', '2': 0},
-    {'1': 'KEY_SYSTEM', '2': -1},
+    {'1': 'KEY_ERROR_CODE_UNSPECIFIED', '2': 0},
     {'1': 'KEY_INVALID_ARGUMENT', '2': 10000},
     {'1': 'KEY_FORBIDDEN', '2': 10001},
     {'1': 'KEY_NOT_FOUND', '2': 10002},
     {'1': 'KEY_VERSION_CONFLICT', '2': 10003},
     {'1': 'KEY_RECIPIENT_OFFLINE', '2': 10004},
   ],
+  '4': [
+    {'1': -1, '2': -1},
+  ],
+  '5': ['KEY_SUCCESS', 'KEY_SYSTEM'],
 };
 
 /// Descriptor for `ErrorCode`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
-    'CglFcnJvckNvZGUSDwoLS0VZX1NVQ0NFU1MQABIXCgpLRVlfU1lTVEVNEP///////////wESGQ'
-    'oUS0VZX0lOVkFMSURfQVJHVU1FTlQQkE4SEgoNS0VZX0ZPUkJJRERFThCRThISCg1LRVlfTk9U'
-    'X0ZPVU5EEJJOEhkKFEtFWV9WRVJTSU9OX0NPTkZMSUNUEJNOEhoKFUtFWV9SRUNJUElFTlRfT0'
-    'ZGTElORRCUTg==');
-
-@$core.Deprecated('Use statusDescriptor instead')
-const Status$json = {
-  '1': 'Status',
-  '2': [
-    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
-    {
-      '1': 'code',
-      '3': 2,
-      '4': 1,
-      '5': 14,
-      '6': '.airim.key.ErrorCode',
-      '10': 'code'
-    },
-    {'1': 'message', '3': 3, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `Status`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List statusDescriptor = $convert.base64Decode(
-    'CgZTdGF0dXMSFgoGc291cmNlGAEgASgJUgZzb3VyY2USKAoEY29kZRgCIAEoDjIULmFpcmltLm'
-    'tleS5FcnJvckNvZGVSBGNvZGUSGAoHbWVzc2FnZRgDIAEoCVIHbWVzc2FnZQ==');
+    'CglFcnJvckNvZGUSHgoaS0VZX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIZChRLRVlfSU5WQU'
+    'xJRF9BUkdVTUVOVBCQThISCg1LRVlfRk9SQklEREVOEJFOEhIKDUtFWV9OT1RfRk9VTkQQkk4S'
+    'GQoUS0VZX1ZFUlNJT05fQ09ORkxJQ1QQk04SGgoVS0VZX1JFQ0lQSUVOVF9PRkZMSU5FEJROIh'
+    'YI////////////ARD///////////8BKgtLRVlfU1VDQ0VTUyoKS0VZX1NZU1RFTQ==');
 
 @$core.Deprecated('Use bundleDescriptor instead')
 const Bundle$json = {
@@ -167,7 +150,7 @@ const BundleResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.key.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -183,8 +166,8 @@ const BundleResponse$json = {
 
 /// Descriptor for `BundleResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List bundleResponseDescriptor = $convert.base64Decode(
-    'Cg5CdW5kbGVSZXNwb25zZRIpCgZzdGF0dXMYASABKAsyES5haXJpbS5rZXkuU3RhdHVzUgZzdG'
-    'F0dXMSKQoGYnVuZGxlGAIgASgLMhEuYWlyaW0ua2V5LkJ1bmRsZVIGYnVuZGxl');
+    'Cg5CdW5kbGVSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUg'
+    'ZzdGF0dXMSKQoGYnVuZGxlGAIgASgLMhEuYWlyaW0ua2V5LkJ1bmRsZVIGYnVuZGxl');
 
 @$core.Deprecated('Use listResponseDescriptor instead')
 const ListResponse$json = {
@@ -195,7 +178,7 @@ const ListResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.key.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
     {
@@ -212,9 +195,9 @@ const ListResponse$json = {
 
 /// Descriptor for `ListResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listResponseDescriptor = $convert.base64Decode(
-    'CgxMaXN0UmVzcG9uc2USKQoGc3RhdHVzGAEgASgLMhEuYWlyaW0ua2V5LlN0YXR1c1IGc3RhdH'
-    'VzEisKB2J1bmRsZXMYAiADKAsyES5haXJpbS5rZXkuQnVuZGxlUgdidW5kbGVzEiQKDm5leHRf'
-    'ZGV2aWNlX2lkGAMgASgJUgxuZXh0RGV2aWNlSWQ=');
+    'CgxMaXN0UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3'
+    'RhdHVzEisKB2J1bmRsZXMYAiADKAsyES5haXJpbS5rZXkuQnVuZGxlUgdidW5kbGVzEiQKDm5l'
+    'eHRfZGV2aWNlX2lkGAMgASgJUgxuZXh0RGV2aWNlSWQ=');
 
 @$core.Deprecated('Use recipientDescriptor instead')
 const Recipient$json = {
@@ -262,7 +245,7 @@ const CheckRecipientsResponse$json = {
       '3': 1,
       '4': 1,
       '5': 11,
-      '6': '.airim.key.Status',
+      '6': '.airim.common.Status',
       '10': 'status'
     },
   ],
@@ -271,8 +254,8 @@ const CheckRecipientsResponse$json = {
 /// Descriptor for `CheckRecipientsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List checkRecipientsResponseDescriptor =
     $convert.base64Decode(
-        'ChdDaGVja1JlY2lwaWVudHNSZXNwb25zZRIpCgZzdGF0dXMYASABKAsyES5haXJpbS5rZXkuU3'
-        'RhdHVzUgZzdGF0dXM=');
+        'ChdDaGVja1JlY2lwaWVudHNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb2'
+        '4uU3RhdHVzUgZzdGF0dXM=');
 
 const $core.Map<$core.String, $core.dynamic> keyServiceBase$json = {
   '1': 'key',
@@ -310,7 +293,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     keyServiceBase$messageJson = {
   '.airim.key.PublishRequest': PublishRequest$json,
   '.airim.key.BundleResponse': BundleResponse$json,
-  '.airim.key.Status': Status$json,
+  '.airim.common.Status': $0.Status$json,
   '.airim.key.Bundle': Bundle$json,
   '.airim.key.RevokeRequest': RevokeRequest$json,
   '.airim.key.ListRequest': ListRequest$json,

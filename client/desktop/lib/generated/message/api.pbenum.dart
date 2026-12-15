@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode MESSAGE_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'MESSAGE_SUCCESS');
-  static const ErrorCode MESSAGE_SYSTEM =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'MESSAGE_SYSTEM');
+  static const ErrorCode MESSAGE_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'MESSAGE_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode MESSAGE_INVALID_ARGUMENT =
       ErrorCode._(10000, _omitEnumNames ? '' : 'MESSAGE_INVALID_ARGUMENT');
   static const ErrorCode MESSAGE_NOT_FOUND =
@@ -31,16 +29,21 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'MESSAGE_REVOKE_EXPIRED');
   static const ErrorCode MESSAGE_DEVICE_REQUIRED =
       ErrorCode._(10005, _omitEnumNames ? '' : 'MESSAGE_DEVICE_REQUIRED');
+  static const ErrorCode MESSAGE_STREAM_CLOSED =
+      ErrorCode._(10006, _omitEnumNames ? '' : 'MESSAGE_STREAM_CLOSED');
+  static const ErrorCode MESSAGE_BLOCK_CONFLICT =
+      ErrorCode._(10007, _omitEnumNames ? '' : 'MESSAGE_BLOCK_CONFLICT');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    MESSAGE_SUCCESS,
-    MESSAGE_SYSTEM,
+    MESSAGE_ERROR_CODE_UNSPECIFIED,
     MESSAGE_INVALID_ARGUMENT,
     MESSAGE_NOT_FOUND,
     MESSAGE_FORBIDDEN,
     MESSAGE_IDEMPOTENCY_CONFLICT,
     MESSAGE_REVOKE_EXPIRED,
     MESSAGE_DEVICE_REQUIRED,
+    MESSAGE_STREAM_CLOSED,
+    MESSAGE_BLOCK_CONFLICT,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =
@@ -63,6 +66,10 @@ class Kind extends $pb.ProtobufEnum {
   static const Kind KIND_LINK = Kind._(7, _omitEnumNames ? '' : 'KIND_LINK');
   static const Kind KIND_ENCRYPTED =
       Kind._(8, _omitEnumNames ? '' : 'KIND_ENCRYPTED');
+  static const Kind KIND_CONTACT_CARD =
+      Kind._(9, _omitEnumNames ? '' : 'KIND_CONTACT_CARD');
+  static const Kind KIND_MULTI_BLOCK =
+      Kind._(10, _omitEnumNames ? '' : 'KIND_MULTI_BLOCK');
 
   static const $core.List<Kind> values = <Kind>[
     KIND_UNSPECIFIED,
@@ -74,10 +81,12 @@ class Kind extends $pb.ProtobufEnum {
     KIND_FILE,
     KIND_LINK,
     KIND_ENCRYPTED,
+    KIND_CONTACT_CARD,
+    KIND_MULTI_BLOCK,
   ];
 
   static final $core.List<Kind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 8);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static Kind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

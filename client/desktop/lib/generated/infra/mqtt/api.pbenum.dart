@@ -15,10 +15,8 @@ import 'dart:core' as $core;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 class ErrorCode extends $pb.ProtobufEnum {
-  static const ErrorCode MQTT_SUCCESS =
-      ErrorCode._(0, _omitEnumNames ? '' : 'MQTT_SUCCESS');
-  static const ErrorCode MQTT_SYSTEM_ERROR =
-      ErrorCode._(-1, _omitEnumNames ? '' : 'MQTT_SYSTEM_ERROR');
+  static const ErrorCode MQTT_ERROR_CODE_UNSPECIFIED =
+      ErrorCode._(0, _omitEnumNames ? '' : 'MQTT_ERROR_CODE_UNSPECIFIED');
   static const ErrorCode MQTT_INVALID_ARGUMENT =
       ErrorCode._(10001, _omitEnumNames ? '' : 'MQTT_INVALID_ARGUMENT');
   static const ErrorCode MQTT_NOT_FOUND =
@@ -39,8 +37,7 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10009, _omitEnumNames ? '' : 'MQTT_VERSION_CONFLICT');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
-    MQTT_SUCCESS,
-    MQTT_SYSTEM_ERROR,
+    MQTT_ERROR_CODE_UNSPECIFIED,
     MQTT_INVALID_ARGUMENT,
     MQTT_NOT_FOUND,
     MQTT_FORBIDDEN,
