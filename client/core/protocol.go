@@ -16,6 +16,7 @@ import (
 	"github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
+	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	keypb "github.com/nyan233/airim/service/key/client/pb"
@@ -78,7 +79,8 @@ var publicRoutes = gatewayMethods(map[string]string{
 	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
 	"timeline": "GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility",
 	"contact":  "Get Apply Respond Remove Update List",
-	"message":  "Send Revoke Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
+	"bot":      "ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback",
+	"message":  "Send Revoke ListBlocks CancelStream Sync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
 	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",
 	"media":    "BeginUpload UploadChunk CompleteUpload Get DownloadChunk",
 	"key":      "Publish Revoke List",
@@ -226,6 +228,7 @@ type ContactError = ServiceError[contactpb.ErrorCode]
 type GroupError = ServiceError[grouppb.ErrorCode]
 type KeyError = ServiceError[keypb.ErrorCode]
 type MediaError = ServiceError[mediapb.ErrorCode]
+type BotError = ServiceError[botpb.ErrorCode]
 type MessageError = ServiceError[messagepb.ErrorCode]
 
 func (e *ServiceError[Code]) Unwrap() error { return e.RemoteError }
@@ -250,6 +253,8 @@ func serviceError(err error) error {
 		return &KeyError{Code: keypb.ErrorCode(remote.Code), RemoteError: remote}
 	case "media":
 		return &MediaError{Code: mediapb.ErrorCode(remote.Code), RemoteError: remote}
+	case "bot":
+		return &BotError{Code: botpb.ErrorCode(remote.Code), RemoteError: remote}
 	case "message":
 		return &MessageError{Code: messagepb.ErrorCode(remote.Code), RemoteError: remote}
 	default:

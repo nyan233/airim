@@ -260,6 +260,8 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 			return nil, err
 		}
 		return event, nil
+	case "message.block.written":
+		event.Kind = clientpb.EventKind_MESSAGE_BLOCK_WRITTEN
 	case "message.new":
 		event.Kind = clientpb.EventKind_MESSAGE_NEW
 	case "message.revoked":
@@ -285,16 +287,29 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 			return context.Canceled
 		}
 		switch event.Kind {
-		case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED:
-			if err := r.syncConversation(ctx, state, token, key); err != nil {
-				return err
+		case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED, clientpb.EventKind_MESSAGE_BLOCK_WRITTEN:
+			chat := conversationFor(state, key)
+			if event.Kind != clientpb.EventKind_MESSAGE_BLOCK_WRITTEN || chat.Cursor < event.MessageId {
+				if err := r.syncConversation(ctx, state, token, key); err != nil {
+					return err
+				}
 			}
-			for _, entry := range conversationFor(state, key).Messages {
+			for _, entry := range chat.Messages {
 				if entry.GetMsgId() == event.MessageId {
 					if event.Kind == clientpb.EventKind_MESSAGE_REVOKED {
 						if err := r.checkRevocations(ctx, state, token, key, []*messagepb.Entry{entry}); err != nil {
 							return err
 						}
+					}
+					if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+						cached := MessageBlocks(chat, entry.MsgId)
+						if (event.Kind == clientpb.EventKind_MESSAGE_NEW && len(cached) > 0) || (event.Kind == clientpb.EventKind_MESSAGE_BLOCK_WRITTEN && int64(len(cached)) > hint.GetBlockId()) {
+							return nil
+						}
+						if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
+							return err
+						}
+						event.Blocks = MessageBlocks(chat, entry.MsgId)
 					}
 					event.Message = entry
 					break

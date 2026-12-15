@@ -67,6 +67,7 @@ message ConversationState {
   repeated airim.message.Entry messages = 5;
   airim.message.ReadState own_read = 6;
   airim.message.ReadState peer_read = 7;
+  repeated airim.message.Block blocks = 8;
 }
 
 message PendingSend {
@@ -90,6 +91,7 @@ enum EventKind {
   MESSAGE_PEER_READ = 8;
   NOTIFICATION = 9;
   TIMELINE_CHANGED = 10;
+  MESSAGE_BLOCK_WRITTEN = 11;
 }
 
 message RuntimeEvent {
@@ -102,4 +104,5 @@ message RuntimeEvent {
   airim.infra.mqtt.Notification notification = 7;
   ServiceError error = 8;
   airim.message.Entry message = 9;
+  repeated airim.message.Block blocks = 10;
 }

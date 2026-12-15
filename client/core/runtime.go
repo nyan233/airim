@@ -455,7 +455,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
 			// A queued request from an old account must not override the runtime session.
-			scoped := strings.HasPrefix(route, "timeline/")
+			scoped := strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream"
 			switch req := request.(type) {
 			case *mediapb.DownloadRequest:
 				scoped = req.GetPostId() != ""

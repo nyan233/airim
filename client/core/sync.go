@@ -48,6 +48,9 @@ func mergeEntries(conversation *clientpb.ConversationState, entries ...*messagep
 				continue
 			}
 			byID[entry.GetMsgId()] = entry
+			if entry.RevokedAtMs > 0 {
+				forgetBlocks(conversation, entry.MsgId)
+			}
 		}
 	}
 	conversation.Messages = conversation.Messages[:0]
@@ -232,6 +235,13 @@ func (r *Runtime) reconcile(ctx context.Context, state *clientpb.RuntimeState, t
 			return err
 		}
 	}
+	for _, entry := range conversation.Messages {
+		if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+			if err := r.syncBlocks(ctx, state, token, conversation, entry); err != nil {
+				return err
+			}
+		}
+	}
 	return r.pullRead(ctx, state, token, key)
 }
 
@@ -312,6 +322,7 @@ func (r *Runtime) checkRevocations(ctx context.Context, state *clientpb.RuntimeS
 	for _, entry := range entries {
 		if at := revoked[entry.GetMsgId()]; at > 0 {
 			entry.RevokedAtMs, entry.Content = at, nil
+			forgetBlocks(conversationFor(state, key), entry.MsgId)
 			changed = true
 		}
 	}

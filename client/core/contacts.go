@@ -252,6 +252,9 @@ func (r *Runtime) refreshContacts(ctx context.Context, expected string, event *m
 				return err
 			}
 			p := profile.GetProfile()
+			if p.GetIsBot() {
+				continue
+			}
 			greetings = append(greetings, &clientpb.Greeting{PeerId: c.PeerId, ApplicationVersion: c.ApplicationVersion, AcceptedAtMs: c.AcceptedAtMs, Name: p.GetName(), AvatarUrl: p.GetAvatarUrl(), Pinned: pref.GetPreferences().GetPinned()})
 		}
 		slices.SortStableFunc(greetings, func(a, b *clientpb.Greeting) int {
