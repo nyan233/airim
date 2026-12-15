@@ -26,8 +26,9 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Local development settings and credentials
 .env
+/env/
 
 # Local TUI device state (credentials and message cache)
 .airim-tui.pb

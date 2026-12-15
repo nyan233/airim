@@ -4,6 +4,12 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 
 设计、实现或评审 Flutter 客户端和 adminweb 的界面与交互时，可按任务查阅 [`$airim-ux`](.agents/skills/airim-ux/SKILL.md) 中的状态、布局与验证指引。
 
+## 本地开发环境
+
+- 配置项目开发环境前，先查看本机的 `env/README.md`（如有）。新增的机器专用配置、SSH 连接信息和本地脚本统一放在仓库根目录的 `env/` 下，使用说明也写在该目录内。
+- `env/` 仅供本机使用。写入前用 `git check-ignore -v -- env/<文件路径>` 确认已忽略，提交前用 `git ls-files -- env/` 确认没有跟踪文件。不要强制添加、推送或随部署包上传该目录。
+- 凭据优先使用系统凭据存储或本机加密。不要把密码、私钥、令牌写入受版本控制的文件、命令行参数或日志。
+
 ## 后端
 
 开发或排查基础设施、从业务服务接入 infra 时，可按任务查阅 [`$airim-infra`](.agents/skills/airim-infra/SKILL.md) 中的操作与验证指引。
