@@ -71,7 +71,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 [用户服务设计](../service/user/README.md#添加联系人与用户资料) 统一扫码、按名字搜索和好友名片的资料预览。客户端先展示对方的公开资料及关系状态，用户确认后才发起申请。
 
 - Go 核心负责联系人二维码的 PB 编解码、扫码校验、按名字搜索、资料预览与申请提交。扩展 [公开路由](../client/core/protocol.go) 和 PB 绑定。扫码、搜索和名片都用目标用户的 `contact_id` 调用 `contact/Apply`，申请人以当前会话为准。
-- Flutter 提供相机与图片入口、同名结果列表和资料页面。搜索和建群入口分开，返回时保留搜索内容或聊天位置。`runtime/ContactQR` 返回 `RuntimeContactImage`，`runtime/ScanContactQR` 接收图片并交由 [共用编解码器](../client/internal/contactqr/image.go) 还原 PB 字节。旧会话缺少签发方时，核心从自己的个人码补齐，校验通过后才向当前服务器解析目标。
+- Flutter 提供相机与图片入口、同名结果列表和资料页面。搜索和建群入口分开，返回时保留搜索内容或聊天位置。`runtime/ContactQR` 返回 `RuntimeContactImage`，`runtime/ScanContactQR` 接收图片并交由 [共用编解码器](../client/internal/contactqr/image.go) 还原 PB 字节。`runtime/ScanContactFrame` 使用相同的图片输入和资料响应，画面未识别出二进制二维码时返回空资料，客户端继续取帧。摄像头画面不上传。旧会话缺少签发方时，核心从自己的个人码补齐，校验通过后才向当前服务器解析目标。
 - `runtime/ContactProfile`、`runtime/ApplyContact`、`runtime/OpenPrivateChat` 使用 `RuntimeContactTarget` 绑定当前用户和目标联系人。`runtime/RefreshContacts` 更新通讯录、待处理申请和首页问候。
 - [个人名片消息](../service/message/README.md#个人名片消息) 用 `user_avatar`、`user_name` 和 `user_sign` 展示发送时的资料快照。`user_sign` 取被推荐人自定义的个性签名，空值隐藏。点击名片后按 `contact_id` 拉取最新资料，签名展示当前的 `Profile.signature`。名片撤回后移除气泡里的操作入口，已提交的申请不受影响。切换账号或服务器时丢弃旧页面的请求与结果。
 - 好友申请按[同一方向 15 天内最多一条活跃申请](../service/contact/README.md#15-天活跃申请规则)处理。网络重试复用 `request_id`，拒绝后或满 15 天可立即用新请求重新申请。按到期时间、`contact.changed` 和恢复前台事件刷新资料页、申请列表及角标，只统计仍有效的入站申请。

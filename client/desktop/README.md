@@ -12,7 +12,7 @@ Flutter 实现 Windows x64 和 macOS 原生客户端，使用微信式三栏布�
 
 ## 添加朋友与个人名片
 
-从聊天或通讯录的「+ → 添加朋友」按名字搜索。同名用户按头像和签名区分，选择结果后再确认发送好友申请。数字也按名字搜索。「我的二维码」可保存或刷新个人码，刷新会让旧码失效。macOS 可以使用摄像头扫码，也可以像 Windows 一样从图片识别。二维码使用二进制 PB，和 TUI 互通，和设备安全码各自独立。图片支持 PNG 和 JPEG，最大 8 MiB、4096 × 4096。
+从聊天或通讯录的「+ → 添加朋友」按名字搜索。同名用户按头像和签名区分，选择结果后再确认发送好友申请。数字也按名字搜索。「我的二维码」可保存或刷新个人码，刷新会让旧码失效。Windows 和 macOS 可点「扫一扫」实时识别，也可点「识别图片」选择文件。摄像头权限被拒绝时仍可从图片识别。识别后先预览对方资料，确认后才发送申请。二维码使用二进制 PB，和 TUI 互通，和设备安全码各自独立。图片支持 PNG 和 JPEG，最大 8 MiB、4096 × 4096。
 
 - 点击通讯录头像、好友申请上的名字或私聊页顶部的头像查看当前资料。待处理申请可以接受或拒绝。申请有效期内不重复发送，拒绝或到期后可重新申请。
 - 在好友私聊中点回形针，选择「个人名片」，从通讯录选另一位好友并确认发送。名片保留发送时的头像、姓名和签名，点开查看最新资料。群聊、机器人和私密发送模式下不提供名片。
@@ -26,13 +26,17 @@ Flutter 实现 Windows x64 和 macOS 原生客户端，使用微信式三栏布�
 - 在机器人私聊或群聊中打开「机器人菜单」，选择「@ 机器人」后再输入文字，发送时包含结构化提及。可在命令列表中填写参数并执行，也可直接点击菜单按钮。机器人不会收到私密消息。
 - 流式回复在原气泡里逐块追加，文本只按原文换行，链接和媒体沿用普通消息控件。发起人可点击「停止生成」，收到结束块后收起操作。撤回整条消息会同时移除正文和附件入口。
 
-在该目录执行以下命令可以使用合成数据测试。先按下文构建 macOS 原生库。
+在本目录运行以下合成数据测试。先按下文构建对应平台的原生库。
 
 ```sh
 flutter test test/social_features_test.dart
 dart run tool/social_smoke.dart build/macos/Build/Products/Release/AirIM.app/Contents/Frameworks/libairim.dylib
 flutter test -d macos integration_test/social_native_test.dart
+dart run tool/social_smoke.dart native/airim.dll
+flutter test -d windows integration_test/social_native_test.dart
 ```
+
+Windows 和 Android 集成测试默认用合成二维码验证资料预览，不打开实际摄像头。在专用测试设备上可额外传入 `--dart-define=AIRIM_TEST_CAMERA=true` 验证原生取帧。Android 还可传入 `--dart-define=AIRIM_TEST_QR_EXPORT=true`，在系统文件选择器确认保存测试码。
 
 ## 朋友圈
 
