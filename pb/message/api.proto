@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 package airim.message;
+import "common/error.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/message/client/pb;pb";
 
@@ -72,8 +73,9 @@ service message {
 }
 
 enum ErrorCode {
-  MESSAGE_SUCCESS = 0;
-  MESSAGE_SYSTEM = -1;
+  MESSAGE_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "MESSAGE_SUCCESS", "MESSAGE_SYSTEM";
   MESSAGE_INVALID_ARGUMENT = 10000;
   MESSAGE_NOT_FOUND = 10001;
   MESSAGE_FORBIDDEN = 10002;
@@ -82,13 +84,6 @@ enum ErrorCode {
   MESSAGE_DEVICE_REQUIRED = 10005;
   MESSAGE_STREAM_CLOSED = 10006;
   MESSAGE_BLOCK_CONFLICT = 10007;
-}
-
-// code belongs to the protobuf enum of source. Forwarded errors retain its numeric value.
-message Status {
-  string source = 1;
-  ErrorCode code = 2;
-  string message = 3;
 }
 
 
@@ -153,7 +148,7 @@ message SendRequest {
 }
 message MessageRequest { string session_token = 1; int64 peer_id = 2; int64 msg_id = 3; string group_id = 4; }
 message ConversationRequest { string session_token = 1; int64 peer_id = 2; string group_id = 3; }
-message MessageResponse { Status status = 1; Entry message = 2; }
+message MessageResponse { airim.common.Status status = 1; Entry message = 2; }
 message SyncRequest {
   string session_token = 1;
   int64 peer_id = 2;
@@ -169,7 +164,7 @@ message HistoryRequest {
   string group_id = 5;
 }
 message PageResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated Entry messages = 2;
   int64 cursor = 3;
   bool has_more = 4;
@@ -180,7 +175,7 @@ message ConfirmSyncRequest {
   int64 synced_through = 3;
   string group_id = 4;
 }
-message CursorResponse { Status status = 1; int64 synced_through = 2; }
+message CursorResponse { airim.common.Status status = 1; int64 synced_through = 2; }
 message CheckStatusRequest {
   string session_token = 1;
   int64 peer_id = 2;
@@ -189,7 +184,7 @@ message CheckStatusRequest {
 }
 message EntryStatus { int64 msg_id = 1; int64 revoked_at_ms = 2; }
 message StatusResponse {
-  Status status = 1;
+  airim.common.Status status = 1;
   repeated EntryStatus messages = 2;
   int64 checked_at_ms = 3;
 }
@@ -202,7 +197,7 @@ message MarkReadRequest {
   string group_id = 5;
 }
 message ReadState { int64 read_through = 1; repeated ReadRange extra = 2; }
-message ReadResponse { Status status = 1; ReadState own = 2; ReadState peer = 3; }
+message ReadResponse { airim.common.Status status = 1; ReadState own = 2; ReadState peer = 3; }
 message ListRequest { string session_token = 1; int64 after_conversation_id = 2; uint32 limit = 3; }
 message Conversation {
   int64 id = 1;
@@ -212,18 +207,18 @@ message Conversation {
   ReadState own_read = 5;
   string group_id = 6;
 }
-message ListResponse { Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
+message ListResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
 
 // Payload of MQTT notifications. Clients pull authoritative message and read state through the API.
 message NotificationHint { int64 peer_id = 1; int64 msg_id = 2; string group_id = 3; optional int64 block_id = 4; }
 
 message ListGroupConversationsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
-message ListGroupConversationsResponse { Status status = 1; repeated Conversation conversations = 2; string next_group_id = 3; }
+message ListGroupConversationsResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; string next_group_id = 3; }
 message AuthorizeMediaRequest {
   string session_token = 1; int64 peer_id = 2; string group_id = 3;
   int64 msg_id = 4; string resource_id = 5;
 }
-message AuthorizeMediaResponse { Status status = 1; bool allowed = 2; }
+message AuthorizeMediaResponse { airim.common.Status status = 1; bool allowed = 2; }
 
 // Exactly one new conversation entry. Subsequent writes address this stream.
 message BotSendRequest {
@@ -240,7 +235,7 @@ message AppendBlockRequest {
   Kind kind = 4; MessageContent content = 5;
 }
 message FinishStreamRequest { StreamRef stream = 1; bool normal = 2; }
-message BlockResponse { Status status = 1; int64 block_id = 2; }
+message BlockResponse { airim.common.Status status = 1; int64 block_id = 2; }
 message ListBlocksRequest {
   string session_token = 1; int64 peer_id = 2; string group_id = 3;
   int64 msg_id = 4; optional int64 after_block_id = 5; uint32 limit = 6;
@@ -250,9 +245,9 @@ message Block {
   string type = 3; // content or end. No completion reason on the wire.
   Kind kind = 4; MessageContent content = 5;
 }
-message BlocksResponse { Status status = 1; repeated Block blocks = 2; bool has_more = 3; int64 last_block_id = 4; }
+message BlocksResponse { airim.common.Status status = 1; repeated Block blocks = 2; bool has_more = 3; int64 last_block_id = 4; }
 message BotEvent {
   int64 sender_id = 1; int64 peer_id = 2; string group_id = 3; int64 msg_id = 4;
   int64 bot_user_id = 5; int64 sent_at_ms = 6;
 }
-message BoundaryResponse { Status status = 1; int64 latest_msg_id = 2; }
+message BoundaryResponse { airim.common.Status status = 1; int64 latest_msg_id = 2; }

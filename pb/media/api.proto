@@ -1,6 +1,7 @@
 syntax = "proto3";
 
 package airim.media;
+import "common/error.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
 
@@ -32,16 +33,15 @@ service media {
 }
 
 enum ErrorCode {
-  MEDIA_SUCCESS = 0;
-  MEDIA_SYSTEM = -1;
+  MEDIA_ERROR_CODE_UNSPECIFIED = 0;
+  reserved -1;
+  reserved "MEDIA_SUCCESS", "MEDIA_SYSTEM";
   MEDIA_INVALID_ARGUMENT = 10000;
   MEDIA_FORBIDDEN = 10001;
   MEDIA_NOT_FOUND = 10002;
   MEDIA_CONFLICT = 10003;
   MEDIA_UNAVAILABLE = 10004;
 }
-
-message Status { string source = 1; ErrorCode code = 2; string message = 3; }
 
 enum Mode { MODE_UNSPECIFIED = 0; MODE_SERVER_ENCRYPTED = 1; MODE_CLIENT_ENCRYPTED = 2; }
 message Asset {
@@ -63,7 +63,7 @@ message BeginUploadRequest {
 }
 message UploadChunkRequest { string session_token = 1; string resource_id = 2; int64 index = 3; bytes data = 4; }
 message CompleteUploadRequest { string session_token = 1; string resource_id = 2; }
-message UploadResponse { Status status = 1; Asset asset = 2; int64 next_chunk = 3; }
+message UploadResponse { airim.common.Status status = 1; Asset asset = 2; int64 next_chunk = 3; }
 message BotUploadRequest {
   int64 bot_user_id = 1;
   BeginUploadRequest begin = 2;
@@ -76,6 +76,6 @@ message DownloadRequest {
   string post_id = 6;
 }
 message DownloadChunkRequest { DownloadRequest resource = 1; int64 index = 2; string session_token = 3; }
-message AssetResponse { Status status = 1; Asset asset = 2; }
-message ChunkResponse { Status status = 1; bytes data = 2; }
+message AssetResponse { airim.common.Status status = 1; Asset asset = 2; }
+message ChunkResponse { airim.common.Status status = 1; bytes data = 2; }
 message CheckAttachmentRequest { string resource_id = 1; int64 user_id = 2; }
