@@ -3,5 +3,294 @@
 
 package bot
 
+import (
+	"context"
+	"errors"
+	"github.com/nyan233/airim/infra/pb/options"
+	"github.com/nyan233/airim/infra/rpc"
+	pb3 "github.com/nyan233/airim/infra/service/mq/client/pb"
+	"github.com/nyan233/airim/service/bot/client/pb"
+	pb2 "github.com/nyan233/airim/service/media/client/pb"
+	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+)
+
 // ServiceName is the service name declared in protobuf.
 var ServiceName = "bot"
+
+// ErrUnimplemented is returned by service method stubs.
+var ErrUnimplemented = errors.New("RPC method is unimplemented")
+
+type rpcMethods struct {
+	server *Server
+}
+
+// rpcHandlers exposes only the generated wire methods to littlerpc.
+type rpcHandlers rpcMethods
+
+func (m *rpcMethods) RPCHandler() any {
+	return (*rpcHandlers)(m)
+}
+
+func serve(ctx context.Context, server *Server) error {
+	return rpc.Serve(ctx, ServiceName, &rpcMethods{server: server})
+}
+
+func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
+	return &options.ServiceMetadata{
+		Service: "bot",
+		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
+		Methods: []*options.MethodMetadata{
+			{Name: "AdminCreateMerchant", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminSetMerchantStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminBanBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminListDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "AdminRetryDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "MerchantLogin", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "anonymous"},
+			{Name: "MerchantLogout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "InspectCredential", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CreateBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "UpdateBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "SetListing", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "RotateToken", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "CreateInvitation", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "DisableInvitation", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "ListOwnedBots", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "ListMarket", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "GetBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "PreviewInvitation", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "InstallBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "UpdatePermissions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "RemoveBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "ListInstallations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "ListMyInstallations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "BeginUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "UploadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "CompleteUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "SendMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "StartStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "AppendStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "FinishStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "SetCommands", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "SetMenu", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "GetCommands", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "GetMenu", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "DeleteCommands", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "DeleteMenu", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
+			{Name: "GetInteractions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "InvokeCommand", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "InvokeCallback", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
+			{Name: "ListDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
+			{Name: "HandleMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+		},
+	}
+}
+
+func (m *rpcHandlers) AdminCreateMerchant(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+	response, err := m.server.AdminCreateMerchant(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AdminSetMerchantStatus(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+	response, err := m.server.AdminSetMerchantStatus(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AdminBanBot(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.AdminResponse, error) {
+	response, err := m.server.AdminBanBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AdminListDeliveries(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.DeliveriesResponse, error) {
+	response, err := m.server.AdminListDeliveries(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AdminRetryDelivery(ctx *lrpcctx.Context, req *pb.AdminRequest) (*pb.DeliveriesResponse, error) {
+	response, err := m.server.AdminRetryDelivery(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) MerchantLogin(ctx *lrpcctx.Context, req *pb.MerchantLoginRequest) (*pb.CredentialResponse, error) {
+	response, err := m.server.MerchantLogin(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) MerchantLogout(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.CredentialResponse, error) {
+	response, err := m.server.MerchantLogout(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InspectCredential(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.CredentialResponse, error) {
+	response, err := m.server.InspectCredential(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CreateBot(ctx *lrpcctx.Context, req *pb.CreateBotRequest) (*pb.BotResponse, error) {
+	response, err := m.server.CreateBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) UpdateBot(ctx *lrpcctx.Context, req *pb.UpdateBotRequest) (*pb.BotResponse, error) {
+	response, err := m.server.UpdateBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetListing(ctx *lrpcctx.Context, req *pb.ListingRequest) (*pb.BotResponse, error) {
+	response, err := m.server.SetListing(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) RotateToken(ctx *lrpcctx.Context, req *pb.ManageRequest) (*pb.BotResponse, error) {
+	response, err := m.server.RotateToken(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CreateInvitation(ctx *lrpcctx.Context, req *pb.InviteRequest) (*pb.InvitationResponse, error) {
+	response, err := m.server.CreateInvitation(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) DisableInvitation(ctx *lrpcctx.Context, req *pb.InviteRequest) (*pb.InvitationResponse, error) {
+	response, err := m.server.DisableInvitation(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListOwnedBots(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.BotsResponse, error) {
+	response, err := m.server.ListOwnedBots(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListMarket(ctx *lrpcctx.Context, req *pb.MarketRequest) (*pb.BotsResponse, error) {
+	response, err := m.server.ListMarket(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetBot(ctx *lrpcctx.Context, req *pb.ManageRequest) (*pb.BotResponse, error) {
+	response, err := m.server.GetBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) PreviewInvitation(ctx *lrpcctx.Context, req *pb.InstallRequest) (*pb.BotResponse, error) {
+	response, err := m.server.PreviewInvitation(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InstallBot(ctx *lrpcctx.Context, req *pb.InstallRequest) (*pb.InstallationResponse, error) {
+	response, err := m.server.InstallBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) UpdatePermissions(ctx *lrpcctx.Context, req *pb.InstallRequest) (*pb.InstallationResponse, error) {
+	response, err := m.server.UpdatePermissions(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) RemoveBot(ctx *lrpcctx.Context, req *pb.InstallRequest) (*pb.InstallationResponse, error) {
+	response, err := m.server.RemoveBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListInstallations(ctx *lrpcctx.Context, req *pb.InstallRequest) (*pb.InstallationsResponse, error) {
+	response, err := m.server.ListInstallations(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListMyInstallations(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.InstallationsResponse, error) {
+	response, err := m.server.ListMyInstallations(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) BeginUpload(ctx *lrpcctx.Context, req *pb2.BeginUploadRequest) (*pb.UploadResponse, error) {
+	response, err := m.server.BeginUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) UploadChunk(ctx *lrpcctx.Context, req *pb2.UploadChunkRequest) (*pb.UploadResponse, error) {
+	response, err := m.server.UploadChunk(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) CompleteUpload(ctx *lrpcctx.Context, req *pb2.CompleteUploadRequest) (*pb.UploadResponse, error) {
+	response, err := m.server.CompleteUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SendMessage(ctx *lrpcctx.Context, req *pb.SendRequest) (*pb.SentResponse, error) {
+	response, err := m.server.SendMessage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) StartStream(ctx *lrpcctx.Context, req *pb.SendRequest) (*pb.SentResponse, error) {
+	response, err := m.server.StartStream(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) AppendStream(ctx *lrpcctx.Context, req *pb.AppendRequest) (*pb.SentResponse, error) {
+	response, err := m.server.AppendStream(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) FinishStream(ctx *lrpcctx.Context, req *pb.FinishRequest) (*pb.SentResponse, error) {
+	response, err := m.server.FinishStream(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetCommands(ctx *lrpcctx.Context, req *pb.MenuRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.SetCommands(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetMenu(ctx *lrpcctx.Context, req *pb.MenuRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.SetMenu(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetCommands(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.GetCommands(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetMenu(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.GetMenu(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) DeleteCommands(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.DeleteCommands(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) DeleteMenu(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.DeleteMenu(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetInteractions(ctx *lrpcctx.Context, req *pb.InteractionRequest) (*pb.MenuResponse, error) {
+	response, err := m.server.GetInteractions(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InvokeCommand(ctx *lrpcctx.Context, req *pb.InteractionRequest) (*pb.InteractionResponse, error) {
+	response, err := m.server.InvokeCommand(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InvokeCallback(ctx *lrpcctx.Context, req *pb.InteractionRequest) (*pb.InteractionResponse, error) {
+	response, err := m.server.InvokeCallback(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListDeliveries(ctx *lrpcctx.Context, req *pb.ManageRequest) (*pb.DeliveriesResponse, error) {
+	response, err := m.server.ListDeliveries(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleMessage(ctx *lrpcctx.Context, req *pb3.DeliveryRequest) (*pb3.DeliveryResponse, error) {
+	response, err := m.server.HandleMessage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+// Serve starts the service using its registered RPC port.
+func Serve(ctx context.Context, server *Server) error {
+	return serve(ctx, server)
+}

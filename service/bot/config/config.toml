@@ -1,0 +1,2 @@
+# Bot RPC service. Secrets and the loopback demo URL are read from the environment.
+# See service/bot/README.md for setup.

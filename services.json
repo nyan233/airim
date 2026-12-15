@@ -163,5 +163,14 @@
         "port": 19183
       }
     ]
+  },
+  {
+    "service": "bot",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 9721
+      }
+    ]
   }
 ]
