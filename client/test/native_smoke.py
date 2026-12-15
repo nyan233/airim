@@ -2,7 +2,6 @@
 
 import ctypes as c
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -13,6 +12,9 @@ def check_library(path):
     handle = c.c_uint64
     output = [c.POINTER(buf), c.POINTER(size)]
     lib.AirimOpen.argtypes = [c.c_char_p, c.c_char_p, c.POINTER(handle), *output]
+    callback = c.CFUNCTYPE(None, size, handle, buf, size)
+    lib.AirimOpenWithState.argtypes = [c.c_char_p, buf, size, callback, size, c.POINTER(handle), *output]
+    lib.AirimAckState.argtypes = [handle, c.c_int]
     lib.AirimCall.argtypes = [handle, c.c_char_p, size, *output]
     lib.AirimNextEvent.argtypes = [handle, c.c_uint32, *output]
     lib.AirimClose.argtypes = [handle, *output]
@@ -36,22 +38,45 @@ def check_library(path):
 
     payload = string_field(10, b"type.googleapis.com/google.protobuf.Empty")
     request = string_field(10, b"runtime/Snapshot") + string_field(18, payload)
-    with tempfile.TemporaryDirectory() as work:
-        state = str(Path(work, "device.pb")).encode()
-        for attempt in range(2):
-            instance = handle()
-            invoke(lib.AirimOpen, b"http://127.0.0.1:8080", state, c.byref(instance))
-            try:
-                reply = invoke(lib.AirimCall, instance, request, len(request))
-                assert b"type.googleapis.com/airim.client.RuntimeState" in reply
-                if attempt == 0:
-                    initial = reply
-                else:
-                    assert reply == initial, "reopening lost the persisted device"
-                invoke(lib.AirimNextEvent, instance, 0)
-            finally:
-                invoke(lib.AirimClose, instance)
-            invoke(lib.AirimCall, instance, request, len(request), expected=-1)
+    # Act as a host without a filesystem. StateChange.state is field 1.
+    accepted = []
+    @callback
+    def observe(tag, ticket, ptr, length):
+        change = c.string_at(ptr, length)
+        lib.AirimFree(ptr)
+        assert tag == 71 and change[0] == 10 and change[1] < 128
+        accepted.append(change[2:2 + change[1]])
+        assert lib.AirimAckState(ticket, 1) == 0
+        assert lib.AirimAckState(ticket, 1) == -1
+
+    gateway = b"http://127.0.0.1:8080"
+    for attempt in range(2):
+        instance = handle()
+        state = accepted[-1] if accepted else b""
+        invoke(lib.AirimOpenWithState, gateway, state, len(state), observe, 71, c.byref(instance))
+        try:
+            reply = invoke(lib.AirimCall, instance, request, len(request))
+            assert b"type.googleapis.com/airim.client.RuntimeState" in reply
+            if attempt == 0:
+                initial = reply
+            else:
+                assert reply == initial, "reopening lost the host-supplied state"
+            invoke(lib.AirimNextEvent, instance, 0)
+        finally:
+            invoke(lib.AirimClose, instance)
+        invoke(lib.AirimCall, instance, request, len(request), expected=-1)
+    assert len(accepted) == 1
+    invoke(lib.AirimOpen, gateway, b"old-file.pb", c.byref(instance), expected=-1)
+    invoke(lib.AirimOpen, gateway, None, c.byref(instance))
+    invoke(lib.AirimClose, instance)
+
+    @callback
+    def reject(tag, ticket, ptr, length):
+        lib.AirimFree(ptr)
+        lib.AirimAckState(ticket, 0)
+
+    invoke(lib.AirimOpenWithState, gateway, None, 0, reject, 0, c.byref(instance), expected=-1)
+    assert instance.value == 0
 
 
 if __name__ == "__main__":

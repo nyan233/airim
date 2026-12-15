@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-/// Display metadata only. Credentials remain in the Go runtime's private files.
+/// Display metadata only. Credentials stay in the separate, private device database.
 class AccountCatalog {
   final Directory directory;
   Map<String, dynamic> data = {};

@@ -9,6 +9,9 @@ import 'package:protobuf/protobuf.dart';
 
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
+import '../generated/user/api.pb.dart' as user;
+import '../storage/state_host.dart';
+import 'failed_messages.dart';
 import 'package:protobuf/well_known_types/google/protobuf/any.pb.dart';
 
 abstract class ClientCore {
@@ -47,8 +50,30 @@ class CoreException implements Exception {
   String toString() => '$message ($source / $code)';
 }
 
-/// All Go calls, including disk access and network waits, run off the UI isolate.
-class NativeCore implements ClientCore {
+/// The protocol worker never opens the device database.
+class NativeCore implements ClientCore, FailedMessageSource {
+  final StateHost _host;
+  NativeCore._(this._host);
+
+  @override
+  Future<List<FailedSend>> failedFor(RuntimeState state) =>
+      _host.failedFor(state, (peer) async {
+        // The service also returns FORBIDDEN for non-contacts. Only our own
+        // preference can establish that this was a local block.
+        try {
+          final bytes = await invoke(
+            'user/GetConversationPreferences',
+            user.GetConversationPreferencesRequest(
+              peerId: peer,
+              sessionToken: state.session.sessionToken,
+            ),
+          ).timeout(const Duration(seconds: 2));
+          return user.PreferencesResponse.fromBuffer(bytes).preferences.blocked;
+        } catch (_) {
+          return false;
+        }
+      });
+
   final ReceivePort _receive = ReceivePort();
   final _events = StreamController<RuntimeEvent>.broadcast();
   final Map<int, Completer<Object?>> _pending = {};
@@ -65,7 +90,8 @@ class NativeCore implements ClientCore {
     String gateway,
     String state,
   ) async {
-    final core = NativeCore();
+    final (host, callback, initial) = await StateHost.open(library, state);
+    final core = NativeCore._(host);
     final ready = Completer<void>();
     core._receive.listen((dynamic message) {
       final m = message as List;
@@ -85,18 +111,21 @@ class NativeCore implements ClientCore {
         }
       }
     });
-    core._isolate = await Isolate.spawn(_nativeWorker, [
-      core._receive.sendPort,
-      library,
-      gateway,
-      state,
-    ]);
+    Isolate? worker;
     try {
+      worker = core._isolate = await Isolate.spawn(_nativeWorker, [
+        core._receive.sendPort,
+        library,
+        gateway,
+        initial,
+        callback,
+      ]);
       await ready.future;
       return core;
     } catch (_) {
       core._receive.close();
-      core._isolate.kill();
+      worker?.kill();
+      await host.close();
       await core._events.close();
       rethrow;
     }
@@ -138,6 +167,7 @@ class NativeCore implements ClientCore {
     } finally {
       _receive.close();
       _isolate.kill();
+      await _host.close();
       await _events.close();
     }
   }
@@ -146,7 +176,10 @@ class NativeCore implements ClientCore {
 typedef _OpenN =
     Int32 Function(
       Pointer<Utf8>,
-      Pointer<Utf8>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<NativeFunction<StateCallback>>,
+      UintPtr,
       Pointer<Uint64>,
       Pointer<Pointer<Uint8>>,
       Pointer<Size>,
@@ -154,7 +187,10 @@ typedef _OpenN =
 typedef _OpenD =
     int Function(
       Pointer<Utf8>,
-      Pointer<Utf8>,
+      Pointer<Uint8>,
+      int,
+      Pointer<NativeFunction<StateCallback>>,
+      int,
       Pointer<Uint64>,
       Pointer<Pointer<Uint8>>,
       Pointer<Size>,
@@ -189,7 +225,7 @@ void _nativeWorker(List<Object> args) {
     final lib = library.isEmpty
         ? DynamicLibrary.process()
         : DynamicLibrary.open(library);
-    final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpen');
+    final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpenWithState');
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
     final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
     final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
@@ -218,15 +254,37 @@ void _nativeWorker(List<Object> args) {
     }
 
     final gateway = (args[2] as String).toNativeUtf8();
-    final state = (args[3] as String).toNativeUtf8();
+    final initial = args[3] as Uint8List;
+    final state = initial.isEmpty
+        ? nullptr.cast<Uint8>()
+        : calloc<Uint8>(initial.length);
+    if (initial.isNotEmpty) {
+      state.asTypedList(initial.length).setAll(0, initial);
+    }
+    final callback = Pointer<NativeFunction<StateCallback>>.fromAddress(
+      args[4] as int,
+    );
     final handlePointer = calloc<Uint64>();
     late int handle;
     try {
-      output((out, size) => open(gateway, state, handlePointer, out, size));
+      output(
+        (out, size) => open(
+          gateway,
+          state,
+          initial.length,
+          callback,
+          0,
+          handlePointer,
+          out,
+          size,
+        ),
+      );
       handle = handlePointer.value;
     } finally {
       calloc.free(gateway);
-      calloc.free(state);
+      if (state != nullptr) {
+        calloc.free(state);
+      }
       calloc.free(handlePointer);
     }
     final commands = ReceivePort();
