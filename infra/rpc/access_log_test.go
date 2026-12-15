@@ -209,7 +209,7 @@ func TestRPCAccessLogProtectsInvitations(t *testing.T) {
 			}
 		})
 	}
-	if containsInvitationCredentials("database.Select", []reflect.Value{reflect.ValueOf(&dbpb.SelectRequest{Table: "users"})}) {
+	if omitSensitivePayload("database.Select", []reflect.Value{reflect.ValueOf(&dbpb.SelectRequest{Table: "users"})}) {
 		t.Fatal("ordinary database payload suppressed")
 	}
 	redacted := string(redactPayload([]byte(`{"invitation_code":"0123456789abcdef","invitationCode":"0123456789abcdef","status":{"code":10006}}`)))

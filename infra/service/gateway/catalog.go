@@ -42,6 +42,7 @@ func (q quota) pb() *gatewaypb.RateLimit {
 }
 
 type methodSpec struct {
+	Credential string
 	Visibility options.MethodVisibility
 	Default    quota
 }
@@ -205,7 +206,7 @@ func (d *catalogData) reconcileRoutes() bool {
 				if current.count == 0 {
 					current.spec = spec
 				} else {
-					if spec.Visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
+					if current.spec.Credential != spec.Credential || spec.Visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
 						current.spec.Visibility = options.MethodVisibility_METHOD_VISIBILITY_INTERNAL
 					}
 					current.spec.Default.Rate = min(current.spec.Default.Rate, spec.Default.Rate)

@@ -45,6 +45,7 @@ type method struct {
 	input      goType
 	output     goType
 	visibility options.MethodVisibility
+	credential string
 	rate       uint32
 	burst      uint32
 }
@@ -273,7 +274,7 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			def.methods = append(def.methods, method{
 				name: m.GoName, location: where, implFile: impl,
 				input: typeOf(plugin, m.Input), output: typeOf(plugin, m.Output),
-				visibility: visibility, rate: rate, burst: burst,
+				credential: proto.GetExtension(methodOpts, options.E_Credential).(string), visibility: visibility, rate: rate, burst: burst,
 			})
 		}
 		definitions = append(definitions, def)

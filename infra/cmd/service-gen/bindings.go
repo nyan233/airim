@@ -167,8 +167,12 @@ func (m *rpcMethods) GatewayMetadata() *%[1]s.ServiceMetadata {
 		Methods: []*%[1]s.MethodMetadata{
 `, optionsPkg, service.name, service.kind)
 	for _, m := range service.methods {
-		fmt.Fprintf(&body, "\t\t\t{Name: %q, Visibility: %s.MethodVisibility_%s, RatePerSecond: %d, Burst: %d},\n",
-			m.name, optionsPkg, m.visibility, m.rate, m.burst)
+		extra := ""
+		if m.credential != "" {
+			extra = fmt.Sprintf(", Credential: %q", m.credential)
+		}
+		fmt.Fprintf(&body, "\t\t\t{Name: %q, Visibility: %s.MethodVisibility_%s, RatePerSecond: %d, Burst: %d%s},\n",
+			m.name, optionsPkg, m.visibility, m.rate, m.burst, extra)
 	}
 	body.WriteString("\t\t},\n\t}\n}\n")
 	for _, m := range service.methods {

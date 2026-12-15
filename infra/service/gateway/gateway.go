@@ -130,14 +130,18 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadRequest, "request body must be valid JSON")
 		return
 	}
-	body, err = sessionBody(service, r.Header, body)
+	body, err = credentialBody(service, record.Spec.Credential, r.Header, body)
 	if err != nil {
 		writeError(responder, http.StatusBadRequest, "request must be a JSON object with a single session header")
 		return
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	subject, err := g.subject(callCtx, snapshot, service, r, body)
+	domain := service
+	if service == "bot" {
+		domain = record.Spec.Credential
+	}
+	subject, err := g.subject(callCtx, snapshot, domain, r, body)
 	if err != nil {
 		logErr = err
 		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")

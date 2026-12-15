@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -104,7 +105,7 @@ func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming
 		callCtx:     callCtx,
 		method:      pctx.ServiceName,
 		started:     time.Now(),
-		omitPayload: containsInvitationCredentials(pctx.ServiceName, args[1:]),
+		omitPayload: omitSensitivePayload(pctx.ServiceName, args[1:]),
 	}
 	if config := *rpcLogConfig.Load(); !state.omitPayload && config.RequestMaxBytes > 0 && len(args) > 1 {
 		state.request = payloadAttrs("req", args[1:], config.RequestMaxBytes)
@@ -160,18 +161,28 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 	return nil
 }
 
-// Invitation management returns bearer credentials under the generic "code"
-// key. Database requests also encode them as unnamed row values. Omit those
-// snapshots while retaining request correlation, timing and status metadata.
-func containsInvitationCredentials(method string, args []reflect.Value) bool {
+// Invitation codes, signing keys and callback URLs may also occur in unnamed
+// database and metakv values. Keep correlation and timing without payloads.
+func omitSensitivePayload(method string, args []reflect.Value) bool {
+	if strings.HasPrefix(method, "bot.") || method == "admin.CreateMerchant" || method == "media.UploadAsBot" {
+		return true
+	}
 	switch method {
+	case "metakv.Get", "metakv.Put":
+		for _, arg := range args {
+			if arg.IsValid() && arg.CanInterface() {
+				if req, ok := arg.Interface().(interface{ GetKey() string }); ok && strings.HasPrefix(req.GetKey(), "bot/private/") {
+					return true
+				}
+			}
+		}
 	case "admin.GenerateInvitationCodes", "admin.ListInvitationCodes", "admin.DisableInvitationCode",
 		"user.AdminGenerateInvitationCodes", "user.AdminListInvitationCodes", "user.AdminDisableInvitationCode":
 		return true
 	case "database.Insert", "database.Select", "database.Update", "database.Delete":
 		for _, arg := range args {
 			if arg.IsValid() && arg.CanInterface() {
-				if req, ok := arg.Interface().(interface{ GetTable() string }); ok && req.GetTable() == "user_invitation_codes" {
+				if req, ok := arg.Interface().(interface{ GetTable() string }); ok && (req.GetTable() == "user_invitation_codes" || strings.HasPrefix(req.GetTable(), "bot_") || req.GetTable() == "message_multi_block") {
 					return true
 				}
 			}

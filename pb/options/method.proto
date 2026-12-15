@@ -20,6 +20,8 @@ enum MethodVisibility {
 
 extend google.protobuf.MethodOptions {
   string impl_file = 51001;
+  // Gateway credential domain for services with mixed authentication.
+  string credential = 51008;
   MethodVisibility visibility = 51002;
   // Zero inherits the service's rate.
   uint32 rate_per_second = 51003;
@@ -46,4 +48,5 @@ message MethodMetadata {
   MethodVisibility visibility = 2;
   uint32 rate_per_second = 3;
   uint32 burst = 4;
+  string credential = 5;
 }

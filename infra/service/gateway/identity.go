@@ -80,6 +80,9 @@ type sessionInput struct {
 
 func (g *gateway) subject(ctx context.Context, snapshot *catalogSnapshot, service string, r *http.Request, body []byte) (string, error) {
 	domain := "user"
+	if service == "merchant" || service == "bot" {
+		domain = service
+	}
 	if service == "admin" {
 		domain = "admin"
 	}
@@ -120,13 +123,26 @@ func (g *gateway) verifiedID(ctx context.Context, snapshot *catalogSnapshot, dom
 			return 0, nil
 		}
 	}
+	botDomain := domain == "merchant" || domain == "bot"
+	if botDomain {
+		prefix := "bt_"
+		if domain == "merchant" {
+			prefix = "mer_"
+		}
+		var ok bool
+		raw, ok = strings.CutPrefix(raw, prefix)
+		if !ok {
+			return 0, nil
+		}
+		method = "InspectCredential"
+	}
 	if len(raw) != 64 {
 		return 0, nil
 	}
 	if _, err := hex.DecodeString(raw); err != nil {
 		return 0, nil
 	}
-	if !snapshot.Routes[domain+"/"+method].public() {
+	if !botDomain && !snapshot.Routes[domain+"/"+method].public() {
 		return 0, errIdentityUnavailable
 	}
 	key := sha256.Sum256([]byte(domain + ":" + input.Token))
@@ -159,7 +175,11 @@ func (g *gateway) lookupPrincipal(ctx context.Context, snapshot *catalogSnapshot
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 750*time.Millisecond)
 	defer cancel()
-	address, err := g.discoverAddress(probeCtx, snapshot, domain)
+	service := domain
+	if domain == "merchant" {
+		service = "bot"
+	}
+	address, err := g.discoverAddress(probeCtx, snapshot, service)
 	if err != nil {
 		return 0, err
 	}
@@ -167,7 +187,7 @@ func (g *gateway) lookupPrincipal(ctx context.Context, snapshot *catalogSnapshot
 	if err != nil {
 		return 0, err
 	}
-	response, err := g.call(probeCtx, address, domain, method, request)
+	response, err := g.call(probeCtx, address, service, method, request)
 	if err != nil {
 		return 0, err
 	}
@@ -177,7 +197,16 @@ func (g *gateway) lookupPrincipal(ctx context.Context, snapshot *catalogSnapshot
 func parsePrincipal(domain string, response []byte) (int64, error) {
 	var identity principal
 	var status identityStatus
-	if domain == "admin" {
+	if domain == "merchant" || domain == "bot" {
+		var reply struct {
+			ID     int64          `json:"id"`
+			Status identityStatus `json:"status"`
+		}
+		if err := jsoncodec.Unmarshal(response, &reply); err != nil {
+			return 0, errIdentityUnavailable
+		}
+		identity.ID, status = reply.ID, reply.Status
+	} else if domain == "admin" {
 		var reply struct {
 			Account principal      `json:"account"`
 			Status  identityStatus `json:"status"`

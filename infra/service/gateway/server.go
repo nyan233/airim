@@ -89,7 +89,17 @@ func validateRegistration(metadata *options.ServiceMetadata, id string) (service
 				visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL) {
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "invalid method metadata")
 		}
-		node.Methods[name] = methodSpec{Default: rate, Visibility: visibility}
+		cred := method.GetCredential()
+		if metadata.Service == "bot" && visibility == options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
+			switch cred {
+			case "im", "bot", "merchant", "anonymous":
+			default:
+				return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "missing bot credential domain")
+			}
+		} else if cred != "" {
+			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "unexpected credential domain")
+		}
+		node.Methods[name] = methodSpec{Default: rate, Visibility: visibility, Credential: cred}
 	}
 	return node, nil
 }
