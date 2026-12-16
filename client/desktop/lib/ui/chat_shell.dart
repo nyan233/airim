@@ -12,6 +12,8 @@ import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
 import 'language.dart';
 import 'mobile_shell.dart';
+import 'proxy_dialog.dart';
+import 'proxy_scope.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
@@ -238,7 +240,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                             color: Color(0xff6c7770),
                           ),
                           onSelected: (value) {
-                            if (value == 'language') {
+                            if (value == 'proxy') {
+                              showProxySettings(context);
+                            } else if (value == 'language') {
                               chooseLanguage(context);
                             } else if (value == 'sync') {
                               m.run(m.sync);
@@ -272,6 +276,11 @@ class _ChatShellState extends State<_DesktopChatShell>
                               value: 'sync',
                               child: Text(context.l10n.reconnect),
                             ),
+                            if (ProxyScope.of(context) != null)
+                              PopupMenuItem(
+                                value: 'proxy',
+                                child: Text(context.l10n.proxyTitle),
+                              ),
                             if (LanguageScope.of(context)?.onChanged != null)
                               PopupMenuItem(
                                 value: 'language',
