@@ -2,16 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
+import '../l10n/strings.dart';
+import 'bot_hub.dart';
+import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
+import 'language.dart';
 import 'shell_dialogs.dart';
-import 'contact_discovery.dart';
-import 'bot_hub.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
 import 'timeline.dart';
 import 'user_settings.dart';
-import '../l10n/strings.dart';
 
 class MobileChatShell extends StatefulWidget {
   final ChatModel model;
@@ -175,18 +176,38 @@ class _MobileHomeState extends State<_MobileHome> {
           ? null
           : AppBar(
               backgroundColor: listSurface,
-              title: Text(const ['聊天', '通讯录', '朋友圈', '我'][tab]),
+              title: Text(
+                [
+                  context.l10n.chats,
+                  context.l10n.contacts,
+                  context.l10n.moments,
+                  context.l10n.me,
+                ][tab],
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               actions: [
                 if (tab < 2)
                   PopupMenuButton<String>(
                     useRootNavigator: false,
-                    tooltip: '添加朋友或创建群聊',
+                    tooltip: context.l10n.newContactOrGroup,
                     icon: const Icon(Icons.add, size: 24),
                     onSelected: add,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'friend', child: Text('添加朋友')),
-                      PopupMenuItem(value: 'group', child: Text('创建群聊')),
-                      PopupMenuItem(value: 'bots', child: Text('机器人')),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'friend',
+                        child: Text(context.l10n.addFriend),
+                      ),
+                      PopupMenuItem(
+                        value: 'group',
+                        child: Text(context.l10n.createGroup),
+                      ),
+                      PopupMenuItem(
+                        value: 'bots',
+                        child: Text(context.l10n.bots),
+                      ),
                     ],
                   ),
               ],
@@ -206,13 +227,15 @@ class _MobileHomeState extends State<_MobileHome> {
                   focusNode: searchFocus,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: tab == 0 ? '搜索会话' : '搜索通讯录',
+                    hintText: tab == 0
+                        ? context.l10n.searchChats
+                        : context.l10n.searchContacts,
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: search.text.isEmpty
                         ? null
                         : IconButton(
                             key: const ValueKey('shell-clear-search'),
-                            tooltip: '清除搜索',
+                            tooltip: context.l10n.clearSearch,
                             onPressed: () => setState(search.clear),
                             icon: const Icon(Icons.close),
                           ),
@@ -242,7 +265,7 @@ class _MobileHomeState extends State<_MobileHome> {
               Icons.chat_bubble_outline_rounded,
               model.totalUnread,
             ),
-            label: '聊天',
+            label: context.l10n.chats,
           ),
           NavigationDestination(
             icon: badge(
@@ -250,7 +273,7 @@ class _MobileHomeState extends State<_MobileHome> {
               Icons.contacts_outlined,
               model.pendingApplications,
             ),
-            label: '通讯录',
+            label: context.l10n.contacts,
           ),
           NavigationDestination(
             icon: badge(
@@ -258,11 +281,11 @@ class _MobileHomeState extends State<_MobileHome> {
               Icons.camera_outlined,
               model.timelineUnread,
             ),
-            label: '朋友圈',
+            label: context.l10n.moments,
           ),
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.person_outline),
-            label: '我',
+            label: context.l10n.me,
           ),
         ],
       ),
@@ -312,7 +335,7 @@ class _MobileHomeState extends State<_MobileHome> {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.block_outlined),
-            title: const Text('黑名单管理'),
+            title: Text(context.l10n.blockedContacts),
             onTap: () => showUserSettings(context, model, blacklist: true),
           ),
           ListTile(
@@ -320,19 +343,27 @@ class _MobileHomeState extends State<_MobileHome> {
               Icons.sync,
               color: model.online ? green : const Color(0xffaa681d),
             ),
-            title: const Text('重新连接 / 检查更新'),
-            subtitle: Text(model.online ? '已连接' : '未连接'),
+            title: Text(context.l10n.reconnect),
+            subtitle: Text(
+              model.online ? context.l10n.online : context.l10n.offline,
+            ),
             onTap: () => model.run(model.sync),
           ),
+          if (LanguageScope.of(context)?.onChanged != null)
+            ListTile(
+              leading: const Icon(Icons.language_rounded),
+              title: Text(context.l10n.language),
+              onTap: () => chooseLanguage(context),
+            ),
           if (widget.switchAccount != null)
             ListTile(
               leading: const Icon(Icons.switch_account_outlined),
-              title: const Text('切换账号'),
+              title: Text(context.l10n.switchAccount),
               onTap: widget.switchAccount,
             ),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: const Text('退出登录'),
+            title: Text(context.l10n.signOut),
             onTap: logout,
           ),
         ],

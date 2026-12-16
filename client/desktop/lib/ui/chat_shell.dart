@@ -1,23 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
-
-import 'package:flutter/foundation.dart';
-
-import 'theme.dart';
-import 'timeline.dart';
-import 'shell_dialogs.dart';
-import 'contact_discovery.dart';
+import '../l10n/strings.dart';
 import 'bot_hub.dart';
-import 'shell_lists.dart';
-import 'mobile_shell.dart';
+import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
+import 'language.dart';
+import 'mobile_shell.dart';
+import 'shell_dialogs.dart';
+import 'shell_lists.dart';
+import 'theme.dart';
+import 'timeline.dart';
 import 'user_settings.dart';
-import '../l10n/strings.dart';
 
 class ChatShell extends StatelessWidget {
   final ChatModel model;
@@ -166,7 +165,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                     ),
                     IconButton(
                       onPressed: m.dismissError,
-                      tooltip: '关闭提示',
+                      tooltip: context.l10n.dismiss,
                       icon: const Icon(Icons.close, size: 18),
                     ),
                   ],
@@ -178,13 +177,13 @@ class _ChatShellState extends State<_DesktopChatShell>
               builder: (context, constraints) => Row(
                 children: [
                   Container(
-                    width: 64,
+                    width: context.l10n.localeName == 'en' ? 78 : 66,
                     color: railSurface,
                     child: Column(
                       children: [
                         const SizedBox(height: 20),
                         IconButton(
-                          tooltip: '编辑个人资料',
+                          tooltip: context.l10n.editProfile,
                           onPressed: () => showUserSettings(context, m),
                           icon: Avatar(
                             m.myName,
@@ -193,16 +192,22 @@ class _ChatShellState extends State<_DesktopChatShell>
                           ),
                         ),
                         const SizedBox(height: 22),
-                        nav(Icons.chat_bubble_outline_rounded, '聊天', 0),
+                        nav(
+                          Icons.chat_bubble_outline_rounded,
+                          context.l10n.chats,
+                          0,
+                        ),
                         const SizedBox(height: 10),
-                        nav(Icons.contacts_outlined, '通讯录', 1),
+                        nav(Icons.contacts_outlined, context.l10n.contacts, 1),
                         const SizedBox(height: 10),
-                        nav(Icons.camera_outlined, '朋友圈', 2),
+                        nav(Icons.camera_outlined, context.l10n.moments, 2),
                         const SizedBox(height: 10),
-                        nav(Icons.smart_toy_outlined, '机器人', 3),
+                        nav(Icons.smart_toy_outlined, context.l10n.bots, 3),
                         const Spacer(),
                         Tooltip(
-                          message: m.online ? '实时连接正常' : '等待实时连接',
+                          message: m.online
+                              ? context.l10n.connectedLive
+                              : context.l10n.waitingLive,
                           child: Column(
                             children: [
                               Icon(
@@ -214,10 +219,12 @@ class _ChatShellState extends State<_DesktopChatShell>
                               ),
                               const SizedBox(height: 5),
                               Text(
-                                m.online ? '已连接' : '未连接',
+                                m.online
+                                    ? context.l10n.online
+                                    : context.l10n.offline,
                                 style: const TextStyle(
                                   color: muted,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                 ),
                               ),
                             ],
@@ -225,13 +232,15 @@ class _ChatShellState extends State<_DesktopChatShell>
                         ),
                         const SizedBox(height: 9),
                         PopupMenuButton<String>(
-                          tooltip: '设置',
+                          tooltip: context.l10n.settings,
                           icon: const Icon(
                             Icons.menu_rounded,
                             color: Color(0xff6c7770),
                           ),
                           onSelected: (value) {
-                            if (value == 'sync') {
+                            if (value == 'language') {
+                              chooseLanguage(context);
+                            } else if (value == 'sync') {
                               m.run(m.sync);
                             } else if (value == 'switch') {
                               widget.switchAccount?.call();
@@ -251,26 +260,31 @@ class _ChatShellState extends State<_DesktopChatShell>
                               enabled: false,
                               child: Text(m.myName),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'profile',
-                              child: Text('个人资料'),
+                              child: Text(context.l10n.profile),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'blacklist',
-                              child: Text('黑名单管理'),
+                              child: Text(context.l10n.blockedContacts),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'sync',
-                              child: Text('重新连接 / 检查更新'),
+                              child: Text(context.l10n.reconnect),
                             ),
-                            if (widget.switchAccount != null)
-                              const PopupMenuItem(
-                                value: 'switch',
-                                child: Text('切换账号'),
+                            if (LanguageScope.of(context)?.onChanged != null)
+                              PopupMenuItem(
+                                value: 'language',
+                                child: Text(context.l10n.language),
                               ),
-                            const PopupMenuItem(
+                            if (widget.switchAccount != null)
+                              PopupMenuItem(
+                                value: 'switch',
+                                child: Text(context.l10n.switchAccount),
+                              ),
+                            PopupMenuItem(
                               value: 'logout',
-                              child: Text('退出登录'),
+                              child: Text(context.l10n.signOut),
                             ),
                           ],
                         ),
@@ -296,7 +310,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      tab == 0 ? '聊天' : '通讯录',
+                                      tab == 0
+                                          ? context.l10n.chats
+                                          : context.l10n.contacts,
                                       style: const TextStyle(
                                         fontSize: 21,
                                         fontWeight: FontWeight.w600,
@@ -304,17 +320,17 @@ class _ChatShellState extends State<_DesktopChatShell>
                                     ),
                                   ),
                                   PopupMenuButton<String>(
-                                    tooltip: '添加朋友或创建群聊',
+                                    tooltip: context.l10n.newContactOrGroup,
                                     icon: const Icon(Icons.add, size: 22),
                                     onSelected: add,
-                                    itemBuilder: (_) => const [
+                                    itemBuilder: (_) => [
                                       PopupMenuItem(
                                         value: 'friend',
-                                        child: Text('添加朋友'),
+                                        child: Text(context.l10n.addFriend),
                                       ),
                                       PopupMenuItem(
                                         value: 'group',
-                                        child: Text('创建群聊'),
+                                        child: Text(context.l10n.createGroup),
                                       ),
                                     ],
                                   ),
@@ -330,7 +346,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 onChanged: (_) => setState(() {}),
                                 style: const TextStyle(fontSize: 13),
                                 decoration: InputDecoration(
-                                  hintText: tab == 0 ? '搜索会话' : '搜索通讯录',
+                                  hintText: tab == 0
+                                      ? context.l10n.searchChats
+                                      : context.l10n.searchContacts,
                                   prefixIcon: const Icon(
                                     Icons.search,
                                     size: 18,
@@ -360,7 +378,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                                 height: 34,
                                               ),
                                           padding: EdgeInsets.zero,
-                                          tooltip: '清除搜索',
+                                          tooltip: context.l10n.clearSearch,
                                           icon: const Icon(
                                             Icons.close,
                                             size: 16,
@@ -430,12 +448,12 @@ class _ChatShellState extends State<_DesktopChatShell>
           ),
           const SizedBox(height: 14),
           Text(
-            tab == 0 ? '选择一个会话' : '通讯录',
+            tab == 0 ? context.l10n.selectChat : context.l10n.contacts,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
-            tab == 0 ? '从左侧列表打开聊天' : '选择联系人或群聊，或者处理好友申请',
+            tab == 0 ? context.l10n.openFromList : context.l10n.chooseContact,
             textAlign: TextAlign.center,
             style: const TextStyle(color: muted, fontSize: 13),
           ),
@@ -496,7 +514,7 @@ class _ChatShellState extends State<_DesktopChatShell>
               child: Icon(icon, size: 21),
             ),
             const SizedBox(height: 3),
-            Text(label, style: const TextStyle(fontSize: 10)),
+            Text(label, style: const TextStyle(fontSize: 11)),
           ],
         ),
       ),
