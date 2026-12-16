@@ -21,7 +21,7 @@ Future<bool> _confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -32,7 +32,7 @@ Future<bool> _confirm(
     ) ??
     false;
 
-Widget _empty(String text, VoidCallback retry) => Padding(
+Widget _empty(BuildContext context, String text, VoidCallback retry) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
   child: Column(
     children: [
@@ -42,18 +42,18 @@ Widget _empty(String text, VoidCallback retry) => Padding(
       TextButton.icon(
         onPressed: retry,
         icon: const Icon(Icons.refresh, size: 18),
-        label: const Text('重新加载'),
+        label: Text(context.l10n.reload),
       ),
     ],
   ),
 );
 
-const _windows = {
-  pb.VisibilityWindow.WINDOW_3_DAYS: '最近 3 天',
-  pb.VisibilityWindow.WINDOW_7_DAYS: '最近 7 天',
-  pb.VisibilityWindow.WINDOW_1_MONTH: '最近一个月',
-  pb.VisibilityWindow.WINDOW_6_MONTHS: '最近半年',
-  pb.VisibilityWindow.WINDOW_ALL: '全部',
+Map<pb.VisibilityWindow, String> _windows(BuildContext context) => {
+  pb.VisibilityWindow.WINDOW_3_DAYS: context.l10n.lastThreeDays,
+  pb.VisibilityWindow.WINDOW_7_DAYS: context.l10n.lastWeek,
+  pb.VisibilityWindow.WINDOW_1_MONTH: context.l10n.lastMonth,
+  pb.VisibilityWindow.WINDOW_6_MONTHS: context.l10n.lastSixMonths,
+  pb.VisibilityWindow.WINDOW_ALL: context.l10n.all,
 };
 
 Future<void> _settings(BuildContext context, TimelineApi api, Int64? peer) =>
@@ -97,8 +97,9 @@ class _SettingsState extends State<_Settings> {
           pb.SettingsRequest(),
           pb.SettingsResponse.fromBuffer,
         );
-        if (!_windows.containsKey(settings!.visibilityWindow)) {
-          throw StateError('未能读取当前范围');
+        if (!mounted) return;
+        if (!_windows(context).containsKey(settings!.visibilityWindow)) {
+          throw ClientIssue.visibilityUnavailable;
         }
       } else {
         permission = await api.call(
@@ -108,7 +109,7 @@ class _SettingsState extends State<_Settings> {
         );
       }
     } catch (e) {
-      error = timelineError(e);
+      if (mounted) error = context.l10n.errorText(e);
     }
     if (mounted) setState(() {});
   }
@@ -117,7 +118,12 @@ class _SettingsState extends State<_Settings> {
     if (busy || !api.active) return;
     if (window != null &&
         window.value > settings!.visibilityWindow.value &&
-        !await _confirm(context, '扩大可见范围？', '好友将能重新看到符合条件的历史动态。', '确认扩大')) {
+        !await _confirm(
+          context,
+          context.l10n.expandHistoryQuestion,
+          context.l10n.expandHistoryHint,
+          context.l10n.expandHistory,
+        )) {
       return;
     }
     if (!mounted || !api.active) return;
@@ -153,7 +159,7 @@ class _SettingsState extends State<_Settings> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = timelineError(e);
+          error = context.l10n.errorText(e);
         });
       }
     }
@@ -163,17 +169,21 @@ class _SettingsState extends State<_Settings> {
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
     insetPadding: const EdgeInsets.all(18),
-    title: Text(peer == null ? '允许朋友查看的范围' : '朋友圈权限'),
+    title: Text(
+      peer == null
+          ? context.l10n.visibleHistory
+          : context.l10n.momentsPermissions,
+    ),
     content: SizedBox(
       width: 380,
       child: !api.current
-          ? const Text('会话已失效')
+          ? Text(context.l10n.sessionEnded)
           : error != null
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(error!),
-                TextButton(onPressed: read, child: const Text('重新加载')),
+                TextButton(onPressed: read, child: Text(context.l10n.reload)),
               ],
             )
           : busy || settings == null && permission == null
@@ -182,7 +192,7 @@ class _SettingsState extends State<_Settings> {
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final option in _windows.entries)
+                for (final option in _windows(context).entries)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(option.value),
@@ -194,8 +204,8 @@ class _SettingsState extends State<_Settings> {
                         ? Navigator.pop(context)
                         : save(window: option.key),
                   ),
-                const Text(
-                  '仅影响好友可见的动态，自己的历史动态仍会保留。',
+                Text(
+                  context.l10n.visibilityHint,
                   style: TextStyle(color: muted, fontSize: 13),
                 ),
               ],
@@ -205,8 +215,8 @@ class _SettingsState extends State<_Settings> {
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('允许对方查看我的朋友圈'),
-                  subtitle: const Text('关闭后，对方看不到你已发布和以后发布的动态。'),
+                  title: Text(context.l10n.allowFriend),
+                  subtitle: Text(context.l10n.hideMomentsHint),
                   value: permission!.allowView,
                   onChanged: (v) => save(allow: v),
                 ),
@@ -215,14 +225,14 @@ class _SettingsState extends State<_Settings> {
                         .preferences[conversationKey(peer!, '')]
                         ?.blocked ??
                     false)
-                  const Text('黑名单生效期间，双方都无法查看对方的朋友圈。'),
+                  Text(context.l10n.blockedMomentsHint),
               ],
             ),
     ),
     actions: [
       TextButton(
         onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('关闭'),
+        child: Text(context.l10n.close),
       ),
     ],
   );
@@ -305,14 +315,16 @@ class _InboxState extends State<_Inbox> {
               setState(() => read = updated.readThrough);
             }
           } catch (e) {
-            if (mounted && api.current) _notice(context, '未能同步已读状态，请刷新重试');
+            if (mounted && api.current) {
+              _notice(context, context.l10n.readSyncFailed);
+            }
           }
         });
       }
     } catch (e) {
       if (mounted && id == generation) {
         items = [];
-        error = timelineError(e);
+        error = context.l10n.errorText(e);
       }
     } finally {
       if (mounted && id == generation) setState(() => loading = false);
@@ -322,10 +334,10 @@ class _InboxState extends State<_Inbox> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('互动消息'),
+      title: Text(context.l10n.interactions),
       actions: [
         IconButton(
-          tooltip: '刷新',
+          tooltip: context.l10n.refresh,
           onPressed: () => load(),
           icon: const Icon(Icons.refresh),
         ),
@@ -342,7 +354,11 @@ class _InboxState extends State<_Inbox> {
                   children: [
                     if (loading) const LinearProgressIndicator(),
                     if (!loading && items.isEmpty)
-                      _empty(error ?? '暂无互动消息', () => load()),
+                      _empty(
+                        context,
+                        error ?? context.l10n.noActivity,
+                        () => load(),
+                      ),
                     for (final n in items)
                       ListTile(
                         leading: Badge(
@@ -359,8 +375,8 @@ class _InboxState extends State<_Inbox> {
                         ),
                         subtitle: Text(
                           n.eventType == 'timeline.liked'
-                              ? '赞了你的动态'
-                              : '评论了你的动态',
+                              ? context.l10n.likedPost
+                              : context.l10n.commentedPost,
                         ),
                         trailing: Text(timeLabel(context, n.createdAtMs)),
                         onTap: () => _push<void>(
@@ -371,7 +387,7 @@ class _InboxState extends State<_Inbox> {
                     if (next != null && !loading)
                       TextButton(
                         onPressed: () => load(more: true),
-                        child: const Text('更早的消息'),
+                        child: Text(context.l10n.earlierActivity),
                       ),
                   ],
                 ),

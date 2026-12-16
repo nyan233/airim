@@ -7,11 +7,11 @@ import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
 import '../core/timeline_api.dart';
 import '../generated/timeline/api.pb.dart' as pb;
+import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
 import 'theme.dart';
 import 'timeline_compose.dart';
 import 'timeline_media.dart';
-import '../l10n/strings.dart';
 
 part 'timeline_actions.dart';
 
@@ -190,7 +190,7 @@ class _TimelinePageState extends State<TimelinePage> {
           }
           found.addAll(result.posts.where((p) => !keep || !aboveAnchor(p)));
           if (result.nextCursor.isNotEmpty && result.nextCursor == after) {
-            throw StateError('分页失败，请刷新');
+            throw ClientIssue.paginationFailed;
           }
           after = result.nextCursor;
           if (next ||
@@ -219,7 +219,7 @@ class _TimelinePageState extends State<TimelinePage> {
       likes = [];
       comments = [];
       cursor = '';
-      error = timelineError(e);
+      error = context.l10n.errorText(e);
       if (unavailable(e)) input.clear();
     } finally {
       if (mounted && id == fetch) {
@@ -242,7 +242,7 @@ class _TimelinePageState extends State<TimelinePage> {
       if (rejected(e)) pending.remove(key);
       if (!mounted || !api.current) return;
       if (unavailable(e)) changed();
-      _notice(context, timelineError(e));
+      _notice(context, context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => busy.remove(key));
     }
@@ -273,7 +273,12 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   Future<void> revoke(pb.Post p) async {
-    if (!await _confirm(context, '撤回这条动态？', '撤回后，正文、媒体和所有互动都将不可见。', '撤回') ||
+    if (!await _confirm(
+          context,
+          context.l10n.recallPostQuestion,
+          context.l10n.recallPostHint,
+          context.l10n.recall,
+        ) ||
         !mounted) {
       return;
     }
@@ -307,7 +312,7 @@ class _TimelinePageState extends State<TimelinePage> {
     } catch (e) {
       if (mounted && id == fetch) {
         changed();
-        _notice(context, timelineError(e));
+        _notice(context, context.l10n.errorText(e));
       }
     } finally {
       if (mounted && id == fetch) setState(() => more = false);
@@ -360,12 +365,12 @@ class _TimelinePageState extends State<TimelinePage> {
   Widget build(BuildContext context) {
     if (!api.current) return const SizedBox.shrink();
     final title = home
-        ? '朋友圈'
+        ? context.l10n.moments
         : detail
-        ? '动态详情'
+        ? context.l10n.postDetails
         : mine
-        ? '我的朋友圈'
-        : '${api.name(widget.author!, context.l10n)}的朋友圈';
+        ? context.l10n.myMoments
+        : context.l10n.authorMoments(api.name(widget.author!, context.l10n));
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -382,7 +387,7 @@ class _TimelinePageState extends State<TimelinePage> {
             ListenableBuilder(
               listenable: widget.model,
               builder: (_, _) => IconButton(
-                tooltip: '互动消息',
+                tooltip: context.l10n.interactions,
                 onPressed: () => _push<void>(context, _Inbox(api)),
                 icon: Badge.count(
                   count: widget.model.timelineUnread,
@@ -394,7 +399,7 @@ class _TimelinePageState extends State<TimelinePage> {
             ),
           if (!detail && !home && !mine)
             IconButton(
-              tooltip: '朋友圈权限',
+              tooltip: context.l10n.momentsPermissions,
               icon: const Icon(Icons.lock_outline),
               onPressed: () => _settings(context, api, widget.author),
             ),
@@ -405,7 +410,7 @@ class _TimelinePageState extends State<TimelinePage> {
             ),
           if (home || mine)
             PopupMenuButton<String>(
-              tooltip: '朋友圈设置',
+              tooltip: context.l10n.momentsSettings,
               onSelected: (v) {
                 if (v == 'mine') {
                   _push<void>(
@@ -418,14 +423,23 @@ class _TimelinePageState extends State<TimelinePage> {
               },
               itemBuilder: (_) => [
                 if (home)
-                  const PopupMenuItem(value: 'mine', child: Text('我的朋友圈')),
-                const PopupMenuItem(value: 'range', child: Text('允许朋友查看的范围')),
-                const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+                  PopupMenuItem(
+                    value: 'mine',
+                    child: Text(context.l10n.myMoments),
+                  ),
+                PopupMenuItem(
+                  value: 'range',
+                  child: Text(context.l10n.visibleHistory),
+                ),
+                PopupMenuItem(
+                  value: 'refresh',
+                  child: Text(context.l10n.refresh),
+                ),
               ],
             )
           else
             IconButton(
-              tooltip: '刷新',
+              tooltip: context.l10n.refresh,
               onPressed: refresh,
               icon: const Icon(Icons.refresh),
             ),
@@ -441,7 +455,7 @@ class _TimelinePageState extends State<TimelinePage> {
                   TextButton.icon(
                     onPressed: refresh,
                     icon: const Icon(Icons.arrow_upward, size: 17),
-                    label: const Text('有新动态'),
+                    label: Text(context.l10n.newPosts),
                   ),
                 Expanded(
                   child: Stack(
@@ -458,12 +472,15 @@ class _TimelinePageState extends State<TimelinePage> {
                               itemBuilder: (context, i) {
                                 if (i < posts.length) return tile(posts[i]);
                                 if (error != null) {
-                                  return _empty(error!, refresh);
+                                  return _empty(context, error!, refresh);
                                 }
                                 if (loading) return const SizedBox.shrink();
                                 if (posts.isEmpty && cursor.isEmpty) {
                                   return _empty(
-                                    home || mine ? '还没有动态' : '暂无可见动态',
+                                    context,
+                                    home || mine
+                                        ? context.l10n.noPosts
+                                        : context.l10n.noVisiblePosts,
                                     refresh,
                                   );
                                 }
@@ -473,14 +490,18 @@ class _TimelinePageState extends State<TimelinePage> {
                                     onPressed: more
                                         ? null
                                         : () => load(next: true),
-                                    child: Text(more ? '加载中…' : '加载更多'),
+                                    child: Text(
+                                      more
+                                          ? context.l10n.loading
+                                          : context.l10n.loadMore,
+                                    ),
                                   );
                                 }
-                                return const Padding(
+                                return Padding(
                                   padding: EdgeInsets.all(24),
                                   child: Center(
                                     child: Text(
-                                      '已经到底了',
+                                      context.l10n.endOfFeed,
                                       style: TextStyle(
                                         color: muted,
                                         fontSize: 12,
@@ -510,8 +531,8 @@ class _TimelinePageState extends State<TimelinePage> {
                             minLines: 1,
                             maxLength: 1000,
                             enabled: busy.isEmpty,
-                            decoration: const InputDecoration(
-                              hintText: '写评论…',
+                            decoration: InputDecoration(
+                              hintText: context.l10n.commentHint,
                               counterText: '',
                             ),
                           ),
@@ -519,7 +540,7 @@ class _TimelinePageState extends State<TimelinePage> {
                         const SizedBox(width: 8),
                         FilledButton(
                           onPressed: busy.isEmpty ? comment : null,
-                          child: const Text('发送'),
+                          child: Text(context.l10n.send),
                         ),
                       ],
                     ),
@@ -535,13 +556,13 @@ class _TimelinePageState extends State<TimelinePage> {
   Widget publishButton() {
     if (usesMobileLayout(context)) {
       return IconButton(
-        tooltip: '发布动态',
+        tooltip: context.l10n.newPost,
         icon: const Icon(Icons.add_box_outlined, color: green),
         onPressed: compose,
       );
     }
     return PopupMenuButton<PostKind>(
-      tooltip: '发布动态',
+      tooltip: context.l10n.newPost,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 4),
       borderRadius: BorderRadius.circular(8),
@@ -565,12 +586,15 @@ class _TimelinePageState extends State<TimelinePage> {
           borderRadius: BorderRadius.circular(8),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.add, color: Colors.white, size: 18),
             SizedBox(width: 5),
-            Text('发布动态', style: TextStyle(color: Colors.white, fontSize: 14)),
+            Text(
+              context.l10n.newPost,
+              style: TextStyle(color: Colors.white, fontSize: 14),
+            ),
           ],
         ),
       ),
@@ -625,13 +649,13 @@ class _TimelinePageState extends State<TimelinePage> {
                       PopupMenuButton<String>(
                         icon: const Icon(Icons.more_horiz, color: muted),
                         padding: EdgeInsets.zero,
-                        tooltip: '动态操作',
+                        tooltip: context.l10n.postActions,
                         onSelected: (_) => revoke(p),
                         itemBuilder: (_) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'remove',
                             child: Text(
-                              '撤回',
+                              context.l10n.recall,
                               style: TextStyle(color: Colors.red),
                             ),
                           ),
@@ -652,7 +676,7 @@ class _TimelinePageState extends State<TimelinePage> {
                         color: p.liked ? Colors.redAccent : muted,
                       ),
                       label: Text(
-                        '${p.liked ? "已赞" : "赞"}${p.likeCount > Int64.ZERO ? " ${p.likeCount}" : ""}',
+                        '${p.liked ? context.l10n.liked : context.l10n.like}${p.likeCount > Int64.ZERO ? " ${p.likeCount}" : ""}',
                       ),
                     ),
                     TextButton.icon(
@@ -663,12 +687,12 @@ class _TimelinePageState extends State<TimelinePage> {
                         color: muted,
                       ),
                       label: Text(
-                        '评论${p.commentCount > Int64.ZERO ? " ${p.commentCount}" : ""}',
+                        '${context.l10n.comment}${p.commentCount > Int64.ZERO ? " ${p.commentCount}" : ""}',
                       ),
                     ),
                     if (!detail)
                       IconButton(
-                        tooltip: '动态详情',
+                        tooltip: context.l10n.postDetails,
                         onPressed: () => showPost(p),
                         icon: const Icon(Icons.chevron_right, color: muted),
                       ),
@@ -695,7 +719,9 @@ class _TimelinePageState extends State<TimelinePage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  likes.map((e) => api.name(e.actorId, context.l10n)).join('、'),
+                  likes
+                      .map((e) => api.name(e.actorId, context.l10n))
+                      .join(context.l10n.localeName == 'zh' ? '、' : ', '),
                   style: const TextStyle(color: green),
                 ),
               ),
@@ -704,11 +730,11 @@ class _TimelinePageState extends State<TimelinePage> {
         if (likeCursor.isNotEmpty)
           TextButton(
             onPressed: more ? null : () => interactions(true),
-            child: const Text('更多点赞'),
+            child: Text(context.l10n.moreLikes),
           ),
         const SizedBox(height: 12),
         if (comments.isEmpty)
-          const Text('还没有评论', style: TextStyle(color: muted)),
+          Text(context.l10n.noComments, style: TextStyle(color: muted)),
         for (final item in comments)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -740,7 +766,7 @@ class _TimelinePageState extends State<TimelinePage> {
         if (commentCursor.isNotEmpty)
           TextButton(
             onPressed: more ? null : () => interactions(false),
-            child: const Text('更多评论'),
+            child: Text(context.l10n.moreComments),
           ),
       ],
     ),

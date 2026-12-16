@@ -9,6 +9,7 @@ import '../generated/media/api.pb.dart' as media;
 import '../generated/timeline/api.pb.dart' as pb;
 import '../l10n/generated/app_localizations.dart';
 import 'chat_model.dart';
+import 'client_issue.dart';
 import 'native_core.dart';
 
 /// A page belongs to one runtime session, including requests issued after
@@ -92,7 +93,7 @@ class TimelineApi {
     if (result.posts.length != 1 ||
         result.posts.first.id != id ||
         !result.posts.first.visible) {
-      throw StateError('该动态已不可见');
+      throw ClientIssue.postUnavailable;
     }
     final until = result.posts.first.visibleUntilMs;
     if (until.isZero) return null;
@@ -100,7 +101,7 @@ class TimelineApi {
         Duration(milliseconds: (until - result.serverNowMs).toInt()) -
         elapsed.elapsed;
     if (result.serverNowMs <= Int64.ZERO || remaining <= Duration.zero) {
-      throw StateError('该动态已不可见');
+      throw ClientIssue.postUnavailable;
     }
     return remaining;
   }
@@ -132,7 +133,7 @@ class TimelineApi {
         size < 1 ||
         size > 100 * 1024 * 1024 ||
         block <= 0) {
-      throw const FormatException('无效的媒体信息');
+      throw ClientIssue.invalidMedia;
     }
     final bytes = Uint8List(size);
     for (var offset = 0; offset < size; offset += block) {
@@ -146,7 +147,7 @@ class TimelineApi {
       );
       check();
       if (chunk.data.length != (size - offset).clamp(0, block)) {
-        throw const FormatException('文件不完整');
+        throw ClientIssue.incompleteFile;
       }
       bytes.setRange(offset, offset + chunk.data.length, chunk.data);
     }
@@ -164,20 +165,3 @@ bool unavailable(Object e) =>
     e.code == pb.ErrorCode.TIMELINE_POST_UNAVAILABLE.value;
 
 bool rejected(Object e) => e is CoreException && e.code > 0;
-
-String timelineError(Object e) {
-  if (e is TimelineCancelled) return '页面状态已变化，请重试';
-  if (e is CoreException && e.source == 'timeline') {
-    return switch (pb.ErrorCode.valueOf(e.code)) {
-      pb.ErrorCode.TIMELINE_POST_UNAVAILABLE => '该动态已不可见',
-      pb.ErrorCode.TIMELINE_FORBIDDEN => '当前无法进行此操作',
-      pb.ErrorCode.TIMELINE_VERSION_CONFLICT => '设置已在其他设备修改，请重新加载后确认',
-      pb.ErrorCode.TIMELINE_INVALID_ARGUMENT => '内容格式不正确，请检查后重试',
-      pb.ErrorCode.TIMELINE_IDEMPOTENCY_CONFLICT => '请求内容已改变，请重新确认',
-      _ => '朋友圈暂时不可用，请重试',
-    };
-  }
-  if (e is CoreException && e.source == 'media') return '媒体不可用，请检查文件和访问权限';
-  if (e is StateError) return e.message;
-  return '暂时无法连接，请稍后重试';
-}
