@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/hkdf"
@@ -151,7 +152,7 @@ func exchangeParty(userID int64, deviceID string, identity, agreement []byte) []
 	return append(party, agreement...)
 }
 
-func invokeLocal(req proto.Message, route string) (proto.Message, error) {
+func (g *Gateway) invokeLocal(ctx context.Context, req proto.Message, route string) (proto.Message, error) {
 	switch input := req.(type) {
 	case *pb.GenerateMediaKeyRequest:
 		if route == "local/GenerateMediaKey" {
@@ -163,7 +164,7 @@ func invokeLocal(req proto.Message, route string) (proto.Message, error) {
 		}
 	case *pb.LinkPreviewRequest:
 		if route == "local/PreviewLink" {
-			return PreviewLink(input)
+			return previewLink(ctx, input, g.previewDialer())
 		}
 	case *pb.SealTextRequest:
 		if route == "local/SealText" {
