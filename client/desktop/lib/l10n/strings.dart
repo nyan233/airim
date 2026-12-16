@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'generated/app_localizations.dart';
 
+export '../core/client_issue.dart';
+export 'errors.dart';
 export 'generated/app_localizations.dart';
 
 // Also support standalone pages hosted outside AirimApp (e.g. widget tests).
