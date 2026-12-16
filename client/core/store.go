@@ -7,9 +7,12 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// RuntimeOptions lets a host resume and observe a protocol session. Both
+// RuntimeOptions lets a host resume and observe a protocol session. All
 // fields are optional. A nil options pointer means an in-memory session.
 type RuntimeOptions struct {
+	// ProxyAddress is applied before starting realtime or restoring a session.
+	// This local preference is never written into the account snapshot.
+	ProxyAddress string
 	// Initial is copied. Its gateway must match the current connection.
 	Initial *clientpb.RuntimeState
 	// OnState observes ordered changes before publication or confirmation

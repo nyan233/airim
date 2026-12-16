@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -33,8 +34,10 @@ type rpcInvoker interface {
 
 // Runtime owns a single local device, one active session, and its message cache.
 type Runtime struct {
-	gateway rpcInvoker
-	onState func(*clientpb.StateChange) error
+	gateway  rpcInvoker
+	endpoint string
+	network  networkRoute
+	onState  func(*clientpb.StateChange) error
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -59,7 +62,26 @@ func NewRuntime(gateway *Gateway, options *RuntimeOptions) (*Runtime, error) {
 	if gateway == nil || gateway.canonicalURL == "" {
 		return nil, errors.New("client runtime requires a gateway")
 	}
-	return newRuntime(gateway, options, gateway.canonicalURL)
+	// A gateway can be shared by hosts. Only this session follows its proxy.
+	local := *gateway
+	r, err := newRuntime(&local, options, gateway.canonicalURL)
+	if err != nil {
+		return nil, err
+	}
+	r.network.base = gateway.http.Transport
+	local.http = &http.Client{
+		Transport:     &r.network,
+		Timeout:       gateway.http.Timeout,
+		CheckRedirect: gateway.http.CheckRedirect,
+		Jar:           gateway.http.Jar,
+	}
+	if options != nil && options.ProxyAddress != "" {
+		if err := r.SetProxy(options.ProxyAddress); err != nil {
+			r.Close()
+			return nil, err
+		}
+	}
+	return r, nil
 }
 
 func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*Runtime, error) {
@@ -79,7 +101,7 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
 	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
@@ -146,6 +168,7 @@ func (r *Runtime) Close() error {
 		r.worker.Wait()
 		r.op.Lock()
 		defer r.op.Unlock()
+		r.network.replace(nil)
 		close(r.events)
 	})
 	return nil
