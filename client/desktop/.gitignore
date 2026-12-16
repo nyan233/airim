@@ -49,3 +49,4 @@ app.*.map.json
 
 /native/
 /test-artifacts/
+/lib/l10n/generated/
