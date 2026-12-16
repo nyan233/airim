@@ -472,7 +472,8 @@ void main() {
       expect(find.text('仅在 @ 时接收'), findsOneWidget);
       await shot(tester, 'permissions');
       await tap(tester, find.text('确认添加'));
-      expect(find.text('响应超时'), findsOneWidget);
+      expect(find.text('响应超时'), findsNothing);
+      expect(find.text('服务暂时不可用，请稍后重试。'), findsOneWidget);
       await tap(tester, find.text('确认添加'));
       final requests = core.calls['bot/InstallBot']!.cast<bot.InstallRequest>();
       expect(requests, hasLength(2));

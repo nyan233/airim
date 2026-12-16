@@ -6,10 +6,10 @@ import '../core/social.dart';
 import '../generated/bot/api.pb.dart' as bot;
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
+import '../l10n/strings.dart';
 import 'bot_permissions.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
-import '../l10n/strings.dart';
 
 ConversationState botConversation(bot.Installation item) => item.groupId.isEmpty
     ? ConversationState(peerId: item.peerId)
@@ -51,7 +51,7 @@ class _BotHubState extends State<_BotHub> {
   List<bot.Bot> market = [];
   List<bot.Installation> installed = [];
   String get target => group.isEmpty
-      ? '我的私聊'
+      ? context.l10n.myDirectChats
       : model.title(ConversationState(groupId: group), context.l10n);
   @override
   void initState() {
@@ -75,7 +75,7 @@ class _BotHubState extends State<_BotHub> {
     try {
       await action();
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -94,7 +94,7 @@ class _BotHubState extends State<_BotHub> {
         ? code.text.trim()
         : '';
     if (current == null && listed == null && invitation.isEmpty) {
-      setState(() => error = '请输入机器人邀请码');
+      setState(() => error = context.l10n.enterBotCode);
       return;
     }
     bot.Bot? info;
@@ -153,9 +153,9 @@ class _BotHubState extends State<_BotHub> {
   Future<void> remove(bot.Installation i) async {
     if (!await confirmSocial(
           context,
-          '移除机器人？',
-          '「${i.bot.name}」将无法继续访问「$target」。',
-          '移除',
+          context.l10n.removeBotQuestion,
+          context.l10n.removeBotDetails(i.bot.name, target),
+          context.l10n.remove,
         ) ||
         !mounted) {
       return;
@@ -186,7 +186,7 @@ class _BotHubState extends State<_BotHub> {
         .where((i) => !privateChat || i.peerId == widget.chat!.peerId)
         .toList();
     return SocialSheet(
-      title: privateChat ? '机器人菜单' : '机器人',
+      title: privateChat ? context.l10n.botMenu : context.l10n.bots,
       busy: busy,
       height: 572,
       error: error,
@@ -207,7 +207,7 @@ class _BotHubState extends State<_BotHub> {
                             overflow: TextOverflow.ellipsis,
                           )
                         : PopupMenuButton<String>(
-                            tooltip: '选择安装会话',
+                            tooltip: context.l10n.chooseBotChat,
                             onSelected: (value) {
                               setState(() {
                                 group = value;
@@ -217,9 +217,9 @@ class _BotHubState extends State<_BotHub> {
                               load();
                             },
                             itemBuilder: (_) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: '',
-                                child: Text('我的私聊'),
+                                child: Text(context.l10n.myDirectChats),
                               ),
                               for (final g in model.groups)
                                 PopupMenuItem(
@@ -247,7 +247,7 @@ class _BotHubState extends State<_BotHub> {
                   ),
                   IconButton(
                     onPressed: load,
-                    tooltip: '刷新机器人',
+                    tooltip: context.l10n.refreshBots,
                     icon: const Icon(Icons.refresh, size: 20),
                   ),
                 ],
@@ -255,10 +255,16 @@ class _BotHubState extends State<_BotHub> {
             ),
             SegmentedButton<int>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 0, label: Text('机器人市场')),
-                ButtonSegment(value: 1, label: Text('已添加')),
-                ButtonSegment(value: 2, label: Text('邀请码')),
+              segments: [
+                ButtonSegment(value: 0, label: Text(context.l10n.botMarket)),
+                ButtonSegment(
+                  value: 1,
+                  label: Text(context.l10n.installedBots),
+                ),
+                ButtonSegment(
+                  value: 2,
+                  label: Text(context.l10n.invitationCode),
+                ),
               ],
               selected: {tab},
               onSelectionChanged: (s) => selectTab(s.first),
@@ -273,15 +279,15 @@ class _BotHubState extends State<_BotHub> {
                     ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Flexible(
+                          Flexible(
                             child: SocialHint(
                               Icons.smart_toy_outlined,
-                              '此会话没有已添加的机器人',
+                              context.l10n.noBots,
                             ),
                           ),
                           TextButton(
                             onPressed: load,
-                            child: const Text('重新加载'),
+                            child: Text(context.l10n.reload),
                           ),
                         ],
                       )
@@ -309,17 +315,19 @@ class _BotHubState extends State<_BotHub> {
                     enableSuggestions: false,
                     obscureText: true,
                     onSubmitted: (_) => preview(),
-                    decoration: const InputDecoration(labelText: '机器人邀请码'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.botCode,
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    '预览不会使用邀请码。请核对商户和会话权限后再确认添加。',
+                  Text(
+                    context.l10n.botCodeHint,
                     style: TextStyle(color: muted),
                   ),
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: () => preview(),
-                    child: const Text('预览机器人'),
+                    child: Text(context.l10n.previewBot),
                   ),
                 ],
               ),
@@ -347,10 +355,10 @@ class _BotHubState extends State<_BotHub> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => load(),
             decoration: InputDecoration(
-              hintText: '搜索机器人',
+              hintText: context.l10n.searchBots,
               suffixIcon: IconButton(
                 icon: const Icon(Icons.search),
-                tooltip: '搜索机器人',
+                tooltip: context.l10n.searchBots,
                 onPressed: load,
               ),
             ),
@@ -367,7 +375,7 @@ class _BotHubState extends State<_BotHub> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text(v.isEmpty ? '全部' : v),
+                      label: Text(v.isEmpty ? context.l10n.all : v),
                       selected: v == category,
                       onSelected: (_) => setState(() => category = v),
                     ),
@@ -379,7 +387,7 @@ class _BotHubState extends State<_BotHub> {
           child: rows.isEmpty
               ? SocialHint(
                   Icons.smart_toy_outlined,
-                  busy ? '加载中…' : '没有找到公开的机器人',
+                  busy ? context.l10n.loading : context.l10n.noPublicBots,
                 )
               : ListView.builder(
                   itemCount: rows.length,
@@ -402,7 +410,9 @@ class _BotHubState extends State<_BotHub> {
                       ),
                       isThreeLine: true,
                       trailing: Text(
-                        existing == null ? '查看' : '已添加',
+                        existing == null
+                            ? context.l10n.view
+                            : context.l10n.installedBots,
                         style: const TextStyle(color: green),
                       ),
                       onTap: () => preview(listed: b, current: existing),
@@ -477,7 +487,7 @@ class _InstalledBotState extends State<_InstalledBot> {
     try {
       await work();
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -501,7 +511,9 @@ class _InstalledBotState extends State<_InstalledBot> {
     );
     ids.remove(key);
     if (!mounted) return;
-    notice = command ? '命令已提交' : '操作已提交';
+    notice = command
+        ? context.l10n.commandSubmitted
+        : context.l10n.actionSubmitted;
     selected = null;
     args.clear();
   });
@@ -542,13 +554,19 @@ class _InstalledBotState extends State<_InstalledBot> {
               ),
               PopupMenuButton<String>(
                 enabled: !busy,
-                tooltip: '管理机器人',
+                tooltip: context.l10n.manageBot,
                 onSelected: (s) =>
                     s == 'edit' ? widget.onEdit() : widget.onRemove(),
                 itemBuilder: (_) => [
                   if (!b.disabled)
-                    const PopupMenuItem(value: 'edit', child: Text('修改权限')),
-                  const PopupMenuItem(value: 'remove', child: Text('移除机器人')),
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(context.l10n.editPermissions),
+                    ),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(context.l10n.removeBot),
+                  ),
                 ],
               ),
             ],
@@ -556,8 +574,8 @@ class _InstalledBotState extends State<_InstalledBot> {
           const SizedBox(height: 10),
           Text(
             b.disabled
-                ? '机器人已停用'
-                : '${receiveLabel(item.receiveMode)}${item.canSendMessage ? ' · 可主动发消息' : ''}',
+                ? context.l10n.botDisabled
+                : '${receiveLabel(context, item.receiveMode)}${item.canSendMessage ? ' · ${context.l10n.canInitiate}' : ''}',
             style: const TextStyle(color: muted, fontSize: 13),
           ),
           Wrap(
@@ -565,17 +583,21 @@ class _InstalledBotState extends State<_InstalledBot> {
               if (!widget.chat && !b.disabled)
                 TextButton(
                   onPressed: busy ? null : () => widget.choose(false),
-                  child: const Text('打开会话'),
+                  child: Text(context.l10n.openChat),
                 ),
               if (widget.chat && enabled)
                 TextButton(
                   onPressed: busy ? null : () => widget.choose(true),
-                  child: const Text('@ 机器人'),
+                  child: Text(context.l10n.mentionBot),
                 ),
               if (enabled)
                 TextButton(
                   onPressed: busy ? null : load,
-                  child: Text(data == null ? '命令与菜单' : '刷新菜单'),
+                  child: Text(
+                    data == null
+                        ? context.l10n.botCommands
+                        : context.l10n.refreshMenu,
+                  ),
                 ),
             ],
           ),
@@ -589,7 +611,7 @@ class _InstalledBotState extends State<_InstalledBot> {
             Text(notice!, style: const TextStyle(color: green)),
           if (enabled && data != null) ...[
             if (data.commands.isEmpty && data.menu.isEmpty)
-              const Text('暂未设置命令或菜单', style: TextStyle(color: muted)),
+              Text(context.l10n.noCommands, style: TextStyle(color: muted)),
             for (final command in data.commands)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -613,14 +635,14 @@ class _InstalledBotState extends State<_InstalledBot> {
                       enabled: !busy,
                       onSubmitted: (_) => invoke(selected!, true),
                       decoration: InputDecoration(
-                        labelText: '/$selected 参数（可选）',
+                        labelText: context.l10n.commandArgs(selected!),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: busy ? null : () => invoke(selected!, true),
-                    child: const Text('执行'),
+                    child: Text(context.l10n.runCommand),
                   ),
                 ],
               ),

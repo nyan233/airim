@@ -30,10 +30,83 @@
   "cancel": "Cancel",
   "saving": "Saving…",
   "saveAvatar": "Save picture",
+  "myDirectChats": "My direct chats",
+  "enterBotCode": "Enter a bot invitation code.",
+  "removeBotQuestion": "Remove this bot?",
+  "removeBotDetails": "“{name}” will lose access to “{target}”.",
+  "@removeBotDetails": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "target": {
+        "type": "Object"
+      }
+    }
+  },
+  "remove": "Remove",
   "botMenu": "Bot menu",
   "bots": "Bots",
+  "chooseBotChat": "Choose a chat for this bot",
+  "refreshBots": "Refresh bots",
+  "botMarket": "Discover",
+  "installedBots": "Added",
   "invitationCode": "Invitation code",
+  "noBots": "No bots in this chat",
   "reload": "Reload",
+  "botCode": "Bot invitation code",
+  "botCodeHint": "Previewing won’t use the code. Check the provider and permissions before adding the bot.",
+  "previewBot": "Preview bot",
+  "searchBots": "Search bots",
+  "all": "All",
+  "loading": "Loading…",
+  "noPublicBots": "No public bots found",
+  "view": "View",
+  "commandSubmitted": "Command submitted",
+  "actionSubmitted": "Action submitted",
+  "manageBot": "Manage bot",
+  "editPermissions": "Edit permissions",
+  "removeBot": "Remove bot",
+  "botDisabled": "This bot is disabled.",
+  "openChat": "Open chat",
+  "mentionBot": "Mention bot",
+  "botCommands": "Commands and menus",
+  "refreshMenu": "Refresh menu",
+  "noCommands": "No commands or menus yet",
+  "commandArgs": "/{command} arguments (optional)",
+  "@commandArgs": {
+    "placeholders": {
+      "command": {
+        "type": "Object"
+      }
+    }
+  },
+  "runCommand": "Run",
+  "readAll": "All regular messages",
+  "mentionsOnly": "Mentions only",
+  "noBotMessages": "No messages",
+  "addBot": "Add bot",
+  "botPermissions": "Bot permissions",
+  "confirmAdd": "Add bot",
+  "savePermissions": "Save permissions",
+  "permissionScope": "Access to {target}",
+  "@permissionScope": {
+    "placeholders": {
+      "target": {
+        "type": "Object"
+      }
+    }
+  },
+  "botPrivacy": "Selected messages will be shared with “{merchant}”. Private messages are never shared.",
+  "@botPrivacy": {
+    "placeholders": {
+      "merchant": {
+        "type": "Object"
+      }
+    }
+  },
+  "allowBotSend": "Let this bot send messages without being mentioned",
+  "groupBotAdmins": "Only group owners and admins can manage group bots.",
   "dismiss": "Dismiss",
   "editProfile": "Edit profile",
   "chats": "Chats",
@@ -359,6 +432,7 @@
   "deviceOffline": "Offline",
   "privateLabel": "Private",
   "encrypted": "End-to-end encrypted",
+  "canInitiate": "Can initiate messages",
   "messageRecalled": "Message recalled",
   "botReply": "[Bot reply]",
   "voice": "Voice",

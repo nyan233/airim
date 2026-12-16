@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../core/media_transfers.dart' show newMessageId;
 import '../core/social.dart';
 import '../generated/bot/api.pb.dart' as bot;
+import '../l10n/strings.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
 
-String receiveLabel(bot.ReceiveMode mode) => switch (mode) {
-  bot.ReceiveMode.ALL => '读取全部普通消息',
-  bot.ReceiveMode.MENTION => '仅在 @ 时接收',
-  _ => '不接收消息',
-};
+String receiveLabel(BuildContext context, bot.ReceiveMode mode) =>
+    switch (mode) {
+      bot.ReceiveMode.ALL => context.l10n.readAll,
+      bot.ReceiveMode.MENTION => context.l10n.mentionsOnly,
+      _ => context.l10n.noBotMessages,
+    };
 
 class BotPermissions extends StatefulWidget {
   final SocialSession api;
@@ -60,7 +62,7 @@ class _BotPermissionsState extends State<BotPermissions> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = socialError(e);
+          error = context.l10n.errorText(e);
         });
       }
     }
@@ -70,18 +72,24 @@ class _BotPermissionsState extends State<BotPermissions> {
   Widget build(BuildContext context) {
     final b = widget.info;
     return SocialSheet(
-      title: widget.installed == null ? '添加机器人' : '机器人权限',
+      title: widget.installed == null
+          ? context.l10n.addBot
+          : context.l10n.botPermissions,
       height: 548,
       busy: busy,
       error: error,
       actions: [
         TextButton(
           onPressed: () => Navigator.maybePop(context),
-          child: const Text('取消'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: busy ? null : submit,
-          child: Text(widget.installed == null ? '确认添加' : '保存权限'),
+          child: Text(
+            widget.installed == null
+                ? context.l10n.confirmAdd
+                : context.l10n.savePermissions,
+          ),
         ),
       ],
       child: ListView(
@@ -120,12 +128,12 @@ class _BotPermissionsState extends State<BotPermissions> {
           const Divider(),
           const SizedBox(height: 10),
           Text(
-            '授权范围 · ${widget.target}',
+            context.l10n.permissionScope(widget.target),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
-            '允许接收的消息会转发给「${b.merchant}」。私密消息不会转发。',
+            context.l10n.botPrivacy(b.merchant),
             style: const TextStyle(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 8),
@@ -144,7 +152,7 @@ class _BotPermissionsState extends State<BotPermissions> {
                   RadioListTile<bot.ReceiveMode>(
                     contentPadding: EdgeInsets.zero,
                     value: option,
-                    title: Text(receiveLabel(option)),
+                    title: Text(receiveLabel(context, option)),
                     dense: true,
                   ),
               ],
@@ -153,13 +161,13 @@ class _BotPermissionsState extends State<BotPermissions> {
           if (b.canSendMessage)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('允许主动发送消息'),
+              title: Text(context.l10n.allowBotSend),
               value: activeSend,
               onChanged: (v) => setState(() => activeSend = v),
             ),
           if (widget.group.isNotEmpty)
-            const Text(
-              '仅群主和管理员可以更改群机器人。',
+            Text(
+              context.l10n.groupBotAdmins,
               style: TextStyle(color: muted, fontSize: 12),
             ),
         ],

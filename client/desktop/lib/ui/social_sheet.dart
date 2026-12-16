@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../l10n/strings.dart';
 import 'theme.dart';
 
 class SocialSheet extends StatelessWidget {
@@ -46,7 +48,7 @@ class SocialSheet extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: context.l10n.close,
                     icon: const Icon(Icons.close, size: 20),
                     onPressed: busy ? null : () => Navigator.maybePop(context),
                   ),
@@ -135,7 +137,7 @@ Future<bool> confirmSocial(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
