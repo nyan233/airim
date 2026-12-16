@@ -8,20 +8,24 @@ import '../core/timeline_api.dart';
 import '../generated/client/protocol.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/timeline/api.pb.dart' as pb;
+import '../l10n/strings.dart';
 import 'media_bubble.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 import 'timeline_media.dart';
-import '../l10n/strings.dart';
 
 enum PostKind {
-  image('图文', Icons.photo_outlined),
-  link('分享链接', Icons.link),
-  video('视频', Icons.videocam_outlined);
+  image(Icons.photo_outlined),
+  link(Icons.link),
+  video(Icons.videocam_outlined);
 
-  const PostKind(this.label, this.icon);
-  final String label;
+  const PostKind(this.icon);
   final IconData icon;
+  String label(BuildContext context) => switch (this) {
+    image => context.l10n.textAndImages,
+    link => context.l10n.shareLink,
+    video => context.l10n.video,
+  };
 }
 
 class TimelineComposer extends StatefulWidget {
@@ -57,21 +61,21 @@ class _TimelineComposerState extends State<TimelineComposer> {
     super.dispose();
   }
 
-  static const imageTypes = XTypeGroup(
-    label: '图片',
+  XTypeGroup get imageTypes => XTypeGroup(
+    label: context.l10n.image,
     extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
     mimeTypes: ['image/*'],
   );
-  static const videoTypes = XTypeGroup(
-    label: '视频',
+  XTypeGroup get videoTypes => XTypeGroup(
+    label: context.l10n.video,
     extensions: ['mp4', 'webm'],
     mimeTypes: ['video/mp4', 'video/webm'],
   );
   Future<void> pick({bool movie = false}) async {
-    if (frozen) return;
     final strings = context.l10n;
+    if (frozen) return;
     setState(() {
-      stage = '正在选择…';
+      stage = strings.choosing;
       error = null;
     });
     try {
@@ -81,8 +85,8 @@ class _TimelineComposerState extends State<TimelineComposer> {
       if (usesMobileMediaPicker) {
         final source = await chooseMediaSource(
           context,
-          albumLabel: movie ? '从相册选择视频' : '从相册选择图片',
-          filesLabel: '从文件中选择',
+          albumLabel: movie ? strings.chooseVideoAlbum : strings.choosePhoto,
+          filesLabel: strings.chooseFile,
           useRootNavigator: false,
         );
         if (!valid || source == null) return;
@@ -111,8 +115,10 @@ class _TimelineComposerState extends State<TimelineComposer> {
         files = await openFiles(acceptedTypeGroups: [imageTypes]);
       }
       if (!valid || files.isEmpty) return;
-      if (files.length > limit) throw StateError('最多再选择 $limit 张图片');
-      setState(() => stage = '正在检查文件…');
+      if (files.length > limit) {
+        throw ValidationError(strings.imageLimit(limit));
+      }
+      setState(() => stage = strings.checkingFile);
       for (final f in files) {
         if (!valid) return;
         final type = fileMime(f.path);
@@ -124,8 +130,8 @@ class _TimelineComposerState extends State<TimelineComposer> {
                 'image/gif',
                 'image/webp',
               ].contains(type)) {
-          throw StateError(
-            movie ? '请选择 MP4 或 WebM 视频' : '请选择 JPG、PNG、GIF 或 WebP 图片',
+          throw ValidationError(
+            movie ? strings.videoFormat : strings.imageFormat,
           );
         }
         if (!movie && images.any((i) => i.file.path == f.path)) continue;
@@ -134,7 +140,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
         if (movie) {
           final length = await videoDuration(task.file);
           if (!valid) return;
-          if (length.inMilliseconds < 1) throw StateError('无法读取视频时长，请重新选择');
+          if (length.inMilliseconds < 1) {
+            throw ValidationError(strings.videoDurationFailed);
+          }
           video = task;
           duration = length;
         } else {
@@ -144,7 +152,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
       }
     } catch (e) {
       if (valid) {
-        error = e is StateError ? e.message : pickerErrorMessage(e, strings);
+        error = strings.errorText(e, fallback: pickerErrorMessage(e, strings));
       }
     } finally {
       if (mounted) setState(() => stage = null);
@@ -158,14 +166,15 @@ class _TimelineComposerState extends State<TimelineComposer> {
         !['https', 'http'].contains(uri.scheme) ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty) {
-      throw StateError('请输入有效的 HTTP 或 HTTPS 网址');
+      throw ValidationError(context.l10n.invalidPostUrl);
     }
     return value;
   }
 
   Future<void> loadPreview() async {
+    final strings = context.l10n;
     setState(() {
-      stage = '正在获取预览…';
+      stage = strings.fetchingPreview;
       error = null;
       preview = null;
     });
@@ -178,7 +187,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
       );
       if (valid && value == url.text.trim()) preview = info;
     } catch (e) {
-      if (valid) error = e is StateError ? e.message : '无法获取预览，仍可发布原网址';
+      if (valid) {
+        error = e is ValidationError ? e.message : strings.postPreviewFailed;
+      }
     } finally {
       if (mounted) setState(() => stage = null);
     }
@@ -197,14 +208,18 @@ class _TimelineComposerState extends State<TimelineComposer> {
         ),
       );
     }
-    if (clip && video == null) throw StateError('请先选择视频');
-    if (!clip && images.isEmpty && text.isEmpty) throw StateError('请写下文字或添加图片');
+    if (clip && video == null) {
+      throw ValidationError(context.l10n.selectVideoFirst);
+    }
+    if (!clip && images.isEmpty && text.isEmpty) {
+      throw ValidationError(context.l10n.emptyPost);
+    }
     final tasks = [...images, ?video];
     final ids = <String>[];
     for (final task in tasks) {
       if (!valid || !api.active) throw const TimelineCancelled();
       setState(() {
-        stage = '上传附件 ${ids.length + 1}/${tasks.length}';
+        stage = context.l10n.uploadItem(ids.length + 1, tasks.length);
         progress = 0;
       });
       final result = await api.model.media.upload(task, (v) {
@@ -230,7 +245,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
   Future<void> publish() async {
     if (stage != null || !api.active) return;
     setState(() {
-      stage = '准备发布…';
+      stage = context.l10n.preparingPost;
       error = null;
     });
     try {
@@ -240,7 +255,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
       );
       if (!valid || !api.active) throw const TimelineCancelled();
       setState(() {
-        stage = '正在发布…';
+        stage = context.l10n.posting;
         progress = null;
       });
       await api.call('PublishPost', pending!, pb.PostResponse.fromBuffer);
@@ -249,7 +264,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
       if (!valid) return;
       if (rejected(e)) pending = null;
       setState(() {
-        error = pending == null ? timelineError(e) : '发布结果尚未确认，重试会沿用同一条动态。';
+        error = pending == null
+            ? context.l10n.errorText(e)
+            : context.l10n.postPending;
         stage = null;
         progress = null;
       });
@@ -260,10 +277,10 @@ class _TimelineComposerState extends State<TimelineComposer> {
   Widget build(BuildContext context) {
     if (!api.current) return const SizedBox.shrink();
     final title = clip
-        ? '发布视频'
+        ? context.l10n.postVideo
         : link
-        ? '分享链接'
-        : '发布动态';
+        ? context.l10n.shareLink
+        : context.l10n.newPost;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -273,7 +290,11 @@ class _TimelineComposerState extends State<TimelineComposer> {
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
               onPressed: stage == null && api.current ? publish : null,
-              child: Text(pending != null && stage == null ? '重试' : '发布'),
+              child: Text(
+                pending != null && stage == null
+                    ? context.l10n.retry
+                    : context.l10n.publish,
+              ),
             ),
           ),
         ],
@@ -293,8 +314,8 @@ class _TimelineComposerState extends State<TimelineComposer> {
                   maxLines: 9,
                   maxLength: 3000,
                   autofocus: !link,
-                  decoration: const InputDecoration(
-                    hintText: '分享这一刻…',
+                  decoration: InputDecoration(
+                    hintText: context.l10n.postHint,
                     border: InputBorder.none,
                   ),
                 ),
@@ -309,8 +330,8 @@ class _TimelineComposerState extends State<TimelineComposer> {
                       preview = null;
                       error = null;
                     }),
-                    decoration: const InputDecoration(
-                      labelText: '网址',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.url,
                       hintText: 'https://',
                       prefixIcon: Icon(Icons.link),
                     ),
@@ -320,11 +341,11 @@ class _TimelineComposerState extends State<TimelineComposer> {
                     child: TextButton.icon(
                       onPressed: frozen ? null : loadPreview,
                       icon: const Icon(Icons.language),
-                      label: const Text('获取网页预览'),
+                      label: Text(context.l10n.getPreview),
                     ),
                   ),
-                  const Text(
-                    '获取预览会访问该网站。也可以直接发布原网址。',
+                  Text(
+                    context.l10n.previewPrivacy,
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
                   if (preview case final info?)
@@ -355,18 +376,24 @@ class _TimelineComposerState extends State<TimelineComposer> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          '试播 · ${videoLength(duration.inMilliseconds)}',
+                          context.l10n.playPreview(
+                            videoLength(duration.inMilliseconds),
+                          ),
                         ),
                         onTap: () => showDialog<void>(
                           context: context,
                           useRootNavigator: false,
-                          builder: (_) => videoPlayer(video!.file),
+                          builder: (_) => videoPlayer(context, video!.file),
                         ),
                       ),
                     OutlinedButton.icon(
                       onPressed: frozen ? null : () => pick(movie: true),
                       icon: const Icon(Icons.videocam_outlined),
-                      label: Text(video == null ? '选择视频' : '更换视频'),
+                      label: Text(
+                        video == null
+                            ? context.l10n.chooseVideo
+                            : context.l10n.replaceVideo,
+                      ),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -392,7 +419,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    clip ? '可选封面' : '添加图片',
+                                    clip
+                                        ? context.l10n.optionalCover
+                                        : context.l10n.addImage,
                                     style: const TextStyle(fontSize: 13),
                                   ),
                                 ],
@@ -406,7 +435,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        '${images.length}/9 张 · 点击箭头可调整顺序',
+                        context.l10n.reorderPhotos(images.length),
                         style: const TextStyle(color: muted, fontSize: 12),
                       ),
                     ),
@@ -448,7 +477,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
           Align(
             alignment: Alignment.topRight,
             child: IconButton.filled(
-              tooltip: '移除图片',
+              tooltip: context.l10n.removeImage,
               style: IconButton.styleFrom(backgroundColor: Colors.black54),
               onPressed: frozen
                   ? null
@@ -460,7 +489,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
             Align(
               alignment: Alignment.bottomLeft,
               child: IconButton.filled(
-                tooltip: '向前移动',
+                tooltip: context.l10n.moveEarlier,
                 style: IconButton.styleFrom(backgroundColor: Colors.black54),
                 onPressed: frozen
                     ? null

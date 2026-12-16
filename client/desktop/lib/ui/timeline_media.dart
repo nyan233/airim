@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+
 import '../core/media_transfers.dart';
 import '../core/timeline_api.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/timeline/api.pb.dart' as pb;
+import '../l10n/strings.dart';
 import 'media_bubble.dart';
 import 'platform_playback.dart';
 import 'theme.dart';
@@ -100,12 +103,12 @@ class PostBody extends StatelessWidget {
                           id: body.video.coverId,
                         ),
                       ),
-                    const Center(
+                    Center(
                       child: Icon(
                         Icons.play_circle_fill_rounded,
                         size: 52,
                         color: Colors.white,
-                        semanticLabel: '播放视频',
+                        semanticLabel: context.l10n.playVideo,
                         shadows: [Shadow(blurRadius: 8)],
                       ),
                     ),
@@ -170,7 +173,7 @@ class _PhotoState extends State<_Photo> {
           if (s.hasError) {
             return Center(
               child: IconButton(
-                tooltip: '重新加载图片',
+                tooltip: context.l10n.reloadImage,
                 icon: const Icon(Icons.refresh),
                 onPressed: () => setState(() => data = read()),
               ),
@@ -191,7 +194,7 @@ class _PhotoState extends State<_Photo> {
               s.data!,
               fit: BoxFit.cover,
               cacheWidth: 680,
-              semanticLabel: '查看原图',
+              semanticLabel: context.l10n.originalImage,
               errorBuilder: (_, _, _) =>
                   const Icon(Icons.broken_image_outlined),
             ),
@@ -240,20 +243,20 @@ class _ViewerState extends State<_Viewer> {
 
   void revalidate() {
     if (!api.active || !ready) {
-      stop('页面状态已变化，请重新打开');
+      stop(context.l10n.reopenPage);
     } else {
       unawaited(check());
     }
   }
 
-  void stop([String message = '该动态已不可见']) {
+  void stop([String? message]) {
     if (!mounted || error != null) return;
     verification++;
     timer?.cancel();
     expiry?.cancel();
     setState(() {
       ready = false;
-      error = message;
+      error = message ?? context.l10n.postUnavailable;
     });
   }
 
@@ -268,7 +271,7 @@ class _ViewerState extends State<_Viewer> {
       return true;
     } catch (e) {
       if (mounted && id == verification) {
-        stop(e is StateError ? e.message : '无法确认访问权限，已停止查看');
+        stop(context.l10n.errorText(e, fallback: context.l10n.viewStopped));
       }
       return false;
     }
@@ -308,7 +311,7 @@ class _ViewerState extends State<_Viewer> {
       timer = Timer.periodic(const Duration(seconds: 20), (_) => check());
       setState(() => ready = true);
     } catch (e) {
-      stop(timelineError(e));
+      if (mounted) stop(context.l10n.errorText(e));
     }
   }
 
@@ -343,12 +346,12 @@ class _ViewerState extends State<_Viewer> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+            child: Text(context.l10n.close),
           ),
         ],
       );
     }
-    if (video != null) return videoPlayer(video!);
+    if (video != null) return videoPlayer(context, video!);
     return Dialog.fullscreen(
       backgroundColor: Colors.black,
       child: SafeArea(
@@ -360,15 +363,18 @@ class _ViewerState extends State<_Viewer> {
               child: Image.memory(
                 widget.photo!,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Center(
-                  child: Text('无法显示图片', style: TextStyle(color: Colors.white)),
+                errorBuilder: (_, _, _) => Center(
+                  child: Text(
+                    context.l10n.cannotShowImage,
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
             ),
             Align(
               alignment: Alignment.topRight,
               child: IconButton(
-                tooltip: '关闭',
+                tooltip: context.l10n.close,
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close, color: Colors.white),
               ),
@@ -385,13 +391,17 @@ String videoLength(int ms) {
   return '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, "0")}';
 }
 
-Widget videoPlayer(File file) => usesMobilePlayback
-    ? MobilePlaybackDialog(file: file, filename: '朋友圈视频', isVideo: true)
+Widget videoPlayer(BuildContext context, File file) => usesMobilePlayback
+    ? MobilePlaybackDialog(
+        file: file,
+        filename: context.l10n.momentsVideo,
+        isVideo: true,
+      )
     : PlaybackDialog(
         file: file,
         attachment: Attachment(
           resourceId: '',
-          filename: '朋友圈视频',
+          filename: context.l10n.momentsVideo,
           mime: 'video/mp4',
           size: file.lengthSync(),
           kind: msg.Kind.KIND_VIDEO,

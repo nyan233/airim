@@ -417,11 +417,79 @@
   "people": "People",
   "friendMoments": "View Moments and permissions",
   "paginationFailed": "Can’t load more. Refresh and try again.",
+  "newPost": "New post",
   "visibilityUnavailable": "Can’t load the current visibility setting.",
+  "textAndImages": "Text and photos",
+  "shareLink": "Share link",
   "video": "Video",
   "image": "Image",
+  "choosing": "Choosing…",
+  "chooseVideoAlbum": "Choose a video from photos",
+  "chooseFile": "Choose from files",
+  "imageLimit": "{count, plural, =1{You can add one more photo.} other{You can add up to {count} more photos.}}",
+  "@imageLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkingFile": "Checking file…",
+  "videoFormat": "Choose an MP4 or WebM video.",
+  "imageFormat": "Choose a JPG, PNG, GIF or WebP image.",
+  "videoDurationFailed": "Can’t read the video length. Choose another video.",
+  "invalidPostUrl": "Enter a valid HTTP or HTTPS address.",
+  "postPreviewFailed": "No preview available. You can still share the link.",
+  "selectVideoFirst": "Choose a video first.",
+  "emptyPost": "Write something or add a photo.",
+  "uploadItem": "Uploading file {index} of {total}",
+  "@uploadItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "preparingPost": "Preparing post…",
+  "posting": "Posting…",
+  "postPending": "Posting is unconfirmed. Retrying will use the same post.",
+  "postVideo": "Post video",
+  "publish": "Post",
+  "postHint": "Share a moment…",
+  "url": "URL",
+  "previewPrivacy": "A preview will visit this site. You can also share just the link.",
+  "playPreview": "Preview · {duration}",
+  "@playPreview": {
+    "placeholders": {
+      "duration": {
+        "type": "Object"
+      }
+    }
+  },
+  "chooseVideo": "Choose video",
+  "replaceVideo": "Replace video",
+  "optionalCover": "Cover (optional)",
+  "addImage": "Add photo",
+  "reorderPhotos": "{count}/9 · Use the arrows to reorder",
+  "@reorderPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeImage": "Remove photo",
+  "moveEarlier": "Move earlier",
+  "playVideo": "Play video",
+  "reloadImage": "Reload image",
   "reopenPage": "This page has changed. Open it again.",
   "postUnavailable": "This post is no longer available.",
+  "viewStopped": "Can’t verify access. Viewing stopped.",
+  "cannotShowImage": "Can’t display image",
+  "momentsVideo": "Moments video",
   "nameRequired": "Enter a display name.",
   "profileSaved": "Profile saved",
   "avatarSaved": "Profile picture saved",

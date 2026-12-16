@@ -325,7 +325,7 @@ class _TimelinePageState extends State<TimelinePage> {
             for (final k in PostKind.values)
               ListTile(
                 leading: Icon(k.icon, color: green),
-                title: Text(k.label),
+                title: Text(k.label(context)),
                 onTap: () => Navigator.pop(ctx, k),
               ),
           ],
@@ -554,7 +554,7 @@ class _TimelinePageState extends State<TimelinePage> {
               children: [
                 Icon(kind.icon, size: 19, color: green),
                 const SizedBox(width: 12),
-                Text(kind.label),
+                Text(kind.label(context)),
               ],
             ),
           ),
