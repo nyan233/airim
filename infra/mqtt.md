@@ -6,7 +6,7 @@
 
 服务实现放在 `infra/service/mqtt/`，入口为该目录的 `main.go`，Go 客户端放在 `client/`，共用 `infra/go.mod`。内部控制接口定义在 `pb/infra/mqtt/`，由 `service-gen` 生成骨架、客户端和 RPC 端口记录。
 
-`services.json` 为服务登记各自唯一的 `rpc` 和 `mqtt_ws` 端口。RPC 用于内部发布和设备连接管理，WebSocket listener 接受客户端的 MQTT 连接。正式部署使用 [Docker Swarm](deploy/README.md)，Compose 用于本地开发，Swarm 通过 `AIRIM_MQTT_REPLICAS` 配置副本数，Compose 运行单实例。nameserver 登记内部 RPC 节点，外部 WebSocket 地址由部署配置统一提供给所有客户端，端口号来自全局服务描述。
+`services.json` 为服务登记各自唯一的 `rpc` 和 `mqtt_ws` 端口。RPC 用于内部发布和设备连接管理，WebSocket listener 接受客户端的 MQTT 连接。正式部署使用 [Docker Swarm](deploy/README.md)，Compose 用于本地开发，Swarm 通过 `AIRIM_MQTT_REPLICAS` 配置副本数，Compose 运行单实例。内部 RPC 通过 DNS 发现节点，外部 WebSocket 地址由部署配置统一提供给所有客户端，端口号来自全局服务描述。
 
 所有客户端统一采用 MQTT over WebSocket，包括原生客户端和浏览器。加密部署统一使用 WSS，客户端校验证书链及连接主机的 SAN，符合消息架构的部署 CA 约定。底层 broker 采用 Mochi MQTT，作为 Go 库嵌入服务。首版支持 MQTT 3.1.1 和 MQTT 5，使用 clean session/start，session expiry 为 0；完整连接限制见服务说明。
 
@@ -87,14 +87,14 @@ signature = lowercase_hex(HMAC-SHA256(device_key, message))
 
 上线和下线通过下文约定的 MQ topic 通知业务服务。业务服务消费上线事件后触发会话摘要检查和补同步提醒，下线事件可用于运维和业务感知。节点进程重启时需要让旧连接状态失效；多实例目标的节点租约、设备路由和跨节点接管约束见下节。
 
-各节点在进程内管理自己的活动连接。MQTT 通过 database 持久化设备凭证和设备状态，设备同步游标由业务服务维护。基础设施的 nameserver 节点注册和设备在线状态各自更新。
+各节点在进程内管理自己的活动连接。MQTT 通过 database 持久化设备凭证和设备状态，设备同步游标由业务服务维护。任务 DNS和设备在线状态各自更新。
 
 ### 多实例目标：统一入口与设备路由
 
 Swarm 默认运行一个副本，可按[部署说明](deploy/README.md#mqtt-扩容与升级)增加副本。
 
 - 登录响应通过 `mqtt_url` 返回部署配置的统一入口，所有客户端继续通过 WS/WSS 接入，端口来自 `services.json` 和部署映射。Swarm 目标部署以 `mode: ingress` 发布 WebSocket 底层 TCP 端口，每条新连接交给一个实例。入口高可用还要求主机名在某个入口节点失效后能够到达健康节点。
-- 设备连接所在实例登记 `(user_id, device_id) → (instance_id, connection_id)`。实例标识关联 nameserver 中可直达的内部 RPC 节点；设备路由与节点存活分别维护。路由写入、替换及清理使用持久化事务和连接代次条件，不能只靠各进程的本地连接表。
+- 设备连接所在实例登记 `(user_id, device_id) → (instance_id, connection_id)`。实例标识关联 `rpc.Discover` 结果中可直达的内部 RPC 节点；设备路由与节点存活分别维护。路由写入、替换及清理使用持久化事务和连接代次条件，不能只靠各进程的本地连接表。
 - 账号通知先确定业务允许接收的设备，再查询路由并按实例分组，通过 littlerpc 定向投递到持有连接的实例。内部调用不能经由客户端统一入口或随机选取另一个 MQTT 节点。目标实例复查设备归属、状态及连接代次；路由过期时重新查询，按既有事件 ID 去重。设备专属事件只发给指定设备。
 - 同设备在 B 实例重连后，用新连接代次替换 A 的路由，并摘除 A 的旧连接。A 后到的断开回调只有在路由仍匹配自身实例及连接代次时才能更新离线状态、生成离线事件。旧连接失去路由所有权后不能继续投递。
 - 节点租约失效后，仅对该实例仍拥有的连接进行条件清理；新节点启动不能把其他健康节点的设备统一置为离线。多实例的 presence outbox 发布还需保证每个分片只有一个有效发布者，接管时继续遵守已有分片顺序。

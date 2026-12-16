@@ -1,8 +1,8 @@
 # 服务指标与 Prometheus
 
-每个通过公共 `rpc.Serve` 或 `rpc.ServeWithLifecycle` 启动的服务会在原有 littlerpc 监听器注册 `prometheus.Metrics`。它以 `google.protobuf.Empty` 为输入，返回 `google.protobuf.BytesValue`，其中包含 Prometheus 文本快照。内部 Go 调用方使用 `rpc.FetchMetrics(ctx, nodeAddr)`，`nodeAddr` 为 nameserver 发现的具体节点地址。接口拒绝 gateway 转发，采集响应不进入 RPC 请求及响应日志。
+每个通过公共 `rpc.Serve` 或 `rpc.ServeWithLifecycle` 启动的服务会在原有 littlerpc 监听器注册 `prometheus.Metrics`。它以 `google.protobuf.Empty` 为输入，返回 `google.protobuf.BytesValue`，其中包含 Prometheus 文本快照。内部 Go 调用方使用 `rpc.FetchMetrics(ctx, nodeAddr)`，`nodeAddr` 为 `rpc.Discover` 发现的具体节点地址。接口拒绝 gateway 转发，采集响应不进入 RPC 请求及响应日志。
 
-`rpc-metrics` 从 `services.json` 取得 RPC 服务列表，再通过 nameserver 找到实例。Prometheus 通过 HTTP 发现实例，每次采集都由 `rpc-metrics` 直连指定节点的 littlerpc 方法，以 `service` 和 `instance` 区分时序。某个实例采集失败时，只有该实例的 `up` 变为 0。nameserver 一次刷新失败时沿用上次发现结果。部署时让每个副本公布实例自身可达的地址。
+`rpc-metrics` 从 `services.json` 取得 RPC 服务列表，再通过 `rpc.Discover` 的 DNS 和身份快照找到实例。Prometheus 通过 HTTP 发现实例，每次采集都由 `rpc-metrics` 直连指定节点的 littlerpc 方法，以 `service` 和 `instance` 区分时序。某个实例采集失败时，只有该实例的 `up` 变为 0。节点列表一次刷新失败时沿用上次发现结果。部署时让每个副本公布实例自身可达的地址。
 
 gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集器可以调用 `GET /metrics`。Swarm 配置通过 `tasks.gateway` 发现各副本地址，本地 Compose 采集单个 gateway。公网入口只转发业务请求，直接访问发布端口限制在可信网络。
 
@@ -12,7 +12,6 @@ gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集
 | --- | --- |
 | database | 活动显式事务、使用中的 SQL 连接、SQL 连接等待次数 |
 | metakv | 长轮询占用数、版本写冲突、Watch 忙碌拒绝次数 |
-| nameserver | 服务登记更新时的 metakv 版本冲突 |
 | MQ | 就绪状态、投递在途数、阻塞头分片数、订阅游标积压量、保留的消息字节数 |
 | MQTT | 就绪状态、在线设备数、CONNECT 认证拒绝、通知丢弃 |
 | storage | 上传在途数、已提交的新文件字节数 |

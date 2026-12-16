@@ -21,7 +21,7 @@
 
 - [metakv 订阅](../../../../infra/service/metakv/client/watch.go) 先 Get，再从该版本 Subscribe。回调成功才推进游标。`errors.Is(err, client.ErrCompacted)` 表示事件缺口。只关心最新状态时重新 Get 并续订，需要完整历史的业务应显式处理缺口。
 - [配置库](../../../../infra/config/README.md) 用 `NewTomlConfig` 或 `NewJsonConfig`。metakv 的配置 key 是 `config/<service>/<name>`。每次业务操作只 Load 一次快照，内部 map 和 slice 只读。运行时非法更新保留上个有效值，删除后检查 `Present`。
-- nameserver 的每个服务可能有多个节点。修改节点集合时冲突后重新合并，保留其他节点的并发注册。参见 `infra/service/nameserver/server_test.go`。
+- `infra/rpc/discovery.go` 按需解析 DNS。Swarm 使用 `tasks.<service>`。普通 RPC 随机选址，按节点 ID 定向时使用 `rpc.Discover` 确认任务身份。参见 `infra/rpc/discovery_test.go`。
 
 ## 区分服务间事件与终端通知
 

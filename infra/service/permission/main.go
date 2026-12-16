@@ -22,8 +22,8 @@ func main() {
 			metrics.Counter("permission_checks_allowed_total", "Successful checks with all permissions granted.", func() float64 { return float64(server.allowedChecks.Load()) }),
 		)
 		return rpc.ServeWithLifecycle(ctx, ServiceName, &rpcMethods{server: server}, rpc.Lifecycle{
-			Registered:       func() { server.ready.Store(true) },
-			BeforeUnregister: func() { server.ready.Store(false) },
+			Ready:       func() { server.ready.Store(true) },
+			BeforeDrain: func() { server.ready.Store(false) },
 		}, "gateway")
 	})
 }

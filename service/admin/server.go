@@ -13,22 +13,23 @@ import (
 	metakv "github.com/nyan233/airim/infra/service/metakv/client"
 	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
-	nameserver "github.com/nyan233/airim/infra/service/nameserver/client"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/admin/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
+	"github.com/valkey-io/valkey-go"
 )
 
 const rootAccount = "root"
 const initialPassword = "123456"
 
 type Server struct {
+	sessions    valkey.Client
 	db          *db.ORM
 	database    *db.Client
 	users       *user.Client
 	gateway     *gateway.Client
 	permissions *permission.Client
-	nameserver  *nameserver.Client
 	mq          *mq.Client
 	mqtt        *mqtt.Client
 	configs     *metakv.Client
@@ -46,8 +47,7 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		db: db.NewORM(databaseAddr), database: db.NewClient(databaseAddr),
 		users:       user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		permissions: permission.NewClient(os.Getenv("AIRIM_PERMISSION_ADDR")), registry: registry,
-		nameserver: nameserver.NewClient(os.Getenv("AIRIM_NAMESERVER_ADDR")),
-		mq:         mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
+		mq: mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
 		configs: metakv.NewClient(os.Getenv("AIRIM_METAKV_ADDR")),
 		gateway: gateway.NewClient(""),
 	}
@@ -70,8 +70,17 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	); err != nil {
 		return nil, err
 	}
-	return s, s.bootstrap(ctx)
+	if err := s.bootstrap(ctx); err != nil {
+		return nil, err
+	}
+	s.sessions, err = session.Open()
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { s.sessions.Close() }
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}

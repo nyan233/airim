@@ -4,7 +4,7 @@
 
 ## 启动和升级
 
-使用 [Compose 部署](../../infra/deploy/README.md) 或在仓库根目录运行 `go -C service/timeline run ./cmd`。业务服务通过 nameserver 发现依赖，RPC 默认端口为 19183。客户端请求发往网关的 `POST /api/timeline/<Method>`，由 `IM_SESSION_ID` 标识会话。`AuthorizeMedia` 只接受 media 服务内部调用。
+使用 [Compose 部署](../../infra/deploy/README.md) 或在仓库根目录运行 `go -C service/timeline run ./cmd`。业务服务通过 DNS 发现依赖，RPC 默认端口为 19183。客户端请求发往网关的 `POST /api/timeline/<Method>`，由 `IM_SESSION_ID` 标识会话。`AuthorizeMedia` 只接受 media 服务内部调用。
 
 升级时先更新 user 和 contact，再更新 media 和 timeline，最后更新客户端。user 启动时给偏好表补充拉黑版本并创建事件表，timeline 自动创建 [业务表与索引](schema.go)。发布图片或视频前，media 需要配置持久的 `AIRIM_MEDIA_STORAGE_KEY`。避免记录含会话、正文和媒体的请求与响应，部署配置中已将 timeline 的 RPC 请求和响应日志字节上限设为 0。
 

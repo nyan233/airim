@@ -2,7 +2,7 @@
 
 本文约定基础设施服务、开发工具，以及 airim 所有服务的部署和运维方式。下文标为「建议」的内容是首版实现提案，示例中的字段名和端口号用于说明约定。
 
-Agent 开发与排查可使用 [`$airim-infra`](../.agents/skills/airim-infra/SKILL.md)。例如「用 $airim-infra 排查服务已在 nameserver 注册，但新增接口仍返回 404 的原因」。
+Agent 开发与排查可使用 [`$airim-infra`](../.agents/skills/airim-infra/SKILL.md)。例如「用 $airim-infra 排查DNS 已能解析服务，但新增接口仍返回 404 的原因」。
 
 ## 仓库布局
 
@@ -22,6 +22,7 @@ infra/
   logging.md                   日志基础设施设计（JSON 日志与 VictoriaLogs）
   mqtt.md                      MQTT 设备接入与事件通知设计
   mq.md                        MQ 投递模式、管理与运维 RPC 设计
+  session/                     直接读写 Valkey 的共享 Go 会话包
   service/
     database/
       client/                  Go ORM 客户端
@@ -29,8 +30,6 @@ infra/
     metakv/
       client/                  Go KV 客户端
       main.go                  metakv 进程入口
-    nameserver/
-      main.go                  nameserver 进程入口
     gateway/
       main.go                  gateway 进程入口
     storage/
@@ -70,7 +69,7 @@ infra/
 ]
 ```
 
-端口号在整个数组中唯一，包括同一服务的不同用途。加载时检查服务名、端口用途、端口范围和重复分配；冲突应指出两处申请者。服务启动时按服务名和用途读取端口，成功监听后才向 nameserver 注册可达地址。端口文件描述静态分配，nameserver 记录运行中的节点；同一服务部署到不同主机时可以沿用它申请的端口。
+端口号在整个数组中唯一，包括同一服务的不同用途。加载时检查服务名、端口用途、端口范围和重复分配；冲突应指出两处申请者。服务启动时按服务名和用途读取端口，Swarm 通过任务 DNS 提供运行中的节点地址。端口文件描述静态分配；同一服务部署到不同主机时可以沿用它申请的端口。
 
 ## RPC 公共头
 
@@ -87,7 +86,7 @@ infra/
 
 `from_service` 由 RPC 客户端自动填为当前进程的服务名（由 `rpc.Main(service, ...)` 配置），因此下游看到的是直接调用方，而不是最初入口。`req_id` 由入口服务生成并沿调用链继续传播，用来关联一次外部请求。调用下游不需要手工修改 `from_service`；如果确实需要覆盖，可在调用前自行 `WithHeaders`，但当前实现总是以本进程服务名发送。
 
-服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认给 metakv、database、storage 设置 `gateway`，这样经网关转发的外部调用会被拒绝；metakv 仅对 gateway 自身控制面放行 Get/Put 专用 key `gateway/route-catalog/v1`，其余 key 和 Delete/Watch 仍拒绝。nameserver 需要被网关用于服务发现，不设置该变量。`from_service` 不是认证信息，该策略只作为内网边界和误配置防护，不能阻止内网调用方伪造头。
+服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认对 metakv、database、storage 拒绝来自 gateway 的请求。metakv 允许 gateway 读写 `gateway/route-catalog/v1`。`from_service` 用于内网边界和误配置防护，不能阻止内网调用方伪造头。
 
 ```go
 // from_service 由客户端自动附带；调用方只需要提供入口生成的 req_id。
@@ -135,7 +134,7 @@ service/profile/
 
 infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/service/<服务名>/main.go`，与同目录的 `server.go` 同属 `package main`。`main.go` 模板按服务名读取分配的 RPC 端口，构造 `Server`，调用生成的注册入口，再启动监听。建议注册入口按当前 proto 的方法表向 littlerpc 暴露方法。即使开发者暂时保留了从 proto 移除的 Go 方法，该方法也随下一次更新注册绑定而退出 RPC 接口。
 
-建议生成类型化的 `NewClient`。例如，调用方以 `profileclient` 导入 `service/profile/client`，用 `profileclient.NewClient(...)` 获取可复用的客户端，然后直接调用 `c.GetUser(ctx, req)`，得到对应的 PB 响应和 Go 错误。airim 的 RPC 客户端默认使用 PB 编解码，可通过客户端参数覆盖。构造函数封装服务名和 littlerpc 方法绑定，并接受服务发现配置。metakv、nameserver 等启动阶段还需要支持显式节点地址。PB 的 `go_package` 应指向唯一的 Go 包，跨服务引用同一个公共消息时复用其包，避免生成多份 Go 类型。
+建议生成类型化的 `NewClient`。例如，调用方以 `profileclient` 导入 `service/profile/client`，用 `profileclient.NewClient(...)` 获取可复用的客户端，然后直接调用 `c.GetUser(ctx, req)`，得到对应的 PB 响应和 Go 错误。airim 的 RPC 客户端默认使用 PB 编解码，可通过客户端参数覆盖。构造函数封装服务名和 littlerpc 方法绑定，并接受服务发现配置。PB 的 `go_package` 应指向唯一的 Go 包，跨服务引用同一个公共消息时复用其包，避免生成多份 Go 类型。
 
 ### 方法分文件与重复生成
 
@@ -166,12 +165,12 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-本地 Compose 挂载同一版本的 `services.json`，通过 `healthcheck` 和 `depends_on.condition: service_healthy` 表达启动依赖。metakv 监听后，nameserver 通过 `metakv` 和登记的 RPC 端口访问它，其余服务通过 `nameserver` 注册。Swarm 不沿用此启动依赖机制，需通过重试和重启策略恢复，内部引导地址与具体实例地址分开维护。[Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)
+本地 Compose 挂载同一版本的 `services.json`，通过 `healthcheck` 和 `depends_on.condition: service_healthy` 表达启动依赖。本地使用 Compose 服务名，Swarm 使用任务 DNS。Swarm 不沿用此启动依赖机制，需通过重试和重启策略恢复，内部引导地址与具体实例地址分开维护。[Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)
 
 ### 正式部署与扩容约定
 
 - 镜像预先构建并推送至所有节点可访问的仓库；Swarm 清单使用版本化 config 挂载 `services.json`，敏感文件使用 secrets。Swarm 不负责构建镜像。
-- gateway 和无状态业务服务优先开放多副本；nameserver 的多副本共享 metakv。每个 RPC 实例登记自身可达地址，补齐租约及异常失效清理后再验收扩容。
+- gateway 和无状态业务服务优先开放多副本。扩缩容时检查任务 DNS、网关元数据租约和按副本统计的请求量。
 - database、metakv、mq 和 storage 保持一个副本。MQTT 支持多副本，user 订阅设备上下线事件维护路由，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
 - 持久化服务使用独立数据卷并固定数据节点，默认 local volume 不会随任务跨节点迁移。更新采用 `stop-first`；存储格式变更前正常停机并备份，恢复时使用与备份格式兼容的镜像。
 
@@ -182,10 +181,10 @@ docker compose ps
 | `AIRIM_STORAGE_APPLY_TOKEN` | 可信调用方申请上传通道时在 `apply_token` 字段提供此凭证。终端上传文件只需要业务后端转交的临时上传地址。 |
 | `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。Compose 本地默认值为 `http://localhost:8081`，对外部署时指向 HTTPS 入口。 |
 | `AIRIM_GATEWAY_METHODS` | 逗号分隔的 `服务/方法` 列表。默认空，按已注册的 biz/external 路由转发。设置后只能进一步收窄范围。 |
-| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、database、storage 设置 `gateway`，拒绝经网关转发的外部调用；nameserver 因网关服务发现需要而不设置。 |
+| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、database、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
 | `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
 
-源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，可将 `AIRIM_METAKV_HOST`、`AIRIM_NAMESERVER_HOST` 和 `AIRIM_ADVERTISE_HOST` 设为 `127.0.0.1`。
+源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，按实际依赖把 `AIRIM_DATABASE_HOST`、`AIRIM_MQ_HOST`、`AIRIM_METAKV_HOST` 等设为 `127.0.0.1`。
 
 ## database
 
@@ -238,15 +237,15 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 **客户端与 CLI。** Go 客户端封装上述循环，`metakvctl watch` 复用它。RPC deadline 应长于本轮服务端等待上限；临时断线后退避重试，沿用最后处理成功的版本。重复收到的事件可按 key 和版本识别。取消 context 或退出 CLI 即停止续发请求，服务端等待最迟在本轮上限到达时结束。
 
-## nameserver
+## 服务发现
 
-nameserver 通过 metakv 客户端持久化服务节点，提供注册、发现和下架接口。注册记录至少包含服务名、节点标识和可达 RPC 地址；一个服务可以注册多个节点，database 只有一个。建议以一个服务名对应一个节点集合，增删节点时使用 metakv 的版本校验，冲突后重新读取并合并，避免并发注册相互覆盖。
+[RPC 的 DNS 存储](rpc/discovery.go) 实现 littlerpc `ns.Storage`。`services.json` 定义端口，Swarm 的 `tasks.<服务名>` 提供副本 IP。显式地址始终直连。
 
-1. 服务绑定所分配的端口并就绪后注册本节点。重复注册同一节点应更新原记录。
-2. 调用方按服务名发现可用节点，再通过 littlerpc 连接其中一个。服务存在但没有节点时，返回无可用节点。
-3. 正常停机时先摘除本节点，再完成在途调用并关闭监听。异常退出后的清理机制（如租约到期）待定。
-
-启动时需要打破发现依赖。建议 metakv 先监听，通过部署配置提供其初始主机地址；nameserver 按该地址和端口描述连接 metakv，启动后提供发现。其余服务通过配置的 nameserver 初始地址注册和发现，metakv 也可在 nameserver 就绪后补注册。
+1. Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`。本地和 Compose 默认直接解析服务名。`AIRIM_<SERVICE>_HOST` 覆盖主机名，Swarm 模式会在它前面加 `tasks.`。本地多进程可用 `AIRIM_<SERVICE>_RPC_ADDRS` 提供逗号分隔的 `host:port` 列表，按节点身份探测结果筛选。
+2. 首次访问一个服务时才发起查询。并发请求共用结果，每个请求可按自己的截止时间退出等待。后续读取内存快照，每 3 秒刷新，单次查询上限 2 秒。记录去重和排序后再比较。空记录或 NXDOMAIN 返回 `rpc.ErrNoNodes`，临时解析故障最多保留上次成功结果 30 秒。
+3. PB 和 JSON 客户端均使用 `WithNsSchemeRandom`。当前 littlerpc 的 `SyncMap118.Store` 使用 `LoadOrStore`，更新回调无法替换已缓存的服务。地址集合变化后，AirIM 从新快照等概率随机选一个地址传给同一个客户端，复用连接池。刷新期间仍可能命中刚退出的任务，RPC 层不自动重放请求。
+4. [rpc.Discover](rpc/node.go) 按需向各任务的内部 `airimNode.Identity` 校验服务名并取得 `AIRIM_NODE_ID`，后台更新，供 MQTT 定向投递、网关目录租约校验及逐节点监控使用。身份探测复用 RPC 端口，沿用调用方限制，不进入 HTTP 接口目录。
+5. 监听就绪后执行 `Ready`，服务另行向 gateway 续租接口元数据。停机前通过 `BeforeDrain` 停止接收新工作，`Drain` 处理剩余工作。MQTT 继续在数据库内校验槽位租约、连接代次与设备路由。
 
 ## storage
 
@@ -264,13 +263,13 @@ Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此�
 
 ## MQTT
 
-MQTT 服务使用 Mochi 提供统一 WebSocket 接入，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 database 持久化。设备上下线与 MQ outbox 同事务提交，通过有序 topic 按 device_id 分片通知业务服务。内部 RPC 接入 nameserver 和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
+MQTT 服务使用 Mochi 提供统一 WebSocket 接入，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 database 持久化。设备上下线与 MQ outbox 同事务提交，通过有序 topic 按 device_id 分片通知业务服务。内部 RPC 接入 DNS 发现和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
 
 ## MQ
 
 MQ 服务基于 nsqd 服务端代码裁剪改造的 Topic/Channel 和磁盘队列，通过 littlerpc 接收消息，并按 topic 和订阅配置调用业务服务。topic 配置保存在 metakv，支持 `ordered` 分片内串行和 `concurrent` 分片内并发两种投递模式。设备上下线使用有序模式，前序失败保留分片阻塞；图片审核等独立任务允许并发及独立重试。首版为单节点嵌入式核心，业务消息保留在分片日志中，完成状态与消费进度通过 PB 状态日志原子提交。
 
-MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册，正常下线先排空并摘除节点，再保存进度和关闭引擎。生产者、Go 客户端、mqctl 和综合管理平台通过服务发现调用 MQ；MQ 投递时按订阅中的服务名发现消费者实例。配置服务名和方法即可，无需固定 MQ 或消费者的实例地址。多节点消息归属与异常节点清理的边界见 [MQ 服务生命周期](mq.md#服务注册发现与生命周期)。
+MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再保存进度和关闭引擎。生产者、Go 客户端、mqctl 和综合管理平台通过服务发现调用 MQ；MQ 投递时按订阅中的服务名发现消费者实例。配置服务名和方法即可，无需固定 MQ 或消费者的实例地址。多节点消息归属与异常节点清理的边界见 [MQ 服务生命周期](mq.md#服务注册发现与生命周期)。
 
 所有 topic 共用 PB `Message`，使用 header 键值列表遍历保存和恢复 littlerpc 的公共头，新增普通 header 无须修改消息 PB 或 MQ 的逐字段代码。投递器从快照恢复 ctx 及日志字段，沿用 req_id，发送时设置 from_service=mq；消费者按现有规则将传入 call_id 作为 call_from_id 并生成新的 call_id。outbox 同样保存业务上下文，重试、重启和多订阅均可关联原始链路。消费尝试使用自己的超时与取消生命周期，旧的传输控制字段由 RPC 层覆盖。
 
@@ -282,7 +281,7 @@ MQ 自身以 `mq` 服务名注册到 nameserver，恢复就绪并监听后注册
 
 以 `POST /api/profile/GetUser` 为例：
 
-1. 网关检查 HTTP 方法、对外开放的路由和请求体的 JSON 语法，通过 nameserver 取得 `profile` 的节点地址。
+1. 网关检查 HTTP 方法、对外开放的路由和请求体的 JSON 语法，通过 `rpc.Discover` 取得 `profile` 的节点地址。
 2. 网关将请求体作为一个已编码的 JSON 参数调用 `GetUser`。例如，HTTP 请求体 `{"id":42}` 在 RPC 负载中仍是 JSON 对象。转发时须保留数值精度，并避免将整个对象再次编码为字符串或 Base64。
 3. 下游 JSON 编解码器将请求读入方法声明的 Go 请求类型，将处理结果编码为 JSON。网关取出响应负载，以 `application/json` 返回给 HTTP 调用方。
 
@@ -300,7 +299,7 @@ permission 使用 database 保存角色权限及 `key → role_id` 绑定。key 
 
 ## 指标监控
 
-RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 nameserver 发现的节点抓取，Prometheus 持久化历史时序供综合管理平台查询。公共 RPC 指标和各服务专属指标见 [服务监控说明](metrics/README.md)。
+RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 `rpc.Discover` 发现的节点抓取，Prometheus 持久化历史时序供综合管理平台查询。公共 RPC 指标和各服务专属指标见 [服务监控说明](metrics/README.md)。
 
 ## 日志
 

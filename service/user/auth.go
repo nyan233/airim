@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 // Register atomically creates an account and consumes its invitation. Session
@@ -125,13 +128,26 @@ func (s *Server) issueSession(ctx context.Context, user *model.User, now int64) 
 	}, nil
 }
 
+// Reserve a new ID once, outside retried database writes. Only a committed
+// business session can authorize a request, even if Set succeeded earlier.
+func (s *Server) newSessionToken(ctx context.Context, userID int64, deviceID string) (string, error) {
+	data, err := proto.Marshal(&pb.InspectSessionResponse{UserId: userID, DeviceId: deviceID})
+	if err != nil {
+		return "", err
+	}
+	key := strconv.FormatInt(userID, 10)
+	return s.setSession(ctx, &session.Session{
+		Type: "user", Key: key, RbacKey: "im:" + key, Data: data,
+	}, s.config.sessionTTL)
+}
+
 func (s *Server) createSession(ctx context.Context, userID, now int64) (string, int64, error) {
 	// Expired sessions are useless; drop them opportunistically so the table
 	// does not grow without bound. Failure here must not block a login.
 	if err := s.store.DeleteExpiredSessions(ctx, userID, now); err != nil {
 		slog.Warn("delete expired sessions failed", "user_id", userID, "error", err)
 	}
-	token, err := newSessionToken()
+	token, err := s.newSessionToken(ctx, userID, "")
 	if err != nil {
 		return "", 0, err
 	}

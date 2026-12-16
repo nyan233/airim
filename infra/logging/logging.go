@@ -266,6 +266,7 @@ var redactedKeys = map[string]struct{}{
 	"access_token":      {},
 	"refresh_token":     {},
 	"session_token":     {},
+	"session_id":        {},
 	"credential":        {},
 	"credentials":       {},
 	"connection_string": {},

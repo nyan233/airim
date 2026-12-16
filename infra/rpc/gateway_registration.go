@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Registration is independent of nameserver readiness. Periodic publication
+// Catalog publication runs independently of DNS discovery. Periodic publication
 // restores the catalog after a gateway restart without restarting services.
 func announceGatewayMetadata(ctx context.Context, service, node string, handler any) {
 	source, ok := handler.(interface {

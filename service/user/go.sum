@@ -30,8 +30,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 h1:iZt2+MFiClVeCBgO1nFcMjwNlvsY673UdPo1JgfpUGQ=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1/go.mod h1:NZCBvDdUkk5VIaa5DFSucQV+BhllNBFu0CsQKSSNaTk=
-github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c h1:ES2dse60PNF+o4EZQIO7tDLmWpB9xFO7wyxAGq8YPhs=
-github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c/go.mod h1:w5BQJrfgzoXJ9dYUHiv/e6p2ta8FA0JTqTljZA2zEIw=
+github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1 h1:wPAlrPtT2wmLjmkem4k4YFVdtnS12csddTW1F3HaND0=
+github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1/go.mod h1:w5BQJrfgzoXJ9dYUHiv/e6p2ta8FA0JTqTljZA2zEIw=
 github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f h1:X3ShfaUAKfTB1BPxnLguaCQZ1hYMm3saI9Ahn1FzGTQ=
 github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f/go.mod h1:SIn/7LgEZOjaVlkyinW+UK+NQau3phm6Lh7Oz2UC3LY=
 github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f h1:oNT407anIoAlMQKZ7m/+TPUvS38vQSH1JXwjlliwPiY=
@@ -66,6 +66,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/twitchyliquid64/golang-asm v0.15.1 h1:SU5vSMR7hnwNxj24w34ZyCi/FmDZTkS4MhqMhdFk5YI=
 github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2+aY1QWCk3Cedj/Gdt08=
+github.com/valkey-io/valkey-go v1.0.69 h1:1wxexW0IhBFkRsbjz5Zfbd7EYDv18FP9ugHIakuQ/SE=
+github.com/valkey-io/valkey-go v1.0.69/go.mod h1:bHmwjIEOrGq/ubOJfh5uMRs7Xj6mV3mQ/ZXUbmqpjqY=
 github.com/zbh255/bilog v0.3.4 h1:uw81gmMxoElINN3TeFc4t0hGSPQOHQ2my4bQ3yZ/khw=
 github.com/zbh255/bilog v0.3.4/go.mod h1:+pxO/QrcJt6Z8sHU5FtuswYohdPgft0+ydS2lziHOp4=
 go.uber.org/atomic v1.6.0/go.mod h1:sABNBOSYdrvTF6hTgEIbc7YasKWGhgEQZyfxyTvoXHQ=

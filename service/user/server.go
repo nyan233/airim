@@ -15,17 +15,17 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
+	"github.com/nyan233/airim/infra/session"
 	group "github.com/nyan233/airim/service/group/client"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
 const (
-	defaultSessionTTL   = 30 * 24 * time.Hour
-	defaultStorageURL   = "http://localhost:8081"
-	maxAvatarBytes      = 5 << 20
-	maxAvatarURLBytes   = 2048
-	sessionTokenEntropy = 32
+	defaultSessionTTL = 30 * 24 * time.Hour
+	defaultStorageURL = "http://localhost:8081"
+	maxAvatarBytes    = 5 << 20
+	maxAvatarURLBytes = 2048
 )
 
 var (
@@ -53,6 +53,8 @@ type serverConfig struct {
 // Server implements the user RPC methods. Create it with NewFromEnv or the
 // package-internal constructor used by tests.
 type Server struct {
+	setSession     func(context.Context, *session.Session, time.Duration) (string, error)
+	closeSessions  func()
 	discoveryKey   []byte
 	contactIssuer  string
 	qrTTL          time.Duration
@@ -103,13 +105,21 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		return nil, fmt.Errorf("migrate user schema: %w", err)
 	}
 	store := &databaseStore{orm: orm}
-	// An empty address uses service discovery through nameserver.
+	// An empty address uses on-demand service discovery.
 	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
 	server := newServer(store, uploader, config)
 	server.orm = orm
 	if err := server.initDiscovery(ctx); err != nil {
 		return nil, err
 	}
+	sessions, err := session.Open()
+	if err != nil {
+		return nil, err
+	}
+	server.setSession = func(ctx context.Context, v *session.Session, ttl time.Duration) (string, error) {
+		return session.Set(ctx, sessions, v, ttl)
+	}
+	server.closeSessions = sessions.Close
 	server.mqttURL = mqttURL
 	server.mqtt = mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))
 	server.groups = group.NewClient(os.Getenv("AIRIM_GROUP_ADDR"))
@@ -120,13 +130,15 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	return server, nil
 }
 
+func (s *Server) Close() { s.closeSessions() }
+
 func sessionTTLFromEnv() (time.Duration, error) {
 	raw := os.Getenv("AIRIM_SESSION_TTL")
 	if raw == "" {
 		return defaultSessionTTL, nil
 	}
 	ttl, err := time.ParseDuration(raw)
-	if err != nil || ttl <= 0 {
+	if err != nil || ttl < time.Second {
 		return 0, fmt.Errorf("invalid AIRIM_SESSION_TTL %q", raw)
 	}
 	return ttl, nil

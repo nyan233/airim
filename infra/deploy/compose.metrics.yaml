@@ -24,7 +24,7 @@ services:
       - source: registry
         target: /etc/airim/services.json
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
     restart: unless-stopped
 
   prometheus:

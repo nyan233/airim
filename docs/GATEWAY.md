@@ -24,15 +24,26 @@ service example {
 
 ## 注册与恢复
 
-服务在 RPC 监听就绪后，独立于 nameserver 注册流程向 gateway 的内部 RPC 8083 调用 `RegisterService`，上报服务名、节点标识与接口元数据。失败后指数退避，成功后每 10 秒续期；停机时取消该协程。gateway 校验调用方服务名必须与上报服务一致。
+服务在 RPC 监听就绪后，向 gateway 的内部 RPC 8083 调用 `RegisterService`，上报服务名、节点标识与接口元数据。失败后指数退避，成功后每 10 秒续期；停机时取消该协程。gateway 校验调用方服务名必须与上报服务一致。
 
-节点元数据租约为 45 秒。滚动部署期间只开放活跃节点共同支持的外部方法；内部可见性和较保守的默认额度优先。转发只选择同时存在于 nameserver 和有效目录中的节点。租约过期的节点不能通过旧发现记录继续接收流量。更改可见性后仍应保留业务端鉴权，已进入执行中的请求不追溯取消。
+节点元数据租约为 45 秒。滚动部署期间只开放活跃节点共同支持的外部方法；内部可见性和较保守的默认额度优先。转发按 `rpc.Discover` 核对 DNS 任务的节点 ID，从具有有效目录租约的节点中随机选择。租约过期的节点不能通过旧发现记录继续接收流量。更改可见性后仍应保留业务端鉴权，已进入执行中的请求不追溯取消。
 
-目录和管理员覆盖保存在 metakv 的 `gateway/route-catalog/v1`，采用 CAS 防止多个 gateway 并发丢失更新。gateway 只获准对该专用 key 执行 Get/Put，不能读取其他 metakv 数据。其控制面存储、服务发现调用不会开放为 HTTP 路由。
+目录和管理员覆盖保存在 metakv 的 `gateway/route-catalog/v1`，采用 CAS 防止多个 gateway 并发丢失更新。metakv 对 gateway 仅例外放行该 key 的 Get/Put。任务 DNS 和内部 `airimNode.Identity` 负责实例发现，均不开放为 HTTP 路由。
 
 ## 限流与身份
 
-全部 gateway 使用同一个 Valkey 令牌桶空间，按“接口 + 身份”共享额度。登录用户通过业务服务验证后按用户 ID 计数；管理员和 IM 用户使用不同身份命名空间。匿名请求按来源 IP 计数，不能从请求自报的用户 ID 推导身份。身份缓存仅用于选择桶，不替代业务服务对每次请求的授权检查。
+Gateway [提取 HTTP 凭据](../infra/service/gateway/adminweb.go)，调用 [session.Get](../infra/session/session.go) 直接从 Valkey 读取会话。只用记录中的 `type` 和 `rbac_key` [选择限流主体](../infra/service/gateway/identity.go)。所有网关共用 Valkey 令牌桶，已识别的请求按「路由 + rbac_key」计数。同一用户多设备、多次登录共享一份额度。HTTP 头和请求体都不能指定限流主体。
+
+| 凭据来源 | 线上格式 | 预期 type | rbac_key 示例 |
+|---|---|---|---|
+| `IM_SESSION_ID` | UUID | `user` | `im:42` |
+| `ADMIN_SESSION_ID` | `adm_` + UUID | `admin` | `admin:42` |
+| `MERCHANT_SESSION_ID` | `mer_` + UUID | `merchant` | `merchant:42` |
+| `BOT_TOKEN` | `bt_` + UUID | `bot` | `bot:42` |
+
+网关去掉协议前缀再查询 UUID，转发时保留完整凭据。仅校验成功且类型匹配才注入 `session_token`。匿名请求、缺失、格式无效、查无记录或类型不匹配的凭据按来源 IP 计数，转发时移除会话字段。业务照常执行身份认证、撤销和权限检查。限流身份解析无需调用 user、admin 或 bot，不再有网关本地的身份探测并发上限或身份缓存。
+
+排查 503 时可按[网关返回的原因](../infra/service/gateway/gateway.go)区分阶段。`rate limit identity unavailable` 表示 Valkey 会话查询超时、读取失败或记录损坏，网关在扣令牌前拒绝请求。`rate limiter unavailable` 表示共享令牌桶操作失败。两种错误都不会降级放行。
 
 Lua 脚本在 Valkey 原子执行补充、检查、消费及 TTL 更新，并使用 Valkey 的时间。修改配置不会生成新的桶绕过旧余额；较旧配置不能覆盖桶中已看到的新版本。只有可信代理来源可以影响转发 IP 解析。
 
@@ -48,7 +59,7 @@ PB 默认值与管理员覆盖分别保存。服务重启、重复注册和 PB �
 
 ## 运维边界
 
-Valkey 保存短期计数，metakv 保存持久化配置。Valkey 重启和异步复制故障切换可能重置部分短期额度，因此限流不提供业务事务的一次性保证；邀请码、消息幂等仍由业务数据库保障。当前部署为单实例 Valkey，扩容与高可用需要明确主从或集群设计。
+Valkey 保存会话和令牌桶，metakv 保存持久化配置。默认清单的 Valkey 没有持久化，重启可能丢失会话和短期额度。从旧版随机令牌升级时先启用 Valkey，再一起切换签发方和网关。旧版随机凭据没有对应的会话记录，需要重新登录或轮换机器人令牌。配置、操作影响和验证见[部署说明](../infra/deploy/README.md)。
 
 内部 RPC 沿用项目现有受信网络与 from_service 标识，不应发布到公网；该标识不是加密身份认证。接口开放范围在 gateway HTTP 转发入口校验，不能代替业务服务自身的身份和权限校验。
 
@@ -56,7 +67,7 @@ Valkey 保存短期计数，metakv 保存持久化配置。Valkey 重启和异�
 
 唯一 API 入口为 gateway，adminweb 独立 HTTP provider 只提供页面，并将 `/api/` 转发到统一网关。adminweb → gateway → admin 是管理 API 的调用链路；gateway 不再打包或提供管理页面，也不再部署 admin-gateway。
 
-HTTP 凭据由请求头提供：IM 服务使用 `IM_SESSION_ID`，admin 服务使用 `ADMIN_SESSION_ID`。网关根据目标服务只读取对应 Header，移除请求体里的会话字段后，将 Header 值填入内部 RPC 的 session_token。两种 Header 不互相替代，缺失 Header 时不会回退到请求体。登录响应仍返回 session_token，RPC/FFI PB 无需变更。旧 HTTP 客户端必须随本次发布升级。
+HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的各外部方法用 PB 元数据指定凭据域。网关移除请求体里的会话字段，缺失 Header 时不会回退到请求体。登录响应继续使用 `session_token`，RPC/FFI PB 无需变更。
 
 Go 1.24 原生协议配置同时开启 HTTP/1.1、HTTPS HTTP/2 和明文 prior-knowledge HTTP/2（h2c）。adminweb provider 的容器内 API 转发使用 h2c。浏览器直接使用 HTTP/2 需要 HTTPS；明文网页连接仍可使用 HTTP/1.1。网关通过 `AIRIM_GATEWAY_TLS_CERT` 与 `AIRIM_GATEWAY_TLS_KEY` 同时配置证书和私钥路径后启用 TLS；使用部署 override 挂载证书，并将 adminweb 的 ADMIN_API_URL 改为对应 HTTPS 域名，配置受信任 CA。默认容器内明文通信不要求证书。不要用跳过证书验证的方式部署 HTTPS。
 

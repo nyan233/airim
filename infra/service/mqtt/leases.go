@@ -13,8 +13,6 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	ns "github.com/nyan233/airim/infra/service/nameserver/client"
-	nspb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 )
 
 const (
@@ -273,11 +271,7 @@ func (s *databaseStore) reap(ctx context.Context) error {
 	}); err != nil || len(expired) == 0 {
 		return err
 	}
-	names := ns.NewClient("")
-	nodes, err := names.Discover(ctx, &nspb.DiscoverRequest{Service: ServiceName})
-	if err != nil {
-		return err
-	}
+
 	for _, l := range expired {
 		node, ok := strings.CutPrefix(l.Id, nodePrefix)
 		if !ok || node == s.nodeID {
@@ -286,24 +280,7 @@ func (s *databaseStore) reap(ctx context.Context) error {
 		if err := s.reconcile(ctx, node, pb.PresenceReason_NODE_RESTART); err != nil {
 			return err
 		}
-		for _, n := range nodes.Nodes {
-			if n.NodeId != node {
-				continue
-			}
-			// A replacement advertises its own task address. Unregister only the
-			// expired entry observed before cleanup, never an arbitrary slot.
-			current, err := db.First[model.Lease](ctx, s.orm, eq("id", l.Id))
-			if err != nil {
-				return err
-			}
-			if current != nil && current.Owner == l.Owner && current.ExpiresAtMs <= time.Now().UnixMilli() {
-				if _, err = names.Unregister(ctx, &nspb.UnregisterRequest{Service: ServiceName, NodeId: node, Address: n.Address}); err != nil {
-					return err
-				}
-			}
-		}
-		// Keep the tombstone until deregistration succeeds. A replacement
-		// changes owner, so a retry cannot delete its lease.
+		// A replacement for this slot has a different owner. Never delete its lease.
 		if _, err := s.orm.Delete(ctx, &model.Lease{}, eq("id", l.Id), eq("owner", l.Owner), db.Where{Column: "expires_at_ms", Comparison: db.LessOrEqual, Value: now}); err != nil {
 			return err
 		}

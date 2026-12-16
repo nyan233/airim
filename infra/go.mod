@@ -10,7 +10,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/mochi-mqtt/server/v2 v2.7.9
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
-	github.com/nyan233/littlerpc v0.4.8-0.20261202190243-38207ab7090c
+	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
 	github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f
 	github.com/pelletier/go-toml/v2 v2.3.1

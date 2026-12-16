@@ -1,6 +1,6 @@
 # permission RBAC 权限服务
 
-permission 是 infra 内部服务，使用 littlerpc，向 nameserver 登记节点。角色、权限配置和主体绑定通过 database ORM 持久化，不依赖 user 表、不保存本地授权缓存。入口为本目录 `main.go`，共享 `infra/go.mod`。[RPC 契约](../../../pb/infra/permission/api.proto) · [表模型](../../../pb/infra/permission/model.proto)
+permission 是 infra 内部服务，使用 littlerpc，通过 DNS 发现节点。角色、权限配置和主体绑定通过 database ORM 持久化，不依赖 user 表、不保存本地授权缓存。入口为本目录 `main.go`，共享 `infra/go.mod`。[RPC 契约](../../../pb/infra/permission/api.proto) · [表模型](../../../pb/infra/permission/model.proto)
 
 ## 权限模型
 
@@ -32,7 +32,7 @@ permission 是 infra 内部服务，使用 littlerpc，向 nameserver 登记节�
 | `SetSubjectRole` | 原子替换 key 的唯一角色；role_id 为空时撤销绑定 |
 | `GetSubject` / `ListSubjects` | 读取主体绑定及版本，或按 key 分页查询 |
 | `Check` | 返回逐项允许结果、匹配角色、all_allowed 和主体绑定版本 |
-| `GetNodeStatus` | 检查注册就绪及 database 可用性，供内部探针使用 |
+| `GetNodeStatus` | 检查监听就绪及 database 可用性，供内部探针使用 |
 
 PutRole 和 SetSubjectRole 使用 `expected_version`：0 表示首次创建，修改时必须携带查询到的当前版本；成功后版本递增。DeleteRole 要求正版本。冲突返回 `PERMISSION_VERSION_CONFLICT`，调用方重新读取并确认目标后再修改，不自动覆盖并发变更。响应丢失时先读取当前配置及版本，确认上次操作是否已生效，再决定是否重试。
 
@@ -48,7 +48,7 @@ PutRole 和 SetSubjectRole 使用 `expected_version`：0 表示首次创建，�
 
 业务服务负责认证调用者，将可信身份映射为 key，再调用 Check 或客户端 Require。授权管理接口只供可信内部后端/运维工具调用；综合管理平台后端必须自行验证操作者身份和管理权限，不能让终端任意指定待鉴权的 key 或直接调用授权写接口。公共 from_service 策略用于内网调用约束，不能替代用户认证。当前没有自动给所有业务 RPC 注入 RBAC 检查，具体权限名由各业务接口定义并接入。
 
-Go 客户端传空地址即使用 nameserver，也支持显式地址和 JSON codec：
+Go 客户端传空地址即使用 DNS 发现节点，也支持显式地址和 JSON codec：
 
 ```go
 permissions := permissionclient.NewClient("")
@@ -78,9 +78,9 @@ if err := permissions.Require(ctx, "user:42", "image.review"); err != nil {
 docker compose -f infra/deploy/compose.yaml up -d --build permission
 ```
 
-启动依赖 database、nameserver 及 metakv；permission 无本地数据卷，RPC 端口 **9072** 登记在根目录 `services.json`，不发布到宿主机。启动完成表初始化和内置角色初始化、注册 nameserver 后，探针才报告就绪。Docker 镜像包含 `permissioncheck -addr host:9072`；该探针会检查 database，不只检查端口。
+启动依赖 database；permission 无本地数据卷，RPC 端口 **9072** 登记在根目录 `services.json`，不发布到宿主机。启动完成表初始化和内置角色初始化并登记节点后，探针才报告就绪。Docker 镜像包含 `permissioncheck -addr host:9072`；该探针会检查 database，不只检查端口。
 
-源码运行 `go -C infra run ./service/permission`；使用公共 `AIRIM_SERVICES_FILE`、`AIRIM_NAMESERVER_HOST`、`AIRIM_ADVERTISE_HOST`、`AIRIM_NODE_ID` 等配置。可选 `AIRIM_DATABASE_ADDR` 指定 database RPC 地址，默认通过服务发现访问。首次绑定超管使用可信内部 Go 客户端，服务不会猜测管理员 user_id。
+源码运行 `go -C infra run ./service/permission`；使用公共 `AIRIM_SERVICES_FILE`、`AIRIM_DISCOVERY_MODE`、`AIRIM_ADVERTISE_HOST`、`AIRIM_NODE_ID` 等配置。可选 `AIRIM_DATABASE_ADDR` 指定 database RPC 地址，默认通过服务发现访问。首次绑定超管使用可信内部 Go 客户端，服务不会猜测管理员 user_id。
 
 正式部署目标为 [Swarm](../../deploy/README.md)。服务本身共享 database，无本地授权状态；多副本部署仍需完成统一的实例地址与异常节点清理适配。首版清单运行一个实例。
 
@@ -91,4 +91,4 @@ go -C infra test ./service/permission/... ./cmd/permissioncheck
 AIRIM_PERMISSION_INTEGRATION=1 go -C infra test ./service/permission -run TestProcessRBACPersistenceAndDiscovery -count=1
 ```
 
-集成测试使用真实 metakv、nameserver、database、permission 子进程，覆盖单角色替换、撤权、超管、自定义角色、在用角色删除、版本冲突、分页、PB/JSON 调用、gateway 拒绝和进程/数据库重启恢复。
+集成测试使用真实 metakv、database、permission 子进程，覆盖单角色替换、撤权、超管、自定义角色、在用角色删除、版本冲突、分页、PB/JSON 调用、gateway 拒绝和进程/数据库重启恢复。

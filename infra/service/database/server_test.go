@@ -312,21 +312,21 @@ func TestORMRPC(t *testing.T) {
 		}
 		return l
 	}
-	testListener, nameserverListener := listen(), listen()
+	testListener, metakvListener := listen(), listen()
 	address := testListener.Addr().String()
 	dbPort := testListener.Addr().(*net.TCPAddr).Port
-	nsPort := nameserverListener.Addr().(*net.TCPAddr).Port
+	metaPort := metakvListener.Addr().(*net.TCPAddr).Port
 	_ = testListener.Close()
-	_ = nameserverListener.Close()
+	_ = metakvListener.Close()
 	config := filepath.Join(t.TempDir(), "services.json")
-	content := fmt.Sprintf(`[{"service":"database","ports":[{"kind":"rpc","port":%d}]},{"service":"nameserver","ports":[{"kind":"rpc","port":%d}]}]`, dbPort, nsPort)
+	content := fmt.Sprintf(`[{"service":"database","ports":[{"kind":"rpc","port":%d}]},{"service":"metakv","ports":[{"kind":"rpc","port":%d}]}]`, dbPort, metaPort)
 	if err := os.WriteFile(config, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("AIRIM_SERVICES_FILE", config)
 	t.Setenv("AIRIM_BIND_HOST", "127.0.0.1")
 	t.Setenv("AIRIM_ADVERTISE_HOST", "127.0.0.1")
-	t.Setenv("AIRIM_NAMESERVER_HOST", "127.0.0.1")
+	t.Setenv("AIRIM_METAKV_HOST", "127.0.0.1")
 	serveCtx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- serve(serveCtx, s) }()

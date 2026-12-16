@@ -6,14 +6,14 @@ MQ 基于 NSQ v1.3.0 的 nsqd 服务端代码裁剪改造 Topic、Channel、Mess
 
 ## 启动
 
-先启动 metakv 和 nameserver，再启动 MQ。服务恢复日志、去重索引和消费状态后，使用 `mq` 服务名注册到 nameserver；注册成功后才接受新发布和调度投递。正常退出摘除注册并排空在途工作。
+先启动 metakv，再启动 MQ。服务恢复日志、去重索引和消费状态，启动监听后接受新发布和调度投递。正常退出时先停止接收新工作，再排空在途工作。
 
 ```powershell
 go -C infra install ./cmd/mqctl
-docker compose -f infra/deploy/compose.yaml up -d --build metakv nameserver mq
+docker compose -f infra/deploy/compose.yaml up -d --build metakv mq
 ```
 
-本机运行时设置 `AIRIM_METAKV_HOST=127.0.0.1`、`AIRIM_NAMESERVER_HOST=127.0.0.1` 和可被其他服务访问的 `AIRIM_ADVERTISE_HOST`，然后执行 `go -C infra run ./service/mq`。默认本地数据目录为 `data/mq`，可通过 `AIRIM_DATA_DIR` 修改。RPC 端口从根目录 services.json 读取。
+本机运行时设置 `AIRIM_METAKV_HOST=127.0.0.1`，调用方设置 `AIRIM_MQ_HOST=127.0.0.1`，然后执行 `go -C infra run ./service/mq`。默认本地数据目录为 `data/mq`，可通过 `AIRIM_DATA_DIR` 修改。RPC 端口从根目录 services.json 读取。
 
 | 配置 | 行为 |
 | --- | --- |
@@ -25,7 +25,7 @@ MQ 复用 infra 公共 RPC perm 插件，按 `from_service` 校验调用方。�
 
 ## 配置和命令行
 
-mqctl 默认通过 nameserver 发现 MQ；`-addr HOST:PORT` 可用于显式连接。所有 flag 放在命令前，RPC 客户端自动附带 `from_service=mqctl`。配置及运维写请求必须带唯一 operation_id 和 reason；同操作重试沿用同一 ID 和完全相同的请求。资源更新的 expected_version 是 GetTopic/GetSubscription 返回的版本，创建时为 0。
+mqctl 默认通过 DNS 发现 MQ；`-addr HOST:PORT` 可用于显式连接。所有 flag 放在命令前，RPC 客户端自动附带 `from_service=mqctl`。配置及运维写请求必须带唯一 operation_id 和 reason；同操作重试沿用同一 ID 和完全相同的请求。资源更新的 expected_version 是 GetTopic/GetSubscription 返回的版本，创建时为 0。
 
 ```powershell
 mqctl -data '{"topic_config":{"name":"device.events","partitions":16,"mode":1,"max_inflight_per_partition":1,"max_bytes":268435456},"operation_id":"create-device-events","reason":"initial setup"}' topic create
@@ -47,7 +47,7 @@ JSON 使用 jjs-go，enum 数值 `mode=1` 表示 ordered，`mode=2` 表示 concu
 ## 发布与消费
 
 ```go
-c := mqclient.NewClient("") // 通过 nameserver 发现 mq
+c := mqclient.NewClient("") // 通过 DNS 发现 mq
 _, err := c.Publish(ctx, &pb.PublishRequest{Message: &pb.Message{
     EventId: eventID, Topic: "device.events", PartitionKey: deviceID,
     EventType: "DevicePresence", SchemaVersion: 1, Payload: encodedEventPB,
@@ -78,13 +78,13 @@ func (s *Server) HandleDeviceEvent(ctx context.Context, req *mqpb.DeliveryReques
 
 - 管理 RPC 覆盖 topic/订阅 CRUD、配置并发校验、消息与投递查询、积压统计、暂停恢复、重试、独立范围重放、节点状态及 DrainNode。源码和生成客户端列出全部方法。
 - PauseDelivery 返回操作状态，已有调用排空前显示 PAUSING；可以按分片操作。修改投递目标需先全订阅暂停并完成排空。普通重放保持原事件 ID、header 和原订阅进度，业务去重可能让已经成功的事件直接返回成功。
-- DrainNode 使用 GetNodeStatus 的 owner_epoch 作为 expected_version，摘除注册并退出进程。操作记录保存在数据卷，重启后可查询；单节点退出期间无法通过服务发现轮询该节点。Compose 的 unless-stopped 策略会重启已退出进程，维护停机应配合 compose stop。
+- DrainNode 使用 GetNodeStatus 的 owner_epoch 作为 expected_version，排空并退出进程。操作记录保存在数据卷，重启后可查询；单节点退出期间无法通过服务发现轮询该节点。Compose 的 unless-stopped 策略会重启已退出进程，维护停机应配合 compose stop。
 - 管理操作成功记录和幂等信息持久化；管理调用日志同时记录失败结果。GetTopicStats/GetSubscriptionStats 提供当前积压及状态计数，速率历史、磁盘容量监控和平台图表需由后续监控接入补齐。
 - 首版为单节点，支持本地进程重启恢复，未实现日志副本或跨节点接管。目录锁与 metakv owner 防止误部署成独立多副本。
 - 发布确认前先同步消息文件，再通过临时文件、fsync 和 rename 提交磁盘尾部元数据；Linux 同时同步目录项。重启只保留已提交尾部，截去未确认追加；已确认区间缺失、截断或校验失败时拒绝启动，不跳过坏消息。状态日志使用相同持久化路径。
 - 消息和状态日志都保留历史，尚未实现安全清理、状态日志压缩或模式/分片迁移。容量配置只计算业务消息 PB 字节，不含消息封装、校验、状态日志和文件元数据。offset 索引、去重索引和状态投影在内存中，历史增长也会增加内存及恢复时间；需要监控整个数据卷和进程内存。
 - 上游来源、MIT 许可证和裁剪边界见 [UPSTREAM.md](../../internal/nsqd/UPSTREAM.md)。这是基于 nsqd 代码改造的 airim 队列核心，存储和确认语义包含项目扩展，不能作为兼容 NSQ 协议的替代发行版。
-- nameserver 暂无租约清理，异常退出可能留下失效注册。重启使用稳定 node_id 更新原记录，发现失败不会确认或丢弃消息。
+- 节点退出后，DNS 更新期间客户端可能仍持有旧地址。重启沿用稳定的 node_id，发现失败不会确认或丢弃消息。
 - GetMessage/ListMessages 返回授权管理员可读的原始 PB payload，限制条数和响应字节数；调用方应按事件类型解码。当前没有通用业务 PB 字段脱敏功能。
 
 ## 验证
@@ -96,4 +96,4 @@ go -C infra test ./service/mq -run TestProcessDiscoveryDeliveryRestartAndCLI -v
 Remove-Item Env:AIRIM_MQ_INTEGRATION
 ```
 
-集成测试构建并启动真实 metakv、nameserver、MQ 和消费者，通过服务发现发布、检查 A 失败阻塞 B、验证跨 JSON/PB 调用的 header 和链路、CLI 管理、正常注销，以及强制终止后的已确认消息和进度恢复，不依赖 Docker daemon。测试逐一验证 gateway 无法调用任何 MQ RPC，同时内部调用和 CLI 无需额外凭证即可使用。
+集成测试构建并启动真实 metakv、MQ 和消费者，通过服务发现发布、检查 A 失败阻塞 B、验证跨 JSON/PB 调用的 header 和链路、CLI 管理、正常排空，以及强制终止后的已确认消息和进度恢复，不依赖 Docker daemon。测试逐一验证 gateway 无法调用任何 MQ RPC，同时内部调用和 CLI 无需额外凭证即可使用。

@@ -17,21 +17,25 @@ func TestBotCredentialDomains(t *testing.T) {
 		if tc.header != "" {
 			h.Set(tc.header, tc.value)
 		}
-		body, err := credentialBody("bot", tc.domain, h, []byte(`{"session_token":"fake","sessionToken":"fake"}`))
+		cred, err := readCredential("bot", tc.domain, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := sessionBody([]byte(`{"session_token":"fake","sessionToken":"fake"}`), cred.token)
 		if err != nil || strings.Contains(string(body), "fake") || !strings.Contains(string(body), tc.value) {
 			t.Errorf("%s: %s %v", tc.domain, body, err)
 		}
 		h.Add("ADMIN_SESSION_ID", "other")
-		if _, err = credentialBody("bot", tc.domain, h, []byte("{}")); err == nil {
+		if _, err = readCredential("bot", tc.domain, h); err == nil {
 			t.Errorf("accepted mixed credentials on %s", tc.domain)
 		}
 	}
 	h := http.Header{}
 	h.Set("BOT_TOKEN", "mer_wrong")
-	if _, err := credentialBody("bot", "bot", h, []byte("{}")); err == nil {
+	if _, err := readCredential("bot", "bot", h); err == nil {
 		t.Fatal("merchant token accepted as bot")
 	}
-	if _, err := credentialBody("bot", "", h, []byte("{}")); err == nil {
+	if _, err := readCredential("bot", "", h); err == nil {
 		t.Fatal("missing credential metadata failed open")
 	}
 }

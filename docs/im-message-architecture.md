@@ -55,7 +55,7 @@
 
 登录响应通过 `mqtt_url` 提供部署配置的统一 MQTT 地址。所有客户端统一使用 WebSocket，端口由 `services.json` 及部署映射确定。正式部署使用 Docker Swarm，以 `mode: ingress` 发布 WebSocket 所用的 TCP 端口，由 routing mesh 将每条新连接转发到一个 MQTT 实例。WSS 客户端校验统一入口主机名对应的 TLS 证书。若要求入口高可用，该地址须在个别入口主机失效后仍能到达健康节点。当前 [Swarm 清单](../infra/deploy/stack.yaml) 默认运行一个 MQTT 实例，通过 `AIRIM_MQTT_REPLICAS` 调整副本数。
 
-设备认证成功后，实际持有连接的 MQTT 实例登记 `(user_id, device_id) → (instance_id, connection_id)`。user 消费 MQ 上下线事件，按设备版本维护路由。向账号发送事件时，业务服务向 user 查询仍有有效会话的在线设备，按实例分组，由 littlerpc 定向投递到 nameserver 中对应的节点地址。统一入口仅用于设备接入；内部投递到指定实例时应避免再次经由统一入口分流。设备专属事件只发给符合条件的设备。
+设备认证成功后，实际持有连接的 MQTT 实例登记 `(user_id, device_id) → (instance_id, connection_id)`。user 消费 MQ 上下线事件，按设备版本维护路由。向账号发送事件时，业务服务向 user 查询仍有有效会话的在线设备，按实例分组，由 littlerpc 定向投递到 `rpc.Discover` 的任务身份快照中对应的节点地址。统一入口仅用于设备接入；内部投递到指定实例时应避免再次经由统一入口分流。设备专属事件只发给符合条件的设备。
 
 连接中断后，客户端退避重连同一入口，可能落在另一个实例。新实例登记新路由，订阅恢复后客户端沿用原设备同步游标补拉。旧实例清理路由时，仅当连接标识仍匹配才删除。验收时让 A 实例的旧连接在 B 登记后才触发断开回调，下一条事件仍应投递给 B。
 

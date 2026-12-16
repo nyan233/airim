@@ -39,7 +39,7 @@ func startLoopback(t *testing.T, handler any) (context.Context, string) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, addr, "loopback", handler, "", nil) }()
+	go func() { done <- serveWithLifecycle(ctx, addr, "loopback", handler, "loopback-id", Lifecycle{}) }()
 	t.Cleanup(func() {
 		stop()
 		select {

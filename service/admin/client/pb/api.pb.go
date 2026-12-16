@@ -9,12 +9,11 @@ package pb
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
 	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
-	pb5 "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	pb3 "github.com/nyan233/airim/infra/service/mq/client/pb"
-	pb4 "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	pb2 "github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	pb4 "github.com/nyan233/airim/infra/service/gateway/client/pb"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
+	pb3 "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	pb1 "github.com/nyan233/airim/infra/service/permission/client/pb"
-	pb6 "github.com/nyan233/airim/service/bot/client/pb"
+	pb5 "github.com/nyan233/airim/service/bot/client/pb"
 	pb "github.com/nyan233/airim/service/user/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1794,17 +1793,69 @@ func (x *DiscoverServiceRequest) GetService() string {
 	return ""
 }
 
+type ServiceNode struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServiceNode) Reset() {
+	*x = ServiceNode{}
+	mi := &file_admin_api_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServiceNode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServiceNode) ProtoMessage() {}
+
+func (x *ServiceNode) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_api_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServiceNode.ProtoReflect.Descriptor instead.
+func (*ServiceNode) Descriptor() ([]byte, []int) {
+	return file_admin_api_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ServiceNode) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ServiceNode) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
 type NodesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Nodes         []*pb2.Node            `protobuf:"bytes,2,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Nodes         []*ServiceNode         `protobuf:"bytes,2,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NodesResponse) Reset() {
 	*x = NodesResponse{}
-	mi := &file_admin_api_proto_msgTypes[29]
+	mi := &file_admin_api_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1816,7 +1867,7 @@ func (x *NodesResponse) String() string {
 func (*NodesResponse) ProtoMessage() {}
 
 func (x *NodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[29]
+	mi := &file_admin_api_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1829,7 +1880,7 @@ func (x *NodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodesResponse.ProtoReflect.Descriptor instead.
 func (*NodesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{29}
+	return file_admin_api_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *NodesResponse) GetStatus() *rpcerror.Status {
@@ -1839,7 +1890,7 @@ func (x *NodesResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *NodesResponse) GetNodes() []*pb2.Node {
+func (x *NodesResponse) GetNodes() []*ServiceNode {
 	if x != nil {
 		return x.Nodes
 	}
@@ -1857,7 +1908,7 @@ type NodeMetricsRequest struct {
 
 func (x *NodeMetricsRequest) Reset() {
 	*x = NodeMetricsRequest{}
-	mi := &file_admin_api_proto_msgTypes[30]
+	mi := &file_admin_api_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1869,7 +1920,7 @@ func (x *NodeMetricsRequest) String() string {
 func (*NodeMetricsRequest) ProtoMessage() {}
 
 func (x *NodeMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[30]
+	mi := &file_admin_api_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1882,7 +1933,7 @@ func (x *NodeMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeMetricsRequest.ProtoReflect.Descriptor instead.
 func (*NodeMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{30}
+	return file_admin_api_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *NodeMetricsRequest) GetSessionToken() string {
@@ -1916,7 +1967,7 @@ type NodeMetricsResponse struct {
 
 func (x *NodeMetricsResponse) Reset() {
 	*x = NodeMetricsResponse{}
-	mi := &file_admin_api_proto_msgTypes[31]
+	mi := &file_admin_api_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1928,7 +1979,7 @@ func (x *NodeMetricsResponse) String() string {
 func (*NodeMetricsResponse) ProtoMessage() {}
 
 func (x *NodeMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[31]
+	mi := &file_admin_api_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1941,7 +1992,7 @@ func (x *NodeMetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeMetricsResponse.ProtoReflect.Descriptor instead.
 func (*NodeMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{31}
+	return file_admin_api_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *NodeMetricsResponse) GetStatus() *rpcerror.Status {
@@ -1970,7 +2021,7 @@ type MQRequest struct {
 
 func (x *MQRequest) Reset() {
 	*x = MQRequest{}
-	mi := &file_admin_api_proto_msgTypes[32]
+	mi := &file_admin_api_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2033,7 @@ func (x *MQRequest) String() string {
 func (*MQRequest) ProtoMessage() {}
 
 func (x *MQRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[32]
+	mi := &file_admin_api_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2046,7 @@ func (x *MQRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MQRequest.ProtoReflect.Descriptor instead.
 func (*MQRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{32}
+	return file_admin_api_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *MQRequest) GetSessionToken() string {
@@ -2029,14 +2080,14 @@ func (x *MQRequest) GetLimit() uint32 {
 type MQResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Result        *pb3.AdminResponse     `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
+	Result        *pb2.AdminResponse     `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MQResponse) Reset() {
 	*x = MQResponse{}
-	mi := &file_admin_api_proto_msgTypes[33]
+	mi := &file_admin_api_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2099,7 @@ func (x *MQResponse) String() string {
 func (*MQResponse) ProtoMessage() {}
 
 func (x *MQResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[33]
+	mi := &file_admin_api_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2112,7 @@ func (x *MQResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MQResponse.ProtoReflect.Descriptor instead.
 func (*MQResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{33}
+	return file_admin_api_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MQResponse) GetStatus() *rpcerror.Status {
@@ -2071,7 +2122,7 @@ func (x *MQResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *MQResponse) GetResult() *pb3.AdminResponse {
+func (x *MQResponse) GetResult() *pb2.AdminResponse {
 	if x != nil {
 		return x.Result
 	}
@@ -2081,14 +2132,14 @@ func (x *MQResponse) GetResult() *pb3.AdminResponse {
 type MQTTDevicesRequest struct {
 	state         protoimpl.MessageState  `protogen:"open.v1"`
 	SessionToken  string                  `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	Options       *pb4.ListDevicesRequest `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
+	Options       *pb3.ListDevicesRequest `protobuf:"bytes,2,opt,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MQTTDevicesRequest) Reset() {
 	*x = MQTTDevicesRequest{}
-	mi := &file_admin_api_proto_msgTypes[34]
+	mi := &file_admin_api_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2100,7 +2151,7 @@ func (x *MQTTDevicesRequest) String() string {
 func (*MQTTDevicesRequest) ProtoMessage() {}
 
 func (x *MQTTDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[34]
+	mi := &file_admin_api_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2113,7 +2164,7 @@ func (x *MQTTDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MQTTDevicesRequest.ProtoReflect.Descriptor instead.
 func (*MQTTDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{34}
+	return file_admin_api_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MQTTDevicesRequest) GetSessionToken() string {
@@ -2123,7 +2174,7 @@ func (x *MQTTDevicesRequest) GetSessionToken() string {
 	return ""
 }
 
-func (x *MQTTDevicesRequest) GetOptions() *pb4.ListDevicesRequest {
+func (x *MQTTDevicesRequest) GetOptions() *pb3.ListDevicesRequest {
 	if x != nil {
 		return x.Options
 	}
@@ -2133,7 +2184,7 @@ func (x *MQTTDevicesRequest) GetOptions() *pb4.ListDevicesRequest {
 type MQTTDevicesResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Status            *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Devices           []*pb4.Device          `protobuf:"bytes,2,rep,name=devices,proto3" json:"devices,omitempty"`
+	Devices           []*pb3.Device          `protobuf:"bytes,2,rep,name=devices,proto3" json:"devices,omitempty"`
 	NextAfterDeviceId string                 `protobuf:"bytes,3,opt,name=next_after_device_id,json=nextAfterDeviceId,proto3" json:"next_after_device_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -2141,7 +2192,7 @@ type MQTTDevicesResponse struct {
 
 func (x *MQTTDevicesResponse) Reset() {
 	*x = MQTTDevicesResponse{}
-	mi := &file_admin_api_proto_msgTypes[35]
+	mi := &file_admin_api_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2204,7 @@ func (x *MQTTDevicesResponse) String() string {
 func (*MQTTDevicesResponse) ProtoMessage() {}
 
 func (x *MQTTDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[35]
+	mi := &file_admin_api_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2217,7 @@ func (x *MQTTDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MQTTDevicesResponse.ProtoReflect.Descriptor instead.
 func (*MQTTDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{35}
+	return file_admin_api_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *MQTTDevicesResponse) GetStatus() *rpcerror.Status {
@@ -2176,7 +2227,7 @@ func (x *MQTTDevicesResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *MQTTDevicesResponse) GetDevices() []*pb4.Device {
+func (x *MQTTDevicesResponse) GetDevices() []*pb3.Device {
 	if x != nil {
 		return x.Devices
 	}
@@ -2193,14 +2244,14 @@ func (x *MQTTDevicesResponse) GetNextAfterDeviceId() string {
 type MQTTStatusResponse struct {
 	state         protoimpl.MessageState  `protogen:"open.v1"`
 	Status        *rpcerror.Status        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Node          *pb4.NodeStatusResponse `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
+	Node          *pb3.NodeStatusResponse `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MQTTStatusResponse) Reset() {
 	*x = MQTTStatusResponse{}
-	mi := &file_admin_api_proto_msgTypes[36]
+	mi := &file_admin_api_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2263,7 @@ func (x *MQTTStatusResponse) String() string {
 func (*MQTTStatusResponse) ProtoMessage() {}
 
 func (x *MQTTStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[36]
+	mi := &file_admin_api_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2276,7 @@ func (x *MQTTStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MQTTStatusResponse.ProtoReflect.Descriptor instead.
 func (*MQTTStatusResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{36}
+	return file_admin_api_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MQTTStatusResponse) GetStatus() *rpcerror.Status {
@@ -2235,7 +2286,7 @@ func (x *MQTTStatusResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *MQTTStatusResponse) GetNode() *pb4.NodeStatusResponse {
+func (x *MQTTStatusResponse) GetNode() *pb3.NodeStatusResponse {
 	if x != nil {
 		return x.Node
 	}
@@ -2252,7 +2303,7 @@ type PermissionStatusResponse struct {
 
 func (x *PermissionStatusResponse) Reset() {
 	*x = PermissionStatusResponse{}
-	mi := &file_admin_api_proto_msgTypes[37]
+	mi := &file_admin_api_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2264,7 +2315,7 @@ func (x *PermissionStatusResponse) String() string {
 func (*PermissionStatusResponse) ProtoMessage() {}
 
 func (x *PermissionStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[37]
+	mi := &file_admin_api_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,7 +2328,7 @@ func (x *PermissionStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionStatusResponse.ProtoReflect.Descriptor instead.
 func (*PermissionStatusResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{37}
+	return file_admin_api_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PermissionStatusResponse) GetStatus() *rpcerror.Status {
@@ -2305,7 +2356,7 @@ type LogsRequest struct {
 
 func (x *LogsRequest) Reset() {
 	*x = LogsRequest{}
-	mi := &file_admin_api_proto_msgTypes[38]
+	mi := &file_admin_api_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2317,7 +2368,7 @@ func (x *LogsRequest) String() string {
 func (*LogsRequest) ProtoMessage() {}
 
 func (x *LogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[38]
+	mi := &file_admin_api_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2330,7 +2381,7 @@ func (x *LogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsRequest.ProtoReflect.Descriptor instead.
 func (*LogsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{38}
+	return file_admin_api_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *LogsRequest) GetSessionToken() string {
@@ -2363,7 +2414,7 @@ type LogEntry struct {
 
 func (x *LogEntry) Reset() {
 	*x = LogEntry{}
-	mi := &file_admin_api_proto_msgTypes[39]
+	mi := &file_admin_api_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2375,7 +2426,7 @@ func (x *LogEntry) String() string {
 func (*LogEntry) ProtoMessage() {}
 
 func (x *LogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[39]
+	mi := &file_admin_api_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2388,7 +2439,7 @@ func (x *LogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEntry.ProtoReflect.Descriptor instead.
 func (*LogEntry) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{39}
+	return file_admin_api_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *LogEntry) GetFields() map[string]string {
@@ -2411,7 +2462,7 @@ type LogCall struct {
 
 func (x *LogCall) Reset() {
 	*x = LogCall{}
-	mi := &file_admin_api_proto_msgTypes[40]
+	mi := &file_admin_api_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2474,7 @@ func (x *LogCall) String() string {
 func (*LogCall) ProtoMessage() {}
 
 func (x *LogCall) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[40]
+	mi := &file_admin_api_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2487,7 @@ func (x *LogCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogCall.ProtoReflect.Descriptor instead.
 func (*LogCall) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{40}
+	return file_admin_api_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *LogCall) GetCallId() string {
@@ -2486,7 +2537,7 @@ type LogsResponse struct {
 
 func (x *LogsResponse) Reset() {
 	*x = LogsResponse{}
-	mi := &file_admin_api_proto_msgTypes[41]
+	mi := &file_admin_api_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2498,7 +2549,7 @@ func (x *LogsResponse) String() string {
 func (*LogsResponse) ProtoMessage() {}
 
 func (x *LogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[41]
+	mi := &file_admin_api_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2511,7 +2562,7 @@ func (x *LogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsResponse.ProtoReflect.Descriptor instead.
 func (*LogsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{41}
+	return file_admin_api_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *LogsResponse) GetStatus() *rpcerror.Status {
@@ -2553,7 +2604,7 @@ type GetServiceConfigRequest struct {
 
 func (x *GetServiceConfigRequest) Reset() {
 	*x = GetServiceConfigRequest{}
-	mi := &file_admin_api_proto_msgTypes[42]
+	mi := &file_admin_api_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2565,7 +2616,7 @@ func (x *GetServiceConfigRequest) String() string {
 func (*GetServiceConfigRequest) ProtoMessage() {}
 
 func (x *GetServiceConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[42]
+	mi := &file_admin_api_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +2629,7 @@ func (x *GetServiceConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetServiceConfigRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{42}
+	return file_admin_api_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetServiceConfigRequest) GetSessionToken() string {
@@ -2616,7 +2667,7 @@ type PutServiceConfigRequest struct {
 
 func (x *PutServiceConfigRequest) Reset() {
 	*x = PutServiceConfigRequest{}
-	mi := &file_admin_api_proto_msgTypes[43]
+	mi := &file_admin_api_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2628,7 +2679,7 @@ func (x *PutServiceConfigRequest) String() string {
 func (*PutServiceConfigRequest) ProtoMessage() {}
 
 func (x *PutServiceConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[43]
+	mi := &file_admin_api_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2641,7 +2692,7 @@ func (x *PutServiceConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutServiceConfigRequest.ProtoReflect.Descriptor instead.
 func (*PutServiceConfigRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{43}
+	return file_admin_api_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PutServiceConfigRequest) GetSessionToken() string {
@@ -2698,7 +2749,7 @@ type ServiceConfigResponse struct {
 
 func (x *ServiceConfigResponse) Reset() {
 	*x = ServiceConfigResponse{}
-	mi := &file_admin_api_proto_msgTypes[44]
+	mi := &file_admin_api_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2710,7 +2761,7 @@ func (x *ServiceConfigResponse) String() string {
 func (*ServiceConfigResponse) ProtoMessage() {}
 
 func (x *ServiceConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[44]
+	mi := &file_admin_api_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2723,7 +2774,7 @@ func (x *ServiceConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceConfigResponse.ProtoReflect.Descriptor instead.
 func (*ServiceConfigResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{44}
+	return file_admin_api_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ServiceConfigResponse) GetStatus() *rpcerror.Status {
@@ -2767,7 +2818,7 @@ type ListGatewayRoutesRequest struct {
 
 func (x *ListGatewayRoutesRequest) Reset() {
 	*x = ListGatewayRoutesRequest{}
-	mi := &file_admin_api_proto_msgTypes[45]
+	mi := &file_admin_api_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2779,7 +2830,7 @@ func (x *ListGatewayRoutesRequest) String() string {
 func (*ListGatewayRoutesRequest) ProtoMessage() {}
 
 func (x *ListGatewayRoutesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[45]
+	mi := &file_admin_api_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2792,7 +2843,7 @@ func (x *ListGatewayRoutesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGatewayRoutesRequest.ProtoReflect.Descriptor instead.
 func (*ListGatewayRoutesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{45}
+	return file_admin_api_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListGatewayRoutesRequest) GetSessionToken() string {
@@ -2840,7 +2891,7 @@ type GetGatewayRateLimitRequest struct {
 
 func (x *GetGatewayRateLimitRequest) Reset() {
 	*x = GetGatewayRateLimitRequest{}
-	mi := &file_admin_api_proto_msgTypes[46]
+	mi := &file_admin_api_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2852,7 +2903,7 @@ func (x *GetGatewayRateLimitRequest) String() string {
 func (*GetGatewayRateLimitRequest) ProtoMessage() {}
 
 func (x *GetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[46]
+	mi := &file_admin_api_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2865,7 +2916,7 @@ func (x *GetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
 func (*GetGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{46}
+	return file_admin_api_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetGatewayRateLimitRequest) GetSessionToken() string {
@@ -2886,7 +2937,7 @@ type UpdateGatewayRateLimitRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	Route         string                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
-	Limit         *pb5.RateLimit         `protobuf:"bytes,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit         *pb4.RateLimit         `protobuf:"bytes,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	Version       *uint64                `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
 	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2895,7 +2946,7 @@ type UpdateGatewayRateLimitRequest struct {
 
 func (x *UpdateGatewayRateLimitRequest) Reset() {
 	*x = UpdateGatewayRateLimitRequest{}
-	mi := &file_admin_api_proto_msgTypes[47]
+	mi := &file_admin_api_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2907,7 +2958,7 @@ func (x *UpdateGatewayRateLimitRequest) String() string {
 func (*UpdateGatewayRateLimitRequest) ProtoMessage() {}
 
 func (x *UpdateGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[47]
+	mi := &file_admin_api_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2920,7 +2971,7 @@ func (x *UpdateGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
 func (*UpdateGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{47}
+	return file_admin_api_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UpdateGatewayRateLimitRequest) GetSessionToken() string {
@@ -2937,7 +2988,7 @@ func (x *UpdateGatewayRateLimitRequest) GetRoute() string {
 	return ""
 }
 
-func (x *UpdateGatewayRateLimitRequest) GetLimit() *pb5.RateLimit {
+func (x *UpdateGatewayRateLimitRequest) GetLimit() *pb4.RateLimit {
 	if x != nil {
 		return x.Limit
 	}
@@ -2970,7 +3021,7 @@ type ResetGatewayRateLimitRequest struct {
 
 func (x *ResetGatewayRateLimitRequest) Reset() {
 	*x = ResetGatewayRateLimitRequest{}
-	mi := &file_admin_api_proto_msgTypes[48]
+	mi := &file_admin_api_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2982,7 +3033,7 @@ func (x *ResetGatewayRateLimitRequest) String() string {
 func (*ResetGatewayRateLimitRequest) ProtoMessage() {}
 
 func (x *ResetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[48]
+	mi := &file_admin_api_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2995,7 +3046,7 @@ func (x *ResetGatewayRateLimitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetGatewayRateLimitRequest.ProtoReflect.Descriptor instead.
 func (*ResetGatewayRateLimitRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{48}
+	return file_admin_api_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ResetGatewayRateLimitRequest) GetSessionToken() string {
@@ -3029,7 +3080,7 @@ func (x *ResetGatewayRateLimitRequest) GetReason() string {
 type GatewayRoutesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Routes        []*pb5.Route           `protobuf:"bytes,2,rep,name=routes,proto3" json:"routes,omitempty"`
+	Routes        []*pb4.Route           `protobuf:"bytes,2,rep,name=routes,proto3" json:"routes,omitempty"`
 	NextRoute     string                 `protobuf:"bytes,3,opt,name=next_route,json=nextRoute,proto3" json:"next_route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3037,7 +3088,7 @@ type GatewayRoutesResponse struct {
 
 func (x *GatewayRoutesResponse) Reset() {
 	*x = GatewayRoutesResponse{}
-	mi := &file_admin_api_proto_msgTypes[49]
+	mi := &file_admin_api_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3049,7 +3100,7 @@ func (x *GatewayRoutesResponse) String() string {
 func (*GatewayRoutesResponse) ProtoMessage() {}
 
 func (x *GatewayRoutesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[49]
+	mi := &file_admin_api_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3062,7 +3113,7 @@ func (x *GatewayRoutesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayRoutesResponse.ProtoReflect.Descriptor instead.
 func (*GatewayRoutesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{49}
+	return file_admin_api_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GatewayRoutesResponse) GetStatus() *rpcerror.Status {
@@ -3072,7 +3123,7 @@ func (x *GatewayRoutesResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *GatewayRoutesResponse) GetRoutes() []*pb5.Route {
+func (x *GatewayRoutesResponse) GetRoutes() []*pb4.Route {
 	if x != nil {
 		return x.Routes
 	}
@@ -3089,14 +3140,14 @@ func (x *GatewayRoutesResponse) GetNextRoute() string {
 type GatewayRateLimitResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Route         *pb5.Route             `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
+	Route         *pb4.Route             `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GatewayRateLimitResponse) Reset() {
 	*x = GatewayRateLimitResponse{}
-	mi := &file_admin_api_proto_msgTypes[50]
+	mi := &file_admin_api_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3108,7 +3159,7 @@ func (x *GatewayRateLimitResponse) String() string {
 func (*GatewayRateLimitResponse) ProtoMessage() {}
 
 func (x *GatewayRateLimitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[50]
+	mi := &file_admin_api_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3121,7 +3172,7 @@ func (x *GatewayRateLimitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayRateLimitResponse.ProtoReflect.Descriptor instead.
 func (*GatewayRateLimitResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{50}
+	return file_admin_api_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GatewayRateLimitResponse) GetStatus() *rpcerror.Status {
@@ -3131,7 +3182,7 @@ func (x *GatewayRateLimitResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *GatewayRateLimitResponse) GetRoute() *pb5.Route {
+func (x *GatewayRateLimitResponse) GetRoute() *pb4.Route {
 	if x != nil {
 		return x.Route
 	}
@@ -3149,7 +3200,7 @@ type GenerateInvitationCodesRequest struct {
 
 func (x *GenerateInvitationCodesRequest) Reset() {
 	*x = GenerateInvitationCodesRequest{}
-	mi := &file_admin_api_proto_msgTypes[51]
+	mi := &file_admin_api_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3161,7 +3212,7 @@ func (x *GenerateInvitationCodesRequest) String() string {
 func (*GenerateInvitationCodesRequest) ProtoMessage() {}
 
 func (x *GenerateInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[51]
+	mi := &file_admin_api_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3174,7 +3225,7 @@ func (x *GenerateInvitationCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*GenerateInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{51}
+	return file_admin_api_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GenerateInvitationCodesRequest) GetSessionToken() string {
@@ -3212,7 +3263,7 @@ type ListInvitationCodesRequest struct {
 
 func (x *ListInvitationCodesRequest) Reset() {
 	*x = ListInvitationCodesRequest{}
-	mi := &file_admin_api_proto_msgTypes[52]
+	mi := &file_admin_api_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3224,7 +3275,7 @@ func (x *ListInvitationCodesRequest) String() string {
 func (*ListInvitationCodesRequest) ProtoMessage() {}
 
 func (x *ListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[52]
+	mi := &file_admin_api_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3237,7 +3288,7 @@ func (x *ListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{52}
+	return file_admin_api_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListInvitationCodesRequest) GetSessionToken() string {
@@ -3286,7 +3337,7 @@ type DisableInvitationCodeRequest struct {
 
 func (x *DisableInvitationCodeRequest) Reset() {
 	*x = DisableInvitationCodeRequest{}
-	mi := &file_admin_api_proto_msgTypes[53]
+	mi := &file_admin_api_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3298,7 +3349,7 @@ func (x *DisableInvitationCodeRequest) String() string {
 func (*DisableInvitationCodeRequest) ProtoMessage() {}
 
 func (x *DisableInvitationCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[53]
+	mi := &file_admin_api_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3311,7 +3362,7 @@ func (x *DisableInvitationCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableInvitationCodeRequest.ProtoReflect.Descriptor instead.
 func (*DisableInvitationCodeRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{53}
+	return file_admin_api_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DisableInvitationCodeRequest) GetSessionToken() string {
@@ -3346,7 +3397,7 @@ type InvitationCodesResponse struct {
 
 func (x *InvitationCodesResponse) Reset() {
 	*x = InvitationCodesResponse{}
-	mi := &file_admin_api_proto_msgTypes[54]
+	mi := &file_admin_api_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3358,7 +3409,7 @@ func (x *InvitationCodesResponse) String() string {
 func (*InvitationCodesResponse) ProtoMessage() {}
 
 func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[54]
+	mi := &file_admin_api_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3371,7 +3422,7 @@ func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodesResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{54}
+	return file_admin_api_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *InvitationCodesResponse) GetStatus() *rpcerror.Status {
@@ -3405,7 +3456,7 @@ type InvitationCodeResponse struct {
 
 func (x *InvitationCodeResponse) Reset() {
 	*x = InvitationCodeResponse{}
-	mi := &file_admin_api_proto_msgTypes[55]
+	mi := &file_admin_api_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +3468,7 @@ func (x *InvitationCodeResponse) String() string {
 func (*InvitationCodeResponse) ProtoMessage() {}
 
 func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[55]
+	mi := &file_admin_api_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +3481,7 @@ func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodeResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodeResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{55}
+	return file_admin_api_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *InvitationCodeResponse) GetStatus() *rpcerror.Status {
@@ -3464,7 +3515,7 @@ type MerchantRequest struct {
 
 func (x *MerchantRequest) Reset() {
 	*x = MerchantRequest{}
-	mi := &file_admin_api_proto_msgTypes[56]
+	mi := &file_admin_api_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3476,7 +3527,7 @@ func (x *MerchantRequest) String() string {
 func (*MerchantRequest) ProtoMessage() {}
 
 func (x *MerchantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[56]
+	mi := &file_admin_api_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3489,7 +3540,7 @@ func (x *MerchantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantRequest.ProtoReflect.Descriptor instead.
 func (*MerchantRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{56}
+	return file_admin_api_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *MerchantRequest) GetSessionToken() string {
@@ -3565,7 +3616,7 @@ type MerchantResponse struct {
 
 func (x *MerchantResponse) Reset() {
 	*x = MerchantResponse{}
-	mi := &file_admin_api_proto_msgTypes[57]
+	mi := &file_admin_api_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3577,7 +3628,7 @@ func (x *MerchantResponse) String() string {
 func (*MerchantResponse) ProtoMessage() {}
 
 func (x *MerchantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[57]
+	mi := &file_admin_api_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3590,7 +3641,7 @@ func (x *MerchantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerchantResponse.ProtoReflect.Descriptor instead.
 func (*MerchantResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{57}
+	return file_admin_api_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *MerchantResponse) GetStatus() *rpcerror.Status {
@@ -3610,14 +3661,14 @@ func (x *MerchantResponse) GetMerchantId() int64 {
 type BotDeliveriesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Deliveries    []*pb6.Delivery        `protobuf:"bytes,2,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
+	Deliveries    []*pb5.Delivery        `protobuf:"bytes,2,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BotDeliveriesResponse) Reset() {
 	*x = BotDeliveriesResponse{}
-	mi := &file_admin_api_proto_msgTypes[58]
+	mi := &file_admin_api_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3629,7 +3680,7 @@ func (x *BotDeliveriesResponse) String() string {
 func (*BotDeliveriesResponse) ProtoMessage() {}
 
 func (x *BotDeliveriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[58]
+	mi := &file_admin_api_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3642,7 +3693,7 @@ func (x *BotDeliveriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BotDeliveriesResponse.ProtoReflect.Descriptor instead.
 func (*BotDeliveriesResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{58}
+	return file_admin_api_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *BotDeliveriesResponse) GetStatus() *rpcerror.Status {
@@ -3652,7 +3703,7 @@ func (x *BotDeliveriesResponse) GetStatus() *rpcerror.Status {
 	return nil
 }
 
-func (x *BotDeliveriesResponse) GetDeliveries() []*pb6.Delivery {
+func (x *BotDeliveriesResponse) GetDeliveries() []*pb5.Delivery {
 	if x != nil {
 		return x.Deliveries
 	}
@@ -3672,7 +3723,7 @@ type ExecuteSQLRequest struct {
 
 func (x *ExecuteSQLRequest) Reset() {
 	*x = ExecuteSQLRequest{}
-	mi := &file_admin_api_proto_msgTypes[59]
+	mi := &file_admin_api_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3684,7 +3735,7 @@ func (x *ExecuteSQLRequest) String() string {
 func (*ExecuteSQLRequest) ProtoMessage() {}
 
 func (x *ExecuteSQLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[59]
+	mi := &file_admin_api_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3697,7 +3748,7 @@ func (x *ExecuteSQLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteSQLRequest.ProtoReflect.Descriptor instead.
 func (*ExecuteSQLRequest) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{59}
+	return file_admin_api_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ExecuteSQLRequest) GetSessionToken() string {
@@ -3740,7 +3791,7 @@ type SQLCell struct {
 
 func (x *SQLCell) Reset() {
 	*x = SQLCell{}
-	mi := &file_admin_api_proto_msgTypes[60]
+	mi := &file_admin_api_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3752,7 +3803,7 @@ func (x *SQLCell) String() string {
 func (*SQLCell) ProtoMessage() {}
 
 func (x *SQLCell) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[60]
+	mi := &file_admin_api_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3765,7 +3816,7 @@ func (x *SQLCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SQLCell.ProtoReflect.Descriptor instead.
 func (*SQLCell) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{60}
+	return file_admin_api_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SQLCell) GetValue() string {
@@ -3791,7 +3842,7 @@ type SQLRow struct {
 
 func (x *SQLRow) Reset() {
 	*x = SQLRow{}
-	mi := &file_admin_api_proto_msgTypes[61]
+	mi := &file_admin_api_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3803,7 +3854,7 @@ func (x *SQLRow) String() string {
 func (*SQLRow) ProtoMessage() {}
 
 func (x *SQLRow) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[61]
+	mi := &file_admin_api_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3816,7 +3867,7 @@ func (x *SQLRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SQLRow.ProtoReflect.Descriptor instead.
 func (*SQLRow) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{61}
+	return file_admin_api_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SQLRow) GetCells() []*SQLCell {
@@ -3841,7 +3892,7 @@ type ExecuteSQLResponse struct {
 
 func (x *ExecuteSQLResponse) Reset() {
 	*x = ExecuteSQLResponse{}
-	mi := &file_admin_api_proto_msgTypes[62]
+	mi := &file_admin_api_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3853,7 +3904,7 @@ func (x *ExecuteSQLResponse) String() string {
 func (*ExecuteSQLResponse) ProtoMessage() {}
 
 func (x *ExecuteSQLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_api_proto_msgTypes[62]
+	mi := &file_admin_api_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3866,7 +3917,7 @@ func (x *ExecuteSQLResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteSQLResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteSQLResponse) Descriptor() ([]byte, []int) {
-	return file_admin_api_proto_rawDescGZIP(), []int{62}
+	return file_admin_api_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ExecuteSQLResponse) GetStatus() *rpcerror.Status {
@@ -3922,7 +3973,7 @@ var File_admin_api_proto protoreflect.FileDescriptor
 
 const file_admin_api_proto_rawDesc = "" +
 	"\n" +
-	"\x0fadmin/api.proto\x12\vairim.admin\x1a\x12common/error.proto\x1a\x14options/method.proto\x1a\x0euser/api.proto\x1a\rbot/api.proto\x1a\x1ainfra/permission/api.proto\x1a\x12infra/mq/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x1ainfra/nameserver/api.proto\x1a\x17infra/gateway/api.proto\"=\n" +
+	"\x0fadmin/api.proto\x12\vairim.admin\x1a\x12common/error.proto\x1a\x14options/method.proto\x1a\x0euser/api.proto\x1a\rbot/api.proto\x1a\x1ainfra/permission/api.proto\x1a\x12infra/mq/api.proto\x1a\x14infra/mqtt/api.proto\x1a\x17infra/gateway/api.proto\"=\n" +
 	"\rEmptyResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\"D\n" +
 	"\fLoginRequest\x12\x18\n" +
@@ -4040,10 +4091,13 @@ const file_admin_api_proto_rawDesc = "" +
 	"\bservices\x18\x02 \x03(\v2\x14.airim.admin.ServiceR\bservices\"W\n" +
 	"\x16DiscoverServiceRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x18\n" +
-	"\aservice\x18\x02 \x01(\tR\aservice\"k\n" +
+	"\aservice\x18\x02 \x01(\tR\aservice\"@\n" +
+	"\vServiceNode\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"m\n" +
 	"\rNodesResponse\x12,\n" +
-	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12,\n" +
-	"\x05nodes\x18\x02 \x03(\v2\x16.airim.nameserver.NodeR\x05nodes\"l\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12.\n" +
+	"\x05nodes\x18\x02 \x03(\v2\x18.airim.admin.ServiceNodeR\x05nodes\"l\n" +
 	"\x12NodeMetricsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x17\n" +
@@ -4274,7 +4328,7 @@ func file_admin_api_proto_rawDescGZIP() []byte {
 }
 
 var file_admin_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_admin_api_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_admin_api_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_admin_api_proto_goTypes = []any{
 	(ErrorCode)(0),                         // 0: airim.admin.ErrorCode
 	(*EmptyResponse)(nil),                  // 1: airim.admin.EmptyResponse
@@ -4306,116 +4360,116 @@ var file_admin_api_proto_goTypes = []any{
 	(*Service)(nil),                        // 27: airim.admin.Service
 	(*ServicesResponse)(nil),               // 28: airim.admin.ServicesResponse
 	(*DiscoverServiceRequest)(nil),         // 29: airim.admin.DiscoverServiceRequest
-	(*NodesResponse)(nil),                  // 30: airim.admin.NodesResponse
-	(*NodeMetricsRequest)(nil),             // 31: airim.admin.NodeMetricsRequest
-	(*NodeMetricsResponse)(nil),            // 32: airim.admin.NodeMetricsResponse
-	(*MQRequest)(nil),                      // 33: airim.admin.MQRequest
-	(*MQResponse)(nil),                     // 34: airim.admin.MQResponse
-	(*MQTTDevicesRequest)(nil),             // 35: airim.admin.MQTTDevicesRequest
-	(*MQTTDevicesResponse)(nil),            // 36: airim.admin.MQTTDevicesResponse
-	(*MQTTStatusResponse)(nil),             // 37: airim.admin.MQTTStatusResponse
-	(*PermissionStatusResponse)(nil),       // 38: airim.admin.PermissionStatusResponse
-	(*LogsRequest)(nil),                    // 39: airim.admin.LogsRequest
-	(*LogEntry)(nil),                       // 40: airim.admin.LogEntry
-	(*LogCall)(nil),                        // 41: airim.admin.LogCall
-	(*LogsResponse)(nil),                   // 42: airim.admin.LogsResponse
-	(*GetServiceConfigRequest)(nil),        // 43: airim.admin.GetServiceConfigRequest
-	(*PutServiceConfigRequest)(nil),        // 44: airim.admin.PutServiceConfigRequest
-	(*ServiceConfigResponse)(nil),          // 45: airim.admin.ServiceConfigResponse
-	(*ListGatewayRoutesRequest)(nil),       // 46: airim.admin.ListGatewayRoutesRequest
-	(*GetGatewayRateLimitRequest)(nil),     // 47: airim.admin.GetGatewayRateLimitRequest
-	(*UpdateGatewayRateLimitRequest)(nil),  // 48: airim.admin.UpdateGatewayRateLimitRequest
-	(*ResetGatewayRateLimitRequest)(nil),   // 49: airim.admin.ResetGatewayRateLimitRequest
-	(*GatewayRoutesResponse)(nil),          // 50: airim.admin.GatewayRoutesResponse
-	(*GatewayRateLimitResponse)(nil),       // 51: airim.admin.GatewayRateLimitResponse
-	(*GenerateInvitationCodesRequest)(nil), // 52: airim.admin.GenerateInvitationCodesRequest
-	(*ListInvitationCodesRequest)(nil),     // 53: airim.admin.ListInvitationCodesRequest
-	(*DisableInvitationCodeRequest)(nil),   // 54: airim.admin.DisableInvitationCodeRequest
-	(*InvitationCodesResponse)(nil),        // 55: airim.admin.InvitationCodesResponse
-	(*InvitationCodeResponse)(nil),         // 56: airim.admin.InvitationCodeResponse
-	(*MerchantRequest)(nil),                // 57: airim.admin.MerchantRequest
-	(*MerchantResponse)(nil),               // 58: airim.admin.MerchantResponse
-	(*BotDeliveriesResponse)(nil),          // 59: airim.admin.BotDeliveriesResponse
-	(*ExecuteSQLRequest)(nil),              // 60: airim.admin.ExecuteSQLRequest
-	(*SQLCell)(nil),                        // 61: airim.admin.SQLCell
-	(*SQLRow)(nil),                         // 62: airim.admin.SQLRow
-	(*ExecuteSQLResponse)(nil),             // 63: airim.admin.ExecuteSQLResponse
-	nil,                                    // 64: airim.admin.LogEntry.FieldsEntry
-	(*rpcerror.Status)(nil),                // 65: airim.common.Status
-	(*pb.ManagedUser)(nil),                 // 66: airim.user.ManagedUser
-	(*pb1.ListRolesRequest)(nil),           // 67: airim.infra.permission.ListRolesRequest
-	(*pb1.PutRoleRequest)(nil),             // 68: airim.infra.permission.PutRoleRequest
-	(*pb1.DeleteRoleRequest)(nil),          // 69: airim.infra.permission.DeleteRoleRequest
-	(*pb1.Role)(nil),                       // 70: airim.infra.permission.Role
-	(*pb2.Node)(nil),                       // 71: airim.nameserver.Node
-	(*pb3.AdminResponse)(nil),              // 72: airim.mq.AdminResponse
-	(*pb4.ListDevicesRequest)(nil),         // 73: airim.infra.mqtt.ListDevicesRequest
-	(*pb4.Device)(nil),                     // 74: airim.infra.mqtt.Device
-	(*pb4.NodeStatusResponse)(nil),         // 75: airim.infra.mqtt.NodeStatusResponse
-	(*pb5.RateLimit)(nil),                  // 76: airim.gateway.RateLimit
-	(*pb5.Route)(nil),                      // 77: airim.gateway.Route
+	(*ServiceNode)(nil),                    // 30: airim.admin.ServiceNode
+	(*NodesResponse)(nil),                  // 31: airim.admin.NodesResponse
+	(*NodeMetricsRequest)(nil),             // 32: airim.admin.NodeMetricsRequest
+	(*NodeMetricsResponse)(nil),            // 33: airim.admin.NodeMetricsResponse
+	(*MQRequest)(nil),                      // 34: airim.admin.MQRequest
+	(*MQResponse)(nil),                     // 35: airim.admin.MQResponse
+	(*MQTTDevicesRequest)(nil),             // 36: airim.admin.MQTTDevicesRequest
+	(*MQTTDevicesResponse)(nil),            // 37: airim.admin.MQTTDevicesResponse
+	(*MQTTStatusResponse)(nil),             // 38: airim.admin.MQTTStatusResponse
+	(*PermissionStatusResponse)(nil),       // 39: airim.admin.PermissionStatusResponse
+	(*LogsRequest)(nil),                    // 40: airim.admin.LogsRequest
+	(*LogEntry)(nil),                       // 41: airim.admin.LogEntry
+	(*LogCall)(nil),                        // 42: airim.admin.LogCall
+	(*LogsResponse)(nil),                   // 43: airim.admin.LogsResponse
+	(*GetServiceConfigRequest)(nil),        // 44: airim.admin.GetServiceConfigRequest
+	(*PutServiceConfigRequest)(nil),        // 45: airim.admin.PutServiceConfigRequest
+	(*ServiceConfigResponse)(nil),          // 46: airim.admin.ServiceConfigResponse
+	(*ListGatewayRoutesRequest)(nil),       // 47: airim.admin.ListGatewayRoutesRequest
+	(*GetGatewayRateLimitRequest)(nil),     // 48: airim.admin.GetGatewayRateLimitRequest
+	(*UpdateGatewayRateLimitRequest)(nil),  // 49: airim.admin.UpdateGatewayRateLimitRequest
+	(*ResetGatewayRateLimitRequest)(nil),   // 50: airim.admin.ResetGatewayRateLimitRequest
+	(*GatewayRoutesResponse)(nil),          // 51: airim.admin.GatewayRoutesResponse
+	(*GatewayRateLimitResponse)(nil),       // 52: airim.admin.GatewayRateLimitResponse
+	(*GenerateInvitationCodesRequest)(nil), // 53: airim.admin.GenerateInvitationCodesRequest
+	(*ListInvitationCodesRequest)(nil),     // 54: airim.admin.ListInvitationCodesRequest
+	(*DisableInvitationCodeRequest)(nil),   // 55: airim.admin.DisableInvitationCodeRequest
+	(*InvitationCodesResponse)(nil),        // 56: airim.admin.InvitationCodesResponse
+	(*InvitationCodeResponse)(nil),         // 57: airim.admin.InvitationCodeResponse
+	(*MerchantRequest)(nil),                // 58: airim.admin.MerchantRequest
+	(*MerchantResponse)(nil),               // 59: airim.admin.MerchantResponse
+	(*BotDeliveriesResponse)(nil),          // 60: airim.admin.BotDeliveriesResponse
+	(*ExecuteSQLRequest)(nil),              // 61: airim.admin.ExecuteSQLRequest
+	(*SQLCell)(nil),                        // 62: airim.admin.SQLCell
+	(*SQLRow)(nil),                         // 63: airim.admin.SQLRow
+	(*ExecuteSQLResponse)(nil),             // 64: airim.admin.ExecuteSQLResponse
+	nil,                                    // 65: airim.admin.LogEntry.FieldsEntry
+	(*rpcerror.Status)(nil),                // 66: airim.common.Status
+	(*pb.ManagedUser)(nil),                 // 67: airim.user.ManagedUser
+	(*pb1.ListRolesRequest)(nil),           // 68: airim.infra.permission.ListRolesRequest
+	(*pb1.PutRoleRequest)(nil),             // 69: airim.infra.permission.PutRoleRequest
+	(*pb1.DeleteRoleRequest)(nil),          // 70: airim.infra.permission.DeleteRoleRequest
+	(*pb1.Role)(nil),                       // 71: airim.infra.permission.Role
+	(*pb2.AdminResponse)(nil),              // 72: airim.mq.AdminResponse
+	(*pb3.ListDevicesRequest)(nil),         // 73: airim.infra.mqtt.ListDevicesRequest
+	(*pb3.Device)(nil),                     // 74: airim.infra.mqtt.Device
+	(*pb3.NodeStatusResponse)(nil),         // 75: airim.infra.mqtt.NodeStatusResponse
+	(*pb4.RateLimit)(nil),                  // 76: airim.gateway.RateLimit
+	(*pb4.Route)(nil),                      // 77: airim.gateway.Route
 	(*pb.InvitationCode)(nil),              // 78: airim.user.InvitationCode
-	(*pb6.Delivery)(nil),                   // 79: airim.bot.Delivery
+	(*pb5.Delivery)(nil),                   // 79: airim.bot.Delivery
 }
 var file_admin_api_proto_depIdxs = []int32{
-	65, // 0: airim.admin.EmptyResponse.status:type_name -> airim.common.Status
-	65, // 1: airim.admin.SessionResponse.status:type_name -> airim.common.Status
+	66, // 0: airim.admin.EmptyResponse.status:type_name -> airim.common.Status
+	66, // 1: airim.admin.SessionResponse.status:type_name -> airim.common.Status
 	5,  // 2: airim.admin.SessionResponse.account:type_name -> airim.admin.Account
-	65, // 3: airim.admin.AccountResponse.status:type_name -> airim.common.Status
+	66, // 3: airim.admin.AccountResponse.status:type_name -> airim.common.Status
 	5,  // 4: airim.admin.AccountResponse.account:type_name -> airim.admin.Account
-	65, // 5: airim.admin.AccountsResponse.status:type_name -> airim.common.Status
+	66, // 5: airim.admin.AccountsResponse.status:type_name -> airim.common.Status
 	5,  // 6: airim.admin.AccountsResponse.accounts:type_name -> airim.admin.Account
-	65, // 7: airim.admin.UserResponse.status:type_name -> airim.common.Status
-	66, // 8: airim.admin.UserResponse.user:type_name -> airim.user.ManagedUser
-	65, // 9: airim.admin.UsersResponse.status:type_name -> airim.common.Status
-	66, // 10: airim.admin.UsersResponse.users:type_name -> airim.user.ManagedUser
-	67, // 11: airim.admin.ListRolesRequest.options:type_name -> airim.infra.permission.ListRolesRequest
-	68, // 12: airim.admin.PutRoleRequest.role:type_name -> airim.infra.permission.PutRoleRequest
-	69, // 13: airim.admin.DeleteRoleRequest.role:type_name -> airim.infra.permission.DeleteRoleRequest
-	65, // 14: airim.admin.RoleResponse.status:type_name -> airim.common.Status
-	70, // 15: airim.admin.RoleResponse.role:type_name -> airim.infra.permission.Role
-	65, // 16: airim.admin.RolesResponse.status:type_name -> airim.common.Status
-	70, // 17: airim.admin.RolesResponse.roles:type_name -> airim.infra.permission.Role
-	65, // 18: airim.admin.AccountRoleResponse.status:type_name -> airim.common.Status
+	66, // 7: airim.admin.UserResponse.status:type_name -> airim.common.Status
+	67, // 8: airim.admin.UserResponse.user:type_name -> airim.user.ManagedUser
+	66, // 9: airim.admin.UsersResponse.status:type_name -> airim.common.Status
+	67, // 10: airim.admin.UsersResponse.users:type_name -> airim.user.ManagedUser
+	68, // 11: airim.admin.ListRolesRequest.options:type_name -> airim.infra.permission.ListRolesRequest
+	69, // 12: airim.admin.PutRoleRequest.role:type_name -> airim.infra.permission.PutRoleRequest
+	70, // 13: airim.admin.DeleteRoleRequest.role:type_name -> airim.infra.permission.DeleteRoleRequest
+	66, // 14: airim.admin.RoleResponse.status:type_name -> airim.common.Status
+	71, // 15: airim.admin.RoleResponse.role:type_name -> airim.infra.permission.Role
+	66, // 16: airim.admin.RolesResponse.status:type_name -> airim.common.Status
+	71, // 17: airim.admin.RolesResponse.roles:type_name -> airim.infra.permission.Role
+	66, // 18: airim.admin.AccountRoleResponse.status:type_name -> airim.common.Status
 	26, // 19: airim.admin.Service.ports:type_name -> airim.admin.ServicePort
-	65, // 20: airim.admin.ServicesResponse.status:type_name -> airim.common.Status
+	66, // 20: airim.admin.ServicesResponse.status:type_name -> airim.common.Status
 	27, // 21: airim.admin.ServicesResponse.services:type_name -> airim.admin.Service
-	65, // 22: airim.admin.NodesResponse.status:type_name -> airim.common.Status
-	71, // 23: airim.admin.NodesResponse.nodes:type_name -> airim.nameserver.Node
-	65, // 24: airim.admin.NodeMetricsResponse.status:type_name -> airim.common.Status
-	65, // 25: airim.admin.MQResponse.status:type_name -> airim.common.Status
+	66, // 22: airim.admin.NodesResponse.status:type_name -> airim.common.Status
+	30, // 23: airim.admin.NodesResponse.nodes:type_name -> airim.admin.ServiceNode
+	66, // 24: airim.admin.NodeMetricsResponse.status:type_name -> airim.common.Status
+	66, // 25: airim.admin.MQResponse.status:type_name -> airim.common.Status
 	72, // 26: airim.admin.MQResponse.result:type_name -> airim.mq.AdminResponse
 	73, // 27: airim.admin.MQTTDevicesRequest.options:type_name -> airim.infra.mqtt.ListDevicesRequest
-	65, // 28: airim.admin.MQTTDevicesResponse.status:type_name -> airim.common.Status
+	66, // 28: airim.admin.MQTTDevicesResponse.status:type_name -> airim.common.Status
 	74, // 29: airim.admin.MQTTDevicesResponse.devices:type_name -> airim.infra.mqtt.Device
-	65, // 30: airim.admin.MQTTStatusResponse.status:type_name -> airim.common.Status
+	66, // 30: airim.admin.MQTTStatusResponse.status:type_name -> airim.common.Status
 	75, // 31: airim.admin.MQTTStatusResponse.node:type_name -> airim.infra.mqtt.NodeStatusResponse
-	65, // 32: airim.admin.PermissionStatusResponse.status:type_name -> airim.common.Status
-	64, // 33: airim.admin.LogEntry.fields:type_name -> airim.admin.LogEntry.FieldsEntry
-	65, // 34: airim.admin.LogsResponse.status:type_name -> airim.common.Status
-	40, // 35: airim.admin.LogsResponse.entries:type_name -> airim.admin.LogEntry
-	41, // 36: airim.admin.LogsResponse.calls:type_name -> airim.admin.LogCall
-	65, // 37: airim.admin.ServiceConfigResponse.status:type_name -> airim.common.Status
+	66, // 32: airim.admin.PermissionStatusResponse.status:type_name -> airim.common.Status
+	65, // 33: airim.admin.LogEntry.fields:type_name -> airim.admin.LogEntry.FieldsEntry
+	66, // 34: airim.admin.LogsResponse.status:type_name -> airim.common.Status
+	41, // 35: airim.admin.LogsResponse.entries:type_name -> airim.admin.LogEntry
+	42, // 36: airim.admin.LogsResponse.calls:type_name -> airim.admin.LogCall
+	66, // 37: airim.admin.ServiceConfigResponse.status:type_name -> airim.common.Status
 	76, // 38: airim.admin.UpdateGatewayRateLimitRequest.limit:type_name -> airim.gateway.RateLimit
-	65, // 39: airim.admin.GatewayRoutesResponse.status:type_name -> airim.common.Status
+	66, // 39: airim.admin.GatewayRoutesResponse.status:type_name -> airim.common.Status
 	77, // 40: airim.admin.GatewayRoutesResponse.routes:type_name -> airim.gateway.Route
-	65, // 41: airim.admin.GatewayRateLimitResponse.status:type_name -> airim.common.Status
+	66, // 41: airim.admin.GatewayRateLimitResponse.status:type_name -> airim.common.Status
 	77, // 42: airim.admin.GatewayRateLimitResponse.route:type_name -> airim.gateway.Route
-	65, // 43: airim.admin.InvitationCodesResponse.status:type_name -> airim.common.Status
+	66, // 43: airim.admin.InvitationCodesResponse.status:type_name -> airim.common.Status
 	78, // 44: airim.admin.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
-	65, // 45: airim.admin.InvitationCodeResponse.status:type_name -> airim.common.Status
+	66, // 45: airim.admin.InvitationCodeResponse.status:type_name -> airim.common.Status
 	78, // 46: airim.admin.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
-	65, // 47: airim.admin.MerchantResponse.status:type_name -> airim.common.Status
-	65, // 48: airim.admin.BotDeliveriesResponse.status:type_name -> airim.common.Status
+	66, // 47: airim.admin.MerchantResponse.status:type_name -> airim.common.Status
+	66, // 48: airim.admin.BotDeliveriesResponse.status:type_name -> airim.common.Status
 	79, // 49: airim.admin.BotDeliveriesResponse.deliveries:type_name -> airim.bot.Delivery
-	61, // 50: airim.admin.SQLRow.cells:type_name -> airim.admin.SQLCell
-	65, // 51: airim.admin.ExecuteSQLResponse.status:type_name -> airim.common.Status
-	62, // 52: airim.admin.ExecuteSQLResponse.rows:type_name -> airim.admin.SQLRow
-	57, // 53: airim.admin.admin.ListBotDeliveries:input_type -> airim.admin.MerchantRequest
-	57, // 54: airim.admin.admin.RetryBotDelivery:input_type -> airim.admin.MerchantRequest
-	57, // 55: airim.admin.admin.CreateMerchant:input_type -> airim.admin.MerchantRequest
-	57, // 56: airim.admin.admin.SetMerchantStatus:input_type -> airim.admin.MerchantRequest
-	57, // 57: airim.admin.admin.BanBot:input_type -> airim.admin.MerchantRequest
+	62, // 50: airim.admin.SQLRow.cells:type_name -> airim.admin.SQLCell
+	66, // 51: airim.admin.ExecuteSQLResponse.status:type_name -> airim.common.Status
+	63, // 52: airim.admin.ExecuteSQLResponse.rows:type_name -> airim.admin.SQLRow
+	58, // 53: airim.admin.admin.ListBotDeliveries:input_type -> airim.admin.MerchantRequest
+	58, // 54: airim.admin.admin.RetryBotDelivery:input_type -> airim.admin.MerchantRequest
+	58, // 55: airim.admin.admin.CreateMerchant:input_type -> airim.admin.MerchantRequest
+	58, // 56: airim.admin.admin.SetMerchantStatus:input_type -> airim.admin.MerchantRequest
+	58, // 57: airim.admin.admin.BanBot:input_type -> airim.admin.MerchantRequest
 	2,  // 58: airim.admin.admin.Login:input_type -> airim.admin.LoginRequest
 	4,  // 59: airim.admin.admin.ChangePassword:input_type -> airim.admin.ChangePasswordRequest
 	3,  // 60: airim.admin.admin.Logout:input_type -> airim.admin.SessionRequest
@@ -4426,9 +4480,9 @@ var file_admin_api_proto_depIdxs = []int32{
 	12, // 65: airim.admin.admin.GetUser:input_type -> airim.admin.UserRequest
 	13, // 66: airim.admin.admin.ListUsers:input_type -> airim.admin.ListUsersRequest
 	14, // 67: airim.admin.admin.UpdateUser:input_type -> airim.admin.UpdateUserRequest
-	52, // 68: airim.admin.admin.GenerateInvitationCodes:input_type -> airim.admin.GenerateInvitationCodesRequest
-	53, // 69: airim.admin.admin.ListInvitationCodes:input_type -> airim.admin.ListInvitationCodesRequest
-	54, // 70: airim.admin.admin.DisableInvitationCode:input_type -> airim.admin.DisableInvitationCodeRequest
+	53, // 68: airim.admin.admin.GenerateInvitationCodes:input_type -> airim.admin.GenerateInvitationCodesRequest
+	54, // 69: airim.admin.admin.ListInvitationCodes:input_type -> airim.admin.ListInvitationCodesRequest
+	55, // 70: airim.admin.admin.DisableInvitationCode:input_type -> airim.admin.DisableInvitationCodeRequest
 	17, // 71: airim.admin.admin.GetRole:input_type -> airim.admin.GetRoleRequest
 	18, // 72: airim.admin.admin.ListRoles:input_type -> airim.admin.ListRolesRequest
 	19, // 73: airim.admin.admin.PutRole:input_type -> airim.admin.PutRoleRequest
@@ -4437,25 +4491,25 @@ var file_admin_api_proto_depIdxs = []int32{
 	24, // 76: airim.admin.admin.SetAccountRole:input_type -> airim.admin.SetAccountRoleRequest
 	3,  // 77: airim.admin.admin.ListServices:input_type -> airim.admin.SessionRequest
 	29, // 78: airim.admin.admin.DiscoverService:input_type -> airim.admin.DiscoverServiceRequest
-	31, // 79: airim.admin.admin.GetNodeMetrics:input_type -> airim.admin.NodeMetricsRequest
-	33, // 80: airim.admin.admin.ListMQTopics:input_type -> airim.admin.MQRequest
-	33, // 81: airim.admin.admin.GetMQTopicStats:input_type -> airim.admin.MQRequest
-	35, // 82: airim.admin.admin.ListMQTTDevices:input_type -> airim.admin.MQTTDevicesRequest
+	32, // 79: airim.admin.admin.GetNodeMetrics:input_type -> airim.admin.NodeMetricsRequest
+	34, // 80: airim.admin.admin.ListMQTopics:input_type -> airim.admin.MQRequest
+	34, // 81: airim.admin.admin.GetMQTopicStats:input_type -> airim.admin.MQRequest
+	36, // 82: airim.admin.admin.ListMQTTDevices:input_type -> airim.admin.MQTTDevicesRequest
 	3,  // 83: airim.admin.admin.GetMQTTStatus:input_type -> airim.admin.SessionRequest
 	3,  // 84: airim.admin.admin.GetPermissionStatus:input_type -> airim.admin.SessionRequest
-	39, // 85: airim.admin.admin.QueryRequestLogs:input_type -> airim.admin.LogsRequest
-	43, // 86: airim.admin.admin.GetServiceConfig:input_type -> airim.admin.GetServiceConfigRequest
-	44, // 87: airim.admin.admin.PutServiceConfig:input_type -> airim.admin.PutServiceConfigRequest
-	46, // 88: airim.admin.admin.ListGatewayRoutes:input_type -> airim.admin.ListGatewayRoutesRequest
-	47, // 89: airim.admin.admin.GetGatewayRateLimit:input_type -> airim.admin.GetGatewayRateLimitRequest
-	48, // 90: airim.admin.admin.UpdateGatewayRateLimit:input_type -> airim.admin.UpdateGatewayRateLimitRequest
-	49, // 91: airim.admin.admin.ResetGatewayRateLimit:input_type -> airim.admin.ResetGatewayRateLimitRequest
-	60, // 92: airim.admin.admin.ExecuteSQL:input_type -> airim.admin.ExecuteSQLRequest
-	59, // 93: airim.admin.admin.ListBotDeliveries:output_type -> airim.admin.BotDeliveriesResponse
-	59, // 94: airim.admin.admin.RetryBotDelivery:output_type -> airim.admin.BotDeliveriesResponse
-	58, // 95: airim.admin.admin.CreateMerchant:output_type -> airim.admin.MerchantResponse
-	58, // 96: airim.admin.admin.SetMerchantStatus:output_type -> airim.admin.MerchantResponse
-	58, // 97: airim.admin.admin.BanBot:output_type -> airim.admin.MerchantResponse
+	40, // 85: airim.admin.admin.QueryRequestLogs:input_type -> airim.admin.LogsRequest
+	44, // 86: airim.admin.admin.GetServiceConfig:input_type -> airim.admin.GetServiceConfigRequest
+	45, // 87: airim.admin.admin.PutServiceConfig:input_type -> airim.admin.PutServiceConfigRequest
+	47, // 88: airim.admin.admin.ListGatewayRoutes:input_type -> airim.admin.ListGatewayRoutesRequest
+	48, // 89: airim.admin.admin.GetGatewayRateLimit:input_type -> airim.admin.GetGatewayRateLimitRequest
+	49, // 90: airim.admin.admin.UpdateGatewayRateLimit:input_type -> airim.admin.UpdateGatewayRateLimitRequest
+	50, // 91: airim.admin.admin.ResetGatewayRateLimit:input_type -> airim.admin.ResetGatewayRateLimitRequest
+	61, // 92: airim.admin.admin.ExecuteSQL:input_type -> airim.admin.ExecuteSQLRequest
+	60, // 93: airim.admin.admin.ListBotDeliveries:output_type -> airim.admin.BotDeliveriesResponse
+	60, // 94: airim.admin.admin.RetryBotDelivery:output_type -> airim.admin.BotDeliveriesResponse
+	59, // 95: airim.admin.admin.CreateMerchant:output_type -> airim.admin.MerchantResponse
+	59, // 96: airim.admin.admin.SetMerchantStatus:output_type -> airim.admin.MerchantResponse
+	59, // 97: airim.admin.admin.BanBot:output_type -> airim.admin.MerchantResponse
 	6,  // 98: airim.admin.admin.Login:output_type -> airim.admin.SessionResponse
 	6,  // 99: airim.admin.admin.ChangePassword:output_type -> airim.admin.SessionResponse
 	1,  // 100: airim.admin.admin.Logout:output_type -> airim.admin.EmptyResponse
@@ -4466,9 +4520,9 @@ var file_admin_api_proto_depIdxs = []int32{
 	15, // 105: airim.admin.admin.GetUser:output_type -> airim.admin.UserResponse
 	16, // 106: airim.admin.admin.ListUsers:output_type -> airim.admin.UsersResponse
 	15, // 107: airim.admin.admin.UpdateUser:output_type -> airim.admin.UserResponse
-	55, // 108: airim.admin.admin.GenerateInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
-	55, // 109: airim.admin.admin.ListInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
-	56, // 110: airim.admin.admin.DisableInvitationCode:output_type -> airim.admin.InvitationCodeResponse
+	56, // 108: airim.admin.admin.GenerateInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
+	56, // 109: airim.admin.admin.ListInvitationCodes:output_type -> airim.admin.InvitationCodesResponse
+	57, // 110: airim.admin.admin.DisableInvitationCode:output_type -> airim.admin.InvitationCodeResponse
 	21, // 111: airim.admin.admin.GetRole:output_type -> airim.admin.RoleResponse
 	22, // 112: airim.admin.admin.ListRoles:output_type -> airim.admin.RolesResponse
 	21, // 113: airim.admin.admin.PutRole:output_type -> airim.admin.RoleResponse
@@ -4476,21 +4530,21 @@ var file_admin_api_proto_depIdxs = []int32{
 	25, // 115: airim.admin.admin.GetAccountRole:output_type -> airim.admin.AccountRoleResponse
 	25, // 116: airim.admin.admin.SetAccountRole:output_type -> airim.admin.AccountRoleResponse
 	28, // 117: airim.admin.admin.ListServices:output_type -> airim.admin.ServicesResponse
-	30, // 118: airim.admin.admin.DiscoverService:output_type -> airim.admin.NodesResponse
-	32, // 119: airim.admin.admin.GetNodeMetrics:output_type -> airim.admin.NodeMetricsResponse
-	34, // 120: airim.admin.admin.ListMQTopics:output_type -> airim.admin.MQResponse
-	34, // 121: airim.admin.admin.GetMQTopicStats:output_type -> airim.admin.MQResponse
-	36, // 122: airim.admin.admin.ListMQTTDevices:output_type -> airim.admin.MQTTDevicesResponse
-	37, // 123: airim.admin.admin.GetMQTTStatus:output_type -> airim.admin.MQTTStatusResponse
-	38, // 124: airim.admin.admin.GetPermissionStatus:output_type -> airim.admin.PermissionStatusResponse
-	42, // 125: airim.admin.admin.QueryRequestLogs:output_type -> airim.admin.LogsResponse
-	45, // 126: airim.admin.admin.GetServiceConfig:output_type -> airim.admin.ServiceConfigResponse
-	45, // 127: airim.admin.admin.PutServiceConfig:output_type -> airim.admin.ServiceConfigResponse
-	50, // 128: airim.admin.admin.ListGatewayRoutes:output_type -> airim.admin.GatewayRoutesResponse
-	51, // 129: airim.admin.admin.GetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
-	51, // 130: airim.admin.admin.UpdateGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
-	51, // 131: airim.admin.admin.ResetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
-	63, // 132: airim.admin.admin.ExecuteSQL:output_type -> airim.admin.ExecuteSQLResponse
+	31, // 118: airim.admin.admin.DiscoverService:output_type -> airim.admin.NodesResponse
+	33, // 119: airim.admin.admin.GetNodeMetrics:output_type -> airim.admin.NodeMetricsResponse
+	35, // 120: airim.admin.admin.ListMQTopics:output_type -> airim.admin.MQResponse
+	35, // 121: airim.admin.admin.GetMQTopicStats:output_type -> airim.admin.MQResponse
+	37, // 122: airim.admin.admin.ListMQTTDevices:output_type -> airim.admin.MQTTDevicesResponse
+	38, // 123: airim.admin.admin.GetMQTTStatus:output_type -> airim.admin.MQTTStatusResponse
+	39, // 124: airim.admin.admin.GetPermissionStatus:output_type -> airim.admin.PermissionStatusResponse
+	43, // 125: airim.admin.admin.QueryRequestLogs:output_type -> airim.admin.LogsResponse
+	46, // 126: airim.admin.admin.GetServiceConfig:output_type -> airim.admin.ServiceConfigResponse
+	46, // 127: airim.admin.admin.PutServiceConfig:output_type -> airim.admin.ServiceConfigResponse
+	51, // 128: airim.admin.admin.ListGatewayRoutes:output_type -> airim.admin.GatewayRoutesResponse
+	52, // 129: airim.admin.admin.GetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	52, // 130: airim.admin.admin.UpdateGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	52, // 131: airim.admin.admin.ResetGatewayRateLimit:output_type -> airim.admin.GatewayRateLimitResponse
+	64, // 132: airim.admin.admin.ExecuteSQL:output_type -> airim.admin.ExecuteSQLResponse
 	93, // [93:133] is the sub-list for method output_type
 	53, // [53:93] is the sub-list for method input_type
 	53, // [53:53] is the sub-list for extension type_name
@@ -4504,16 +4558,16 @@ func file_admin_api_proto_init() {
 		return
 	}
 	file_admin_api_proto_msgTypes[13].OneofWrappers = []any{}
-	file_admin_api_proto_msgTypes[43].OneofWrappers = []any{}
-	file_admin_api_proto_msgTypes[47].OneofWrappers = []any{}
+	file_admin_api_proto_msgTypes[44].OneofWrappers = []any{}
 	file_admin_api_proto_msgTypes[48].OneofWrappers = []any{}
+	file_admin_api_proto_msgTypes[49].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_api_proto_rawDesc), len(file_admin_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   64,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

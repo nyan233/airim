@@ -3,11 +3,13 @@ package bot
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -97,9 +99,20 @@ func (s *Server) MerchantLogin(ctx context.Context, r *pb.MerchantLoginRequest) 
 	if m == nil || m.Disabled || bcrypt.CompareHashAndPassword([]byte(m.PasswordHash), []byte(r.Password)) != nil {
 		return nil, unauthorized()
 	}
-	tok := token("mer_")
-	_, err = s.db.Insert(ctx, &model.Session{Digest: digest(tok), MerchantId: m.Id, Epoch: m.Epoch, ExpiresAt: time.Now().Add(12 * time.Hour).Unix()})
-	return &pb.CredentialResponse{Id: m.Id, SessionToken: tok}, err
+	const lifetime = 12 * time.Hour
+	expiresAt := time.Now().Add(lifetime).Unix()
+	key := strconv.FormatInt(m.Id, 10)
+	id, err := session.Set(ctx, s.sessions, &session.Session{
+		Type: "merchant", Key: key, RbacKey: "merchant:" + key,
+	}, lifetime)
+	if err != nil {
+		return nil, err
+	}
+	tok := "mer_" + id
+	if _, err = s.db.Insert(ctx, &model.Session{Digest: digest(tok), MerchantId: m.Id, Epoch: m.Epoch, ExpiresAt: expiresAt}); err != nil {
+		return nil, err
+	}
+	return &pb.CredentialResponse{Id: m.Id, SessionToken: tok}, nil
 }
 
 func activeMerchant(ctx context.Context, q db.Selector, id int64) (*model.Merchant, error) {
@@ -223,7 +236,6 @@ func (s *Server) CreateBot(ctx context.Context, r *pb.CreateBotRequest) (*pb.Bot
 	} else if old != nil {
 		return nil, conflict()
 	}
-	tok := token("bt_")
 	b := &model.Bot{
 		Id:             s.scoped("bot_", m.Id, handle),
 		Username:       handle,
@@ -235,7 +247,6 @@ func (s *Server) CreateBot(ctx context.Context, r *pb.CreateBotRequest) (*pb.Bot
 		WebhookUrl:     r.WebhookUrl,
 		CanReadAll:     r.CanReadAll,
 		CanSendMessage: r.CanSendMessage,
-		TokenHash:      digest(tok),
 		Epoch:          1,
 		Commands:       []byte{},
 		Menu:           []byte{},
@@ -245,6 +256,11 @@ func (s *Server) CreateBot(ctx context.Context, r *pb.CreateBotRequest) (*pb.Bot
 		return nil, err
 	}
 	b.UserId = u.Profile.Id
+	tok, err := s.newProgramToken(ctx, b)
+	if err != nil {
+		return nil, err
+	}
+	b.TokenHash = digest(tok)
 	if _, err = s.db.Insert(ctx, b); err != nil {
 		return nil, err
 	}
@@ -278,12 +294,27 @@ func (s *Server) SetListing(ctx context.Context, r *pb.ListingRequest) (*pb.BotR
 	return &pb.BotResponse{Bot: info(b, m)}, nil
 }
 
+// Program credentials do not have a login timeout. A rotated or disabled
+// credential still has to match the current digest and state in program().
+func (s *Server) newProgramToken(ctx context.Context, b *model.Bot) (string, error) {
+	id, err := session.Set(ctx, s.sessions, &session.Session{
+		Type: "bot", Key: b.Id, RbacKey: "bot:" + strconv.FormatInt(b.UserId, 10),
+	}, session.NoExpiry)
+	if err != nil {
+		return "", err
+	}
+	return "bt_" + id, nil
+}
+
 func (s *Server) RotateToken(ctx context.Context, r *pb.ManageRequest) (*pb.BotResponse, error) {
 	b, m, err := s.owned(ctx, r.SessionToken, r.BotId)
 	if err != nil {
 		return nil, err
 	}
-	tok := token("bt_")
+	tok, err := s.newProgramToken(ctx, b)
+	if err != nil {
+		return nil, err
+	}
 	b.TokenHash = digest(tok)
 	updated, err := s.db.Update(ctx, b, db.Set{"token_hash": b.TokenHash, "epoch": b.Epoch + 1}, eq("id", b.Id), eq("epoch", b.Epoch))
 	if err != nil {

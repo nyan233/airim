@@ -46,15 +46,15 @@ func main() {
 			watchDone <- watchErr
 		}()
 		err = rpc.ServeWithLifecycle(runCtx, ServiceName, &rpcMethods{server: s}, rpc.Lifecycle{
-			Registered: func() {
+			Ready: func() {
 				s.mu.Lock()
 				if !s.draining {
 					s.ready = true
 				}
 				s.mu.Unlock()
 			},
-			BeforeUnregister: s.beginDrain,
-			AfterUnregister:  s.drain,
+			BeforeDrain: s.beginDrain,
+			Drain:       s.drain,
 		}, "gateway")
 		cancel()
 		<-schedulerDone

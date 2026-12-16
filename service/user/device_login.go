@@ -16,13 +16,13 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 	if err != nil {
 		return nil, err
 	}
-	token, err := newSessionToken()
+	deviceID := device.GetDevice().GetDeviceId()
+	token, err := s.newSessionToken(ctx, user.Id, deviceID)
 	if err != nil {
 		return nil, err
 	}
 	expires := now + int64(s.config.sessionTTL.Seconds())
 	session := &model.Session{TokenHash: hashSessionToken(token), UserId: user.Id, CreatedAt: now, ExpiresAt: expires}
-	deviceID := device.GetDevice().GetDeviceId()
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		if err := fenceSessionIssuance(ctx, tx, user.Id); err != nil {
 			return err

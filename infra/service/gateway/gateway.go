@@ -9,17 +9,17 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	randv2 "math/rand/v2"
 	"net/http"
 	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	"github.com/nyan233/airim/infra/session"
 	jsoncodec "github.com/nyan233/jjs-go"
 )
 
@@ -31,20 +31,19 @@ var (
 
 type gateway struct {
 	methods        map[string]struct{}
-	discover       func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error)
+	discover       func(context.Context, string) ([]rpc.Node, error)
 	call           func(context.Context, string, string, string, []byte) ([]byte, error)
-	next           atomic.Uint64
 	metrics        *gatewayMetrics
 	catalog        *catalog
 	limiter        requestLimiter
-	identities     *identityCache
+	getSession     func(context.Context, string) (*session.Session, error)
 	trustedProxies []netip.Prefix
 }
 
-func newGateway(methods string, catalog *catalog, limiter requestLimiter, discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
+func newGateway(methods string, catalog *catalog, limiter requestLimiter, discover func(context.Context, string) ([]rpc.Node, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
 	g := &gateway{
 		methods: make(map[string]struct{}), discover: discover, call: call,
-		catalog: catalog, limiter: limiter, identities: newIdentityCache(),
+		catalog: catalog, limiter: limiter,
 	}
 	if strings.TrimSpace(methods) == "" {
 		return g, nil
@@ -130,21 +129,25 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadRequest, "request body must be valid JSON")
 		return
 	}
-	body, err = credentialBody(service, record.Spec.Credential, r.Header, body)
+	cred, err := readCredential(service, record.Spec.Credential, r.Header)
 	if err != nil {
 		writeError(responder, http.StatusBadRequest, "request must be a JSON object with a single session header")
 		return
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	domain := service
-	if service == "bot" {
-		domain = record.Spec.Credential
-	}
-	subject, err := g.subject(callCtx, snapshot, domain, r, body)
+	subject, verified, err := g.subject(callCtx, r, cred)
 	if err != nil {
 		logErr = err
 		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")
+		return
+	}
+	if !verified {
+		cred.token = ""
+	}
+	body, err = sessionBody(body, cred.token)
+	if err != nil {
+		writeError(responder, http.StatusBadRequest, "request must be a JSON object")
 		return
 	}
 	retry, err := g.limiter.take(callCtx, route, subject, record)
@@ -184,22 +187,21 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot, service string) (string, error) {
-	result, err := g.discover(ctx, &pb.DiscoverRequest{Service: service})
+	result, err := g.discover(ctx, service)
 	if err != nil {
 		return "", fmt.Errorf("discover %s: %w", service, err)
 	}
-	addresses := make([]string, 0, len(result.GetNodes()))
+	addresses := make([]string, 0, len(result))
 	now := time.Now()
-	for _, node := range result.GetNodes() {
-		if node.GetAddress() != "" && snapshot.registered(service, node.GetNodeId(), now) {
-			addresses = append(addresses, node.GetAddress())
+	for _, node := range result {
+		if node.Address != "" && snapshot.registered(service, node.ID, now) {
+			addresses = append(addresses, node.Address)
 		}
 	}
 	if len(addresses) == 0 {
 		return "", fmt.Errorf("no live registered node for %s", service)
 	}
-	index := (g.next.Add(1) - 1) % uint64(len(addresses))
-	return addresses[index], nil
+	return addresses[randv2.IntN(len(addresses))], nil
 }
 
 // statusWriter records the status code for the access log while delegating to

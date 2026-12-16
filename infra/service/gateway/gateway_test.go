@@ -3,15 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
-	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	"github.com/nyan233/airim/infra/session"
 )
 
 type limiterFunc func(context.Context, string, string, routeRecord) (time.Duration, error)
@@ -44,11 +46,11 @@ func httpCatalog(routes ...string) *catalog {
 func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 	const body = `{"value":18446744073709551614}`
 	calls := 0
-	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, req *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
-		if req.Service != "media" {
-			t.Fatalf("discover service %q", req.Service)
+	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, req string) ([]rpc.Node, error) {
+		if req != "media" {
+			t.Fatalf("discover service %q", req)
 		}
-		return &pb.DiscoverResponse{Nodes: []*pb.Node{{NodeId: "node", Address: "media:5000"}}}, nil
+		return []rpc.Node{{ID: "node", Address: "media:5000"}}, nil
 	}, func(_ context.Context, addr, service, method string, data []byte) ([]byte, error) {
 		calls++
 		if addr != "media:5000" || service != "media" || method != "BeginUpload" || string(data) != body {
@@ -88,8 +90,8 @@ func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 func TestGatewayPropagatesRequestID(t *testing.T) {
 	const requestID = "test-request-id"
 	var forwarded rpc.Headers
-	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, _ *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
-		return &pb.DiscoverResponse{Nodes: []*pb.Node{{NodeId: "node", Address: "media:5000"}}}, nil
+	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, _ string) ([]rpc.Node, error) {
+		return []rpc.Node{{ID: "node", Address: "media:5000"}}, nil
 	}, func(ctx context.Context, _, _, _ string, data []byte) ([]byte, error) {
 		forwarded = rpc.HeadersFromContext(ctx)
 		return data, nil
@@ -132,7 +134,7 @@ func TestGatewayMetadataGatesHTTPAndRepliesWithLimitStatus(t *testing.T) {
 		return 1100 * time.Millisecond, nil
 	})
 	g, err := newGateway("admin/Me,admin/Internal,storage/ApplyUpload", c, limiter,
-		func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
+		func(context.Context, string) ([]rpc.Node, error) {
 			t.Fatal("unexpected discovery")
 			return nil, nil
 		}, nil)
@@ -167,35 +169,27 @@ func TestGatewayMetadataGatesHTTPAndRepliesWithLimitStatus(t *testing.T) {
 }
 
 func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
-	c := httpCatalog("message/Send", "user/GetMyProfile", "admin/Me", "admin/ListAccounts")
-	probes := 0
-	identities := make([]string, 0, 5)
-	limiter := limiterFunc(func(_ context.Context, _, identity string, _ routeRecord) (time.Duration, error) {
-		identities = append(identities, identity)
+	const first = "11111111-1111-4111-8111-111111111111"
+	const other = "11111111-1111-4111-8111-222222222222"
+	const admin = "11111111-1111-4111-8111-333333333333"
+	const missing = "11111111-1111-4111-8111-444444444444"
+	const down = "11111111-1111-4111-8111-555555555555"
+	var subject, forwarded string
+	c := httpCatalog("message/Send", "admin/ListAccounts")
+	g, err := newGateway("", c, limiterFunc(func(_ context.Context, _, s string, _ routeRecord) (time.Duration, error) {
+		subject = s
 		return 0, nil
-	})
-	g, err := newGateway("", c, limiter, func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
-		return &pb.DiscoverResponse{Nodes: []*pb.Node{
-			{NodeId: "unregistered", Address: "stale"},
-			{NodeId: "node", Address: "live"},
-		}}, nil
-	}, func(_ context.Context, address, service, method string, body []byte) ([]byte, error) {
-		if address != "live" {
-			t.Fatalf("forwarded to unregistered node %q", address)
+	}), func(_ context.Context, r string) ([]rpc.Node, error) {
+		if r != "message" && r != "admin" {
+			t.Fatalf("unexpected discovery %q", r)
 		}
-		switch service + "/" + method {
-		case "user/GetMyProfile":
-			probes++
-			if strings.Contains(string(body), strings.Repeat("f", 64)) {
-				return []byte(`{"status":{"code":10001,"source":"user"}}`), nil
-			}
-			return []byte(`{"account":"alice","profile":{"id":9007199254740993}}`), nil
-		case "admin/Me":
-			probes++
-			return []byte(`{"account":{"id":9007199254740993},"status":{"code":0}}`), nil
-		default:
-			return []byte(`{}`), nil
+		return []rpc.Node{{ID: "unregistered", Address: "stale"}, {ID: "node", Address: "live"}}, nil
+	}, func(_ context.Context, address, svc, method string, body []byte) ([]byte, error) {
+		if address != "live" || (svc+"/"+method != "message/Send" && svc+"/"+method != "admin/ListAccounts") {
+			t.Fatalf("unexpected identity probe %s/%s at %s", svc, method, address)
 		}
+		forwarded = string(body)
+		return []byte("{}"), nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -204,31 +198,91 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(route, token string) {
-		t.Helper()
-		body := `{"session_token":"` + token + `","user_id":1234}`
-		request := httptest.NewRequest(http.MethodPost, "/api/"+route, strings.NewReader(body))
-		header := "IM_SESSION_ID"
-		if strings.HasPrefix(route, "admin/") {
-			header = "ADMIN_SESSION_ID"
-		}
-		request.Header.Set(header, token)
-		request.RemoteAddr = "10.1.2.3:1234"
-		request.Header.Set("X-Forwarded-For", "192.0.2.99, 192.0.2.10, 10.0.1.2")
-		response := httptest.NewRecorder()
-		g.ServeHTTP(response, request)
-		if response.Code != http.StatusOK {
-			t.Fatalf("unexpected response for %s: %d %s", route, response.Code, response.Body.String())
+	g.getSession = func(_ context.Context, id string) (*session.Session, error) {
+		switch id {
+		case first, other:
+			return &session.Session{Type: "user", Key: "10001", RbacKey: "im:9007199254740993"}, nil
+		case admin:
+			return &session.Session{Type: "admin", Key: "10001", RbacKey: "admin:9007199254740993"}, nil
+		case missing:
+			return nil, session.ErrNotFound
+		case down:
+			return nil, errors.New("store unavailable")
+		default:
+			t.Fatal("unexpected session lookup")
+			return nil, nil
 		}
 	}
-	token := strings.Repeat("a", 64)
-	call("message/Send", token)
-	call("message/Send", token)
-	call("message/Send", strings.Repeat("b", 64))
-	call("admin/ListAccounts", "adm_"+strings.Repeat("c", 64))
-	call("message/Send", strings.Repeat("f", 64))
-	want := "user:9007199254740993,user:9007199254740993,user:9007199254740993,admin:9007199254740993,ip:192.0.2.10"
-	if got := strings.Join(identities, ","); got != want || probes != 4 {
-		t.Fatalf("identities %s, verification calls %d", got, probes)
+	for _, tc := range []struct {
+		token, want string
+		status      int
+	}{
+		{first, "im:9007199254740993", 200}, {other, "im:9007199254740993", 200},
+		{"adm_" + admin, "admin:9007199254740993", 200},
+		{admin, "ip:192.0.2.10", 200}, {"adm_" + first, "ip:192.0.2.10", 200},
+		{missing, "ip:192.0.2.10", 200}, {"malformed", "ip:192.0.2.10", 200}, {"", "ip:192.0.2.10", 200}, {down, "", 503},
+	} {
+		route, header := "message/Send", "IM_SESSION_ID"
+		if strings.HasPrefix(tc.token, "adm_") {
+			route, header = "admin/ListAccounts", "ADMIN_SESSION_ID"
+		}
+		request := httptest.NewRequest("POST", "/api/"+route, strings.NewReader(`{"session_token":"fake","user_id":1234}`))
+		request.Header.Set(header, tc.token)
+		request.RemoteAddr = "10.1.2.3:1234"
+		request.Header.Set("X-Forwarded-For", "192.0.2.99, 192.0.2.10, 10.0.1.2")
+		w := httptest.NewRecorder()
+		subject, forwarded = "", ""
+		g.ServeHTTP(w, request)
+		if w.Code != tc.status || subject != tc.want || strings.Contains(forwarded, "fake") {
+			t.Fatalf("status=%d subject=%s", w.Code, subject)
+		}
+		if tc.status == 503 {
+			if forwarded != "" || !strings.Contains(w.Body.String(), "rate limit identity unavailable") {
+				t.Fatal("failed open")
+			}
+		} else if strings.HasPrefix(tc.want, "ip:") {
+			if strings.Contains(forwarded, "session_token") {
+				t.Fatal("unverified credential forwarded")
+			}
+		} else if !strings.Contains(forwarded, tc.token) {
+			t.Fatal("verified credential lost")
+		}
+	}
+}
+
+// Hold more distinct lookups than the former process-wide probe limit.
+func TestConcurrentSessionSubjects(t *testing.T) {
+	const n = 64
+	entered := make(chan struct{}, n)
+	release := make(chan struct{})
+	g := &gateway{getSession: func(ctx context.Context, id string) (*session.Session, error) {
+		entered <- struct{}{}
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return &session.Session{Type: "user", RbacKey: "im:" + id}, nil
+	}}
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			id := fmt.Sprintf("11111111-1111-4111-8111-%012d", i)
+			got, verified, err := g.subject(t.Context(), httptest.NewRequest("POST", "/", nil), credential{kind: "user", token: id})
+			if err != nil || !verified || got != "im:"+id {
+				t.Errorf("subject failed: %v", err)
+			}
+		}()
+	}
+	deadline := time.After(750 * time.Millisecond)
+	defer func() { close(release); wg.Wait() }()
+	for range n {
+		select {
+		case <-entered:
+		case <-deadline:
+			t.Fatal("session lookup blocked")
+		}
 	}
 }

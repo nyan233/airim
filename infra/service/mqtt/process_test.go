@@ -31,8 +31,6 @@ import (
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	nsclient "github.com/nyan233/airim/infra/service/nameserver/client"
-	nspb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/proto"
@@ -157,7 +155,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, _ := filepath.Abs(filepath.Join("..", ".."))
-	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/nameserver", "./service/database", "./service/mq", "./service/mqtt")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/mq", "./service/mqtt")
 	build.Dir = root
 	if data, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, data)
@@ -168,18 +166,21 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	}
 	ports := map[string]int{}
 	var registry []rpc.Service
-	for _, name := range []string{"metakv", "nameserver", "database", "mq", "mqtt", "mqttconsumer"} {
-		ports[name] = testPort(t)
-		registry = append(registry, rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: ports[name]}}})
-	}
 	wsPort := testPort(t)
-	registry[4].Ports = append(registry[4].Ports, rpc.ServicePort{Kind: "mqtt_ws", Port: wsPort})
+	for _, name := range []string{"metakv", "database", "mq", "mqtt", "mqttconsumer"} {
+		ports[name] = testPort(t)
+		entry := rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: ports[name]}}}
+		if name == "mqtt" {
+			entry.Ports = append(entry.Ports, rpc.ServicePort{Kind: "mqtt_ws", Port: wsPort})
+		}
+		registry = append(registry, entry)
+	}
 	data, _ := jjs.Marshal(registry)
 	registryPath := filepath.Join(dir, "services.json")
 	if err := os.WriteFile(registryPath, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registryPath, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_NAMESERVER_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_MQTT_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
+	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registryPath, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1", "AIRIM_MQTTCONSUMER_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_MQTT_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
 		t.Setenv(key, value)
 	}
 	base := os.Environ()
@@ -201,7 +202,6 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		return p
 	}
 	start("metakv", nil)
-	start("nameserver", nil)
 	start("database", nil)
 	orm := db.NewORM("")
 	waitUntil(t, "database discovery", func() bool {
@@ -223,10 +223,10 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	consumerDone := make(chan error, 1)
 	go func() { consumerDone <- rpc.Serve(consumerCtx, "mqttconsumer", consumer) }()
 	defer func() { stopConsumer(); <-consumerDone }()
-	names := nsclient.NewClient("")
-	waitUntil(t, "consumer registration", func() bool {
-		res, err := names.Discover(ctx, &nspb.DiscoverRequest{Service: "mqttconsumer"})
-		return err == nil && len(res.Nodes) == 1
+
+	waitUntil(t, "consumer discovery", func() bool {
+		res, err := rpc.Discover(ctx, "mqttconsumer")
+		return err == nil && len(res) == 1
 	})
 	mqttProcess := start("mqtt", nil)
 	client := mqttclient.NewClient("")

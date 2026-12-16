@@ -5,17 +5,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	nameserverpb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	"github.com/nyan233/littlerpc/core/client"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"github.com/nyan233/littlerpc/core/common/logger"
 	"github.com/nyan233/littlerpc/core/middle/codec"
-	"github.com/nyan233/littlerpc/core/middle/ns"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -25,15 +23,14 @@ const (
 )
 
 var (
-	ErrNoNodes  = errors.New("no service node available")
-	nodeCounter atomic.Uint64
-	pbClient    = sync.OnceValues(func() (*client.Client, error) { return newClient("pb") })
-	jsonClient  = sync.OnceValues(func() (*client.Client, error) { return newClient("json") })
+	ErrNoNodes = errors.New("no service node available")
+	pbClient   = sync.OnceValues(func() (*client.Client, error) { return newClient("pb") })
+	jsonClient = sync.OnceValues(func() (*client.Client, error) { return newClient("json") })
 )
 
 func newClient(scheme string) (*client.Client, error) {
 	return client.New(client.WithCodec(scheme), client.WithCustomLogger(logger.NilLogger{}),
-		client.WithNsStorage(ns.NewFixedStorage(nil)), client.WithNsSchemeRandom())
+		client.WithNsStorage(discovery), client.WithNsSchemeRandom())
 }
 
 func Call(ctx context.Context, addr, service, method string, req, resp proto.Message) error {
@@ -52,11 +49,6 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 	}
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	var err error
-	addr, err = resolveAddress(ctx, addr, service)
-	if err != nil {
-		return err
-	}
 	reply := resp.ProtoReflect().New().Interface()
 	if err := post(ctx, addr, service, method, scheme, proto.Clone(req), reply); err != nil {
 		return err
@@ -74,11 +66,6 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 func CallJSON(ctx context.Context, addr, service, method string, body []byte) ([]byte, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	var err error
-	addr, err = resolveAddress(ctx, addr, service)
-	if err != nil {
-		return nil, err
-	}
 	var reply rawJSON
 	if err := post(ctx, addr, service, method, "json", rawJSON(bytes.Clone(body)), &reply); err != nil {
 		return nil, err
@@ -105,6 +92,17 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	if err != nil {
 		return err
 	}
+	opts := []client.CallOption{client.WithCallCodec(scheme)}
+	if addr == "" {
+		var err error
+		addr, err = discovery.callAddress(ctx, service)
+		if err != nil {
+			return &DiscoveryError{Service: service, Cause: err}
+		}
+	}
+	if addr != "" {
+		opts = append(opts, client.WithAddr(addr))
+	}
 	wireCtx := lrpcctx.NewContext(ctx)
 	writeHeaders(ctx, wireCtx)
 	if deadline, ok := ctx.Deadline(); ok {
@@ -112,7 +110,7 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- c.Post(service+"."+method, []client.CallOption{client.WithAddr(addr), client.WithCallCodec(scheme)}, wireCtx, req, resp)
+		done <- c.Post(service+"."+method, opts, wireCtx, req, resp)
 	}()
 	select {
 	case err := <-done:
@@ -125,24 +123,21 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	}
 }
 
-func resolveAddress(ctx context.Context, addr, service string) (string, error) {
-	if addr != "" {
-		return addr, nil
-	}
-	if service == "metakv" || service == "nameserver" {
-		return Addr(service, "rpc")
-	}
-	bootstrap, err := Addr("nameserver", "rpc")
+// The pinned littlerpc's ns cache writes with LoadOrStore, so its update
+// callback cannot replace a service's first list. Leave the first selection
+// to WithNsSchemeRandom. After membership changes choose from the latest
+// snapshot here and keep the same connection pool.
+func (s *dnsStorage) callAddress(ctx context.Context, service string) (string, error) {
+	e, err := s.lookup(ctx, service)
 	if err != nil {
 		return "", err
 	}
-	var reply nameserverpb.DiscoverResponse
-	if err := post(ctx, bootstrap, "nameserver", "Discover", "pb", &nameserverpb.DiscoverRequest{Service: service}, &reply); err != nil {
-		return "", &DiscoveryError{Service: service, Cause: err}
+	v := e.current.Load()
+	if v.err != nil {
+		return "", v.err
 	}
-	if len(reply.Nodes) == 0 {
-		return "", fmt.Errorf("%w for %s", ErrNoNodes, service)
+	if v.version == 1 {
+		return "", nil
 	}
-	index := (nodeCounter.Add(1) - 1) % uint64(len(reply.Nodes))
-	return reply.Nodes[index].Address, nil
+	return v.nodes[rand.IntN(len(v.nodes))].Addr, nil
 }

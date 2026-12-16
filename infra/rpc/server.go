@@ -18,7 +18,6 @@ import (
 
 	"github.com/nyan233/airim/infra/logging"
 	"github.com/nyan233/airim/infra/metrics"
-	nameserverpb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	lrpcLogger "github.com/nyan233/littlerpc/core/common/logger"
 	"github.com/nyan233/littlerpc/core/common/transport"
 	"github.com/nyan233/littlerpc/core/server"
@@ -99,24 +98,23 @@ func Main(service string, run func(context.Context) error) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	defer discovery.cancel()
 	if err := run(metrics.WithRegistry(ctx)); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("service exited with error", "error", err)
 		os.Exit(1)
 	}
 }
 
-// Serve publishes the methods on a protocol binding, registers the bound node,
-// and drains requests after removing it from discovery.
+// Serve publishes the methods on a protocol binding and drains calls on shutdown.
 func Serve(ctx context.Context, service string, handler any) error {
 	return ServeWithLifecycle(ctx, service, handler, Lifecycle{})
 }
 
-// Lifecycle connects resource recovery and background work to discovery. Hooks
-// run outside the registration goroutine except Registered, which must not block.
+// Lifecycle hooks run when the listener is ready and before it drains.
 type Lifecycle struct {
-	Registered       func()
-	BeforeUnregister func()
-	AfterUnregister  func(context.Context) error
+	Ready       func()
+	BeforeDrain func()
+	Drain       func(context.Context) error
 }
 
 // requiredDenied adds service-level caller restrictions to the configured perm
@@ -128,13 +126,6 @@ func ServeWithLifecycle(ctx context.Context, service string, handler any, lifecy
 	}
 	portText := strconv.Itoa(port)
 	bind := net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), portText)
-	bootstrap, err := Addr("nameserver", "rpc")
-	if err != nil {
-		if service == "metakv" {
-			return serve(ctx, bind, service, handler, "", nil)
-		}
-		return err
-	}
 	host := os.Getenv("AIRIM_ADVERTISE_HOST")
 	if host == "" {
 		host = serviceHost(service)
@@ -144,15 +135,10 @@ func ServeWithLifecycle(ctx context.Context, service string, handler any, lifecy
 	if node == "" {
 		node = address
 	}
-	registration := &nameserverpb.RegisterRequest{Service: service, NodeId: node, Address: address}
-	return serveWithLifecycle(ctx, bind, service, handler, bootstrap, registration, lifecycle, requiredDenied...)
+	return serveWithLifecycle(ctx, bind, service, handler, node, lifecycle, requiredDenied...)
 }
 
-func serve(ctx context.Context, bind, service string, handler any, bootstrap string, registration *nameserverpb.RegisterRequest) error {
-	return serveWithLifecycle(ctx, bind, service, handler, bootstrap, registration, Lifecycle{})
-}
-
-func serveWithLifecycle(ctx context.Context, bind, service string, handler any, bootstrap string, registration *nameserverpb.RegisterRequest, lifecycle Lifecycle, requiredDenied ...string) error {
+func serveWithLifecycle(ctx context.Context, bind, service string, handler any, nodeID string, lifecycle Lifecycle, requiredDenied ...string) error {
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -208,6 +194,9 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	if err := s.RegisterClass(service, rpcHandler, nil); err != nil {
 		return fmt.Errorf("register RPC methods for %s: %w", service, err)
 	}
+	if err := s.RegisterClass(nodeService, &nodeMethods{service, nodeID}, nil); err != nil {
+		return fmt.Errorf("register node identity for %s: %w", service, err)
+	}
 	if err := s.RegisterClass(metricsService, &prometheusMethods{registry: registry}, nil); err != nil {
 		return fmt.Errorf("register metrics RPC for %s: %w", service, err)
 	}
@@ -219,19 +208,15 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	case <-ready:
 	}
 
+	if lifecycle.Ready != nil {
+		lifecycle.Ready()
+	}
 	registerCtx, cancelRegister := context.WithCancel(ctx)
 	defer cancelRegister()
 	metadataDone := make(chan struct{})
 	go func() {
 		defer close(metadataDone)
-		announceGatewayMetadata(registerCtx, service, registration.GetNodeId(), handler)
-	}()
-	registrationDone := make(chan struct{})
-	go func() {
-		defer close(registrationDone)
-		if registration != nil {
-			registerNodeWithReady(registerCtx, bootstrap, registration, lifecycle.Registered)
-		}
+		announceGatewayMetadata(registerCtx, service, nodeID, handler)
 	}()
 
 	select {
@@ -240,59 +225,17 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	case <-ctx.Done():
 	}
 	cancelRegister()
-	<-registrationDone
 	<-metadataDone
-	if lifecycle.BeforeUnregister != nil {
-		lifecycle.BeforeUnregister()
-	}
-	if registration != nil {
-		removeCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		remove := &nameserverpb.UnregisterRequest{Service: registration.Service, NodeId: registration.NodeId, Address: registration.Address}
-		err := post(removeCtx, bootstrap, "nameserver", "Unregister", "pb", remove, &nameserverpb.UnregisterResponse{})
-		cancel()
-		if err != nil {
-			slog.Warn("unregister node failed", "service", service, "node", registration.NodeId, "error", err)
-		}
+	if lifecycle.BeforeDrain != nil {
+		lifecycle.BeforeDrain()
 	}
 	var lifecycleErr error
-	if lifecycle.AfterUnregister != nil {
+	if lifecycle.Drain != nil {
 		drainCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		lifecycleErr = lifecycle.AfterUnregister(drainCtx)
+		lifecycleErr = lifecycle.Drain(drainCtx)
 		cancel()
 	}
 	active.wait(20 * time.Second)
 	stopErr := s.Stop()
 	return errors.Join(lifecycleErr, stopErr, <-done)
-}
-
-func registerNode(ctx context.Context, bootstrap string, request *nameserverpb.RegisterRequest) {
-	registerNodeWithReady(ctx, bootstrap, request, nil)
-}
-
-func registerNodeWithReady(ctx context.Context, bootstrap string, request *nameserverpb.RegisterRequest, registered func()) {
-	delay := 250 * time.Millisecond
-	for ctx.Err() == nil {
-		// Let a registration already sent to nameserver finish before shutdown
-		// sends the matching unregister request.
-		callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		err := post(callCtx, bootstrap, "nameserver", "Register", "pb", request, &nameserverpb.RegisterResponse{})
-		cancel()
-		if err == nil {
-			if registered != nil {
-				registered()
-			}
-			return
-		}
-		if delay == 250*time.Millisecond && ctx.Err() == nil {
-			slog.Warn("register node failed", "service", request.Service, "node", request.NodeId, "error", err)
-		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		}
-		delay = min(2*delay, 5*time.Second)
-	}
 }

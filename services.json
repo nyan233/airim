@@ -9,15 +9,6 @@
     ]
   },
   {
-    "service": "nameserver",
-    "ports": [
-      {
-        "kind": "rpc",
-        "port": 16966
-      }
-    ]
-  },
-  {
     "service": "database",
     "ports": [
       {

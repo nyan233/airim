@@ -66,7 +66,7 @@ func newRPCMetrics() *rpcMetrics {
 type metricsStarted struct{}
 
 func (m *rpcMetrics) Call4S(ctx *lrpcctx.Context, _ []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
-	if incoming == nil && ctx != nil && ctx.ServiceName != metricsRPC {
+	if incoming == nil && ctx != nil && ctx.ServiceName != metricsRPC && ctx.ServiceName != nodeService+".Identity" {
 		ctx.SetValue(metricsStarted{}, time.Now())
 		m.active.Inc()
 	}

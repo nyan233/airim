@@ -12,7 +12,7 @@ import (
 
 	"github.com/nyan233/airim/infra/rpc"
 	metakv "github.com/nyan233/airim/infra/service/metakv/client"
-	nameserver "github.com/nyan233/airim/infra/service/nameserver/client"
+	"github.com/nyan233/airim/infra/session"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -25,10 +25,6 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	nsAddr, err := rpc.Addr("nameserver", "rpc")
-	if err != nil {
-		return err
-	}
 	kvAddress, err := rpc.Addr("metakv", "rpc")
 	if err != nil {
 		return err
@@ -38,14 +34,27 @@ func run(ctx context.Context) error {
 	if valkeyAddress == "" {
 		valkeyAddress = "valkey:6379"
 	}
-	limiter, err := newValkeyLimiter(valkeyAddress, os.Getenv("AIRIM_GATEWAY_VALKEY_PASSWORD"))
+	valkeyPassword := os.Getenv("AIRIM_GATEWAY_VALKEY_PASSWORD")
+	limiter, err := newValkeyLimiter(valkeyAddress, valkeyPassword)
 	if err != nil {
 		return err
 	}
 	defer limiter.client.Close()
-	proxy, err := newGateway(os.Getenv("AIRIM_GATEWAY_METHODS"), catalog, limiter, nameserver.NewClient(nsAddr).Discover, rpc.CallJSON)
+	proxy, err := newGateway(os.Getenv("AIRIM_GATEWAY_METHODS"), catalog, limiter, rpc.Discover, rpc.CallJSON)
 	if err != nil {
 		return err
+	}
+	// By default both lookups use the limiter's connection pool.
+	sessions := limiter.client
+	if addr := os.Getenv("AIRIM_SESSION_VALKEY_ADDR"); addr != "" && (addr != valkeyAddress || os.Getenv("AIRIM_SESSION_VALKEY_PASSWORD") != valkeyPassword) {
+		sessions, err = session.Open()
+		if err != nil {
+			return err
+		}
+		defer sessions.Close()
+	}
+	proxy.getSession = func(ctx context.Context, id string) (*session.Session, error) {
+		return session.Get(ctx, sessions, id)
 	}
 	proxy.trustedProxies, err = parseTrustedProxies(os.Getenv("AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS"))
 	if err != nil {

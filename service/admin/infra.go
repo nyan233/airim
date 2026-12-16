@@ -8,7 +8,6 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	nameserverpb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
 	"github.com/nyan233/airim/service/admin/client/pb"
 )
@@ -33,14 +32,20 @@ func (s *Server) DiscoverService(ctx context.Context, req *pb.DiscoverServiceReq
 		return nil, err
 	}
 	nodes, err := s.discover(ctx, req.GetService())
-	return &pb.NodesResponse{Nodes: nodes}, err
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.NodesResponse{}
+	for _, node := range nodes {
+		out.Nodes = append(out.Nodes, &pb.ServiceNode{NodeId: node.ID, Address: node.Address})
+	}
+	return out, nil
 }
 
-func (s *Server) discover(ctx context.Context, service string) ([]*nameserverpb.Node, error) {
+func (s *Server) discover(ctx context.Context, service string) ([]rpc.Node, error) {
 	for _, entry := range s.registry {
 		if entry.Service == service {
-			out, err := s.nameserver.Discover(ctx, &nameserverpb.DiscoverRequest{Service: service})
-			return out.GetNodes(), err
+			return rpc.Discover(ctx, service)
 		}
 	}
 	return nil, reject(pb.ErrorCode_ADMIN_NOT_FOUND, "service is not in the port registry")
@@ -55,7 +60,7 @@ func (s *Server) GetNodeMetrics(ctx context.Context, req *pb.NodeMetricsRequest)
 		return nil, err
 	}
 	for _, node := range nodes {
-		if node.NodeId == req.GetNodeId() {
+		if node.ID == req.GetNodeId() {
 			snapshot, err := rpc.FetchMetrics(ctx, node.Address)
 			return &pb.NodeMetricsResponse{PrometheusText: string(snapshot)}, err
 		}

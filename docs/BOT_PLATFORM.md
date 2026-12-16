@@ -93,14 +93,14 @@ flowchart LR
 
 ### 凭证和限流
 
-[现有网关](../infra/service/gateway/adminweb.go) 按服务名区分两类 Header。`bot` 的不同方法面向三种调用者，需要扩展 [PB 方法元数据](../pb/options/method.proto)、注册目录、网关凭证提取和 [限流身份解析](../infra/service/gateway/identity.go)，按方法明确身份类型。旧路由保留原行为，新增 bot 外部方法必须显式声明。未知身份策略拒绝转发。
+[网关](../infra/service/gateway/adminweb.go) 按 [PB 方法元数据](../pb/options/method.proto) 选择凭据头，使用 [session 包](../infra/session/README.md) 直接从 Valkey 读取限流主体。bot 外部方法必须显式声明身份类型，未知身份策略拒绝转发。
 
 | 调用者 | HTTP 凭证 | 接口示例 | 限流身份 |
 | --- | --- | --- | --- |
 | IM 用户 | `IM_SESSION_ID` | 市场、安装、授权、调用命令、停止生成 | IM 用户 |
 | 平台管理员 | `ADMIN_SESSION_ID` | `admin/CreateMerchant`、`admin/BanBot` | 管理员 |
-| 商户操作员 | `MERCHANT_SESSION_ID` | `bot/CreateBot`、`bot/SetListing`、`bot/CreateInvitation` | 商户及操作员 |
-| 机器人程序 | `BOT_TOKEN` | `bot/SendMessage`、`bot/SetCommands` | 机器人，另受商户总配额约束 |
+| 商户操作员 | `MERCHANT_SESSION_ID` | `bot/CreateBot`、`bot/SetListing`、`bot/CreateInvitation` | `merchant:<商户 ID>` |
+| 机器人程序 | `BOT_TOKEN` | `bot/SendMessage`、`bot/SetCommands` | `bot:<机器人用户 ID>` |
 
 登录等显式匿名入口按来源 IP 限流。网关只接受该路由声明的凭证，禁止从请求体获取会话或身份。`bot` 每次核验凭证、所属商户、机器人状态和目标授权。令牌摘要用于验证，回调密钥需能用于签名，单独加密保管。轮换 Token 不改变机器人身份或 OpenID。
 

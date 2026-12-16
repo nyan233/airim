@@ -18,8 +18,6 @@ import (
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	mqclient "github.com/nyan233/airim/infra/service/mq/client"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
-	nsclient "github.com/nyan233/airim/infra/service/nameserver/client"
-	nspb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/proto"
@@ -113,7 +111,7 @@ func freePort(t *testing.T) int {
 	return port
 }
 
-// Opt in because this builds and starts the real metakv, nameserver and MQ
+// Opt in because this builds and starts the real metakv and MQ
 // executables. No Docker daemon, external broker or mocked discovery is used.
 func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	if os.Getenv("AIRIM_MQ_INTEGRATION") != "1" {
@@ -130,7 +128,7 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/nameserver", "./service/mq", "./cmd/mqctl")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/mq", "./cmd/mqctl")
 	build.Dir = root
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, output)
@@ -141,7 +139,7 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	}
 	ports := map[string]int{}
 	var services []rpc.Service
-	for _, name := range []string{"metakv", "nameserver", "mq", "mqconsumer"} {
+	for _, name := range []string{"metakv", "mq", "mqconsumer"} {
 		port := freePort(t)
 		ports[name] = port
 		services = append(services, rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: port}}})
@@ -151,23 +149,21 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	if err = os.WriteFile(registry, encoded, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registry, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_NAMESERVER_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
+	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registry, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_MQCONSUMER_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
 		t.Setenv(key, value)
 	}
 	base := os.Environ()
 	meta := startSmoke(t, ctx, filepath.Join(bin, "metakv"+ext), envWith(base, map[string]string{"AIRIM_DATA_DIR": filepath.Join(dir, "metakv"), "AIRIM_NODE_ID": "metakv-smoke"}))
-	names := startSmoke(t, ctx, filepath.Join(bin, "nameserver"+ext), envWith(base, map[string]string{"AIRIM_NODE_ID": "nameserver-smoke"}))
 	defer func() {
 		if t.Failed() {
-			t.Logf("metakv:\n%s\nnameserver:\n%s", meta.output.String(), names.output.String())
+			t.Logf("metakv:\n%s", meta.output.String())
 		}
 	}()
-	discovery := nsclient.NewClient("")
 	waitFor(t, func() bool {
 		poll, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 		defer cancel()
-		_, err := discovery.Discover(poll, &nspb.DiscoverRequest{Service: "mq"})
-		return err == nil
+		nodes, err := rpc.Discover(poll, "metakv")
+		return err == nil && len(nodes) == 1
 	})
 	consumer := new(smokeConsumer)
 	consumerCtx, stopConsumer := context.WithCancel(ctx)
@@ -175,8 +171,8 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	go func() { consumerDone <- rpc.Serve(consumerCtx, "mqconsumer", consumer) }()
 	defer func() { stopConsumer(); <-consumerDone }()
 	waitFor(t, func() bool {
-		reply, err := discovery.Discover(ctx, &nspb.DiscoverRequest{Service: "mqconsumer"})
-		return err == nil && len(reply.Nodes) == 1
+		reply, err := rpc.Discover(ctx, "mqconsumer")
+		return err == nil && len(reply) == 1
 	})
 	mqEnv := envWith(base, map[string]string{"AIRIM_DATA_DIR": filepath.Join(dir, "mq"), "AIRIM_NODE_ID": "mq-smoke"})
 	broker := startSmoke(t, ctx, filepath.Join(bin, "mq"+ext), mqEnv)
@@ -288,10 +284,6 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 		}
 	}
 	stop(broker, "drain-one", epoch)
-	empty, err := discovery.Discover(ctx, &nspb.DiscoverRequest{Service: "mq"})
-	if err != nil || len(empty.Nodes) != 0 {
-		t.Fatalf("MQ registration not removed: %v %v", empty, err)
-	}
 	broker = startSmoke(t, ctx, filepath.Join(bin, "mq"+ext), mqEnv)
 	waitReady()
 	duplicate, err := client.Publish(publishCtx, &pb.PublishRequest{Message: &pb.Message{EventId: "A", Topic: "events"}})
@@ -314,7 +306,7 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	if _, err = client.Publish(publishCtx, &pb.PublishRequest{Message: &pb.Message{EventId: "C", Topic: "events"}}); err != nil {
 		t.Fatal(err)
 	}
-	// Abrupt termination bypasses Close and Unregister. Accepted messages,
+	// Abrupt termination bypasses the normal drain and Close. Accepted messages,
 	// configuration and progress must recover from the same data volume.
 	if err = broker.cmd.Process.Kill(); err != nil {
 		t.Fatal(err)

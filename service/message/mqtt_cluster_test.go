@@ -20,8 +20,7 @@ import (
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	names "github.com/nyan233/airim/infra/service/nameserver/client"
-	nspb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/message/client/model"
 	user "github.com/nyan233/airim/service/user/client"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -58,7 +57,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 			t.Fatalf("build %s: %v %s", mod, err, out)
 		}
 	}
-	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/nameserver", "./service/database", "./service/mq", "./service/mqtt")
+	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/mq", "./service/mqtt")
 	build("service/user", "-o", filepath.Join(bin, "user"+ext), "./cmd")
 	port := func() int {
 		t.Helper()
@@ -70,7 +69,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		return l.Addr().(*net.TCPAddr).Port
 	}
 	var registry []rpc.Service
-	for _, name := range []string{"metakv", "nameserver", "database", "mq", "user"} {
+	for _, name := range []string{"metakv", "database", "mq", "user"} {
 		registry = append(registry, rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: port()}}})
 	}
 	type broker struct{ file, addr, url string }
@@ -90,7 +89,9 @@ func TestProcessMQTTCluster(t *testing.T) {
 	a, b := config("a"), config("b")
 	for key, value := range map[string]string{
 		"AIRIM_SERVICES_FILE": a.file, "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1",
-		"AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_NAMESERVER_HOST": "127.0.0.1",
+		"AIRIM_DATABASE_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_USER_HOST": "127.0.0.1",
+		"AIRIM_MQTT_RPC_ADDRS":  a.addr + "," + b.addr,
+		"AIRIM_METAKV_HOST":     "127.0.0.1",
 		"AIRIM_MQTT_PUBLIC_URL": a.url, "AIRIM_MQTT_ADDR": "", "AIRIM_MQ_ADDR": "", "AIRIM_DATABASE_ADDR": "",
 		"AIRIM_MQTT_TLS_CERT_FILE": "", "AIRIM_MQTT_TLS_KEY_FILE": "", "AIRIM_RPC_DENY_FROM_SERVICE": "",
 		"AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0",
@@ -126,7 +127,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		}
 		t.Fatalf("timeout waiting for %s", label)
 	}
-	for _, service := range []string{"metakv", "nameserver", "database"} {
+	for _, service := range []string{"metakv", "database"} {
 		start(service, service, a.file)
 	}
 	orm := db.NewORM("")
@@ -156,8 +157,8 @@ func TestProcessMQTTCluster(t *testing.T) {
 		if _, err := bus.GetSubscription(ctx, &mqpb.AdminRequest{SubscriptionId: subID}); err != nil {
 			return false
 		}
-		found, err := names.NewClient("").Discover(ctx, &nspb.DiscoverRequest{Service: "user"})
-		return err == nil && len(found.Nodes) == 1
+		found, err := rpc.Discover(ctx, "user")
+		return err == nil && len(found) == 1
 	})
 	users := user.NewClient("")
 	admin := rpc.WithHeaders(ctx, rpc.Headers{FromService: "admin"})
@@ -176,6 +177,25 @@ func TestProcessMQTTCluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	uid := phone.Profile.Id
+	if phone.SessionToken == desktop.SessionToken {
+		t.Fatal("two devices sharing a session ID")
+	}
+	sessions, err := session.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sessions.Close)
+	for _, auth := range []*userpb.AuthResponse{phone, desktop} {
+		v, err := session.Get(ctx, sessions, auth.SessionToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var identity userpb.InspectSessionResponse
+		if v.GetType() != "user" || v.Key != fmt.Sprint(uid) || v.RbacKey != fmt.Sprintf("im:%d", uid) ||
+			proto.Unmarshal(v.Data, &identity) != nil || identity.UserId != uid || identity.DeviceId != auth.DeviceId {
+			t.Fatal("invalid device binding or quota subject")
+		}
+	}
 	connect := func(node broker, auth *userpb.AuthResponse) (paho.Client, <-chan string) {
 		t.Helper()
 		proof, err := mqtt.NewConnectPassword(auth.DeviceId, auth.DeviceKey, time.Now())
@@ -218,7 +238,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		attempt, stop := context.WithTimeout(ctx, 5*time.Second)
 		defer stop()
 		if err := server.deliver(attempt, model.Outbox{Id: id, EventType: "message.new", UserId: uid, PeerId: 2, MsgId: 11}); err != nil {
-			t.Fatal(err)
+			t.Fatalf("publish %s: %v", id, err)
 		}
 		for _, ch := range expected {
 			select {
@@ -283,8 +303,8 @@ func TestProcessMQTTCluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait("dead node fenced and reaped", func() bool {
-		nodes, err := names.NewClient("").Discover(ctx, &nspb.DiscoverRequest{Service: "mqtt"})
-		return err == nil && len(nodes.Nodes) == 1 && nodes.Nodes[0].NodeId == "mqtt-b" && route(desktop.DeviceId) == nil
+		nodes, err := rpc.Discover(ctx, "mqtt")
+		return err == nil && len(nodes) == 1 && nodes[0].ID == "mqtt-b" && route(desktop.DeviceId) == nil
 	})
 	send("survivor", newCh)
 	current.Disconnect(100)

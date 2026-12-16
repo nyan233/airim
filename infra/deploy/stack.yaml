@@ -1,17 +1,22 @@
 version: "3.8"
 
 x-env: &env
+  AIRIM_DISCOVERY_MODE: swarm
   AIRIM_SERVICES_FILE: /etc/airim/services.json
   AIRIM_DATA_DIR: /var/lib/airim
   AIRIM_ENV: ${AIRIM_ENV:-production}
   AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
-  AIRIM_NAMESERVER_HOST: ${AIRIM_NAMESERVER_HOST:-airim_nameserver}
   AIRIM_METAKV_HOST: ${AIRIM_METAKV_HOST:-airim_metakv}
 
 x-rpc-env: &rpc-env
   <<: *env
   AIRIM_ADVERTISE_HOST: "{{.Task.Name}}"
   AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
+
+x-session-env: &session-env
+  <<: *rpc-env
+  AIRIM_SESSION_VALKEY_ADDR: ${AIRIM_SESSION_VALKEY_ADDR:-valkey:6379}
+  AIRIM_SESSION_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}
 
 x-internal-env: &internal-env
   <<: *rpc-env
@@ -109,14 +114,6 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, metakv, rpc]
 
-  nameserver:
-    <<: *service
-    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}nameserver:${AIRIM_VERSION:?set AIRIM_VERSION}
-    environment: *rpc-env
-    healthcheck:
-      <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, nameserver, rpc]
-
   database:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}database:${AIRIM_VERSION:?set AIRIM_VERSION}
@@ -192,7 +189,7 @@ services:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}user:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
-      <<: *rpc-env
+      <<: *session-env
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
@@ -279,7 +276,7 @@ services:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}bot:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
-      <<: *rpc-env
+      <<: *session-env
       AIRIM_BOT_MASTER_KEY: "${AIRIM_BOT_MASTER_KEY:-}"
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -292,7 +289,7 @@ services:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}admin:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
-      <<: *rpc-env
+      <<: *session-env
       AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
       AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-http://victorialogs:9428}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -313,7 +310,7 @@ services:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}gateway:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
-      <<: *rpc-env
+      <<: *session-env
       AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
       AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}
       AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}

@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package airim.session;
+option go_package = "github.com/nyan233/airim/infra/session";
+
+// Stored in Valkey. Type and Key are business metadata.
+message Session {
+  string type = 1;
+  string key = 2;
+  string rbac_key = 3;
+  // An opaque protobuf payload owned by the issuer.
+  bytes data = 4;
+}

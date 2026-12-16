@@ -8,8 +8,6 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	names "github.com/nyan233/airim/infra/service/nameserver/client"
-	nspb "github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
@@ -84,13 +82,13 @@ func publishRoutes(ctx context.Context, userID int64, notification *mqttpb.Notif
 	if len(routes) == 0 {
 		return nil
 	}
-	nodes, err := names.NewClient("").Discover(ctx, &nspb.DiscoverRequest{Service: "mqtt"})
+	nodes, err := rpc.Discover(ctx, "mqtt")
 	if err != nil {
 		return err
 	}
 	addresses := make(map[string]string)
-	for _, n := range nodes.Nodes {
-		addresses[n.NodeId] = n.Address
+	for _, n := range nodes {
+		addresses[n.ID] = n.Address
 	}
 	groups := make(map[string][]*mqttpb.PublishTarget)
 	for _, r := range routes {

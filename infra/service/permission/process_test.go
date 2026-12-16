@@ -54,7 +54,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	if err := os.Mkdir(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/nameserver", "./service/database", "./service/permission", "./cmd/permissioncheck")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/permission", "./cmd/permissioncheck")
 	build.Dir = filepath.Join("..", "..")
 	if data, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, data)
@@ -65,7 +65,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	}
 	var registry []rpc.Service
 	ports := map[string]int{}
-	for _, name := range []string{"metakv", "nameserver", "database", "permission"} {
+	for _, name := range []string{"metakv", "database", "permission"} {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -84,7 +84,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	}
 	for key, value := range map[string]string{
 		"AIRIM_SERVICES_FILE": registryPath, "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1",
-		"AIRIM_NAMESERVER_HOST": "127.0.0.1", "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1",
+		"AIRIM_PERMISSION_HOST": "127.0.0.1", "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1",
 		"AIRIM_DATABASE_ADDR": "", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn",
 		"AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0",
 	} {
@@ -125,7 +125,6 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 		t.Fatalf("timed out waiting for %s", what)
 	}
 	start("metakv")
-	start("nameserver")
 	database := start("database")
 	orm := db.NewORM("")
 	wait("database", func(poll context.Context) bool {

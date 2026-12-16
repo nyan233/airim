@@ -130,15 +130,15 @@ func run(ctx context.Context) error {
 		}
 	}()
 	err = rpc.ServeWithLifecycle(runCtx, ServiceName, &rpcMethods{server: s}, rpc.Lifecycle{
-		Registered: func() {
+		Ready: func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			if s.fatal == nil && runCtx.Err() == nil {
 				s.ready.Store(true)
 			}
 		},
-		BeforeUnregister: func() { s.ready.Store(false) },
-		AfterUnregister:  func(context.Context) error { closeBroker(); return closeErr },
+		BeforeDrain: func() { s.ready.Store(false) },
+		Drain:       func(context.Context) error { closeBroker(); return closeErr },
 	}, "gateway")
 	stop()
 	<-workers

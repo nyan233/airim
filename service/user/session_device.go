@@ -94,21 +94,41 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 
 // RefreshSession rotates the token atomically and preserves the MQTT device.
 func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
-	token, err := newSessionToken()
-	if err != nil {
-		return nil, err
-	}
+	// Resolve the binding before issuing a new ID. Revalidate under the write
+	// transaction so logout or a competing refresh cannot resurrect a session.
+	previous := strings.TrimSpace(req.GetSessionToken())
 	now := s.now().Unix()
-	expires := now + int64(s.config.sessionTTL.Seconds())
-	response := &pb.AuthResponse{ContactIssuer: s.contactIssuer, SessionToken: token, ExpiresAt: expires}
-	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-		old, err := activeSession(ctx, tx, strings.TrimSpace(req.GetSessionToken()), now)
+	var owner int64
+	var deviceID string
+	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		old, err := activeSession(ctx, tx, previous, now)
 		if err != nil {
 			return err
 		}
-		deviceID, err := inspectBinding(ctx, tx, old.TokenHash)
+		owner = old.UserId
+		deviceID, err = inspectBinding(ctx, tx, old.TokenHash)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.newSessionToken(ctx, owner, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	expires := now + int64(s.config.sessionTTL.Seconds())
+	response := &pb.AuthResponse{ContactIssuer: s.contactIssuer, SessionToken: token, ExpiresAt: expires}
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		old, err := activeSession(ctx, tx, previous, s.now().Unix())
 		if err != nil {
 			return err
+		}
+		currentDevice, err := inspectBinding(ctx, tx, old.TokenHash)
+		if err != nil {
+			return err
+		}
+		if old.UserId != owner || currentDevice != deviceID {
+			return ErrUnauthenticated
 		}
 		var users []model.User
 		err = tx.Select(ctx, &users, db.Query{Where: []db.Where{equals("id", old.UserId)}, Limit: limitOne()})
@@ -134,10 +154,11 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 		}
 		return nil
 	})
-	if err == nil {
-		s.sessionsIssued.Add(1)
+	if err != nil {
+		return nil, err
 	}
-	return response, err
+	s.sessionsIssued.Add(1)
+	return response, nil
 }
 
 func insertBoundSession(ctx context.Context, tx *db.Tx, session *model.Session, deviceID string) error {

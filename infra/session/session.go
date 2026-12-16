@@ -1,0 +1,135 @@
+// Package session stores independent, opaque sessions in Valkey.
+package session
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/valkey-io/valkey-go"
+	"google.golang.org/protobuf/proto"
+)
+
+var (
+	ErrInvalid  = errors.New("session: invalid record, lifetime or ID")
+	ErrNotFound = errors.New("session: unknown or expired ID")
+)
+
+// NoExpiry is reserved for long-lived program credentials.
+const NoExpiry time.Duration = -1
+
+// Open connects to the shared session store. The caller owns the client and
+// should reuse it until shutdown. Get and Set also accept an existing client.
+func Open() (valkey.Client, error) {
+	addr := os.Getenv("AIRIM_SESSION_VALKEY_ADDR")
+	if addr == "" {
+		addr = "valkey:6379"
+	}
+	return valkey.NewClient(valkey.ClientOption{
+		InitAddress: []string{addr}, Password: os.Getenv("AIRIM_SESSION_VALKEY_PASSWORD"),
+		ForceSingleClient: true, DisableCache: true, DisableRetry: true,
+		Dialer: net.Dialer{Timeout: 2 * time.Second}, ConnWriteTimeout: 2 * time.Second,
+	})
+}
+
+func valid(v *Session) bool {
+	return strings.TrimSpace(v.GetType()) != "" && strings.TrimSpace(v.GetKey()) != "" &&
+		strings.TrimSpace(v.GetRbacKey()) != "" && len(v.GetRbacKey()) <= 512 && !strings.ContainsRune(v.GetRbacKey(), 0)
+}
+
+// Set always issues a fresh UUIDv4. Each call owns a separate TTL. Pass a
+// positive duration of at least one millisecond or explicitly opt out with NoExpiry.
+func Set(ctx context.Context, c valkey.Client, v *Session, ttl time.Duration) (string, error) {
+	if !valid(v) || (ttl != NoExpiry && ttl < time.Millisecond) {
+		return "", ErrInvalid
+	}
+	encoded, err := proto.Marshal(v)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	for range 3 {
+		id := newID()
+		cmd := c.B().Set().Key(storageKey(id)).Value(string(encoded)).Nx()
+		var op valkey.Completed
+		if ttl == NoExpiry {
+			op = cmd.Build()
+		} else {
+			op = cmd.PxMilliseconds(ttl.Milliseconds()).Build()
+		}
+		err = c.Do(ctx, op).Error()
+		if valkey.IsValkeyNil(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		return id, nil
+	}
+	return "", errors.New("session: unable to reserve unique ID")
+}
+
+// Get looks up an ID without extending its lifetime. A session identifies a
+// subject. Business services remain responsible for authorization and revocation.
+func Get(ctx context.Context, c valkey.Client, id string) (*Session, error) {
+	if !ValidID(id) {
+		return nil, ErrInvalid
+	}
+	encoded, err := c.Do(ctx, c.B().Get().Key(storageKey(id)).Build()).AsBytes()
+	if valkey.IsValkeyNil(err) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	record := new(Session)
+	if err := proto.Unmarshal(encoded, record); err != nil || !valid(record) {
+		return nil, errors.New("session: invalid stored record")
+	}
+	return record, nil
+}
+
+// Never expose reusable credentials in a Valkey key listing.
+func storageKey(id string) string {
+	return fmt.Sprintf("airim:session:v1:%x", sha256.Sum256([]byte(id)))
+}
+
+func newID() string {
+	var id [16]byte
+	rand.Read(id[:])
+	id[6] = id[6]&0x0f | 0x40
+	id[8] = id[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+}
+
+// ValidID accepts the canonical, lowercase UUIDv4 spelling emitted by Set.
+// Checking the spelling is not a substitute for Get.
+func ValidID(id string) bool {
+	if len(id) != 36 || id[14] != '4' {
+		return false
+	}
+	switch id[19] {
+	case '8', '9', 'a', 'b':
+	default:
+		return false
+	}
+	for i := range len(id) {
+		switch i {
+		case 8, 13, 18, 23:
+			if id[i] != '-' {
+				return false
+			}
+		default:
+			c := id[i]
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+				return false
+			}
+		}
+	}
+	return true
+}

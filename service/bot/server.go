@@ -16,6 +16,7 @@ import (
 	meta "github.com/nyan233/airim/infra/service/metakv/client"
 	metapb "github.com/nyan233/airim/infra/service/metakv/client/pb"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
 	contact "github.com/nyan233/airim/service/contact/client"
@@ -24,10 +25,12 @@ import (
 	message "github.com/nyan233/airim/service/message/client"
 	user "github.com/nyan233/airim/service/user/client"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
+	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 )
 
 type Server struct {
+	sessions     valkey.Client
 	db           *db.ORM
 	users        *user.Client
 	groups       *group.Client
@@ -58,8 +61,14 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	}
 	s.master = master
 	s.http = s.webhookClient()
+	s.sessions, err = session.Open()
+	if err != nil {
+		return nil, err
+	}
 	return s, nil
 }
+
+func (s *Server) Close() { s.sessions.Close() }
 
 // All replicas must use one durable secret. Keep development bootstrap separate
 // from business tables and allow production to provide a managed key instead.
@@ -109,7 +118,6 @@ func random(prefix string) string {
 	return prefix + hex.EncodeToString(b[:])
 }
 
-func token(prefix string) string { return random(prefix) + random("") }
 func digest(value string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(value))) }
 func (s *Server) scoped(prefix string, merchant int64, key string) string {
 	mac := hmac.New(sha256.New, s.master)

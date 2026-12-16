@@ -29,10 +29,12 @@ func TestInvitationTransactions(t *testing.T) {
 	if err := migrate(ctx, orm); err != nil {
 		t.Fatal(err)
 	}
+	sessions := &testSessions{}
 	newUserServer := func(orm *db.ORM) *Server {
 		store := &databaseStore{orm: orm}
 		server := newServer(store, nil, serverConfig{sessionTTL: time.Hour})
 		server.orm = orm
+		server.setSession = sessions.Set
 		return server
 	}
 	first := newUserServer(orm)

@@ -206,7 +206,7 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 ```
 
 - 密码使用 bcrypt 哈希，数据库不保存明文。
-- 会话令牌是 32 字节随机数的十六进制串，数据库只保存其 SHA-256 摘要；泄露数据库不会直接得到可用令牌。
+- 每次注册、登录或刷新通过 [session 包](../../infra/session/README.md) 签发独立的 UUID v4 令牌，数据库只保存其 SHA-256 摘要。多台设备共享 `im:<用户 ID>` 的限流额度。刷新和注销后，旧令牌在业务库失效，Valkey 中的记录按原 TTL 到期。
 - 会话默认 30 天（`AIRIM_SESSION_TTL`），过期后在鉴权时拒绝，登录时会机会式清理该用户的过期会话。
 - 时间字段均为 Unix 秒。
 
@@ -252,7 +252,7 @@ gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../.
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `AIRIM_DATABASE_ADDR` | 空（服务发现） | database 服务地址，空时经 nameserver 发现 |
+| `AIRIM_DATABASE_ADDR` | 空（服务发现） | database 服务地址，空时经 DNS 发现 |
 | `AIRIM_STORAGE_ADDR` | 空（服务发现） | storage RPC 地址 |
 | `AIRIM_STORAGE_PUBLIC_URL` | `http://localhost:8081` | 头像 URL 的允许基址，与 storage 配置一致 |
 | `AIRIM_STORAGE_APPLY_TOKEN` | 空 | 代用户申请上传通道的凭证；为空时禁用头像上传 |
@@ -269,10 +269,10 @@ go -C service/user build ./...
 
 测试使用内存 fake store/uploader 覆盖注册、登录、会话过期、资料局部更新、头像校验等逻辑，并用 `sokv/sql` 直接执行生产建表语句，验证 DDL 语法和幂等性。另有 JSON 契约测试固定 gateway 请求/响应形状。
 
-集成测试（真实 metakv/nameserver/database/storage/user 栈）带 `integration` build tag。启动完整服务，并用管理台生成一枚未使用的邀请码。将其填入以下命令：
+集成测试（真实 metakv/database/storage/user 栈）带 `integration` build tag。启动完整服务，并用管理台生成一枚未使用的邀请码。将其填入以下命令：
 
 ```sh
-AIRIM_INTEGRATION=1 AIRIM_NAMESERVER_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<invitation_code>' \
+AIRIM_INTEGRATION=1 AIRIM_METAKV_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<invitation_code>' \
   go -C service/user test -tags integration -run TestUserServiceIntegration -v
 ```
 

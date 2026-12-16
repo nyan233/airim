@@ -13,8 +13,6 @@ import (
 
 	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
-	nameserver "github.com/nyan233/airim/infra/service/nameserver/client"
-	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 )
 
@@ -22,7 +20,7 @@ const serviceName = "rpc-metrics"
 
 type exporter struct {
 	services []string
-	discover func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error)
+	discover func(context.Context, string) ([]rpc.Node, error)
 	fetch    func(context.Context, string) ([]byte, error)
 	mu       sync.RWMutex
 	nodes    map[string]string
@@ -39,18 +37,18 @@ func (e *exporter) targets(w http.ResponseWriter, r *http.Request) {
 	groups := make([]targetGroup, 0)
 	nodes := make(map[string]string)
 	for _, service := range e.services {
-		res, err := e.discover(ctx, &pb.DiscoverRequest{Service: service})
+		res, err := e.discover(ctx, service)
 		if err != nil {
 			// Prometheus keeps the previous discovery result on HTTP errors.
 			http.Error(w, "cannot refresh RPC targets", http.StatusServiceUnavailable)
 			return
 		}
-		for _, node := range res.GetNodes() {
-			id := service + "/" + node.GetNodeId()
-			nodes[id] = node.GetAddress()
+		for _, node := range res {
+			id := service + "/" + node.ID
+			nodes[id] = node.Address
 			groups = append(groups, targetGroup{
-				Targets: []string{node.GetAddress()},
-				Labels:  map[string]string{"service": service, "instance": node.GetNodeId(), "__param_target": id},
+				Targets: []string{node.Address},
+				Labels:  map[string]string{"service": service, "instance": node.ID, "__param_target": id},
 			})
 		}
 	}
@@ -98,7 +96,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	e := &exporter{discover: nameserver.NewClient("").Discover, fetch: rpc.FetchMetrics}
+	e := &exporter{discover: rpc.Discover, fetch: rpc.FetchMetrics}
 	for _, service := range services {
 		for _, port := range service.Ports {
 			if port.Kind == "rpc" {

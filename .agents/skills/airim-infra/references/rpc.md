@@ -47,9 +47,9 @@ go -C infra run ./cmd/orm-model-gen ../pb/infra/permission
 
 ## 启动与调用
 
-沿用 `rpc.Main(ServiceName, ...)` 和生成的 `serve` 或 `Serve`。有恢复和就绪要求时，参考 [permission 入口](../../../../infra/service/permission/main.go) 的 `ServeWithLifecycle`。监听前完成迁移，`Registered` 回调不可阻塞，下架前停止接收新工作。保留生成的 `rpcMethods` 包装层，运行时只把 `RPCHandler()` 返回的协议方法暴露给 littlerpc，`GatewayMetadata()` 用于上报。
+沿用 `rpc.Main(ServiceName, ...)` 和生成的 `serve` 或 `Serve`。有恢复和就绪要求时，参考 [permission 入口](../../../../infra/service/permission/main.go) 的 `ServeWithLifecycle`。监听前完成迁移，`Ready` 回调不可阻塞，排空前停止接收新工作。保留生成的 `rpcMethods` 包装层，运行时只把 `RPCHandler()` 返回的协议方法暴露给 littlerpc，`GatewayMetadata()` 用于上报。
 
-优先复用生成的 `client.NewClient("")`。空地址通过 nameserver 发现，metakv 与 nameserver 使用引导地址。显式地址会跳过发现。使用传入的 `ctx` 或其派生 context，保留请求 ID、调用关系、超时与取消。`from_service` 表示直接调用方，业务身份仍需认证。
+优先复用生成的 `client.NewClient("")`。空地址通过 `infra/rpc` 的 DNS 快照随机选址。显式地址会跳过发现。使用传入的 `ctx` 或其派生 context，保留请求 ID、调用关系、超时与取消。`from_service` 表示直接调用方，业务身份仍需认证。
 
 ## 保留服务错误归属
 

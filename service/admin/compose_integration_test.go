@@ -334,7 +334,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	nodes := &pb.NodesResponse{}
 	ok(t, admin, "admin/DiscoverService", &pb.DiscoverServiceRequest{SessionToken: staffToken, Service: "user"}, nodes)
 	if len(nodes.Nodes) == 0 {
-		t.Fatal("nameserver did not return the user node")
+		t.Fatal("discovery did not return the user node")
 	}
 	metrics := &pb.NodeMetricsResponse{}
 	ok(t, admin, "admin/GetNodeMetrics", &pb.NodeMetricsRequest{

@@ -8,17 +8,17 @@
 docker compose -f infra/deploy/compose.yaml up -d --build database mq mqtt
 ```
 
-Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `ws://host:17748/mqtt`，宿主机端口可通过 `AIRIM_MQTT_WS_PORT` 调整。内部 RPC 端口 16711、WebSocket 端口 17748 登记在根目录 services.json；修改容器端口时同步修改清单中的映射。RPC 不对宿主机开放。
+Compose 会同时启动 database、MQ 及其依赖。默认外部入口为 `ws://host:17748/mqtt`，宿主机端口可通过 `AIRIM_MQTT_WS_PORT` 调整。内部 RPC 端口 16711、WebSocket 端口 17748 登记在根目录 services.json；修改容器端口时同步修改清单中的映射。RPC 不对宿主机开放。
 
-服务启动时创建或校验 presence MQ topic、迁移设备相关表，并领取本节点的租约。重启时仅对账同一节点遗留的在线记录，在一个事务中更新设备并写入 NODE_RESTART outbox。随后启动 WebSocket 和 RPC，注册到 nameserver。注册成功才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
+服务启动时创建或校验 presence MQ topic、迁移设备相关表，并领取本节点的租约。重启时仅对账同一节点遗留的在线记录，在一个事务中更新设备并写入 NODE_RESTART outbox。随后启动 WebSocket 和 RPC。监听就绪后才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
 
-本地运行时将 `AIRIM_METAKV_HOST`、`AIRIM_NAMESERVER_HOST`、`AIRIM_DATABASE_HOST`、`AIRIM_MQ_HOST` 指向可用的引导地址，执行 `go -C infra run ./service/mqtt`。运行时不需要本地 MQTT 数据卷，数据保存在 database 的持久卷。
+本地运行时将 `AIRIM_METAKV_HOST`、`AIRIM_DATABASE_HOST`、`AIRIM_MQ_HOST` 指向可用的引导地址，执行 `go -C infra run ./service/mqtt`。运行时不需要本地 MQTT 数据卷，数据保存在 database 的持久卷。
 
 | 配置 | 行为 |
 | --- | --- |
 | `AIRIM_NODE_ID` | 默认 mqtt-single，多副本要求每个槽位唯一且稳定 |
 | `AIRIM_BIND_HOST` | RPC 和 WebSocket 的监听地址 |
-| `AIRIM_ADVERTISE_HOST` | nameserver 中公布的 RPC 地址 |
+| `AIRIM_DISCOVERY_MODE` | Swarm 设为 `swarm`，使用任务 DNS 查找 MQ、database 等依赖 |
 | `AIRIM_MQTT_TLS_CERT_FILE`、`AIRIM_MQTT_TLS_KEY_FILE` | 同时设置以启用 WSS；加载失败或仅设置一个时拒绝启动 |
 | `AIRIM_RPC_DENY_FROM_SERVICE` | 公共 perm 额外拒绝列表；MQTT 所有 RPC 始终拒绝 gateway |
 
@@ -26,9 +26,9 @@ Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `
 
 ### 多实例运行
 
-正式部署使用 [Docker Swarm](../../deploy/README.md#mqtt-扩容与升级)。`AIRIM_MQTT_REPLICAS` 默认 1。各实例共用 database、MQ 和 nameserver，分别使用槽位 ID 和独立任务地址。客户端登录获得 `AIRIM_MQTT_PUBLIC_URL` 配置的统一地址，连接由 Swarm ingress 分配。Compose 仍用于单机联调。
+正式部署使用 [Docker Swarm](../../deploy/README.md#mqtt-扩容与升级)。`AIRIM_MQTT_REPLICAS` 默认 1。各实例共用 database、MQ 和 metakv，分别使用槽位 ID 和独立任务地址。客户端登录获得 `AIRIM_MQTT_PUBLIC_URL` 配置的统一地址，连接由 Swarm ingress 分配。Compose 仍用于单机联调。
 
-`mqtt_runtime.epoch` 仅分配进程代次。节点每 2 秒续租，租期 12 秒。所有状态事务校验本节点租约。同槽位重启可立即接管，其他节点继续服务。节点异常退出后，存活节点对账过期租约，只清理仍属于故障节点的在线记录，并按原地址摘除 nameserver 登记。主机时钟需要同步。
+`mqtt_runtime.epoch` 仅分配进程代次。节点每 2 秒续租，租期 12 秒。所有状态事务校验本节点租约。同槽位重启可立即接管，其他节点继续服务。节点异常退出后，存活节点对账过期租约，只清理仍属于故障节点的在线记录，按所有者和过期时间清理旧租约。主机时钟需要同步。
 
 同一设备从 A 重连到 B 时，B 提交新连接和更高版本的上线事件。A 在下次连接检查时关闭旧 socket，投递时立即复查数据库里的节点和连接代次。旧回调需要同时匹配节点和连接 ID 才能更新离线状态。
 
@@ -85,13 +85,13 @@ signature = ef5a79b2de954ac2928022d765630eaaa67f169bb244fb172824f5a53b5fdc1b
 | GetNodeStatus | 节点就绪与连接数量查询 |
 
 ```go
-c := mqttclient.NewClient("") // nameserver 发现 mqtt
+c := mqttclient.NewClient("") // DNS 发现 mqtt
 registered, err := c.Register(ctx, &pb.RegisterRequest{
     UserId: userID, RegistrationId: registrationID,
 })
 ```
 
-业务调用 `user/client.PublishHint`。它通过 `user.ListDeviceRoutes` 获取有效会话的在线设备，按 `node_id` 分组，查 nameserver 并使用节点的显式 RPC 地址调用 `Publish`。每个 `targets` 元素包含 `device_id` 和 `connection_id`。旧版 `device_ids` 仅支持本节点投递，与 `targets` 互斥。若节点或连接代次已变化，服务返回逐设备的 `MQTT_VERSION_CONFLICT`，调用方回查 `ListDevices` 并重新检查会话。新连接尚未订阅时，定向投递返回 `MQTT_BUSY` 供 outbox 重试。
+业务调用 `user/client.PublishHint`。它通过 `user.ListDeviceRoutes` 获取有效会话的在线设备，按 `node_id` 分组，通过 `rpc.Discover` 将节点 ID 映射到任务 IP，再以显式 RPC 地址调用 `Publish`。每个 `targets` 元素包含 `device_id` 和 `connection_id`。旧版 `device_ids` 仅支持本节点投递，与 `targets` 互斥。若节点或连接代次已变化，服务返回逐设备的 `MQTT_VERSION_CONFLICT`，调用方回查 `ListDevices` 并重新检查会话。新连接尚未订阅时，定向投递返回 `MQTT_BUSY` 供 outbox 重试。
 
 Publish 接收 PB Notification：event_id、event_type、schema_version、payload 和 created_at_ms，单条最多 64 KiB。设备收到的 MQTT payload 是整个 Notification 的 PB 编码。服务器采用非 retained 发布，QoS 上限 1；未在线、尚未订阅和队列已满会分别返回 OFFLINE 或 BUSY，成功表示已接受入通知队列。响应丢失后允许同 event_id 重试，设备按 event_id 去重；首版不提供通知内容的持久化去重或离线会话缓存。
 
@@ -111,14 +111,17 @@ user 自动创建或检查 `user.mqtt-presence.v1` 订阅。MQ 调用内部方�
 
 ## 验证
 
+双节点测试中的 User 和测试进程通过 [session 包](../../session/README.md) 连接同一套独立的测试 Valkey。以下示例使用本机 6379 端口。启用认证时，通过环境变量 `AIRIM_SESSION_VALKEY_PASSWORD` 传入密码。CI 使用 Compose 启动的测试实例。
+
 ```powershell
 go -C infra test ./...
 $env:AIRIM_MQTT_INTEGRATION = "1"
 go -C infra test ./service/mqtt -run TestProcessDevicesWebsocketPresenceAndRecovery -count=1 -timeout=180s
+$env:AIRIM_SESSION_VALKEY_ADDR = "127.0.0.1:6379"
 go -C service/message test . -run '^TestProcessMQTTCluster$' -v -count=1 -timeout=210s
-Remove-Item Env:AIRIM_MQTT_INTEGRATION
+Remove-Item Env:AIRIM_MQTT_INTEGRATION, Env:AIRIM_SESSION_VALKEY_ADDR
 ```
 
-进程测试启动真实 metakv、nameserver、database、MQ、MQTT 和业务消费者，使用 MQTT WebSocket 客户端验证凭证、ACL、独立设备通知、注销/吊销、接管、outbox 补发、重启恢复、链路头和 WSS 证书校验。测试不需要 Docker daemon。
+进程测试启动真实 metakv、database、MQ、MQTT 和业务消费者，使用 MQTT WebSocket 客户端验证凭证、ACL、独立设备通知、注销/吊销、接管、outbox 补发、重启恢复、链路头和 WSS 证书校验。测试不需要 Docker daemon。
 
-双实例测试启动真实 user 和两个 MQTT 进程。通过不同的本地 WS 端口确定连接落点，再从 message 的 outbox 投递路径发通知。测试覆盖 A 到 B 的设备接管、暂停订阅时的路由刷新、同账号分组投递、旧代次拒绝、节点崩溃后的租约清理和登出过滤。Swarm 入口的实际流量分配需在部署环境验证。
+双实例测试启动 User 和两个 MQTT 进程，校验同一账号的两台设备各自获得独立的 UUID 和设备绑定，且共享同一个限流主体。通过不同的本地 WS 端口确定连接落点，再从 message 的 outbox 投递路径发通知。测试覆盖 A 到 B 的设备接管、暂停订阅时的路由刷新、同账号分组投递、旧代次拒绝、节点崩溃后的租约清理和登出过滤。Swarm 入口的实际流量分配需在部署环境验证。

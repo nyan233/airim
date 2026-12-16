@@ -8,21 +8,21 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/nyan233/airim/infra/service/nameserver/client/pb"
+	"github.com/nyan233/airim/infra/rpc"
 )
 
 func TestExporterKeepsEachDiscoveredNodeSeparate(t *testing.T) {
 	failed := false
 	e := &exporter{
 		services: []string{"user"},
-		discover: func(context.Context, *pb.DiscoverRequest) (*pb.DiscoverResponse, error) {
+		discover: func(context.Context, string) ([]rpc.Node, error) {
 			if failed {
-				return nil, errors.New("nameserver is down")
+				return nil, errors.New("discovery is down")
 			}
-			return &pb.DiscoverResponse{Nodes: []*pb.Node{
-				{NodeId: "first", Address: "user-a:8132"},
-				{NodeId: "second", Address: "user-b:8132"},
-			}}, nil
+			return []rpc.Node{
+				{ID: "first", Address: "user-a:8132"},
+				{ID: "second", Address: "user-b:8132"},
+			}, nil
 		},
 		fetch: func(_ context.Context, addr string) ([]byte, error) {
 			if addr == "user-b:8132" {

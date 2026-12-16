@@ -10,6 +10,11 @@ x-env: &env
   AIRIM_ENV: ${AIRIM_ENV:-dev}
   AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
 
+x-session-env: &session-env
+  <<: *env
+  AIRIM_SESSION_VALKEY_ADDR: ${AIRIM_SESSION_VALKEY_ADDR:-valkey:6379}
+  AIRIM_SESSION_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
+
 x-service: &service
   restart: unless-stopped
   labels:
@@ -64,21 +69,6 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, metakv, rpc]
 
-  nameserver:
-    <<: *service
-    image: ${AIRIM_IMAGE_PREFIX:-airim/}nameserver:${AIRIM_VERSION:-dev}
-    build:
-      <<: *build
-      args: {SERVICE: nameserver}
-    depends_on:
-      metakv: {condition: service_healthy}
-    environment:
-      <<: *env
-      AIRIM_ADVERTISE_HOST: nameserver
-    healthcheck:
-      <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, nameserver, rpc]
-
   mq:
     <<: *service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}mq:${AIRIM_VERSION:-dev}
@@ -87,7 +77,6 @@ services:
       args: {SERVICE: mq}
     depends_on:
       metakv: {condition: service_healthy}
-      nameserver: {condition: service_healthy}
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: mq
@@ -111,7 +100,7 @@ services:
     depends_on:
       database: {condition: service_healthy}
       mq: {condition: service_healthy}
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: mqtt
@@ -133,7 +122,7 @@ services:
       <<: *build
       args: {SERVICE: database}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: database
@@ -154,7 +143,7 @@ services:
       <<: *build
       args: {SERVICE: storage}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
     environment:
       <<: *env
       AIRIM_ADVERTISE_HOST: storage
@@ -174,11 +163,12 @@ services:
       <<: *build
       args: {SERVICE: user}
     depends_on:
-      nameserver: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       storage: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: *session-env
       AIRIM_ADVERTISE_HOST: user
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
@@ -195,7 +185,7 @@ services:
       <<: *build
       args: {SERVICE: permission}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
     environment:
       <<: *env
@@ -215,7 +205,7 @@ services:
       <<: *build
       args: {SERVICE: contact}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
@@ -234,7 +224,7 @@ services:
       <<: *build
       args: {SERVICE: timeline}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
@@ -255,7 +245,7 @@ services:
       <<: *build
       args: {SERVICE: group}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
@@ -274,7 +264,7 @@ services:
       <<: *build
       args: {SERVICE: media}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
@@ -294,7 +284,7 @@ services:
       <<: *build
       args: {SERVICE: key}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
@@ -314,7 +304,7 @@ services:
       <<: *build
       args: {SERVICE: message}
     depends_on:
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
@@ -338,7 +328,8 @@ services:
       <<: *build
       args: {SERVICE: bot}
     depends_on:
-      nameserver: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
@@ -347,7 +338,7 @@ services:
       group: {condition: service_healthy}
       message: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: *session-env
       AIRIM_ADVERTISE_HOST: bot
       AIRIM_BOT_MASTER_KEY: "${AIRIM_BOT_MASTER_KEY:-}"
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -363,12 +354,13 @@ services:
       <<: *build
       args: {SERVICE: admin}
     depends_on:
-      nameserver: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      metakv: {condition: service_healthy}
       database: {condition: service_healthy}
       permission: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: *session-env
       AIRIM_ADVERTISE_HOST: admin
       AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
       AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-}
@@ -399,9 +391,9 @@ services:
       args: {SERVICE: gateway}
     depends_on:
       valkey: {condition: service_healthy}
-      nameserver: {condition: service_healthy}
+      metakv: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: *session-env
       AIRIM_ADVERTISE_HOST: gateway
       AIRIM_GATEWAY_VALKEY_ADDR: ${AIRIM_GATEWAY_VALKEY_ADDR:-valkey:6379}
       AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}

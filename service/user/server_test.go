@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	database "github.com/nyan233/airim/infra/service/database/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -24,6 +27,18 @@ const (
 	testName        = "Alice"
 	testSessionTTL  = time.Hour
 )
+
+type testSessions struct {
+	next atomic.Uint64
+}
+
+func (s *testSessions) Set(_ context.Context, v *session.Session, ttl time.Duration) (string, error) {
+	var identity pb.InspectSessionResponse
+	if err := proto.Unmarshal(v.GetData(), &identity); err != nil || identity.UserId <= 0 || v.Type != "user" || v.Key != fmt.Sprint(identity.UserId) || v.RbacKey != "im:"+v.Key || ttl <= 0 {
+		return "", errors.New("wrong session metadata")
+	}
+	return fmt.Sprintf("11111111-2222-4333-8444-%012d", s.next.Add(1)), nil
+}
 
 type fakeStore struct {
 	users       map[string]*model.User
@@ -172,6 +187,7 @@ func newTestServer(t *testing.T) (*Server, *fakeStore, *fakeUploader) {
 		avatarBase:        base,
 		maxAvatarBytes:    1 << 20,
 	})
+	server.setSession = new(testSessions).Set
 	server.now = func() time.Time { return time.Unix(testNow, 0) }
 	return server, store, uploader
 }
@@ -194,7 +210,7 @@ func TestRegisterCreatesUserAndSession(t *testing.T) {
 	server, store, _ := newTestServer(t)
 	response := register(t, server)
 
-	if len(response.GetSessionToken()) != sessionTokenEntropy*2 {
+	if !session.ValidID(response.GetSessionToken()) {
 		t.Fatalf("session token length = %d", len(response.GetSessionToken()))
 	}
 	if response.GetExpiresAt() != testNow+int64(testSessionTTL/time.Second) {

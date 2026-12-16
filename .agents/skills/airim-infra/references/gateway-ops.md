@@ -15,16 +15,16 @@
 | HTTP 200 但业务失败 | 读取响应的 `status.source/code`，按原服务 PB 枚举识别。转发后错误消失时查响应的 `RPCError()` |
 | HTTP 404 | 查路径、PB 属性、生成的 `GatewayMetadata`、`AIRIM_GATEWAY_METHODS` 和有效节点共同支持的方法。滚动发布期间旧节点可能暂时限制新方法 |
 | HTTP 429 | 查 `Retry-After`、gateway 10004、实际路由覆盖值和限流主体。匿名请求若共用一个 IP，查 provider 或入口代理与可信 CIDR 配置 |
-| HTTP 503 | gateway 10005 可来自目录过期、身份探测失败或 Valkey 故障。根据响应说明和网关日志区分。`no service node available` 则核对 nameserver 与目录中节点 ID 的交集 |
+| HTTP 503 | gateway 10005 可来自目录过期、Session 查询失败或 Valkey 故障。根据响应说明和网关日志区分。`no service node available` 则核对 `rpc.Discover` 返回的任务 ID与目录中节点 ID 的交集 |
 | HTTP 502 或 504 | 页面服务连接 gateway 失败也会返回 502。对照直连 gateway、请求 ID 和下游日志，区分 provider 连接、RPC 错误、非法响应及 deadline 到期 |
 
 以 [HTTP 处理顺序](../../../../infra/service/gateway/gateway.go) 为准。需要增加观测时查看 [日志](../../../../infra/logging.md) 与 [指标](../../../../infra/metrics/README.md)。按具体实例采集 RPC 指标，避免将用户 ID、请求 ID 放入指标标签或日志流标签。
 
 ## 服务发现与限流
 
-1. `services.json` 分配静态端口，`AIRIM_SERVICES_FILE` 可覆盖路径。先查服务监听和 `AIRIM_ADVERTISE_HOST` 的可达性。nameserver 按服务名发现节点。`AIRIM_NODE_ID` 需区分同服务各副本。
-2. RPC 就绪后，nameserver 注册和 [gateway 元数据上报](../../../../infra/rpc/gateway_registration.go) 分别执行。出现“发现成功但无法访问”时查两条注册链路。上报每 10 秒续租，目录租约 45 秒。不要把目录租约当作 nameserver 的自动摘除机制。
-3. [目录](../../../../infra/service/gateway/catalog.go) 和管理员覆盖通过 metakv 的 `gateway/route-catalog/v1` 做 CAS。`infra/rpc/perm.go` 只为 gateway 的这个 key 放行 Get/Put。默认速率每秒 100，message 为 500，方法可覆盖，burst 缺省等于速率。管理员通过 admin 读写路由版本与额度，写操作带原因。恢复默认只清除覆盖。
+1. `services.json` 分配端口，`AIRIM_SERVICES_FILE` 可覆盖路径。Swarm 中检查 `AIRIM_DISCOVERY_MODE=swarm`，从调用方查询 `tasks.<service>`，核对每个 IP 的监听和 `AIRIM_NODE_ID`。
+2. [gateway 元数据上报](../../../../infra/rpc/gateway_registration.go) 每 10 秒续租，目录租约 45 秒。核对 `rpc.Discover` 返回的节点 ID 和目录租约，DNS 本身不决定接口可见性。
+3. [目录](../../../../infra/service/gateway/catalog.go) 和管理员覆盖通过 metakv 的 `gateway/route-catalog/v1` 做 CAS。`infra/rpc/perm.go` 为 gateway 放行该 key 的 Get/Put，另允许 Get/Watch 服务节点和 Put 自身节点。默认速率每秒 100，message 为 500，方法可覆盖，burst 缺省等于速率。管理员通过 admin 读写路由版本与额度，写操作带原因。恢复默认只清除覆盖。
 4. `identity.go` 用 `user/GetMyProfile` 或 `admin/Me` 验证限流主体。用户与管理员分开计数，匿名按来源 IP。身份缓存仅用于选桶，业务服务仍负责鉴权。`ratelimit.go` 用 Valkey Lua 在多个网关间共享桶，依赖故障返回 503。限流配置不能开放内部接口。
 
 ## 选用集成验证

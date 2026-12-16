@@ -32,7 +32,7 @@ func main() {
 func run(ctx context.Context, args []string, out, stderr io.Writer) error {
 	flags := flag.NewFlagSet("mqctl", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	addr := flags.String("addr", "", "MQ address; empty uses nameserver")
+	addr := flags.String("addr", "", "MQ address; empty uses service discovery")
 	file := flags.String("file", "", "JSON request file; '-' reads stdin")
 	data := flags.String("data", "{}", "JSON request (use -file for large requests)")
 	timeout := flags.Duration("timeout", 10*time.Second, "RPC timeout")
@@ -105,7 +105,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer) error {
 	if ready {
 		reply := response.(*pb.AdminResponse)
 		if len(reply.Nodes) != 1 || !reply.Nodes[0].Ready {
-			return errors.New("MQ is not registered and ready")
+			return errors.New("MQ is not ready")
 		}
 	}
 	encoded, err := jjs.Marshal(response)

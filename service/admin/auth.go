@@ -2,18 +2,20 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
+	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/admin/client/model"
 	"github.com/nyan233/airim/service/admin/client/pb"
 	"golang.org/x/crypto/bcrypt"
+	"google.golang.org/protobuf/proto"
 )
 
 const sessionTTL = 8 * time.Hour
@@ -57,20 +59,23 @@ func unauthenticated() error {
 	return reject(pb.ErrorCode_ADMIN_UNAUTHENTICATED, "invalid administrator credentials or session")
 }
 
-func newToken() (string, error) {
-	var token [32]byte
-	if _, err := rand.Read(token[:]); err != nil {
+func (s *Server) newToken(ctx context.Context, accountID, version int64) (string, error) {
+	data, err := proto.Marshal(&pb.ModelSession{AccountId: accountID, AccountVersion: version})
+	if err != nil {
 		return "", err
 	}
-	return tokenPrefix + hex.EncodeToString(token[:]), nil
+	id, err := session.Set(ctx, s.sessions, &session.Session{
+		Type: "admin", Key: strconv.FormatInt(accountID, 10), RbacKey: subjectKey(accountID), Data: data,
+	}, sessionTTL)
+	if err != nil {
+		return "", err
+	}
+	return tokenPrefix + id, nil
 }
 
 func tokenHash(token string) string {
 	raw, ok := strings.CutPrefix(token, tokenPrefix)
-	if !ok || len(raw) != 64 {
-		return ""
-	}
-	if _, err := hex.DecodeString(raw); err != nil {
+	if !ok || !session.ValidID(raw) {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(token))
@@ -126,7 +131,7 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 	if account == nil || account.Disabled || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
 		return nil, unauthenticated()
 	}
-	token, err := newToken()
+	token, err := s.newToken(ctx, account.Id, account.AuthVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +152,10 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 		out, err = issueSession(ctx, tx, current, token, now)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequest) (*pb.SessionResponse, error) {
@@ -166,7 +174,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 	if err != nil {
 		return nil, err
 	}
-	token, err := newToken()
+	token, err := s.newToken(ctx, account.Id, account.AuthVersion+1)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +200,10 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 		out, err = issueSession(ctx, tx, current, token, now)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *Server) Logout(ctx context.Context, req *pb.SessionRequest) (*pb.EmptyResponse, error) {

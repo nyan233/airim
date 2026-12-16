@@ -5,11 +5,9 @@ import (
 	"errors"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
-	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
 	"github.com/nyan233/airim/infra/service/permission/client/model"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"
@@ -28,10 +26,7 @@ func eq(column string, value any) db.Where {
 
 func (s *databaseStore) transaction(ctx context.Context, readOnly bool, fn func(*db.Tx) error) (result error) {
 	defer func() {
-		// The database service currently transports sokv conflicts as SQL_ERROR.
-		// Match that exact diagnostic only; other database failures stay errors.
-		var op *db.OperationError
-		if !readOnly && errors.As(result, &op) && op.Code == dbpb.Failure_SQL_ERROR && strings.Contains(op.Message, "sokv: transaction conflict; roll back and retry") {
+		if !readOnly && errors.Is(result, db.ErrTransactionConflict) {
 			result = reject(pb.ErrorCode_PERMISSION_VERSION_CONFLICT, "concurrent policy change; reload before updating")
 		}
 	}()

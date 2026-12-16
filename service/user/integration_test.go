@@ -1,9 +1,9 @@
 //go:build integration
 
-// Integration tests require the full local stack (metakv, nameserver,
+// Integration tests require the full local stack (metakv,
 // database, storage and user). Start it first and run with:
 //
-//	AIRIM_INTEGRATION=1 AIRIM_TEST_INVITATION_CODE=... AIRIM_NAMESERVER_HOST=127.0.0.1 \
+//	AIRIM_INTEGRATION=1 AIRIM_TEST_INVITATION_CODE=... AIRIM_METAKV_HOST=127.0.0.1 \
 //	  go -C service/user test -tags integration -run TestUserService -v
 package user_test
 

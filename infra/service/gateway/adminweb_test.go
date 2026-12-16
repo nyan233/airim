@@ -17,7 +17,11 @@ func TestSessionHeadersAreIsolated(t *testing.T) {
 		headers := make(http.Header)
 		headers.Set("IM_SESSION_ID", tc.im)
 		headers.Set("ADMIN_SESSION_ID", tc.admin)
-		body, err := sessionBody(tc.service, headers, []byte(`{"session_token":"body","SESSION_TOKEN":"bypass","sessionToken":"camel","id":9007199254740993}`))
+		cred, err := readCredential(tc.service, "", headers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := sessionBody([]byte(`{"session_token":"body","SESSION_TOKEN":"bypass","sessionToken":"camel","id":9007199254740993}`), cred.token)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -33,14 +37,14 @@ func TestSessionHeadersAreIsolated(t *testing.T) {
 		}
 	}
 	for _, body := range []string{`null`, `[]`, `42`} {
-		if _, err := sessionBody("user", http.Header{}, []byte(body)); err == nil {
+		if _, err := sessionBody([]byte(body), ""); err == nil {
 			t.Fatalf("accepted %s", body)
 		}
 	}
 	headers := make(http.Header)
 	headers.Add("ADMIN_SESSION_ID", "first")
 	headers.Add("ADMIN_SESSION_ID", "second")
-	if _, err := sessionBody("admin", headers, []byte(`{}`)); err == nil {
+	if _, err := readCredential("admin", "", headers); err == nil {
 		t.Fatal("accepted duplicate credentials")
 	}
 }

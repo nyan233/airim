@@ -65,7 +65,12 @@ jq '.syscalls += [
 "${compose[@]}" pull valkey
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
-go -C "$root/infra" test ./service/gateway -run '^TestValkeyLimiter$' -count=1 -timeout 1m -v
+export AIRIM_SESSION_TEST_VALKEY_ADDR="$AIRIM_GATEWAY_TEST_VALKEY_ADDR"
+export AIRIM_SESSION_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
+go -C "$root/infra" test ./service/gateway ./session -run '^TestValkey' -count=1 -timeout 1m -v
+AIRIM_SESSION_VALKEY_ADDR="$AIRIM_SESSION_TEST_VALKEY_ADDR" \
+    AIRIM_SESSION_VALKEY_PASSWORD="$AIRIM_SESSION_TEST_VALKEY_PASSWORD" \
+    AIRIM_MQTT_INTEGRATION=1 go -C "$root/service/message" test . -run '^TestProcessMQTTCluster$' -count=1 -timeout=210s -v
 go -C "$root/service/admin" test -tags integration -run '^TestCompose' -count=1 -timeout 3m -v
 
 # Admin integration bootstraps root and changes its test-only password. Create
