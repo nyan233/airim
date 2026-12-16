@@ -274,6 +274,66 @@ func (x *ModelRuntime) GetPartitions() int64 {
 	return 0
 }
 
+type ModelLease struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	ExpiresAtMs   int64                  `protobuf:"varint,3,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelLease) Reset() {
+	*x = ModelLease{}
+	mi := &file_infra_mqtt_model_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelLease) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelLease) ProtoMessage() {}
+
+func (x *ModelLease) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_model_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelLease.ProtoReflect.Descriptor instead.
+func (*ModelLease) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ModelLease) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelLease) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *ModelLease) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
 type ModelShard struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -284,7 +344,7 @@ type ModelShard struct {
 
 func (x *ModelShard) Reset() {
 	*x = ModelShard{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[3]
+	mi := &file_infra_mqtt_model_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -296,7 +356,7 @@ func (x *ModelShard) String() string {
 func (*ModelShard) ProtoMessage() {}
 
 func (x *ModelShard) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[3]
+	mi := &file_infra_mqtt_model_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -309,7 +369,7 @@ func (x *ModelShard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelShard.ProtoReflect.Descriptor instead.
 func (*ModelShard) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{3}
+	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ModelShard) GetId() int64 {
@@ -339,7 +399,7 @@ type ModelOutbox struct {
 
 func (x *ModelOutbox) Reset() {
 	*x = ModelOutbox{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[4]
+	mi := &file_infra_mqtt_model_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +411,7 @@ func (x *ModelOutbox) String() string {
 func (*ModelOutbox) ProtoMessage() {}
 
 func (x *ModelOutbox) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[4]
+	mi := &file_infra_mqtt_model_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +424,7 @@ func (x *ModelOutbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelOutbox.ProtoReflect.Descriptor instead.
 func (*ModelOutbox) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{4}
+	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ModelOutbox) GetEventId() string {
@@ -406,7 +466,7 @@ var File_infra_mqtt_model_proto protoreflect.FileDescriptor
 
 const file_infra_mqtt_model_proto_rawDesc = "" +
 	"\n" +
-	"\x16infra/mqtt/model.proto\x12\x10airim.infra.mqtt\x1a\x11orm/options.proto\"\xc5\x04\n" +
+	"\x16infra/mqtt/model.proto\x12\x10airim.infra.mqtt\x1a\x11orm/options.proto\"\xf5\x04\n" +
 	"\vModelDevice\x12#\n" +
 	"\tdevice_id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\bdeviceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1d\n" +
@@ -423,11 +483,12 @@ const file_infra_mqtt_model_proto_rawDesc = "" +
 	" \x01(\x03R\x0fpresenceVersion\x12\"\n" +
 	"\rcreated_at_ms\x18\v \x01(\x03R\vcreatedAtMs\x12\"\n" +
 	"\rupdated_at_ms\x18\f \x01(\x03R\vupdatedAtMs\x12%\n" +
-	"\x0flast_seen_at_ms\x18\r \x01(\x03R\flastSeenAtMs:\x86\x01\xd2\xf3\x18\x81\x01\n" +
+	"\x0flast_seen_at_ms\x18\r \x01(\x03R\flastSeenAtMs:\xb6\x01\xd2\xf3\x18\xb1\x01\n" +
 	"\fmqtt_devices\x126\n" +
 	"\x18mqtt_device_registration\x12\auser_id\x12\x0fregistration_id\x18\x01\x12\x1b\n" +
 	"\x10mqtt_device_user\x12\auser_id\x12\x1c\n" +
-	"\x12mqtt_device_online\x12\x06online\"w\n" +
+	"\x12mqtt_device_online\x12\x06online\x12.\n" +
+	"\x10mqtt_device_node\x12\anode_id\x12\x06online\x12\tdevice_id\"w\n" +
 	"\n" +
 	"ModelNonce\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x1d\n" +
@@ -442,7 +503,13 @@ const file_infra_mqtt_model_proto_rawDesc = "" +
 	"\n" +
 	"partitions\x18\x03 \x01(\x03R\n" +
 	"partitions:\x12\xd2\xf3\x18\x0e\n" +
-	"\fmqtt_runtime\"\\\n" +
+	"\fmqtt_runtime\"q\n" +
+	"\n" +
+	"ModelLease\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\"\n" +
+	"\rexpires_at_ms\x18\x03 \x01(\x03R\vexpiresAtMs:\x11\xd2\xf3\x18\r\n" +
+	"\vmqtt_leases\"\\\n" +
 	"\n" +
 	"ModelShard\x12\x16\n" +
 	"\x02id\x18\x01 \x01(\x03B\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x1a\n" +
@@ -470,13 +537,14 @@ func file_infra_mqtt_model_proto_rawDescGZIP() []byte {
 	return file_infra_mqtt_model_proto_rawDescData
 }
 
-var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_infra_mqtt_model_proto_goTypes = []any{
 	(*ModelDevice)(nil),  // 0: airim.infra.mqtt.ModelDevice
 	(*ModelNonce)(nil),   // 1: airim.infra.mqtt.ModelNonce
 	(*ModelRuntime)(nil), // 2: airim.infra.mqtt.ModelRuntime
-	(*ModelShard)(nil),   // 3: airim.infra.mqtt.ModelShard
-	(*ModelOutbox)(nil),  // 4: airim.infra.mqtt.ModelOutbox
+	(*ModelLease)(nil),   // 3: airim.infra.mqtt.ModelLease
+	(*ModelShard)(nil),   // 4: airim.infra.mqtt.ModelShard
+	(*ModelOutbox)(nil),  // 5: airim.infra.mqtt.ModelOutbox
 }
 var file_infra_mqtt_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -497,7 +565,7 @@ func file_infra_mqtt_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_mqtt_model_proto_rawDesc), len(file_infra_mqtt_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

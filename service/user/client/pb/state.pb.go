@@ -84,6 +84,156 @@ func (x *ModelSessionDevice) GetExpiresAt() int64 {
 	return 0
 }
 
+type ModelDeviceRoute struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	DeviceId        string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	UserId          int64  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	NodeId          string `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	ConnectionId    string `protobuf:"bytes,4,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	PresenceVersion int64  `protobuf:"varint,5,opt,name=presence_version,json=presenceVersion,proto3" json:"presence_version,omitempty"`
+	Online          bool   `protobuf:"varint,6,opt,name=online,proto3" json:"online,omitempty"`
+}
+
+func (x *ModelDeviceRoute) Reset() {
+	*x = ModelDeviceRoute{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_user_state_proto_msgTypes[1]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ModelDeviceRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelDeviceRoute) ProtoMessage() {}
+
+func (x *ModelDeviceRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_user_state_proto_msgTypes[1]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelDeviceRoute.ProtoReflect.Descriptor instead.
+func (*ModelDeviceRoute) Descriptor() ([]byte, []int) {
+	return file_user_state_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ModelDeviceRoute) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *ModelDeviceRoute) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ModelDeviceRoute) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ModelDeviceRoute) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *ModelDeviceRoute) GetPresenceVersion() int64 {
+	if x != nil {
+		return x.PresenceVersion
+	}
+	return 0
+}
+
+func (x *ModelDeviceRoute) GetOnline() bool {
+	if x != nil {
+		return x.Online
+	}
+	return false
+}
+
+type ModelPresenceCursor struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	ShardId  int64  `protobuf:"varint,1,opt,name=shard_id,json=shardId,proto3" json:"shard_id,omitempty"`
+	ShardSeq int64  `protobuf:"varint,2,opt,name=shard_seq,json=shardSeq,proto3" json:"shard_seq,omitempty"`
+	EventId  string `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+}
+
+func (x *ModelPresenceCursor) Reset() {
+	*x = ModelPresenceCursor{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_user_state_proto_msgTypes[2]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *ModelPresenceCursor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelPresenceCursor) ProtoMessage() {}
+
+func (x *ModelPresenceCursor) ProtoReflect() protoreflect.Message {
+	mi := &file_user_state_proto_msgTypes[2]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelPresenceCursor.ProtoReflect.Descriptor instead.
+func (*ModelPresenceCursor) Descriptor() ([]byte, []int) {
+	return file_user_state_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ModelPresenceCursor) GetShardId() int64 {
+	if x != nil {
+		return x.ShardId
+	}
+	return 0
+}
+
+func (x *ModelPresenceCursor) GetShardSeq() int64 {
+	if x != nil {
+		return x.ShardSeq
+	}
+	return 0
+}
+
+func (x *ModelPresenceCursor) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
 type ModelPreference struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -103,7 +253,7 @@ type ModelPreference struct {
 func (x *ModelPreference) Reset() {
 	*x = ModelPreference{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_user_state_proto_msgTypes[1]
+		mi := &file_user_state_proto_msgTypes[3]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -116,7 +266,7 @@ func (x *ModelPreference) String() string {
 func (*ModelPreference) ProtoMessage() {}
 
 func (x *ModelPreference) ProtoReflect() protoreflect.Message {
-	mi := &file_user_state_proto_msgTypes[1]
+	mi := &file_user_state_proto_msgTypes[3]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -129,7 +279,7 @@ func (x *ModelPreference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPreference.ProtoReflect.Descriptor instead.
 func (*ModelPreference) Descriptor() ([]byte, []int) {
-	return file_user_state_proto_rawDescGZIP(), []int{1}
+	return file_user_state_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ModelPreference) GetKey() string {
@@ -208,7 +358,7 @@ type ModelPolicyOutbox struct {
 func (x *ModelPolicyOutbox) Reset() {
 	*x = ModelPolicyOutbox{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_user_state_proto_msgTypes[2]
+		mi := &file_user_state_proto_msgTypes[4]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -221,7 +371,7 @@ func (x *ModelPolicyOutbox) String() string {
 func (*ModelPolicyOutbox) ProtoMessage() {}
 
 func (x *ModelPolicyOutbox) ProtoReflect() protoreflect.Message {
-	mi := &file_user_state_proto_msgTypes[2]
+	mi := &file_user_state_proto_msgTypes[4]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -234,7 +384,7 @@ func (x *ModelPolicyOutbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPolicyOutbox.ProtoReflect.Descriptor instead.
 func (*ModelPolicyOutbox) Descriptor() ([]byte, []int) {
-	return file_user_state_proto_rawDescGZIP(), []int{2}
+	return file_user_state_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ModelPolicyOutbox) GetEventId() string {
@@ -282,7 +432,34 @@ var file_user_state_proto_rawDesc = []byte{
 	0x74, 0x12, 0x34, 0x0a, 0x1b, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f,
 	0x6e, 0x5f, 0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x73, 0x5f, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65,
 	0x12, 0x09, 0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x5f, 0x69, 0x64, 0x12, 0x0a, 0x65, 0x78, 0x70,
-	0x69, 0x72, 0x65, 0x73, 0x5f, 0x61, 0x74, 0x22, 0xc9, 0x03, 0x0a, 0x0f, 0x4d, 0x6f, 0x64, 0x65,
+	0x69, 0x72, 0x65, 0x73, 0x5f, 0x61, 0x74, 0x22, 0x9d, 0x02, 0x0a, 0x10, 0x4d, 0x6f, 0x64, 0x65,
+	0x6c, 0x44, 0x65, 0x76, 0x69, 0x63, 0x65, 0x52, 0x6f, 0x75, 0x74, 0x65, 0x12, 0x23, 0x0a, 0x09,
+	0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x42,
+	0x06, 0xda, 0xf3, 0x18, 0x02, 0x18, 0x01, 0x52, 0x08, 0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x49,
+	0x64, 0x12, 0x17, 0x0a, 0x07, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01,
+	0x28, 0x03, 0x52, 0x06, 0x75, 0x73, 0x65, 0x72, 0x49, 0x64, 0x12, 0x17, 0x0a, 0x07, 0x6e, 0x6f,
+	0x64, 0x65, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x6e, 0x6f, 0x64,
+	0x65, 0x49, 0x64, 0x12, 0x23, 0x0a, 0x0d, 0x63, 0x6f, 0x6e, 0x6e, 0x65, 0x63, 0x74, 0x69, 0x6f,
+	0x6e, 0x5f, 0x69, 0x64, 0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0c, 0x63, 0x6f, 0x6e, 0x6e,
+	0x65, 0x63, 0x74, 0x69, 0x6f, 0x6e, 0x49, 0x64, 0x12, 0x29, 0x0a, 0x10, 0x70, 0x72, 0x65, 0x73,
+	0x65, 0x6e, 0x63, 0x65, 0x5f, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x18, 0x05, 0x20, 0x01,
+	0x28, 0x03, 0x52, 0x0f, 0x70, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x63, 0x65, 0x56, 0x65, 0x72, 0x73,
+	0x69, 0x6f, 0x6e, 0x12, 0x16, 0x0a, 0x06, 0x6f, 0x6e, 0x6c, 0x69, 0x6e, 0x65, 0x18, 0x06, 0x20,
+	0x01, 0x28, 0x08, 0x52, 0x06, 0x6f, 0x6e, 0x6c, 0x69, 0x6e, 0x65, 0x3a, 0x4a, 0xd2, 0xf3, 0x18,
+	0x46, 0x0a, 0x12, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x64, 0x65, 0x76, 0x69, 0x63, 0x65, 0x5f, 0x72,
+	0x6f, 0x75, 0x74, 0x65, 0x73, 0x12, 0x30, 0x0a, 0x1a, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x64, 0x65,
+	0x76, 0x69, 0x63, 0x65, 0x5f, 0x72, 0x6f, 0x75, 0x74, 0x65, 0x73, 0x5f, 0x61, 0x63, 0x63, 0x6f,
+	0x75, 0x6e, 0x74, 0x12, 0x07, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x69, 0x64, 0x12, 0x09, 0x64, 0x65,
+	0x76, 0x69, 0x63, 0x65, 0x5f, 0x69, 0x64, 0x22, 0x8d, 0x01, 0x0a, 0x13, 0x4d, 0x6f, 0x64, 0x65,
+	0x6c, 0x50, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x63, 0x65, 0x43, 0x75, 0x72, 0x73, 0x6f, 0x72, 0x12,
+	0x21, 0x0a, 0x08, 0x73, 0x68, 0x61, 0x72, 0x64, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28,
+	0x03, 0x42, 0x06, 0xda, 0xf3, 0x18, 0x02, 0x18, 0x01, 0x52, 0x07, 0x73, 0x68, 0x61, 0x72, 0x64,
+	0x49, 0x64, 0x12, 0x1b, 0x0a, 0x09, 0x73, 0x68, 0x61, 0x72, 0x64, 0x5f, 0x73, 0x65, 0x71, 0x18,
+	0x02, 0x20, 0x01, 0x28, 0x03, 0x52, 0x08, 0x73, 0x68, 0x61, 0x72, 0x64, 0x53, 0x65, 0x71, 0x12,
+	0x19, 0x0a, 0x08, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x5f, 0x69, 0x64, 0x18, 0x03, 0x20, 0x01, 0x28,
+	0x09, 0x52, 0x07, 0x65, 0x76, 0x65, 0x6e, 0x74, 0x49, 0x64, 0x3a, 0x1b, 0xd2, 0xf3, 0x18, 0x17,
+	0x0a, 0x15, 0x75, 0x73, 0x65, 0x72, 0x5f, 0x70, 0x72, 0x65, 0x73, 0x65, 0x6e, 0x63, 0x65, 0x5f,
+	0x63, 0x75, 0x72, 0x73, 0x6f, 0x72, 0x73, 0x22, 0xc9, 0x03, 0x0a, 0x0f, 0x4d, 0x6f, 0x64, 0x65,
 	0x6c, 0x50, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x12, 0x24, 0x0a, 0x03, 0x6b,
 	0x65, 0x79, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x42, 0x12, 0xda, 0xf3, 0x18, 0x0e, 0x0a, 0x0a,
 	0x72, 0x65, 0x63, 0x6f, 0x72, 0x64, 0x5f, 0x6b, 0x65, 0x79, 0x18, 0x01, 0x52, 0x03, 0x6b, 0x65,
@@ -341,11 +518,13 @@ func file_user_state_proto_rawDescGZIP() []byte {
 	return file_user_state_proto_rawDescData
 }
 
-var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_user_state_proto_goTypes = []interface{}{
-	(*ModelSessionDevice)(nil), // 0: airim.user.ModelSessionDevice
-	(*ModelPreference)(nil),    // 1: airim.user.ModelPreference
-	(*ModelPolicyOutbox)(nil),  // 2: airim.user.ModelPolicyOutbox
+	(*ModelSessionDevice)(nil),  // 0: airim.user.ModelSessionDevice
+	(*ModelDeviceRoute)(nil),    // 1: airim.user.ModelDeviceRoute
+	(*ModelPresenceCursor)(nil), // 2: airim.user.ModelPresenceCursor
+	(*ModelPreference)(nil),     // 3: airim.user.ModelPreference
+	(*ModelPolicyOutbox)(nil),   // 4: airim.user.ModelPolicyOutbox
 }
 var file_user_state_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -374,7 +553,7 @@ func file_user_state_proto_init() {
 			}
 		}
 		file_user_state_proto_msgTypes[1].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ModelPreference); i {
+			switch v := v.(*ModelDeviceRoute); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -386,6 +565,30 @@ func file_user_state_proto_init() {
 			}
 		}
 		file_user_state_proto_msgTypes[2].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*ModelPresenceCursor); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_user_state_proto_msgTypes[3].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*ModelPreference); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_user_state_proto_msgTypes[4].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*ModelPolicyOutbox); i {
 			case 0:
 				return &v.state
@@ -404,7 +607,7 @@ func file_user_state_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_user_state_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

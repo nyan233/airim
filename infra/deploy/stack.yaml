@@ -147,7 +147,9 @@ services:
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}mqtt:${AIRIM_VERSION:?set AIRIM_VERSION}
     environment:
       <<: *internal-env
-      AIRIM_NODE_ID: mqtt-single
+    deploy:
+      <<: *infra-deploy
+      replicas: ${AIRIM_MQTT_REPLICAS:-1}
     stop_grace_period: 90s
     ports:
       - target: 17748

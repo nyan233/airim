@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -31,6 +32,7 @@ const ErrorCode$json = {
     {'1': 'USER_INVITATION_CODE_INVALID', '2': 10006},
     {'1': 'USER_INVITATION_CODE_USED', '2': 10007},
     {'1': 'USER_INVITATION_CODE_DISABLED', '2': 10008},
+    {'1': 'USER_PRESENCE_BUSY', '2': 10009},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -45,8 +47,8 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'X0ZPVU5EEJJOEhIKDVVTRVJfQ09ORkxJQ1QQk04SEwoOVVNFUl9GT1JCSURERU4QlE4SGgoVVV'
     'NFUl9BQ0NPVU5UX0RJU0FCTEVEEJVOEiEKHFVTRVJfSU5WSVRBVElPTl9DT0RFX0lOVkFMSUQQ'
     'lk4SHgoZVVNFUl9JTlZJVEFUSU9OX0NPREVfVVNFRBCXThIiCh1VU0VSX0lOVklUQVRJT05fQ0'
-    '9ERV9ESVNBQkxFRBCYTiIWCP///////////wEQ////////////ASoMVVNFUl9TVUNDRVNTKgtV'
-    'U0VSX1NZU1RFTQ==');
+    '9ERV9ESVNBQkxFRBCYThIXChJVU0VSX1BSRVNFTkNFX0JVU1kQmU4iFgj///////////8BEP//'
+    '/////////wEqDFVTRVJfU1VDQ0VTUyoLVVNFUl9TWVNURU0=');
 
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
@@ -443,6 +445,75 @@ final $typed_data.Uint8List activeSessionDevicesResponseDescriptor =
     $convert.base64Decode(
         'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLm'
         'NvbW1vbi5TdGF0dXNSBnN0YXR1cxIdCgpkZXZpY2VfaWRzGAIgAygJUglkZXZpY2VJZHM=');
+
+@$core.Deprecated('Use deviceRoutesRequestDescriptor instead')
+const DeviceRoutesRequest$json = {
+  '1': 'DeviceRoutesRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'after_device_id', '3': 2, '4': 1, '5': 9, '10': 'afterDeviceId'},
+  ],
+};
+
+/// Descriptor for `DeviceRoutesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deviceRoutesRequestDescriptor = $convert.base64Decode(
+    'ChNEZXZpY2VSb3V0ZXNSZXF1ZXN0EhcKB3VzZXJfaWQYASABKANSBnVzZXJJZBImCg9hZnRlcl'
+    '9kZXZpY2VfaWQYAiABKAlSDWFmdGVyRGV2aWNlSWQ=');
+
+@$core.Deprecated('Use deviceRouteDescriptor instead')
+const DeviceRoute$json = {
+  '1': 'DeviceRoute',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'node_id', '3': 2, '4': 1, '5': 9, '10': 'nodeId'},
+    {'1': 'connection_id', '3': 3, '4': 1, '5': 9, '10': 'connectionId'},
+    {'1': 'presence_version', '3': 4, '4': 1, '5': 3, '10': 'presenceVersion'},
+  ],
+};
+
+/// Descriptor for `DeviceRoute`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deviceRouteDescriptor = $convert.base64Decode(
+    'CgtEZXZpY2VSb3V0ZRIbCglkZXZpY2VfaWQYASABKAlSCGRldmljZUlkEhcKB25vZGVfaWQYAi'
+    'ABKAlSBm5vZGVJZBIjCg1jb25uZWN0aW9uX2lkGAMgASgJUgxjb25uZWN0aW9uSWQSKQoQcHJl'
+    'c2VuY2VfdmVyc2lvbhgEIAEoA1IPcHJlc2VuY2VWZXJzaW9u');
+
+@$core.Deprecated('Use deviceRoutesResponseDescriptor instead')
+const DeviceRoutesResponse$json = {
+  '1': 'DeviceRoutesResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'routes',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.user.DeviceRoute',
+      '10': 'routes'
+    },
+    {
+      '1': 'next_after_device_id',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'nextAfterDeviceId'
+    },
+    {'1': 'needs_refresh', '3': 4, '4': 1, '5': 8, '10': 'needsRefresh'},
+  ],
+};
+
+/// Descriptor for `DeviceRoutesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deviceRoutesResponseDescriptor = $convert.base64Decode(
+    'ChREZXZpY2VSb3V0ZXNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSLwoGcm91dGVzGAIgAygLMhcuYWlyaW0udXNlci5EZXZpY2VSb3V0ZVIG'
+    'cm91dGVzEi8KFG5leHRfYWZ0ZXJfZGV2aWNlX2lkGAMgASgJUhFuZXh0QWZ0ZXJEZXZpY2VJZB'
+    'IjCg1uZWVkc19yZWZyZXNoGAQgASgIUgxuZWVkc1JlZnJlc2g=');
 
 @$core.Deprecated('Use conversationPreferencesDescriptor instead')
 const ConversationPreferences$json = {
@@ -1207,6 +1278,18 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
       '4': {}
     },
     {
+      '1': 'HandleDevicePresence',
+      '2': '.airim.mq.DeliveryRequest',
+      '3': '.airim.mq.DeliveryResponse',
+      '4': {}
+    },
+    {
+      '1': 'ListDeviceRoutes',
+      '2': '.airim.user.DeviceRoutesRequest',
+      '3': '.airim.user.DeviceRoutesResponse',
+      '4': {}
+    },
+    {
       '1': 'RefreshSession',
       '2': '.airim.user.RefreshSessionRequest',
       '3': '.airim.user.AuthResponse',
@@ -1307,6 +1390,13 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.InspectSessionResponse': InspectSessionResponse$json,
   '.airim.user.ActiveSessionDevicesRequest': ActiveSessionDevicesRequest$json,
   '.airim.user.ActiveSessionDevicesResponse': ActiveSessionDevicesResponse$json,
+  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
+  '.airim.mq.Message': $1.Message$json,
+  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
+  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
+  '.airim.user.DeviceRoutesRequest': DeviceRoutesRequest$json,
+  '.airim.user.DeviceRoutesResponse': DeviceRoutesResponse$json,
+  '.airim.user.DeviceRoute': DeviceRoute$json,
   '.airim.user.RefreshSessionRequest': RefreshSessionRequest$json,
   '.airim.user.GetConversationPreferencesRequest':
       GetConversationPreferencesRequest$json,
@@ -1362,24 +1452,28 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'c3BlY3RTZXNzaW9uUmVxdWVzdBoiLmFpcmltLnVzZXIuSW5zcGVjdFNlc3Npb25SZXNwb25zZS'
     'IE0PMYARJzChhMaXN0QWN0aXZlU2Vzc2lvbkRldmljZXMSJy5haXJpbS51c2VyLkFjdGl2ZVNl'
     'c3Npb25EZXZpY2VzUmVxdWVzdBooLmFpcmltLnVzZXIuQWN0aXZlU2Vzc2lvbkRldmljZXNSZX'
-    'Nwb25zZSIE0PMYARJTCg5SZWZyZXNoU2Vzc2lvbhIhLmFpcmltLnVzZXIuUmVmcmVzaFNlc3Np'
-    'b25SZXF1ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAIScgoaR2V0Q29udmVyc2'
-    'F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLkdldENvbnZlcnNhdGlvblByZWZlcmVuY2Vz'
-    'UmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0PMYAhJyChpTZXRDb2'
-    '52ZXJzYXRpb25QcmVmZXJlbmNlcxItLmFpcmltLnVzZXIuU2V0Q29udmVyc2F0aW9uUHJlZmVy'
-    'ZW5jZXNSZXF1ZXN0Gh8uYWlyaW0udXNlci5QcmVmZXJlbmNlc1Jlc3BvbnNlIgTQ8xgCEl8KEE'
-    'xpc3RCbG9ja2VkVXNlcnMSIy5haXJpbS51c2VyLkxpc3RCbG9ja2VkVXNlcnNSZXF1ZXN0GiAu'
-    'YWlyaW0udXNlci5CbG9ja2VkVXNlcnNSZXNwb25zZSIE0PMYAhJUCg1HZXRDaGF0UG9saWN5Eh'
-    '0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIuQ2hhdFBvbGljeVJl'
-    'c3BvbnNlIgTQ8xgBElQKDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQWRtaW5HZXRVc2VyUm'
-    'VxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBNDzGAESWQoOQWRtaW5MaXN0'
-    'VXNlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLmFpcmltLnVzZXIuQW'
-    'RtaW5Vc2Vyc1Jlc3BvbnNlIgTQ8xgBEloKD0FkbWluVXBkYXRlVXNlchIiLmFpcmltLnVzZXIu'
-    'QWRtaW5VcGRhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBN'
-    'DzGAESegocQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2RlcxIvLmFpcmltLnVzZXIuQWRtaW5H'
-    'ZW5lcmF0ZUludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLkludml0YXRpb25Db2'
-    'Rlc1Jlc3BvbnNlIgTQ8xgBEnIKGEFkbWluTGlzdEludml0YXRpb25Db2RlcxIrLmFpcmltLnVz'
-    'ZXIuQWRtaW5MaXN0SW52aXRhdGlvbkNvZGVzUmVxdWVzdBojLmFpcmltLnVzZXIuSW52aXRhdG'
-    'lvbkNvZGVzUmVzcG9uc2UiBNDzGAESdQoaQWRtaW5EaXNhYmxlSW52aXRhdGlvbkNvZGUSLS5h'
-    'aXJpbS51c2VyLkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlUmVxdWVzdBoiLmFpcmltLnVzZX'
-    'IuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');
+    'Nwb25zZSIE0PMYARJiChRIYW5kbGVEZXZpY2VQcmVzZW5jZRIZLmFpcmltLm1xLkRlbGl2ZXJ5'
+    'UmVxdWVzdBoaLmFpcmltLm1xLkRlbGl2ZXJ5UmVzcG9uc2UiE8rzGAtwcmVzZW5jZS5nb9DzGA'
+    'ESagoQTGlzdERldmljZVJvdXRlcxIfLmFpcmltLnVzZXIuRGV2aWNlUm91dGVzUmVxdWVzdBog'
+    'LmFpcmltLnVzZXIuRGV2aWNlUm91dGVzUmVzcG9uc2UiE8rzGAtwcmVzZW5jZS5nb9DzGAESUw'
+    'oOUmVmcmVzaFNlc3Npb24SIS5haXJpbS51c2VyLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBoYLmFp'
+    'cmltLnVzZXIuQXV0aFJlc3BvbnNlIgTQ8xgCEnIKGkdldENvbnZlcnNhdGlvblByZWZlcmVuY2'
+    'VzEi0uYWlyaW0udXNlci5HZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlc1JlcXVlc3QaHy5haXJp'
+    'bS51c2VyLlByZWZlcmVuY2VzUmVzcG9uc2UiBNDzGAIScgoaU2V0Q29udmVyc2F0aW9uUHJlZm'
+    'VyZW5jZXMSLS5haXJpbS51c2VyLlNldENvbnZlcnNhdGlvblByZWZlcmVuY2VzUmVxdWVzdBof'
+    'LmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0PMYAhJfChBMaXN0QmxvY2tlZFVzZX'
+    'JzEiMuYWlyaW0udXNlci5MaXN0QmxvY2tlZFVzZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQmxv'
+    'Y2tlZFVzZXJzUmVzcG9uc2UiBNDzGAISVAoNR2V0Q2hhdFBvbGljeRIdLmFpcmltLnVzZXIuQ2'
+    'hhdFBvbGljeVJlcXVlc3QaHi5haXJpbS51c2VyLkNoYXRQb2xpY3lSZXNwb25zZSIE0PMYARJU'
+    'CgxBZG1pbkdldFVzZXISHy5haXJpbS51c2VyLkFkbWluR2V0VXNlclJlcXVlc3QaHS5haXJpbS'
+    '51c2VyLkFkbWluVXNlclJlc3BvbnNlIgTQ8xgBElkKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0u'
+    'dXNlci5BZG1pbkxpc3RVc2Vyc1JlcXVlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb2'
+    '5zZSIE0PMYARJaCg9BZG1pblVwZGF0ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNl'
+    'clJlcXVlc3QaHS5haXJpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlIgTQ8xgBEnoKHEFkbWluR2'
+    'VuZXJhdGVJbnZpdGF0aW9uQ29kZXMSLy5haXJpbS51c2VyLkFkbWluR2VuZXJhdGVJbnZpdGF0'
+    'aW9uQ29kZXNSZXF1ZXN0GiMuYWlyaW0udXNlci5JbnZpdGF0aW9uQ29kZXNSZXNwb25zZSIE0P'
+    'MYARJyChhBZG1pbkxpc3RJbnZpdGF0aW9uQ29kZXMSKy5haXJpbS51c2VyLkFkbWluTGlzdElu'
+    'dml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLkludml0YXRpb25Db2Rlc1Jlc3Bvbn'
+    'NlIgTQ8xgBEnUKGkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlEi0uYWlyaW0udXNlci5BZG1p'
+    'bkRpc2FibGVJbnZpdGF0aW9uQ29kZVJlcXVlc3QaIi5haXJpbS51c2VyLkludml0YXRpb25Db2'
+    'RlUmVzcG9uc2UiBNDzGAEaCODzGAHo8xgC');

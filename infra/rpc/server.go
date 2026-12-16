@@ -8,9 +8,11 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -28,10 +30,12 @@ var pendingListeners sync.Map
 
 type readyServer struct {
 	transport.ServerEngine
-	ready chan struct{}
+	transport.EventDriveInter
+	ready    chan struct{}
+	stopping atomic.Bool
 }
 
-func (s readyServer) Start() error {
+func (s *readyServer) Start() error {
 	if err := s.ServerEngine.Start(); err != nil {
 		return err
 	}
@@ -39,18 +43,32 @@ func (s readyServer) Start() error {
 	return nil
 }
 
-type readyBuilder struct {
-	transport.ServerBuilder
-	engine readyServer
+func (s *readyServer) Stop() error {
+	s.stopping.Store(true)
+	return s.ServerEngine.Stop()
 }
 
-func (b readyBuilder) Server() transport.ServerEngine { return b.engine }
+func (s *readyServer) OnClose(handle func(transport.ConnAdapter, error)) {
+	s.EventDriveInter.OnClose(func(conn transport.ConnAdapter, err error) {
+		// nbio's Windows read loop can still be populating the net.OpError
+		// when Stop closes the socket. Don't format that object in onClose.
+		if runtime.GOOS == "windows" && s.stopping.Load() && err != nil {
+			err = net.ErrClosed
+		}
+		handle(conn, err)
+	})
+}
+
+type readyBuilder struct{ engine *readyServer }
+
+func (b readyBuilder) Server() transport.ServerEngine             { return b.engine }
+func (b readyBuilder) EventDriveInter() transport.EventDriveInter { return b.engine }
 
 func init() {
 	transport.Manager.RegisterServerEngine(listenNetwork, func(config transport.NetworkServerConfig) transport.ServerBuilder {
 		ready, _ := pendingListeners.Load(config.Addrs[0])
 		builder := transport.NewNBioBaseServer("tcp", config)
-		return readyBuilder{ServerBuilder: builder, engine: readyServer{builder.Server(), ready.(chan struct{})}}
+		return readyBuilder{engine: &readyServer{ServerEngine: builder.Server(), EventDriveInter: builder.EventDriveInter(), ready: ready.(chan struct{})}}
 	})
 }
 

@@ -8,6 +8,7 @@ message ModelDevice {
     indexes: { name: "mqtt_device_registration" columns: ["user_id", "registration_id"] unique: true }
     indexes: { name: "mqtt_device_user" columns: ["user_id"] }
     indexes: { name: "mqtt_device_online" columns: ["online"] }
+    indexes: { name: "mqtt_device_node" columns: ["node_id", "online", "device_id"] }
   };
   string device_id = 1 [(airim.orm.column) = { primary_key: true }];
   int64 user_id = 2; bytes device_key = 3; int32 status = 4; int64 key_version = 5;
@@ -26,6 +27,12 @@ message ModelRuntime {
   option (airim.orm.table) = { name: "mqtt_runtime" };
   string id = 1 [(airim.orm.column) = { primary_key: true }];
   int64 epoch = 2; int64 partitions = 3;
+}
+message ModelLease {
+  option (airim.orm.table) = { name: "mqtt_leases" };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  string owner = 2;
+  int64 expires_at_ms = 3;
 }
 message ModelShard {
   option (airim.orm.table) = { name: "mqtt_presence_shards" };

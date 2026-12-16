@@ -36,6 +36,8 @@ func ensurePresenceTopic(ctx context.Context, client *mqclient.Client) error {
 func (s *Server) startOutbox(ctx context.Context, client *mqclient.Client) <-chan struct{} {
 	done := make(chan struct{})
 	var workers sync.WaitGroup
+	workers.Add(1)
+	go func() { defer workers.Done(); s.maintainLeases(ctx) }()
 	for shard := uint32(0); shard < mqttclient.PresencePartitions; shard++ {
 		workers.Add(1)
 		go func(shard uint32) {
@@ -45,7 +47,7 @@ func (s *Server) startOutbox(ctx context.Context, client *mqclient.Client) <-cha
 				pendingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 				row, err := s.store.pending(pendingCtx, shard)
 				cancel()
-				if err != nil {
+				if err != nil && !errors.Is(err, errPublisherBusy) {
 					if ctx.Err() != nil {
 						return
 					}
@@ -74,7 +76,7 @@ func (s *Server) startOutbox(ctx context.Context, client *mqclient.Client) <-cha
 					stop()
 					if err == nil {
 						ackCtx, stop := context.WithTimeout(ctx, 5*time.Second)
-						err = s.store.acknowledge(ackCtx, row.EventId)
+						err = s.store.acknowledge(ackCtx, row)
 						stop()
 						if err != nil {
 							if ctx.Err() != nil {

@@ -36,7 +36,13 @@ message Notification {
   string event_id = 1; string event_type = 2; uint32 schema_version = 3;
   bytes payload = 4; int64 created_at_ms = 5;
 }
-message PublishRequest { int64 user_id = 1; repeated string device_ids = 2; Notification notification = 3; }
+message PublishTarget { string device_id = 1; string connection_id = 2; }
+message PublishRequest {
+  int64 user_id = 1;
+  repeated string device_ids = 2; // Legacy local publish. Mutually exclusive with targets.
+  Notification notification = 3;
+  repeated PublishTarget targets = 4; // Expected connection generations on the addressed node.
+}
 message PublishResult { string device_id = 1; airim.common.Status status = 2; }
 message PublishResponse { airim.common.Status status = 1; repeated PublishResult results = 2; }
 message NodeStatusRequest {}

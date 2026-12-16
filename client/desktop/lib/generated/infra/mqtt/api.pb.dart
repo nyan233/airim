@@ -799,16 +799,88 @@ class Notification extends $pb.GeneratedMessage {
   void clearCreatedAtMs() => $_clearField(5);
 }
 
+class PublishTarget extends $pb.GeneratedMessage {
+  factory PublishTarget({
+    $core.String? deviceId,
+    $core.String? connectionId,
+  }) {
+    final result = PublishTarget._();
+    if (deviceId != null) result.deviceId = deviceId;
+    if (connectionId != null) result.connectionId = connectionId;
+    return result;
+  }
+
+  PublishTarget._();
+
+  factory PublishTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishTarget()..mergeFromBuffer(data, registry);
+  factory PublishTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PublishTarget',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: PublishTarget.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..aOS(2, _omitFieldNames ? '' : 'connectionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishTarget copyWith(void Function(PublishTarget) updates) =>
+      super.copyWith((message) => updates(message as PublishTarget))
+          as PublishTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PublishTarget() / PublishTarget.new instead')
+  static PublishTarget create() => PublishTarget._();
+  static $pb.GeneratedMessage $_createMessage() => PublishTarget._();
+  @$core.override
+  PublishTarget createEmptyInstance() => PublishTarget._();
+  @$core.pragma('dart2js:noInline')
+  static PublishTarget getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PublishTarget>(
+          PublishTarget.$_createMessage);
+  static PublishTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get connectionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set connectionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConnectionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConnectionId() => $_clearField(2);
+}
+
 class PublishRequest extends $pb.GeneratedMessage {
   factory PublishRequest({
     $fixnum.Int64? userId,
     $core.Iterable<$core.String>? deviceIds,
     Notification? notification,
+    $core.Iterable<PublishTarget>? targets,
   }) {
     final result = PublishRequest._();
     if (userId != null) result.userId = userId;
     if (deviceIds != null) result.deviceIds.addAll(deviceIds);
     if (notification != null) result.notification = notification;
+    if (targets != null) result.targets.addAll(targets);
     return result;
   }
 
@@ -830,6 +902,8 @@ class PublishRequest extends $pb.GeneratedMessage {
     ..pPS(2, _omitFieldNames ? '' : 'deviceIds')
     ..aOM<Notification>(3, _omitFieldNames ? '' : 'notification',
         subBuilder: Notification.$_createMessage)
+    ..pPM<PublishTarget>(4, _omitFieldNames ? '' : 'targets',
+        subBuilder: PublishTarget.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -876,6 +950,9 @@ class PublishRequest extends $pb.GeneratedMessage {
   void clearNotification() => $_clearField(3);
   @$pb.TagNumber(3)
   Notification ensureNotification() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<PublishTarget> get targets => $_getList(3);
 }
 
 class PublishResult extends $pb.GeneratedMessage {

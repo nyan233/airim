@@ -43,6 +43,7 @@ var tableForDevice = database.Table{
 		{Name: "mqtt_device_registration", Columns: []string{"user_id", "registration_id"}, Unique: true},
 		{Name: "mqtt_device_user", Columns: []string{"user_id"}, Unique: false},
 		{Name: "mqtt_device_online", Columns: []string{"online"}, Unique: false},
+		{Name: "mqtt_device_node", Columns: []string{"node_id", "online", "device_id"}, Unique: false},
 	},
 }
 
@@ -82,6 +83,23 @@ var tableForRuntime = database.Table{
 }
 
 func (Runtime) DatabaseTable() *database.Table { return &tableForRuntime }
+
+type Lease struct {
+	Id          string
+	Owner       string
+	ExpiresAtMs int64
+}
+
+var tableForLease = database.Table{
+	Name: "mqtt_leases",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "owner", Field: "Owner", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "expires_at_ms", Field: "ExpiresAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (Lease) DatabaseTable() *database.Table { return &tableForLease }
 
 type Shard struct {
 	Id       int64

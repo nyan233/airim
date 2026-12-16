@@ -46,9 +46,10 @@ final $typed_data.Uint8List modelDeviceDescriptor = $convert.base64Decode(
     'kgASgIUgZvbmxpbmUSKQoQcHJlc2VuY2VfdmVyc2lvbhgKIAEoA1IPcHJlc2VuY2VWZXJzaW9u'
     'EiIKDWNyZWF0ZWRfYXRfbXMYCyABKANSC2NyZWF0ZWRBdE1zEiIKDXVwZGF0ZWRfYXRfbXMYDC'
     'ABKANSC3VwZGF0ZWRBdE1zEiUKD2xhc3Rfc2Vlbl9hdF9tcxgNIAEoA1IMbGFzdFNlZW5BdE1z'
-    'OoYB0vMYgQEKDG1xdHRfZGV2aWNlcxI2ChhtcXR0X2RldmljZV9yZWdpc3RyYXRpb24SB3VzZX'
+    'OrYB0vMYsQEKDG1xdHRfZGV2aWNlcxI2ChhtcXR0X2RldmljZV9yZWdpc3RyYXRpb24SB3VzZX'
     'JfaWQSD3JlZ2lzdHJhdGlvbl9pZBgBEhsKEG1xdHRfZGV2aWNlX3VzZXISB3VzZXJfaWQSHAoS'
-    'bXF0dF9kZXZpY2Vfb25saW5lEgZvbmxpbmU=');
+    'bXF0dF9kZXZpY2Vfb25saW5lEgZvbmxpbmUSLgoQbXF0dF9kZXZpY2Vfbm9kZRIHbm9kZV9pZB'
+    'IGb25saW5lEglkZXZpY2VfaWQ=');
 
 @$core.Deprecated('Use modelNonceDescriptor instead')
 const ModelNonce$json = {
@@ -82,6 +83,23 @@ final $typed_data.Uint8List modelRuntimeDescriptor = $convert.base64Decode(
     'CgxNb2RlbFJ1bnRpbWUSFgoCaWQYASABKAlCBtrzGAIYAVICaWQSFAoFZXBvY2gYAiABKANSBW'
     'Vwb2NoEh4KCnBhcnRpdGlvbnMYAyABKANSCnBhcnRpdGlvbnM6EtLzGA4KDG1xdHRfcnVudGlt'
     'ZQ==');
+
+@$core.Deprecated('Use modelLeaseDescriptor instead')
+const ModelLease$json = {
+  '1': 'ModelLease',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'id'},
+    {'1': 'owner', '3': 2, '4': 1, '5': 9, '10': 'owner'},
+    {'1': 'expires_at_ms', '3': 3, '4': 1, '5': 3, '10': 'expiresAtMs'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelLease`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelLeaseDescriptor = $convert.base64Decode(
+    'CgpNb2RlbExlYXNlEhYKAmlkGAEgASgJQgba8xgCGAFSAmlkEhQKBW93bmVyGAIgASgJUgVvd2'
+    '5lchIiCg1leHBpcmVzX2F0X21zGAMgASgDUgtleHBpcmVzQXRNczoR0vMYDQoLbXF0dF9sZWFz'
+    'ZXM=');
 
 @$core.Deprecated('Use modelShardDescriptor instead')
 const ModelShard$json = {

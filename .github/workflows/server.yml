@@ -36,5 +36,10 @@ jobs:
             go -C "${module%/go.mod}" test ./...
           done
 
+      - name: Test MQTT takeover and targeted delivery
+        env:
+          AIRIM_MQTT_INTEGRATION: "1"
+        run: go -C service/message test . -run '^TestProcessMQTTCluster$' -count=1 -timeout=210s -v
+
       - name: Test the Docker Compose stack
         run: bash infra/deploy/test-compose.sh

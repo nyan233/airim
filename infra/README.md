@@ -172,7 +172,7 @@ docker compose ps
 
 - 镜像预先构建并推送至所有节点可访问的仓库；Swarm 清单使用版本化 config 挂载 `services.json`，敏感文件使用 secrets。Swarm 不负责构建镜像。
 - gateway 和无状态业务服务优先开放多副本；nameserver 的多副本共享 metakv。每个 RPC 实例登记自身可达地址，补齐租约及异常失效清理后再验收扩容。
-- database、metakv、mq、当前 mqtt 和 storage 保持一个副本。MQTT 多实例需先实现共享设备路由与指定实例投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
+- database、metakv、mq 和 storage 保持一个副本。MQTT 支持多副本，user 订阅设备上下线事件维护路由，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
 - 持久化服务使用独立数据卷并固定数据节点，默认 local volume 不会随任务跨节点迁移。更新采用 `stop-first`；存储格式变更前正常停机并备份，恢复时使用与备份格式兼容的镜像。
 
 正式运维使用 `docker stack services`、`docker stack ps`、`docker service logs`、`docker service scale` 和 `docker service rollback`；清单、镜像及配置版本保持一致。具体命令与迁移验收见 [Swarm 部署设计](deploy/README.md)。
@@ -259,14 +259,6 @@ storage 为消息附件、头像和业务产生的二进制数据提供上传服
 **部署。** storage 与其他服务一并通过 Docker Compose 拉取和启动。内网 RPC 和上传 HTTP 监听端口分别登记在 `services.json`。首版使用专用命名卷保存文件和上传通道元数据，支持单实例运行。通道有效期为 15 分钟，每次申请最多 100 MiB。上传成功后，持有资源 URL 的调用方可以读取该文件，资源 URL 不随上传通道过期。部署配置为客户端提供可达的外部基址。
 
 Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，应使用受信内网中的 Go RPC 客户端；HTTP 网关不能通过配置开放 infra 方法。上传地址本身仍然是客户端可访问的 HTTP URL。
-
-## MQTT
-
-新增 MQTT 基础设施服务，目录为 `infra/service/mqtt/`，负责设备上线与下线、准入认证、订阅权限和业务事件推送。服务的内部管理与发布接口使用 littlerpc，所有客户端统一通过 MQTT over WebSocket 接收通知，加密部署使用 WSS。设备同步游标、账号级已读和消息权限由对应业务服务维护，通知提交后发布，设备通过接口补拉正文与状态。
-
-MQTT 采用 Mochi MQTT Go 库。内部 `Register` 登记 `device_id + device_key`，`Unregister` 注销设备并使凭证失效。终端通过密钥、nonce 和 timestamp 的 SHA-256 系列签名申请连接。设备凭证和状态保存在 database 服务的表中，未登记设备或签名错误均拒绝接入。完整接入契约、HMAC-SHA256 提案和验收场景见 [MQTT 设计](mqtt.md)，消息业务约束见[消息架构参考](../docs/im-message-architecture.md)。本节记录规划，协议参数待实现时确定。
-
-设备上线和下线通过逻辑 MQ topic `airim.mqtt.device.presence.v1` 通知业务服务，按 `device_id` 固定分片，分片内严格按序处理。前一事件失败时持续阻塞该分片，允许其他设备一起等待；重启后从持久化进度恢复。状态、分片序号与待发布事件通过 database 同事务提交。MQ 接入及消费 API 待基础设施加入后落实。
 
 ## MQTT
 

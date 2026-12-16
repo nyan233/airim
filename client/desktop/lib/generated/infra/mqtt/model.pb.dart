@@ -370,6 +370,86 @@ class ModelRuntime extends $pb.GeneratedMessage {
   void clearPartitions() => $_clearField(3);
 }
 
+class ModelLease extends $pb.GeneratedMessage {
+  factory ModelLease({
+    $core.String? id,
+    $core.String? owner,
+    $fixnum.Int64? expiresAtMs,
+  }) {
+    final result = ModelLease._();
+    if (id != null) result.id = id;
+    if (owner != null) result.owner = owner;
+    if (expiresAtMs != null) result.expiresAtMs = expiresAtMs;
+    return result;
+  }
+
+  ModelLease._();
+
+  factory ModelLease.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelLease()..mergeFromBuffer(data, registry);
+  factory ModelLease.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelLease()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelLease',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: ModelLease.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'owner')
+    ..aInt64(3, _omitFieldNames ? '' : 'expiresAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelLease clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelLease copyWith(void Function(ModelLease) updates) =>
+      super.copyWith((message) => updates(message as ModelLease)) as ModelLease;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelLease() / ModelLease.new instead')
+  static ModelLease create() => ModelLease._();
+  static $pb.GeneratedMessage $_createMessage() => ModelLease._();
+  @$core.override
+  ModelLease createEmptyInstance() => ModelLease._();
+  @$core.pragma('dart2js:noInline')
+  static ModelLease getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ModelLease>(ModelLease.$_createMessage);
+  static ModelLease? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get owner => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set owner($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOwner() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOwner() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get expiresAtMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set expiresAtMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpiresAtMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpiresAtMs() => $_clearField(3);
+}
+
 class ModelShard extends $pb.GeneratedMessage {
   factory ModelShard({
     $fixnum.Int64? id,

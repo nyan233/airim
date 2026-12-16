@@ -189,6 +189,12 @@ var schemaStatements = []string{
 	)`,
 	`CREATE INDEX IF NOT EXISTS user_session_devices_expiry ON user_session_devices(expires_at)`,
 	`CREATE INDEX IF NOT EXISTS user_session_devices_active ON user_session_devices(device_id, expires_at)`,
+	`CREATE TABLE IF NOT EXISTS user_device_routes (
+		device_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, node_id TEXT NOT NULL,
+		connection_id TEXT NOT NULL, presence_version INTEGER NOT NULL, online BOOLEAN NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS user_device_routes_account ON user_device_routes(user_id, device_id)`,
+	`CREATE TABLE IF NOT EXISTS user_presence_cursors (shard_id INTEGER PRIMARY KEY, shard_seq INTEGER NOT NULL, event_id TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS user_account_controls (user_id INTEGER PRIMARY KEY, disabled BOOLEAN NOT NULL, version INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS user_conversation_preferences (
 		record_key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL,

@@ -14,6 +14,26 @@ message ModelSessionDevice {
   int64 expires_at = 3 [(airim.orm.column) = { name: "expires_at" }];
 }
 
+message ModelDeviceRoute {
+  option (airim.orm.table) = {
+    name: "user_device_routes"
+    indexes: { name: "user_device_routes_account" columns: ["user_id", "device_id"] }
+  };
+  string device_id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 user_id = 2;
+  string node_id = 3;
+  string connection_id = 4;
+  int64 presence_version = 5;
+  bool online = 6;
+}
+
+message ModelPresenceCursor {
+  option (airim.orm.table) = { name: "user_presence_cursors" };
+  int64 shard_id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 shard_seq = 2;
+  string event_id = 3;
+}
+
 message ModelPreference {
   option (airim.orm.table) = {
     name: "user_conversation_preferences"

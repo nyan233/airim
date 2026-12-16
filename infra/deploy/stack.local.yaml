@@ -25,6 +25,8 @@ services:
         protocol: tcp
         mode: host
   mqtt:
+    deploy:
+      replicas: 1
     ports:
       - target: 17748
         published: 17748

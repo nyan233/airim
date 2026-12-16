@@ -10,13 +10,13 @@ docker compose -f infra/deploy/compose.yaml up -d --build database mq mqtt
 
 Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `ws://host:17748/mqtt`，宿主机端口可通过 `AIRIM_MQTT_WS_PORT` 调整。内部 RPC 端口 16711、WebSocket 端口 17748 登记在根目录 services.json；修改容器端口时同步修改清单中的映射。RPC 不对宿主机开放。
 
-服务启动时迁移设备相关表、生成新的运行代次，将遗留在线记录与 NODE_RESTART outbox 同事务更新，然后创建或校验 presence MQ topic，启动 WebSocket 和 RPC，并注册到 nameserver。注册成功才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
+服务启动时创建或校验 presence MQ topic、迁移设备相关表，并领取本节点的租约。重启时仅对账同一节点遗留的在线记录，在一个事务中更新设备并写入 NODE_RESTART outbox。随后启动 WebSocket 和 RPC，注册到 nameserver。注册成功才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
 
 本地运行时将 `AIRIM_METAKV_HOST`、`AIRIM_NAMESERVER_HOST`、`AIRIM_DATABASE_HOST`、`AIRIM_MQ_HOST` 指向可用的引导地址，执行 `go -C infra run ./service/mqtt`。运行时不需要本地 MQTT 数据卷，数据保存在 database 的持久卷。
 
 | 配置 | 行为 |
 | --- | --- |
-| `AIRIM_NODE_ID` | 默认 mqtt-single，部署时保持稳定 |
+| `AIRIM_NODE_ID` | 默认 mqtt-single，多副本要求每个槽位唯一且稳定 |
 | `AIRIM_BIND_HOST` | RPC 和 WebSocket 的监听地址 |
 | `AIRIM_ADVERTISE_HOST` | nameserver 中公布的 RPC 地址 |
 | `AIRIM_MQTT_TLS_CERT_FILE`、`AIRIM_MQTT_TLS_KEY_FILE` | 同时设置以启用 WSS；加载失败或仅设置一个时拒绝启动 |
@@ -24,9 +24,13 @@ Compose 会同时启动依赖的 metakv 和 nameserver。默认外部入口为 `
 
 默认 WS 用于本地开发；加密部署使用 WSS。可通过 Compose override 挂载证书和私钥，并设置上述两个文件路径；证书必须覆盖实际连接地址的 DNS/IP SAN。也可以由受信反向代理终止 WSS，后端的 WS 网络需受部署保护。客户端应信任部署 CA 并验证主机名，禁止忽略验证。实现测试覆盖受信证书、未知 CA 和主机名不匹配。
 
-首版只支持一个有效 MQTT 运行进程。每次启动递增 database 中的运行代次，所有状态事务和后台 outbox 操作校验代次；新进程接管后旧进程检测到代次变化会停止。这个机制用于避免旧进程继续改状态，不提供多节点设备路由、租约或负载均衡。请勿将独立 MQTT 副本作为集群扩容。
+### 多实例运行
 
-正式部署使用 [Docker Swarm](../../deploy/README.md)，上述 Compose 用于本地开发和单机联调。MQTT 在 Swarm 中保持一个副本。设备登录返回 `AIRIM_MQTT_PUBLIC_URL` 配置的入口及设备凭证。多实例设备路由、定向投递和跨节点重连见 [MQTT 多实例设计](../../mqtt.md#多实例目标统一入口与设备路由)。
+正式部署使用 [Docker Swarm](../../deploy/README.md#mqtt-扩容与升级)。`AIRIM_MQTT_REPLICAS` 默认 1。各实例共用 database、MQ 和 nameserver，分别使用槽位 ID 和独立任务地址。客户端登录获得 `AIRIM_MQTT_PUBLIC_URL` 配置的统一地址，连接由 Swarm ingress 分配。Compose 仍用于单机联调。
+
+`mqtt_runtime.epoch` 仅分配进程代次。节点每 2 秒续租，租期 12 秒。所有状态事务校验本节点租约。同槽位重启可立即接管，其他节点继续服务。节点异常退出后，存活节点对账过期租约，只清理仍属于故障节点的在线记录，并按原地址摘除 nameserver 登记。主机时钟需要同步。
+
+同一设备从 A 重连到 B 时，B 提交新连接和更高版本的上线事件。A 在下次连接检查时关闭旧 socket，投递时立即复查数据库里的节点和连接代次。旧回调需要同时匹配节点和连接 ID 才能更新离线状态。
 
 ## 注册、连接与权限
 
@@ -87,6 +91,8 @@ registered, err := c.Register(ctx, &pb.RegisterRequest{
 })
 ```
 
+业务调用 `user/client.PublishHint`。它通过 `user.ListDeviceRoutes` 获取有效会话的在线设备，按 `node_id` 分组，查 nameserver 并使用节点的显式 RPC 地址调用 `Publish`。每个 `targets` 元素包含 `device_id` 和 `connection_id`。旧版 `device_ids` 仅支持本节点投递，与 `targets` 互斥。若节点或连接代次已变化，服务返回逐设备的 `MQTT_VERSION_CONFLICT`，调用方回查 `ListDevices` 并重新检查会话。新连接尚未订阅时，定向投递返回 `MQTT_BUSY` 供 outbox 重试。
+
 Publish 接收 PB Notification：event_id、event_type、schema_version、payload 和 created_at_ms，单条最多 64 KiB。设备收到的 MQTT payload 是整个 Notification 的 PB 编码。服务器采用非 retained 发布，QoS 上限 1；未在线、尚未订阅和队列已满会分别返回 OFFLINE 或 BUSY，成功表示已接受入通知队列。响应丢失后允许同 event_id 重试，设备按 event_id 去重；首版不提供通知内容的持久化去重或离线会话缓存。
 
 业务服务负责接收者权限、消息 meta/content、同步游标和已读状态。设备重连后通过业务接口补同步，MQTT QoS 确认不推进业务游标。通知本身可能重复，传输异常也可能使已接受的通知没有到达；业务 outbox 与补拉仍然必要。
@@ -97,15 +103,11 @@ Publish 接收 PB Notification：event_id、event_type、schema_version、payloa
 
 每次状态变更把设备状态、presence_version、分片连续 shard_seq 和完整 MQ Message 写入同一个 database 事务。RPC 触发的变更保存通用 header 列表，自主连接事件创建 req_id；outbox 通过 MQ 客户端恢复上下文，沿用现有 call_id/call_from_id/from_service 规则。
 
-每个分片只有一个 outbox 发布循环。它按 shard_seq 取第一条未发布事件，MQ 确认后标记完成，再发下一条。MQ 超时、暂停、满载或停机时保留当前记录并重试相同 event_id；同分片后续事件等待，其他分片可继续。消费者使用自己的 MQ 订阅，例如：
+每个非空分片由一个实例持有发布租约。发布者按 shard_seq 读取最早未确认事件，收到 MQ 确认后在同一事务内标记完成并释放租约。节点故障时其他实例在租约到期后重发原 event_id。同一节点重启会释放旧进程的分片租约。MQ 超时或不可用时保留待发布事件，其他分片可独立推进。
 
-```powershell
-mqctl -data '{"subscription_config":{"id":"user.mqtt-presence.v1","topic":"airim.mqtt.device.presence.v1","target_service":"user","target_method":"HandleDevicePresence","timeout_ms":5000,"retry_interval_ms":1000},"operation_id":"subscribe-user-presence-v1","reason":"initialize presence consumer"}' subscription create
-```
+user 自动创建或检查 `user.mqtt-presence.v1` 订阅。MQ 调用内部方法 `user.HandleDevicePresence`，在同一事务内维护 `user_device_routes` 和 `user_presence_cursors`。重复投递可安全确认，序号缺口阻止后续进度。RPC 结果未知时按 MQ 的 BLOCKED 运维流程恢复。路由缺失或过期时，推送端回查 MQTT 权威状态并跳过本轮已送达的设备。
 
-目标方法由业务服务实现，接收 MQ DeliveryRequest 并解码 DevicePresenceEvent。业务事务应按 event_id 去重，校验分片序号，再提交处理结果；MQ 按订阅独立维护进度。有序业务失败不绕过头部消息，未知 RPC 结果保留 BLOCKED，按 MQ 的运维流程恢复。
-
-正常退出停止接入和注册，清理连接并保存离线 outbox，尝试在限定时间内补发；未发完的记录保留待重启。异常退出由新进程将遗留在线记录更新为离线并写 NODE_RESTART 事件，再开放连接。nonce 过期记录每分钟清理；presence outbox 和设备注销记录当前保留，不自动删除历史。
+正常退出停止接入和注册，清理连接并保存离线 outbox，尝试在限定时间内补发；未发完的记录保留待重启。异常退出由同槽位新进程或其他存活节点清理对应的在线记录并写 NODE_RESTART 事件。nonce 过期记录每分钟清理；presence outbox 和设备注销记录当前保留，不自动删除历史。
 
 ## 验证
 
@@ -113,7 +115,10 @@ mqctl -data '{"subscription_config":{"id":"user.mqtt-presence.v1","topic":"airim
 go -C infra test ./...
 $env:AIRIM_MQTT_INTEGRATION = "1"
 go -C infra test ./service/mqtt -run TestProcessDevicesWebsocketPresenceAndRecovery -count=1 -timeout=180s
+go -C service/message test . -run '^TestProcessMQTTCluster$' -v -count=1 -timeout=210s
 Remove-Item Env:AIRIM_MQTT_INTEGRATION
 ```
 
 进程测试启动真实 metakv、nameserver、database、MQ、MQTT 和业务消费者，使用 MQTT WebSocket 客户端验证凭证、ACL、独立设备通知、注销/吊销、接管、outbox 补发、重启恢复、链路头和 WSS 证书校验。测试不需要 Docker daemon。
+
+双实例测试启动真实 user 和两个 MQTT 进程。通过不同的本地 WS 端口确定连接落点，再从 message 的 outbox 投递路径发通知。测试覆盖 A 到 B 的设备接管、暂停订阅时的路由刷新、同账号分组投递、旧代次拒绝、节点崩溃后的租约清理和登出过滤。Swarm 入口的实际流量分配需在部署环境验证。

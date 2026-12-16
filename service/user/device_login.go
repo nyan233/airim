@@ -33,6 +33,10 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 		if _, err := tx.Delete(ctx, &model.Session{}, equals("user_id", user.Id), db.Where{Column: "expires_at", Comparison: db.LessOrEqual, Value: now}); err != nil {
 			return err
 		}
+		// Include the new device in route lookups even before MQ catches up.
+		if err := saveRoute(ctx, tx, &model.DeviceRoute{UserId: user.Id, DeviceId: deviceID}); err != nil {
+			return err
+		}
 		return insertBoundSession(ctx, tx, session, deviceID)
 	})
 	if err != nil {

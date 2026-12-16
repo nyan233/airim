@@ -530,6 +530,11 @@ checkForbidden:
 	go func() { gracefulDone <- run(gracefulCtx) }()
 	defer stopGraceful()
 	waitUntil(t, "graceful node readiness", func() bool {
+		select {
+		case err := <-gracefulDone:
+			t.Fatalf("MQTT stopped during startup: %v", err)
+		default:
+		}
 		res, err := client.GetNodeStatus(ctx, &pb.NodeStatusRequest{})
 		return err == nil && res.Ready && res.NodeId == "mqtt-graceful-test"
 	})

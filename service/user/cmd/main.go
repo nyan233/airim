@@ -14,6 +14,7 @@ func main() {
 			return err
 		}
 		server.StartPolicyDelivery(ctx)
+		server.StartPresence(ctx)
 		return service.Serve(ctx, server)
 	})
 }

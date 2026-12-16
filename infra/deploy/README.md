@@ -69,7 +69,7 @@ Swarm 负责节点调度、声明的副本数、故障任务重启、滚动更�
 
 所有服务通过内部 overlay 网络通信，只发布 gateway HTTP、storage HTTP 和 MQTT WebSocket 等客户端入口。统一入口使用 `mode: ingress`，由 routing mesh 将新连接交给一个任务；已建立的 WebSocket 连接由对应任务持有。WSS 接入和跨实例 MQTT 路由见 [MQTT 设计](../mqtt.md#多实例目标统一入口与设备路由)。入口主机名及证书必须统一，入口节点故障后的地址可达性由部署提供。[Routing mesh](https://docs.docker.com/engine/swarm/ingress/)
 
-metakv、nameserver 的引导请求使用 Swarm 服务名。RPC 注册地址使用实际任务名 `{{.Task.Name}}`。可扩容服务用服务名和副本槽位作为节点标识，单实例服务使用稳定节点标识。任务替换后，新的任务地址可以覆盖旧登记。MQTT 指定实例投递仍属于后续多实例工作。`services.json` 继续定义容器内监听端口，同一服务的各副本共用端口定义。 [Swarm 网络与服务发现](https://docs.docker.com/engine/swarm/networking/)
+metakv、nameserver 的引导请求使用 Swarm 服务名。RPC 注册地址使用实际任务名 `{{.Task.Name}}`。可扩容服务用服务名和副本槽位作为节点标识，单实例服务使用稳定节点标识。任务替换后，新的任务地址可以覆盖旧登记。MQTT 按设备路由中的节点 ID 解析任务地址，通过 littlerpc 定向投递。`services.json` 继续定义容器内监听端口，同一服务的各副本共用端口定义。 [Swarm 网络与服务发现](https://docs.docker.com/engine/swarm/networking/)
 
 当前 nameserver 在正常停机时下架节点，尚无节点租约和过期摘除。迁移时需补充心跳/租约及异常失效清理，防止任务崩溃、缩容或迁移后残留不可达节点。Swarm 的任务健康状态不会自动清理 nameserver 里的登记。单实例服务使用稳定逻辑节点标识，MQ 的持久化所有者标识在重建任务后保持一致；多实例服务的节点标识需区分各个有效实例，旧实例退出不能下架新实例。
 
@@ -86,7 +86,7 @@ metakv、nameserver 的引导请求使用 Swarm 服务名。RPC 注册地址使�
 | database | 固定一个副本 | 自有 sokv 数据和事务，当前没有多节点复制能力 |
 | metakv | 固定一个副本 | 自有 sokv 数据，当前没有复制或共识能力 |
 | mq | 固定一个副本 | 单节点持久化日志及运行所有权；不能将独立副本作为一个逻辑队列扩容 |
-| mqtt | 当前固定一个副本；多实例为后续目标 | 先改造全局运行代次、节点租约、共享设备路由、实例定向投递和分片 outbox 发布所有权 |
+| mqtt | Swarm 支持多副本，`AIRIM_MQTT_REPLICAS` 默认 1 | 各副本使用独立槽位 ID 和可直达的任务地址，共用 database、MQ 和 nameserver，保持主机时钟同步 |
 | storage | 当前固定一个副本 | 文件及上传通道在本地磁盘，另有进程内上传互斥；扩容前需明确共享存储或对象归属、跨实例上传并发和清理规则 |
 
 Swarm 维持副本数不等于数据复制。有本地持久化数据的服务使用独立数据卷，并固定到拥有该卷的节点。默认 local volume 不会自动迁移数据；不能让持久化服务在另一台机器上创建同名空卷后被当作恢复成功。每个存储服务的放置标签只绑定一个数据节点。数据节点故障时服务等待恢复，或经过备份恢复/数据迁移后再变更放置约束。[Swarm 服务的数据卷](https://docs.docker.com/engine/swarm/services/#data-volumes)
@@ -98,6 +98,12 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 - Swarm 不按 Compose 的 `depends_on.condition: service_healthy` 排列启动。启动阶段依靠服务端重试、注册重试及 `deploy.restart_policy` 最终就绪。运行期依赖中断由调用方处理，不能只依赖容器重启。健康检查区分端口监听与业务可用；现有部分检查仅探测端口，需要在迁移验收中补齐。
 - 默认采用 `stop-first` 更新和回滚，持久化服务保持一个副本，避免同一数据卷被并发打开。无状态服务满足就绪与排空条件后可采用 `start-first`。配置更新监控窗口及失败回滚策略；涉及存储格式变更时仍需显式备份和恢复流程。
 - gateway、storage、MQTT 的 ingress 发布端口默认为 8080、8081 和 17748，可通过 `AIRIM_GATEWAY_PORT`、`AIRIM_STORAGE_PORT` 和 `AIRIM_MQTT_WS_PORT` 配置。生产入口由 HTTPS/WSS 反向代理接入，并通过防火墙将直连发布端口限制在可信网络。gateway 的 `/metrics` 留给内部采集。日志、指标查询和业务 RPC 端口都留在 overlay 网络。
+
+### MQTT 扩容与升级
+
+客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部 RPC 使用 `{{.Task.Name}}`，不能把 `AIRIM_ADVERTISE_HOST` 设成负载均衡的服务名。Compose 和使用 host 端口的 `stack.local.yaml` 保持单副本。
+
+首次从单节点版本迁移时，先升级所有 user 副本，确认 `user.mqtt-presence.v1` 已创建且消费进度正常。以一个副本、`stop-first` 方式替换旧 MQTT，避免旧进程的全局对账干扰其他节点。再升级 message、contact 和 timeline。确认旧版投递端全部退出后，设置 `AIRIM_MQTT_REPLICAS=2` 并沿用上面的 stack 发布命令。回退到旧版前先缩回一个副本，避免新旧 MQTT 同时操作设备状态。升级无需更换终端设备凭据。
 
 ## 运维约定
 
@@ -121,7 +127,7 @@ docker service rollback airim_gateway
 1. 发布镜像并部署 stack，验证各任务收敛、HTTP 请求能到达 user、MQTT 能完成接入。用请求 ID 在 VictoriaLogs 查到跨任务日志，并在 Prometheus 核对各 RPC 节点及 gateway 任务的 `up`。
 2. 补齐实例地址配置、nameserver 租约/异常摘除和业务就绪检查；验证启动依赖暂不可用时能最终恢复，正常退出和强制退出都不会长期残留旧节点。
 3. 扩容 gateway 和无状态业务服务，验证请求分流、并发操作、缩容排空、滚动更新及回滚；无状态任务跨节点重建后能继续工作。
-4. 按 MQTT 多实例设计实现设备路由，再验证跨实例接管和节点故障补同步。旧节点的延迟断开不能覆盖新连接，新路由必须持续收到通知。
+4. 验证 MQTT 跨实例接管和节点故障补同步。旧节点的延迟断开不能覆盖新连接，新路由必须持续收到通知。
 5. 模拟数据节点离线，确认持久化服务不会以空数据卷在其他节点继续运行；通过既定恢复流程恢复原有数据及 MQ 消费进度。
 
 首次上线时，通过以下命令检查每个 Linux 节点上的 Vector 任务和采集错误。按 [日志查询示例](../logging.md#63-管理平台查询) 验证一次请求的父子调用。

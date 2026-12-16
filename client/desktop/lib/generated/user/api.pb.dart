@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/mq/api.pb.dart' as $1;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -1602,6 +1603,261 @@ class ActiveSessionDevicesResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get deviceIds => $_getList(1);
+}
+
+class DeviceRoutesRequest extends $pb.GeneratedMessage {
+  factory DeviceRoutesRequest({
+    $fixnum.Int64? userId,
+    $core.String? afterDeviceId,
+  }) {
+    final result = DeviceRoutesRequest._();
+    if (userId != null) result.userId = userId;
+    if (afterDeviceId != null) result.afterDeviceId = afterDeviceId;
+    return result;
+  }
+
+  DeviceRoutesRequest._();
+
+  factory DeviceRoutesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoutesRequest()..mergeFromBuffer(data, registry);
+  factory DeviceRoutesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoutesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeviceRoutesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: DeviceRoutesRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'userId')
+    ..aOS(2, _omitFieldNames ? '' : 'afterDeviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoutesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoutesRequest copyWith(void Function(DeviceRoutesRequest) updates) =>
+      super.copyWith((message) => updates(message as DeviceRoutesRequest))
+          as DeviceRoutesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use DeviceRoutesRequest() / DeviceRoutesRequest.new instead')
+  static DeviceRoutesRequest create() => DeviceRoutesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeviceRoutesRequest._();
+  @$core.override
+  DeviceRoutesRequest createEmptyInstance() => DeviceRoutesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeviceRoutesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeviceRoutesRequest>(
+          DeviceRoutesRequest.$_createMessage);
+  static DeviceRoutesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get userId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set userId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get afterDeviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set afterDeviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfterDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfterDeviceId() => $_clearField(2);
+}
+
+class DeviceRoute extends $pb.GeneratedMessage {
+  factory DeviceRoute({
+    $core.String? deviceId,
+    $core.String? nodeId,
+    $core.String? connectionId,
+    $fixnum.Int64? presenceVersion,
+  }) {
+    final result = DeviceRoute._();
+    if (deviceId != null) result.deviceId = deviceId;
+    if (nodeId != null) result.nodeId = nodeId;
+    if (connectionId != null) result.connectionId = connectionId;
+    if (presenceVersion != null) result.presenceVersion = presenceVersion;
+    return result;
+  }
+
+  DeviceRoute._();
+
+  factory DeviceRoute.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoute()..mergeFromBuffer(data, registry);
+  factory DeviceRoute.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoute()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeviceRoute',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: DeviceRoute.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..aOS(2, _omitFieldNames ? '' : 'nodeId')
+    ..aOS(3, _omitFieldNames ? '' : 'connectionId')
+    ..aInt64(4, _omitFieldNames ? '' : 'presenceVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoute clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoute copyWith(void Function(DeviceRoute) updates) =>
+      super.copyWith((message) => updates(message as DeviceRoute))
+          as DeviceRoute;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DeviceRoute() / DeviceRoute.new instead')
+  static DeviceRoute create() => DeviceRoute._();
+  static $pb.GeneratedMessage $_createMessage() => DeviceRoute._();
+  @$core.override
+  DeviceRoute createEmptyInstance() => DeviceRoute._();
+  @$core.pragma('dart2js:noInline')
+  static DeviceRoute getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeviceRoute>(
+          DeviceRoute.$_createMessage);
+  static DeviceRoute? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get nodeId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nodeId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNodeId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNodeId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get connectionId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set connectionId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConnectionId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConnectionId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get presenceVersion => $_getI64(3);
+  @$pb.TagNumber(4)
+  set presenceVersion($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPresenceVersion() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPresenceVersion() => $_clearField(4);
+}
+
+class DeviceRoutesResponse extends $pb.GeneratedMessage {
+  factory DeviceRoutesResponse({
+    $0.Status? status,
+    $core.Iterable<DeviceRoute>? routes,
+    $core.String? nextAfterDeviceId,
+    $core.bool? needsRefresh,
+  }) {
+    final result = DeviceRoutesResponse._();
+    if (status != null) result.status = status;
+    if (routes != null) result.routes.addAll(routes);
+    if (nextAfterDeviceId != null) result.nextAfterDeviceId = nextAfterDeviceId;
+    if (needsRefresh != null) result.needsRefresh = needsRefresh;
+    return result;
+  }
+
+  DeviceRoutesResponse._();
+
+  factory DeviceRoutesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoutesResponse()..mergeFromBuffer(data, registry);
+  factory DeviceRoutesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeviceRoutesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeviceRoutesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: DeviceRoutesResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..pPM<DeviceRoute>(2, _omitFieldNames ? '' : 'routes',
+        subBuilder: DeviceRoute.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'nextAfterDeviceId')
+    ..aOB(4, _omitFieldNames ? '' : 'needsRefresh')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoutesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeviceRoutesResponse copyWith(void Function(DeviceRoutesResponse) updates) =>
+      super.copyWith((message) => updates(message as DeviceRoutesResponse))
+          as DeviceRoutesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeviceRoutesResponse() / DeviceRoutesResponse.new instead')
+  static DeviceRoutesResponse create() => DeviceRoutesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeviceRoutesResponse._();
+  @$core.override
+  DeviceRoutesResponse createEmptyInstance() => DeviceRoutesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeviceRoutesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeviceRoutesResponse>(
+          DeviceRoutesResponse.$_createMessage);
+  static DeviceRoutesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<DeviceRoute> get routes => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.String get nextAfterDeviceId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set nextAfterDeviceId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNextAfterDeviceId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNextAfterDeviceId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get needsRefresh => $_getBF(3);
+  @$pb.TagNumber(4)
+  set needsRefresh($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNeedsRefresh() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNeedsRefresh() => $_clearField(4);
 }
 
 class ConversationPreferences extends $pb.GeneratedMessage {
@@ -4178,6 +4434,14 @@ class userApi {
           $pb.ClientContext? ctx, ActiveSessionDevicesRequest request) =>
       _client.invoke<ActiveSessionDevicesResponse>(ctx, 'user',
           'ListActiveSessionDevices', request, ActiveSessionDevicesResponse());
+  $async.Future<$1.DeliveryResponse> handleDevicePresence(
+          $pb.ClientContext? ctx, $1.DeliveryRequest request) =>
+      _client.invoke<$1.DeliveryResponse>(
+          ctx, 'user', 'HandleDevicePresence', request, $1.DeliveryResponse());
+  $async.Future<DeviceRoutesResponse> listDeviceRoutes(
+          $pb.ClientContext? ctx, DeviceRoutesRequest request) =>
+      _client.invoke<DeviceRoutesResponse>(
+          ctx, 'user', 'ListDeviceRoutes', request, DeviceRoutesResponse());
   $async.Future<AuthResponse> refreshSession(
           $pb.ClientContext? ctx, RefreshSessionRequest request) =>
       _client.invoke<AuthResponse>(

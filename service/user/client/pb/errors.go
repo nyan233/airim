@@ -4,6 +4,9 @@ import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
 type Status = rpcerror.Status
 
+func (r *DeviceRoutesResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *DeviceRoutesResponse) SetStatus(s *Status) { r.Status = s }
+
 func (r *AdminUserResponse) RPCError() error      { return r.GetStatus().RPCError() }
 func (r *AdminUserResponse) SetStatus(s *Status)  { r.Status = s }
 func (r *AdminUsersResponse) RPCError() error     { return r.GetStatus().RPCError() }

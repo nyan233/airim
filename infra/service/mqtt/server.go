@@ -226,16 +226,34 @@ func (s *Server) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*
 	return res, nil
 }
 
-func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
-	if req == nil || req.UserId <= 0 || len(req.DeviceIds) == 0 || len(req.DeviceIds) > 100 || req.Notification == nil || !validName.MatchString(req.Notification.EventId) || !validName.MatchString(req.Notification.EventType) || req.Notification.SchemaVersion == 0 || proto.Size(req.Notification) > 64<<10 {
-		return &pb.PublishResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid notification or targets"))}, nil
+func publishTargets(req *pb.PublishRequest) ([]*pb.PublishTarget, error) {
+	count := len(req.DeviceIds) + len(req.Targets)
+	if count == 0 || count > 100 || len(req.DeviceIds) > 0 && len(req.Targets) > 0 {
+		return nil, reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "supply either device_ids or targets")
+	}
+	targets := req.Targets
+	for _, id := range req.DeviceIds {
+		targets = append(targets, &pb.PublishTarget{DeviceId: id})
 	}
 	seen := map[string]bool{}
-	for _, id := range req.DeviceIds {
-		if !mqttclient.DeviceIDPattern.MatchString(id) || seen[id] {
-			return &pb.PublishResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid or duplicate device_id"))}, nil
+	for _, target := range targets {
+		id := target.GetDeviceId()
+		if !mqttclient.DeviceIDPattern.MatchString(id) || seen[id] || len(req.Targets) > 0 && target.ConnectionId == "" {
+			return nil, reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid target or duplicate device_id")
 		}
 		seen[id] = true
+	}
+	return targets, nil
+}
+
+func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
+	if req.GetUserId() <= 0 || req.Notification == nil || !validName.MatchString(req.Notification.EventId) ||
+		!validName.MatchString(req.Notification.EventType) || req.Notification.SchemaVersion == 0 || proto.Size(req.Notification) > 64<<10 {
+		return &pb.PublishResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid notification"))}, nil
+	}
+	targets, err := publishTargets(req)
+	if err != nil {
+		return &pb.PublishResponse{Status: resultStatus(err)}, nil
 	}
 	// Serialize publishing with handshake takeover so Mochi's client map and
 	// this service's current connection always refer to the same generation.
@@ -262,9 +280,10 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 		return &pb.PublishResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "notification exceeds 64 KiB"))}, nil
 	}
 	res := &pb.PublishResponse{Status: resultStatus(nil)}
-	for _, id := range req.DeviceIds {
+	for _, target := range targets {
+		id := target.DeviceId
 		var d *model.Device
-		err := s.store.transaction(ctx, func(tx *db.Tx) error {
+		err := s.store.read(ctx, func(tx *db.Tx) error {
 			var err error
 			d, err = deviceByID(ctx, tx, id)
 			if err != nil {
@@ -278,10 +297,18 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 		s.failLocked(err)
 		if err == nil {
 			session := s.active[id]
-			if session == nil || !session.active.Load() || session.client.Closed() {
+			moved := d.Online && (d.NodeId != s.nodeID || session == nil || session.connectionID != d.ConnectionId)
+			stale := target.ConnectionId != "" && (!d.Online || target.ConnectionId != d.ConnectionId || session == nil || !session.active.Load() || session.client.Closed())
+			if moved || stale {
+				err = reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "device connection moved")
+			} else if !d.Online || session == nil || !session.active.Load() || session.client.Closed() {
 				err = reject(pb.ErrorCode_MQTT_OFFLINE, "device offline")
 			} else if _, subscribed := session.client.State.Subscriptions.Get(session.topic); !subscribed {
-				err = reject(pb.ErrorCode_MQTT_OFFLINE, "device notification subscription not ready")
+				code := pb.ErrorCode_MQTT_OFFLINE
+				if target.ConnectionId != "" {
+					code = pb.ErrorCode_MQTT_BUSY
+				}
+				err = reject(code, "device notification subscription not ready")
 			} else if session.client.State.Inflight.Len() >= 64 {
 				err = reject(pb.ErrorCode_MQTT_BUSY, "device notification queue full")
 			} else {

@@ -65,7 +65,7 @@ message ContactCardContent {
 | `message/Revoke`、`message/CheckStatus` | 发送者可在五分钟内撤回，历史保留占位。客户端可查询消息的撤回状态及服务端检查时间。 |
 | `message/MarkRead`、`message/GetReadState` | 账号多个设备共享自己的连续已读前缀和跳读区间。私聊双方均开启公开已读时可查看对方进度。 |
 
-补拉使用带 `device_instance_id` 登录的令牌。消息 meta、PB 正文和通知使用一个数据库事务提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。群通知分批遍历成员并记录进度。部署沿用当前单实例 MQTT。
+补拉使用带 `device_instance_id` 登录的令牌。消息 meta、PB 正文和通知使用一个数据库事务提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。群通知分批遍历成员并记录进度。私聊、群聊和流式消息提示共用 `user/client.PublishHint`，按在线设备的节点分组，通过 littlerpc 定向发送。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
 
 密文消息保持与普通消息相同的排序和游标。信封使用设备 ID 和对应密钥包版本，初次提交时选中的对端设备均须在线。拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，由客户端实现加解密与指纹核验。
 

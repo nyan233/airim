@@ -61,19 +61,19 @@ func run(ctx context.Context) error {
 			return err
 		}
 	}
-	store := &databaseStore{orm: db.NewORM("")}
-	if err = store.initialize(ctx); err != nil {
-		return fmt.Errorf("initialize MQTT database: %w", err)
-	}
-	if err = store.reconcile(ctx, pb.PresenceReason_NODE_RESTART); err != nil {
-		return err
-	}
 	mq := mqclient.NewClient("")
 	bootstrap, cancel := context.WithTimeout(ctx, 10*time.Second)
 	err = ensurePresenceTopic(bootstrap, mq)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("initialize MQTT presence topic: %w", err)
+	}
+	store := &databaseStore{orm: db.NewORM(""), nodeID: nodeID}
+	if err = store.initialize(ctx); err != nil {
+		return fmt.Errorf("initialize MQTT database: %w", err)
+	}
+	if err = store.reconcile(ctx, nodeID, pb.PresenceReason_NODE_RESTART); err != nil {
+		return err
 	}
 	s, err := newServer(store, nodeID)
 	if err != nil {
@@ -111,7 +111,7 @@ func run(ctx context.Context) error {
 			s.mu.Unlock()
 			if fatal == nil {
 				cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-				closeErr = errors.Join(closeErr, store.reconcile(cleanup, pb.PresenceReason_SERVER_SHUTDOWN))
+				closeErr = errors.Join(closeErr, store.reconcile(cleanup, nodeID, pb.PresenceReason_SERVER_SHUTDOWN))
 				cancel()
 			}
 		})
@@ -148,40 +148,70 @@ func run(ctx context.Context) error {
 	fatal := s.fatal
 	s.mu.Unlock()
 	if fatal == nil && closeErr == nil {
-		flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		flush, cancel := context.WithTimeout(context.Background(), leaseTTL+3*time.Second)
 		if flushErr := flushOutbox(flush, store, mq); flushErr != nil {
 			slog.Warn("mqtt shutdown leaves durable presence outbox for restart", "error", flushErr)
 		}
 		cancel()
 	}
+	cleanup, finish := context.WithTimeout(context.Background(), 3*time.Second)
+	defer finish()
+	if releaseErr := store.release(cleanup); releaseErr != nil {
+		slog.Warn("mqtt lease release", "error", releaseErr)
+	}
 	return errors.Join(err, closeErr, fatal)
 }
 
+// The last broker may be shutting down just after a peer died between
+// claiming a shard and acknowledging MQ. Flush free shards first, then give
+// that claim one lease period to finish or expire before leaving durable work.
 func flushOutbox(ctx context.Context, store *databaseStore, mq *mqclient.Client) error {
+	for {
+		busy, err := flushAvailable(ctx, store, mq)
+		if err != nil || !busy {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(heartbeat / 2):
+		}
+		if err := store.renew(ctx); err != nil {
+			return err
+		}
+	}
+}
+
+func flushAvailable(ctx context.Context, store *databaseStore, mq *mqclient.Client) (bool, error) {
+	busy := false
 	for shard := uint32(0); shard < mqttclient.PresencePartitions; shard++ {
 		for {
 			row, err := store.pending(ctx, shard)
+			if errors.Is(err, errPublisherBusy) {
+				busy = true
+				break
+			}
 			if err != nil {
-				return err
+				return false, err
 			}
 			if row == nil {
 				break
 			}
 			msg := new(mqpb.Message)
 			if err = proto.Unmarshal(row.Message, msg); err != nil {
-				return err
+				return false, err
 			}
 			publishCtx, err := mqclient.RestoreMessageContext(ctx, msg)
 			if err != nil {
-				return err
+				return false, err
 			}
 			if _, err = mq.Publish(publishCtx, &mqpb.PublishRequest{Message: msg}); err != nil {
-				return err
+				return false, err
 			}
-			if err = store.acknowledge(ctx, row.EventId); err != nil {
-				return err
+			if err = store.acknowledge(ctx, row); err != nil {
+				return false, err
 			}
 		}
 	}
-	return nil
+	return busy, nil
 }

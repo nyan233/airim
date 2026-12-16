@@ -260,6 +260,20 @@ final $typed_data.Uint8List notificationDescriptor = $convert.base64Decode(
     'EhgKB3BheWxvYWQYBCABKAxSB3BheWxvYWQSIgoNY3JlYXRlZF9hdF9tcxgFIAEoA1ILY3JlYX'
     'RlZEF0TXM=');
 
+@$core.Deprecated('Use publishTargetDescriptor instead')
+const PublishTarget$json = {
+  '1': 'PublishTarget',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'connection_id', '3': 2, '4': 1, '5': 9, '10': 'connectionId'},
+  ],
+};
+
+/// Descriptor for `PublishTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List publishTargetDescriptor = $convert.base64Decode(
+    'Cg1QdWJsaXNoVGFyZ2V0EhsKCWRldmljZV9pZBgBIAEoCVIIZGV2aWNlSWQSIwoNY29ubmVjdG'
+    'lvbl9pZBgCIAEoCVIMY29ubmVjdGlvbklk');
+
 @$core.Deprecated('Use publishRequestDescriptor instead')
 const PublishRequest$json = {
   '1': 'PublishRequest',
@@ -274,6 +288,14 @@ const PublishRequest$json = {
       '6': '.airim.infra.mqtt.Notification',
       '10': 'notification'
     },
+    {
+      '1': 'targets',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.PublishTarget',
+      '10': 'targets'
+    },
   ],
 };
 
@@ -281,7 +303,8 @@ const PublishRequest$json = {
 final $typed_data.Uint8List publishRequestDescriptor = $convert.base64Decode(
     'Cg5QdWJsaXNoUmVxdWVzdBIXCgd1c2VyX2lkGAEgASgDUgZ1c2VySWQSHQoKZGV2aWNlX2lkcx'
     'gCIAMoCVIJZGV2aWNlSWRzEkIKDG5vdGlmaWNhdGlvbhgDIAEoCzIeLmFpcmltLmluZnJhLm1x'
-    'dHQuTm90aWZpY2F0aW9uUgxub3RpZmljYXRpb24=');
+    'dHQuTm90aWZpY2F0aW9uUgxub3RpZmljYXRpb24SOQoHdGFyZ2V0cxgEIAMoCzIfLmFpcmltLm'
+    'luZnJhLm1xdHQuUHVibGlzaFRhcmdldFIHdGFyZ2V0cw==');
 
 @$core.Deprecated('Use publishResultDescriptor instead')
 const PublishResult$json = {
@@ -438,6 +461,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.infra.mqtt.ListDevicesResponse': ListDevicesResponse$json,
   '.airim.infra.mqtt.PublishRequest': PublishRequest$json,
   '.airim.infra.mqtt.Notification': Notification$json,
+  '.airim.infra.mqtt.PublishTarget': PublishTarget$json,
   '.airim.infra.mqtt.PublishResponse': PublishResponse$json,
   '.airim.infra.mqtt.PublishResult': PublishResult$json,
   '.airim.infra.mqtt.NodeStatusRequest': NodeStatusRequest$json,

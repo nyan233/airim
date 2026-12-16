@@ -12,7 +12,7 @@ import (
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -108,41 +108,7 @@ func (s *Server) publishHint(ctx context.Context, userID int64, notification *mq
 	if notification.EventType == blockWritten {
 		notification.EventId = strings.ReplaceAll(notification.EventId, ":", "-")
 	}
-	after := ""
-	for {
-		page, err := s.mqtt.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
-		if err != nil {
-			return err
-		}
-		var devices []string
-		for _, device := range page.Devices {
-			if device.Online {
-				devices = append(devices, device.DeviceId)
-			}
-		}
-		if len(devices) != 0 {
-			active, err := s.users.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: devices})
-			if err != nil {
-				return err
-			}
-			devices = active.DeviceIds
-		}
-		if len(devices) != 0 {
-			result, err := s.mqtt.Publish(ctx, &mqttpb.PublishRequest{UserId: userID, DeviceIds: devices, Notification: notification})
-			if err != nil {
-				return err
-			}
-			for _, target := range result.Results {
-				if err := target.HintError(); err != nil {
-					return fmt.Errorf("MQTT device publish: %w", err)
-				}
-			}
-		}
-		after = page.GetNextAfterDeviceId()
-		if after == "" {
-			return nil
-		}
-	}
+	return user.PublishHint(ctx, s.mqtt, s.users, userID, notification)
 }
 
 func (s *Server) deliverGroupLoop(ctx context.Context) {

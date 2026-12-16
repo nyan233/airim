@@ -35,6 +35,46 @@ final $typed_data.Uint8List modelSessionDeviceDescriptor = $convert.base64Decode
     'aXJ5EgpleHBpcmVzX2F0EjQKG3VzZXJfc2Vzc2lvbl9kZXZpY2VzX2FjdGl2ZRIJZGV2aWNlX2'
     'lkEgpleHBpcmVzX2F0');
 
+@$core.Deprecated('Use modelDeviceRouteDescriptor instead')
+const ModelDeviceRoute$json = {
+  '1': 'ModelDeviceRoute',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'deviceId'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 3, '10': 'userId'},
+    {'1': 'node_id', '3': 3, '4': 1, '5': 9, '10': 'nodeId'},
+    {'1': 'connection_id', '3': 4, '4': 1, '5': 9, '10': 'connectionId'},
+    {'1': 'presence_version', '3': 5, '4': 1, '5': 3, '10': 'presenceVersion'},
+    {'1': 'online', '3': 6, '4': 1, '5': 8, '10': 'online'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelDeviceRoute`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelDeviceRouteDescriptor = $convert.base64Decode(
+    'ChBNb2RlbERldmljZVJvdXRlEiMKCWRldmljZV9pZBgBIAEoCUIG2vMYAhgBUghkZXZpY2VJZB'
+    'IXCgd1c2VyX2lkGAIgASgDUgZ1c2VySWQSFwoHbm9kZV9pZBgDIAEoCVIGbm9kZUlkEiMKDWNv'
+    'bm5lY3Rpb25faWQYBCABKAlSDGNvbm5lY3Rpb25JZBIpChBwcmVzZW5jZV92ZXJzaW9uGAUgAS'
+    'gDUg9wcmVzZW5jZVZlcnNpb24SFgoGb25saW5lGAYgASgIUgZvbmxpbmU6StLzGEYKEnVzZXJf'
+    'ZGV2aWNlX3JvdXRlcxIwChp1c2VyX2RldmljZV9yb3V0ZXNfYWNjb3VudBIHdXNlcl9pZBIJZG'
+    'V2aWNlX2lk');
+
+@$core.Deprecated('Use modelPresenceCursorDescriptor instead')
+const ModelPresenceCursor$json = {
+  '1': 'ModelPresenceCursor',
+  '2': [
+    {'1': 'shard_id', '3': 1, '4': 1, '5': 3, '8': {}, '10': 'shardId'},
+    {'1': 'shard_seq', '3': 2, '4': 1, '5': 3, '10': 'shardSeq'},
+    {'1': 'event_id', '3': 3, '4': 1, '5': 9, '10': 'eventId'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelPresenceCursor`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelPresenceCursorDescriptor = $convert.base64Decode(
+    'ChNNb2RlbFByZXNlbmNlQ3Vyc29yEiEKCHNoYXJkX2lkGAEgASgDQgba8xgCGAFSB3NoYXJkSW'
+    'QSGwoJc2hhcmRfc2VxGAIgASgDUghzaGFyZFNlcRIZCghldmVudF9pZBgDIAEoCVIHZXZlbnRJ'
+    'ZDob0vMYFwoVdXNlcl9wcmVzZW5jZV9jdXJzb3Jz');
+
 @$core.Deprecated('Use modelPreferenceDescriptor instead')
 const ModelPreference$json = {
   '1': 'ModelPreference',

@@ -35,8 +35,9 @@ func reject(code pb.ErrorCode, message string) error { return &fault{code, messa
 var errFenced = errors.New("MQTT runtime superseded by another process")
 
 type databaseStore struct {
-	orm   *db.ORM
-	epoch int64
+	orm    *db.ORM
+	nodeID string
+	owner  string
 }
 type selector interface {
 	Select(context.Context, any, db.Query) error
@@ -53,82 +54,6 @@ func randomHex(prefix string) (string, error) {
 		return "", err
 	}
 	return prefix + hex.EncodeToString(value[:]), nil
-}
-
-func (s *databaseStore) initialize(ctx context.Context) error {
-	for _, statement := range schemaStatements {
-		if _, err := s.orm.Raw(ctx, statement); err != nil {
-			return err
-		}
-	}
-	tx, err := s.orm.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			rollback(tx)
-		}
-	}()
-	var settings []model.Runtime
-	if err = tx.Select(ctx, &settings, db.Query{Where: []db.Where{eq("id", "runtime")}, Limit: limit(1)}); err != nil {
-		return err
-	}
-	if len(settings) == 0 {
-		s.epoch = 1
-		if _, err = tx.Insert(ctx, &model.Runtime{Id: "runtime", Epoch: 1, Partitions: int64(mqttclient.PresencePartitions)}); err != nil {
-			return err
-		}
-		for p := uint32(0); p < mqttclient.PresencePartitions; p++ {
-			if _, err = tx.Insert(ctx, &model.Shard{Id: int64(p)}); err != nil {
-				return err
-			}
-		}
-	} else {
-		if settings[0].Partitions != int64(mqttclient.PresencePartitions) || settings[0].Epoch == math.MaxInt64 {
-			return errors.New("incompatible MQTT runtime settings")
-		}
-		s.epoch = settings[0].Epoch + 1
-		if _, err = tx.Update(ctx, &model.Runtime{}, db.Set{"epoch": s.epoch}, eq("id", "runtime")); err != nil {
-			return err
-		}
-	}
-	err = tx.Commit(ctx)
-	committed = err == nil
-	return err
-}
-
-func rollback(tx *db.Tx) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	_ = tx.Rollback(ctx)
-}
-
-func (s *databaseStore) transaction(ctx context.Context, fn func(*db.Tx) error) error {
-	tx, err := s.orm.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			rollback(tx)
-		}
-	}()
-	var rows []model.Runtime
-	if err = tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("id", "runtime")}, Limit: limit(1)}); err != nil {
-		return err
-	}
-	if len(rows) != 1 || rows[0].Epoch != s.epoch {
-		return errFenced
-	}
-	if err = fn(tx); err != nil {
-		return err
-	}
-	err = tx.Commit(ctx)
-	committed = err == nil
-	return err
 }
 
 func deviceByID(ctx context.Context, q selector, id string) (*model.Device, error) {
@@ -310,7 +235,7 @@ func (s *databaseStore) offline(ctx context.Context, id, conn string, reason pb.
 		if err != nil {
 			return err
 		}
-		if !d.Online || d.ConnectionId != conn {
+		if !d.Online || d.NodeId != s.nodeID || d.ConnectionId != conn {
 			return nil
 		}
 		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId, reason)
@@ -354,53 +279,53 @@ func (s *databaseStore) changeStatus(ctx context.Context, userID int64, id strin
 	return
 }
 
-func (s *databaseStore) reconcile(ctx context.Context, reason pb.PresenceReason) error {
-	for {
-		count := 0
-		err := s.transaction(ctx, func(tx *db.Tx) error {
-			var rows []model.Device
-			if err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("online", true)}, Order: []db.Order{{Column: "device_id"}}, Limit: limit(32)}); err != nil {
-				return err
-			}
-			count = len(rows)
-			for i := range rows {
-				d := &rows[i]
-				if err := transition(ctx, tx, d, false, d.ConnectionId, d.NodeId, reason); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil || count == 0 {
-			return err
-		}
-	}
-}
-
 func (s *databaseStore) list(ctx context.Context, userID int64, after string, count uint32) (rows []model.Device, err error) {
-	err = s.transaction(ctx, func(tx *db.Tx) error {
+	err = s.read(ctx, func(tx *db.Tx) error {
 		return tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", userID), {Column: "device_id", Comparison: db.Greater, Value: after}}, Order: []db.Order{{Column: "device_id"}}, Limit: limit(count)})
 	})
 	return
 }
 
+var errPublisherBusy = errors.New("presence shard held by another publisher")
+
 func (s *databaseStore) pending(ctx context.Context, shard uint32) (out *model.Outbox, err error) {
 	err = s.transaction(ctx, func(tx *db.Tx) error {
+		out = nil
 		var rows []model.Outbox
 		if err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("shard_id", int64(shard)), eq("published", false)}, Order: []db.Order{{Column: "shard_seq"}}, Limit: limit(1)}); err != nil {
 			return err
 		}
-		if len(rows) > 0 {
-			out = &rows[0]
+		if len(rows) == 0 {
+			return nil
 		}
+		key := publisherKey(int64(shard))
+		holder, err := lease(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		if holder != nil && holder.Owner != s.owner && holder.ExpiresAtMs > time.Now().UnixMilli() {
+			return errPublisherBusy
+		}
+		if err := putLease(ctx, tx, key, s.owner, holder); err != nil {
+			return err
+		}
+		out = &rows[0]
 		return nil
 	})
 	return
 }
 
-func (s *databaseStore) acknowledge(ctx context.Context, eventID string) error {
+func (s *databaseStore) acknowledge(ctx context.Context, row *model.Outbox) error {
 	return s.transaction(ctx, func(tx *db.Tx) error {
-		_, err := tx.Update(ctx, &model.Outbox{}, db.Set{"published": true}, eq("event_id", eventID))
+		key := publisherKey(row.ShardId)
+		holder, err := lease(ctx, tx, key)
+		if err != nil || holder == nil || holder.Owner != s.owner || holder.ExpiresAtMs <= time.Now().UnixMilli() {
+			return err
+		}
+		if _, err = tx.Update(ctx, &model.Outbox{}, db.Set{"published": true}, eq("event_id", row.EventId)); err != nil {
+			return err
+		}
+		_, err = tx.Delete(ctx, holder, eq("id", key))
 		return err
 	})
 }
@@ -417,6 +342,8 @@ var schemaStatements = []string{
 	`CREATE UNIQUE INDEX IF NOT EXISTS mqtt_device_registration ON mqtt_devices(user_id, registration_id)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_device_user ON mqtt_devices(user_id)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_device_online ON mqtt_devices(online)`,
+	`CREATE INDEX IF NOT EXISTS mqtt_device_node ON mqtt_devices(node_id,online,device_id)`,
+	`CREATE TABLE IF NOT EXISTS mqtt_leases (id TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at_ms INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS mqtt_nonces (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_nonce_expiry ON mqtt_nonces(expires_at)`,
 	`CREATE TABLE IF NOT EXISTS mqtt_runtime (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, partitions INTEGER NOT NULL)`,

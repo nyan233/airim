@@ -4,6 +4,8 @@ import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
 type Status = rpcerror.Status
 
+func (r *DeliveryResponse) SetStatus(s *Status) { r.Status = s }
+
 func statusError(s *Status) error {
 	source := s.GetSource()
 	if source == "" {

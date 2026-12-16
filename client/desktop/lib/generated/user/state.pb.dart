@@ -98,6 +98,205 @@ class ModelSessionDevice extends $pb.GeneratedMessage {
   void clearExpiresAt() => $_clearField(3);
 }
 
+class ModelDeviceRoute extends $pb.GeneratedMessage {
+  factory ModelDeviceRoute({
+    $core.String? deviceId,
+    $fixnum.Int64? userId,
+    $core.String? nodeId,
+    $core.String? connectionId,
+    $fixnum.Int64? presenceVersion,
+    $core.bool? online,
+  }) {
+    final result = ModelDeviceRoute._();
+    if (deviceId != null) result.deviceId = deviceId;
+    if (userId != null) result.userId = userId;
+    if (nodeId != null) result.nodeId = nodeId;
+    if (connectionId != null) result.connectionId = connectionId;
+    if (presenceVersion != null) result.presenceVersion = presenceVersion;
+    if (online != null) result.online = online;
+    return result;
+  }
+
+  ModelDeviceRoute._();
+
+  factory ModelDeviceRoute.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelDeviceRoute()..mergeFromBuffer(data, registry);
+  factory ModelDeviceRoute.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelDeviceRoute()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelDeviceRoute',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelDeviceRoute.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..aInt64(2, _omitFieldNames ? '' : 'userId')
+    ..aOS(3, _omitFieldNames ? '' : 'nodeId')
+    ..aOS(4, _omitFieldNames ? '' : 'connectionId')
+    ..aInt64(5, _omitFieldNames ? '' : 'presenceVersion')
+    ..aOB(6, _omitFieldNames ? '' : 'online')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelDeviceRoute clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelDeviceRoute copyWith(void Function(ModelDeviceRoute) updates) =>
+      super.copyWith((message) => updates(message as ModelDeviceRoute))
+          as ModelDeviceRoute;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelDeviceRoute() / ModelDeviceRoute.new instead')
+  static ModelDeviceRoute create() => ModelDeviceRoute._();
+  static $pb.GeneratedMessage $_createMessage() => ModelDeviceRoute._();
+  @$core.override
+  ModelDeviceRoute createEmptyInstance() => ModelDeviceRoute._();
+  @$core.pragma('dart2js:noInline')
+  static ModelDeviceRoute getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelDeviceRoute>(
+          ModelDeviceRoute.$_createMessage);
+  static ModelDeviceRoute? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get userId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set userId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get nodeId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set nodeId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNodeId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNodeId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get connectionId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set connectionId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasConnectionId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearConnectionId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get presenceVersion => $_getI64(4);
+  @$pb.TagNumber(5)
+  set presenceVersion($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPresenceVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPresenceVersion() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get online => $_getBF(5);
+  @$pb.TagNumber(6)
+  set online($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasOnline() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearOnline() => $_clearField(6);
+}
+
+class ModelPresenceCursor extends $pb.GeneratedMessage {
+  factory ModelPresenceCursor({
+    $fixnum.Int64? shardId,
+    $fixnum.Int64? shardSeq,
+    $core.String? eventId,
+  }) {
+    final result = ModelPresenceCursor._();
+    if (shardId != null) result.shardId = shardId;
+    if (shardSeq != null) result.shardSeq = shardSeq;
+    if (eventId != null) result.eventId = eventId;
+    return result;
+  }
+
+  ModelPresenceCursor._();
+
+  factory ModelPresenceCursor.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPresenceCursor()..mergeFromBuffer(data, registry);
+  factory ModelPresenceCursor.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPresenceCursor()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelPresenceCursor',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelPresenceCursor.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'shardId')
+    ..aInt64(2, _omitFieldNames ? '' : 'shardSeq')
+    ..aOS(3, _omitFieldNames ? '' : 'eventId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPresenceCursor clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPresenceCursor copyWith(void Function(ModelPresenceCursor) updates) =>
+      super.copyWith((message) => updates(message as ModelPresenceCursor))
+          as ModelPresenceCursor;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ModelPresenceCursor() / ModelPresenceCursor.new instead')
+  static ModelPresenceCursor create() => ModelPresenceCursor._();
+  static $pb.GeneratedMessage $_createMessage() => ModelPresenceCursor._();
+  @$core.override
+  ModelPresenceCursor createEmptyInstance() => ModelPresenceCursor._();
+  @$core.pragma('dart2js:noInline')
+  static ModelPresenceCursor getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ModelPresenceCursor>(
+          ModelPresenceCursor.$_createMessage);
+  static ModelPresenceCursor? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get shardId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set shardId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasShardId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearShardId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get shardSeq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set shardSeq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasShardSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearShardSeq() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get eventId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set eventId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEventId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEventId() => $_clearField(3);
+}
+
 class ModelPreference extends $pb.GeneratedMessage {
   factory ModelPreference({
     $core.String? key,
