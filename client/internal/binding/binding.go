@@ -123,6 +123,22 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 		default:
 			return nil, errors.New("choose one positive peer ID or one group ID")
 		}
+	case "runtime/SetProxy", "runtime/TestProxy":
+		input := new(pb.RuntimeProxy)
+		if err := request.GetRequest().UnmarshalTo(input); err != nil {
+			return nil, err
+		}
+		if route == "runtime/TestProxy" {
+			return &emptypb.Empty{}, c.runtime.TestProxy(ctx, input.Address)
+		}
+		return &emptypb.Empty{}, c.runtime.SetProxy(input.Address)
+	case "runtime/ProxyAvatar":
+		input := new(pb.RuntimeAvatarRequest)
+		if err := request.GetRequest().UnmarshalTo(input); err != nil {
+			return nil, err
+		}
+		data, err := c.runtime.ProxyAvatar(ctx, input.Url)
+		return &pb.RuntimeAvatarResponse{Data: data}, err
 	case "runtime/SetActive":
 		input := new(pb.RuntimeActive)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {
