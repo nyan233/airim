@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/client_issue.dart';
+import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/key/api.pb.dart' as keys;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
@@ -200,7 +202,12 @@ void main() {
     fixture.core.fail = true;
     await tester.tap(_send);
     await tester.pumpAndSettle();
-    expect(fixture.model.error, contains('无法发送消息'));
+    expect(
+      fixture.model.error,
+      isA<CoreException>()
+          .having((e) => e.source, 'source', 'message')
+          .having((e) => e.code, 'code', msg.ErrorCode.MESSAGE_FORBIDDEN.value),
+    );
     expect(fixture.draft.text, text);
     final id = fixture.core.sends.single.clientMsgId;
 
@@ -294,7 +301,7 @@ void main() {
       await tester.tap(_send);
       await tester.pumpAndSettle();
       expect(fixture.core.sends, isEmpty);
-      expect(fixture.model.error, contains('接收设备不在线'));
+      expect(fixture.model.error, ClientIssue.privateOffline);
       expect(fixture.draft.text, '这是一条私密消息');
       expect(tester.takeException(), isNull);
     },

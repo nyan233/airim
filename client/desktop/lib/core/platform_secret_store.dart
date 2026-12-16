@@ -1,4 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'client_issue.dart';
 import 'secret_store.dart';
 
 class PlatformSecretStore implements SecretStore {
@@ -14,7 +16,7 @@ class PlatformSecretStore implements SecretStore {
   Future<void> write(String key, String value) async {
     await storage.write(key: key, value: value);
     if (await storage.read(key: key) != value) {
-      throw StateError('系统安全存储未能保存设备密钥，已停止私密发送');
+      throw ClientIssue.keyStorageFailed;
     }
   }
 }

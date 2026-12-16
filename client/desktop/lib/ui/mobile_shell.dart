@@ -11,6 +11,7 @@ import 'shell_lists.dart';
 import 'theme.dart';
 import 'timeline.dart';
 import 'user_settings.dart';
+import '../l10n/strings.dart';
 
 class MobileChatShell extends StatefulWidget {
   final ChatModel model;
@@ -496,10 +497,14 @@ class _MobileError extends StatelessWidget {
             const Icon(Icons.info_outline, color: Colors.deepOrange, size: 18),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(error, maxLines: 2, overflow: TextOverflow.ellipsis),
+              child: Text(
+                context.l10n.errorText(error),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             IconButton(
-              tooltip: '关闭提示',
+              tooltip: context.l10n.dismiss,
               onPressed: model.dismissError,
               icon: const Icon(Icons.close),
             ),

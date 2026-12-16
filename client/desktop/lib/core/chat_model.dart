@@ -16,41 +16,10 @@ import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/group/api.pb.dart' as group;
-import '../generated/infra/gateway/api.pbenum.dart' as gateway;
 import '../generated/user/api.pb.dart' as user;
 import 'native_core.dart';
 import 'privacy.dart';
 import 'platform_secret_store.dart';
-
-String _displayError(Object error) {
-  if (error is! CoreException) return error.toString();
-  if (error.source == 'gateway') {
-    switch (gateway.ErrorCode.valueOf(error.code)) {
-      case gateway.ErrorCode.GATEWAY_RATE_LIMITED:
-        final seconds = int.tryParse(error.retryAfter);
-        return seconds != null && seconds > 0
-            ? '请求过于频繁，请在 $seconds 秒后重试。'
-            : '请求过于频繁，请稍后重试。';
-      case gateway.ErrorCode.GATEWAY_LIMITER_UNAVAILABLE:
-        return '服务暂时不可用，请稍后重试。';
-      default:
-        break;
-    }
-  }
-  if (error.source == 'user') {
-    switch (user.ErrorCode.valueOf(error.code)) {
-      case user.ErrorCode.USER_INVITATION_CODE_INVALID:
-        return '邀请码无效，请核对后重试。';
-      case user.ErrorCode.USER_INVITATION_CODE_USED:
-        return '邀请码已使用，请向管理员获取新的邀请码。';
-      case user.ErrorCode.USER_INVITATION_CODE_DISABLED:
-        return '邀请码已停用，请向管理员获取新的邀请码。';
-      default:
-        break;
-    }
-  }
-  return error.toString();
-}
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -74,7 +43,7 @@ class ChatModel extends ChangeNotifier {
   final ClientCore core;
   late final MediaTransfers media;
   late final PrivacyController privacy;
-  String? privacyProblem;
+  Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
   late final Timer _autoTimer;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
@@ -139,7 +108,7 @@ class ChatModel extends ChangeNotifier {
   final Map<String, bool> historyMore = {};
   final Map<String, String> _groupRequests = {};
   String? selected;
-  String? error;
+  Object? error;
   bool busy = false;
   bool online = false;
   bool disposed = false;
@@ -162,8 +131,8 @@ class ChatModel extends ChangeNotifier {
       if (event.kind == EventKind.DISCONNECTED) online = false;
       if (event.kind == EventKind.ERROR) {
         error = event.hasError()
-            ? _displayError(CoreException.fromStatus(event.error))
-            : event.detail;
+            ? CoreException.fromStatus(event.error)
+            : StateError(event.detail);
       }
       _directoryDirty =
           _directoryDirty ||
@@ -186,8 +155,10 @@ class ChatModel extends ChangeNotifier {
     if (!disposed) notifyListeners();
   }
 
-  void dismissError() {
-    error = null;
+  void dismissError() => reportError(null);
+
+  void reportError(Object? value) {
+    error = value;
     _notify();
   }
 
@@ -201,8 +172,7 @@ class ChatModel extends ChangeNotifier {
       await action();
       return true;
     } catch (e) {
-      error = _displayError(e);
-      _notify();
+      reportError(e);
       return false;
     }
   }
@@ -300,7 +270,7 @@ class ChatModel extends ChangeNotifier {
         await privacy.initialize(state);
         privacyProblem = null;
       } catch (e) {
-        privacyProblem = e.toString();
+        privacyProblem = e;
       }
       for (final c in state.conversations) {
         await privacy.decrypt(state, c, messages(c));
@@ -646,7 +616,7 @@ class ChatModel extends ChangeNotifier {
         try {
           await privacy.acknowledged(id);
         } catch (e) {
-          privacyProblem = e.toString();
+          privacyProblem = e;
         }
       }
       await refresh();

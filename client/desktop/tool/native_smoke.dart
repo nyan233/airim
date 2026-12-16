@@ -1,16 +1,18 @@
 // Opt-in check: creates two test accounts and retains their data.
 import 'dart:async';
-import 'dart:io';
 import 'dart:convert';
-import 'package:airim_desktop/core/privacy.dart';
-import 'package:protobuf/protobuf.dart';
+import 'dart:io';
+
+import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/core/privacy.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
 import 'package:airim_desktop/generated/group/api.pb.dart' as group;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:protobuf/protobuf.dart';
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 
 class MemorySecrets implements SecretStore {
@@ -346,9 +348,9 @@ Future<void> main(List<String> args) async {
         chosen.deviceId,
       });
       throw StateError('identity change accepted');
-    } on StateError catch (e) {
+    } on ClientIssue catch (e) {
       check(
-        e.message.contains('身份发生变化'),
+        e == ClientIssue.verifyAgain,
         'changed identity blocks private send',
       );
     }
@@ -370,8 +372,8 @@ Future<void> main(List<String> args) async {
         chosen.deviceId,
       });
       throw StateError('offline encryption accepted');
-    } on StateError catch (e) {
-      check(e.message.contains('不在线'), 'offline recipient fails closed');
+    } on ClientIssue catch (e) {
+      check(e == ClientIssue.privateOffline, 'offline recipient fails closed');
     }
 
     await a.invoke(

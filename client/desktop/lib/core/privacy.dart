@@ -1,13 +1,17 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
-import 'secret_store.dart';
-export 'secret_store.dart';
+
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
 import '../generated/message/api.pb.dart' as m;
+import 'client_issue.dart';
 import 'native_core.dart';
+import 'secret_store.dart';
+
+export 'secret_store.dart';
 
 class PrivacyController {
   final ClientCore core;
@@ -97,7 +101,7 @@ class PrivacyController {
       local = k.Bundle.fromBuffer(base64Decode(record['bundle'] as String));
     }
     if (!publish) {
-      if (local == null) throw StateError('本机没有该设备私钥');
+      if (local == null) throw ClientIssue.missingPrivateKey;
       return;
     }
     final own = await bundles(state, state.session.profile.id);
@@ -106,7 +110,7 @@ class PrivacyController {
       if (b.deviceId == state.session.deviceId) existing = b;
     }
     if (existing != null) {
-      if (existing.revoked) throw StateError('本机设备密钥已撤销，请重新登录后设置新的设备身份');
+      if (existing.revoked) throw ClientIssue.deviceRevoked;
       final proposed = k.PublishRequest.fromBuffer(
         await core.invoke(
           'local/BuildPublishRequest',
@@ -123,7 +127,7 @@ class PrivacyController {
               base64Encode(existing.identityPublicKey) ||
           base64Encode(proposed.agreementPublicKey) !=
               base64Encode(existing.agreementPublicKey)) {
-        throw StateError('本机私钥与服务器设备身份不匹配，已停止私密发送');
+        throw ClientIssue.identityMismatch;
       }
       local = existing;
     } else {
@@ -201,7 +205,7 @@ class PrivacyController {
     final cached = (record['sends'] as Map?)?[id];
     if (cached != null) {
       if ((record['sendInputs'] as Map?)?[id] != inputHash) {
-        throw StateError('同一私密消息标识不能更换正文或接收设备');
+        throw ClientIssue.privateRetryChanged;
       }
       return m.SendRequest.fromBuffer(base64Decode(cached as String));
     }
@@ -210,11 +214,11 @@ class PrivacyController {
         .where((b) => selected.contains(b.deviceId))
         .toList();
     if (recipients.isEmpty || recipients.length != selected.length) {
-      throw StateError('请选择仍有效的接收设备');
+      throw ClientIssue.chooseValidDevices;
     }
-    if (recipients.any(changed)) throw StateError('对方设备身份发生变化，请重新核对安全码');
+    if (recipients.any(changed)) throw ClientIssue.verifyAgain;
     if (recipients.any((b) => !b.online)) {
-      throw StateError('选中的接收设备不在线，未发送；不会自动改发普通消息');
+      throw ClientIssue.privateOffline;
     }
     final all = [local!, ...recipients];
     final sealed = SealedText.fromBuffer(
@@ -287,7 +291,7 @@ class PrivacyController {
           'airim-sealed-text-v1',
           'airim-sealed-media-v1',
         }.contains(e.content.encrypted.protocol)) {
-          throw StateError('不支持的加密协议');
+          throw ClientIssue.unsupportedProtocol;
         }
         // Rejected sends retain the entire sealed request. Open only the
         // local sender copy, leaving all recipient envelopes intact for retry.

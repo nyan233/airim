@@ -17,6 +17,7 @@ import 'mobile_shell.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
 import 'user_settings.dart';
+import '../l10n/strings.dart';
 
 class ChatShell extends StatelessWidget {
   final ChatModel model;
@@ -159,10 +160,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        m.error!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
+                        context.l10n.errorText(m.error!),
+                        style: const TextStyle(fontSize: 14),
                       ),
                     ),
                     IconButton(

@@ -211,7 +211,8 @@ void main() {
         'unrelated error',
       );
       await tap('注册并登录');
-      expect(find.textContaining('unrelated error'), findsOneWidget);
+      expect(find.textContaining('unrelated error'), findsNothing);
+      expect(find.text('操作未完成，请稍后重试。'), findsOneWidget);
       await tap('已有账号？返回登录');
       expect(field('邀请码'), findsNothing);
       core.authError = null;
@@ -348,7 +349,9 @@ void main() {
     await tester.tap(find.text('发送'));
     await tester.pumpAndSettle();
     expect((tester.widget<TextField>(input)).controller!.text, '保留草稿');
-    expect(model.error, contains('message / 10002'));
+    expect(model.error, isA<CoreException>());
+    expect(find.textContaining('聊天权限'), findsOneWidget);
+    expect(find.textContaining('message / 10002'), findsNothing);
     final retryId = core.sends.last.clientMsgId;
     await tester.tap(find.text('发送'));
     await tester.pumpAndSettle();

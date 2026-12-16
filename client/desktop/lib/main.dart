@@ -13,6 +13,7 @@ import 'core/native_core.dart';
 import 'core/platform_state.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
+import 'ui/language.dart';
 import 'ui/platform_media.dart';
 
 bool get _isMobile => Platform.isAndroid || Platform.isIOS;
@@ -55,7 +56,9 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     with WindowListener, WidgetsBindingObserver {
   ChatModel? model;
   final gateway = buildGateway;
-  String? failure;
+  Object? failure;
+  Locale? locale;
+  LanguagePreference? language;
   bool opening = false;
   bool closing = false;
   bool initialized = false;
@@ -90,6 +93,20 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     }
   }
 
+  Future<void> changeLanguage(Locale? next) async {
+    setState(() => locale = next);
+    try {
+      await language?.save(next);
+    } on FileSystemException {
+      final nav = navigatorKey.currentContext;
+      if (nav != null && nav.mounted) {
+        messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text(nav.l10n.languageSaveFailed)),
+        );
+      }
+    }
+  }
+
   Future<void> initialize() async {
     if (opening) return;
     setState(() {
@@ -103,6 +120,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           : Directory(supportOverride);
       await support.create(recursive: true);
       await excludeMobileStateFromBackup(support);
+      language = LanguagePreference(support);
+      final saved = await language!.load();
+      if (!mounted) return;
+      setState(() => locale = saved);
       if (Platform.isAndroid) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(checkInterruptedPhotoSelection());
@@ -114,7 +135,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       initialized = true;
       await loadModel();
     } catch (e) {
-      if (mounted) setState(() => failure = e.toString());
+      if (mounted) setState(() => failure = e);
     } finally {
       if (mounted) setState(() => opening = false);
     }
@@ -159,7 +180,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       rememberAccount();
       if (!active) unawaited(next.run(() => next.setActive(false)));
     } catch (e) {
-      if (mounted) setState(() => failure = e.toString());
+      if (mounted) setState(() => failure = e);
     } finally {
       if (pending != null) {
         await pending.run(pending.shutdown);
@@ -176,7 +197,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           .remember(gateway, slot, '${current.myId}', current.myName)
           .catchError((Object e) {
             if (mounted && identical(model, current)) {
-              current.error = '保存账号列表失败：$e';
+              current.reportError(ClientIssue.catalogFailed);
             }
           }),
     );
@@ -189,7 +210,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     final target = await showDialog<String>(
       context: nav,
       builder: (ctx) => AlertDialog(
-        title: const Text('切换账号'),
+        title: Text(ctx.l10n.switchAccount),
         scrollable: true,
         content: SizedBox(
           width: 380,
@@ -205,13 +226,15 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text('ID ${(entry.value as Map)['id']}'),
-                  trailing: entry.key == slot ? const Text('当前') : null,
+                  trailing: entry.key == slot
+                      ? Text(ctx.l10n.currentAccount)
+                      : null,
                   enabled: entry.key != slot,
                   onTap: () => Navigator.pop(ctx, entry.key),
                 ),
               ListTile(
                 leading: const Icon(Icons.person_add_outlined),
-                title: const Text('添加账号'),
+                title: Text(ctx.l10n.addAccount),
                 onTap: () => Navigator.pop(ctx, catalog.newSlot()),
               ),
             ],
@@ -220,7 +243,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(ctx.l10n.cancel),
           ),
         ],
       ),
@@ -250,7 +273,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       slot = target;
       await loadModel();
     } catch (e) {
-      if (mounted) setState(() => failure = e.toString());
+      if (mounted) setState(() => failure = e);
     } finally {
       if (mounted) setState(() => opening = false);
     }
@@ -300,69 +323,62 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => AirimApp(
     navigatorKey: navigatorKey,
-    scaffoldMessengerKey: messengerKey,
-    title: 'AirIM',
-    debugShowCheckedModeBanner: false,
-    theme: airimTheme(),
-    home: model == null
-        ? Scaffold(
-            body: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 490),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Brand(),
-                        const SizedBox(height: 24),
-                        Text(
-                          failure == null ? '正在打开 AirIM…' : '客户端启动失败',
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                        const SizedBox(height: 18),
-                        if (failure != null) ...[
-                          SelectableText(
-                            failure!,
-                            style: const TextStyle(
-                              color: Colors.red,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            onPressed: opening
-                                ? null
-                                : (initialized ? open : initialize),
-                            child: const Text('重试'),
-                          ),
-                          if (initialized) ...[
-                            TextButton(
-                              onPressed: opening ? null : switchAccount,
-                              child: const Text('切换账号'),
-                            ),
-                          ],
-                        ] else
-                          const CircularProgressIndicator(),
-                      ],
-                    ),
+    messengerKey: messengerKey,
+    locale: locale,
+    onLocaleChanged: changeLanguage,
+    switchAccount: switchAccount,
+    model: model,
+    startup: (context) => Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 490),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Brand(),
+                  const SizedBox(height: 24),
+                  Text(
+                    failure == null
+                        ? context.l10n.starting
+                        : context.l10n.startupFailed,
+                    style: const TextStyle(fontSize: 22),
                   ),
-                ),
+                  const SizedBox(height: 18),
+                  if (failure != null) ...[
+                    SelectableText(
+                      context.l10n.errorText(
+                        failure!,
+                        fallback: context.l10n.startupHint,
+                      ),
+                      style: const TextStyle(color: Colors.red, fontSize: 12),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: opening
+                          ? null
+                          : (initialized ? open : initialize),
+                      child: Text(context.l10n.retry),
+                    ),
+                    const LanguageButton(),
+                    if (initialized) ...[
+                      TextButton(
+                        onPressed: opening ? null : switchAccount,
+                        child: Text(context.l10n.switchAccount),
+                      ),
+                    ],
+                  ] else
+                    const CircularProgressIndicator(),
+                ],
               ),
             ),
-          )
-        : AnimatedBuilder(
-            animation: model!,
-            builder: (_, _) => model!.loggedIn
-                ? ChatShell(
-                    key: ObjectKey(model),
-                    model: model!,
-                    switchAccount: switchAccount,
-                  )
-                : LoginPage(model: model!, switchAccount: switchAccount),
           ),
+        ),
+      ),
+    ),
   );
 }
