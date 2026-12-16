@@ -2,6 +2,7 @@ import 'package:airim_desktop/ui/app.dart';
 import 'package:airim_desktop/ui/user_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'user_settings_test.dart' show SettingsModel;
 import 'widget_test.dart' show loadFonts, capture;
 
@@ -78,7 +79,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: airimTheme(),
-        home: LoginPage(model: model, gateway: 'http://10.0.2.2:8080'),
+        home: LoginPage(model: model),
       ),
     );
     final submit = find.widgetWithText(FilledButton, '登录');

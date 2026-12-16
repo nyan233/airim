@@ -1,13 +1,15 @@
 import 'dart:io';
+
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/platform_state.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
 import 'package:airim_desktop/ui/app.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../test/widget_test.dart' show TestSecrets;
 import '../tool/timeline_smoke.dart' show verifyTimeline;
 
@@ -25,7 +27,7 @@ void main() {
           );
         try {
           await tester.pumpWidget(
-            AirimApp(model: model, gateway: 'http://localhost'),
+            AirimApp(model: model, locale: const Locale('zh')),
           );
           await tester.pumpAndSettle();
           await tester.tap(find.text('朋友圈'));

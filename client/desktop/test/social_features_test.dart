@@ -185,7 +185,7 @@ Future<ChatModel> home(
   await tester.pumpWidget(
     RepaintBoundary(
       key: const ValueKey('capture'),
-      child: AirimApp(model: model, gateway: 'http://localhost'),
+      child: AirimApp(model: model, locale: const Locale('zh')),
     ),
   );
   await tester.pumpAndSettle();

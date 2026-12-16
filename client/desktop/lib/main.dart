@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -18,7 +16,7 @@ import 'ui/platform_media.dart';
 
 bool get _isMobile => Platform.isAndroid || Platform.isIOS;
 
-String get _defaultGateway {
+String get buildGateway {
   const configured = String.fromEnvironment('AIRIM_GATEWAY');
   if (configured.isNotEmpty) return configured;
   return Platform.isAndroid ? 'http://10.0.2.2:8080' : 'http://localhost:8080';
@@ -55,7 +53,7 @@ class DesktopBootstrap extends StatefulWidget {
 class _DesktopBootstrapState extends State<DesktopBootstrap>
     with WindowListener, WidgetsBindingObserver {
   ChatModel? model;
-  String gateway = _defaultGateway;
+  final gateway = buildGateway;
   String? failure;
   bool opening = false;
   bool closing = false;
@@ -105,11 +103,6 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       await excludeMobileStateFromBackup(support);
       catalog = AccountCatalog(support);
       await catalog.load();
-      final file = File(p.join(support.path, 'settings.json'));
-      if (await file.exists()) {
-        gateway =
-            (jsonDecode(await file.readAsString()) as Map)['gateway'] as String;
-      }
       slot = catalog.active(gateway);
       initialized = true;
       await loadModel();
@@ -226,78 +219,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       ),
     );
     if (target == null || !mounted) return;
-    await replaceModel(() async {
-      slot = target;
-      await catalog.select(gateway, slot);
-    });
+    await replaceModel(target);
   }
 
-  Future<void> changeServer() async {
-    if (opening || model?.busy == true) return;
-    final nav = navigatorKey.currentContext;
-    if (nav == null) return;
-    final form = GlobalKey<FormState>();
-    var address = gateway;
-    final value = await showDialog<String>(
-      context: nav,
-      builder: (ctx) {
-        void connect() {
-          if (form.currentState?.validate() == true) {
-            Navigator.pop(ctx, address.trim().replaceAll(RegExp(r'/+$'), ''));
-          }
-        }
-
-        return AlertDialog(
-          title: const Text('服务器地址'),
-          scrollable: true,
-          content: SizedBox(
-            width: 360,
-            child: Form(
-              key: form,
-              child: TextFormField(
-                initialValue: gateway,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.done,
-                autocorrect: false,
-                onChanged: (value) => address = value,
-                onFieldSubmitted: (_) => connect(),
-                decoration: InputDecoration(hintText: _defaultGateway),
-                validator: (value) {
-                  final uri = Uri.tryParse(value?.trim() ?? '');
-                  if (uri != null &&
-                      (uri.scheme == 'http' || uri.scheme == 'https') &&
-                      uri.host.isNotEmpty &&
-                      uri.userInfo.isEmpty &&
-                      !uri.hasQuery &&
-                      !uri.hasFragment) {
-                    return null;
-                  }
-                  return '请输入有效的 HTTP 或 HTTPS 地址';
-                },
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
-            ),
-            FilledButton(onPressed: connect, child: const Text('连接')),
-          ],
-        );
-      },
-    );
-    if (value == null || !mounted || value == gateway) return;
-    await replaceModel(() async {
-      await File(
-        p.join(support.path, 'settings.json'),
-      ).writeAsString(jsonEncode({'gateway': value}), flush: true);
-      gateway = value;
-      slot = catalog.active(gateway);
-    });
-  }
-
-  Future<void> replaceModel(Future<void> Function() updateSettings) async {
+  Future<void> replaceModel(String target) async {
     if (opening) return;
     final previous = model;
     navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -314,7 +239,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       } finally {
         previous?.dispose();
       }
-      await updateSettings();
+      await catalog.select(gateway, target);
+      slot = target;
       await loadModel();
     } catch (e) {
       if (mounted) setState(() => failure = e.toString());
@@ -411,10 +337,6 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                               onPressed: opening ? null : switchAccount,
                               child: const Text('切换账号'),
                             ),
-                            TextButton(
-                              onPressed: opening ? null : changeServer,
-                              child: const Text('修改服务器地址'),
-                            ),
                           ],
                         ] else
                           const CircularProgressIndicator(),
@@ -433,12 +355,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                     model: model!,
                     switchAccount: switchAccount,
                   )
-                : LoginPage(
-                    model: model!,
-                    gateway: gateway,
-                    changeServer: changeServer,
-                    switchAccount: switchAccount,
-                  ),
+                : LoginPage(model: model!, switchAccount: switchAccount),
           ),
   );
 }

@@ -86,14 +86,12 @@ Future<ChatModel> _start(
   await tester.pumpWidget(
     RepaintBoundary(
       key: const ValueKey('capture'),
-      child: switchAccount == null
-          ? AirimApp(model: model, gateway: 'http://localhost')
-          : MaterialApp(
-              title: 'AirIM',
-              debugShowCheckedModeBanner: false,
-              theme: airimTheme(),
-              home: ChatShell(model: model, switchAccount: switchAccount),
-            ),
+      child: AirimApp(
+        model: model,
+        locale: const Locale('zh'),
+        switchAccount: switchAccount,
+        onLocaleChanged: (_) {},
+      ),
     ),
   );
   await tester.pumpAndSettle();

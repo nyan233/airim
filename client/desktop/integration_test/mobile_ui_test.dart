@@ -122,7 +122,7 @@ void main() {
 
       try {
         await tester.pumpWidget(
-          AirimApp(model: model, gateway: 'http://localhost'),
+          AirimApp(model: model, locale: const Locale('zh')),
         );
         await _settle(tester);
         if (Platform.isAndroid) {

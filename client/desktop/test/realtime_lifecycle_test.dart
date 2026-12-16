@@ -42,7 +42,7 @@ void main() {
         model.dispose();
       });
       await tester.pumpWidget(
-        AirimApp(model: model, gateway: 'http://localhost'),
+        AirimApp(model: model, locale: const Locale('zh')),
       );
       await tester.pumpAndSettle();
       await lifecycle(tester, AppLifecycleState.inactive);

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/services.dart';
+
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/timeline_api.dart';
@@ -11,9 +11,11 @@ import 'package:airim_desktop/generated/timeline/api.pb.dart' as pb;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
+
 import 'widget_test.dart' show TestSecrets, FakeCore, loadFonts, capture;
 
 class _Core extends FakeCore {
@@ -199,7 +201,7 @@ Future<ChatModel> _start(WidgetTester tester, _Core core, Size size) async {
   await tester.pumpWidget(
     RepaintBoundary(
       key: const ValueKey('capture'),
-      child: AirimApp(model: model, gateway: 'http://localhost'),
+      child: AirimApp(model: model, locale: const Locale('zh')),
     ),
   );
   await tester.pumpAndSettle();

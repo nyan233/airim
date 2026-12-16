@@ -128,9 +128,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final core = FakeCore();
     final model = ChatModel(core, secretStore: TestSecrets());
-    await tester.pumpWidget(
-      AirimApp(model: model, gateway: 'http://localhost:8080'),
-    );
+    await tester.pumpWidget(AirimApp(model: model, locale: const Locale('zh')));
     await tester.tap(find.text('还没有账号？立即注册'));
     await tester.pumpAndSettle();
     expect(find.text('创建你的账号'), findsOneWidget);
@@ -151,7 +149,7 @@ void main() {
       final core = FakeCore();
       final model = ChatModel(core, secretStore: TestSecrets());
       await tester.pumpWidget(
-        AirimApp(model: model, gateway: 'http://localhost:8080'),
+        AirimApp(model: model, locale: const Locale('zh')),
       );
 
       Finder field(String label) => find.widgetWithText(TextFormField, label);
@@ -231,9 +229,7 @@ void main() {
   ) async {
     final core = FakeCore();
     final model = ChatModel(core, secretStore: TestSecrets());
-    await tester.pumpWidget(
-      AirimApp(model: model, gateway: 'http://localhost:8080'),
-    );
+    await tester.pumpWidget(AirimApp(model: model, locale: const Locale('zh')));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, '账号'), 'alice');
@@ -333,7 +329,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: const ValueKey('capture'),
-        child: AirimApp(model: model, gateway: 'http://localhost:8080'),
+        child: AirimApp(model: model, locale: const Locale('zh')),
       ),
     );
     await tester.pumpAndSettle();
@@ -392,9 +388,7 @@ void main() {
     );
     final model = ChatModel(core, secretStore: TestSecrets())
       ..state = core.snapshot;
-    await tester.pumpWidget(
-      AirimApp(model: model, gateway: 'http://localhost:8080'),
-    );
+    await tester.pumpWidget(AirimApp(model: model, locale: const Locale('zh')));
     expect(
       tester
           .widget<Badge>(find.byKey(const ValueKey('chat-unread-badge')))
@@ -476,7 +470,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: const ValueKey('capture'),
-        child: AirimApp(model: model, gateway: 'http://localhost:8080'),
+        child: AirimApp(model: model, locale: const Locale('zh')),
       ),
     );
     await tester.pumpAndSettle();

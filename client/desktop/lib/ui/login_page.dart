@@ -6,16 +6,8 @@ import 'theme.dart';
 
 class LoginPage extends StatefulWidget {
   final ChatModel model;
-  final String gateway;
-  final Future<void> Function()? changeServer;
   final Future<void> Function()? switchAccount;
-  const LoginPage({
-    super.key,
-    required this.model,
-    required this.gateway,
-    this.changeServer,
-    this.switchAccount,
-  });
+  const LoginPage({super.key, required this.model, this.switchAccount});
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -216,21 +208,12 @@ class _LoginPageState extends State<LoginPage> {
                                   }),
                             child: Text(register ? '已有账号？返回登录' : '还没有账号？立即注册'),
                           ),
-                          const Divider(height: 20),
+                          if (widget.switchAccount != null)
+                            const Divider(height: 20),
                           Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              TextButton.icon(
-                                onPressed: busy ? null : widget.changeServer,
-                                icon: const Icon(Icons.dns_outlined, size: 16),
-                                label: Text(
-                                  widget.gateway,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ),
                               if (widget.switchAccount != null)
                                 TextButton(
                                   onPressed: busy ? null : widget.switchAccount,

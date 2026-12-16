@@ -8,7 +8,7 @@ export CGO_ENABLED=1
 export GOARCH=$(go env GOHOSTARCH)
 go build -buildmode=c-shared -o "$app/native/libairim.dylib" ./cmd/airim-c
 cd "$app"
-flutter build macos --release
+flutter build macos --release "$@"
 bundle="$app/build/macos/Build/Products/Release/AirIM.app"
 # Incremental Xcode builds can retain an outer seal from before the embedded
 # frameworks changed. Refresh the local build signature, preserving entitlements.

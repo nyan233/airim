@@ -200,7 +200,7 @@ Future<_PolishCore> _mount(WidgetTester tester, {bool compact = false}) async {
   await tester.pumpWidget(
     RepaintBoundary(
       key: const ValueKey('capture'),
-      child: AirimApp(model: model, gateway: 'https://fixture.test'),
+      child: AirimApp(model: model, locale: const Locale('zh')),
     ),
   );
   await tester.pumpAndSettle();
@@ -390,7 +390,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: const ValueKey('capture'),
-        child: AirimApp(model: model, gateway: 'https://fixture.test'),
+        child: AirimApp(model: model, locale: const Locale('zh')),
       ),
     );
     await tester.pumpAndSettle();
