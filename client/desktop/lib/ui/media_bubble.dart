@@ -2,22 +2,24 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
+import '../core/social.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
+import '../l10n/strings.dart';
+import 'contact_profile.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
 import 'theme.dart';
-import 'contact_profile.dart';
-import '../core/social.dart';
-import '../l10n/strings.dart';
 
 class RichMessage extends StatelessWidget {
   final ChatModel model;
@@ -52,7 +54,7 @@ class RichMessage extends StatelessWidget {
         if (entry.msgId == Int64.ZERO) {
           final name =
               model.profiles['${card.contactId}']?.name ?? card.userName;
-          return Text('[个人名片] $name'.trimRight());
+          return Text(context.l10n.cardPreview(name).trimRight());
         }
         return Material(
           color: Colors.transparent,
@@ -95,12 +97,12 @@ class RichMessage extends StatelessWidget {
                     ],
                   ),
                   const Divider(height: 18),
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.badge_outlined, size: 15, color: muted),
                       SizedBox(width: 6),
                       Text(
-                        '个人名片',
+                        context.l10n.contactCard,
                         style: TextStyle(color: muted, fontSize: 12),
                       ),
                       Spacer(),
@@ -150,10 +152,10 @@ class RichMessage extends StatelessWidget {
       }
       if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
     } catch (_) {
-      return const Text('附件信息无效，无法打开');
+      return Text(context.l10n.badAttachment);
     }
     final text = model.displayText(conversation, entry, context.l10n);
-    const style = TextStyle(fontSize: 14, height: 1.5);
+    const style = TextStyle(fontSize: 15, height: 1.5);
     return selectable
         ? SelectableText(text, style: style)
         : Text(text, style: style);
@@ -181,18 +183,19 @@ class LinkBubble extends StatelessWidget {
               ? null
               : () async {
                   try {
-                    if (!await launchUrl(
+                    if (await launchUrl(
                       uri,
                       mode: LaunchMode.externalApplication,
                     )) {
-                      throw StateError('无法打开浏览器');
+                      return;
                     }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text('$e')));
-                    }
+                  } catch (_) {
+                    // A missing handler can be reported as either false or an exception.
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.browserFailed)),
+                    );
                   }
                 },
           child: Column(
@@ -317,7 +320,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -335,7 +338,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     );
     if (!mounted) {
       await cleanPrivate(value);
-      throw StateError('会话已关闭');
+      throw ClientIssue.chatClosed;
     }
     file = value;
     return value;
@@ -371,7 +374,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('文件已保存')));
+          ).showSnackBar(SnackBar(content: Text(context.l10n.fileSaved)));
         }
       } else {
         final source = await download();
@@ -386,9 +389,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                     child: Image.file(
                       source,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Padding(
+                      errorBuilder: (_, _, _) => Padding(
                         padding: EdgeInsets.all(32),
-                        child: Text('此图片无法解码，可另存为文件'),
+                        child: Text(context.l10n.imageDecodeFailed),
                       ),
                     ),
                   ),
@@ -419,7 +422,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (attachment?.key != null) {
         await cleanPrivate(file);
@@ -439,9 +442,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (loading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: LinearProgressIndicator(semanticsLabel: '正在加载附件'),
+              child: LinearProgressIndicator(
+                semanticsLabel: context.l10n.loadingAttachment,
+              ),
             ),
           if (a != null) ...[
             if (a.kind == msg.Kind.KIND_IMAGE &&
@@ -461,7 +466,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                             fit: BoxFit.contain,
                             cacheWidth: 600,
                             errorBuilder: (_, _, _) =>
-                                const Text('无法解码图片，请另存查看'),
+                                Text(context.l10n.saveToView),
                           )
                         : Image.file(
                             file!,
@@ -470,7 +475,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                             fit: BoxFit.contain,
                             cacheWidth: 600,
                             errorBuilder: (_, _, _) =>
-                                const Text('无法解码图片，请另存查看'),
+                                Text(context.l10n.saveToView),
                           ),
                   ),
                 ),
@@ -502,7 +507,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
               ),
             const SizedBox(height: 8),
             Text(
-              '${fileSize(a.size)}${a.key != null ? ' · 端到端加密' : ''}',
+              '${fileSize(a.size)}${a.key != null ? ' · ${context.l10n.encrypted}' : ''}',
               style: const TextStyle(fontSize: 12, color: muted),
             ),
             if (busy)
@@ -510,7 +515,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                 padding: const EdgeInsets.only(top: 8),
                 child: LinearProgressIndicator(
                   value: progress,
-                  semanticsLabel: '附件下载进度',
+                  semanticsLabel: context.l10n.downloadProgress,
                 ),
               ),
             Wrap(
@@ -524,7 +529,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           ? Icons.zoom_in
                           : Icons.play_arrow,
                     ),
-                    label: Text(a.kind == msg.Kind.KIND_IMAGE ? '查看原图' : '播放'),
+                    label: Text(
+                      a.kind == msg.Kind.KIND_IMAGE
+                          ? context.l10n.originalImage
+                          : context.l10n.play,
+                    ),
                   ),
                 Builder(
                   builder: (anchor) => TextButton.icon(
@@ -536,7 +545,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           ? Icons.ios_share
                           : Icons.download_outlined,
                     ),
-                    label: Text(usesMobileMediaPicker ? '分享 / 保存' : '另存为'),
+                    label: Text(
+                      usesMobileMediaPicker
+                          ? context.l10n.shareOrSave
+                          : context.l10n.saveAs,
+                    ),
                   ),
                 ),
               ],
@@ -549,7 +562,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-            TextButton(onPressed: busy ? null : load, child: const Text('重试')),
+            TextButton(
+              onPressed: busy ? null : load,
+              child: Text(context.l10n.retry),
+            ),
           ],
         ],
       ),
@@ -573,7 +589,7 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   late final Player player;
   VideoController? video;
   StreamSubscription<String>? errors;
-  String? error;
+  bool playbackFailed = false;
   Future<void>? disposal;
   bool closing = false;
   Future<void> release() => disposal ??= player.dispose();
@@ -589,8 +605,8 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   void initState() {
     super.initState();
     player = Player();
-    errors = player.stream.error.listen((e) {
-      if (mounted) setState(() => error = e);
+    errors = player.stream.error.listen((_) {
+      if (mounted) setState(() => playbackFailed = true);
     });
     unawaited(initializePlayback());
   }
@@ -602,8 +618,10 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
       }
       if (!mounted || closing) return;
       await player.open(Media(widget.file.uri.toString()));
-    } catch (e) {
-      if (mounted && !closing) setState(() => error = '$e');
+    } catch (_) {
+      if (mounted && !closing) {
+        setState(() => playbackFailed = true);
+      }
     }
   }
 
@@ -651,9 +669,9 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
                   padding: EdgeInsets.all(30),
                   child: Icon(Icons.music_note, size: 60),
                 ),
-              if (error != null)
+              if (playbackFailed)
                 Text(
-                  '播放失败：$error',
+                  context.l10n.playbackFailed,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               StreamBuilder<Duration>(
@@ -690,7 +708,7 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
                 initialData: false,
                 builder: (_, state) => IconButton(
                   onPressed: () => player.playOrPause(),
-                  tooltip: state.data! ? '暂停' : '播放',
+                  tooltip: state.data! ? context.l10n.pause : context.l10n.play,
                   icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
                 ),
               ),
@@ -701,7 +719,7 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
       actions: [
         TextButton(
           onPressed: closing ? null : close,
-          child: Text(closing ? '正在关闭' : '关闭'),
+          child: Text(closing ? context.l10n.closing : context.l10n.close),
         ),
       ],
     ),
@@ -751,7 +769,7 @@ class _StreamBubbleState extends State<_StreamBubble> {
       loaded = await api.blocks(widget.chat, id);
       if (mounted) await widget.model.refresh();
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) {
         setState(() {
@@ -773,7 +791,7 @@ class _StreamBubbleState extends State<_StreamBubble> {
     final text = StringBuffer();
     void flush() {
       if (text.isEmpty) return;
-      const style = TextStyle(fontSize: 14, height: 1.5);
+      const style = TextStyle(fontSize: 15, height: 1.5);
       children.add(
         widget.selectable
             ? SelectableText(text.toString(), style: style)
@@ -822,10 +840,10 @@ class _StreamBubbleState extends State<_StreamBubble> {
           children: [
             Text(
               stopping
-                  ? '正在停止…'
+                  ? context.l10n.stopping
                   : loading
-                  ? '正在加载…'
-                  : '正在生成…',
+                  ? context.l10n.loadingHistory
+                  : context.l10n.generating,
               style: const TextStyle(fontSize: 12, color: muted),
             ),
             if (blocks.isNotEmpty)
@@ -833,10 +851,10 @@ class _StreamBubbleState extends State<_StreamBubble> {
                 onPressed: loading || stopping
                     ? null
                     : () => read(cancel: true),
-                child: const Text('停止生成'),
+                child: Text(context.l10n.stopGenerating),
               ),
             if (error != null)
-              TextButton(onPressed: read, child: const Text('重新加载')),
+              TextButton(onPressed: read, child: Text(context.l10n.reload)),
           ],
         ),
       );

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../l10n/strings.dart';
+
 bool get usesMobilePlayback => Platform.isAndroid || Platform.isIOS;
 
 VideoPlayerController createMobilePlaybackController(File file) =>
@@ -30,7 +32,7 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
   Future<void>? _disposal;
   bool _closing = false;
   double? _seekPosition;
-  String? _error;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -43,13 +45,13 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
     try {
       await _controller.initialize().timeout(const Duration(seconds: 20));
       if (mounted && !_closing) await _controller.play();
-    } catch (error) {
-      _showError(error);
+    } catch (_) {
+      _showError();
     }
   }
 
-  void _showError(Object error) {
-    if (mounted && !_closing) setState(() => _error = error.toString());
+  void _showError() {
+    if (mounted && !_closing) setState(() => _failed = true);
   }
 
   Future<void> _togglePlayback() async {
@@ -59,8 +61,8 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
       } else {
         await _controller.play();
       }
-    } catch (error) {
-      _showError(error);
+    } catch (_) {
+      _showError();
     }
   }
 
@@ -68,8 +70,8 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
     setState(() => _seekPosition = null);
     try {
       await _controller.seekTo(Duration(milliseconds: milliseconds.round()));
-    } catch (error) {
-      _showError(error);
+    } catch (_) {
+      _showError();
     }
   }
 
@@ -114,8 +116,8 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
           child: ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: _controller,
             builder: (context, value, _) {
-              final error = _error ?? value.errorDescription;
-              final ready = value.isInitialized && !_closing && error == null;
+              final failed = _failed || value.hasError;
+              final ready = value.isInitialized && !_closing && !failed;
               final total = value.duration.inMilliseconds;
               final position =
                   _seekPosition ?? value.position.inMilliseconds.toDouble();
@@ -137,15 +139,17 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
                       padding: EdgeInsets.all(24),
                       child: Icon(Icons.music_note, size: 60),
                     ),
-                  if (error != null)
+                  if (failed)
                     Text(
-                      '播放失败：$error',
+                      context.l10n.playbackFailed,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
                     )
                   else if (!value.isInitialized || value.isBuffering)
-                    const LinearProgressIndicator(semanticsLabel: '正在加载媒体'),
+                    LinearProgressIndicator(
+                      semanticsLabel: context.l10n.loadingMedia,
+                    ),
                   Slider(
                     value: position.clamp(0, total).toDouble(),
                     max: total > 0 ? total.toDouble() : 1,
@@ -160,7 +164,9 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
                   ),
                   IconButton(
                     onPressed: ready ? _togglePlayback : null,
-                    tooltip: value.isPlaying ? '暂停' : '播放',
+                    tooltip: value.isPlaying
+                        ? context.l10n.pause
+                        : context.l10n.play,
                     icon: Icon(
                       value.isPlaying ? Icons.pause : Icons.play_arrow,
                     ),
@@ -174,7 +180,7 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
       actions: [
         TextButton(
           onPressed: _closing ? null : _close,
-          child: Text(_closing ? '正在关闭' : '关闭'),
+          child: Text(_closing ? context.l10n.closing : context.l10n.close),
         ),
       ],
     ),
