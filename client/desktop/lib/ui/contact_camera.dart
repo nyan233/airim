@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/social.dart';
+import '../l10n/strings.dart';
 import 'theme.dart';
 
 const _channel = MethodChannel('airim/contact_camera');
@@ -152,11 +153,11 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
         stop();
         error = switch (e) {
           PlatformException(code: 'permission') =>
-            '未获得摄像头权限，请在系统设置中允许访问，或返回选择「识别图片」。',
+            context.l10n.cameraPermission,
           PlatformException() ||
           MissingPluginException() ||
-          TimeoutException() => '摄像头不可用，请检查设备或返回选择「识别图片」。',
-          _ => socialError(e),
+          TimeoutException() => context.l10n.cameraUnavailable,
+          _ => context.l10n.errorText(e, action: ErrorAction.scan),
         };
       });
     }
@@ -183,13 +184,13 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
         child: Column(
           children: [
             ListTile(
-              title: const Text(
-                '扫一扫',
+              title: Text(
+                context.l10n.scan,
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
               ),
               trailing: IconButton(
                 onPressed: cancel,
-                tooltip: '关闭扫码',
+                tooltip: context.l10n.closeScanner,
                 icon: const Icon(Icons.close),
               ),
             ),
@@ -210,7 +211,7 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
                             const SizedBox(height: 12),
                             FilledButton(
                               onPressed: start,
-                              child: const Text('重试'),
+                              child: Text(context.l10n.retry),
                             ),
                           ],
                         ),
@@ -234,9 +235,9 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
                     ),
             ),
             if (error == null)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('将 AirIM 个人二维码对准摄像头', textAlign: TextAlign.center),
+                child: Text(context.l10n.scanHint, textAlign: TextAlign.center),
               ),
           ],
         ),

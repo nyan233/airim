@@ -12,6 +12,7 @@ import '../core/social.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
+import '../l10n/strings.dart';
 import 'contact_camera.dart';
 import 'contact_profile.dart';
 import 'platform_media.dart';
@@ -57,9 +58,14 @@ class _DiscoveryState extends State<_Discovery> {
     try {
       await action();
     } on PlatformException catch (e) {
-      error = e.message ?? '无法打开摄像头或图片，请重试';
+      if (!mounted) return;
+      error = switch (e.code) {
+        'permission' || 'camera_access_denied' => context.l10n.cameraPermission,
+        'camera' => context.l10n.cameraUnavailable,
+        _ => context.l10n.cameraOrImageError,
+      };
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -72,7 +78,7 @@ class _DiscoveryState extends State<_Discovery> {
       results.clear();
     }
     if (name.isEmpty || name.runes.length > 32) {
-      error = '请输入 1 至 32 个字符的名字';
+      error = context.l10n.nameLength;
       return;
     }
     final requestedName = name;
@@ -97,9 +103,12 @@ class _DiscoveryState extends State<_Discovery> {
       }
       Uint8List? bytes;
       if (camera && Platform.isMacOS) {
-        bytes = await const MethodChannel(
-          'airim/contact_camera',
-        ).invokeMethod<Uint8List>('capture');
+        bytes = await const MethodChannel('airim/contact_camera')
+            .invokeMethod<Uint8List>('capture', {
+              'title': context.l10n.scan,
+              'hint': context.l10n.scanHint,
+              'cancel': context.l10n.cancel,
+            });
       } else {
         final image = usesMobileMediaPicker
             ? await ImagePicker().pickImage(
@@ -109,9 +118,9 @@ class _DiscoveryState extends State<_Discovery> {
                 requestFullMetadata: false,
               )
             : await openFile(
-                acceptedTypeGroups: const [
+                acceptedTypeGroups: [
                   XTypeGroup(
-                    label: '二维码图片',
+                    label: context.l10n.qrImage,
                     extensions: ['png', 'jpg', 'jpeg'],
                     uniformTypeIdentifiers: ['public.png', 'public.jpeg'],
                   ),
@@ -119,19 +128,26 @@ class _DiscoveryState extends State<_Discovery> {
               );
         if (image == null) return;
         if (await image.length() > 8 * 1024 * 1024) {
-          error = '请选择不超过 8 MB 的二维码图片';
+          if (mounted) error = context.l10n.qrImageSize;
           return;
         }
         bytes = await image.readAsBytes();
       }
-      if (bytes != null) peer = await api.scan(bytes);
+      if (bytes == null) return;
+      try {
+        peer = await api.scan(bytes);
+      } catch (e) {
+        if (mounted) {
+          error = context.l10n.errorText(e, action: ErrorAction.scan);
+        }
+      }
     });
     if (peer != null) await preview(peer!);
   }
 
   @override
   Widget build(BuildContext context) => SocialSheet(
-    title: '添加朋友',
+    title: context.l10n.addFriend,
     busy: busy,
     error: error,
     child: Column(
@@ -156,16 +172,16 @@ class _DiscoveryState extends State<_Discovery> {
                       });
                     }
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search),
-                    hintText: '搜索用户名字',
+                    hintText: context.l10n.searchName,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: busy ? null : () => search(),
-                child: const Text('搜索'),
+                child: Text(context.l10n.search),
               ),
             ],
           ),
@@ -176,18 +192,18 @@ class _DiscoveryState extends State<_Discovery> {
             TextButton.icon(
               onPressed: () => showMyQR(context, api),
               icon: const Icon(Icons.qr_code),
-              label: const Text('我的二维码'),
+              label: Text(context.l10n.myCode),
             ),
             if (Platform.isWindows || Platform.isMacOS || usesMobileMediaPicker)
               TextButton.icon(
                 onPressed: () => scan(true),
                 icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('扫一扫'),
+                label: Text(context.l10n.scan),
               ),
             TextButton.icon(
               onPressed: () => scan(false),
               icon: const Icon(Icons.image_outlined),
-              label: const Text('识别图片'),
+              label: Text(context.l10n.scanImage),
             ),
           ],
         ),
@@ -196,10 +212,10 @@ class _DiscoveryState extends State<_Discovery> {
               ? SocialHint(
                   Icons.person_search_outlined,
                   busy
-                      ? '正在查找…'
+                      ? context.l10n.searching
                       : name.isEmpty
-                      ? '通过名字或个人二维码找到朋友'
-                      : '没有找到匹配的用户',
+                      ? context.l10n.findByNameOrCode
+                      : context.l10n.noProfiles,
                 )
               : ListView(
                   padding: const EdgeInsets.all(10),
@@ -225,7 +241,7 @@ class _DiscoveryState extends State<_Discovery> {
                     if (cursor.isNotEmpty)
                       TextButton(
                         onPressed: () => search(next: true),
-                        child: const Text('加载更多'),
+                        child: Text(context.l10n.loadMore),
                       ),
                   ],
                 ),
@@ -263,7 +279,12 @@ class _MyQRState extends State<_MyQR> {
   Future<void> load(bool refresh) async {
     if (busy) return;
     if (refresh &&
-        !await confirmSocial(context, '刷新二维码？', '刷新后，之前分享的二维码将立即失效。', '刷新')) {
+        !await confirmSocial(
+          context,
+          context.l10n.refreshCodeQuestion,
+          context.l10n.refreshCodeHint,
+          context.l10n.refresh,
+        )) {
       return;
     }
     if (!mounted) return;
@@ -275,7 +296,7 @@ class _MyQRState extends State<_MyQR> {
     try {
       code = await widget.api.qr(refresh);
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -314,11 +335,13 @@ class _MyQRState extends State<_MyQR> {
       if (mounted && widget.api.current) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('二维码已保存')));
+        ).showSnackBar(SnackBar(content: Text(context.l10n.qrSaved)));
       }
     } catch (e) {
       if (mounted && widget.api.current) {
-        error = e is PlatformException ? '无法保存或分享二维码，请重试' : socialError(e);
+        error = e is PlatformException
+            ? context.l10n.qrSaveFailed
+            : context.l10n.errorText(e);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -330,21 +353,27 @@ class _MyQRState extends State<_MyQR> {
     final img = code;
     final p = widget.api.model.state.session.profile;
     return SocialSheet(
-      title: '我的二维码',
+      title: context.l10n.myCode,
       height: 494,
       busy: busy,
       error: error,
       actions: [
         TextButton(
           onPressed: () => load(img != null),
-          child: Text(img == null ? '重试' : '刷新二维码'),
+          child: Text(
+            img == null ? context.l10n.retry : context.l10n.refreshCode,
+          ),
         ),
         if (img != null && Platform.isAndroid)
-          TextButton(onPressed: save, child: const Text('保存图片')),
+          TextButton(onPressed: save, child: Text(context.l10n.saveImage)),
         if (img != null)
           FilledButton(
             onPressed: () => save(share: usesMobileMediaPicker),
-            child: Text(usesMobileMediaPicker ? '分享图片' : '保存图片'),
+            child: Text(
+              usesMobileMediaPicker
+                  ? context.l10n.shareImage
+                  : context.l10n.saveImage,
+            ),
           ),
       ],
       child: img == null
@@ -372,7 +401,14 @@ class _MyQRState extends State<_MyQR> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '有效期至 ${DateTime.fromMillisecondsSinceEpoch(img.expiresAt.toInt() * 1000).toString().substring(0, 16)}',
+                  context.l10n.validUntil(
+                    dateTimeLabel(
+                      context,
+                      DateTime.fromMillisecondsSinceEpoch(
+                        img.expiresAt.toInt() * 1000,
+                      ),
+                    ),
+                  ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
