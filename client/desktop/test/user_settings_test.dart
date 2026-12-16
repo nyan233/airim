@@ -1,15 +1,16 @@
 import 'dart:typed_data';
 
-import 'package:airim_desktop/ui/theme.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/ui/theme.dart';
 import 'package:airim_desktop/ui/user_settings.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
+
 import 'avatar_editor_test.dart' show avatarSource;
 import 'widget_test.dart' show FakeCore, TestSecrets;
 
@@ -188,7 +189,8 @@ void main() {
     expect(preview, findsOneWidget);
     await tester.tap(find.text('保存头像'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('测试上传失败'), findsOneWidget);
+    expect(find.textContaining('头像保存失败'), findsOneWidget);
+    expect(find.textContaining('测试上传失败'), findsNothing);
     expect(preview, findsOneWidget);
     expect(model.avatarUploads, 1);
     model.fail = false;

@@ -6,10 +6,10 @@ import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
 import 'platform_media.dart';
 import 'theme.dart';
-import '../l10n/strings.dart';
 
 const _maxSourceBytes = 20 * 1024 * 1024;
 const _avatarSize = 512;
@@ -20,10 +20,10 @@ const _maxGifPixels = 32 * 1024 * 1024;
 
 typedef AvatarPicker = Future<XFile?> Function();
 
-Future<XFile?> pickAvatarFile() => openFile(
-  acceptedTypeGroups: const [
+Future<XFile?> pickAvatarFile(BuildContext context) => openFile(
+  acceptedTypeGroups: [
     XTypeGroup(
-      label: '头像图片',
+      label: context.l10n.avatarImage,
       extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'],
       mimeTypes: [
         'image/png',
@@ -46,11 +46,11 @@ Future<XFile?> pickAvatarFile() => openFile(
 );
 
 Future<XFile?> pickAvatarImage(BuildContext context) async {
-  if (!usesMobileMediaPicker) return pickAvatarFile();
+  if (!usesMobileMediaPicker) return pickAvatarFile(context);
   final source = await chooseMediaSource(
     context,
-    albumLabel: '从相册选择图片',
-    filesLabel: '从文件选择图片或 GIF',
+    albumLabel: context.l10n.choosePhoto,
+    filesLabel: context.l10n.chooseImageFile,
     useRootNavigator: false,
   );
   if (!context.mounted) return null;
@@ -59,30 +59,31 @@ Future<XFile?> pickAvatarImage(BuildContext context) async {
       source: ImageSource.gallery,
       requestFullMetadata: false,
     ),
-    MediaSource.files => pickAvatarFile(),
+    MediaSource.files => pickAvatarFile(context),
     null => null,
   };
 }
 
-Future<Uint8List> prepareAvatar(XFile file) async {
+Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
+  final l10n = strings ?? defaultStrings;
   if (await file.length() > _maxSourceBytes) {
-    throw const FormatException('请选择 20 MB 以内的图片。');
+    throw ValidationError(l10n.avatarTooLarge);
   }
   final bytes = BytesBuilder(copy: false);
   await for (final block in file.openRead()) {
     bytes.add(block);
     if (bytes.length > _maxSourceBytes) {
-      throw const FormatException('请选择 20 MB 以内的图片。');
+      throw ValidationError(l10n.avatarTooLarge);
     }
   }
   final source = bytes.takeBytes();
   final gif = _isGif(source);
   if (!gif && !_isStaticImage(source)) {
-    throw const FormatException('请选择 PNG、JPEG、WebP、HEIC 或 GIF 图片。');
+    throw ValidationError(l10n.avatarFormat);
   }
 
   if (gif && source.length > _maxGifBytes) {
-    throw const FormatException('请选择 5 MB 以内的 GIF。');
+    throw ValidationError(l10n.gifTooLarge);
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(source);
   ui.ImageDescriptor? descriptor;
@@ -93,14 +94,14 @@ Future<Uint8List> prepareAvatar(XFile file) async {
     descriptor = await ui.ImageDescriptor.encoded(buffer);
     if (gif) {
       if (descriptor.width > _maxGifEdge || descriptor.height > _maxGifEdge) {
-        throw const FormatException('GIF 的宽和高均不能超过 1024 像素。');
+        throw ValidationError(l10n.gifDimensions);
       }
       codec = await descriptor.instantiateCodec();
       final frames = codec.frameCount;
       if (frames < 1 ||
           frames > _maxGifFrames ||
           descriptor.width * descriptor.height * frames > _maxGifPixels) {
-        throw const FormatException('GIF 帧数过多或画面过大，请选择更小的动图。');
+        throw ValidationError(l10n.gifComplex);
       }
       for (var index = 0; index < frames; index++) {
         final decoded = await codec.getNextFrame();
@@ -112,7 +113,7 @@ Future<Uint8List> prepareAvatar(XFile file) async {
     if (descriptor.width > 10000 ||
         descriptor.height > 10000 ||
         descriptor.width * descriptor.height > 32 * 1000 * 1000) {
-      throw const FormatException('图片分辨率过高，请先缩小图片。');
+      throw ValidationError(l10n.imageResolution);
     }
     const decodeLimit = 2048;
     codec = await descriptor.instantiateCodec(
@@ -147,12 +148,12 @@ Future<Uint8List> prepareAvatar(XFile file) async {
     picture = recorder.endRecording();
     avatar = await picture.toImage(_avatarSize, _avatarSize);
     final png = await avatar.toByteData(format: ui.ImageByteFormat.png);
-    if (png == null) throw const FormatException('无法生成头像，请更换图片。');
+    if (png == null) throw ValidationError(l10n.avatarEncode);
     return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
-  } on FormatException {
+  } on ValidationError {
     rethrow;
   } catch (_) {
-    throw const FormatException('无法读取图片，请更换图片。');
+    throw ValidationError(l10n.avatarDecode);
   } finally {
     avatar?.dispose();
     picture?.dispose();
@@ -211,9 +212,12 @@ class _AvatarEditorState extends State<AvatarEditor> {
   String? error;
   bool loading = true, saving = false;
 
+  bool started = false;
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (started) return;
+    started = true;
     load(widget.initialFile);
   }
 
@@ -222,14 +226,14 @@ class _AvatarEditorState extends State<AvatarEditor> {
     try {
       final file = initialFile ?? await widget.pick();
       if (file == null || !mounted) return;
-      final data = await prepareAvatar(file);
+      final data = await prepareAvatar(file, context.l10n);
       if (mounted) {
         setState(() {
           preview = data;
           error = null;
         });
       }
-    } on FormatException catch (e) {
+    } on ValidationError catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (e) {
       if (mounted) setState(() => error = pickerErrorMessage(e, context.l10n));
@@ -251,7 +255,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = '头像保存失败：$e';
+          error = context.l10n.avatarSaveFailed(context.l10n.errorText(e));
         });
       }
     }
@@ -263,7 +267,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     return PopScope(
       canPop: !saving,
       child: AdaptiveDialog(
-        title: const Text('更换头像'),
+        title: Text(context.l10n.changeAvatar),
         content: SizedBox(
           width: 320,
           child: SingleChildScrollView(
@@ -287,21 +291,25 @@ class _AvatarEditorState extends State<AvatarEditor> {
                             preview!,
                             key: const ValueKey('avatar-preview'),
                             fit: BoxFit.cover,
-                            semanticLabel: '新头像预览',
+                            semanticLabel: context.l10n.avatarPreview,
                           ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 if (preview != null)
                   Text(
-                    _isGif(preview!) ? '保留完整 GIF，头像将居中显示。' : '图片将居中裁成正方形。',
+                    _isGif(preview!)
+                        ? context.l10n.gifPreview
+                        : context.l10n.cropPreview,
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: muted, fontSize: 12),
                   ),
                 if (busy) ...[
                   const SizedBox(height: 14),
                   LinearProgressIndicator(
-                    semanticsLabel: saving ? '正在保存头像' : '正在准备头像',
+                    semanticsLabel: saving
+                        ? context.l10n.savingAvatar
+                        : context.l10n.preparingAvatar,
                   ),
                 ],
                 if (error != null) ...[
@@ -324,15 +332,15 @@ class _AvatarEditorState extends State<AvatarEditor> {
         actions: [
           TextButton(
             onPressed: busy ? null : () => load(),
-            child: const Text('换一张'),
+            child: Text(context.l10n.chooseAnother),
           ),
           TextButton(
             onPressed: saving ? null : () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: busy || preview == null ? null : save,
-            child: Text(saving ? '正在保存…' : '保存头像'),
+            child: Text(saving ? context.l10n.saving : context.l10n.saveAvatar),
           ),
         ],
       ),

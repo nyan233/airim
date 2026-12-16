@@ -1,12 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../l10n/strings.dart';
+import 'adaptive_dialog.dart';
 import 'avatar_editor.dart';
 import 'platform_media.dart';
-import 'adaptive_dialog.dart';
 import 'theme.dart';
-import '../l10n/strings.dart';
 
 Future<void> showUserSettings(
   BuildContext context,
@@ -19,16 +20,16 @@ Future<void> showUserSettings(
     length: 2,
     initialIndex: blacklist ? 1 : 0,
     child: AdaptiveDialog(
-      title: const Text('设置'),
+      title: Text(context.l10n.settings),
       content: SizedBox(
         width: 500,
         height: 440,
         child: Column(
           children: [
-            const TabBar(
+            TabBar(
               tabs: [
-                Tab(text: '个人资料'),
-                Tab(text: '黑名单管理'),
+                Tab(text: context.l10n.profile),
+                Tab(text: context.l10n.blockedContacts),
               ],
             ),
             const SizedBox(height: 16),
@@ -46,7 +47,7 @@ Future<void> showUserSettings(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text(context.l10n.close),
         ),
       ],
     ),
@@ -91,7 +92,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
         avatarUrl = result.profile.avatarUrl;
       });
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -99,7 +100,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   Future<void> save() async {
     if (name.text.trim().isEmpty) {
-      setState(() => error = '昵称不能为空');
+      setState(() => error = context.l10n.nameRequired);
       return;
     }
     setState(() {
@@ -114,9 +115,16 @@ class _ProfileEditorState extends State<ProfileEditor> {
         signature.text.trim(),
         mood.text.trim(),
       );
-      if (mounted) setState(() => notice = '个人资料已保存');
+      if (mounted) setState(() => notice = context.l10n.profileSaved);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) {
+        setState(
+          () => error = context.l10n.errorText(
+            e,
+            fallback: context.l10n.profileSaveFailed,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -142,7 +150,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
       if (saved == true && mounted) {
         setState(() {
           avatarUrl = widget.model.state.session.profile.avatarUrl;
-          notice = '头像已保存';
+          notice = context.l10n.avatarSaved;
         });
       }
     } catch (e) {
@@ -163,8 +171,10 @@ class _ProfileEditorState extends State<ProfileEditor> {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(
-        child: CircularProgressIndicator(semanticsLabel: '正在加载个人资料'),
+      return Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.loadingProfile,
+        ),
       );
     }
     if (account.isEmpty && error != null) {
@@ -180,7 +190,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-              TextButton(onPressed: load, child: const Text('重试')),
+              TextButton(onPressed: load, child: Text(context.l10n.retry)),
             ],
           ),
         ),
@@ -193,7 +203,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           Row(
             children: [
               IconButton(
-                tooltip: '更换头像',
+                tooltip: context.l10n.changeAvatar,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
                   width: 52,
@@ -207,7 +217,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
               const SizedBox(width: 16),
               Expanded(
                 child: Text(
-                  '账号：$account',
+                  context.l10n.accountLabel(account),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: muted, fontSize: 13),
@@ -217,7 +227,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 onPressed: loading || saving || editingAvatar
                     ? null
                     : editAvatar,
-                child: const Text('更换头像'),
+                child: Text(context.l10n.changeAvatar),
               ),
             ],
           ),
@@ -226,17 +236,24 @@ class _ProfileEditorState extends State<ProfileEditor> {
             key: const ValueKey('profile-name'),
             controller: name,
             enabled: !saving,
-            decoration: const InputDecoration(labelText: '昵称'),
+            decoration: InputDecoration(labelText: context.l10n.displayName),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: gender,
-            decoration: const InputDecoration(labelText: '性别'),
-            items: const [
-              DropdownMenuItem(value: '', child: Text('不设置')),
-              DropdownMenuItem(value: 'male', child: Text('男')),
-              DropdownMenuItem(value: 'female', child: Text('女')),
-              DropdownMenuItem(value: 'other', child: Text('其他')),
+            decoration: InputDecoration(labelText: context.l10n.gender),
+            items: [
+              DropdownMenuItem(
+                value: '',
+                child: Text(context.l10n.unspecified),
+              ),
+              DropdownMenuItem(value: 'male', child: Text(context.l10n.male)),
+              DropdownMenuItem(
+                value: 'female',
+                child: Text(context.l10n.female),
+              ),
+              DropdownMenuItem(value: 'other', child: Text(context.l10n.other)),
             ],
             onChanged: saving
                 ? null
@@ -248,14 +265,14 @@ class _ProfileEditorState extends State<ProfileEditor> {
             controller: signature,
             enabled: !saving,
             maxLines: 2,
-            decoration: const InputDecoration(labelText: '个性签名'),
+            decoration: InputDecoration(labelText: context.l10n.bio),
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('profile-mood'),
             controller: mood,
             enabled: !saving,
-            decoration: const InputDecoration(labelText: '心情'),
+            decoration: InputDecoration(labelText: context.l10n.mood),
           ),
           if (error != null)
             Padding(
@@ -278,7 +295,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: saving || editingAvatar ? null : save,
-              child: Text(saving ? '正在保存…' : '保存资料'),
+              child: Text(
+                saving ? context.l10n.saving : context.l10n.saveProfile,
+              ),
             ),
           ),
         ],
@@ -303,7 +322,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
     for (final c in m.contacts) {
       if (c.peerId == id && c.remark.isNotEmpty) return c.remark;
     }
-    return m.profiles['$id']?.name ?? '用户 $id';
+    return m.profiles['$id']?.name ?? context.l10n.userId(id);
   }
 
   @override
@@ -322,7 +341,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
       final result = await m.blockedUsers();
       if (mounted) setState(() => blocked = result);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -333,16 +352,16 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('将 ${name(id)} 加入黑名单？'),
-          content: const Text('拉黑后双方无法互发私聊消息，已读回执也不再共享。群聊不受影响。'),
+          title: Text(context.l10n.blockQuestion(name(id))),
+          content: Text(context.l10n.blockHint),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('加入黑名单'),
+              child: Text(context.l10n.block),
             ),
           ],
         ),
@@ -365,7 +384,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -393,22 +412,22 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
               )
               .toList();
           return AlertDialog(
-            title: const Text('选择要拉黑的好友'),
+            title: Text(context.l10n.chooseBlocked),
             content: SizedBox(
               width: 400,
               height: 340,
               child: Column(
                 children: [
                   TextField(
-                    decoration: const InputDecoration(
-                      hintText: '搜索好友',
+                    decoration: InputDecoration(
+                      hintText: context.l10n.searchFriends,
                       prefixIcon: Icon(Icons.search),
                     ),
                     onChanged: (v) => update(() => query = v.trim()),
                   ),
                   Expanded(
                     child: visible.isEmpty
-                        ? const Center(child: Text('没有可选择的好友'))
+                        ? Center(child: Text(context.l10n.noFriends))
                         : ListView.builder(
                             itemCount: visible.length,
                             itemBuilder: (_, i) {
@@ -431,7 +450,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
+                child: Text(context.l10n.cancel),
               ),
             ],
           );
@@ -449,14 +468,16 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
         children: [
           Expanded(
             child: Text(
-              loading ? '正在加载黑名单…' : '已拉黑 ${blocked.length} 人',
+              loading
+                  ? context.l10n.loadingBlocked
+                  : context.l10n.blockedCount(blocked.length),
               style: const TextStyle(color: muted, fontSize: 13),
             ),
           ),
           TextButton.icon(
             onPressed: loading || busy ? null : add,
             icon: const Icon(Icons.person_add_disabled_outlined),
-            label: const Text('添加'),
+            label: Text(context.l10n.add),
           ),
         ],
       ),
@@ -471,14 +492,19 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
           ),
         ),
       if (error != null)
-        TextButton(onPressed: busy ? null : load, child: const Text('重新加载')),
+        TextButton(
+          onPressed: busy ? null : load,
+          child: Text(context.l10n.reload),
+        ),
       Expanded(
         child: loading
             ? const Center(child: CircularProgressIndicator())
             : blocked.isEmpty
             ? Center(
                 child: Text(
-                  error == null ? '黑名单为空' : '暂时无法显示黑名单',
+                  error == null
+                      ? context.l10n.noneBlocked
+                      : context.l10n.blockedListFailed,
                   style: const TextStyle(color: muted),
                 ),
               )
@@ -495,7 +521,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
                     subtitle: Text('ID $id'),
                     trailing: TextButton(
                       onPressed: busy ? null : () => change(id, false),
-                      child: const Text('解除拉黑'),
+                      child: Text(context.l10n.unblock),
                     ),
                   );
                 },

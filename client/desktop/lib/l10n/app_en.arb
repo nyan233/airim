@@ -1,7 +1,35 @@
 {
   "@@locale": "en",
   "back": "Back",
+  "avatarImage": "Profile picture",
+  "choosePhoto": "Choose from photos",
+  "chooseImageFile": "Choose an image or GIF from files",
+  "avatarTooLarge": "Choose an image up to 20 MB.",
+  "avatarFormat": "Choose a PNG, JPEG, WebP, HEIC or GIF image.",
+  "gifTooLarge": "Choose a GIF up to 5 MB.",
+  "gifDimensions": "GIFs must be no larger than 1024 × 1024 pixels.",
+  "gifComplex": "This GIF has too many frames or pixels. Choose a smaller one.",
+  "imageResolution": "Reduce the image resolution and try again.",
+  "avatarEncode": "Couldn’t create a profile picture. Try another image.",
+  "avatarDecode": "Couldn’t read this image. Try another one.",
+  "avatarSaveFailed": "Couldn’t save your picture. {reason}",
+  "@avatarSaveFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "changeAvatar": "Change photo",
+  "avatarPreview": "Preview",
+  "gifPreview": "The full animation will be centered in your profile picture.",
+  "cropPreview": "The image will be cropped to a square from the center.",
+  "savingAvatar": "Saving profile picture",
+  "preparingAvatar": "Preparing profile picture",
+  "chooseAnother": "Choose another",
   "cancel": "Cancel",
+  "saving": "Saving…",
+  "saveAvatar": "Save picture",
   "botMenu": "Bot menu",
   "bots": "Bots",
   "invitationCode": "Invitation code",
@@ -36,6 +64,9 @@
   "me": "Me",
   "waitingForFriend": "Request pending",
   "status": "Status",
+  "gender": "Gender",
+  "male": "Male",
+  "female": "Female",
   "other": "Other",
   "backToChats": "Back to chats",
   "groupChat": "Group chat",
@@ -211,6 +242,49 @@
   "image": "Image",
   "reopenPage": "This page has changed. Open it again.",
   "postUnavailable": "This post is no longer available.",
+  "nameRequired": "Enter a display name.",
+  "profileSaved": "Profile saved",
+  "avatarSaved": "Profile picture saved",
+  "loadingProfile": "Loading profile",
+  "accountLabel": "Account · {account}",
+  "@accountLabel": {
+    "placeholders": {
+      "account": {
+        "type": "Object"
+      }
+    }
+  },
+  "displayName": "Display name",
+  "unspecified": "Prefer not to say",
+  "bio": "Bio",
+  "mood": "Mood",
+  "saveProfile": "Save profile",
+  "blockQuestion": "Block {name}?",
+  "@blockQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "blockHint": "You won’t be able to message each other directly or share read receipts. Group chats won’t change.",
+  "block": "Block",
+  "chooseBlocked": "Choose a friend to block",
+  "searchFriends": "Search friends",
+  "noFriends": "No friends to choose from",
+  "loadingBlocked": "Loading blocked contacts…",
+  "blockedCount": "{count, plural, =1{1 blocked contact} other{{count} blocked contacts}}",
+  "@blockedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "add": "Add",
+  "noneBlocked": "No blocked contacts",
+  "blockedListFailed": "Can’t load blocked contacts right now",
+  "unblock": "Unblock",
   "language": "Language",
   "systemLanguage": "Use system language",
   "languageSaveFailed": "Language changed, but the preference couldn’t be saved.",
@@ -220,6 +294,7 @@
   "startupFailed": "AirIM couldn’t start",
   "startupHint": "Check your device storage and app permissions, then try again.",
   "catalogFailed": "Couldn’t save the account list. Check device storage.",
+  "profileSaveFailed": "Couldn’t save your profile. Try again later.",
   "inviteFailed": "{name} · {reason}",
   "@inviteFailed": {
     "placeholders": {

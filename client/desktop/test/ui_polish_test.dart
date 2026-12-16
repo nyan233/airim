@@ -330,7 +330,8 @@ void main() {
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.textContaining('资料暂时无法保存'), findsOneWidget);
+    expect(find.textContaining('找不到该用户'), findsOneWidget);
+    expect(find.textContaining('资料暂时无法保存'), findsNothing);
     expect(tester.widget<TextField>(name).controller!.text, '林间工作室');
 
     core.failProfile = false;
