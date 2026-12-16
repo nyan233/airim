@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
@@ -166,9 +167,39 @@ func TestComposeAdminManagement(t *testing.T) {
 		t.Fatal("root must change the bootstrap password")
 	}
 	rejected(t, admin, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: bootstrap.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
+	rejected(t, admin, "admin/ExecuteSQL", &pb.ExecuteSQLRequest{SessionToken: bootstrap.SessionToken, Sql: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
 	rejected(t, admin, "admin/GenerateInvitationCodes", &pb.GenerateInvitationCodesRequest{SessionToken: bootstrap.SessionToken, Count: 1, Reason: "before changing password"}, &pb.InvitationCodesResponse{}, "admin", int32(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED))
 	root := changePassword(t, admin, bootstrap.SessionToken, "123456", "ci-root-replacement-password")
 	rootToken := root.SessionToken
+	sql := &pb.ExecuteSQLRequest{SessionToken: rootToken, Sql: "SHOW TABLES"}
+	tables := &pb.ExecuteSQLResponse{}
+	ok(t, admin, "admin/ExecuteSQL", sql, tables)
+	if tables.Database == "" || len(tables.Columns) != 1 || len(tables.Rows) == 0 {
+		t.Fatal("SQL console did not return the database catalog")
+	}
+	if status, _ := business.post(t, "database/Raw", &dbpb.RawRequest{Query: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}); status != http.StatusNotFound {
+		t.Fatalf("public gateway database.Raw returned HTTP %d", status)
+	}
+	sql.Sql = "SELECT * FROM nonexistent_sql_console_table"
+	rejected(t, admin, "admin/ExecuteSQL", sql, &pb.ExecuteSQLResponse{}, "database", int32(dbpb.Failure_SQL_ERROR))
+	sql.Sql, sql.Write = "CREATE TABLE console_test (id INTEGER PRIMARY KEY)", true
+	rejected(t, admin, "admin/ExecuteSQL", sql, &pb.ExecuteSQLResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
+	sql.Reason = "test SQL console"
+	ok(t, admin, "admin/ExecuteSQL", sql, &pb.ExecuteSQLResponse{})
+	sql.Sql = "INSERT INTO console_test (id) VALUES (9007199254740993)"
+	changed := &pb.ExecuteSQLResponse{}
+	ok(t, admin, "admin/ExecuteSQL", sql, changed)
+	if changed.RowsAffected != "1" {
+		t.Fatalf("affected rows: %q", changed.RowsAffected)
+	}
+	sql.Sql, sql.Write = "SELECT id FROM console_test", false
+	rows := &pb.ExecuteSQLResponse{}
+	ok(t, admin, "admin/ExecuteSQL", sql, rows)
+	if len(rows.Rows) != 1 || len(rows.Rows[0].Cells) != 1 || rows.Rows[0].Cells[0].Value != "9007199254740993" {
+		t.Fatal("SQL result lost integer precision")
+	}
+	sql.Sql, sql.Write = "DROP TABLE console_test", true
+	ok(t, admin, "admin/ExecuteSQL", sql, &pb.ExecuteSQLResponse{})
 	// The same valid admin token must not authenticate from an IM header or body.
 	for _, header := range []string{"", "IM_SESSION_ID", "ADMIN_SESSION_ID"} {
 		body, err := jjs.Marshal(&pb.SessionRequest{SessionToken: rootToken})
@@ -267,6 +298,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID, RoleId: role.Role.RoleId, Reason: "allow queries"}, binding)
 	users := &pb.UsersResponse{}
 	ok(t, admin, "admin/ListUsers", listUsers, users)
+	rejected(t, admin, "admin/ExecuteSQL", &pb.ExecuteSQLRequest{SessionToken: staffToken, Sql: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
 	if len(users.Users) != 1 || users.Users[0].GetProfile().GetId() != im.GetProfile().GetId() {
 		t.Fatal("staff query did not return the IM user")
 	}

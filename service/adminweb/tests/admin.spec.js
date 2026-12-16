@@ -98,7 +98,7 @@ async function mock(page, options = {}) {
       PutServiceConfig: { version: 8 },
     };
     response = responses[method] || {};
-    if (options.override) response = options.override(method, body, response);
+    if (options.override) response = await options.override(method, body, response);
     await route.fulfill({ json: response, ...options.http?.(method, body) });
   });
   return requests;
@@ -344,8 +344,8 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
 
   await page.getByRole("button", { name: "全部复制" }).click();
   await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toBe([availableCode, secondCode].join("\n"));
+    .poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/))
+    .toEqual([availableCode, secondCode]);
   await page.getByRole("button", { name: "下一页" }).click();
   await expect(table.getByText(availableCode)).toBeVisible();
   expect(
@@ -434,6 +434,210 @@ test("invitation permission errors are shown and list can recover", async ({
   await dialog.getByRole("button", { name: "生成", exact: true }).click();
   await expect(dialog.getByText("当前账号没有执行该操作的权限")).toBeVisible();
   await expect(dialog.locator("textarea")).toHaveValue("内测用户注册");
+});
+
+function results(columns, values, truncated = false) {
+  return {
+    database: "database", columns, truncated,
+    rows: values.map(row => ({
+      cells: row.map(value => value === null ? { is_null: true } : { value }),
+    })),
+  };
+}
+
+function catalogResponse(method, body, response) {
+  if (method !== "ExecuteSQL") return response;
+  if (body.sql === "SHOW TABLES;")
+    return results(["Table"], [["contacts"], ["users"], ['note"items']]);
+  if (body.sql.startsWith("SHOW COLUMNS"))
+    return results(["Name", "Type", "Nullable", "PrimaryKey"], [
+      ["id", "INTEGER", "false", "true"], ["nickname", "TEXT", "true", "false"],
+    ]);
+  return results(["id", "value", "value", "active"],
+    [["9007199254740993", null, "", "false"], ["2", "NULL", "<img src=x>", "true"]]);
+}
+
+async function editSQL(page, sql) {
+  const editor = page.getByRole("textbox", { name: "SQL 语句" });
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  await page.keyboard.insertText(sql);
+  return editor;
+}
+
+test("SQL catalog, completion, preview and positional results", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const requests = await mock(page, { override: catalogResponse });
+  await login(page);
+  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  const catalog = page.getByRole("region", { name: "数据库目录" });
+  await expect(catalog.getByText("database")).toBeVisible();
+  await catalog.getByPlaceholder("筛选表名").fill("USER");
+  await expect(catalog.getByText("contacts")).toHaveCount(0);
+  await catalog.getByRole("button", { name: "users", exact: true }).click();
+  await expect(catalog.getByText("nickname")).toBeVisible();
+  const editor = await editSQL(page, "sel");
+  await page.getByRole("button", { name: "补全" }).click();
+  await page.getByRole("option", { name: /SELECT/i }).first().click();
+  await expect(editor).toHaveText("SELECT");
+  await page.keyboard.insertText(" nick");
+  await page.getByRole("button", { name: "补全" }).click();
+  await page.getByRole("option", { name: /nickname/ }).click();
+  await page.keyboard.insertText(" FROM use");
+  await page.getByRole("button", { name: "补全" }).click();
+  await page.getByRole("option", { name: /users/ }).click();
+  await expect(editor).toHaveText("SELECT nickname FROM users");
+  await editor.press("ControlOrMeta+Enter");
+  const table = page.getByRole("table", { name: "SQL 查询结果" });
+  await expect(table.getByRole("cell", { name: "9007199254740993" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "value" })).toHaveCount(2);
+  await expect(table.getByText("空字符串")).toBeVisible();
+  await expect(table.locator("em").getByText("NULL")).toHaveCount(1);
+  await expect(table.getByText("<img src=x>")).toBeVisible();
+  await expect(table.locator("img")).toHaveCount(0);
+  await catalog.getByPlaceholder("筛选表名").fill("");
+  await catalog.getByRole("button", { name: '预览 note"items' }).click();
+  await expect(page.getByText('SELECT * FROM "note""items" LIMIT 100;')).toBeVisible();
+  await expect(editor).toHaveText("SELECT nickname FROM users");
+  await page.getByRole("button", { name: "载入编辑器" }).click();
+  await expect(editor).toHaveText('SELECT * FROM "note""items" LIMIT 100;');
+  const calls = requests.filter(r => r.method === "ExecuteSQL");
+  expect(calls.map(c => c.body.sql)).toEqual([
+    "SHOW TABLES;", 'SHOW COLUMNS FROM "users"', "SELECT nickname FROM users",
+    'SELECT * FROM "note""items" LIMIT 100;',
+  ]);
+  expect(calls.every(c => c.headers.admin_session_id === "test-session" && !c.body.write)).toBe(true);
+  expect(errors).toEqual([]);
+  await page.screenshot({ path: "test-results/sql-console.png", fullPage: true });
+});
+
+test("SQL changes require confirmation and failures keep the draft", async ({ page }) => {
+  const uncertain = "UPDATE users SET active = false WHERE id = 1";
+  const requests = await mock(page, {
+    http(method, body) {
+      if (method === "ExecuteSQL" && body.sql === uncertain) return { status: 504 };
+    },
+    override(method, body, response) {
+      if (method === "ExecuteSQL") {
+        if (body.sql === uncertain) return { error: "upstream request timed out" };
+        if (body.write) return { rows_affected: "1", last_insert_id: "9007199254740993" };
+        if (body.sql === "SELECT nope")
+          return { status: { source: "database", code: 4, message: "unknown column" } };
+        if (body.sql === "SELECT 0") return results(["n"], []);
+        if (body.sql === "SELECT 1") return results(["n"], [["1"]], true);
+      }
+      return catalogResponse(method, body, response);
+    },
+  });
+  await login(page);
+  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  const sql = "/* test */ INSERT INTO users (id) VALUES (1)";
+  const editor = await editSQL(page, sql);
+  await editor.press("ControlOrMeta+Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("textarea:disabled")).toHaveValue(sql);
+  expect(requests.some(r => r.body.sql === sql)).toBe(false);
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await page.getByRole("button", { name: /^运行/ }).click();
+  await dialog.locator("textarea:enabled").fill(" 测试写入 ");
+  await dialog.getByRole("button", { name: "确认执行" }).click();
+  await expect(page.getByText("插入 ID", { exact: false })).toBeVisible();
+  expect(requests.filter(r => r.body.write).map(r => r.body)).toEqual([
+    { sql, write: true, reason: "测试写入" },
+  ]);
+  await editSQL(page, "SELECT nope");
+  await editor.press("ControlOrMeta+Enter");
+  await expect(page.getByText(/unknown column.*database \/ 4/)).toBeVisible();
+  await expect(editor).toHaveText("SELECT nope");
+  await editSQL(page, "SELECT 0");
+  await editor.press("ControlOrMeta+Enter");
+  await expect(page.getByText("查询成功，没有匹配的记录")).toBeVisible();
+  await editSQL(page, "SELECT 1");
+  await editor.press("ControlOrMeta+Enter");
+  await expect(page.getByText(/结果已截断/)).toBeVisible();
+  await editSQL(page, uncertain);
+  await editor.press("ControlOrMeta+Enter");
+  await dialog.locator("textarea:enabled").fill("测试超时");
+  await dialog.getByRole("button", { name: "确认执行" }).click();
+  await expect(dialog.getByText(/写入结果未确认/)).toBeVisible();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(editor).toHaveText(uncertain);
+  expect(requests.filter(r => r.body.sql === uncertain)).toHaveLength(1);
+});
+
+test("SQL ignores stale fields and runs only the selection once", async ({ page }) => {
+  let finishColumns, finishQuery;
+  const slowColumns = new Promise(resolve => { finishColumns = resolve; });
+  const slowQuery = new Promise(resolve => { finishQuery = resolve; });
+  const requests = await mock(page, {
+    async override(method, body, response) {
+      if (body.sql === 'SHOW COLUMNS FROM "users"') {
+        await slowColumns;
+        return results(["Name", "Type", "Nullable", "PrimaryKey"], [
+          ["old_field", "TEXT", "true", "false"],
+        ]);
+      }
+      if (body.sql === "SELECT 42") {
+        await slowQuery;
+        return results(["n"], [["42"]]);
+      }
+      return catalogResponse(method, body, response);
+    },
+  });
+  await login(page);
+  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  const catalog = page.getByRole("region", { name: "数据库目录" });
+  await catalog.getByRole("button", { name: "users", exact: true }).click();
+  await expect(catalog.getByText("正在读取字段…")).toBeVisible();
+  await catalog.getByRole("button", { name: "contacts", exact: true }).click();
+  await expect(catalog.getByText("nickname")).toBeVisible();
+  finishColumns();
+  const editor = await editSQL(page, "DELETE FROM users;\nSELECT 42");
+  await editor.press("Shift+Home");
+  await expect(page.getByRole("button", { name: "运行选中" })).toBeVisible();
+  await editor.press("ControlOrMeta+Enter");
+  await expect(page.getByText("执行中…")).toBeVisible();
+  await editor.press("ControlOrMeta+Enter");
+  finishQuery();
+  await expect(page.getByRole("cell", { name: "42" })).toBeVisible();
+  await expect(catalog.getByText("old_field")).toHaveCount(0);
+  expect(requests.filter(r => r.body.sql === "SELECT 42")).toHaveLength(1);
+  expect(requests.some(r => r.body.sql?.includes("DELETE"))).toBe(false);
+});
+
+test("SQL console is root-only on direct navigation", async ({ page }) => {
+  const requests = await mock(page, { account: { account: "operator", root: false } });
+  await login(page);
+  await expect(page.locator(".sidebar-container").getByText("SQL 控制台")).toHaveCount(0);
+  await page.goto("/admin/#/sql");
+  await expect(page.getByText("此页面仅根管理员可访问")).toBeVisible();
+  expect(requests.some(r => r.method === "ExecuteSQL")).toBe(false);
+});
+
+test("SQL mobile catalog recovery and wide results", async ({ page }) => {
+  let offline = true;
+  await mock(page, {
+    override(method, body, response) {
+      if (method === "ExecuteSQL" && offline)
+        return { status: { source: "gateway", code: 10005 } };
+      return catalogResponse(method, body, response);
+    },
+    http(method) {
+      if (method === "ExecuteSQL" && offline) return { status: 503 };
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.getByRole("button", { name: "切换导航" }).click();
+  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  await expect(page.getByText(/业务网关暂不可用/)).toBeVisible();
+  offline = false;
+  await page.getByRole("button", { name: "重新加载" }).click();
+  await page.getByRole("button", { name: "预览 users" }).click();
+  await expect(page.getByRole("cell", { name: "9007199254740993" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: "test-results/sql-mobile.png", fullPage: true });
 });
 
 test("gateway route filters and versioned limits", async ({ page }) => {

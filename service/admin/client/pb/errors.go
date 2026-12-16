@@ -57,3 +57,6 @@ func (r *MerchantResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *BotDeliveriesResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *BotDeliveriesResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *ExecuteSQLResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *ExecuteSQLResponse) SetStatus(s *Status) { r.Status = s }

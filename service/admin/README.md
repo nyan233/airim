@@ -23,6 +23,7 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
 | 请求日志 | `QueryRequestLogs` | `admin.infra.logs.read` |
 | JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
+| SQL 控制台 | `ExecuteSQL` | root |
 | 网关接口和限流查询 | `ListGatewayRoutes`、`GetGatewayRateLimit` | `admin.gateway.read` |
 | 修改或恢复限流 | `UpdateGatewayRateLimit`、`ResetGatewayRateLimit` | `admin.gateway.write` |
 
@@ -35,5 +36,13 @@ IM 用户注册需要管理员生成的一次性邀请码。管理台可以单�
 配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。日志查询按请求 ID 返回最近 24 小时内的调用链，需配置 `AIRIM_VICTORIALOGS_URL`。
 
 限流以 `service/method` 标识，按接口对各已验证 IM 用户或匿名来源 IP 分别计数。目录显示接口的服务类型、可见性、默认与当前的速率和突发容量。只有外部业务接口可以覆盖限流。修改或恢复默认时提交读取时的 `version` 和变更原因。版本冲突后重新读取接口配置。
+
+## SQL 控制台
+
+`ExecuteSQL` 仅允许已改密的根管理员使用。它可以访问当前库中的所有表，包括账号和会话数据。所有 SQL 都交给内部 `database.Raw` 执行，每次一条，支持的语法以 sokv/sql 为准。
+
+默认通过 `RawRequest.query` 只读执行。响应带实际库名，列名与行内单元格按位置对应。整数和写入统计使用十进制字符串，时间使用 UTC RFC3339，二进制值加 `base64:` 前缀，NULL 通过 `is_null` 标识。查询被截断时返回 `truncated=true`。
+
+写入或修改表结构须显式提交 `write=true` 和非空的 `reason`（最多 512 字节）。成功后记录管理员 ID、库名和原因。SQL 和结果集不写入 RPC 快照。不要将敏感数据填入审计原因。
 
 网关响应保留源服务、错误码和说明。Go 调用方可用 `errors.As` 取出 `*rpc.RemoteError`。接口字段见 [admin PB](../../pb/admin/api.proto)。

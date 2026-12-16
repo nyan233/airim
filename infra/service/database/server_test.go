@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func testServer(t *testing.T, timeout time.Duration) *Server {
 		t.Fatal(err)
 	}
 	db := sql.OpenDB(sokvsql.NewConnector(kv))
-	s := newServer(db, timeout)
+	s := newServer(db, "test", timeout)
 	t.Cleanup(func() {
 		if err := s.closeTransactions(); err != nil {
 			t.Error(err)
@@ -79,6 +80,78 @@ func TestConflictingWriteReportsTypedFailure(t *testing.T) {
 	}
 	if res, err := s.Commit(ctx, &pb.EndRequest{Transaction: first}); err != nil || res.GetFailure() != nil {
 		t.Fatalf("commit first write: %v, %v", res, err)
+	}
+}
+
+func TestRawQuery(t *testing.T) {
+	s := testServer(t, time.Second)
+	ctx := t.Context()
+	query := func(sql string, args ...*pb.Value) *pb.SelectResponse {
+		t.Helper()
+		response, err := s.Raw(ctx, &pb.RawRequest{Query: sql, Arguments: args})
+		if err != nil || response.GetDatabase() != "test" || response.GetFailure() != nil || response.GetResultSet() == nil {
+			t.Fatalf("%s: %v, %v", sql, response, err)
+		}
+		return response.ResultSet
+	}
+	tables := query("SHOW TABLES")
+	if len(tables.Rows) != 1 || tables.Rows[0].Values[0].GetTextValue() != "users" {
+		t.Fatalf("unexpected tables: %v", tables)
+	}
+	columns := query(`SHOW COLUMNS FROM "users"`)
+	if len(columns.Rows) != 4 || columns.Rows[0].Values[0].GetTextValue() != "id" {
+		t.Fatalf("unexpected columns: %v", columns)
+	}
+	empty := query("SELECT id, note FROM users")
+	if len(empty.Columns) != 2 || len(empty.Rows) != 0 || empty.Truncated {
+		t.Fatalf("empty result: %v", empty)
+	}
+	inserted, err := s.Raw(ctx, &pb.RawRequest{Sql: "INSERT INTO users (active) VALUES (?)", Arguments: []*pb.Value{value(t, false)}})
+	if err != nil || inserted.GetFailure() != nil || inserted.GetRowsAffected() != 1 || inserted.GetLastInsertId() != 1 || inserted.GetResultSet() != nil {
+		t.Fatalf("insert: %v, %v", inserted, err)
+	}
+	for _, request := range []*pb.RawRequest{
+		{Query: "/* read */ DELETE FROM users"},
+		{Query: "SELECT * FROM users; DELETE FROM users"},
+		{Query: "SELECT * FROM missing"},
+		{Query: "SHOW TABLES", Sql: "DELETE FROM users"},
+	} {
+		got, err := s.Raw(ctx, request)
+		if err != nil || got.GetFailure() == nil || got.GetResultSet() != nil {
+			t.Fatalf("bad query: %v, %v", got, err)
+		}
+	}
+	got := query("/* read */ SELECT id, active, data FROM users WHERE id = ?", value(t, int64(1)))
+	if len(got.Rows) != 1 || got.Rows[0].Values[0].GetIntegerValue() != 1 ||
+		!proto.Equal(got.Rows[0].Values[1], value(t, false)) || !proto.Equal(got.Rows[0].Values[2], value(t, nil)) {
+		t.Fatalf("unexpected values after rejected mutations: %v", got)
+	}
+}
+
+func TestRawQueryBounds(t *testing.T) {
+	s := testServer(t, time.Second)
+	ctx := t.Context()
+	sql := "INSERT INTO users (note) VALUES " + strings.Repeat("('test'),", maxRawRows) + "('extra')"
+	if res, err := s.Raw(ctx, &pb.RawRequest{Sql: sql}); err != nil || res.GetFailure() != nil {
+		t.Fatalf("seed rows: %v, %v", res, err)
+	}
+	for _, tc := range []struct {
+		query     string
+		count     int
+		truncated bool
+	}{
+		{"SELECT id FROM users", maxRawRows, true},
+		{fmt.Sprintf("SELECT id FROM users LIMIT %d", maxRawRows), maxRawRows, false},
+	} {
+		res, err := s.Raw(ctx, &pb.RawRequest{Query: tc.query})
+		got := res.GetResultSet()
+		if err != nil || res.GetFailure() != nil || len(got.GetRows()) != tc.count || got.GetTruncated() != tc.truncated {
+			t.Fatalf("%s: rows %d, truncated %t, %v, %v", tc.query, len(got.GetRows()), got.GetTruncated(), res.GetFailure(), err)
+		}
+	}
+	large, err := s.Raw(ctx, &pb.RawRequest{Query: "SELECT ? AS data", Arguments: []*pb.Value{value(t, strings.Repeat("x", maxRawBytes))}})
+	if err != nil || large.GetFailure() != nil || !large.GetResultSet().GetTruncated() || len(large.GetResultSet().GetRows()) != 0 {
+		t.Fatalf("oversized row: %v, %v", large.GetFailure(), err)
 	}
 }
 

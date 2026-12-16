@@ -84,7 +84,7 @@ type rpcCallState struct {
 	method      string
 	started     time.Time
 	request     []slog.Attr
-	omitPayload bool
+	omitPayload string
 }
 
 type rpcCallStateKey struct{}
@@ -105,9 +105,9 @@ func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming
 		callCtx:     callCtx,
 		method:      pctx.ServiceName,
 		started:     time.Now(),
-		omitPayload: omitSensitivePayload(pctx.ServiceName, args[1:]),
+		omitPayload: payloadOmission(pctx.ServiceName, args[1:]),
 	}
-	if config := *rpcLogConfig.Load(); !state.omitPayload && config.RequestMaxBytes > 0 && len(args) > 1 {
+	if config := *rpcLogConfig.Load(); state.omitPayload == "" && config.RequestMaxBytes > 0 && len(args) > 1 {
 		state.request = payloadAttrs("req", args[1:], config.RequestMaxBytes)
 	}
 	pctx.SetValue(rpcCallStateKey{}, state)
@@ -135,10 +135,10 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 		attrs = append(attrs, slog.String("remote_addr", remote.String()))
 	}
 
-	if state.omitPayload {
-		attrs = append(attrs, slog.String("payload_omitted", "invitation_credentials"))
+	if state.omitPayload != "" {
+		attrs = append(attrs, slog.String("payload_omitted", state.omitPayload))
 	}
-	if config := *rpcLogConfig.Load(); !state.omitPayload && config.ResponseMaxBytes > 0 {
+	if config := *rpcLogConfig.Load(); state.omitPayload == "" && config.ResponseMaxBytes > 0 {
 		response := results
 		if n := len(response); n > 0 && isErrorValue(response[n-1]) {
 			response = response[:n-1]
@@ -159,6 +159,16 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 	attrs = append(attrs, slog.String("status", status))
 	slog.Default().LogAttrs(state.callCtx, level, "rpc", attrs...)
 	return nil
+}
+
+func payloadOmission(method string, args []reflect.Value) string {
+	if method == "admin.ExecuteSQL" || method == "database.Raw" {
+		return "sql"
+	}
+	if omitSensitivePayload(method, args) {
+		return "invitation_credentials"
+	}
+	return ""
 }
 
 // Invitation codes, signing keys and callback URLs may also occur in unnamed

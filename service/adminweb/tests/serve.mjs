@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { resolve, extname } from "node:path";
+import { resolve, extname, sep } from "node:path";
 const root = resolve("dist");
 createServer(async (req, res) => {
   try {
@@ -9,7 +9,7 @@ createServer(async (req, res) => {
       decodeURIComponent(req.url.split("?")[0]).replace(/^\/admin\//, "") ||
         "index.html",
     );
-    if (!path.startsWith(root + "/")) {
+    if (!path.startsWith(root + sep)) {
       res.writeHead(404).end();
       return;
     }

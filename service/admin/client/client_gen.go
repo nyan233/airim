@@ -342,3 +342,11 @@ func (c *Client) ResetGatewayRateLimit(ctx context.Context, req *pb.ResetGateway
 	}
 	return response, nil
 }
+
+func (c *Client) ExecuteSQL(ctx context.Context, req *pb.ExecuteSQLRequest) (*pb.ExecuteSQLResponse, error) {
+	response := new(pb.ExecuteSQLResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ExecuteSQL", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

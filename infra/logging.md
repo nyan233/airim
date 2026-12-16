@@ -202,6 +202,8 @@ func IsSensitiveKey(key string) bool
 
 邀请码管理 RPC（admin 的 Generate/List/DisableInvitationCode(s) 和 user 对应的 Admin 方法）不记录请求/响应快照，只保留调用链、耗时与状态；database 对 `user_invitation_codes` 表的 Insert/Select/Update/Delete 同样关闭快照，并记录 `payload_omitted=invitation_credentials`。注册请求中的 `invitation_code` 字段替换为 `[REDACTED]`。
 
+`admin.ExecuteSQL` 和 `database.Raw` 跳过请求和响应快照，标记 `payload_omitted=sql`。SQL 字面量和任意查询结果可能含敏感信息。管理服务另行记录已提交变更的管理员 ID、库名与审计原因。
+
 数据存储类服务的 RPC 负载就是应用数据本身，按字段名脱敏无法覆盖任意行列值，因此 Compose 默认对 `database` 和 `metakv` 设置 `AIRIM_RPC_LOG_REQ_MAX_BYTES=0`、`AIRIM_RPC_LOG_RSP_MAX_BYTES=0`，只保留方法、耗时、调用链等元数据；需要排查具体请求/响应时再临时开启。其他服务（user、storage、nameserver 等）继续使用默认快照并做字段脱敏。
 
 这样对一次请求可以有两种查法：

@@ -138,6 +138,10 @@ service admin {
   rpc ResetGatewayRateLimit(ResetGatewayRateLimitRequest) returns (GatewayRateLimitResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc ExecuteSQL(ExecuteSQLRequest) returns (ExecuteSQLResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "sql.go";
+  }
 }
 
 enum ErrorCode {
@@ -284,3 +288,28 @@ message MerchantRequest {
 }
 message MerchantResponse { airim.common.Status status = 1; int64 merchant_id = 2; }
 message BotDeliveriesResponse { airim.common.Status status = 1; repeated airim.bot.Delivery deliveries = 2; }
+
+message ExecuteSQLRequest {
+  string session_token = 1;
+  string sql = 2;
+  // Without an explicit write and a reason only a query can run.
+  bool write = 3;
+  string reason = 4;
+}
+
+// Display values are positional so duplicate column names survive. Decimal
+// strings preserve full-width integers across the browser JSON boundary.
+message SQLCell {
+  string value = 1;
+  bool is_null = 2;
+}
+message SQLRow { repeated SQLCell cells = 1; }
+message ExecuteSQLResponse {
+  airim.common.Status status = 1;
+  string database = 2;
+  repeated string columns = 3;
+  repeated SQLRow rows = 4;
+  bool truncated = 5;
+  string rows_affected = 6;
+  string last_insert_id = 7;
+}

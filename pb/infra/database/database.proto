@@ -123,6 +123,9 @@ message MutationResponse {
   int64 rows_affected = 1;
   int64 last_insert_id = 2;
   Failure failure = 3;
+  // Only Raw reports the open database and, for queries, a result set.
+  string database = 4;
+  SelectResponse result_set = 5;
 }
 
 message SelectRequest {
@@ -143,6 +146,7 @@ message SelectResponse {
   repeated string columns = 1;
   repeated Row rows = 2;
   Failure failure = 3;
+  bool truncated = 4;
 }
 
 message BeginRequest {
@@ -164,10 +168,11 @@ message EndResponse {
   Failure failure = 1;
 }
 
-// RawRequest executes maintenance SQL. Using Raw for table/index DDL is a
-// convention; the server does not restrict the statement type.
+// Set exactly one of sql (Exec) or query (read-only Query). A separate field
+// prevents an older server from executing a read request as a mutation.
 message RawRequest {
   reserved 1;
   string sql = 2;
   repeated Value arguments = 3;
+  string query = 4;
 }

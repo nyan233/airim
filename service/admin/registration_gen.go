@@ -77,6 +77,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "GetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UpdateGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ResetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ExecuteSQL", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -273,6 +274,11 @@ func (m *rpcHandlers) UpdateGatewayRateLimit(ctx *lrpcctx.Context, req *pb.Updat
 
 func (m *rpcHandlers) ResetGatewayRateLimit(ctx *lrpcctx.Context, req *pb.ResetGatewayRateLimitRequest) (*pb.GatewayRateLimitResponse, error) {
 	response, err := m.server.ResetGatewayRateLimit(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ExecuteSQL(ctx *lrpcctx.Context, req *pb.ExecuteSQLRequest) (*pb.ExecuteSQLResponse, error) {
+	response, err := m.server.ExecuteSQL(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

@@ -24,6 +24,7 @@ const initialPassword = "123456"
 
 type Server struct {
 	db          *db.ORM
+	database    *db.Client
 	users       *user.Client
 	gateway     *gateway.Client
 	permissions *permission.Client
@@ -40,8 +41,10 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	databaseAddr := os.Getenv("AIRIM_DATABASE_ADDR")
 	s := &Server{
-		db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
+		db: db.NewORM(databaseAddr), database: db.NewClient(databaseAddr),
+		users:       user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		permissions: permission.NewClient(os.Getenv("AIRIM_PERMISSION_ADDR")), registry: registry,
 		nameserver: nameserver.NewClient(os.Getenv("AIRIM_NAMESERVER_ADDR")),
 		mq:         mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),

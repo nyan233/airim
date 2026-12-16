@@ -66,6 +66,13 @@ export const pages = [
     group: "系统运维",
   },
   {
+    id: "sql",
+    title: "SQL 控制台",
+    icon: "el-icon-coin",
+    group: "系统运维",
+    root: true,
+  },
+  {
     id: "config",
     title: "服务配置",
     icon: "el-icon-setting",

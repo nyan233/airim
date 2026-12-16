@@ -218,6 +218,24 @@ func TestRPCAccessLogProtectsInvitations(t *testing.T) {
 	}
 }
 
+func TestRPCAccessLogOmitsSQL(t *testing.T) {
+	for _, method := range []string{"admin.ExecuteSQL", "database.Raw"} {
+		t.Run(method, func(t *testing.T) {
+			buf := captureLogs(t)
+			ctx := lrpcctx.NewContext(t.Context())
+			ctx.ServiceName = method
+			logger := &accessLog{}
+			req := &dbpb.RawRequest{Query: "SELECT 'private-value'"}
+			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(req)}, nil)
+			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(wrapperspb.String("private-value"))}, nil)
+			record := findRPCRecord(t, buf.Bytes(), method)
+			if record["payload_omitted"] != "sql" || record["req"] != nil || record["rsp"] != nil || strings.Contains(buf.String(), "private-value") {
+				t.Fatal("expected only SQL call metadata")
+			}
+		})
+	}
+}
+
 func TestTruncateUTF8KeepsValidBoundaries(t *testing.T) {
 	input := []byte("日志-infrastructure")
 	for _, limit := range []int{1, 4, 8, 12, len(input)} {

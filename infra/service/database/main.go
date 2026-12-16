@@ -29,7 +29,8 @@ func run(ctx context.Context) (err error) {
 	if err := os.MkdirAll(root, 0o750); err != nil {
 		return err
 	}
-	kv, err := sokv.Open(sokv.Config{RootDir: root, Name: "database"})
+	config := sokv.Config{RootDir: root, Name: "database"}
+	kv, err := sokv.Open(config)
 	if err != nil {
 		return err
 	}
@@ -39,7 +40,7 @@ func run(ctx context.Context) (err error) {
 	if err := db.PingContext(ctx); err != nil {
 		return err
 	}
-	server := newServer(db, idleTimeout)
+	server := newServer(db, config.Name, idleTimeout)
 	metrics.Register(ctx,
 		metrics.Gauge("database_open_transactions", "Active explicit SQL transactions.", func() float64 {
 			server.mu.Lock()

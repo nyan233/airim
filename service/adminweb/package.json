@@ -11,6 +11,12 @@
     "test": "node --test tests/proxy.test.mjs tests/provider.test.mjs && playwright test"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-sql": "6.10.0",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
     "vue": "2.7.16",
     "vue-router": "3.6.5",
     "vuex": "3.6.2",
