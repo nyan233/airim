@@ -6,6 +6,25 @@
   "send": "Send",
   "chatClosed": "This chat is closed.",
   "checkDevice": "The recipient device is offline or its identity changed. Select and verify it again.",
+  "photosDenied": "Check photo access in settings or select a file instead.",
+  "pickerFailed": "Couldn’t open the selection. Choose another file.",
+  "pickerIncomplete": "Photo selection wasn’t completed. {reason}",
+  "@pickerIncomplete": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "pickerRestoreFailed": "Couldn’t restore the photo selection. {reason}",
+  "@pickerRestoreFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "pickerInterrupted": "Photo selection was interrupted. Select again in the current account and chat.",
   "paginationFailed": "Can’t load more. Refresh and try again.",
   "visibilityUnavailable": "Can’t load the current visibility setting.",
   "reopenPage": "This page has changed. Open it again.",

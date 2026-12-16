@@ -12,6 +12,7 @@ import 'media_bubble.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 import 'timeline_media.dart';
+import '../l10n/strings.dart';
 
 enum PostKind {
   image('图文', Icons.photo_outlined),
@@ -68,6 +69,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
   );
   Future<void> pick({bool movie = false}) async {
     if (frozen) return;
+    final strings = context.l10n;
     setState(() {
       stage = '正在选择…';
       error = null;
@@ -141,7 +143,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
         }
       }
     } catch (e) {
-      if (valid) error = e is StateError ? e.message : pickerErrorMessage(e);
+      if (valid) {
+        error = e is StateError ? e.message : pickerErrorMessage(e, strings);
+      }
     } finally {
       if (mounted) setState(() => stage = null);
     }

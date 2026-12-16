@@ -11,6 +11,7 @@ import '../generated/message/api.pb.dart' as msg;
 import 'theme.dart';
 import 'adaptive_dialog.dart';
 import 'platform_media.dart';
+import '../l10n/strings.dart';
 
 Future<void> composeAttachment(
   BuildContext context,
@@ -46,9 +47,9 @@ Future<void> composeAttachment(
     }
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(pickerErrorMessage(error))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(pickerErrorMessage(error, context.l10n))),
+      );
     }
     return;
   }

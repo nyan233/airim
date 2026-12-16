@@ -11,6 +11,7 @@ import 'core/account_catalog.dart';
 import 'core/chat_model.dart';
 import 'core/native_core.dart';
 import 'core/platform_state.dart';
+import 'l10n/strings.dart';
 import 'ui/app.dart';
 import 'ui/platform_media.dart';
 
@@ -74,13 +75,14 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       unawaited(windowManager.setPreventClose(true));
     }
     unawaited(initialize());
-    if (Platform.isAndroid) unawaited(checkInterruptedPhotoSelection());
   }
 
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   Future<void> checkInterruptedPhotoSelection() async {
-    final notice = await interruptedPhotoSelection(ImagePicker());
+    final nav = navigatorKey.currentContext;
+    if (nav == null) return;
+    final notice = await interruptedPhotoSelection(ImagePicker(), nav.l10n);
     if (notice == null || !mounted) return;
     await WidgetsBinding.instance.endOfFrame;
     if (mounted) {
@@ -101,6 +103,11 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           : Directory(supportOverride);
       await support.create(recursive: true);
       await excludeMobileStateFromBackup(support);
+      if (Platform.isAndroid) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(checkInterruptedPhotoSelection());
+        });
+      }
       catalog = AccountCatalog(support);
       await catalog.load();
       slot = catalog.active(gateway);

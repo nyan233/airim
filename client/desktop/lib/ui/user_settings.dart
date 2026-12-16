@@ -6,6 +6,7 @@ import 'avatar_editor.dart';
 import 'platform_media.dart';
 import 'adaptive_dialog.dart';
 import 'theme.dart';
+import '../l10n/strings.dart';
 
 Future<void> showUserSettings(
   BuildContext context,
@@ -145,7 +146,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = pickerErrorMessage(e));
+      if (mounted) setState(() => error = pickerErrorMessage(e, context.l10n));
     } finally {
       if (mounted) setState(() => editingAvatar = false);
     }

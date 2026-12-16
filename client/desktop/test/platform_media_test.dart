@@ -1,10 +1,11 @@
 import 'dart:io';
 
+import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/platform_media.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _LostDataPicker extends ImagePicker {
   final LostDataResponse result;
@@ -20,12 +21,15 @@ void main() {
   test('requests a fresh choice for a recovered Android selection', () async {
     final file = XFile('/tmp/photo.jpg');
     final picker = _LostDataPicker(LostDataResponse(files: [file]));
-    expect(await interruptedPhotoSelection(picker), contains('重新选择'));
+    expect(
+      await interruptedPhotoSelection(picker, defaultStrings),
+      contains('重新选择'),
+    );
   });
 
   test('keeps startup quiet when there is no lost selection', () async {
     final picker = _LostDataPicker(LostDataResponse.empty());
-    expect(await interruptedPhotoSelection(picker), isNull);
+    expect(await interruptedPhotoSelection(picker, defaultStrings), isNull);
   });
 
   test('explains photo permission errors recovered on startup', () async {
@@ -34,7 +38,10 @@ void main() {
         exception: PlatformException(code: 'photo_access_denied'),
       ),
     );
-    expect(await interruptedPhotoSelection(picker), contains('照片权限'));
+    expect(
+      await interruptedPhotoSelection(picker, defaultStrings),
+      contains('照片权限'),
+    );
   });
 
   testWidgets('source sheet can be dismissed or return the chosen source', (

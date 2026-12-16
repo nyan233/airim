@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/strings.dart';
+
 bool get usesMobileMediaPicker => Platform.isAndroid || Platform.isIOS;
 
 enum MediaSource { album, files }
@@ -38,26 +40,29 @@ Future<MediaSource?> chooseMediaSource(
   ),
 );
 
-String pickerErrorMessage(Object error) {
+String pickerErrorMessage(Object error, AppLocalizations l10n) {
   if (error is PlatformException && error.code.startsWith('photo_access')) {
-    return '无法访问相册。请检查系统照片权限，或从文件中选择。';
+    return l10n.photosDenied;
   }
-  return '无法打开所选内容，请重新选择。';
+  return l10n.pickerFailed;
 }
 
 /// Android may return a selection from a destroyed activity. Its original
 /// account and conversation cannot be confirmed, so require a fresh selection.
-Future<String?> interruptedPhotoSelection(ImagePicker picker) async {
+Future<String?> interruptedPhotoSelection(
+  ImagePicker picker,
+  AppLocalizations l10n,
+) async {
   try {
     final recovery = await picker.retrieveLostData();
     if (recovery.isEmpty) return null;
     if (recovery.exception case final error?) {
-      return '上次相册选择未完成。 ${pickerErrorMessage(error)}';
+      return l10n.pickerIncomplete(pickerErrorMessage(error, l10n));
     }
   } catch (error) {
-    return '无法恢复上次相册选择。 ${pickerErrorMessage(error)}';
+    return l10n.pickerRestoreFailed(pickerErrorMessage(error, l10n));
   }
-  return '上次相册选择已中断，请在当前账号和页面重新选择。';
+  return l10n.pickerInterrupted;
 }
 
 Rect shareOrigin(BuildContext context) {

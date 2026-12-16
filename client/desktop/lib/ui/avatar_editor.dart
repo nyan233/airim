@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'adaptive_dialog.dart';
 import 'platform_media.dart';
 import 'theme.dart';
+import '../l10n/strings.dart';
 
 const _maxSourceBytes = 20 * 1024 * 1024;
 const _avatarSize = 512;
@@ -231,7 +232,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     } on FormatException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (e) {
-      if (mounted) setState(() => error = pickerErrorMessage(e));
+      if (mounted) setState(() => error = pickerErrorMessage(e, context.l10n));
     } finally {
       if (mounted) setState(() => loading = false);
     }
