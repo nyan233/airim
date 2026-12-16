@@ -13,6 +13,8 @@ import 'secret_store.dart';
 
 export 'secret_store.dart';
 
+enum DecryptionFailure { notRecipient, failed }
+
 class PrivacyController {
   final ClientCore core;
   final SecretStore store;
@@ -23,7 +25,7 @@ class PrivacyController {
   bool ready = false;
   Map<String, dynamic> record = {};
   final Map<String, String> cleartext = {};
-  final Map<String, String> failures = {};
+  final Map<String, DecryptionFailure> failures = {};
   final Map<String, List<k.Bundle>> peers = {};
   String fingerprint(k.Bundle b) =>
       b.fingerprint.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
@@ -282,7 +284,7 @@ class PrivacyController {
       final key = cacheKey(c, e);
       if (cleartext.containsKey(key)) continue;
       if (!e.content.hasEncrypted() || e.content.encrypted.envelopes.isEmpty) {
-        failures[key] = '[私密消息未发送给此设备]';
+        failures[key] = DecryptionFailure.notRecipient;
         continue;
       }
       try {
@@ -326,7 +328,7 @@ class PrivacyController {
         cleartext[key] = opened.text;
         failures.remove(key);
       } catch (_) {
-        failures[key] = '[私密消息无法解密，请检查设备身份或本机密钥]';
+        failures[key] = DecryptionFailure.failed;
       }
     }
   }

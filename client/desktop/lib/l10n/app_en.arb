@@ -34,6 +34,7 @@
   "status": "Status",
   "other": "Other",
   "send": "Send",
+  "file": "File",
   "createAccount": "Create your account",
   "signInTitle": "Sign in to AirIM",
   "enterAccount": "Enter your account.",
@@ -50,7 +51,16 @@
   "signIn": "Sign in",
   "backToSignIn": "Already registered? Sign in",
   "goToRegister": "New to AirIM? Create an account",
+  "cardPreview": "[Contact] {name}",
+  "@cardPreview": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
   "chatClosed": "This chat is closed.",
+  "generating": "Generating…",
   "checkDevice": "The recipient device is offline or its identity changed. Select and verify it again.",
   "photosDenied": "Check photo access in settings or select a file instead.",
   "pickerFailed": "Couldn’t open the selection. Choose another file.",
@@ -78,6 +88,8 @@
   "ok": "OK",
   "paginationFailed": "Can’t load more. Refresh and try again.",
   "visibilityUnavailable": "Can’t load the current visibility setting.",
+  "video": "Video",
+  "image": "Image",
   "reopenPage": "This page has changed. Open it again.",
   "postUnavailable": "This post is no longer available.",
   "language": "Language",
@@ -89,7 +101,16 @@
   "startupFailed": "AirIM couldn’t start",
   "startupHint": "Check your device storage and app permissions, then try again.",
   "catalogFailed": "Couldn’t save the account list. Check device storage.",
+  "messageRecalled": "Message recalled",
+  "botReply": "[Bot reply]",
+  "voice": "Voice",
+  "encryptedMessage": "Encrypted message",
   "message": "Message",
+  "privateLink": "[Private link]",
+  "privateAttachment": "[Private attachment]",
+  "decrypting": "[Decrypting private message…]",
+  "notRecipient": "[Private message not sent to this device]",
+  "decryptionFailed": "[Can’t decrypt this message. Check your device identity or local key.]",
   "groupId": "Group {id}",
   "@groupId": {
     "placeholders": {

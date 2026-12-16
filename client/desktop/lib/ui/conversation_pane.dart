@@ -21,6 +21,7 @@ import 'emoji_picker.dart';
 import 'conversation_settings.dart';
 import 'media_composer.dart';
 import 'media_bubble.dart';
+import '../l10n/strings.dart';
 
 class ConversationDraftController extends TextEditingController {
   bool _sending = false;
@@ -598,9 +599,12 @@ class _ConversationPaneState extends State<ConversationPane> {
           const PopupMenuItem(value: 'revoke', child: Text('撤回')),
       ],
     );
+    if (!mounted) return;
     if (choice == 'copy') {
       await Clipboard.setData(
-        ClipboardData(text: model.displayText(conversation, entry)),
+        ClipboardData(
+          text: model.displayText(conversation, entry, context.l10n),
+        ),
       );
     }
     if (choice == 'revoke') {
@@ -713,7 +717,7 @@ class _ConversationPaneState extends State<ConversationPane> {
             Padding(
               padding: const EdgeInsets.only(top: 5),
               child: Text(
-                failure.reason,
+                context.l10n.failedSendReason(failure),
                 key: ValueKey('failure-${e.clientMsgId}'),
                 textAlign: TextAlign.end,
                 style: TextStyle(

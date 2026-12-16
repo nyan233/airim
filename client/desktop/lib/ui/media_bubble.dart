@@ -17,6 +17,7 @@ import 'platform_playback.dart';
 import 'theme.dart';
 import 'contact_profile.dart';
 import '../core/social.dart';
+import '../l10n/strings.dart';
 
 class RichMessage extends StatelessWidget {
   final ChatModel model;
@@ -118,7 +119,8 @@ class RichMessage extends StatelessWidget {
           (entry.content.hasMedia() || payload?['type'] == 'media')) {
         final filename = payload?['name'] ?? entry.content.media.caption;
         return Text(
-          '${model.displayText(conversation, entry)} $filename'.trimRight(),
+          '${model.displayText(conversation, entry, context.l10n)} $filename'
+              .trimRight(),
         );
       }
       if (payload?['type'] == 'media') {
@@ -150,7 +152,7 @@ class RichMessage extends StatelessWidget {
     } catch (_) {
       return const Text('附件信息无效，无法打开');
     }
-    final text = model.displayText(conversation, entry);
+    final text = model.displayText(conversation, entry, context.l10n);
     const style = TextStyle(fontSize: 14, height: 1.5);
     return selectable
         ? SelectableText(text, style: style)

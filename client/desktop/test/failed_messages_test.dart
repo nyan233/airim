@@ -5,6 +5,7 @@ import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_desktop/l10n/strings.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter_test/flutter_test.dart';
@@ -130,7 +131,9 @@ void main() {
       await t.pumpAndSettle();
       final chat = model.active!;
       expect(
-        model.chatRows(chat).map((row) => model.displayText(chat, row.entry)),
+        model
+            .chatRows(chat)
+            .map((row) => model.displayText(chat, row.entry, defaultStrings)),
         ['本机解密 a', '本机解密 b'],
       );
       expect(find.text('[发送失败] [私密消息]'), findsOneWidget);
@@ -242,10 +245,10 @@ void main() {
         code: msg.ErrorCode.MESSAGE_FORBIDDEN.value,
       ),
     );
-    expect(failed.reason, contains('聊天权限'));
+    expect(defaultStrings.failedSendReason(failed), contains('聊天权限'));
     failed.send
       ..clearPeerId()
       ..groupId = 'team';
-    expect(failed.reason, contains('发言权限'));
+    expect(defaultStrings.failedSendReason(failed), contains('发言权限'));
   });
 }

@@ -1,34 +1,35 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:path_provider/path_provider.dart';
-import 'media_transfers.dart';
-import 'failed_messages.dart';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:protobuf/protobuf.dart';
 
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/protocol.pb.dart' show UploadAvatarRequest;
 import '../generated/client/runtime.pb.dart';
-import '../generated/google/protobuf/empty.pb.dart';
-import '../generated/message/api.pb.dart' as msg;
 import '../generated/contact/api.pb.dart' as contact;
+import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/group/api.pb.dart' as group;
+import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
+import '../l10n/generated/app_localizations.dart';
+import 'failed_messages.dart';
+import 'media_transfers.dart';
 import 'native_core.dart';
-import 'privacy.dart';
 import 'platform_secret_store.dart';
+import 'privacy.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
-String messageText(msg.Entry e) {
-  if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+String messageText(msg.Entry e, AppLocalizations l10n) {
+  if (e.revokedAtMs > Int64.ZERO) return l10n.messageRecalled;
   if (e.content.hasContactCard()) {
-    return '[个人名片] ${e.content.contactCard.userName}';
+    return l10n.cardPreview(e.content.contactCard.userName);
   }
-  if (e.kind == msg.Kind.KIND_MULTI_BLOCK) return '[机器人回复]';
+  if (e.kind == msg.Kind.KIND_MULTI_BLOCK) return l10n.botReply;
   if (e.content.hasText()) return e.content.text.text;
   if (e.content.hasRichText()) {
     return e.content.richText.nodes.map((n) => n.text).join();
@@ -36,7 +37,15 @@ String messageText(msg.Entry e) {
   if (e.content.hasLink()) {
     return '${e.content.link.title}\n${e.content.link.url}';
   }
-  return '[${{msg.Kind.KIND_IMAGE: '图片', msg.Kind.KIND_AUDIO: '语音', msg.Kind.KIND_VIDEO: '视频', msg.Kind.KIND_FILE: '文件', msg.Kind.KIND_ENCRYPTED: '加密消息'}[e.kind] ?? '消息'}]';
+  final label = switch (e.kind) {
+    msg.Kind.KIND_IMAGE => l10n.image,
+    msg.Kind.KIND_AUDIO => l10n.voice,
+    msg.Kind.KIND_VIDEO => l10n.video,
+    msg.Kind.KIND_FILE => l10n.file,
+    msg.Kind.KIND_ENCRYPTED => l10n.encryptedMessage,
+    _ => l10n.message,
+  };
+  return '[$label]';
 }
 
 class ChatModel extends ChangeNotifier {
@@ -74,8 +83,8 @@ class ChatModel extends ChangeNotifier {
   int get pendingApplications => contacts
       .where((c) => activeApplication(c) && c.requestedBy != myId)
       .length;
-  String displayText(ConversationState c, msg.Entry e) {
-    if (e.revokedAtMs > Int64.ZERO) return '消息已撤回';
+  String displayText(ConversationState c, msg.Entry e, AppLocalizations l10n) {
+    if (e.revokedAtMs > Int64.ZERO) return l10n.messageRecalled;
     if (e.kind == msg.Kind.KIND_MULTI_BLOCK) {
       final body = StringBuffer();
       for (final b in c.blocks) {
@@ -84,19 +93,26 @@ class ChatModel extends ChangeNotifier {
         body.write(
           b.content.hasText()
               ? b.content.text.text
-              : messageText(msg.Entry(kind: b.kind, content: b.content)),
+              : messageText(msg.Entry(kind: b.kind, content: b.content), l10n),
         );
       }
-      return body.isEmpty ? '正在生成…' : body.toString();
+      return body.isEmpty ? l10n.generating : body.toString();
     }
-    if (e.kind != msg.Kind.KIND_ENCRYPTED) return messageText(e);
+    if (e.kind != msg.Kind.KIND_ENCRYPTED) return messageText(e, l10n);
     final key = privacy.cacheKey(c, e);
     if (e.content.encrypted.protocol == 'airim-sealed-media-v1' &&
         privacy.cleartext.containsKey(key)) {
       final payload = privatePayload(c, e);
-      return payload?['type'] == 'link' ? '[私密链接]' : '[私密附件]';
+      return payload?['type'] == 'link'
+          ? l10n.privateLink
+          : l10n.privateAttachment;
     }
-    return privacy.cleartext[key] ?? privacy.failures[key] ?? '[正在解密私密消息…]';
+    return privacy.cleartext[key] ??
+        switch (privacy.failures[key]) {
+          DecryptionFailure.notRecipient => l10n.notRecipient,
+          DecryptionFailure.failed => l10n.decryptionFailed,
+          null => l10n.decrypting,
+        };
   }
 
   RuntimeState state = RuntimeState();

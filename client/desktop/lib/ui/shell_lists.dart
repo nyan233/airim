@@ -9,6 +9,7 @@ import '../generated/message/api.pb.dart' as msg;
 import 'theme.dart';
 import 'contact_profile.dart';
 import 'timeline.dart';
+import '../l10n/strings.dart';
 
 Widget listPlaceholder(String label) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
@@ -65,7 +66,7 @@ class ShellConversationList extends StatelessWidget {
               last.kind == msg.Kind.KIND_ENCRYPTED &&
                   last.revokedAtMs == Int64.ZERO
               ? '[私密消息]'
-              : m.displayText(c, last).replaceAll('\n', ' ');
+              : m.displayText(c, last, context.l10n).replaceAll('\n', ' ');
           preview = failed ? '[发送失败] $summary' : summary;
         }
         final unread = m.unread(c);
