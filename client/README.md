@@ -112,6 +112,8 @@ protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error
 | `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
 | `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
+| `runtime/SetProxy`、`runtime/TestProxy` | `airim.client.RuntimeProxy` | `google.protobuf.Empty` |
+| `runtime/ProxyAvatar` | `airim.client.RuntimeAvatarRequest` | `airim.client.RuntimeAvatarResponse` |
 
 运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。调用 `runtime/Register` 时填写 `RuntimeCredentials.invitation_code`，调用 `runtime/Login` 时仅需账号和密码。`runtime/Send` 和 `message/Send` 使用当前会话和待确认队列。`runtime/SendOnce` 要求提供 `client_msg_id`，只发送一次，适合手动重试。宿主可用 `SEND_FAILED` 获取原消息和错误信息。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
 
@@ -135,6 +137,8 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 在宿主程序中包含生成的头文件。内存模式使用 `AirimOpen(gateway_url, NULL, &handle, &out, &size)`。旧接口传入非空路径会返回错误，需改用 `AirimOpenWithState(gateway_url, initial, initial_size, callback, context, &handle, &out, &size)` 并由宿主自行读写。`initial` 是序列化的 `RuntimeState`，新设备传 `NULL, 0`。回调可为空。
 
 `callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，并在 30 秒内调用一次 `AirimAckState(ticket, 1)` 表示接受，或传 `0` 表示拒绝。用独立线程或 isolate 接收异步回调，避免阻塞等待同一调用返回。参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
+
+桌面宿主可在打开时调用 `AirimOpenWithProxy(gateway_url, proxy_address, initial, initial_size, callback, context, &handle, &out, &size)`。它在恢复实时连接前应用 SOCKS5 地址。地址格式为 `host:port`，IPv6 地址加方括号。运行期间用 `runtime/SetProxy` 修改，传空地址恢复默认行为。`runtime/TestProxy` 仅探测经代理连接到网关端口的能力。`runtime/ProxyAvatar` 仅在已启用代理时下载公开头像，不带会话头，也不跟随重定向。详见[桌面代理设置](desktop/README.md#桌面-socks5-代理)。
 
 用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
 
