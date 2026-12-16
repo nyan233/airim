@@ -3,9 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描 AirIM 个人二维码，查看对方的公开资料。</string>
+	<string>Scan an AirIM QR code to view a public profile.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -29,9 +34,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>用于连接你设置的局域网聊天服务器。</string>
+	<string>Connect to AirIM services on your local network.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>用于选择要发送的照片、视频或设置头像。</string>
+	<string>Choose photos and videos to share or use as your profile picture.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

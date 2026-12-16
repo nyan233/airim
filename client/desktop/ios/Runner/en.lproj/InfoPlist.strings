@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "Scan an AirIM QR code to view a public profile.";
+"NSLocalNetworkUsageDescription" = "Connect to AirIM services on your local network.";
+"NSPhotoLibraryUsageDescription" = "Choose photos and videos to share or use as your profile picture.";
