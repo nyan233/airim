@@ -103,15 +103,32 @@ flutter pub get
 
 需要单文件安装包时，安装 WiX Toolset CLI 6（`dotnet tool install --global wix --version 6.0.2`），在 Release 构建后运行 `./tool/build_msi.ps1`。MSI 输出在 `build/installers/`，会安装完整客户端及开始菜单快捷方式。
 
+## 网关和语言
+
+网关由构建参数 `AIRIM_GATEWAY` 指定，桌面默认使用 `http://localhost:8080`。开发运行和打包时使用相同的参数，将示例域名换为目标部署的网关。
+
+```sh
+flutter run -d windows --dart-define=AIRIM_GATEWAY=https://im.example.org
+./tool/build_windows.ps1 --dart-define=AIRIM_GATEWAY=https://im.example.org
+bash tool/build_macos.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
+```
+
+登录页和启动失败页均不提供服务器地址输入框，旧版 `settings.json` 中的网关也不会生效。升级时请将原网关地址传给构建命令，以便继续使用该网关下的账号和设备状态。改用另一网关时，原有本地数据会保留并隔离。
+
+界面支持简体中文和英文，默认跟随系统，未匹配时使用英文。可以在登录页、左下角「设置 → 语言」或手机端「我 → 语言」切换，偏好单独存放在应用支持目录下的 `language.txt`。系统权限弹窗和原生菜单跟随系统为应用选择的语言。文字优先使用系统安装的 Noto Sans SC、苹方或 Noto Sans CJK SC，缺字时使用本机后备字体。
+
+- 在 [lib/l10n](lib/l10n) 同步更新 `app_en.arb` 和 `app_zh.arb`。运行 `flutter pub get` 或 `flutter gen-l10n` 生成 Dart 资源。增加语言时更新语言选择器和苹果平台的本地化资源。
+- [错误文案](lib/l10n/errors.dart) 使用公共错误码和来源服务的 PB 枚举，按操作区分登录失败、会话过期等情况。服务端诊断文本保留在异常中，界面使用本地化提示。新增映射时运行 `flutter test test/localization_test.dart`。
+
 ## 本地测试
 
-默认网关 `http://localhost:8080`，对应仓库的 Swarm 测试环境。登录页底部可以修改服务器地址。注册聊天账号需要管理员发放的 16 位十六进制一次性邀请码。
+注册聊天账号需要管理员发放的 16 位十六进制一次性邀请码。
 
 Flutter 在系统应用支持目录按网关和账号分配设备状态路径。Dart 侧的 [DeviceDatabase](lib/storage/device_database.dart) 管理 `<设备状态路径>.sqlite`，同一事务保存协议快照与本地失败记录。Go 核心只接收协议数据。可用 `AIRIM_STATE=/绝对路径/other.pb` 为第二个客户端指定独立设备，此时数据库为 `other.pb.sqlite`。不同运行实例请使用不同路径。
 
 升级后，首次打开没有快照的数据库时会导入原 `.pb` 文件，沿用已有的 `failed_messages` 表。之后只更新 SQLite，旧文件原样保留，旧版客户端不会读取升级后产生的新状态。两者都可能包含会话凭据和消息，勿提交或分享。
 
-若运行环境无法写入系统应用支持目录，可设置 `AIRIM_SUPPORT_DIR` 为可写的绝对目录；账号列表、服务器地址和设备状态均保存于该目录。此目录包含敏感会话数据，需保持私有。
+若运行环境无法写入系统应用支持目录，可设置 `AIRIM_SUPPORT_DIR` 为可写的绝对目录；账号列表、语言偏好和设备状态均保存于该目录。此目录包含敏感会话数据，需保持私有。
 
 左下角菜单和登录页提供“切换账号”：可选择已登录过的账号或添加账号。切换会关闭当前连接并保留会话，切回时恢复；仅当前账号保持连接，其他账号的消息在切回后同步。每个账号槽位使用独立的设备数据库和设备身份，私钥仍由系统安全存储按设备隔离。`accounts.json` 仅记录各服务器的账号昵称、用户 ID、槽位和当前选择，不保存密码或令牌。“退出登录”仍注销当前账号，需要重新输入密码登录。
 

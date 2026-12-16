@@ -47,9 +47,17 @@ open ios/Runner.xcworkspace
 
 Xcode 构建阶段自动生成当前目标的 Go 静态库，链接并保留 C ABI 导出符号。支持真机 arm64、模拟器 arm64 / x86_64；Dart 从进程中加载符号。iOS 使用设备专属 Keychain，应用状态目录排除 iCloud/Finder 备份；JSON 解析在 iOS 使用不依赖 JIT 的兼容实现。
 
-## 连接本地服务
+## 语言和连接
 
-新安装时 Android 默认网关为 `http://10.0.2.2:8080`（Android 模拟器访问宿主），iOS 模拟器默认 `http://localhost:8080`。可在登录页修改服务器，或构建时传入 `--dart-define=AIRIM_GATEWAY=http://<局域网地址>:8080`；已保存的服务器设置优先。
+登录页和「我 → 语言」可选择跟随系统、简体中文或英文。语言切换保留当前会话和草稿。资源与错误码映射见[网关和语言](../desktop/README.md#网关和语言)。
+
+网关在构建时确定，旧版保存的服务器设置不再生效。Android 默认使用 `http://10.0.2.2:8080`（模拟器访问宿主），iOS 模拟器默认使用 `http://localhost:8080`。真机运行或打包时，将示例域名换成设备可访问的网关。
+
+```sh
+flutter run -d <device-id> --dart-define=AIRIM_GATEWAY=https://im.example.org
+bash tool/build_android.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
+bash tool/build_ios.sh --release --no-codesign --dart-define=AIRIM_GATEWAY=https://im.example.org
+```
 
 网关可达之外，登录返回的 MQTT 地址及 storage 返回的头像 URL 也必须能从设备访问。真机需将服务端公开地址配置为局域网 IP 或可访问的域名。Android 通过 ADB 连接本机测试环境时，也可转发本仓库默认端口：
 
@@ -59,7 +67,7 @@ adb -s <device-id> reverse tcp:8081 tcp:8081
 adb -s <device-id> reverse tcp:17748 tcp:17748
 ```
 
-随后可将 Android 客户端网关设为 `http://localhost:8080`，使现有本地环境广告的 loopback MQTT/头像地址也可达。此配置只用于本地测试；生产部署使用 HTTPS / WSS。本地调试的 HTTP 支持已在平台工程中配置。
+随后可在运行或构建时传入 `--dart-define=AIRIM_GATEWAY=http://localhost:8080`，使现有本地环境广告的 loopback MQTT/头像地址也可达。此配置只用于本地测试；生产部署使用 HTTPS / WSS。本地调试的 HTTP 支持已在平台工程中配置。
 
 ## 验证
 
