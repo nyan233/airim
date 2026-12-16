@@ -1,14 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:path/path.dart' as p;
-import 'native_core.dart';
+
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/media/api.pb.dart' as media;
 import '../generated/message/api.pb.dart' as msg;
+import 'client_issue.dart';
+import 'native_core.dart';
 
 String newMessageId() => List.generate(
   16,
@@ -92,7 +95,7 @@ class Attachment {
         key.key.length != 32 ||
         key.noncePrefix.length != 8 ||
         key.contextId.length != 16) {
-      throw StateError('私密附件格式无效');
+      throw ClientIssue.badPrivateAttachment;
     }
     return Attachment(
       resourceId: resource,
@@ -144,7 +147,7 @@ class MediaTransfers {
     final wireSize =
         size + (encrypted ? ((size + chunk - 1) ~/ chunk) * 16 : 0);
     if (size <= 0 || wireSize > 100 * 1048576) {
-      throw StateError('文件不能为空，上传大小不得超过 100 MB');
+      throw ClientIssue.fileSizeLimit;
     }
     final key = encrypted
         ? MediaKey.fromBuffer(
@@ -160,7 +163,7 @@ class MediaTransfers {
       for (var offset = 0; offset < size; offset += chunk) {
         final data = await handle.read(min(chunk, size - offset));
         if (data.length != min(chunk, size - offset)) {
-          throw StateError('文件读取不完整');
+          throw ClientIssue.incompleteRead;
         }
         hashes.add(sha256.convert(data).toString());
       }
@@ -205,19 +208,19 @@ class MediaTransfers {
     final id = response.asset.resourceId;
     final handle = await task.file.open();
     try {
-      if (await handle.length() != task.size) throw StateError('文件已变化，请重新选择');
+      if (await handle.length() != task.size) throw ClientIssue.fileChanged;
       for (
         var index = response.nextChunk.toInt();
         index < task.hashes.length && !response.asset.ready;
         index++
       ) {
-        if (task.cancelled) throw StateError('上传已取消');
+        if (task.cancelled) throw ClientIssue.uploadCancelled;
         await handle.setPosition(index * task.chunkSize);
         List<int> data = await handle.read(
           min(task.chunkSize, task.size - index * task.chunkSize),
         );
         if (sha256.convert(data).toString() != task.hashes[index]) {
-          throw StateError('文件已变化，请重新选择，未继续上传');
+          throw ClientIssue.fileChanged;
         }
         if (task.key != null) {
           data = MediaChunkResponse.fromBuffer(
@@ -244,14 +247,14 @@ class MediaTransfers {
         );
         progress((index + 1) / task.hashes.length);
       }
-      if (task.cancelled) throw StateError('上传已取消');
+      if (task.cancelled) throw ClientIssue.uploadCancelled;
       response = media.UploadResponse.fromBuffer(
         await core.invoke(
           'media/CompleteUpload',
           media.CompleteUploadRequest(resourceId: id),
         ),
       );
-      if (!response.asset.ready) throw StateError('附件尚未完成上传');
+      if (!response.asset.ready) throw ClientIssue.uploadIncomplete;
       return task.uploaded = Attachment(
         resourceId: id,
         filename: task.filename,
@@ -287,7 +290,7 @@ class MediaTransfers {
       ),
     ).asset;
     if (asset.mode != media.Mode.MODE_SERVER_ENCRYPTED) {
-      throw StateError('缺少附件解密信息');
+      throw ClientIssue.missingFileKey;
     }
     return Attachment(
       resourceId: asset.resourceId,
@@ -338,7 +341,7 @@ class MediaTransfers {
         asset.size.toInt() != expected ||
         asset.chunkSize.toInt() != chunkSize ||
         (a.key != null) != (asset.mode == media.Mode.MODE_CLIENT_ENCRYPTED)) {
-      throw StateError('附件元数据校验失败');
+      throw ClientIssue.invalidMetadata;
     }
     final base = await directory();
     final scope = sha256
@@ -368,7 +371,7 @@ class MediaTransfers {
       for (var index = 0; index < chunks; index++) {
         if (state().session.profile.id != snapshot.session.profile.id ||
             state().session.deviceId != snapshot.session.deviceId) {
-          throw StateError('账号已切换');
+          throw ClientIssue.accountSwitched;
         }
         var data = media.ChunkResponse.fromBuffer(
           await core.invoke(
@@ -377,7 +380,7 @@ class MediaTransfers {
           ),
         ).data;
         final bytes = min(chunkSize, expected - index * chunkSize);
-        if (data.length != bytes) throw StateError('附件下载不完整');
+        if (data.length != bytes) throw ClientIssue.downloadIncomplete;
         if (a.key != null) {
           data = MediaChunkResponse.fromBuffer(
             await core.invoke(

@@ -1,17 +1,19 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/chat_model.dart';
 import '../core/media_transfers.dart';
-import '../generated/client/runtime.pb.dart';
 import '../generated/client/protocol.pb.dart';
+import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
-import 'theme.dart';
+import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
 import 'platform_media.dart';
-import '../l10n/strings.dart';
+import 'theme.dart';
 
 Future<void> composeAttachment(
   BuildContext context,
@@ -21,6 +23,7 @@ Future<void> composeAttachment(
   bool asFile = false,
   bool useRootNavigator = true,
 }) async {
+  final strings = context.l10n;
   final account = model.myId;
   final device = model.state.session.deviceId;
   final XFile? file;
@@ -30,8 +33,8 @@ Future<void> composeAttachment(
     } else if (usesMobileMediaPicker) {
       final source = await chooseMediaSource(
         context,
-        albumLabel: '从相册选择图片或视频',
-        filesLabel: '从文件选择音频',
+        albumLabel: context.l10n.chooseMedia,
+        filesLabel: context.l10n.chooseAudio,
         useRootNavigator: useRootNavigator,
       );
       if (!context.mounted) return;
@@ -39,11 +42,13 @@ Future<void> composeAttachment(
         MediaSource.album => await ImagePicker().pickMedia(
           requestFullMetadata: false,
         ),
-        MediaSource.files => await openFile(acceptedTypeGroups: [_audioTypes]),
+        MediaSource.files => await openFile(
+          acceptedTypeGroups: [_audioTypes(strings)],
+        ),
         null => null,
       };
     } else {
-      file = await openFile(acceptedTypeGroups: [_desktopMediaTypes]);
+      file = await openFile(acceptedTypeGroups: [_desktopMediaTypes(context)]);
     }
   } catch (error) {
     if (context.mounted) {
@@ -78,8 +83,8 @@ Future<void> composeAttachment(
   );
 }
 
-const _audioTypes = XTypeGroup(
-  label: '音频',
+XTypeGroup _audioTypes(AppLocalizations strings) => XTypeGroup(
+  label: strings.audio,
   extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'],
   mimeTypes: ['audio/*', 'application/ogg'],
   uniformTypeIdentifiers: [
@@ -89,8 +94,8 @@ const _audioTypes = XTypeGroup(
   ],
 );
 
-const _desktopMediaTypes = XTypeGroup(
-  label: '图片、视频和音频',
+XTypeGroup _desktopMediaTypes(BuildContext context) => XTypeGroup(
+  label: context.l10n.mediaFiles,
   extensions: [
     'jpg',
     'jpeg',
@@ -148,7 +153,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
       );
       if (mounted) setState(() => task = t);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => preparing = false);
     }
@@ -174,7 +179,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                     !widget.model.privacy.changed(d),
               ),
             )) {
-          throw StateError('接收设备离线或身份变化，请重新选择并核验');
+          throw ClientIssue.checkDevice;
         }
       }
       final attachment = await widget.model.media.upload(task!, (v) {
@@ -188,7 +193,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
       );
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -198,7 +203,11 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy && !preparing,
     child: AdaptiveDialog(
-      title: Text(widget.devices == null ? '发送附件' : '发送私密附件'),
+      title: Text(
+        widget.devices == null
+            ? context.l10n.sendAttachment
+            : context.l10n.sendPrivateAttachment,
+      ),
       content: SizedBox(
         width: 400,
         child: SingleChildScrollView(
@@ -207,9 +216,14 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (preparing) ...[
-                const Text('正在准备附件…', style: TextStyle(color: muted)),
+                Text(
+                  context.l10n.preparingAttachment,
+                  style: TextStyle(color: muted),
+                ),
                 const SizedBox(height: 10),
-                const LinearProgressIndicator(semanticsLabel: '正在准备附件'),
+                LinearProgressIndicator(
+                  semanticsLabel: context.l10n.prepareAttachment,
+                ),
               ],
               if (task != null) ...[
                 if (task!.kind == msg.Kind.KIND_IMAGE)
@@ -223,8 +237,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                         width: double.infinity,
                         fit: BoxFit.contain,
                         cacheWidth: 600,
-                        errorBuilder: (_, _, _) =>
-                            const Text('无法预览此图片，仍可作为文件发送'),
+                        errorBuilder: (_, _, _) => Text(context.l10n.noPreview),
                       ),
                     ),
                   ),
@@ -238,10 +251,10 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
                 if (widget.devices != null)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
-                      '附件和文件信息会在本机加密后发送。',
+                      context.l10n.encryptedAttachment,
                       style: TextStyle(color: muted, fontSize: 12),
                     ),
                   ),
@@ -250,11 +263,13 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                 const SizedBox(height: 16),
                 LinearProgressIndicator(
                   value: progress,
-                  semanticsLabel: '附件上传进度',
+                  semanticsLabel: context.l10n.uploadProgress,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  progress < 1 ? '上传 ${(progress * 100).round()}%' : '正在发送消息…',
+                  progress < 1
+                      ? context.l10n.uploadPercent((progress * 100).round())
+                      : context.l10n.sendingMessage,
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
               ],
@@ -274,11 +289,11 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
               : busy
               ? (progress < 1 ? () => task?.cancelled = true : null)
               : () => Navigator.pop(context),
-          child: Text(busy ? '取消上传' : '取消'),
+          child: Text(busy ? context.l10n.cancelUpload : context.l10n.cancel),
         ),
         FilledButton(
           onPressed: preparing || busy || task == null ? null : send,
-          child: Text(busy ? '发送中…' : '发送'),
+          child: Text(busy ? context.l10n.sending : context.l10n.send),
         ),
       ],
     ),
@@ -325,7 +340,7 @@ class _LinkComposerState extends State<LinkComposer> {
 
   Future<void> preview() async {
     if (!valid) {
-      setState(() => error = '请输入完整的 http/https 网页地址');
+      setState(() => error = context.l10n.invalidUrl);
       return;
     }
     setState(() {
@@ -350,7 +365,7 @@ class _LinkComposerState extends State<LinkComposer> {
         preparedURL = address;
       });
     } catch (e) {
-      if (mounted) setState(() => error = '获取预览失败，可手动填写或直接发送链接：$e');
+      if (mounted) setState(() => error = context.l10n.previewFailed);
     } finally {
       if (mounted) {
         setState(() {
@@ -363,7 +378,7 @@ class _LinkComposerState extends State<LinkComposer> {
 
   Future<void> send() async {
     if (!valid) {
-      setState(() => error = '请输入完整的 http/https 网页地址');
+      setState(() => error = context.l10n.invalidUrl);
       return;
     }
     final link = msg.LinkContent(
@@ -390,7 +405,7 @@ class _LinkComposerState extends State<LinkComposer> {
       );
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = context.l10n.errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -400,7 +415,11 @@ class _LinkComposerState extends State<LinkComposer> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AdaptiveDialog(
-      title: Text(widget.devices == null ? '发送链接' : '发送私密链接'),
+      title: Text(
+        widget.devices == null
+            ? context.l10n.sendLink
+            : context.l10n.sendPrivateLink,
+      ),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -410,8 +429,8 @@ class _LinkComposerState extends State<LinkComposer> {
               TextField(
                 controller: url,
                 enabled: !busy,
-                decoration: const InputDecoration(
-                  labelText: '网页 URL',
+                decoration: InputDecoration(
+                  labelText: context.l10n.urlLabel,
                   hintText: 'https://example.com',
                 ),
                 onChanged: (_) {
@@ -429,7 +448,11 @@ class _LinkComposerState extends State<LinkComposer> {
                 child: TextButton.icon(
                   onPressed: busy ? null : preview,
                   icon: const Icon(Icons.travel_explore),
-                  label: Text(fetchingPreview ? '正在获取预览…' : '获取网页预览'),
+                  label: Text(
+                    fetchingPreview
+                        ? context.l10n.fetchingPreview
+                        : context.l10n.getPreview,
+                  ),
                 ),
               ),
               if (logo.isNotEmpty)
@@ -442,19 +465,25 @@ class _LinkComposerState extends State<LinkComposer> {
               TextField(
                 controller: title,
                 enabled: !busy,
-                decoration: const InputDecoration(labelText: '标题（可选）'),
+                decoration: InputDecoration(
+                  labelText: context.l10n.optionalTitle,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: description,
                 enabled: !busy,
                 maxLines: 3,
-                decoration: const InputDecoration(labelText: '描述（可选）'),
+                decoration: InputDecoration(
+                  labelText: context.l10n.optionalDescription,
+                ),
               ),
               if (busy || error != null) const SizedBox(height: 12),
               if (busy)
                 LinearProgressIndicator(
-                  semanticsLabel: fetchingPreview ? '正在获取预览' : '正在发送链接',
+                  semanticsLabel: fetchingPreview
+                      ? context.l10n.loadPreview
+                      : context.l10n.sendingLink,
                 ),
               if (error != null) _MediaError(error!),
             ],
@@ -464,11 +493,13 @@ class _LinkComposerState extends State<LinkComposer> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: busy ? null : send,
-          child: Text(busy && !fetchingPreview ? '发送中…' : '发送'),
+          child: Text(
+            busy && !fetchingPreview ? context.l10n.sending : context.l10n.send,
+          ),
         ),
       ],
     ),
