@@ -115,3 +115,40 @@ const RuntimeContactImage$json = {
 final $typed_data.Uint8List runtimeContactImageDescriptor = $convert.base64Decode(
     'ChNSdW50aW1lQ29udGFjdEltYWdlEhQKBWltYWdlGAEgASgMUgVpbWFnZRIdCgpleHBpcmVzX2'
     'F0GAIgASgDUglleHBpcmVzQXQ=');
+
+@$core.Deprecated('Use runtimeProxyDescriptor instead')
+const RuntimeProxy$json = {
+  '1': 'RuntimeProxy',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+  ],
+};
+
+/// Descriptor for `RuntimeProxy`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeProxyDescriptor = $convert
+    .base64Decode('CgxSdW50aW1lUHJveHkSGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcw==');
+
+@$core.Deprecated('Use runtimeAvatarRequestDescriptor instead')
+const RuntimeAvatarRequest$json = {
+  '1': 'RuntimeAvatarRequest',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `RuntimeAvatarRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeAvatarRequestDescriptor = $convert
+    .base64Decode('ChRSdW50aW1lQXZhdGFyUmVxdWVzdBIQCgN1cmwYASABKAlSA3VybA==');
+
+@$core.Deprecated('Use runtimeAvatarResponseDescriptor instead')
+const RuntimeAvatarResponse$json = {
+  '1': 'RuntimeAvatarResponse',
+  '2': [
+    {'1': 'data', '3': 1, '4': 1, '5': 12, '10': 'data'},
+  ],
+};
+
+/// Descriptor for `RuntimeAvatarResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runtimeAvatarResponseDescriptor =
+    $convert.base64Decode(
+        'ChVSdW50aW1lQXZhdGFyUmVzcG9uc2USEgoEZGF0YRgBIAEoDFIEZGF0YQ==');

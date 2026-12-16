@@ -472,6 +472,184 @@ class RuntimeContactImage extends $pb.GeneratedMessage {
   void clearExpiresAt() => $_clearField(2);
 }
 
+/// Desktop-only connection preferences. An empty address disables the override.
+/// The endpoint is host:port (with brackets for IPv6), never a gateway URL.
+class RuntimeProxy extends $pb.GeneratedMessage {
+  factory RuntimeProxy({
+    $core.String? address,
+  }) {
+    final result = RuntimeProxy._();
+    if (address != null) result.address = address;
+    return result;
+  }
+
+  RuntimeProxy._();
+
+  factory RuntimeProxy.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeProxy()..mergeFromBuffer(data, registry);
+  factory RuntimeProxy.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeProxy()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeProxy',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeProxy.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeProxy clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeProxy copyWith(void Function(RuntimeProxy) updates) =>
+      super.copyWith((message) => updates(message as RuntimeProxy))
+          as RuntimeProxy;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RuntimeProxy() / RuntimeProxy.new instead')
+  static RuntimeProxy create() => RuntimeProxy._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeProxy._();
+  @$core.override
+  RuntimeProxy createEmptyInstance() => RuntimeProxy._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeProxy getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RuntimeProxy>(
+          RuntimeProxy.$_createMessage);
+  static RuntimeProxy? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+}
+
+/// Public profile images are fetched without session headers.
+class RuntimeAvatarRequest extends $pb.GeneratedMessage {
+  factory RuntimeAvatarRequest({
+    $core.String? url,
+  }) {
+    final result = RuntimeAvatarRequest._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  RuntimeAvatarRequest._();
+
+  factory RuntimeAvatarRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeAvatarRequest()..mergeFromBuffer(data, registry);
+  factory RuntimeAvatarRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeAvatarRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeAvatarRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeAvatarRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeAvatarRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeAvatarRequest copyWith(void Function(RuntimeAvatarRequest) updates) =>
+      super.copyWith((message) => updates(message as RuntimeAvatarRequest))
+          as RuntimeAvatarRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RuntimeAvatarRequest() / RuntimeAvatarRequest.new instead')
+  static RuntimeAvatarRequest create() => RuntimeAvatarRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeAvatarRequest._();
+  @$core.override
+  RuntimeAvatarRequest createEmptyInstance() => RuntimeAvatarRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeAvatarRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeAvatarRequest>(
+          RuntimeAvatarRequest.$_createMessage);
+  static RuntimeAvatarRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
+class RuntimeAvatarResponse extends $pb.GeneratedMessage {
+  factory RuntimeAvatarResponse({
+    $core.List<$core.int>? data,
+  }) {
+    final result = RuntimeAvatarResponse._();
+    if (data != null) result.data = data;
+    return result;
+  }
+
+  RuntimeAvatarResponse._();
+
+  factory RuntimeAvatarResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeAvatarResponse()..mergeFromBuffer(data, registry);
+  factory RuntimeAvatarResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeAvatarResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeAvatarResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeAvatarResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeAvatarResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeAvatarResponse copyWith(
+          void Function(RuntimeAvatarResponse) updates) =>
+      super.copyWith((message) => updates(message as RuntimeAvatarResponse))
+          as RuntimeAvatarResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RuntimeAvatarResponse() / RuntimeAvatarResponse.new instead')
+  static RuntimeAvatarResponse create() => RuntimeAvatarResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeAvatarResponse._();
+  @$core.override
+  RuntimeAvatarResponse createEmptyInstance() => RuntimeAvatarResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeAvatarResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeAvatarResponse>(
+          RuntimeAvatarResponse.$_createMessage);
+  static RuntimeAvatarResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get data => $_getN(0);
+  @$pb.TagNumber(1)
+  set data($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasData() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearData() => $_clearField(1);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =
