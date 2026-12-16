@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/strings.dart';
+
 const emojiChoices = [
   '😀',
   '😃',
@@ -74,7 +76,7 @@ class EmojiPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: '表情',
+    tooltip: context.l10n.emoji,
     icon: const Icon(Icons.sentiment_satisfied_alt_outlined),
     onPressed: () async {
       final value = mobile
@@ -131,10 +133,13 @@ class EmojiPicker extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Text('表情', style: TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  context.l10n.emoji,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const Spacer(),
                 IconButton(
-                  tooltip: '关闭表情',
+                  tooltip: context.l10n.closeEmoji,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),

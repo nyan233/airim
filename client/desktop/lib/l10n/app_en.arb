@@ -2,6 +2,7 @@
   "@@locale": "en",
   "back": "Back",
   "cancel": "Cancel",
+  "botMenu": "Bot menu",
   "bots": "Bots",
   "invitationCode": "Invitation code",
   "dismiss": "Dismiss",
@@ -35,9 +36,46 @@
   "waitingForFriend": "Request pending",
   "status": "Status",
   "other": "Other",
+  "backToChats": "Back to chats",
   "groupChat": "Group chat",
+  "botHint": "Bot · Use the menu to mention or run commands",
+  "privateChat": "Direct chat · Private",
+  "directChat": "Direct chat",
+  "chatPrivacy": "Chat and privacy",
+  "inviteMembers": "Invite members",
+  "greet": "No messages yet. Say hello!",
+  "loadingHistory": "Loading…",
+  "historyStart": "No earlier messages",
+  "earlierMessages": "Show earlier messages",
+  "pendingMessages": "{count, plural, =1{One message is unconfirmed. Retrying won’t send a duplicate.} other{{count} messages are unconfirmed. Retrying won’t send duplicates.}}",
+  "@pendingMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatActions": "Chat actions",
+  "viewProfile": "View profile",
+  "switchRegular": "Switch to regular messages",
+  "keyboardHint": "Enter to send · Shift + Enter for a new line",
+  "regularHint": "Switch to regular messages",
+  "selectDevices": "Select devices for private messages",
+  "privateMode": "Private",
+  "regularMode": "Regular",
+  "messageHint": "Write a message…",
+  "sending": "Sending…",
   "send": "Send",
+  "attach": "Send media, a file or a link",
+  "contactCard": "Contact card",
+  "mediaTypes": "Photos, GIFs, video or audio",
   "file": "File",
+  "webLink": "Web link",
+  "copy": "Copy",
+  "recall": "Recall",
+  "retrying": "Retrying",
+  "youRecalled": "You recalled a message",
+  "theyRecalled": "A message was recalled",
   "userId": "User {id}",
   "@userId": {
     "placeholders": {
@@ -46,6 +84,10 @@
       }
     }
   },
+  "readReceipt": "Read",
+  "sent": "Sent",
+  "emoji": "Emoji",
+  "closeEmoji": "Close emoji picker",
   "createAccount": "Create your account",
   "signInTitle": "Sign in to AirIM",
   "enterAccount": "Enter your account.",
@@ -131,6 +173,7 @@
   "startupFailed": "AirIM couldn’t start",
   "startupHint": "Check your device storage and app permissions, then try again.",
   "catalogFailed": "Couldn’t save the account list. Check device storage.",
+  "privateLabel": "Private",
   "messageRecalled": "Message recalled",
   "botReply": "[Bot reply]",
   "voice": "Voice",

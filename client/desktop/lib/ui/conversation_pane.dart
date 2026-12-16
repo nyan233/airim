@@ -1,27 +1,26 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
-import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
 import '../core/failed_messages.dart';
 import '../core/media_transfers.dart' show newMessageId;
-import '../generated/client/runtime.pb.dart';
-import '../generated/message/api.pb.dart' as msg;
-
-import 'theme.dart';
 import '../core/social.dart';
 import '../generated/bot/api.pb.dart' as bot;
+import '../generated/client/runtime.pb.dart';
+import '../generated/message/api.pb.dart' as msg;
+import '../l10n/strings.dart';
 import 'bot_hub.dart';
 import 'contact_profile.dart';
-import 'emoji_picker.dart';
 import 'conversation_settings.dart';
-import 'media_composer.dart';
+import 'emoji_picker.dart';
 import 'media_bubble.dart';
-import '../l10n/strings.dart';
+import 'media_composer.dart';
+import 'theme.dart';
 
 class ConversationDraftController extends TextEditingController {
   bool _sending = false;
@@ -187,7 +186,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                 children: [
                   if (widget.mobile && widget.onBack != null)
                     IconButton(
-                      tooltip: '返回会话列表',
+                      tooltip: context.l10n.backToChats,
                       icon: const Icon(Icons.arrow_back),
                       onPressed: widget.onBack,
                     ),
@@ -225,12 +224,12 @@ class _ConversationPaneState extends State<ConversationPane> {
                         const SizedBox(height: 2),
                         Text(
                           c.groupId.isNotEmpty
-                              ? '群聊'
+                              ? context.l10n.groupChat
                               : isBot
-                              ? '机器人 · 点菜单提及或执行命令'
+                              ? context.l10n.botHint
                               : privateSend
-                              ? '单聊 · 私密发送'
-                              : '单聊',
+                              ? context.l10n.privateChat
+                              : context.l10n.directChat,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: muted, fontSize: 12),
@@ -246,19 +245,19 @@ class _ConversationPaneState extends State<ConversationPane> {
                   if (!widget.mobile && (c.groupId.isNotEmpty || isBot))
                     IconButton(
                       onPressed: robots,
-                      tooltip: '机器人菜单',
+                      tooltip: context.l10n.botMenu,
                       icon: const Icon(Icons.smart_toy_outlined, size: 22),
                     ),
                   if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     IconButton(
                       onPressed: settings,
-                      tooltip: '会话与隐私',
+                      tooltip: context.l10n.chatPrivacy,
                       icon: const Icon(Icons.tune_rounded, size: 21),
                     ),
                   if (!widget.mobile && c.groupId.isNotEmpty)
                     IconButton(
                       onPressed: widget.onInvite,
-                      tooltip: '邀请成员',
+                      tooltip: context.l10n.inviteMembers,
                       icon: const Icon(Icons.person_add_alt_outlined, size: 21),
                     ),
                 ],
@@ -266,9 +265,9 @@ class _ConversationPaneState extends State<ConversationPane> {
             ),
             Expanded(
               child: messages.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        '还没有消息，打个招呼吧',
+                        context.l10n.greet,
                         style: TextStyle(color: muted, fontSize: 13),
                       ),
                     )
@@ -296,10 +295,10 @@ class _ConversationPaneState extends State<ConversationPane> {
                                     },
                               child: Text(
                                 loadingHistory
-                                    ? '正在加载…'
+                                    ? context.l10n.loadingHistory
                                     : !hasMoreHistory
-                                    ? '没有更早的消息了'
-                                    : '查看更早的消息',
+                                    ? context.l10n.historyStart
+                                    : context.l10n.earlierMessages,
                                 style: const TextStyle(fontSize: 11),
                               ),
                             ),
@@ -337,13 +336,13 @@ class _ConversationPaneState extends State<ConversationPane> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${pending.length} 条消息等待确认，重试不会重复发送。',
+                        context.l10n.pendingMessages(pending.length),
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),
                     TextButton(
                       onPressed: () => m.run(m.sync),
-                      child: const Text('重试'),
+                      child: Text(context.l10n.retry),
                     ),
                   ],
                 ),
@@ -359,7 +358,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Widget conversationMenu() => PopupMenuButton<String>(
-    tooltip: '会话操作',
+    tooltip: context.l10n.chatActions,
     onSelected: (action) {
       switch (action) {
         case 'bots':
@@ -376,21 +375,21 @@ class _ConversationPaneState extends State<ConversationPane> {
     },
     itemBuilder: (_) => [
       if (c.groupId.isNotEmpty || isBot)
-        const PopupMenuItem(value: 'bots', child: Text('机器人菜单')),
+        PopupMenuItem(value: 'bots', child: Text(context.l10n.botMenu)),
       if (c.groupId.isNotEmpty)
-        const PopupMenuItem(value: 'invite', child: Text('邀请成员'))
+        PopupMenuItem(value: 'invite', child: Text(context.l10n.inviteMembers))
       else if (!isBot) ...[
-        const PopupMenuItem(value: 'profile', child: Text('查看资料')),
+        PopupMenuItem(value: 'profile', child: Text(context.l10n.viewProfile)),
         PopupMenuItem(
           value: 'settings',
           enabled: !sending,
-          child: const Text('会话与隐私'),
+          child: Text(context.l10n.chatPrivacy),
         ),
         if (privateSend)
           PopupMenuItem(
             value: 'ordinary',
             enabled: !sending,
-            child: const Text('切换为普通消息'),
+            child: Text(context.l10n.switchRegular),
           ),
       ],
     ],
@@ -446,12 +445,19 @@ class _ConversationPaneState extends State<ConversationPane> {
                 const SizedBox(height: 7),
                 Row(
                   children: [
-                    if (width >= 380)
-                      const Text(
-                        'Enter 发送 · Shift + Enter 换行',
-                        style: TextStyle(fontSize: 11, color: muted),
-                      ),
-                    const Spacer(),
+                    Expanded(
+                      child: width < 380
+                          ? const SizedBox.shrink()
+                          : Text(
+                              context.l10n.keyboardHint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: muted,
+                              ),
+                            ),
+                    ),
                     sendButton(),
                   ],
                 ),
@@ -461,7 +467,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Widget privacyToggle() => Tooltip(
-    message: privateSend ? '点击切换为普通消息' : '选择接收设备以私密发送',
+    message: privateSend
+        ? context.l10n.regularHint
+        : context.l10n.selectDevices,
     child: TextButton.icon(
       key: const ValueKey('privacy-mode-toggle'),
       style: TextButton.styleFrom(
@@ -482,7 +490,7 @@ class _ConversationPaneState extends State<ConversationPane> {
             },
       icon: Icon(privateSend ? Icons.lock : Icons.lock_open, size: 16),
       label: Text(
-        privateSend ? '私密发送' : '普通消息',
+        privateSend ? context.l10n.privateMode : context.l10n.regularMode,
         style: const TextStyle(fontSize: 12),
       ),
     ),
@@ -501,7 +509,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         ? TextAlignVertical.center
         : TextAlignVertical.top,
     decoration: InputDecoration(
-      hintText: '输入消息…',
+      hintText: context.l10n.messageHint,
       filled: widget.mobile,
       constraints: widget.mobile ? const BoxConstraints(minHeight: 48) : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -523,13 +531,13 @@ class _ConversationPaneState extends State<ConversationPane> {
         : null,
     child: widget.mobile
         ? Tooltip(
-            message: sending ? '发送中…' : '发送',
+            message: sending ? context.l10n.sending : context.l10n.send,
             child: Icon(
               sending ? Icons.more_horiz : Icons.send_rounded,
               size: 20,
             ),
           )
-        : Text(sending ? '发送中…' : '发送'),
+        : Text(sending ? context.l10n.sending : context.l10n.send),
   );
 
   void insertEmoji(String emoji) {
@@ -547,7 +555,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   Widget mediaMenu() => PopupMenuButton<String>(
     key: const ValueKey('media-menu'),
     enabled: !sending,
-    tooltip: '发送图片、音视频、文件或链接',
+    tooltip: context.l10n.attach,
     icon: const Icon(Icons.attach_file, size: 20),
     onSelected: (value) {
       final devices = privateSend ? {...selectedDevices} : null;
@@ -574,10 +582,10 @@ class _ConversationPaneState extends State<ConversationPane> {
     },
     itemBuilder: (_) => [
       if (!privateSend && c.groupId.isEmpty && !isBot)
-        const PopupMenuItem(value: 'card', child: Text('个人名片')),
-      const PopupMenuItem(value: 'media', child: Text('图片 / GIF / 视频 / 音频')),
-      const PopupMenuItem(value: 'file', child: Text('文件')),
-      const PopupMenuItem(value: 'link', child: Text('网页链接')),
+        PopupMenuItem(value: 'card', child: Text(context.l10n.contactCard)),
+      PopupMenuItem(value: 'media', child: Text(context.l10n.mediaTypes)),
+      PopupMenuItem(value: 'file', child: Text(context.l10n.file)),
+      PopupMenuItem(value: 'link', child: Text(context.l10n.webLink)),
     ],
   );
 
@@ -594,9 +602,9 @@ class _ConversationPaneState extends State<ConversationPane> {
         overlay.size,
       ),
       items: [
-        const PopupMenuItem(value: 'copy', child: Text('复制')),
+        PopupMenuItem(value: 'copy', child: Text(context.l10n.copy)),
         if (entry.senderId == model.myId && entry.msgId > Int64.ZERO)
-          const PopupMenuItem(value: 'revoke', child: Text('撤回')),
+          PopupMenuItem(value: 'revoke', child: Text(context.l10n.recall)),
       ],
     );
     if (!mounted) return;
@@ -635,7 +643,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.refresh_rounded, size: 18),
-      label: Text(busy ? '重试中' : '重试'),
+      label: Text(busy ? context.l10n.retrying : context.l10n.retry),
     );
   }
 
@@ -648,7 +656,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Center(
           child: Text(
-            mine ? '你撤回了一条消息' : '对方撤回了一条消息',
+            mine ? context.l10n.youRecalled : context.l10n.theyRecalled,
             style: const TextStyle(color: muted, fontSize: 11),
           ),
         ),
@@ -659,7 +667,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         : m.profiles['${e.senderId}']?.name ??
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
-                  : '用户 ${e.senderId}');
+                  : context.l10n.userId(e.senderId));
     final avatarSize = widget.mobile ? 28.0 : 33.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
     final content = GestureDetector(
@@ -698,7 +706,7 @@ class _ConversationPaneState extends State<ConversationPane> {
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              '$name · ${timeLabel(context, e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · 私密' : ''}',
+              '$name · ${timeLabel(context, e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · ${context.l10n.privateLabel}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: muted, fontSize: 11),
@@ -737,9 +745,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                         c.peerRead.extra.any(
                           (r) => e.msgId >= r.first && e.msgId <= r.last,
                         )
-                    ? '已读'
-                    : '已发送',
-                style: const TextStyle(color: muted, fontSize: 10),
+                    ? context.l10n.readReceipt
+                    : context.l10n.sent,
+                style: const TextStyle(color: muted, fontSize: 11),
               ),
             ),
         ],
