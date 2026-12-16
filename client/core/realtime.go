@@ -103,7 +103,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 	notifications := make(chan []byte, 128)
 	overflow := make(chan struct{}, 1)
 	lost := make(chan error, 1)
-	client, err := newMQTTClient(ctx, auth, lost)
+	client, err := newMQTTClient(ctx, auth, lost, &r.network)
 	if err == nil {
 		defer client.Disconnect(0)
 		connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -198,7 +198,7 @@ func (r *Runtime) catchUp(ctx context.Context, token string) {
 	}
 }
 
-func newMQTTClient(ctx context.Context, auth *userpb.AuthResponse, lost chan<- error) (mqtt.Client, error) {
+func newMQTTClient(ctx context.Context, auth *userpb.AuthResponse, lost chan<- error, route *networkRoute) (mqtt.Client, error) {
 	broker, err := url.Parse(auth.GetMqttUrl())
 	if err != nil || broker.Host == "" || (broker.Scheme != "ws" && broker.Scheme != "wss") {
 		return nil, errors.New("invalid MQTT WebSocket URL")
@@ -220,7 +220,7 @@ func newMQTTClient(ctx context.Context, auth *userpb.AuthResponse, lost chan<- e
 		SetCustomOpenConnectionFn(func(uri *url.URL, options mqtt.ClientOptions) (net.Conn, error) {
 			dialCtx, cancel := context.WithTimeout(ctx, options.ConnectTimeout)
 			defer cancel()
-			conn, _, err := websocket.Dial(dialCtx, uri.String(), &websocket.DialOptions{Subprotocols: []string{"mqtt"}})
+			conn, _, err := websocket.Dial(dialCtx, uri.String(), mqttDialOptions(route))
 			if err != nil {
 				return nil, err
 			}

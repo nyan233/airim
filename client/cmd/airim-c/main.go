@@ -81,6 +81,11 @@ func notifyHost(callback C.AirimStateCallback, tag C.uintptr_t, change *clientpb
 
 //export AirimOpenWithState
 func AirimOpenWithState(gatewayURL *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
+	return AirimOpenWithProxy(gatewayURL, nil, initial, initialSize, callback, tag, handle, output, outputSize)
+}
+
+//export AirimOpenWithProxy
+func AirimOpenWithProxy(gatewayURL, proxyAddress *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
 	if !initOutput(output, outputSize) || handle == nil {
 		return -1
 	}
@@ -89,6 +94,9 @@ func AirimOpenWithState(gatewayURL *C.char, initial *C.uint8_t, initialSize C.si
 		return result(nil, errors.New("gateway URL is required"), output, outputSize)
 	}
 	opts := &core.RuntimeOptions{}
+	if proxyAddress != nil {
+		opts.ProxyAddress = C.GoString(proxyAddress)
+	}
 	if initialSize > 0 {
 		if initial == nil || initialSize > 1<<31-1 {
 			return result(nil, errors.New("invalid initial state size"), output, outputSize)

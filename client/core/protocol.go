@@ -108,7 +108,7 @@ func gatewayMethods(services map[string]string) map[string]protoreflect.MethodDe
 // Invoke executes a public gateway method or local key operation.
 func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (proto.Message, error) {
 	if strings.HasPrefix(route, "local/") {
-		return invokeLocal(req, route)
+		return g.invokeLocal(ctx, req, route)
 	}
 	method, ok := publicRoutes[route]
 	if !ok {

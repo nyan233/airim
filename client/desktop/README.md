@@ -120,6 +120,17 @@ bash tool/build_macos.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
 - 在 [lib/l10n](lib/l10n) 同步更新 `app_en.arb` 和 `app_zh.arb`。运行 `flutter pub get` 或 `flutter gen-l10n` 生成 Dart 资源。增加语言时更新语言选择器和苹果平台的本地化资源。
 - [错误文案](lib/l10n/errors.dart) 使用公共错误码和来源服务的 PB 枚举，按操作区分登录失败、会话过期等情况。服务端诊断文本保留在异常中，界面使用本地化提示。新增映射时运行 `flutter test test/localization_test.dart`。
 
+## 桌面 SOCKS5 代理
+
+Windows、macOS 和 Linux 可在登录页点击「代理」，或登录后打开左下角「设置 → 代理服务器」。启用 SOCKS5，填写主机与端口，例如 `127.0.0.1` 和 `1080`。主机支持域名、IPv4 和 IPv6。仅支持无需认证的 SOCKS5，主机栏不接受协议前缀或账号密码。
+
+- 「测试连接」通过当前表单中的代理，尝试建立到编译时网关的 TCP 连接。测试不发送账号信息，不修改当前设置。测试通过只说明代理能连到网关端口。
+- 「保存」对这台电脑上同一应用目录下的所有账号生效。地址改变时重新连接实时消息，保留账号、设备身份和聊天草稿。已在传输的请求可能沿用原路径。关闭代理恢复客户端原有网络行为，包括环境变量中的代理。
+- 网关请求、MQTT WebSocket、附件、头像和链接预览都使用此代理。代理失败时不会改走直连。外部链接预览仍在本地解析并检查公网 IP，再通过代理连接校验过的 IP。用户点击链接打开的外部浏览器自行管理网络。
+- 设置仅保存在应用支持目录的 `proxy.json`，与账号数据库和编译网关分离。启动时如提示配置损坏，可在错误页打开「代理」，重新保存后点击「重试」。Android 和 iOS 不加载此文件，也不显示入口。
+
+本地验证可运行 `flutter test test/desktop_proxy_test.dart`。构建 Windows 后可在当前目录运行 `dart run tool/proxy_smoke.dart build/windows/x64/runner/Release/airim.dll`，用本地模拟代理验证原生调用。
+
 ## 本地测试
 
 注册聊天账号需要管理员发放的 16 位十六进制一次性邀请码。

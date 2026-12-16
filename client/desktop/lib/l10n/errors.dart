@@ -58,6 +58,7 @@ extension ErrorMessages on AppLocalizations {
         ClientIssue.incompleteFile => incompleteFile,
         ClientIssue.postUnavailable => postUnavailable,
         ClientIssue.catalogFailed => catalogFailed,
+        ClientIssue.proxyReadFailed => proxyReadFailed,
         ClientIssue.checkDevice => checkDevice,
         ClientIssue.chatClosed => chatClosed,
         ClientIssue.paginationFailed => paginationFailed,

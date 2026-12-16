@@ -40,7 +40,22 @@ func webURL(raw string) (*url.URL, error) {
 	}
 	return u, nil
 }
-func previewHTTP() *http.Client {
+
+type previewDialer func(context.Context, string, string) (net.Conn, error)
+
+func (g *Gateway) previewDialer() previewDialer {
+	if route, ok := g.http.Transport.(*networkRoute); ok {
+		if t := route.active.Load(); t != nil {
+			return t.DialContext
+		}
+	}
+	return nil
+}
+
+func previewHTTP(dial previewDialer) *http.Client {
+	if dial == nil {
+		dial = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
+	}
 	return &http.Client{Timeout: 12 * time.Second, Transport: &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -62,7 +77,7 @@ func previewHTTP() *http.Client {
 			}
 			var last error
 			for _, ip := range ips {
-				conn, e := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				conn, e := dial(ctx, network, net.JoinHostPort(ip.String(), port))
 				if e == nil {
 					return conn, nil
 				}
@@ -230,13 +245,17 @@ func smallLogo(data []byte) []byte {
 	return out.Bytes()
 }
 func PreviewLink(req *pb.LinkPreviewRequest) (*pb.LinkPreviewResponse, error) {
+	return previewLink(context.Background(), req, nil)
+}
+
+func previewLink(ctx context.Context, req *pb.LinkPreviewRequest, dial previewDialer) (*pb.LinkPreviewResponse, error) {
 	target, err := webURL(req.GetUrl())
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	client := previewHTTP()
+	client := previewHTTP(dial)
 	defer client.CloseIdleConnections()
 	data, res, err := previewGet(ctx, client, target.String(), 1<<20)
 	if err != nil {

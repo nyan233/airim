@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chat_model.dart';
 import '../l10n/strings.dart';
 import 'language.dart';
+import 'proxy_dialog.dart';
+import 'proxy_scope.dart';
 import 'theme.dart';
 
 class LoginPage extends StatefulWidget {
@@ -237,13 +239,16 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                           if (widget.switchAccount != null ||
-                              LanguageScope.of(context)?.onChanged != null)
+                              LanguageScope.of(context)?.onChanged != null ||
+                              ProxyScope.of(context) != null)
                             const Divider(height: 20),
                           Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               const LanguageButton(),
+                              if (ProxyScope.of(context) != null)
+                                ProxyButton(busy: busy),
                               if (widget.switchAccount != null)
                                 TextButton(
                                   onPressed: busy ? null : widget.switchAccount,

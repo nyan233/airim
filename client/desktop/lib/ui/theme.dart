@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'proxy_scope.dart';
+
 const green = Color(0xff07875b);
 const ink = Color(0xff202a26);
 const muted = Color(0xff54645c);
@@ -211,10 +213,15 @@ class Avatar extends StatelessWidget {
     if (!group &&
         uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https')) {
+      final proxy = ProxyScope.of(context);
+      final address = proxy?.notifier?.value.address ?? '';
+      if (address.isNotEmpty && proxy?.core == null) return fallback;
       return ClipRRect(
         borderRadius: BorderRadius.circular(9),
-        child: Image.network(
-          url!,
+        child: Image(
+          image: address.isEmpty
+              ? NetworkImage(url!)
+              : ProxyAvatarImage(proxy!.core!, address, url!),
           width: size,
           height: size,
           fit: BoxFit.cover,

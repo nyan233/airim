@@ -54,7 +54,7 @@ func (r *Runtime) UploadAvatar(ctx context.Context, request *clientpb.UploadAvat
 		if channel.GetExpiresAt() <= time.Now().Unix() {
 			return errors.New("头像上传地址已过期，请重试")
 		}
-		avatarURL, err := uploadAvatar(ctx, channel.GetUploadUrl(), mediaType, data)
+		avatarURL, err := uploadAvatar(ctx, channel.GetUploadUrl(), mediaType, data, &r.network)
 		if err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ func avatarStorageURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-func uploadAvatar(ctx context.Context, rawURL, mediaType string, data []byte) (string, error) {
+func uploadAvatar(ctx context.Context, rawURL, mediaType string, data []byte, route http.RoundTripper) (string, error) {
 	endpoint, err := avatarStorageURL(rawURL)
 	if err != nil {
 		return "", err
@@ -197,7 +197,7 @@ func uploadAvatar(ctx context.Context, rawURL, mediaType string, data []byte) (s
 	// This channel authorizes only one upload. Never forward session credentials
 	// or follow a redirect carrying the avatar to a different endpoint.
 	request.Header.Set("Content-Type", mediaType)
-	client := &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+	client := &http.Client{Transport: route, Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 	response, err := client.Do(request)
@@ -228,4 +228,35 @@ func uploadAvatar(ctx context.Context, rawURL, mediaType string, data []byte) (s
 		return "", errors.New("头像上传返回了无效资源地址")
 	}
 	return uploaded.URL, nil
+}
+
+// ProxyAvatar never falls back to a direct connection, including when an old
+// widget requests an image after the proxy has already been switched off.
+func (r *Runtime) ProxyAvatar(ctx context.Context, rawURL string) ([]byte, error) {
+	transport := r.network.active.Load()
+	if transport == nil {
+		return nil, errors.New("SOCKS5 is disabled")
+	}
+	u, err := avatarStorageURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Transport: transport, Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("avatar download failed")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, errors.New("avatar unavailable")
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxAvatarBytes+1))
+	if err != nil || len(data) == 0 || len(data) > maxAvatarBytes {
+		return nil, errors.New("invalid avatar size")
+	}
+	return data, nil
 }

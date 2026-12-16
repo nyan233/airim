@@ -6,13 +6,13 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:protobuf/protobuf.dart';
+import 'package:protobuf/well_known_types/google/protobuf/any.pb.dart';
 
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../storage/state_host.dart';
 import 'failed_messages.dart';
-import 'package:protobuf/well_known_types/google/protobuf/any.pb.dart';
 
 abstract class ClientCore {
   Stream<RuntimeEvent> get events;
@@ -53,7 +53,9 @@ class CoreException implements Exception {
 /// The protocol worker never opens the device database.
 class NativeCore implements ClientCore, FailedMessageSource {
   final StateHost _host;
-  NativeCore._(this._host);
+  final String _library;
+  late final int _handle;
+  NativeCore._(this._host, this._library);
 
   @override
   Future<List<FailedSend>> failedFor(RuntimeState state) =>
@@ -88,15 +90,18 @@ class NativeCore implements ClientCore, FailedMessageSource {
   static Future<NativeCore> open(
     String library,
     String gateway,
-    String state,
-  ) async {
+    String state, {
+    String proxyAddress = '',
+  }) async {
+    if (proxyAddress.contains('\u0000')) throw const FormatException();
     final (host, callback, initial) = await StateHost.open(library, state);
-    final core = NativeCore._(host);
+    final core = NativeCore._(host, library);
     final ready = Completer<void>();
     core._receive.listen((dynamic message) {
       final m = message as List;
       if (m[0] == 'ready') {
         core._worker = m[1] as SendPort;
+        core._handle = m[2] as int;
         ready.complete();
       } else if (m[0] == 'openError') {
         ready.completeError(StateError(m[1] as String));
@@ -119,6 +124,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
         gateway,
         initial,
         callback,
+        proxyAddress,
       ]);
       await ready.future;
       return core;
@@ -139,6 +145,24 @@ class NativeCore implements ClientCore, FailedMessageSource {
     return c.future;
   }
 
+  // Bound concurrent avatar isolates when scrolling a long list of contacts.
+  late final _avatarSlots = List.filled(4, Future<void>.value());
+  int _nextAvatar = 0;
+
+  Future<Uint8List> _avatarCall(Uint8List data) async {
+    final slot = _nextAvatar++ % _avatarSlots.length;
+    final before = _avatarSlots[slot];
+    final done = Completer<void>();
+    _avatarSlots[slot] = done.future;
+    try {
+      await before;
+      if (_closed) throw StateError('客户端已关闭');
+      return await _independentCall(_library, _handle, data);
+    } finally {
+      done.complete();
+    }
+  }
+
   @override
   Future<List<int>> invoke(String route, GeneratedMessage request) async {
     if (_closed) throw StateError('客户端已关闭');
@@ -149,7 +173,16 @@ class NativeCore implements ClientCore, FailedMessageSource {
         value: request.writeToBuffer(),
       ),
     );
-    final bytes = await _send('call', input.writeToBuffer()) as List<int>;
+    // Public avatar reads and connection probes can wait on a slow proxy.
+    // Run them off the ordered protocol worker so they cannot block sends,
+    // event polling or disabling a broken proxy.
+    final data = input.writeToBuffer();
+    final bytes = switch (route) {
+      'runtime/ProxyAvatar' => await _avatarCall(data),
+      'runtime/TestProxy' ||
+      'runtime/SetProxy' => await _independentCall(_library, _handle, data),
+      _ => await _send('call', data) as List<int>,
+    };
     final response = InvokeResponse.fromBuffer(bytes);
     if (response.hasError()) {
       throw CoreException.fromStatus(response.error);
@@ -195,6 +228,30 @@ typedef _OpenD =
       Pointer<Pointer<Uint8>>,
       Pointer<Size>,
     );
+typedef _ProxyOpenN =
+    Int32 Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<NativeFunction<StateCallback>>,
+      UintPtr,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _ProxyOpenD =
+    int Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint8>,
+      int,
+      Pointer<NativeFunction<StateCallback>>,
+      int,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
 typedef _CallN =
     Int32 Function(
       Uint64,
@@ -218,6 +275,69 @@ typedef _CloseN =
     Int32 Function(Uint64, Pointer<Pointer<Uint8>>, Pointer<Size>);
 typedef _CloseD = int Function(int, Pointer<Pointer<Uint8>>, Pointer<Size>);
 
+typedef _NativeOperation = int Function(Pointer<Pointer<Uint8>>, Pointer<Size>);
+
+Uint8List Function(_NativeOperation) _outputFor(DynamicLibrary lib) {
+  final free = lib
+      .lookupFunction<
+        Void Function(Pointer<Uint8>),
+        void Function(Pointer<Uint8>)
+      >('AirimFree');
+  Uint8List output(_NativeOperation run) {
+    final out = calloc<Pointer<Uint8>>();
+    final size = calloc<Size>();
+    try {
+      final code = run(out, size);
+      final bytes = out.value == nullptr
+          ? Uint8List(0)
+          : Uint8List.fromList(out.value.asTypedList(size.value));
+      if (code != 0) {
+        throw StateError(utf8.decode(bytes, allowMalformed: true));
+      }
+      return bytes;
+    } finally {
+      if (out.value != nullptr) free(out.value);
+      calloc.free(out);
+      calloc.free(size);
+    }
+  }
+
+  return output;
+}
+
+Uint8List _request(
+  _CallD call,
+  Uint8List Function(_NativeOperation) output,
+  int handle,
+  Uint8List bytes,
+) {
+  final input = calloc<Uint8>(bytes.length);
+  try {
+    input.asTypedList(bytes.length).setAll(0, bytes);
+    return output((out, size) => call(handle, input, bytes.length, out, size));
+  } finally {
+    calloc.free(input);
+  }
+}
+
+Future<Uint8List> _independentCall(
+  String library,
+  int handle,
+  Uint8List bytes,
+) => Isolate.run(() {
+  final lib = DynamicLibrary.open(library);
+  try {
+    return _request(
+      lib.lookupFunction<_CallN, _CallD>('AirimCall'),
+      _outputFor(lib),
+      handle,
+      bytes,
+    );
+  } finally {
+    lib.close();
+  }
+});
+
 void _nativeWorker(List<Object> args) {
   final parent = args[0] as SendPort;
   try {
@@ -229,30 +349,11 @@ void _nativeWorker(List<Object> args) {
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
     final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
     final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
-    final free = lib
-        .lookupFunction<
-          Void Function(Pointer<Uint8>),
-          void Function(Pointer<Uint8>)
-        >('AirimFree');
-    List<int> output(int Function(Pointer<Pointer<Uint8>>, Pointer<Size>) run) {
-      final out = calloc<Pointer<Uint8>>();
-      final size = calloc<Size>();
-      try {
-        final code = run(out, size);
-        final bytes = out.value == nullptr
-            ? Uint8List(0)
-            : Uint8List.fromList(out.value.asTypedList(size.value));
-        if (code != 0) {
-          throw StateError(utf8.decode(bytes, allowMalformed: true));
-        }
-        return bytes;
-      } finally {
-        if (out.value != nullptr) free(out.value);
-        calloc.free(out);
-        calloc.free(size);
-      }
-    }
-
+    final output = _outputFor(lib);
+    final proxyAddress = args[5] as String;
+    final proxy = proxyAddress.isEmpty
+        ? nullptr.cast<Utf8>()
+        : proxyAddress.toNativeUtf8();
     final gateway = (args[2] as String).toNativeUtf8();
     final initial = args[3] as Uint8List;
     final state = initial.isEmpty
@@ -268,20 +369,35 @@ void _nativeWorker(List<Object> args) {
     late int handle;
     try {
       output(
-        (out, size) => open(
-          gateway,
-          state,
-          initial.length,
-          callback,
-          0,
-          handlePointer,
-          out,
-          size,
-        ),
+        (out, size) => proxy == nullptr
+            ? open(
+                gateway,
+                state,
+                initial.length,
+                callback,
+                0,
+                handlePointer,
+                out,
+                size,
+              )
+            : lib.lookupFunction<_ProxyOpenN, _ProxyOpenD>(
+                'AirimOpenWithProxy',
+              )(
+                gateway,
+                proxy,
+                state,
+                initial.length,
+                callback,
+                0,
+                handlePointer,
+                out,
+                size,
+              ),
       );
       handle = handlePointer.value;
     } finally {
       calloc.free(gateway);
+      if (proxy != nullptr) calloc.free(proxy);
       if (state != nullptr) {
         calloc.free(state);
       }
@@ -315,23 +431,16 @@ void _nativeWorker(List<Object> args) {
           parent.send(['result', m[1], null]);
           return;
         }
-        final bytes = m[2] as List<int>;
-        final input = calloc<Uint8>(bytes.length);
-        try {
-          input.asTypedList(bytes.length).setAll(0, bytes);
-          parent.send([
-            'result',
-            m[1],
-            output((out, size) => call(handle, input, bytes.length, out, size)),
-          ]);
-        } finally {
-          calloc.free(input);
-        }
+        parent.send([
+          'result',
+          m[1],
+          _request(call, output, handle, m[2] as Uint8List),
+        ]);
       } catch (e) {
         parent.send(['error', m[1], e.toString()]);
       }
     });
-    parent.send(['ready', commands.sendPort]);
+    parent.send(['ready', commands.sendPort, handle]);
   } catch (e) {
     parent.send(['openError', e.toString()]);
   }

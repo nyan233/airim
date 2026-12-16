@@ -25,6 +25,7 @@ enum ClientIssue implements Exception {
   incompleteFile,
   postUnavailable,
   catalogFailed,
+  proxyReadFailed,
   checkDevice,
   chatClosed,
   paginationFailed,

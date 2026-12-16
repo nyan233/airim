@@ -40,3 +40,18 @@ message RuntimeContactImage {
   bytes image = 1;
   int64 expires_at = 2;
 }
+
+// Desktop-only connection preferences. An empty address disables the override.
+// The endpoint is host:port (with brackets for IPv6), never a gateway URL.
+message RuntimeProxy {
+  string address = 1;
+}
+
+// Public profile images are fetched without session headers.
+message RuntimeAvatarRequest {
+  string url = 1;
+}
+
+message RuntimeAvatarResponse {
+  bytes data = 1;
+}

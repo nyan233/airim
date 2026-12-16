@@ -9,12 +9,14 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/account_catalog.dart';
 import 'core/chat_model.dart';
+import 'core/desktop_proxy.dart';
 import 'core/native_core.dart';
 import 'core/platform_state.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
 import 'ui/language.dart';
 import 'ui/platform_media.dart';
+import 'ui/proxy_dialog.dart';
 
 bool get _isMobile => Platform.isAndroid || Platform.isIOS;
 
@@ -59,6 +61,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   Object? failure;
   Locale? locale;
   LanguagePreference? language;
+  DesktopProxy? proxy;
   bool opening = false;
   bool closing = false;
   bool initialized = false;
@@ -129,6 +132,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           if (mounted) unawaited(checkInterruptedPhotoSelection());
         });
       }
+      if (!_isMobile) {
+        proxy ??= DesktopProxy(support);
+        await proxy!.load();
+      }
       catalog = AccountCatalog(support);
       await catalog.load();
       slot = catalog.active(gateway);
@@ -168,6 +175,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         ),
         gateway,
         state,
+        proxyAddress: proxy?.value.address ?? '',
       );
       final next = ChatModel(core);
       pending = next;
@@ -319,6 +327,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       unawaited(current.run(current.shutdown));
       current.dispose();
     }
+    proxy?.dispose();
     super.dispose();
   }
 
@@ -328,6 +337,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     messengerKey: messengerKey,
     locale: locale,
     onLocaleChanged: changeLanguage,
+    proxy: proxy,
     switchAccount: switchAccount,
     model: model,
     startup: (context) => Scaffold(
@@ -365,6 +375,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
                       child: Text(context.l10n.retry),
                     ),
                     const LanguageButton(),
+                    if (proxy != null) ProxyButton(busy: opening),
                     if (initialized) ...[
                       TextButton(
                         onPressed: opening ? null : switchAccount,
