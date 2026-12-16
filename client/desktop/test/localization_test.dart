@@ -1,16 +1,23 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
+import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/infra/gateway/api.pbenum.dart'
     as gateway;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/main.dart' show buildGateway;
+import 'package:airim_desktop/ui/app.dart';
 import 'package:airim_desktop/ui/language.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
 
 const _diagnostic = 'private server diagnostic';
 final _en = lookupAppLocalizations(const Locale('en'));
@@ -122,4 +129,227 @@ void main() {
       }
     },
   );
+
+  testWidgets('Login follows the system and re-translates in place', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final core = FakeCore()
+      ..authError = CoreException(
+        'user',
+        user.ErrorCode.USER_UNAUTHENTICATED.value,
+        _diagnostic,
+      );
+    await _mount(tester, core, const Size(760, 560));
+    expect(find.text('Sign in to AirIM'), findsOneWidget);
+    expect(find.textContaining('http'), findsNothing);
+    expect(find.byIcon(Icons.dns_outlined), findsNothing);
+    await _tap(tester, 'Sign in');
+    expect(find.text('Enter your account.'), findsOneWidget);
+    await _tap(tester, 'Language');
+    await _tap(tester, '简体中文');
+    expect(find.text('请输入账号'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'alice');
+    await tester.enterText(find.byType(TextField).last, 'example');
+    await _tap(tester, '登录');
+    expect(find.text(_zh.badCredentials), findsOneWidget);
+    expect(find.textContaining(_diagnostic), findsNothing);
+    await _tap(tester, '语言');
+    await _tap(tester, '跟随系统');
+    expect(find.text(_en.badCredentials), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'alice',
+    );
+    expect(core.credentials, hasLength(1));
+    await capture(tester, 'login-en');
+    expect(tester.takeException(), isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
+  testWidgets('Registration in English fits above a small phone keyboard', (
+    tester,
+  ) async {
+    final core = FakeCore();
+    await _mount(
+      tester,
+      core,
+      const Size(320, 640),
+      locale: const Locale('en'),
+    );
+    await _tap(tester, 'New to AirIM? Create an account');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Create account and sign in');
+    expect(find.text('Enter your invitation code.'), findsOneWidget);
+    expect(core.credentials, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('English discovery, bot and profile actions fit a narrow phone', (
+    tester,
+  ) async {
+    final core = FakeCore();
+    core.snapshot.session = user.AuthResponse(
+      sessionToken: 'fixture',
+      profile: user.Profile(id: Int64(7), name: '林间'),
+    );
+    await _mount(
+      tester,
+      core,
+      const Size(320, 640),
+      locale: const Locale('en'),
+    );
+    addTearDown(tester.view.resetViewInsets);
+    Future<void> open(String title) async {
+      await tester.tap(find.byTooltip(_en.newContactOrGroup));
+      await tester.pumpAndSettle();
+      await _tap(tester, title);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    Future<void> close() async {
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(_en.close));
+      await tester.pumpAndSettle();
+    }
+
+    await open(_en.addFriend);
+    expect(find.text(_en.scanImage), findsOneWidget);
+    await close();
+    await open(_en.bots);
+    expect(find.text(_en.invitationCode), findsOneWidget);
+    await close();
+    await _tap(tester, _en.me);
+    await _tap(tester, '林间');
+    expect(find.text(_en.changeAvatar), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('profile-name')), 'Alex');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_en.saveProfile));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in [
+    const Size(760, 560),
+    const Size(1120, 760),
+    const Size(320, 640),
+    const Size(390, 844),
+  ]) {
+    testWidgets(
+      'Live errors and drafts survive language changes at $size',
+      (tester) async {
+        final mobile = size.width < 700;
+        final core = FakeCore();
+        final peer = Int64(42);
+        core.snapshot = RuntimeState(
+          session: user.AuthResponse(
+            sessionToken: 'fixture',
+            profile: user.Profile(id: Int64(7), name: '林间'),
+          ),
+          conversations: [ConversationState(peerId: peer)],
+        );
+        final model = await _mount(
+          tester,
+          core,
+          size,
+          locale: const Locale('en'),
+        );
+        if (mobile) {
+          await _tap(tester, 'User 42');
+        }
+        final input = find.byKey(const ValueKey('message-input'));
+        await tester.enterText(input, '设计稿 v2');
+        await tester.pumpAndSettle();
+        core.controller.add(
+          RuntimeEvent(
+            kind: EventKind.ERROR,
+            detail: _diagnostic,
+            error: ServiceError(
+              source: 'message',
+              code: msg.ErrorCode.MESSAGE_FORBIDDEN.value,
+              message: _diagnostic,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(_en.sendDenied), findsOneWidget);
+        expect(find.textContaining(_diagnostic), findsNothing);
+        if (mobile) {
+          await tester.tap(find.byTooltip('Back to chats'));
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Me');
+        } else {
+          await tester.tap(find.byTooltip('Settings'));
+          await tester.pumpAndSettle();
+        }
+        await _tap(tester, 'Language');
+        await _tap(tester, '简体中文');
+        expect(find.text(_zh.sendDenied), findsOneWidget);
+        if (mobile) {
+          await _tap(tester, '聊天', last: true);
+          await _tap(tester, '用户 42');
+        }
+        expect(tester.widget<TextField>(input).controller!.text, '设计稿 v2');
+        expect(model.error, isA<CoreException>());
+        core.controller.add(
+          RuntimeEvent(kind: EventKind.ERROR, detail: _diagnostic),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(_zh.requestFailed), findsOneWidget);
+        expect(find.textContaining(_diagnostic), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant({
+        size.width < 700 ? TargetPlatform.android : TargetPlatform.windows,
+      }),
+    );
+  }
+}
+
+Future<void> _tap(WidgetTester tester, String text, {bool last = false}) async {
+  final finder = last ? find.text(text).last : find.text(text);
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<ChatModel> _mount(
+  WidgetTester tester,
+  FakeCore core,
+  Size size, {
+  Locale? locale,
+}) async {
+  await tester.runAsync(loadFonts);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final model = ChatModel(core, secretStore: TestSecrets())
+    ..state = core.snapshot;
+  if (model.loggedIn) model.selected = 'p:42';
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(model.shutdown);
+    model.dispose();
+  });
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: const ValueKey('capture'),
+      child: StatefulBuilder(
+        builder: (_, update) => AirimApp(
+          model: model,
+          locale: locale,
+          switchAccount: () async {},
+          onLocaleChanged: (next) => update(() => locale = next),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return model;
 }
