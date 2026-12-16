@@ -11,6 +11,7 @@ import 'adaptive_dialog.dart';
 import 'theme.dart';
 import 'timeline_compose.dart';
 import 'timeline_media.dart';
+import '../l10n/strings.dart';
 
 part 'timeline_actions.dart';
 
@@ -364,7 +365,7 @@ class _TimelinePageState extends State<TimelinePage> {
         ? '动态详情'
         : mine
         ? '我的朋友圈'
-        : '${api.name(widget.author!)}的朋友圈';
+        : '${api.name(widget.author!, context.l10n)}的朋友圈';
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -577,7 +578,7 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   Widget tile(pb.Post p) {
-    final name = api.name(p.authorId);
+    final name = api.name(p.authorId, context.l10n);
     final allowOpen = widget.author != p.authorId;
     void person() => _push<void>(
       context,
@@ -617,7 +618,7 @@ class _TimelinePageState extends State<TimelinePage> {
                       ),
                     ),
                     Text(
-                      timeLabel(p.publishedAtMs),
+                      timeLabel(context, p.publishedAtMs),
                       style: const TextStyle(color: muted, fontSize: 12),
                     ),
                     if (p.authorId == api.owner)
@@ -694,7 +695,7 @@ class _TimelinePageState extends State<TimelinePage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  likes.map((e) => api.name(e.actorId)).join('、'),
+                  likes.map((e) => api.name(e.actorId, context.l10n)).join('、'),
                   style: const TextStyle(color: green),
                 ),
               ),
@@ -718,7 +719,7 @@ class _TimelinePageState extends State<TimelinePage> {
                   children: [
                     Expanded(
                       child: Text(
-                        api.name(item.actorId),
+                        api.name(item.actorId, context.l10n),
                         style: const TextStyle(
                           color: green,
                           fontWeight: FontWeight.w600,
@@ -726,7 +727,7 @@ class _TimelinePageState extends State<TimelinePage> {
                       ),
                     ),
                     Text(
-                      timeLabel(item.createdAtMs),
+                      timeLabel(context, item.createdAtMs),
                       style: const TextStyle(color: muted, fontSize: 12),
                     ),
                   ],

@@ -30,11 +30,22 @@
   "chooseContact": "Choose a contact or group, or review friend requests",
   "scan": "Scan QR code",
   "retry": "Retry",
+  "accept": "Accept",
   "me": "Me",
+  "waitingForFriend": "Request pending",
   "status": "Status",
   "other": "Other",
+  "groupChat": "Group chat",
   "send": "Send",
   "file": "File",
+  "userId": "User {id}",
+  "@userId": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
   "createAccount": "Create your account",
   "signInTitle": "Sign in to AirIM",
   "enterAccount": "Enter your account.",
@@ -86,6 +97,25 @@
   "startGroup": "Start a group chat",
   "groupName": "Group name",
   "ok": "OK",
+  "noMatchingChats": "No matching chats",
+  "noChats": "No chats yet\nTap + to add a friend or create a group",
+  "greeting": "Friend request accepted. Say hello!",
+  "noMessages": "No messages yet",
+  "privatePreview": "[Private message]",
+  "failedPreview": "[Failed] {summary}",
+  "@failedPreview": {
+    "placeholders": {
+      "summary": {
+        "type": "Object"
+      }
+    }
+  },
+  "noMatchingContacts": "No matching contacts or groups",
+  "addContactHint": "Tap + to add a friend or create a group",
+  "friendRequests": "Friend requests",
+  "ignore": "Ignore",
+  "people": "People",
+  "friendMoments": "View Moments and permissions",
   "paginationFailed": "Can’t load more. Refresh and try again.",
   "visibilityUnavailable": "Can’t load the current visibility setting.",
   "video": "Video",

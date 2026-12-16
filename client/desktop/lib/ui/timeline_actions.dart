@@ -348,12 +348,12 @@ class _InboxState extends State<_Inbox> {
                         leading: Badge(
                           isLabelVisible: n.seq > read,
                           child: Avatar(
-                            api.name(n.actorId),
+                            api.name(n.actorId, context.l10n),
                             url: api.avatar(n.actorId),
                           ),
                         ),
                         title: Text(
-                          api.name(n.actorId),
+                          api.name(n.actorId, context.l10n),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -362,7 +362,7 @@ class _InboxState extends State<_Inbox> {
                               ? '赞了你的动态'
                               : '评论了你的动态',
                         ),
-                        trailing: Text(timeLabel(n.createdAtMs)),
+                        trailing: Text(timeLabel(context, n.createdAtMs)),
                         onTap: () => _push<void>(
                           context,
                           TimelinePage(model: api.model, postId: n.postId),

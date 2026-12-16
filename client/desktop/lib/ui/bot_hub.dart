@@ -9,6 +9,7 @@ import '../generated/user/api.pb.dart' as user;
 import 'bot_permissions.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
+import '../l10n/strings.dart';
 
 ConversationState botConversation(bot.Installation item) => item.groupId.isEmpty
     ? ConversationState(peerId: item.peerId)
@@ -49,8 +50,9 @@ class _BotHubState extends State<_BotHub> {
   bool busy = false;
   List<bot.Bot> market = [];
   List<bot.Installation> installed = [];
-  String get target =>
-      group.isEmpty ? '我的私聊' : model.title(ConversationState(groupId: group));
+  String get target => group.isEmpty
+      ? '我的私聊'
+      : model.title(ConversationState(groupId: group), context.l10n);
   @override
   void initState() {
     super.initState();

@@ -1,15 +1,14 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
-import '../generated/contact/api.pb.dart' as contact;
 import '../generated/client/runtime.pb.dart';
+import '../generated/contact/api.pb.dart' as contact;
 import '../generated/message/api.pb.dart' as msg;
-
-import 'theme.dart';
-import 'contact_profile.dart';
-import 'timeline.dart';
 import '../l10n/strings.dart';
+import 'contact_profile.dart';
+import 'theme.dart';
+import 'timeline.dart';
 
 Widget listPlaceholder(String label) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
@@ -39,11 +38,11 @@ class ShellConversationList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = m.conversations
-        .where((c) => m.title(c).toLowerCase().contains(query))
+        .where((c) => m.title(c, context.l10n).toLowerCase().contains(query))
         .toList();
     if (rows.isEmpty) {
       return listPlaceholder(
-        query.isNotEmpty ? '没有匹配的会话' : '暂无会话\n点击 + 添加朋友或创建群聊',
+        query.isNotEmpty ? context.l10n.noMatchingChats : context.l10n.noChats,
       );
     }
     return ListView.builder(
@@ -58,16 +57,16 @@ class ShellConversationList extends StatelessWidget {
         final failed = latest?.failure != null;
         final String preview;
         if (!failed && greeting != null) {
-          preview = '已通过你的好友申请，打个招呼吧';
+          preview = context.l10n.greeting;
         } else if (last == null) {
-          preview = '暂无消息';
+          preview = context.l10n.noMessages;
         } else {
           final summary =
               last.kind == msg.Kind.KIND_ENCRYPTED &&
                   last.revokedAtMs == Int64.ZERO
-              ? '[私密消息]'
+              ? context.l10n.privatePreview
               : m.displayText(c, last, context.l10n).replaceAll('\n', ' ');
-          preview = failed ? '[发送失败] $summary' : summary;
+          preview = failed ? context.l10n.failedPreview(summary) : summary;
         }
         final unread = m.unread(c);
         final selected =
@@ -93,7 +92,7 @@ class ShellConversationList extends StatelessWidget {
                         isLabelVisible: unread > 0,
                         label: Text(unread > 99 ? '99+' : '$unread'),
                         child: Avatar(
-                          m.title(c),
+                          m.title(c, context.l10n),
                           group: c.groupId.isNotEmpty,
                           size: 40,
                           url:
@@ -110,7 +109,7 @@ class ShellConversationList extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    m.title(c),
+                                    m.title(c, context.l10n),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -124,6 +123,7 @@ class ShellConversationList extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     timeLabel(
+                                      context,
                                       failed
                                           ? last!.sentAtMs
                                           : greeting?.acceptedAtMs ??
@@ -131,7 +131,7 @@ class ShellConversationList extends StatelessWidget {
                                     ),
                                     style: const TextStyle(
                                       color: muted,
-                                      fontSize: 11,
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ],
@@ -146,7 +146,7 @@ class ShellConversationList extends StatelessWidget {
                                 color: failed
                                     ? Theme.of(context).colorScheme.error
                                     : muted,
-                                fontSize: 12,
+                                fontSize: 13,
                               ),
                             ),
                           ],
@@ -183,7 +183,7 @@ class ShellContactList extends StatelessWidget {
       for (final c in m.contacts)
         if (m.activeApplication(c) &&
             (m
-                    .title(ConversationState(peerId: c.peerId))
+                    .title(ConversationState(peerId: c.peerId), context.l10n)
                     .toLowerCase()
                     .contains(query) ||
                 '${c.peerId}'.contains(query)))
@@ -196,19 +196,21 @@ class ShellContactList extends StatelessWidget {
     final rows = [
       for (final c in m.conversations)
         if ((c.groupId.isNotEmpty || peers.contains(c.peerId)) &&
-            m.title(c).toLowerCase().contains(query))
+            m.title(c, context.l10n).toLowerCase().contains(query))
           c,
     ];
     if (requests.isEmpty && rows.isEmpty) {
       return listPlaceholder(
-        query.isNotEmpty ? '没有匹配的联系人或群聊' : '点击 + 添加朋友或创建群聊',
+        query.isNotEmpty
+            ? context.l10n.noMatchingContacts
+            : context.l10n.addContactHint,
       );
     }
     return ListView(
       key: const PageStorageKey('contacts'),
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       children: [
-        if (requests.isNotEmpty) sectionLabel('好友申请'),
+        if (requests.isNotEmpty) sectionLabel(context.l10n.friendRequests),
         for (final c in requests)
           Card(
             elevation: 0,
@@ -225,7 +227,10 @@ class ShellContactList extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            m.title(ConversationState(peerId: c.peerId)),
+                            m.title(
+                              ConversationState(peerId: c.peerId),
+                              context.l10n,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -236,10 +241,10 @@ class ShellContactList extends StatelessWidget {
                     ),
                   ),
                   if (c.requestedBy == m.myId)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 5),
                       child: Text(
-                        '等待对方通过',
+                        context.l10n.waitingForFriend,
                         style: TextStyle(color: muted, fontSize: 12),
                       ),
                     )
@@ -248,11 +253,11 @@ class ShellContactList extends StatelessWidget {
                       children: [
                         TextButton(
                           onPressed: () => m.run(() => m.respond(c, true)),
-                          child: const Text('接受'),
+                          child: Text(context.l10n.accept),
                         ),
                         TextButton(
                           onPressed: () => m.run(() => m.respond(c, false)),
-                          child: const Text('忽略'),
+                          child: Text(context.l10n.ignore),
                         ),
                       ],
                     ),
@@ -260,10 +265,12 @@ class ShellContactList extends StatelessWidget {
               ),
             ),
           ),
-        if (rows.any((c) => c.groupId.isEmpty)) sectionLabel('联系人'),
+        if (rows.any((c) => c.groupId.isEmpty))
+          sectionLabel(context.l10n.people),
         for (final c in rows.where((c) => c.groupId.isEmpty))
           contactRow(context, c),
-        if (rows.any((c) => c.groupId.isNotEmpty)) sectionLabel('群聊'),
+        if (rows.any((c) => c.groupId.isNotEmpty))
+          sectionLabel(context.l10n.groupChat),
         for (final c in rows.where((c) => c.groupId.isNotEmpty))
           contactRow(context, c),
       ],
@@ -298,24 +305,24 @@ class ShellContactList extends StatelessWidget {
             ? null
             : () => viewProfile(context, c.peerId),
         child: Avatar(
-          m.title(c),
+          m.title(c, context.l10n),
           group: c.groupId.isNotEmpty,
           size: 36,
           url: m.profiles['${c.peerId}']?.avatarUrl,
         ),
       ),
       title: Text(
-        m.title(c),
+        m.title(c, context.l10n),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13),
+        style: const TextStyle(fontSize: 14),
       ),
       trailing: m.profiles['${c.peerId}']?.isBot == true
           ? const Icon(Icons.smart_toy_outlined, color: muted, size: 20)
           : c.groupId.isNotEmpty
           ? null
           : IconButton(
-              tooltip: '查看朋友圈与权限',
+              tooltip: context.l10n.friendMoments,
               icon: const Icon(Icons.camera_outlined, size: 21, color: muted),
               onPressed: () => openFriendTimeline(context, m, c.peerId),
             ),

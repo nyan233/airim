@@ -375,19 +375,19 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
-  String title(ConversationState c) {
+  String title(ConversationState c, AppLocalizations l10n) {
     if (c.groupId.isNotEmpty) {
       for (final g in groups) {
         if (g.groupId == c.groupId) return g.name;
       }
-      return '群聊 ${c.groupId}';
+      return l10n.groupId(c.groupId);
     }
     for (final p in contacts) {
       if (p.peerId == c.peerId && p.remark.isNotEmpty) return p.remark;
     }
     return profiles['${c.peerId}']?.name ??
         greeting(c)?.name ??
-        '用户 ${c.peerId}';
+        l10n.userId(c.peerId);
   }
 
   List<ConversationState> get conversations {

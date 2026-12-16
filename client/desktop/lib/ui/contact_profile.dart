@@ -11,6 +11,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import 'social_sheet.dart';
 import 'theme.dart';
+import '../l10n/strings.dart';
 
 Future<ConversationState?> contactProfile(
   BuildContext context,
@@ -269,7 +270,7 @@ class _ShareCardState extends State<_ShareCard> {
     if (!await confirmSocial(
           context,
           '发送个人名片',
-          '把「$name」推荐给「${api.model.title(widget.chat)}」？',
+          '把「$name」推荐给「${api.model.title(widget.chat, context.l10n)}」？',
           '发送名片',
         ) ||
         !mounted) {
@@ -303,7 +304,7 @@ class _ShareCardState extends State<_ShareCard> {
               p.peerId != model.myId &&
               model.profiles['${p.peerId}']?.isBot != true &&
               model
-                  .title(ConversationState(peerId: p.peerId))
+                  .title(ConversationState(peerId: p.peerId), context.l10n)
                   .toLowerCase()
                   .contains(query),
         )
@@ -335,6 +336,7 @@ class _ShareCardState extends State<_ShareCard> {
                       final p = model.profiles['$peer'];
                       final title = model.title(
                         ConversationState(peerId: peer),
+                        context.l10n,
                       );
                       return ListTile(
                         leading: Avatar(title, url: p?.avatarUrl),

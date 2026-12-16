@@ -198,7 +198,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                         ? robots
                         : () => contactProfile(context, m, c.peerId),
                     child: Avatar(
-                      m.title(c),
+                      m.title(c, context.l10n),
                       group: c.groupId.isNotEmpty,
                       size: widget.mobile ? 32 : 36,
                       url: m.profiles['${c.peerId}']?.avatarUrl,
@@ -214,7 +214,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m.title(c),
+                          m.title(c, context.l10n),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -657,7 +657,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     final name = mine
         ? m.myName
         : m.profiles['${e.senderId}']?.name ??
-              (c.groupId.isEmpty ? m.title(c) : '用户 ${e.senderId}');
+              (c.groupId.isEmpty
+                  ? m.title(c, context.l10n)
+                  : '用户 ${e.senderId}');
     final avatarSize = widget.mobile ? 28.0 : 33.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
     final content = GestureDetector(
@@ -696,7 +698,7 @@ class _ConversationPaneState extends State<ConversationPane> {
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              '$name · ${timeLabel(e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · 私密' : ''}',
+              '$name · ${timeLabel(context, e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · 私密' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: muted, fontSize: 11),

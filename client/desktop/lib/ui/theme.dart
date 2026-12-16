@@ -1,5 +1,6 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 const green = Color(0xff07875b);
@@ -225,11 +226,16 @@ class Avatar extends StatelessWidget {
   }
 }
 
-String timeLabel(Int64 millis) {
+String timeLabel(BuildContext context, Int64 millis) {
   final date = DateTime.fromMillisecondsSinceEpoch(millis.toInt());
   final now = DateTime.now();
   if (date.year != now.year || date.month != now.month || date.day != now.day) {
-    return '${date.month}/${date.day}';
+    return DateFormat.Md(
+      Localizations.localeOf(context).toString(),
+    ).format(date);
   }
-  return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  return TimeOfDay.fromDateTime(date).format(context);
 }
+
+String dateTimeLabel(BuildContext context, DateTime date) =>
+    '${MaterialLocalizations.of(context).formatShortDate(date)} ${TimeOfDay.fromDateTime(date).format(context)}';

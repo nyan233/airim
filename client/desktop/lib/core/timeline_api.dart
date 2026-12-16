@@ -7,6 +7,7 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/media/api.pb.dart' as media;
 import '../generated/timeline/api.pb.dart' as pb;
+import '../l10n/generated/app_localizations.dart';
 import 'chat_model.dart';
 import 'native_core.dart';
 
@@ -28,9 +29,9 @@ class TimelineApi {
   bool get active => current && model.inForeground;
   int get revision => model.timelineRevision.value;
 
-  String name(Int64 user) => user == owner
+  String name(Int64 user, AppLocalizations l10n) => user == owner
       ? model.myName
-      : model.title(ConversationState(peerId: user));
+      : model.title(ConversationState(peerId: user), l10n);
   String? avatar(Int64 user) => user == owner
       ? model.state.session.profile.avatarUrl
       : model.profiles['$user']?.avatarUrl;
