@@ -5,6 +5,7 @@
   "botMenu": "Bot menu",
   "bots": "Bots",
   "invitationCode": "Invitation code",
+  "reload": "Reload",
   "dismiss": "Dismiss",
   "editProfile": "Edit profile",
   "chats": "Chats",
@@ -86,8 +87,54 @@
   },
   "readReceipt": "Read",
   "sent": "Sent",
+  "verifyCode": "Verify device safety code",
+  "verifyCodeHelp": "Open the safety code on both devices. Compare the codes in person or over a separate trusted channel before you confirm. A screenshot in this chat isn’t enough.",
+  "verifyLater": "Later",
+  "codesMatch": "Codes match",
+  "shareReceipts": "Share read receipts",
+  "receiptHint": "Read receipts appear only when both of you enable them.",
+  "recipientDevices": "End-to-end encryption · Recipient devices",
+  "privateHint": "Private messages, including files and links, go only to the online devices you select. This device keeps an encrypted copy. Direct chats only. Forward secrecy is unavailable.",
+  "noDeviceKeys": "No device keys yet. Ask your contact to sign in with the latest app.",
+  "identityChanged": "Identity changed. Sending paused.",
+  "verified": "Verified",
+  "unverified": "Unverified",
+  "viewCode": "View or verify safety code",
+  "refreshDevices": "Refresh devices",
+  "close": "Close",
+  "usePrivate": "Send privately to selected devices",
   "emoji": "Emoji",
   "closeEmoji": "Close emoji picker",
+  "membersLoadFailed": "Couldn’t load friends and group members. {reason}",
+  "@membersLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "groupRefreshFailed": "Couldn’t refresh the group. {reason}",
+  "@groupRefreshFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "inviteFriends": "Invite friends",
+  "friendSearchHint": "Search by name, note or ID",
+  "loadingMembers": "Loading friends and members",
+  "noMatchingFriends": "No matching friends",
+  "noInvitees": "No friends to invite\nCurrent group members are hidden.",
+  "inviting": "Inviting…",
+  "inviteCount": "Invite ({count})",
+  "@inviteCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "createAccount": "Create your account",
   "signInTitle": "Sign in to AirIM",
   "enterAccount": "Enter your account.",
@@ -173,6 +220,19 @@
   "startupFailed": "AirIM couldn’t start",
   "startupHint": "Check your device storage and app permissions, then try again.",
   "catalogFailed": "Couldn’t save the account list. Check device storage.",
+  "inviteFailed": "{name} · {reason}",
+  "@inviteFailed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "deviceOnline": "Online",
+  "deviceOffline": "Offline",
   "privateLabel": "Private",
   "messageRecalled": "Message recalled",
   "botReply": "[Bot reply]",

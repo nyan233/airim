@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+
 import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
-import 'theme.dart';
+import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'theme.dart';
 
 Future<Set<String>?> showConversationSettings(
   BuildContext context,
@@ -55,7 +57,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
       await m.loadPreferences(c);
       devices = await m.privacy.devices(m.state, c.peerId);
     } catch (e) {
-      error = e.toString();
+      if (mounted) error = context.l10n.errorText(e);
     }
     if (mounted) setState(() => loading = false);
   }
@@ -68,7 +70,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
     try {
       await work();
     } catch (e) {
-      error = e.toString();
+      if (mounted) error = context.l10n.errorText(e);
     }
     if (mounted) setState(() => busy = false);
   }
@@ -79,7 +81,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
       context: context,
       useRootNavigator: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('核对设备安全码'),
+        title: Text(context.l10n.verifyCode),
         content: SizedBox(
           width: 350,
           child: SingleChildScrollView(
@@ -94,8 +96,8 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  '双方打开对应设备的安全码，通过当面或独立可信渠道比对一致后，再标记为已核对。不要仅依赖本会话中发送的截图。',
+                Text(
+                  context.l10n.verifyCodeHelp,
                   style: TextStyle(fontSize: 12),
                 ),
               ],
@@ -105,11 +107,11 @@ class _ConversationSettingsState extends State<ConversationSettings> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('暂不核对'),
+            child: Text(context.l10n.verifyLater),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('已确认一致'),
+            child: Text(context.l10n.codesMatch),
           ),
         ],
       ),
@@ -125,7 +127,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
             ?.shareReadReceipts ??
         false;
     return AdaptiveDialog(
-      title: const Text('会话与隐私'),
+      title: Text(context.l10n.chatPrivacy),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -136,9 +138,9 @@ class _ConversationSettingsState extends State<ConversationSettings> {
               SwitchListTile(
                 key: const ValueKey('read-receipts-switch'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('共享已读回执'),
-                subtitle: const Text(
-                  '双方开启后，才会显示对方的已读状态。',
+                title: Text(context.l10n.shareReceipts),
+                subtitle: Text(
+                  context.l10n.receiptHint,
                   style: TextStyle(fontSize: 12),
                 ),
                 value: shared,
@@ -148,13 +150,13 @@ class _ConversationSettingsState extends State<ConversationSettings> {
               ),
               const Divider(),
               const SizedBox(height: 8),
-              const Text(
-                '端到端加密 · 接收设备',
+              Text(
+                context.l10n.recipientDevices,
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '私密消息（含附件和链接）只发送给选中的在线设备，本机保存加密副本。此功能仅用于单聊，目前不具备前向保密。',
+              Text(
+                context.l10n.privateHint,
                 style: TextStyle(color: muted, fontSize: 12),
               ),
               if (loading)
@@ -163,9 +165,9 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               if (!loading && error == null && devices.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text('对方尚未发布设备密钥，请对方登录新版客户端。'),
+                  child: Text(context.l10n.noDeviceKeys),
                 ),
               for (final device in devices)
                 Container(
@@ -193,11 +195,11 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                           style: const TextStyle(fontSize: 12),
                         ),
                         subtitle: Text(
-                          '${device.online ? '在线' : '离线'} · ${m.privacy.changed(device)
-                              ? '身份已变化，暂停发送'
+                          '${device.online ? context.l10n.deviceOnline : context.l10n.deviceOffline} · ${m.privacy.changed(device)
+                              ? context.l10n.identityChanged
                               : m.privacy.verified(device)
-                              ? '已人工核对'
-                              : '尚未人工核对'}',
+                              ? context.l10n.verified
+                              : context.l10n.unverified}',
                           style: TextStyle(
                             fontSize: 11,
                             color: m.privacy.changed(device)
@@ -209,7 +211,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                       TextButton.icon(
                         onPressed: busy ? null : () => verify(device),
                         icon: const Icon(Icons.qr_code, size: 17),
-                        label: const Text('查看 / 核对安全码'),
+                        label: Text(context.l10n.viewCode),
                       ),
                     ],
                   ),
@@ -234,17 +236,17 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                   setState(() => loading = true);
                   load();
                 },
-          child: const Text('刷新设备'),
+          child: Text(context.l10n.refreshDevices),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text(context.l10n.close),
         ),
         FilledButton(
           onPressed: loading || busy || selected.isEmpty
               ? null
               : () => Navigator.pop(context, selected),
-          child: const Text('使用所选设备私密发送'),
+          child: Text(context.l10n.usePrivate),
         ),
       ],
     );

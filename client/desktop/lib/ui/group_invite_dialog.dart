@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
-import 'theme.dart';
+import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'theme.dart';
 
 class GroupInviteDialog extends StatefulWidget {
   final ChatModel model;
@@ -27,7 +29,8 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
   ChatModel get m => widget.model;
   String name(contact.Contact friend) => friend.remark.isNotEmpty
       ? friend.remark
-      : m.profiles['${friend.peerId}']?.name ?? '用户 ${friend.peerId}';
+      : m.profiles['${friend.peerId}']?.name ??
+            context.l10n.userId(friend.peerId);
 
   @override
   void initState() {
@@ -59,7 +62,12 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
         selected.removeWhere(members.contains);
       });
     } catch (e) {
-      if (mounted) setState(() => error = '加载好友和群成员失败：$e');
+      if (mounted) {
+        setState(
+          () =>
+              error = context.l10n.membersLoadFailed(context.l10n.errorText(e)),
+        );
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -77,13 +85,20 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
         members.add(id);
         selected.remove(id);
       } catch (e) {
-        failures.add('${name(friends.firstWhere((f) => f.peerId == id))}：$e');
+        if (!mounted) return;
+        failures.add(
+          context.l10n.inviteFailed(
+            name(friends.firstWhere((f) => f.peerId == id)),
+            context.l10n.errorText(e),
+          ),
+        );
       }
     }
     try {
       await m.refresh(directory: true);
     } catch (e) {
-      failures.add('刷新群信息失败：$e');
+      if (!mounted) return;
+      failures.add(context.l10n.groupRefreshFailed(context.l10n.errorText(e)));
     }
     if (!mounted) return;
     if (failures.isEmpty) {
@@ -110,7 +125,7 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
     return PopScope(
       canPop: !sending,
       child: AdaptiveDialog(
-        title: const Text('邀请好友入群'),
+        title: Text(context.l10n.inviteFriends),
         content: SizedBox(
           width: 440,
           height: 420,
@@ -118,8 +133,8 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
             children: [
               TextField(
                 enabled: !loading && !sending,
-                decoration: const InputDecoration(
-                  hintText: '搜索好友昵称、备注或 ID',
+                decoration: InputDecoration(
+                  hintText: context.l10n.friendSearchHint,
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (value) => setState(() => query = value.trim()),
@@ -152,24 +167,24 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                 ),
               Expanded(
                 child: loading
-                    ? const Center(
+                    ? Center(
                         child: CircularProgressIndicator(
-                          semanticsLabel: '正在加载好友和群成员',
+                          semanticsLabel: context.l10n.loadingMembers,
                         ),
                       )
                     : error != null && friends.isEmpty
                     ? Center(
                         child: TextButton(
                           onPressed: load,
-                          child: const Text('重新加载'),
+                          child: Text(context.l10n.reload),
                         ),
                       )
                     : visible.isEmpty
                     ? Center(
                         child: Text(
                           query.isNotEmpty
-                              ? '没有匹配的好友'
-                              : '暂无可邀请的好友\n已在群内的好友不会显示',
+                              ? context.l10n.noMatchingFriends
+                              : context.l10n.noInvitees,
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: muted, fontSize: 13),
                         ),
@@ -220,11 +235,15 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
         actions: [
           TextButton(
             onPressed: sending ? null : () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: loading || sending || selected.isEmpty ? null : invite,
-            child: Text(sending ? '正在邀请…' : '邀请（${selected.length}）'),
+            child: Text(
+              sending
+                  ? context.l10n.inviting
+                  : context.l10n.inviteCount(selected.length),
+            ),
           ),
         ],
       ),

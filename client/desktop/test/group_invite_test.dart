@@ -5,6 +5,7 @@ import 'package:airim_desktop/ui/group_invite_dialog.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'widget_test.dart' show FakeCore, TestSecrets;
 
 class InviteModel extends ChatModel {
@@ -88,7 +89,8 @@ void main() {
       await tester.tap(find.text('邀请（2）'));
       await tester.pumpAndSettle();
       expect(find.text('小雨'), findsNothing);
-      expect(find.textContaining('测试邀请失败'), findsOneWidget);
+      expect(find.textContaining('操作未完成'), findsOneWidget);
+      expect(find.textContaining('测试邀请失败'), findsNothing);
       expect(find.text('邀请（1）'), findsOneWidget);
       model.fail = false;
       await tester.tap(find.text('邀请（1）'));
