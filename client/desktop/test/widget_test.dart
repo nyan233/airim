@@ -1,18 +1,19 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/privacy.dart';
-import 'package:airim_desktop/ui/emoji_picker.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
+import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/infra/gateway/api.pbenum.dart'
     as gateway;
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_desktop/ui/emoji_picker.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -70,7 +71,16 @@ class FakeCore implements ClientCore {
 
 Future<void> loadFonts() async {
   final fonts = <String, String>{
-    'Roboto': '/System/Library/Fonts/Supplemental/Arial.ttf',
+    'Roboto': Platform.isWindows
+        ? 'C:/Windows/Fonts/segoeui.ttf'
+        : '/System/Library/Fonts/Supplemental/Arial.ttf',
+    if (Platform.isWindows) ...{
+      'Segoe UI': 'C:/Windows/Fonts/segoeui.ttf',
+      for (final family in ['Noto Sans SC', 'Noto Sans CJK SC'])
+        family:
+            Platform.environment['AIRIM_TEST_CJK_FONT'] ??
+            'C:/Windows/Fonts/NotoSansSC-VF.ttf',
+    },
     if (Platform.isMacOS) ...{
       '.AppleSystemUIFont': '/System/Library/Fonts/SFNS.ttf',
       'Segoe UI': '/System/Library/Fonts/Supplemental/Arial.ttf',

@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:material_ui/material_ui.dart';
 
 const green = Color(0xff07875b);
 const ink = Color(0xff202a26);
-const muted = Color(0xff68756d);
+const muted = Color(0xff54645c);
 
 const railSurface = Color(0xffedf1ee);
 const listSurface = Color(0xfffafbf9);
@@ -12,7 +13,24 @@ const chromeLine = Color(0xffdde5df);
 const mintSelection = Color(0xffdeeee5);
 const outgoingSurface = Color(0xffdcefe2);
 
-const _fontFallback = ['PingFang SC', 'Microsoft YaHei', 'sans-serif'];
+// Use native families so Chinese text is available offline from first launch.
+const _fontFallback = [
+  'Noto Sans SC',
+  'PingFang SC',
+  'Microsoft YaHei UI',
+  'Noto Sans CJK SC',
+  'Microsoft YaHei',
+  'Segoe UI Emoji',
+  'Apple Color Emoji',
+  'Noto Color Emoji',
+  'sans-serif',
+];
+
+String get _fontFamily => switch (defaultTargetPlatform) {
+  TargetPlatform.windows => 'Noto Sans SC',
+  TargetPlatform.iOS || TargetPlatform.macOS => 'PingFang SC',
+  _ => 'Noto Sans CJK SC',
+};
 
 ThemeData airimTheme() {
   final scheme = ColorScheme.fromSeed(
@@ -30,12 +48,38 @@ ThemeData airimTheme() {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: _fontFamily,
     fontFamilyFallback: _fontFallback,
     colorScheme: scheme,
     scaffoldBackgroundColor: chatSurface,
     textTheme: const TextTheme(
-      bodyMedium: TextStyle(fontSize: 14, color: ink),
-      titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 15,
+        color: ink,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0,
+        height: 1.45,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+      ),
     ),
     dividerColor: chromeLine,
     dividerTheme: const DividerThemeData(color: chromeLine, thickness: 1),
@@ -50,7 +94,8 @@ ThemeData airimTheme() {
       focusedBorder: inputShape.copyWith(
         borderSide: const BorderSide(color: green, width: 1.5),
       ),
-      hintStyle: const TextStyle(color: muted),
+      hintStyle: const TextStyle(color: muted, fontWeight: FontWeight.w500),
+      errorMaxLines: 3,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -69,7 +114,8 @@ ThemeData airimTheme() {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      titleTextStyle: const TextStyle(
+      titleTextStyle: TextStyle(
+        fontFamily: _fontFamily,
         fontFamilyFallback: _fontFallback,
         fontSize: 19,
         color: ink,
@@ -90,7 +136,8 @@ ThemeData airimTheme() {
         color: ink,
         borderRadius: BorderRadius.circular(6),
       ),
-      textStyle: const TextStyle(
+      textStyle: TextStyle(
+        fontFamily: _fontFamily,
         fontFamilyFallback: _fontFallback,
         color: Colors.white,
         fontSize: 12,
