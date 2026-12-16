@@ -8,7 +8,7 @@ import '../generated/contact/api.pb.dart' as contact;
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
 import 'chat_model.dart';
-import 'native_core.dart';
+import 'client_issue.dart';
 
 /// A picker, profile or permission sheet must never act on a later login.
 class SocialSession {
@@ -24,7 +24,7 @@ class SocialSession {
       owner == model.myId &&
       _token == model.state.session.sessionToken;
   void check() {
-    if (!current) throw StateError('账号已切换，请重新打开');
+    if (!current) throw ClientIssue.accountSwitched;
   }
 
   Future<T> call<T>(
@@ -87,7 +87,7 @@ class SocialSession {
     String request,
   ) async {
     if (chat.groupId.isNotEmpty || id == chat.peerId || id == owner) {
-      throw ArgumentError('请选择另一位好友');
+      throw ClientIssue.chooseOtherFriend;
     }
     await send(
       msg.SendRequest(
@@ -109,7 +109,7 @@ class SocialSession {
   ) async {
     if (chat.groupId != target.groupId ||
         (chat.groupId.isEmpty && chat.peerId != target.peerId)) {
-      throw StateError('机器人不在当前会话中');
+      throw ClientIssue.botNotInChat;
     }
     await send(
       msg.SendRequest(
@@ -233,41 +233,4 @@ class SocialSession {
         msg.MessageRequest(peerId: c.peerId, groupId: c.groupId, msgId: id),
         msg.BlocksResponse.fromBuffer,
       )).blocks;
-}
-
-String socialError(Object error) {
-  if (error is CoreException) {
-    if (error.source == 'bot') {
-      switch (bot.ErrorCode.valueOf(error.code)) {
-        case bot.ErrorCode.BOT_FORBIDDEN:
-          return '权限不足，请确认群管理权限和机器人授权范围';
-        case bot.ErrorCode.BOT_INVITATION_UNAVAILABLE:
-          return '邀请码无效、已用完或不适用于当前会话';
-        case bot.ErrorCode.BOT_CONFLICT:
-          return '安装或操作状态已变化，请刷新确认';
-        case bot.ErrorCode.BOT_UNAVAILABLE:
-          return '机器人暂不可用';
-        case bot.ErrorCode.BOT_NOT_FOUND:
-          return '机器人或菜单已失效，请刷新';
-        default:
-          break;
-      }
-    }
-    if (error.source == 'contact' &&
-        error.code == contact.ErrorCode.CONTACT_CONFLICT.value) {
-      return '好友关系已更新，请重新查看资料';
-    }
-    if (error.source == 'message' &&
-        error.code == msg.ErrorCode.MESSAGE_FORBIDDEN.value) {
-      return '当前账号无权执行此操作';
-    }
-    if (error.message.contains('contact QR code expired')) {
-      return '二维码已过期，请对方刷新后再试';
-    }
-    if (error.message.contains('invalid contact QR')) {
-      return '请使用当前服务器的 AirIM 个人二维码';
-    }
-    return error.message;
-  }
-  return error.toString();
 }

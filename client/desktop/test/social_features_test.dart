@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:airim_desktop/ui/contact_camera.dart';
-
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/social.dart';
@@ -14,8 +11,11 @@ import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
 import 'package:airim_desktop/generated/group/api.pb.dart' as group;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_desktop/ui/contact_camera.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
@@ -266,7 +266,10 @@ void main() {
     });
     expect(await saveContactQR(api, Uint8List(1)), isFalse);
     changed = true;
-    await expectLater(saveContactQR(api, Uint8List(1)), throwsStateError);
+    await expectLater(
+      saveContactQR(api, Uint8List(1)),
+      throwsA(ClientIssue.accountSwitched),
+    );
   });
 
   testWidgets(
@@ -593,7 +596,7 @@ void main() {
     expect(find.text('识别图片'), findsOneWidget);
     final api = SocialSession(model);
     model.state.session.sessionToken = 'different';
-    await expectLater(api.apply(other), throwsStateError);
+    await expectLater(api.apply(other), throwsA(ClientIssue.accountSwitched));
     expect(core.calls['runtime/ApplyContact'], isNull);
   });
 }

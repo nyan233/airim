@@ -9,9 +9,9 @@ import '../core/social.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../l10n/strings.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
-import '../l10n/strings.dart';
 
 Future<ConversationState?> contactProfile(
   BuildContext context,
@@ -100,7 +100,7 @@ class _ProfileState extends State<_Profile> {
         }
       }
     } catch (e) {
-      error = socialError(e);
+      if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) {
         setState(() {
@@ -120,14 +120,18 @@ class _ProfileState extends State<_Profile> {
     final incoming = pending && row.requestedBy == widget.peer;
     final self = widget.peer == api.owner;
     return SocialSheet(
-      title: '个人资料',
+      title: context.l10n.profile,
       height: 408,
       busy: busy,
       error: error,
       actions: [
         TextButton(
           onPressed: () => load(),
-          child: Text(error == null ? '刷新资料' : '重新查看'),
+          child: Text(
+            error == null
+                ? context.l10n.refreshProfile
+                : context.l10n.viewAgain,
+          ),
         ),
         if (p != null && !self && !p.isBot)
           if (accepted) ...[
@@ -137,21 +141,21 @@ class _ProfileState extends State<_Profile> {
                   context,
                   ConversationState(peerId: widget.peer),
                 ),
-                child: const Text('发消息'),
+                child: Text(context.l10n.messageContact),
               ),
           ] else if (incoming) ...[
             TextButton(
               onPressed: () => load(respond: false),
-              child: const Text('拒绝'),
+              child: Text(context.l10n.decline),
             ),
             FilledButton(
               onPressed: () => load(respond: true),
-              child: const Text('接受'),
+              child: Text(context.l10n.accept),
             ),
           ] else if (!pending)
             FilledButton(
               onPressed: () => load(apply: true),
-              child: const Text('发送好友申请'),
+              child: Text(context.l10n.sendFriendRequest),
             ),
       ],
       child: p == null
@@ -179,14 +183,16 @@ class _ProfileState extends State<_Profile> {
                           const SizedBox(height: 4),
                           Text(
                             p.isBot
-                                ? '机器人'
+                                ? context.l10n.bots
                                 : self
-                                ? '我'
+                                ? context.l10n.me
                                 : accepted
-                                ? '已是好友'
+                                ? context.l10n.alreadyFriends
                                 : pending
-                                ? (incoming ? '对方申请加你为好友' : '等待对方通过')
-                                : '还不是好友',
+                                ? (incoming
+                                      ? context.l10n.incomingFriend
+                                      : context.l10n.waitingForFriend)
+                                : context.l10n.notFriends,
                             style: const TextStyle(color: green),
                           ),
                         ],
@@ -197,26 +203,30 @@ class _ProfileState extends State<_Profile> {
                 const SizedBox(height: 22),
                 const Divider(),
                 const SizedBox(height: 12),
-                if (p.signature.isNotEmpty) field('签名', p.signature),
-                if (p.mood.isNotEmpty) field('状态', p.mood),
+                if (p.signature.isNotEmpty)
+                  field(context.l10n.signature, p.signature),
+                if (p.mood.isNotEmpty) field(context.l10n.status, p.mood),
                 if (p.gender.isNotEmpty)
                   field(
-                    '性别',
-                    const {
-                          'male': '男',
-                          'female': '女',
-                          'other': '其他',
+                    context.l10n.gender,
+                    {
+                          'male': context.l10n.male,
+                          'female': context.l10n.female,
+                          'other': context.l10n.other,
                         }[p.gender] ??
                         p.gender,
                   ),
                 if (row != null && row.remark.isNotEmpty)
-                  field('备注', row.remark),
+                  field(context.l10n.note, row.remark),
                 if (pending && row.expiresAtMs > Int64.ZERO)
                   field(
-                    '有效期',
-                    DateTime.fromMillisecondsSinceEpoch(
-                      row.expiresAtMs.toInt(),
-                    ).toString().substring(0, 16),
+                    context.l10n.expires,
+                    dateTimeLabel(
+                      context,
+                      DateTime.fromMillisecondsSinceEpoch(
+                        row.expiresAtMs.toInt(),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -269,9 +279,12 @@ class _ShareCardState extends State<_ShareCard> {
     final api = widget.api;
     if (!await confirmSocial(
           context,
-          '发送个人名片',
-          '把「$name」推荐给「${api.model.title(widget.chat, context.l10n)}」？',
-          '发送名片',
+          context.l10n.shareContact,
+          context.l10n.shareContactQuestion(
+            name,
+            api.model.title(widget.chat, context.l10n),
+          ),
+          context.l10n.sendCard,
         ) ||
         !mounted) {
       return;
@@ -287,7 +300,7 @@ class _ShareCardState extends State<_ShareCard> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = socialError(e);
+          error = context.l10n.errorText(e);
         });
       }
     }
@@ -310,7 +323,7 @@ class _ShareCardState extends State<_ShareCard> {
         )
         .toList();
     return SocialSheet(
-      title: '推荐好友',
+      title: context.l10n.recommendFriend,
       busy: busy,
       error: error,
       child: Column(
@@ -320,15 +333,18 @@ class _ShareCardState extends State<_ShareCard> {
             child: TextField(
               autofocus: true,
               onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: '搜索通讯录',
+                hintText: context.l10n.searchContacts,
               ),
             ),
           ),
           Expanded(
             child: rows.isEmpty
-                ? const SocialHint(Icons.contacts_outlined, '没有可推荐的好友')
+                ? SocialHint(
+                    Icons.contacts_outlined,
+                    context.l10n.noFriendsToShare,
+                  )
                 : ListView.builder(
                     itemCount: rows.length,
                     itemBuilder: (_, i) {

@@ -165,14 +165,40 @@
       }
     }
   },
+  "refreshProfile": "Refresh profile",
+  "viewAgain": "View again",
+  "messageContact": "Message",
+  "decline": "Decline",
   "accept": "Accept",
+  "sendFriendRequest": "Send friend request",
   "me": "Me",
+  "alreadyFriends": "Friends",
+  "incomingFriend": "Wants to be your friend",
   "waitingForFriend": "Request pending",
+  "notFriends": "Not friends yet",
+  "signature": "Bio",
   "status": "Status",
   "gender": "Gender",
   "male": "Male",
   "female": "Female",
   "other": "Other",
+  "note": "Note",
+  "expires": "Expires",
+  "shareContact": "Share contact",
+  "shareContactQuestion": "Share “{name}” with “{recipient}”?",
+  "@shareContactQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "recipient": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendCard": "Send contact",
+  "recommendFriend": "Recommend a friend",
+  "noFriendsToShare": "No contacts to share",
   "backToChats": "Back to chats",
   "groupChat": "Group chat",
   "botHint": "Bot · Use the menu to mention or run commands",
