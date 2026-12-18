@@ -17,6 +17,7 @@ import (
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	"github.com/valkey-io/valkey-go"
 )
 
 type fault struct {
@@ -30,6 +31,7 @@ func reject(code pb.ErrorCode, message string) error { return &fault{code, messa
 type databaseStore struct {
 	orm    *db.ORM
 	nodeID string
+	cache  valkey.Client
 }
 type selector interface {
 	Select(context.Context, any, db.Query) error
@@ -171,11 +173,14 @@ func (s *databaseStore) online(ctx context.Context, id string, keyVersion int64,
 		}
 		return transition(ctx, tx, d, true, conn, s.nodeID)
 	})
+	if err == nil {
+		s.cacheDevice(d)
+	}
 	return
 }
 
 // Never mark a newer connection offline, even on a retry after a concurrent
-// takeover.
+// takeover. Refresh stale cached data with the committed generation.
 func (s *databaseStore) offline(ctx context.Context, ref *pb.ConnectionRef) (*model.Device, error) {
 	var d *model.Device
 	err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
@@ -189,6 +194,9 @@ func (s *databaseStore) offline(ctx context.Context, ref *pb.ConnectionRef) (*mo
 		}
 		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId)
 	})
+	if err == nil {
+		s.cacheDevice(d)
+	}
 	return d, err
 }
 

@@ -93,6 +93,7 @@ func (s *Server) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Reg
 	s.failLocked(err)
 	res := &pb.RegisterResponse{Status: resultStatus(err)}
 	if err == nil {
+		s.store.cacheDevice(d)
 		res.Device, res.DeviceKey, res.Topic = publicDevice(d), base64.RawURLEncoding.EncodeToString(d.DeviceKey), mqttclient.DeviceTopic(d.UserId, d.DeviceId)
 	}
 	return res, nil
@@ -125,6 +126,7 @@ func (s *Server) changeStatus(ctx context.Context, req *pb.DeviceRequest, status
 	}
 	s.failLocked(err)
 	if err == nil {
+		s.store.cacheDevice(d)
 		if d.NodeId == s.nodeID {
 			if session := s.active[req.DeviceId]; session != nil && session.connectionID == d.ConnectionId {
 				s.dropLocked(session)

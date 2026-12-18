@@ -25,7 +25,7 @@ func PublishHint(ctx context.Context, broker *mqtt.Client, sessions ActiveSessio
 		after := ""
 		var stale error
 		for {
-			page, err := broker.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
+			page, err := broker.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100, Refresh: refresh})
 			if err != nil {
 				return err
 			}

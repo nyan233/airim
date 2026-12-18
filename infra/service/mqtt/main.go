@@ -15,6 +15,7 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/session"
 )
 
 func main() { rpc.Main(ServiceName, run) }
@@ -59,6 +60,15 @@ func run(ctx context.Context) error {
 	store := &databaseStore{orm: orm, nodeID: nodeID}
 	if err = store.orm.Migrate(ctx, schemaStatements...); err != nil {
 		return fmt.Errorf("initialize MQTT database: %w", err)
+	}
+	if os.Getenv("AIRIM_SESSION_VALKEY_ADDR") != "" {
+		cache, cacheErr := session.Open()
+		if cacheErr != nil {
+			slog.Warn("MQTT device cache unavailable, using database")
+		} else {
+			store.cache = cache
+			defer cache.Close()
+		}
 	}
 	s := newServer(store, nodeID)
 	metrics.Register(ctx,
