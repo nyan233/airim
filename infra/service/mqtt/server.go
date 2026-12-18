@@ -20,15 +20,16 @@ import (
 var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
 type Server struct {
-	mu           sync.Mutex
-	store        *databaseStore
-	nodeID       string
-	active       map[string]*wsConn
-	ready        atomic.Bool
-	dropped      atomic.Uint64
-	authRejected atomic.Uint64
-	fatal        error
-	stop         context.CancelFunc
+	mu            sync.Mutex
+	store         *databaseStore
+	nodeID        string
+	active        map[string]*wsConn
+	subscriptions subscriptionIndex
+	ready         atomic.Bool
+	dropped       atomic.Uint64
+	authRejected  atomic.Uint64
+	fatal         error
+	stop          context.CancelFunc
 }
 
 func newServer(store *databaseStore, nodeID string) *Server {
@@ -143,6 +144,7 @@ func (s *Server) changeStatus(ctx context.Context, req *pb.DeviceRequest, status
 }
 
 func (s *Server) dropLocked(session *wsConn) {
+	s.releaseSubscriptions(session)
 	session.abort()
 	if s.active[session.deviceID] == session {
 		delete(s.active, session.deviceID)

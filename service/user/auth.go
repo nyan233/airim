@@ -124,9 +124,23 @@ func (s *Server) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutR
 		return nil, err
 	}
 	if s.orm != nil {
+		var uid int64
+		var device string
 		err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+			row, err := db.First[model.Session](ctx, tx, equals("token_hash", digest))
+			if row == nil || err != nil {
+				return err
+			}
+			uid = row.UserId
+			device, err = inspectBinding(ctx, tx, digest)
+			if err != nil {
+				return err
+			}
 			return removeSession(ctx, tx, digest)
 		})
+		if err == nil && device != "" {
+			s.disconnectInactive(uid, device)
+		}
 		return &pb.LogoutResponse{}, err
 	}
 	if err := s.store.DeleteSession(ctx, digest); err != nil {

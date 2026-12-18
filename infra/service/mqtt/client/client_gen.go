@@ -31,6 +31,22 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) SetSubscriptions(ctx context.Context, req *pb.SetSubscriptionsRequest) (*pb.SetSubscriptionsResponse, error) {
+	response := new(pb.SetSubscriptionsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "SetSubscriptions", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) PublishSubscription(ctx context.Context, req *pb.PublishSubscriptionRequest) (*pb.PublishSubscriptionResponse, error) {
+	response := new(pb.PublishSubscriptionResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "PublishSubscription", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	response := new(pb.RegisterResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "Register", req, response, c.codec); err != nil {

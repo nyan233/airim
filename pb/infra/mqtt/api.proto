@@ -60,10 +60,45 @@ message PublishResponse { airim.common.Status status = 1; repeated PublishResult
 // One call per addressed broker. Results match items and their targets in order.
 message BatchPublishRequest { string node_id = 1; repeated PublishRequest items = 2; }
 message BatchPublishResponse { airim.common.Status status = 1; repeated PublishResponse items = 2; }
+// A snapshot applies to this user's local connections in one namespace.
+// Only an explicit, current connection can activate a new binding.
+message SetSubscriptionsRequest {
+  string node_id = 1;
+  int64 user_id = 2;
+  string namespace = 3;
+  uint64 version = 4;
+  repeated string topics = 5;
+  ConnectionRef connection = 6;
+  int64 auth_expires_at = 7;
+}
+message SetSubscriptionsResponse { airim.common.Status status = 1; uint64 version = 2; }
+message PublishSubscriptionRequest {
+  string node_id = 1;
+  string namespace = 2;
+  string topic = 3;
+  Notification notification = 4;
+  // Omit the override notification to suppress echo on this device.
+  string override_device_id = 5;
+  Notification override_notification = 6;
+}
+message PublishSubscriptionResponse {
+  airim.common.Status status = 1;
+  uint32 matched = 2;
+  uint32 published = 3;
+  uint32 failed = 4;
+}
 message NodeStatusRequest {}
 message NodeStatusResponse { airim.common.Status status = 1; bool ready = 2; string node_id = 3; uint64 online_devices = 4; reserved 5, 6; reserved "presence_topic", "presence_partitions"; }
 service mqtt {
   option (airim.service_kind) = SERVICE_KIND_INFRA;
+  rpc SetSubscriptions(SetSubscriptionsRequest) returns (SetSubscriptionsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "subscriptions.go";
+  }
+  rpc PublishSubscription(PublishSubscriptionRequest) returns (PublishSubscriptionResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "subscriptions.go";
+  }
   rpc Register(RegisterRequest) returns (RegisterResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
