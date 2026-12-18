@@ -122,6 +122,66 @@ func (x *ModelGroup) GetFingerprint() string {
 	return ""
 }
 
+type ModelSubscriptionState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Version       int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Pending       bool                   `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelSubscriptionState) Reset() {
+	*x = ModelSubscriptionState{}
+	mi := &file_group_model_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelSubscriptionState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelSubscriptionState) ProtoMessage() {}
+
+func (x *ModelSubscriptionState) ProtoReflect() protoreflect.Message {
+	mi := &file_group_model_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelSubscriptionState.ProtoReflect.Descriptor instead.
+func (*ModelSubscriptionState) Descriptor() ([]byte, []int) {
+	return file_group_model_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ModelSubscriptionState) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ModelSubscriptionState) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ModelSubscriptionState) GetPending() bool {
+	if x != nil {
+		return x.Pending
+	}
+	return false
+}
+
 type ModelMember struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -135,7 +195,7 @@ type ModelMember struct {
 
 func (x *ModelMember) Reset() {
 	*x = ModelMember{}
-	mi := &file_group_model_proto_msgTypes[1]
+	mi := &file_group_model_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -147,7 +207,7 @@ func (x *ModelMember) String() string {
 func (*ModelMember) ProtoMessage() {}
 
 func (x *ModelMember) ProtoReflect() protoreflect.Message {
-	mi := &file_group_model_proto_msgTypes[1]
+	mi := &file_group_model_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -160,7 +220,7 @@ func (x *ModelMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelMember.ProtoReflect.Descriptor instead.
 func (*ModelMember) Descriptor() ([]byte, []int) {
-	return file_group_model_proto_rawDescGZIP(), []int{1}
+	return file_group_model_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ModelMember) GetKey() string {
@@ -228,7 +288,15 @@ const file_group_model_proto_rawDesc = "" +
 	"\vfingerprintR\vfingerprint::\xd2\xf3\x186\n" +
 	"\vgroups_info\x12'\n" +
 	"\rgroups_create\x12\bowner_id\x12\n" +
-	"request_id\x18\x01\"\xa4\x02\n" +
+	"request_id\x18\x01\"\xb4\x01\n" +
+	"\x16ModelSubscriptionState\x12(\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
+	"\auser_id\x18\x01R\x06userId\x12'\n" +
+	"\aversion\x18\x02 \x01(\x03B\r\xda\xf3\x18\t\n" +
+	"\aversionR\aversion\x12'\n" +
+	"\apending\x18\x03 \x01(\bB\r\xda\xf3\x18\t\n" +
+	"\apendingR\apending:\x1e\xd2\xf3\x18\x1a\n" +
+	"\x18group_subscription_state\"\xa4\x02\n" +
 	"\vModelMember\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
@@ -260,10 +328,11 @@ func file_group_model_proto_rawDescGZIP() []byte {
 	return file_group_model_proto_rawDescData
 }
 
-var file_group_model_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_group_model_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_group_model_proto_goTypes = []any{
-	(*ModelGroup)(nil),  // 0: airim.group.ModelGroup
-	(*ModelMember)(nil), // 1: airim.group.ModelMember
+	(*ModelGroup)(nil),             // 0: airim.group.ModelGroup
+	(*ModelSubscriptionState)(nil), // 1: airim.group.ModelSubscriptionState
+	(*ModelMember)(nil),            // 2: airim.group.ModelMember
 }
 var file_group_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -284,7 +353,7 @@ func file_group_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_model_proto_rawDesc), len(file_group_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

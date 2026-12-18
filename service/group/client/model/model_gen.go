@@ -36,6 +36,23 @@ var tableForGroup = database.Table{
 
 func (Group) DatabaseTable() *database.Table { return &tableForGroup }
 
+type SubscriptionState struct {
+	UserId  int64
+	Version int64
+	Pending bool
+}
+
+var tableForSubscriptionState = database.Table{
+	Name: "group_subscription_state",
+	Columns: []database.Column{
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "version", Field: "Version", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "pending", Field: "Pending", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (SubscriptionState) DatabaseTable() *database.Table { return &tableForSubscriptionState }
+
 type Member struct {
 	Key     string
 	GroupId string

@@ -22,6 +22,7 @@ func (s *Server) changeMember(ctx context.Context, token, id string, target int6
 		return nil, reject(pb.ErrorCode_GROUP_INVALID_ARGUMENT, "invalid group or user")
 	}
 	res := &pb.MemberResponse{}
+	var changed bool
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		row, err := member(ctx, tx, id, target)
 		if err != nil {
@@ -35,8 +36,15 @@ func (s *Server) changeMember(ctx context.Context, token, id string, target int6
 			return reject(pb.ErrorCode_GROUP_FORBIDDEN, "active group membership required")
 		}
 		res.Member, err = apply(tx, actor, row)
+		changed = (row == nil) != (res.Member == nil)
+		if err == nil && changed {
+			return subscriptionChanged(ctx, tx, target)
+		}
 		return err
 	})
+	if err == nil && changed {
+		s.scheduleRefresh()
+	}
 	return res, err
 }
 

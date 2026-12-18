@@ -14,6 +14,9 @@ func main() {
 			return err
 		}
 		defer server.Close()
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		go server.RefreshSubscriptions(ctx)
 		return service.Serve(ctx, server)
 	})
 }

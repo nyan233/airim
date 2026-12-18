@@ -31,6 +31,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) BindSubscriptions(ctx context.Context, req *pb.BindSubscriptionsRequest) (*pb.BindSubscriptionsResponse, error) {
+	response := new(pb.BindSubscriptionsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "BindSubscriptions", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Create(ctx context.Context, req *pb.CreateRequest) (*pb.GroupResponse, error) {
 	response := new(pb.GroupResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "group", "Create", req, response, c.codec); err != nil {
