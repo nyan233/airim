@@ -2,39 +2,9 @@ syntax = "proto3";
 
 package airim.database;
 
-import "options/method.proto";
-
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/nyan233/airim/infra/service/database/client/pb";
-
-service database {
-  option (airim.service_kind) = SERVICE_KIND_INFRA;
-  rpc Insert(InsertRequest) returns (MutationResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Update(UpdateRequest) returns (MutationResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Delete(DeleteRequest) returns (MutationResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Select(SelectRequest) returns (SelectResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Begin(BeginRequest) returns (BeginResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Commit(EndRequest) returns (EndResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Rollback(EndRequest) returns (EndResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc Raw(RawRequest) returns (MutationResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-}
+option go_package = "github.com/nyan233/airim/infra/database/pb";
 
 message Value {
   enum Null {
@@ -51,11 +21,6 @@ message Value {
   }
 }
 
-message Assignment {
-  string column = 1;
-  Value value = 2;
-}
-
 enum Comparison {
   COMPARISON_UNSPECIFIED = 0;
   EQUAL = 1;
@@ -68,22 +33,6 @@ enum Comparison {
   IS_NOT_NULL = 8;
 }
 
-message Condition {
-  string column = 1;
-  Comparison comparison = 2;
-  Value value = 3;
-}
-
-message Order {
-  string column = 1;
-  bool descending = 2;
-}
-
-message Transaction {
-  bytes id = 1;
-  bytes owner = 2;
-}
-
 message Failure {
   enum Code {
     CODE_UNSPECIFIED = 0;
@@ -92,50 +41,11 @@ message Failure {
     PERMISSION_DENIED = 3;
     SQL_ERROR = 4;
     TRANSACTION_CONFLICT = 10000;
+    // Kept for older deployments. Direct PG uses context-bounded connection waits.
+    TRANSACTION_BUSY = 10001;
   }
   Code code = 1;
   string message = 2;
-}
-
-message InsertRequest {
-  string table = 1;
-  // An empty list uses table defaults.
-  repeated Assignment values = 2;
-  Transaction transaction = 3;
-}
-
-message UpdateRequest {
-  string table = 1;
-  repeated Assignment values = 2;
-  // Conditions are joined with AND. At least one is required.
-  repeated Condition where = 3;
-  Transaction transaction = 4;
-}
-
-message DeleteRequest {
-  string table = 1;
-  // Conditions are joined with AND. At least one is required.
-  repeated Condition where = 2;
-  Transaction transaction = 3;
-}
-
-message MutationResponse {
-  int64 rows_affected = 1;
-  int64 last_insert_id = 2;
-  Failure failure = 3;
-  // Only Raw reports the open database and, for queries, a result set.
-  string database = 4;
-  SelectResponse result_set = 5;
-}
-
-message SelectRequest {
-  string table = 1;
-  // An empty list selects all columns of the table.
-  repeated string columns = 2;
-  repeated Condition where = 3;
-  repeated Order order = 4;
-  optional uint32 limit = 5;
-  Transaction transaction = 6;
 }
 
 message Row {
@@ -147,32 +57,4 @@ message SelectResponse {
   repeated Row rows = 2;
   Failure failure = 3;
   bool truncated = 4;
-}
-
-message BeginRequest {
-  // A client-generated, cryptographically random 32-byte owner credential.
-  bytes owner = 1;
-  bool read_only = 2;
-}
-
-message BeginResponse {
-  bytes transaction_id = 1;
-  Failure failure = 2;
-}
-
-message EndRequest {
-  Transaction transaction = 1;
-}
-
-message EndResponse {
-  Failure failure = 1;
-}
-
-// Set exactly one of sql (Exec) or query (read-only Query). A separate field
-// prevents an older server from executing a read request as a mutation.
-message RawRequest {
-  reserved 1;
-  string sql = 2;
-  repeated Value arguments = 3;
-  string query = 4;
 }
