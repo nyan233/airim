@@ -62,6 +62,17 @@ type Where struct {
 	Value      any
 }
 
+type inValues []any
+
+// In binds a non-empty set of IDs. It cannot select a shard by itself.
+func In[T int64 | string](column string, ids []T) Where {
+	values := make(inValues, len(ids))
+	for i, id := range ids {
+		values[i] = id
+	}
+	return Where{Column: column, Value: values}
+}
+
 type Order struct {
 	Column     string
 	Descending bool
@@ -69,6 +80,7 @@ type Order struct {
 
 type Query struct {
 	ScanShards bool // explicit maintenance scan with a bounded global limit
+	Distinct   bool
 	Columns    []string
 	Where      []Where
 	Order      []Order
@@ -149,6 +161,20 @@ func (s *statement) filters(t *Table, where []Where, required bool) error {
 			s.WriteString(" AND ")
 		}
 		s.WriteString(name)
+		if values, ok := c.Value.(inValues); ok {
+			if c.Comparison != 0 || len(values) == 0 {
+				return errors.New("expected a non-empty IN filter")
+			}
+			s.WriteString(" IN (")
+			for j, v := range values {
+				if j > 0 {
+					s.WriteString(", ")
+				}
+				s.bind(v)
+			}
+			s.WriteByte(')')
+			continue
+		}
 		if c.Comparison == IsNull || c.Comparison == IsNotNull {
 			if c.Value != nil {
 				return fmt.Errorf("%s requires no value", c.Comparison)
@@ -435,6 +461,9 @@ func (o operations) Select(ctx context.Context, dst any, query Query) error {
 	}
 	var q statement
 	q.WriteString("SELECT ")
+	if query.Distinct {
+		q.WriteString("DISTINCT ")
+	}
 	for i, c := range cols {
 		name, err := quoted(c.Name)
 		if err != nil {
