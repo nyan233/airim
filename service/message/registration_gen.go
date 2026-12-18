@@ -39,6 +39,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "message",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "RecordCall", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "SendAsBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "AppendBlock", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "FinishStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
@@ -61,6 +62,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 		},
 	}
+}
+
+func (m *rpcHandlers) RecordCall(ctx *lrpcctx.Context, req *pb.RecordCallRequest) (*pb.MessageResponse, error) {
+	response, err := m.server.RecordCall(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) SendAsBot(ctx *lrpcctx.Context, req *pb.BotSendRequest) (*pb.MessageResponse, error) {

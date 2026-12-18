@@ -32,6 +32,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) RecordCall(ctx context.Context, req *pb.RecordCallRequest) (*pb.MessageResponse, error) {
+	response := new(pb.MessageResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "RecordCall", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) SendAsBot(ctx context.Context, req *pb.BotSendRequest) (*pb.MessageResponse, error) {
 	response := new(pb.MessageResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "message", "SendAsBot", req, response, c.codec); err != nil {

@@ -13,6 +13,27 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func TestCallHistoryWireFormatAndSenderBoundary(t *testing.T) {
+	summary := &pb.MessageContent{Body: &pb.MessageContent_Call{Call: &pb.CallContent{CallId: "0123456789abcdef0123456789abcdef", Video: true, Result: "COMPLETED", DurationMs: 45600}}}
+	data, err := jjs.Marshal(&pb.Entry{Kind: pb.Kind_KIND_CALL, Content: summary})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record pb.Entry
+	if err = jjs.Unmarshal(data, &record); err != nil || !proto.Equal(summary, record.Content) {
+		t.Fatal("lost call summary in gateway JSON", err)
+	}
+	if _, err = checkedContent(&pb.SendRequest{ClientMsgId: "fake", Kind: pb.Kind_KIND_CALL, Content: summary}); err == nil {
+		t.Fatal("client forged call history")
+	}
+	if _, err = checkedContent(&pb.SendRequest{ClientMsgId: "call:" + summary.GetCall().CallId, Kind: pb.Kind_KIND_TEXT, Content: &pb.MessageContent{Body: &pb.MessageContent_Text{Text: &pb.TextContent{Text: "fake"}}}}); err == nil {
+		t.Fatal("reserved call ID accepted")
+	}
+	if _, err = (&Server{}).RecordCall(t.Context(), &pb.RecordCallRequest{CallerId: 1, CalleeId: 2, Call: summary.GetCall()}); err == nil {
+		t.Fatal("public call history submission succeeded")
+	}
+}
+
 func TestStructuredContentGatewayContract(t *testing.T) {
 	for _, input := range []string{
 		`{"client_msg_id":"card","kind":9,"content":{"contact_card":{"contact_id":9}}}`,

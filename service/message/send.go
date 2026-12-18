@@ -73,6 +73,11 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 	if err != nil {
 		return nil, err
 	}
+	return s.storeMessage(ctx, t, req, bot, data)
+}
+
+func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb.SendRequest, bot *pb.BotSendRequest, data []byte) (*pb.MessageResponse, error) {
+	multi := bot.GetMultiBlock()
 	digest := sha256.Sum256(append([]byte{byte(req.Kind)}, data...))
 	fingerprint := hex.EncodeToString(digest[:])
 	if bot != nil {
@@ -87,15 +92,17 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 		response.Message, err = priorSend(ctx, tx, c, t, req.ClientMsgId, fingerprint)
 		return c, err
 	}
-	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
+	err := s.db.Transact(ctx, true, func(tx *db.Tx) error {
 		_, err := findPrior(tx)
 		return err
 	})
 	if err != nil || response.Message != nil {
 		return response, err
 	}
-	if err := s.sendAllowed(ctx, t); err != nil {
-		return nil, err
+	if req.Kind != pb.Kind_KIND_CALL {
+		if err := s.sendAllowed(ctx, t); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.validateDeliveryContent(ctx, t, req); err != nil {
 		return nil, err
@@ -154,7 +161,7 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 		if err != nil {
 			return err
 		}
-		if bot == nil && req.Kind != pb.Kind_KIND_ENCRYPTED && req.Kind != pb.Kind_KIND_CONTACT_CARD {
+		if bot == nil && req.Kind != pb.Kind_KIND_ENCRYPTED && req.Kind != pb.Kind_KIND_CONTACT_CARD && req.Kind != pb.Kind_KIND_CALL {
 			if err = enqueueBotEvent(ctx, tx, t, row, "message.new"); err != nil {
 				return err
 			}
@@ -209,7 +216,7 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			if _, err := tx.Update(ctx, row, db.Set{"revoked_at_ms": now}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD {
+			if row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD && pb.Kind(row.Kind) != pb.Kind_KIND_CALL {
 				if err = enqueueBotEvent(ctx, tx, t, row, "message.revoked"); err != nil {
 					return err
 				}
