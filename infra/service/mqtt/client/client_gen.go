@@ -79,6 +79,22 @@ func (c *Client) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*
 	return response, nil
 }
 
+func (c *Client) BatchListDevices(ctx context.Context, req *pb.BatchListDevicesRequest) (*pb.BatchListDevicesResponse, error) {
+	response := new(pb.BatchListDevicesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "BatchListDevices", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) BatchPublish(ctx context.Context, req *pb.BatchPublishRequest) (*pb.BatchPublishResponse, error) {
+	response := new(pb.BatchPublishResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "BatchPublish", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
 	response := new(pb.PublishResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "Publish", req, response, c.codec); err != nil {

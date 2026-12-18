@@ -4,11 +4,13 @@ import "github.com/nyan233/airim/infra/rpc/rpcerror"
 
 type Status = rpcerror.Status
 
-func (r *RegisterResponse) RPCError() error    { return r.GetStatus().RPCError() }
-func (r *DeviceResponse) RPCError() error      { return r.GetStatus().RPCError() }
-func (r *ListDevicesResponse) RPCError() error { return r.GetStatus().RPCError() }
-func (r *PublishResponse) RPCError() error     { return r.GetStatus().RPCError() }
-func (r *NodeStatusResponse) RPCError() error  { return r.GetStatus().RPCError() }
+func (r *RegisterResponse) RPCError() error         { return r.GetStatus().RPCError() }
+func (r *DeviceResponse) RPCError() error           { return r.GetStatus().RPCError() }
+func (r *ListDevicesResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *BatchListDevicesResponse) RPCError() error { return r.GetStatus().RPCError() }
+func (r *BatchPublishResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *PublishResponse) RPCError() error          { return r.GetStatus().RPCError() }
+func (r *NodeStatusResponse) RPCError() error       { return r.GetStatus().RPCError() }
 
 // HintError ignores devices that can catch up on their next sync.
 // Only MQTT owns the device availability codes.

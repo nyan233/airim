@@ -507,6 +507,7 @@ type ListDevicesRequest struct {
 	AfterDeviceId string                 `protobuf:"bytes,2,opt,name=after_device_id,json=afterDeviceId,proto3" json:"after_device_id,omitempty"`
 	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	Refresh       bool                   `protobuf:"varint,4,opt,name=refresh,proto3" json:"refresh,omitempty"`
+	Online        *bool                  `protobuf:"varint,5,opt,name=online,proto3,oneof" json:"online,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -565,6 +566,13 @@ func (x *ListDevicesRequest) GetLimit() uint32 {
 func (x *ListDevicesRequest) GetRefresh() bool {
 	if x != nil {
 		return x.Refresh
+	}
+	return false
+}
+
+func (x *ListDevicesRequest) GetOnline() bool {
+	if x != nil && x.Online != nil {
+		return *x.Online
 	}
 	return false
 }
@@ -629,6 +637,188 @@ func (x *ListDevicesResponse) GetNextAfterDeviceId() string {
 	return ""
 }
 
+// Cursors and limits apply independently to each user. An absent online
+// filter returns all devices. Every requested user has a page, even if empty.
+type BatchListDevicesRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	UserIds        []int64                `protobuf:"varint,1,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	Online         *bool                  `protobuf:"varint,2,opt,name=online,proto3,oneof" json:"online,omitempty"`
+	Refresh        bool                   `protobuf:"varint,3,opt,name=refresh,proto3" json:"refresh,omitempty"`
+	Limit          uint32                 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	AfterDeviceIds map[int64]string       `protobuf:"bytes,5,rep,name=after_device_ids,json=afterDeviceIds,proto3" json:"after_device_ids,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BatchListDevicesRequest) Reset() {
+	*x = BatchListDevicesRequest{}
+	mi := &file_infra_mqtt_api_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchListDevicesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchListDevicesRequest) ProtoMessage() {}
+
+func (x *BatchListDevicesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_api_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchListDevicesRequest.ProtoReflect.Descriptor instead.
+func (*BatchListDevicesRequest) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *BatchListDevicesRequest) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *BatchListDevicesRequest) GetOnline() bool {
+	if x != nil && x.Online != nil {
+		return *x.Online
+	}
+	return false
+}
+
+func (x *BatchListDevicesRequest) GetRefresh() bool {
+	if x != nil {
+		return x.Refresh
+	}
+	return false
+}
+
+func (x *BatchListDevicesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *BatchListDevicesRequest) GetAfterDeviceIds() map[int64]string {
+	if x != nil {
+		return x.AfterDeviceIds
+	}
+	return nil
+}
+
+type DevicePage struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Devices           []*Device              `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
+	NextAfterDeviceId string                 `protobuf:"bytes,2,opt,name=next_after_device_id,json=nextAfterDeviceId,proto3" json:"next_after_device_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DevicePage) Reset() {
+	*x = DevicePage{}
+	mi := &file_infra_mqtt_api_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DevicePage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DevicePage) ProtoMessage() {}
+
+func (x *DevicePage) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_api_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DevicePage.ProtoReflect.Descriptor instead.
+func (*DevicePage) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DevicePage) GetDevices() []*Device {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+func (x *DevicePage) GetNextAfterDeviceId() string {
+	if x != nil {
+		return x.NextAfterDeviceId
+	}
+	return ""
+}
+
+type BatchListDevicesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Users         map[int64]*DevicePage  `protobuf:"bytes,2,rep,name=users,proto3" json:"users,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchListDevicesResponse) Reset() {
+	*x = BatchListDevicesResponse{}
+	mi := &file_infra_mqtt_api_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchListDevicesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchListDevicesResponse) ProtoMessage() {}
+
+func (x *BatchListDevicesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_api_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchListDevicesResponse.ProtoReflect.Descriptor instead.
+func (*BatchListDevicesResponse) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BatchListDevicesResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *BatchListDevicesResponse) GetUsers() map[int64]*DevicePage {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
 type Notification struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -642,7 +832,7 @@ type Notification struct {
 
 func (x *Notification) Reset() {
 	*x = Notification{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[7]
+	mi := &file_infra_mqtt_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +844,7 @@ func (x *Notification) String() string {
 func (*Notification) ProtoMessage() {}
 
 func (x *Notification) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[7]
+	mi := &file_infra_mqtt_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +857,7 @@ func (x *Notification) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notification.ProtoReflect.Descriptor instead.
 func (*Notification) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{7}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Notification) GetEventId() string {
@@ -715,7 +905,7 @@ type PublishTarget struct {
 
 func (x *PublishTarget) Reset() {
 	*x = PublishTarget{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[8]
+	mi := &file_infra_mqtt_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +917,7 @@ func (x *PublishTarget) String() string {
 func (*PublishTarget) ProtoMessage() {}
 
 func (x *PublishTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[8]
+	mi := &file_infra_mqtt_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +930,7 @@ func (x *PublishTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishTarget.ProtoReflect.Descriptor instead.
 func (*PublishTarget) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{8}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PublishTarget) GetDeviceId() string {
@@ -769,7 +959,7 @@ type PublishRequest struct {
 
 func (x *PublishRequest) Reset() {
 	*x = PublishRequest{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[9]
+	mi := &file_infra_mqtt_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -781,7 +971,7 @@ func (x *PublishRequest) String() string {
 func (*PublishRequest) ProtoMessage() {}
 
 func (x *PublishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[9]
+	mi := &file_infra_mqtt_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -794,7 +984,7 @@ func (x *PublishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishRequest.ProtoReflect.Descriptor instead.
 func (*PublishRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{9}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PublishRequest) GetUserId() int64 {
@@ -835,7 +1025,7 @@ type PublishResult struct {
 
 func (x *PublishResult) Reset() {
 	*x = PublishResult{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[10]
+	mi := &file_infra_mqtt_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -847,7 +1037,7 @@ func (x *PublishResult) String() string {
 func (*PublishResult) ProtoMessage() {}
 
 func (x *PublishResult) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[10]
+	mi := &file_infra_mqtt_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -860,7 +1050,7 @@ func (x *PublishResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishResult.ProtoReflect.Descriptor instead.
 func (*PublishResult) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{10}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PublishResult) GetDeviceId() string {
@@ -887,7 +1077,7 @@ type PublishResponse struct {
 
 func (x *PublishResponse) Reset() {
 	*x = PublishResponse{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[11]
+	mi := &file_infra_mqtt_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +1089,7 @@ func (x *PublishResponse) String() string {
 func (*PublishResponse) ProtoMessage() {}
 
 func (x *PublishResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[11]
+	mi := &file_infra_mqtt_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +1102,7 @@ func (x *PublishResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishResponse.ProtoReflect.Descriptor instead.
 func (*PublishResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{11}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PublishResponse) GetStatus() *rpcerror.Status {
@@ -929,6 +1119,111 @@ func (x *PublishResponse) GetResults() []*PublishResult {
 	return nil
 }
 
+// One call per addressed broker. Results match items and their targets in order.
+type BatchPublishRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Items         []*PublishRequest      `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchPublishRequest) Reset() {
+	*x = BatchPublishRequest{}
+	mi := &file_infra_mqtt_api_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchPublishRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchPublishRequest) ProtoMessage() {}
+
+func (x *BatchPublishRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_api_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchPublishRequest.ProtoReflect.Descriptor instead.
+func (*BatchPublishRequest) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *BatchPublishRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *BatchPublishRequest) GetItems() []*PublishRequest {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type BatchPublishResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Items         []*PublishResponse     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchPublishResponse) Reset() {
+	*x = BatchPublishResponse{}
+	mi := &file_infra_mqtt_api_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchPublishResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchPublishResponse) ProtoMessage() {}
+
+func (x *BatchPublishResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_mqtt_api_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchPublishResponse.ProtoReflect.Descriptor instead.
+func (*BatchPublishResponse) Descriptor() ([]byte, []int) {
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *BatchPublishResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *BatchPublishResponse) GetItems() []*PublishResponse {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type NodeStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -937,7 +1232,7 @@ type NodeStatusRequest struct {
 
 func (x *NodeStatusRequest) Reset() {
 	*x = NodeStatusRequest{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[12]
+	mi := &file_infra_mqtt_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +1244,7 @@ func (x *NodeStatusRequest) String() string {
 func (*NodeStatusRequest) ProtoMessage() {}
 
 func (x *NodeStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[12]
+	mi := &file_infra_mqtt_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +1257,7 @@ func (x *NodeStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStatusRequest.ProtoReflect.Descriptor instead.
 func (*NodeStatusRequest) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{12}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{17}
 }
 
 type NodeStatusResponse struct {
@@ -977,7 +1272,7 @@ type NodeStatusResponse struct {
 
 func (x *NodeStatusResponse) Reset() {
 	*x = NodeStatusResponse{}
-	mi := &file_infra_mqtt_api_proto_msgTypes[13]
+	mi := &file_infra_mqtt_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1284,7 @@ func (x *NodeStatusResponse) String() string {
 func (*NodeStatusResponse) ProtoMessage() {}
 
 func (x *NodeStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_api_proto_msgTypes[13]
+	mi := &file_infra_mqtt_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1297,7 @@ func (x *NodeStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStatusResponse.ProtoReflect.Descriptor instead.
 func (*NodeStatusResponse) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{13}
+	return file_infra_mqtt_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *NodeStatusResponse) GetStatus() *rpcerror.Status {
@@ -1067,16 +1362,39 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\"p\n" +
 	"\x0eDeviceResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x120\n" +
-	"\x06device\x18\x02 \x01(\v2\x18.airim.infra.mqtt.DeviceR\x06device\"\x85\x01\n" +
+	"\x06device\x18\x02 \x01(\v2\x18.airim.infra.mqtt.DeviceR\x06device\"\xad\x01\n" +
 	"\x12ListDevicesRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12&\n" +
 	"\x0fafter_device_id\x18\x02 \x01(\tR\rafterDeviceId\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x18\n" +
-	"\arefresh\x18\x04 \x01(\bR\arefresh\"\xa8\x01\n" +
+	"\arefresh\x18\x04 \x01(\bR\arefresh\x12\x1b\n" +
+	"\x06online\x18\x05 \x01(\bH\x00R\x06online\x88\x01\x01B\t\n" +
+	"\a_online\"\xa8\x01\n" +
 	"\x13ListDevicesResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x122\n" +
 	"\adevices\x18\x02 \x03(\v2\x18.airim.infra.mqtt.DeviceR\adevices\x12/\n" +
-	"\x14next_after_device_id\x18\x03 \x01(\tR\x11nextAfterDeviceId\"\xad\x01\n" +
+	"\x14next_after_device_id\x18\x03 \x01(\tR\x11nextAfterDeviceId\"\xb8\x02\n" +
+	"\x17BatchListDevicesRequest\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\x03R\auserIds\x12\x1b\n" +
+	"\x06online\x18\x02 \x01(\bH\x00R\x06online\x88\x01\x01\x12\x18\n" +
+	"\arefresh\x18\x03 \x01(\bR\arefresh\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\x12g\n" +
+	"\x10after_device_ids\x18\x05 \x03(\v2=.airim.infra.mqtt.BatchListDevicesRequest.AfterDeviceIdsEntryR\x0eafterDeviceIds\x1aA\n" +
+	"\x13AfterDeviceIdsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\t\n" +
+	"\a_online\"q\n" +
+	"\n" +
+	"DevicePage\x122\n" +
+	"\adevices\x18\x01 \x03(\v2\x18.airim.infra.mqtt.DeviceR\adevices\x12/\n" +
+	"\x14next_after_device_id\x18\x02 \x01(\tR\x11nextAfterDeviceId\"\xed\x01\n" +
+	"\x18BatchListDevicesResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12K\n" +
+	"\x05users\x18\x02 \x03(\v25.airim.infra.mqtt.BatchListDevicesResponse.UsersEntryR\x05users\x1aV\n" +
+	"\n" +
+	"UsersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x122\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.airim.infra.mqtt.DevicePageR\x05value:\x028\x01\"\xad\x01\n" +
 	"\fNotification\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -1098,7 +1416,13 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\v2\x14.airim.common.StatusR\x06status\"z\n" +
 	"\x0fPublishResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x129\n" +
-	"\aresults\x18\x02 \x03(\v2\x1f.airim.infra.mqtt.PublishResultR\aresults\"\x13\n" +
+	"\aresults\x18\x02 \x03(\v2\x1f.airim.infra.mqtt.PublishResultR\aresults\"f\n" +
+	"\x13BatchPublishRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x126\n" +
+	"\x05items\x18\x02 \x03(\v2 .airim.infra.mqtt.PublishRequestR\x05items\"}\n" +
+	"\x14BatchPublishResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x127\n" +
+	"\x05items\x18\x02 \x03(\v2!.airim.infra.mqtt.PublishResponseR\x05items\"\x13\n" +
 	"\x11NodeStatusRequest\"\xc9\x01\n" +
 	"\x12NodeStatusResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x14\n" +
@@ -1120,7 +1444,7 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\x12DEVICE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rDEVICE_ACTIVE\x10\x01\x12\x12\n" +
 	"\x0eDEVICE_REVOKED\x10\x02\x12\x17\n" +
-	"\x13DEVICE_UNREGISTERED\x10\x032\xfa\x05\n" +
+	"\x13DEVICE_UNREGISTERED\x10\x032\xe8\a\n" +
 	"\x04mqtt\x12W\n" +
 	"\bRegister\x12!.airim.infra.mqtt.RegisterRequest\x1a\".airim.infra.mqtt.RegisterResponse\"\x04\xd0\xf3\x18\x01\x12U\n" +
 	"\n" +
@@ -1128,7 +1452,9 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\fRevokeDevice\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12[\n" +
 	"\x10DisconnectDevice\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12l\n" +
 	"\x0fCloseConnection\x12\x1f.airim.infra.mqtt.ConnectionRef\x1a .airim.infra.mqtt.DeviceResponse\"\x16\xca\xf3\x18\x0econnections.go\xd0\xf3\x18\x01\x12`\n" +
-	"\vListDevices\x12$.airim.infra.mqtt.ListDevicesRequest\x1a%.airim.infra.mqtt.ListDevicesResponse\"\x04\xd0\xf3\x18\x01\x12T\n" +
+	"\vListDevices\x12$.airim.infra.mqtt.ListDevicesRequest\x1a%.airim.infra.mqtt.ListDevicesResponse\"\x04\xd0\xf3\x18\x01\x12{\n" +
+	"\x10BatchListDevices\x12).airim.infra.mqtt.BatchListDevicesRequest\x1a*.airim.infra.mqtt.BatchListDevicesResponse\"\x10\xca\xf3\x18\bbatch.go\xd0\xf3\x18\x01\x12o\n" +
+	"\fBatchPublish\x12%.airim.infra.mqtt.BatchPublishRequest\x1a&.airim.infra.mqtt.BatchPublishResponse\"\x10\xca\xf3\x18\bbatch.go\xd0\xf3\x18\x01\x12T\n" +
 	"\aPublish\x12 .airim.infra.mqtt.PublishRequest\x1a!.airim.infra.mqtt.PublishResponse\"\x04\xd0\xf3\x18\x01\x12`\n" +
 	"\rGetNodeStatus\x12#.airim.infra.mqtt.NodeStatusRequest\x1a$.airim.infra.mqtt.NodeStatusResponse\"\x04\xd0\xf3\x18\x01\x1a\x04\xe8\xf3\x18\x01B:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
 
@@ -1145,62 +1471,81 @@ func file_infra_mqtt_api_proto_rawDescGZIP() []byte {
 }
 
 var file_infra_mqtt_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_infra_mqtt_api_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_infra_mqtt_api_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_infra_mqtt_api_proto_goTypes = []any{
-	(ErrorCode)(0),              // 0: airim.infra.mqtt.ErrorCode
-	(DeviceStatus)(0),           // 1: airim.infra.mqtt.DeviceStatus
-	(*Device)(nil),              // 2: airim.infra.mqtt.Device
-	(*RegisterRequest)(nil),     // 3: airim.infra.mqtt.RegisterRequest
-	(*RegisterResponse)(nil),    // 4: airim.infra.mqtt.RegisterResponse
-	(*DeviceRequest)(nil),       // 5: airim.infra.mqtt.DeviceRequest
-	(*DeviceResponse)(nil),      // 6: airim.infra.mqtt.DeviceResponse
-	(*ListDevicesRequest)(nil),  // 7: airim.infra.mqtt.ListDevicesRequest
-	(*ListDevicesResponse)(nil), // 8: airim.infra.mqtt.ListDevicesResponse
-	(*Notification)(nil),        // 9: airim.infra.mqtt.Notification
-	(*PublishTarget)(nil),       // 10: airim.infra.mqtt.PublishTarget
-	(*PublishRequest)(nil),      // 11: airim.infra.mqtt.PublishRequest
-	(*PublishResult)(nil),       // 12: airim.infra.mqtt.PublishResult
-	(*PublishResponse)(nil),     // 13: airim.infra.mqtt.PublishResponse
-	(*NodeStatusRequest)(nil),   // 14: airim.infra.mqtt.NodeStatusRequest
-	(*NodeStatusResponse)(nil),  // 15: airim.infra.mqtt.NodeStatusResponse
-	(*rpcerror.Status)(nil),     // 16: airim.common.Status
-	(*ConnectionRef)(nil),       // 17: airim.infra.mqtt.ConnectionRef
+	(ErrorCode)(0),                   // 0: airim.infra.mqtt.ErrorCode
+	(DeviceStatus)(0),                // 1: airim.infra.mqtt.DeviceStatus
+	(*Device)(nil),                   // 2: airim.infra.mqtt.Device
+	(*RegisterRequest)(nil),          // 3: airim.infra.mqtt.RegisterRequest
+	(*RegisterResponse)(nil),         // 4: airim.infra.mqtt.RegisterResponse
+	(*DeviceRequest)(nil),            // 5: airim.infra.mqtt.DeviceRequest
+	(*DeviceResponse)(nil),           // 6: airim.infra.mqtt.DeviceResponse
+	(*ListDevicesRequest)(nil),       // 7: airim.infra.mqtt.ListDevicesRequest
+	(*ListDevicesResponse)(nil),      // 8: airim.infra.mqtt.ListDevicesResponse
+	(*BatchListDevicesRequest)(nil),  // 9: airim.infra.mqtt.BatchListDevicesRequest
+	(*DevicePage)(nil),               // 10: airim.infra.mqtt.DevicePage
+	(*BatchListDevicesResponse)(nil), // 11: airim.infra.mqtt.BatchListDevicesResponse
+	(*Notification)(nil),             // 12: airim.infra.mqtt.Notification
+	(*PublishTarget)(nil),            // 13: airim.infra.mqtt.PublishTarget
+	(*PublishRequest)(nil),           // 14: airim.infra.mqtt.PublishRequest
+	(*PublishResult)(nil),            // 15: airim.infra.mqtt.PublishResult
+	(*PublishResponse)(nil),          // 16: airim.infra.mqtt.PublishResponse
+	(*BatchPublishRequest)(nil),      // 17: airim.infra.mqtt.BatchPublishRequest
+	(*BatchPublishResponse)(nil),     // 18: airim.infra.mqtt.BatchPublishResponse
+	(*NodeStatusRequest)(nil),        // 19: airim.infra.mqtt.NodeStatusRequest
+	(*NodeStatusResponse)(nil),       // 20: airim.infra.mqtt.NodeStatusResponse
+	nil,                              // 21: airim.infra.mqtt.BatchListDevicesRequest.AfterDeviceIdsEntry
+	nil,                              // 22: airim.infra.mqtt.BatchListDevicesResponse.UsersEntry
+	(*rpcerror.Status)(nil),          // 23: airim.common.Status
+	(*ConnectionRef)(nil),            // 24: airim.infra.mqtt.ConnectionRef
 }
 var file_infra_mqtt_api_proto_depIdxs = []int32{
 	1,  // 0: airim.infra.mqtt.Device.status:type_name -> airim.infra.mqtt.DeviceStatus
-	16, // 1: airim.infra.mqtt.RegisterResponse.status:type_name -> airim.common.Status
+	23, // 1: airim.infra.mqtt.RegisterResponse.status:type_name -> airim.common.Status
 	2,  // 2: airim.infra.mqtt.RegisterResponse.device:type_name -> airim.infra.mqtt.Device
-	16, // 3: airim.infra.mqtt.DeviceResponse.status:type_name -> airim.common.Status
+	23, // 3: airim.infra.mqtt.DeviceResponse.status:type_name -> airim.common.Status
 	2,  // 4: airim.infra.mqtt.DeviceResponse.device:type_name -> airim.infra.mqtt.Device
-	16, // 5: airim.infra.mqtt.ListDevicesResponse.status:type_name -> airim.common.Status
+	23, // 5: airim.infra.mqtt.ListDevicesResponse.status:type_name -> airim.common.Status
 	2,  // 6: airim.infra.mqtt.ListDevicesResponse.devices:type_name -> airim.infra.mqtt.Device
-	9,  // 7: airim.infra.mqtt.PublishRequest.notification:type_name -> airim.infra.mqtt.Notification
-	10, // 8: airim.infra.mqtt.PublishRequest.targets:type_name -> airim.infra.mqtt.PublishTarget
-	16, // 9: airim.infra.mqtt.PublishResult.status:type_name -> airim.common.Status
-	16, // 10: airim.infra.mqtt.PublishResponse.status:type_name -> airim.common.Status
-	12, // 11: airim.infra.mqtt.PublishResponse.results:type_name -> airim.infra.mqtt.PublishResult
-	16, // 12: airim.infra.mqtt.NodeStatusResponse.status:type_name -> airim.common.Status
-	3,  // 13: airim.infra.mqtt.mqtt.Register:input_type -> airim.infra.mqtt.RegisterRequest
-	5,  // 14: airim.infra.mqtt.mqtt.Unregister:input_type -> airim.infra.mqtt.DeviceRequest
-	5,  // 15: airim.infra.mqtt.mqtt.RevokeDevice:input_type -> airim.infra.mqtt.DeviceRequest
-	5,  // 16: airim.infra.mqtt.mqtt.DisconnectDevice:input_type -> airim.infra.mqtt.DeviceRequest
-	17, // 17: airim.infra.mqtt.mqtt.CloseConnection:input_type -> airim.infra.mqtt.ConnectionRef
-	7,  // 18: airim.infra.mqtt.mqtt.ListDevices:input_type -> airim.infra.mqtt.ListDevicesRequest
-	11, // 19: airim.infra.mqtt.mqtt.Publish:input_type -> airim.infra.mqtt.PublishRequest
-	14, // 20: airim.infra.mqtt.mqtt.GetNodeStatus:input_type -> airim.infra.mqtt.NodeStatusRequest
-	4,  // 21: airim.infra.mqtt.mqtt.Register:output_type -> airim.infra.mqtt.RegisterResponse
-	6,  // 22: airim.infra.mqtt.mqtt.Unregister:output_type -> airim.infra.mqtt.DeviceResponse
-	6,  // 23: airim.infra.mqtt.mqtt.RevokeDevice:output_type -> airim.infra.mqtt.DeviceResponse
-	6,  // 24: airim.infra.mqtt.mqtt.DisconnectDevice:output_type -> airim.infra.mqtt.DeviceResponse
-	6,  // 25: airim.infra.mqtt.mqtt.CloseConnection:output_type -> airim.infra.mqtt.DeviceResponse
-	8,  // 26: airim.infra.mqtt.mqtt.ListDevices:output_type -> airim.infra.mqtt.ListDevicesResponse
-	13, // 27: airim.infra.mqtt.mqtt.Publish:output_type -> airim.infra.mqtt.PublishResponse
-	15, // 28: airim.infra.mqtt.mqtt.GetNodeStatus:output_type -> airim.infra.mqtt.NodeStatusResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	21, // 7: airim.infra.mqtt.BatchListDevicesRequest.after_device_ids:type_name -> airim.infra.mqtt.BatchListDevicesRequest.AfterDeviceIdsEntry
+	2,  // 8: airim.infra.mqtt.DevicePage.devices:type_name -> airim.infra.mqtt.Device
+	23, // 9: airim.infra.mqtt.BatchListDevicesResponse.status:type_name -> airim.common.Status
+	22, // 10: airim.infra.mqtt.BatchListDevicesResponse.users:type_name -> airim.infra.mqtt.BatchListDevicesResponse.UsersEntry
+	12, // 11: airim.infra.mqtt.PublishRequest.notification:type_name -> airim.infra.mqtt.Notification
+	13, // 12: airim.infra.mqtt.PublishRequest.targets:type_name -> airim.infra.mqtt.PublishTarget
+	23, // 13: airim.infra.mqtt.PublishResult.status:type_name -> airim.common.Status
+	23, // 14: airim.infra.mqtt.PublishResponse.status:type_name -> airim.common.Status
+	15, // 15: airim.infra.mqtt.PublishResponse.results:type_name -> airim.infra.mqtt.PublishResult
+	14, // 16: airim.infra.mqtt.BatchPublishRequest.items:type_name -> airim.infra.mqtt.PublishRequest
+	23, // 17: airim.infra.mqtt.BatchPublishResponse.status:type_name -> airim.common.Status
+	16, // 18: airim.infra.mqtt.BatchPublishResponse.items:type_name -> airim.infra.mqtt.PublishResponse
+	23, // 19: airim.infra.mqtt.NodeStatusResponse.status:type_name -> airim.common.Status
+	10, // 20: airim.infra.mqtt.BatchListDevicesResponse.UsersEntry.value:type_name -> airim.infra.mqtt.DevicePage
+	3,  // 21: airim.infra.mqtt.mqtt.Register:input_type -> airim.infra.mqtt.RegisterRequest
+	5,  // 22: airim.infra.mqtt.mqtt.Unregister:input_type -> airim.infra.mqtt.DeviceRequest
+	5,  // 23: airim.infra.mqtt.mqtt.RevokeDevice:input_type -> airim.infra.mqtt.DeviceRequest
+	5,  // 24: airim.infra.mqtt.mqtt.DisconnectDevice:input_type -> airim.infra.mqtt.DeviceRequest
+	24, // 25: airim.infra.mqtt.mqtt.CloseConnection:input_type -> airim.infra.mqtt.ConnectionRef
+	7,  // 26: airim.infra.mqtt.mqtt.ListDevices:input_type -> airim.infra.mqtt.ListDevicesRequest
+	9,  // 27: airim.infra.mqtt.mqtt.BatchListDevices:input_type -> airim.infra.mqtt.BatchListDevicesRequest
+	17, // 28: airim.infra.mqtt.mqtt.BatchPublish:input_type -> airim.infra.mqtt.BatchPublishRequest
+	14, // 29: airim.infra.mqtt.mqtt.Publish:input_type -> airim.infra.mqtt.PublishRequest
+	19, // 30: airim.infra.mqtt.mqtt.GetNodeStatus:input_type -> airim.infra.mqtt.NodeStatusRequest
+	4,  // 31: airim.infra.mqtt.mqtt.Register:output_type -> airim.infra.mqtt.RegisterResponse
+	6,  // 32: airim.infra.mqtt.mqtt.Unregister:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 33: airim.infra.mqtt.mqtt.RevokeDevice:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 34: airim.infra.mqtt.mqtt.DisconnectDevice:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 35: airim.infra.mqtt.mqtt.CloseConnection:output_type -> airim.infra.mqtt.DeviceResponse
+	8,  // 36: airim.infra.mqtt.mqtt.ListDevices:output_type -> airim.infra.mqtt.ListDevicesResponse
+	11, // 37: airim.infra.mqtt.mqtt.BatchListDevices:output_type -> airim.infra.mqtt.BatchListDevicesResponse
+	18, // 38: airim.infra.mqtt.mqtt.BatchPublish:output_type -> airim.infra.mqtt.BatchPublishResponse
+	16, // 39: airim.infra.mqtt.mqtt.Publish:output_type -> airim.infra.mqtt.PublishResponse
+	20, // 40: airim.infra.mqtt.mqtt.GetNodeStatus:output_type -> airim.infra.mqtt.NodeStatusResponse
+	31, // [31:41] is the sub-list for method output_type
+	21, // [21:31] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_infra_mqtt_api_proto_init() }
@@ -1209,13 +1554,15 @@ func file_infra_mqtt_api_proto_init() {
 		return
 	}
 	file_infra_mqtt_events_proto_init()
+	file_infra_mqtt_api_proto_msgTypes[5].OneofWrappers = []any{}
+	file_infra_mqtt_api_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_mqtt_api_proto_rawDesc), len(file_infra_mqtt_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
