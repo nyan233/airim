@@ -42,7 +42,7 @@ Compose 会同时启动 PostgreSQL、Valkey 及其依赖。默认外部入口为
 
 连接建立、断开和 Keep Alive 超时时由 broker 回调更新状态。重连到 B 时，B 提交新路由并刷新缓存，再尽力调用 A 的内部 `CloseConnection`。跨节点踢下线、注销、吊销也走这条路径。请求只关闭原节点上匹配 `device_id` 和 `connection_id` 的连接。延迟的断线回调须同时匹配原节点和连接 ID 才能写离线。
 
-进程异常退出或断线回调写库失败可留下在线记录。离线写入失败时仅记录警告，其他连接继续服务。下一次定向 `Publish` 时，目标实例检查内存，确认指定连接已不存在才按原节点和连接 ID 条件修正数据库和缓存。若这期间已重连，旧请求无法覆盖新路由。DNS 暂时缺少节点或 RPC 超时均不能证明设备已掉线。永久移除槽位后，旧记录可能保留到设备重连或主动注销。
+进程异常退出或断线回调写库失败可留下在线记录。离线写入失败时仅记录警告，其他连接继续服务。定向发布时，目标实例查询内存并逐设备返回结果。业务调用方仅在指定节点明确返回该连接代次失效时，才通过 `DisconnectDevice` 携带旧连接 ID 修正路由。若这期间已重连，旧请求无法覆盖新路由。DNS 暂时缺少节点或 RPC 超时均不能证明设备已掉线。永久移除槽位后，旧记录可能保留到设备重连或主动注销。
 
 ## 注册、连接与权限
 
@@ -93,7 +93,9 @@ signature = ef5a79b2de954ac2928022d765630eaaa67f169bb244fb172824f5a53b5fdc1b
 | RevokeDevice | 吊销凭证并清理连接 |
 | DisconnectDevice | 只断开当前连接，可携带 connection_id 防止操作旧代次；有效凭证仍可重连 |
 | CloseConnection | 仅供 MQTT 节点间定向清理已失效的连接，必须指定原节点、设备和连接 ID，不更新数据库路由 |
-| ListDevices | 按账号分页查询状态，每页最多 200 条，不返回密钥。`refresh` 跳过缓存读取 |
+| ListDevices | 按账号分页查询状态，每页最多 200 条，不返回密钥。`refresh` 跳过缓存读取，`online` 不填返回全部，传 true 或 false 按在线状态筛选 |
+| BatchListDevices | 每批 1～100 个不同的用户 ID，按用户返回设备页和独立游标，支持与 ListDevices 相同的筛选和刷新 |
+| BatchPublish | 按节点批量发送不同账号、不同事件的通知，合计最多 100 个带连接 ID 的目标，结果与输入按顺序一一对应 |
 | Publish | 向同一账号最多 100 台指定设备投递通知，逐设备返回结果 |
 | GetNodeStatus | 节点就绪与连接数量查询 |
 
@@ -104,7 +106,9 @@ registered, err := c.Register(ctx, &pb.RegisterRequest{
 })
 ```
 
-业务调用 `user/client.PublishHint`。它从 `mqtt.ListDevices` 获取设备，筛选出在线且有效的设备，经 `user.ListActiveSessionDevices` 核实登录状态，再按 `node_id` 分组，通过 `rpc.Discover` 找到实际任务地址并定向 `Publish`。每个 `targets` 元素包含 `device_id` 和 `connection_id`。旧版 `device_ids` 仅支持本节点投递，与 `targets` 互斥。发生 `MQTT_VERSION_CONFLICT` 时，跳过缓存刷新一次并重新检查登录，跳过已成功投递的设备。新连接尚未订阅时返回 `MQTT_BUSY`。私聊按游标补拉，群消息保留重试。
+调度在调用方进程内执行。`user/client.PublishHints` 通过 `mqtt.BatchListDevices` 请求在线设备，再通过 `user.ListActiveSessionDevices` 批量核实登录。调用方通过 `rpc.Discover` 取得节点地址，按 `node_id` 并行调用 `BatchPublish`。每项包含用户、通知和一组 `device_id`、`connection_id`。兼容的 `Publish` 仍支持互斥的 `device_ids` 和 `targets`。两种发布入口都只校验本地连接、归属和订阅并发送，不读写数据库和缓存。
+
+路由冲突时，调用方跳过缓存刷新一次并重新筛选登录，只重调度失败的事件和设备。RPC 响应丢失时投递结果未知，重发可能重复，客户端按事件 ID 去重。新连接尚未订阅时返回 `MQTT_BUSY`。
 
 Publish 接收 PB Notification：event_id、event_type、schema_version、payload 和 created_at_ms，单条最多 64 KiB。设备收到的 MQTT payload 是整个 Notification 的 PB 编码。服务器采用非 retained 发布，QoS 上限 1；未在线、尚未订阅和队列已满会分别返回 OFFLINE 或 BUSY，成功表示已接受入通知队列。响应丢失后允许同 event_id 重试，设备按 event_id 去重；首版不提供通知内容的持久化去重或离线会话缓存。
 
@@ -114,9 +118,9 @@ Publish 接收 PB Notification：event_id、event_type、schema_version、payloa
 
 Valkey 以 `airim:mqtt:devices:v1:<user_id>` 存储 Hash。每台设备占一个字段，内容为版本前缀和公开的 `Device` PB，不含密钥。注册、上下线、注销、吊销及回源查询完成后更新缓存，写入时设置 90 秒过期，读取不续期。Lua 比较状态和密钥版本，防止延迟回填覆盖新状态。读取出错时回源，连接签名始终使用库中的凭证。
 
-`Publish` 按设备读取单个字段。`ListDevices` 需要完整列表，单设备上线不能证明其他设备不存在。首次从头查询时，最多读取 201 行，仅在账号不超过 200 台设备且当次读全时设置完整标记。超过上限的账号继续按主键分页查库。90 秒只限制缓存有效时间，数据库中的在线标记没有固定租期。
+设备查询需要完整列表，单设备上线不能证明其他设备不存在。批量查询先批读 Valkey，再将未命中的首屏账号合并查库。合并查询最多读取 201 行，溢出时回退到逐用户分页，避免某个账号截断其他人的结果。只有完整读取后才能标记缓存完整，按在线状态过滤的子集不能代替全量。90 秒只限制缓存有效时间，数据库中的在线标记没有固定租期。
 
-旧版升级时同步替换 MQTT、user 和使用推送客户端的业务服务，见[升级说明](../../deploy/README.md#mqtt-扩容与升级)。新版本不再读写 `mqtt_runtime`、`mqtt_leases`、`mqtt_presence_shards`、`mqtt_presence_outbox`、`user_device_routes`、`user_presence_cursors`，不自动删除存量表。正常关停时关闭连接，nonce 过期记录每分钟清理。
+升级时先更新全部 MQTT 实例，再更新 user 和使用批量推送客户端的业务服务，见[升级说明](../../deploy/README.md#mqtt-扩容与升级)。新版本不再读写 `mqtt_runtime`、`mqtt_leases`、`mqtt_presence_shards`、`mqtt_presence_outbox`、`user_device_routes`、`user_presence_cursors`，不自动删除存量表。正常关停时关闭连接，nonce 过期记录每分钟清理。
 
 ## 验证
 
