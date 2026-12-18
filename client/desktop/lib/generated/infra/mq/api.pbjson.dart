@@ -62,6 +62,19 @@ final $typed_data.Uint8List deliveryModeDescriptor = $convert.base64Decode(
     'CgxEZWxpdmVyeU1vZGUSHQoZREVMSVZFUllfTU9ERV9VTlNQRUNJRklFRBAAEgsKB09SREVSRU'
     'QQARIOCgpDT05DVVJSRU5UEAI=');
 
+@$core.Deprecated('Use syncModeDescriptor instead')
+const SyncMode$json = {
+  '1': 'SyncMode',
+  '2': [
+    {'1': 'SYNC', '2': 0},
+    {'1': 'ASYNC', '2': 1},
+  ],
+};
+
+/// Descriptor for `SyncMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List syncModeDescriptor =
+    $convert.base64Decode('CghTeW5jTW9kZRIICgRTWU5DEAASCQoFQVNZTkMQAQ==');
+
 @$core.Deprecated('Use deliveryStateDescriptor instead')
 const DeliveryState$json = {
   '1': 'DeliveryState',
@@ -112,6 +125,7 @@ const Message$json = {
       '6': '.airim.mq.HeaderKeyValue',
       '10': 'headers'
     },
+    {'1': 'hash', '3': 9, '4': 1, '5': 4, '10': 'hash'},
   ],
 };
 
@@ -122,7 +136,7 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'IAEoCVIJZXZlbnRUeXBlEiUKDnNjaGVtYV92ZXJzaW9uGAUgASgNUg1zY2hlbWFWZXJzaW9uEh'
     'gKB3BheWxvYWQYBiABKAxSB3BheWxvYWQSIgoNY3JlYXRlZF9hdF9tcxgHIAEoA1ILY3JlYXRl'
     'ZEF0TXMSMgoHaGVhZGVycxgIIAMoCzIYLmFpcmltLm1xLkhlYWRlcktleVZhbHVlUgdoZWFkZX'
-    'Jz');
+    'JzEhIKBGhhc2gYCSABKARSBGhhc2g=');
 
 @$core.Deprecated('Use topicDescriptor instead')
 const Topic$json = {
@@ -148,6 +162,26 @@ const Topic$json = {
     {'1': 'max_bytes', '3': 5, '4': 1, '5': 4, '10': 'maxBytes'},
     {'1': 'publish_paused', '3': 6, '4': 1, '5': 8, '10': 'publishPaused'},
     {'1': 'version', '3': 7, '4': 1, '5': 4, '10': 'version'},
+    {
+      '1': 'retention_seconds',
+      '3': 8,
+      '4': 1,
+      '5': 13,
+      '9': 0,
+      '10': 'retentionSeconds',
+      '17': true
+    },
+    {
+      '1': 'sync_mode',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.mq.SyncMode',
+      '10': 'syncMode'
+    },
+  ],
+  '8': [
+    {'1': '_retention_seconds'},
   ],
 };
 
@@ -157,7 +191,9 @@ final $typed_data.Uint8List topicDescriptor = $convert.base64Decode(
     'lvbnMSKgoEbW9kZRgDIAEoDjIWLmFpcmltLm1xLkRlbGl2ZXJ5TW9kZVIEbW9kZRI7ChptYXhf'
     'aW5mbGlnaHRfcGVyX3BhcnRpdGlvbhgEIAEoDVIXbWF4SW5mbGlnaHRQZXJQYXJ0aXRpb24SGw'
     'oJbWF4X2J5dGVzGAUgASgEUghtYXhCeXRlcxIlCg5wdWJsaXNoX3BhdXNlZBgGIAEoCFINcHVi'
-    'bGlzaFBhdXNlZBIYCgd2ZXJzaW9uGAcgASgEUgd2ZXJzaW9u');
+    'bGlzaFBhdXNlZBIYCgd2ZXJzaW9uGAcgASgEUgd2ZXJzaW9uEjAKEXJldGVudGlvbl9zZWNvbm'
+    'RzGAggASgNSABSEHJldGVudGlvblNlY29uZHOIAQESLwoJc3luY19tb2RlGAkgASgOMhIuYWly'
+    'aW0ubXEuU3luY01vZGVSCHN5bmNNb2RlQhQKEl9yZXRlbnRpb25fc2Vjb25kcw==');
 
 @$core.Deprecated('Use replayRangeDescriptor instead')
 const ReplayRange$json = {
@@ -208,6 +244,8 @@ const Subscription$json = {
       '6': '.airim.mq.ReplayRange',
       '10': 'replayRanges'
     },
+    {'1': 'batch_size', '3': 12, '4': 1, '5': 13, '10': 'batchSize'},
+    {'1': 'retry_unknown', '3': 13, '4': 1, '5': 8, '10': 'retryUnknown'},
   ],
 };
 
@@ -220,7 +258,8 @@ final $typed_data.Uint8List subscriptionDescriptor = $convert.base64Decode(
     'ASgNUgttYXhBdHRlbXB0cxIWCgZwYXVzZWQYCCABKAhSBnBhdXNlZBIrChFwYXVzZWRfcGFydG'
     'l0aW9ucxgJIAMoDVIQcGF1c2VkUGFydGl0aW9ucxIYCgd2ZXJzaW9uGAogASgEUgd2ZXJzaW9u'
     'EjoKDXJlcGxheV9yYW5nZXMYCyADKAsyFS5haXJpbS5tcS5SZXBsYXlSYW5nZVIMcmVwbGF5Um'
-    'FuZ2Vz');
+    'FuZ2VzEh0KCmJhdGNoX3NpemUYDCABKA1SCWJhdGNoU2l6ZRIjCg1yZXRyeV91bmtub3duGA0g'
+    'ASgIUgxyZXRyeVVua25vd24=');
 
 @$core.Deprecated('Use locationDescriptor instead')
 const Location$json = {
@@ -384,6 +423,55 @@ final $typed_data.Uint8List deliveryResponseDescriptor = $convert.base64Decode(
     'ChBEZWxpdmVyeVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi5TdGF0dX'
     'NSBnN0YXR1cxIcCglyZXRyeWFibGUYAiABKAhSCXJldHJ5YWJsZQ==');
 
+@$core.Deprecated('Use deliveryBatchRequestDescriptor instead')
+const DeliveryBatchRequest$json = {
+  '1': 'DeliveryBatchRequest',
+  '2': [
+    {
+      '1': 'items',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.mq.DeliveryRequest',
+      '10': 'items'
+    },
+  ],
+};
+
+/// Descriptor for `DeliveryBatchRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deliveryBatchRequestDescriptor = $convert.base64Decode(
+    'ChREZWxpdmVyeUJhdGNoUmVxdWVzdBIvCgVpdGVtcxgBIAMoCzIZLmFpcmltLm1xLkRlbGl2ZX'
+    'J5UmVxdWVzdFIFaXRlbXM=');
+
+@$core.Deprecated('Use deliveryBatchResponseDescriptor instead')
+const DeliveryBatchResponse$json = {
+  '1': 'DeliveryBatchResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'results',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.mq.DeliveryResponse',
+      '10': 'results'
+    },
+  ],
+};
+
+/// Descriptor for `DeliveryBatchResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deliveryBatchResponseDescriptor = $convert.base64Decode(
+    'ChVEZWxpdmVyeUJhdGNoUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLl'
+    'N0YXR1c1IGc3RhdHVzEjQKB3Jlc3VsdHMYAiADKAsyGi5haXJpbS5tcS5EZWxpdmVyeVJlc3Bv'
+    'bnNlUgdyZXN1bHRz');
+
 @$core.Deprecated('Use deliveryDescriptor instead')
 const Delivery$json = {
   '1': 'Delivery',
@@ -462,6 +550,7 @@ const PartitionStats$json = {
       '10': 'oldestPendingAtMs'
     },
     {'1': 'subscription_id', '3': 11, '4': 1, '5': 9, '10': 'subscriptionId'},
+    {'1': 'base_offset', '3': 12, '4': 1, '5': 4, '10': 'baseOffset'},
   ],
 };
 
@@ -474,7 +563,7 @@ final $typed_data.Uint8List partitionStatsDescriptor = $convert.base64Decode(
     'cnkYByABKARSBXJldHJ5EhgKB2Jsb2NrZWQYCCABKARSB2Jsb2NrZWQSMwoWY29tcGxldGVkX2'
     '91dF9vZl9vcmRlchgJIAEoBFITY29tcGxldGVkT3V0T2ZPcmRlchIvChRvbGRlc3RfcGVuZGlu'
     'Z19hdF9tcxgKIAEoA1IRb2xkZXN0UGVuZGluZ0F0TXMSJwoPc3Vic2NyaXB0aW9uX2lkGAsgAS'
-    'gJUg5zdWJzY3JpcHRpb25JZA==');
+    'gJUg5zdWJzY3JpcHRpb25JZBIfCgtiYXNlX29mZnNldBgMIAEoBFIKYmFzZU9mZnNldA==');
 
 @$core.Deprecated('Use nodeDescriptor instead')
 const Node$json = {

@@ -102,6 +102,7 @@ class Message extends $pb.GeneratedMessage {
     $core.List<$core.int>? payload,
     $fixnum.Int64? createdAtMs,
     $core.Iterable<HeaderKeyValue>? headers,
+    $fixnum.Int64? hash,
   }) {
     final result = Message._();
     if (eventId != null) result.eventId = eventId;
@@ -112,6 +113,7 @@ class Message extends $pb.GeneratedMessage {
     if (payload != null) result.payload = payload;
     if (createdAtMs != null) result.createdAtMs = createdAtMs;
     if (headers != null) result.headers.addAll(headers);
+    if (hash != null) result.hash = hash;
     return result;
   }
 
@@ -139,6 +141,8 @@ class Message extends $pb.GeneratedMessage {
     ..aInt64(7, _omitFieldNames ? '' : 'createdAtMs')
     ..pPM<HeaderKeyValue>(8, _omitFieldNames ? '' : 'headers',
         subBuilder: HeaderKeyValue.$_createMessage)
+    ..a<$fixnum.Int64>(9, _omitFieldNames ? '' : 'hash', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -226,6 +230,15 @@ class Message extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(8)
   $pb.PbList<HeaderKeyValue> get headers => $_getList(7);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get hash => $_getI64(8);
+  @$pb.TagNumber(9)
+  set hash($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasHash() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearHash() => $_clearField(9);
 }
 
 class Topic extends $pb.GeneratedMessage {
@@ -237,6 +250,8 @@ class Topic extends $pb.GeneratedMessage {
     $fixnum.Int64? maxBytes,
     $core.bool? publishPaused,
     $fixnum.Int64? version,
+    $core.int? retentionSeconds,
+    SyncMode? syncMode,
   }) {
     final result = Topic._();
     if (name != null) result.name = name;
@@ -247,6 +262,8 @@ class Topic extends $pb.GeneratedMessage {
     if (maxBytes != null) result.maxBytes = maxBytes;
     if (publishPaused != null) result.publishPaused = publishPaused;
     if (version != null) result.version = version;
+    if (retentionSeconds != null) result.retentionSeconds = retentionSeconds;
+    if (syncMode != null) result.syncMode = syncMode;
     return result;
   }
 
@@ -275,6 +292,10 @@ class Topic extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'publishPaused')
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aI(8, _omitFieldNames ? '' : 'retentionSeconds',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aE<SyncMode>(9, _omitFieldNames ? '' : 'syncMode',
+        enumValues: SyncMode.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -359,6 +380,25 @@ class Topic extends $pb.GeneratedMessage {
   $core.bool hasVersion() => $_has(6);
   @$pb.TagNumber(7)
   void clearVersion() => $_clearField(7);
+
+  /// Keep fully acknowledged segments for one hour by default. Explicit zero permits immediate cleanup.
+  @$pb.TagNumber(8)
+  $core.int get retentionSeconds => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set retentionSeconds($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRetentionSeconds() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRetentionSeconds() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  SyncMode get syncMode => $_getN(8);
+  @$pb.TagNumber(9)
+  set syncMode(SyncMode value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSyncMode() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSyncMode() => $_clearField(9);
 }
 
 class ReplayRange extends $pb.GeneratedMessage {
@@ -459,6 +499,8 @@ class Subscription extends $pb.GeneratedMessage {
     $core.Iterable<$core.int>? pausedPartitions,
     $fixnum.Int64? version,
     $core.Iterable<ReplayRange>? replayRanges,
+    $core.int? batchSize,
+    $core.bool? retryUnknown,
   }) {
     final result = Subscription._();
     if (id != null) result.id = id;
@@ -473,6 +515,8 @@ class Subscription extends $pb.GeneratedMessage {
       result.pausedPartitions.addAll(pausedPartitions);
     if (version != null) result.version = version;
     if (replayRanges != null) result.replayRanges.addAll(replayRanges);
+    if (batchSize != null) result.batchSize = batchSize;
+    if (retryUnknown != null) result.retryUnknown = retryUnknown;
     return result;
   }
 
@@ -506,6 +550,8 @@ class Subscription extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPM<ReplayRange>(11, _omitFieldNames ? '' : 'replayRanges',
         subBuilder: ReplayRange.$_createMessage)
+    ..aI(12, _omitFieldNames ? '' : 'batchSize', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(13, _omitFieldNames ? '' : 'retryUnknown')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -616,6 +662,26 @@ class Subscription extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(11)
   $pb.PbList<ReplayRange> get replayRanges => $_getList(10);
+
+  /// 0/1 uses DeliveryRequest. 2..500 selects batch RPCs. ORDERED admits only the first unfinished item of each hash.
+  @$pb.TagNumber(12)
+  $core.int get batchSize => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set batchSize($core.int value) => $_setUnsignedInt32(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasBatchSize() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearBatchSize() => $_clearField(12);
+
+  /// Only for idempotent consumers. A lost reply may cause duplicates.
+  @$pb.TagNumber(13)
+  $core.bool get retryUnknown => $_getBF(12);
+  @$pb.TagNumber(13)
+  set retryUnknown($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasRetryUnknown() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearRetryUnknown() => $_clearField(13);
 }
 
 class Location extends $pb.GeneratedMessage {
@@ -1163,6 +1229,129 @@ class DeliveryResponse extends $pb.GeneratedMessage {
   void clearRetryable() => $_clearField(2);
 }
 
+class DeliveryBatchRequest extends $pb.GeneratedMessage {
+  factory DeliveryBatchRequest({
+    $core.Iterable<DeliveryRequest>? items,
+  }) {
+    final result = DeliveryBatchRequest._();
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  DeliveryBatchRequest._();
+
+  factory DeliveryBatchRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveryBatchRequest()..mergeFromBuffer(data, registry);
+  factory DeliveryBatchRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveryBatchRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeliveryBatchRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.mq'),
+      createEmptyInstance: DeliveryBatchRequest.$_createMessage)
+    ..pPM<DeliveryRequest>(1, _omitFieldNames ? '' : 'items',
+        subBuilder: DeliveryRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveryBatchRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveryBatchRequest copyWith(void Function(DeliveryBatchRequest) updates) =>
+      super.copyWith((message) => updates(message as DeliveryBatchRequest))
+          as DeliveryBatchRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeliveryBatchRequest() / DeliveryBatchRequest.new instead')
+  static DeliveryBatchRequest create() => DeliveryBatchRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeliveryBatchRequest._();
+  @$core.override
+  DeliveryBatchRequest createEmptyInstance() => DeliveryBatchRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeliveryBatchRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeliveryBatchRequest>(
+          DeliveryBatchRequest.$_createMessage);
+  static DeliveryBatchRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<DeliveryRequest> get items => $_getList(0);
+}
+
+/// The i-th result acknowledges only the i-th input. No implicit successes.
+class DeliveryBatchResponse extends $pb.GeneratedMessage {
+  factory DeliveryBatchResponse({
+    $0.Status? status,
+    $core.Iterable<DeliveryResponse>? results,
+  }) {
+    final result = DeliveryBatchResponse._();
+    if (status != null) result.status = status;
+    if (results != null) result.results.addAll(results);
+    return result;
+  }
+
+  DeliveryBatchResponse._();
+
+  factory DeliveryBatchResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveryBatchResponse()..mergeFromBuffer(data, registry);
+  factory DeliveryBatchResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeliveryBatchResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeliveryBatchResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.mq'),
+      createEmptyInstance: DeliveryBatchResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..pPM<DeliveryResponse>(2, _omitFieldNames ? '' : 'results',
+        subBuilder: DeliveryResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveryBatchResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeliveryBatchResponse copyWith(
+          void Function(DeliveryBatchResponse) updates) =>
+      super.copyWith((message) => updates(message as DeliveryBatchResponse))
+          as DeliveryBatchResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeliveryBatchResponse() / DeliveryBatchResponse.new instead')
+  static DeliveryBatchResponse create() => DeliveryBatchResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeliveryBatchResponse._();
+  @$core.override
+  DeliveryBatchResponse createEmptyInstance() => DeliveryBatchResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeliveryBatchResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeliveryBatchResponse>(
+          DeliveryBatchResponse.$_createMessage);
+  static DeliveryBatchResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<DeliveryResponse> get results => $_getList(1);
+}
+
 class Delivery extends $pb.GeneratedMessage {
   factory Delivery({
     Location? location,
@@ -1324,6 +1513,7 @@ class PartitionStats extends $pb.GeneratedMessage {
     $fixnum.Int64? completedOutOfOrder,
     $fixnum.Int64? oldestPendingAtMs,
     $core.String? subscriptionId,
+    $fixnum.Int64? baseOffset,
   }) {
     final result = PartitionStats._();
     if (partition != null) result.partition = partition;
@@ -1338,6 +1528,7 @@ class PartitionStats extends $pb.GeneratedMessage {
       result.completedOutOfOrder = completedOutOfOrder;
     if (oldestPendingAtMs != null) result.oldestPendingAtMs = oldestPendingAtMs;
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
+    if (baseOffset != null) result.baseOffset = baseOffset;
     return result;
   }
 
@@ -1376,6 +1567,9 @@ class PartitionStats extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aInt64(10, _omitFieldNames ? '' : 'oldestPendingAtMs')
     ..aOS(11, _omitFieldNames ? '' : 'subscriptionId')
+    ..a<$fixnum.Int64>(
+        12, _omitFieldNames ? '' : 'baseOffset', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1498,6 +1692,15 @@ class PartitionStats extends $pb.GeneratedMessage {
   $core.bool hasSubscriptionId() => $_has(10);
   @$pb.TagNumber(11)
   void clearSubscriptionId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get baseOffset => $_getI64(11);
+  @$pb.TagNumber(12)
+  set baseOffset($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasBaseOffset() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearBaseOffset() => $_clearField(12);
 }
 
 class Node extends $pb.GeneratedMessage {

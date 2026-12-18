@@ -56,6 +56,7 @@ class ErrorCode extends $pb.ProtobufEnum {
   const ErrorCode._(super.value, super.name);
 }
 
+/// ORDERED serializes a subscription per full Message.hash. CONCURRENT can overlap the same hash.
 class DeliveryMode extends $pb.ProtobufEnum {
   static const DeliveryMode DELIVERY_MODE_UNSPECIFIED =
       DeliveryMode._(0, _omitEnumNames ? '' : 'DELIVERY_MODE_UNSPECIFIED');
@@ -76,6 +77,24 @@ class DeliveryMode extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const DeliveryMode._(super.value, super.name);
+}
+
+/// Omitted in existing catalogs: wait for a durable append.
+class SyncMode extends $pb.ProtobufEnum {
+  static const SyncMode SYNC = SyncMode._(0, _omitEnumNames ? '' : 'SYNC');
+  static const SyncMode ASYNC = SyncMode._(1, _omitEnumNames ? '' : 'ASYNC');
+
+  static const $core.List<SyncMode> values = <SyncMode>[
+    SYNC,
+    ASYNC,
+  ];
+
+  static final $core.List<SyncMode?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static SyncMode? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SyncMode._(super.value, super.name);
 }
 
 class DeliveryState extends $pb.ProtobufEnum {
