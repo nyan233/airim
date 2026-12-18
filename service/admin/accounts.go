@@ -122,7 +122,7 @@ func (s *Server) SetAccountDisabled(ctx context.Context, req *pb.SetAccountDisab
 			if _, err := tx.Update(ctx, account, db.Set{"disabled": account.Disabled, "auth_version": account.AuthVersion}, eq("id", account.Id)); err != nil {
 				return err
 			}
-			if err := revokeSessions(ctx, tx, account.Id); err != nil {
+			if err := s.revokeSessions(ctx, tx, account.Id); err != nil {
 				return err
 			}
 		}

@@ -10,7 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nyan233/airim/infra/rpc"
 	db "github.com/nyan233/airim/infra/service/database/client"
+	permission "github.com/nyan233/airim/infra/service/permission/client"
+	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
 	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/admin/client/model"
 	"github.com/nyan233/airim/service/admin/client/pb"
@@ -59,13 +62,22 @@ func unauthenticated() error {
 	return reject(pb.ErrorCode_ADMIN_UNAUTHENTICATED, "invalid administrator credentials or session")
 }
 
-func (s *Server) newToken(ctx context.Context, accountID, version int64) (string, error) {
+func (s *Server) newToken(ctx context.Context, account *model.Account, version int64) (string, error) {
+	accountID := account.Id
+	role := permission.RoleSuperadmin
+	if account.Account != rootAccount {
+		binding, err := s.permissions.GetSubject(ctx, &permissionpb.GetSubjectRequest{Key: subjectKey(accountID)})
+		if err != nil {
+			return "", err
+		}
+		role = binding.GetSubject().GetRoleId()
+	}
 	data, err := proto.Marshal(&pb.ModelSession{AccountId: accountID, AccountVersion: version})
 	if err != nil {
 		return "", err
 	}
 	id, err := session.Set(ctx, s.sessions, &session.Session{
-		Type: "admin", Key: strconv.FormatInt(accountID, 10), RbacKey: subjectKey(accountID), Data: data,
+		Type: "admin", Key: strconv.FormatInt(accountID, 10), RbacKey: subjectKey(accountID), Role: role, AccountVersion: version, Data: data,
 	}, sessionTTL)
 	if err != nil {
 		return "", err
@@ -78,27 +90,37 @@ func tokenHash(token string) string {
 	if !ok || !session.ValidID(raw) {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(token))
+	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
 }
 
 func activeAccount(ctx context.Context, tx *db.Tx, token string, now int64) (*model.Account, error) {
-	hash := tokenHash(token)
-	if hash == "" {
-		return nil, unauthenticated()
+	var accountID, version int64
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		id, err := strconv.ParseInt(actor.Key, 10, 64)
+		if err != nil || id <= 0 || actor.Type != "admin" || actor.RBACKey != subjectKey(id) || actor.AccountVersion <= 0 {
+			return nil, unauthenticated()
+		}
+		accountID, version = id, actor.AccountVersion
+	} else {
+		hash := tokenHash(token)
+		if hash == "" || rpc.HeadersFromContext(ctx).FromService == "gateway" {
+			return nil, unauthenticated()
+		}
+		session, err := db.First[model.Session](ctx, tx, eq("token_hash", hash))
+		if err != nil {
+			return nil, err
+		}
+		if session == nil || session.ExpiresAt <= now {
+			return nil, unauthenticated()
+		}
+		accountID, version = session.AccountId, session.AccountVersion
 	}
-	session, err := db.First[model.Session](ctx, tx, eq("token_hash", hash))
+	account, err := db.First[model.Account](ctx, tx, eq("id", accountID))
 	if err != nil {
 		return nil, err
 	}
-	if session == nil || session.ExpiresAt <= now {
-		return nil, unauthenticated()
-	}
-	account, err := db.First[model.Account](ctx, tx, eq("id", session.AccountId))
-	if err != nil {
-		return nil, err
-	}
-	if account == nil || account.Disabled || account.AuthVersion != session.AccountVersion {
+	if account == nil || account.Disabled || account.AuthVersion != version {
 		return nil, unauthenticated()
 	}
 	return account, nil
@@ -113,7 +135,16 @@ func issueSession(ctx context.Context, tx *db.Tx, account *model.Account, token 
 	return &pb.SessionResponse{SessionToken: token, ExpiresAt: expires, Account: accountView(account)}, nil
 }
 
-func revokeSessions(ctx context.Context, tx *db.Tx, accountID int64) error {
+func (s *Server) revokeSessions(ctx context.Context, tx *db.Tx, accountID int64) error {
+	var records []model.Session
+	if err := tx.Select(ctx, &records, db.Query{Columns: []string{"token_hash"}, Where: []db.Where{eq("account_id", accountID)}}); err != nil {
+		return err
+	}
+	for _, record := range records {
+		if err := session.RevokeHash(ctx, s.sessions, record.TokenHash); err != nil {
+			return err
+		}
+	}
 	_, err := tx.Delete(ctx, &model.Session{}, eq("account_id", accountID))
 	return err
 }
@@ -131,7 +162,7 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 	if account == nil || account.Disabled || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
 		return nil, unauthenticated()
 	}
-	token, err := s.newToken(ctx, account.Id, account.AuthVersion)
+	token, err := s.newToken(ctx, account, account.AuthVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -153,6 +184,7 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 		return err
 	})
 	if err != nil {
+		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, tokenHash(token))
 		return nil, err
 	}
 	return out, nil
@@ -174,7 +206,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.newToken(ctx, account.Id, account.AuthVersion+1)
+	token, err := s.newToken(ctx, account, account.AuthVersion+1)
 	if err != nil {
 		return nil, err
 	}
@@ -194,20 +226,33 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 			"must_change_password": false}, eq("id", current.Id)); err != nil {
 			return err
 		}
-		if err := revokeSessions(ctx, tx, current.Id); err != nil {
+		if err := s.revokeSessions(ctx, tx, current.Id); err != nil {
 			return err
 		}
 		out, err = issueSession(ctx, tx, current, token, now)
 		return err
 	})
 	if err != nil {
+		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, tokenHash(token))
 		return nil, err
 	}
 	return out, nil
 }
 
 func (s *Server) Logout(ctx context.Context, req *pb.SessionRequest) (*pb.EmptyResponse, error) {
-	if hash := tokenHash(req.GetSessionToken()); hash != "" {
+	hash := tokenHash(req.GetSessionToken())
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		if actor.Type != "admin" || actor.SessionHash == "" {
+			return nil, unauthenticated()
+		}
+		hash = actor.SessionHash
+	} else if rpc.HeadersFromContext(ctx).FromService == "gateway" {
+		return nil, unauthenticated()
+	}
+	if hash != "" {
+		if err := session.RevokeHash(ctx, s.sessions, hash); err != nil {
+			return nil, err
+		}
 		if _, err := s.db.Delete(ctx, &model.Session{}, eq("token_hash", hash)); err != nil {
 			return nil, err
 		}
@@ -224,7 +269,7 @@ func (s *Server) Me(ctx context.Context, req *pb.SessionRequest) (*pb.AccountRes
 }
 
 func (s *Server) authenticate(ctx context.Context, token string) (*model.Account, error) {
-	if tokenHash(token) == "" {
+	if _, ok := rpc.IdentityFromContext(ctx); !ok && tokenHash(token) == "" {
 		return nil, unauthenticated()
 	}
 	var account *model.Account
