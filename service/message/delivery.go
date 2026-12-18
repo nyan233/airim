@@ -26,6 +26,11 @@ func (t conversationTarget) notifyMessage(ctx context.Context, tx *db.Tx, hints 
 	low, high := min(t.owner, t.peer), max(t.owner, t.peer)
 	add := func(suffix string, userID, peerID int64) {
 		h := directHint{eventID: prefix + suffix, userID: userID, peerID: peerID, convID: c.id, msgID: msgID, kind: event}
+		if event == "message.new" && userID == t.owner {
+			// Send returns the committed entry to this device. Other sessions
+			// of the sender still need the same sync hint as before.
+			h.excludeDeviceID = t.device
+		}
 		*hints = append(*hints, h)
 	}
 	add("-low", low, high)

@@ -212,7 +212,9 @@ func TestComposePrivateChat(t *testing.T) {
 	g := composeGateway(t)
 	alice := register(t, g, "ci_private_alice", "ci-private-alice")
 	bob := register(t, g, "ci_private_bob", "ci-private-bob-phone")
+	aliceDesktop := loginDevice(t, g, "ci_private_alice", "ci-private-alice-desktop")
 	aliceEvents := subscribe(t, alice)
+	desktopEvents := subscribe(t, aliceDesktop)
 	phoneEvents := subscribe(t, bob)
 	send := &pb.SendRequest{SessionToken: alice.SessionToken, PeerId: bob.Profile.Id, ClientMsgId: "one-send",
 		Kind: pb.Kind_KIND_TEXT, Content: textBody("hello from Alice")}
@@ -232,7 +234,7 @@ func TestComposePrivateChat(t *testing.T) {
 		}
 	})
 	expectNewMessage(t, phoneEvents, alice.Profile.Id, "", 1)
-	expectNewMessage(t, aliceEvents, bob.Profile.Id, "", 1)
+	expectNewMessage(t, desktopEvents, bob.Profile.Id, "", 1)
 
 	computer := loginDevice(t, g, "ci_private_bob", "ci-private-bob-computer")
 	if computer.DeviceId == bob.DeviceId {
@@ -256,6 +258,19 @@ func TestComposePrivateChat(t *testing.T) {
 	issue(t, g, "message/Sync", &pb.SyncRequest{SessionToken: computer.SessionToken, PeerId: alice.Profile.Id}, page)
 	if len(page.Messages) != 1 || page.Messages[0].MsgId != 1 {
 		t.Fatal("one device's sync cursor affected another device")
+	}
+	batch := &pb.BatchSyncResponse{}
+	issue(t, g, "message/BatchSync", &pb.BatchSyncRequest{SessionToken: computer.SessionToken, Positions: []*pb.SyncPosition{{PeerId: alice.Profile.Id}}}, batch)
+	if len(batch.Pages) != 1 || batch.Pages[0].PeerId != alice.Profile.Id || batch.Pages[0].GetPage().GetCursor() != 1 || len(batch.Pages[0].Page.Messages) != 1 {
+		t.Fatal("batch sync did not recover the private message")
+	}
+	// The desktop and phone received their updates and both sync reads
+	// finished. Ignore contact events that predate the send.
+	for len(aliceEvents) > 0 {
+		var n mqttpb.Notification
+		if err := proto.Unmarshal(<-aliceEvents, &n); err != nil || n.EventType == "message.new" {
+			t.Fatalf("unexpected sender notification %q: %v", n.EventType, err)
+		}
 	}
 	checkReadAndRevoke(t, g, alice, bob, aliceEvents, phoneEvents, 1)
 }

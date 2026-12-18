@@ -244,7 +244,7 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 	}
 	for i, h := range []directHint{
 		{eventID: "c12-m3-message.new-low", kind: "message.new", userID: 4, peerID: 9, convID: 12, msgID: 3},
-		{eventID: "c12-m3-message.new-high", kind: "message.new", userID: 9, peerID: 4, convID: 12, msgID: 3},
+		{eventID: "c12-m3-message.new-high", kind: "message.new", userID: 9, peerID: 4, convID: 12, msgID: 3, excludeDeviceID: "origin"},
 	} {
 		want, err := h.event()
 		if err != nil || !proto.Equal(want, bus.messages[i]) {

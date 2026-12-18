@@ -52,6 +52,45 @@ func newTestHint(user, peer, conversation, msg int64) directHint {
 	return directHint{kind: "message.new", eventID: fmt.Sprintf("u%d-c%d-m%d", user, conversation, msg), userID: user, peerID: peer, convID: conversation, msgID: msg}
 }
 
+func TestPrivateNewExcludesOnlySendingDevice(t *testing.T) {
+	for _, tc := range []struct {
+		owner, peer  int64
+		device, kind string
+	}{
+		{3, 7, "phone", "message.new"},
+		{7, 3, "desktop", "message.new"},
+		{7, 3, "", "message.new"},
+		{7, 3, "phone", "message.revoked"},
+	} {
+		target := conversationTarget{owner: tc.owner, peer: tc.peer, device: tc.device}
+		var hints directHints
+		if err := target.notifyMessage(t.Context(), nil, &hints, &stream{id: 9}, 5, tc.kind, 0); err != nil {
+			t.Fatal(err)
+		}
+		groups, err := groupPush(testPushBatch(t, hints...))
+		if err != nil || len(groups) != 2 {
+			t.Fatal(err, groups)
+		}
+		for _, g := range groups {
+			job, err := g.job()
+			if err != nil || job.Notification == nil {
+				t.Fatal(err, job)
+			}
+			var h pb.NotificationHint
+			if err := proto.Unmarshal(job.Notification.Payload, &h); err != nil || h.ExcludeDeviceId != "" || h.MsgId != 5 {
+				t.Fatal("unexpected device payload", err, &h)
+			}
+			if tc.kind == "message.new" && job.UserID == tc.owner && tc.device != "" {
+				if n, ok := job.ByDevice[tc.device]; !ok || n != nil || len(job.ByDevice) != 1 {
+					t.Fatalf("wrong sender exclusion for %+v: %+v", tc, job)
+				}
+			} else if len(job.ByDevice) != 0 {
+				t.Fatalf("unexpected exclusion for %+v: %+v", tc, job)
+			}
+		}
+	}
+}
+
 func TestMixedPrivatePushKeepsLatestEligibleUpdatePerDevice(t *testing.T) {
 	phone, desktop := newTestHint(7, 3, 13, 203), newTestHint(7, 3, 13, 202)
 	phone.excludeDeviceID, desktop.excludeDeviceID = "phone", "desktop"
