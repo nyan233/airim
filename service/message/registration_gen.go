@@ -51,6 +51,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "BatchSync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "HandlePrivatePush", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "HandleGroupPush", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "History", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "ConfirmSync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "CheckStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
@@ -120,6 +121,11 @@ func (m *rpcHandlers) BatchSync(ctx *lrpcctx.Context, req *pb.BatchSyncRequest) 
 
 func (m *rpcHandlers) HandlePrivatePush(ctx *lrpcctx.Context, req *pb2.DeliveryBatchRequest) (*pb2.DeliveryBatchResponse, error) {
 	response, err := m.server.HandlePrivatePush(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleGroupPush(ctx *lrpcctx.Context, req *pb2.DeliveryBatchRequest) (*pb2.DeliveryBatchResponse, error) {
+	response, err := m.server.HandleGroupPush(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

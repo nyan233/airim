@@ -25,12 +25,12 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 | `message_payloads` | `message_payloads_000` 至 `message_payloads_255` | 普通正文 |
 | `message_multi_block` | `message_multi_block_000` 至 `message_multi_block_255` | 流式内容和结束块 |
 | 会话目录、群聊目录、设备游标、已读状态 | 各一张表 | 定位会话、分页和同步进度 |
-| 群通知、Bot 业务事件 | 各一张表 | 按到期时间查询待办 |
-| `message_push_retry` | 消息库单表 | 只保存 MQ 未确认的私聊通知 |
+| `message_bot_outbox` | 消息库单表 | 面向后端 Bot 的业务事件，保留事务投递 |
+| `message_push_retry` | 消息库单表 | 仅保存 MQ 未确认的私聊和群聊设备提示 |
 
 [分片键](../../infra/database/routing.go)为会话内部 ID。私聊双方按较小、较大用户 ID 定位同一会话。群聊使用群流 ID 的相反数。[哈希函数](../../infra/database/shard.go)取有符号 ID 的补码，按小端序编码为 8 字节，计算 CRC32-IEEE 后对 256 取余。例如 `42` 落在 `247`，`-42` 落在 `097`。变更算法、编码或分表数都需要迁移数据。
 
-同一会话的消息头、正文和内容块使用同一编号。发送、重试、同步、历史、撤回、状态检查和媒体授权都只查目标分片。会话序号和消息在同一事务中提交。群通知和需要转发给 Bot 的业务事件仍随这笔事务落库。后台任务通过有过滤条件和条数上限的跨分片查询清理过期流。单个热点群仍落在一个分片。
+同一会话的消息头、正文和内容块使用同一编号。发送、重试、同步、历史、撤回、状态检查和媒体授权都只查目标分片。会话序号、消息和需要转发给 Bot 的业务事件在同一事务中提交。设备提示的提交边界见下文。后台任务通过有过滤条件和条数上限的跨分片查询清理过期流。单个热点群仍落在一个分片。
 
 ## 私聊推送
 
@@ -51,11 +51,17 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 - 先升级 MQ 和 MQTT，再切换 Message，确认 v2 订阅生效。旧主题和订阅保留，旧版 v1 积压和数据库里的待补发记录仍可处理。新事件只发布到 v2。Message 自动创建补发表。避免新旧 Message 混跑期间将批量回调分给旧实例。旧客户端仍能读取首个会话的 `peer_id`、`msg_id`，其他会话由定时同步补齐。新版 Go 核心继续接受旧格式通知。
 - [双节点进程测试](mqtt_cluster_test.go)暂停订阅后向两个私聊写入同一用户的 500 条提示，恢复后两台设备各收到一条通知，两个最新序号分别为 499 和 500。这是预先积压的聚合测试，实际合并率取决于每次调度前到达的同一用户的消息数量。
 
-新库不建 `message_outbox`。升级不删除、迁移或重放旧表里的私聊提示。如需投递剩余提示，可在旧实例停写后先清空待办再切换。群消息沿用 [message_group_outbox](delivery.go) 分页投递和重试，`message_bot_outbox` 仍用于后端 Bot 业务事件。
+新库不建 `message_outbox`。升级不删除、迁移或重放旧表里的私聊提示。如需投递剩余提示，可在旧实例停写后先清空待办再切换。
+
+## 群聊推送
+
+群聊使用 [MQ 批量消费与本机订阅广播](group_push.go)，不再创建、写入或扫描 `message_group_outbox`。切换方案、订阅生命周期和失败语义见[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)。
+
+新版复用[私聊发布和补发流程](direct.go)。PG 提交后，每个群事件向 MQ 发布一条引用，只有 MQ 未确认的事件才进入 `message_push_retry`。Message 按群合并新消息，向各 MQTT 实例发布订阅提示。撤回和内容块保留各自的事件 ID。所有群使用同一条链路，发送时不展开成员列表。
 
 ## 存量消息迁移
 
-以下操作仅迁移同一 PostgreSQL 实例内主库的旧表。已有相同分片布局时无需重做。原 sokv 文件需单独导入和核对。
+以下操作仅适用于现版将同一 PostgreSQL 实例内主库的旧表迁至消息库。已有相同分片布局时无需重做。原 sokv 文件需单独导入和核对。群通知切换单独按[订阅推送升级步骤](../../docs/im-message-architecture.md#失败恢复与切换)处理。
 
 空库首次启动自动建表。默认库存在非空旧消息表且没有完成标记时，正常启动会拒绝切换。迁移适用于上一版本的完整表结构。更老的库应先用上一版本补齐字段。
 
@@ -130,7 +136,7 @@ message ContactCardContent {
 | `message/Revoke`、`message/CheckStatus` | 发送者可在五分钟内撤回，历史保留占位。客户端可查询消息的撤回状态及服务端检查时间。 |
 | `message/MarkRead`、`message/GetReadState` | 账号多个设备共享自己的连续已读前缀和跳读区间。私聊双方均开启公开已读时可查看对方进度。 |
 
-补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。群通知分批遍历成员并记录进度。推送调度在 Message 进程内运行。[调用方代码](../user/client/notify.go)用 `mqtt.BatchListDevices` 和 `user.ListActiveSessionDevices` 分别向数据所属服务查询在线设备与有效登录。同批次的通知按节点合并，定向调用 `mqtt.BatchPublish`。遇到连接代次变更时，仅刷新并重投失败的设备和事件。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
+补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。推送调度在 Message 进程内运行。[定向推送](../user/client/notify.go)用 `mqtt.BatchListDevices` 和 `user.ListActiveSessionDevices` 分别向数据所属服务查询在线设备与有效登录。同批次的通知按节点合并，定向调用 `mqtt.BatchPublish`。遇到连接代次变更时，仅刷新并重投失败的设备和事件。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
 
 密文消息保持与普通消息相同的排序和游标。信封使用设备 ID 和对应密钥包版本，初次提交时选中的对端设备均须在线。拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，由客户端实现加解密与指纹核验。
 

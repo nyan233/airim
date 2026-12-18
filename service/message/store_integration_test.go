@@ -60,7 +60,6 @@ func TestMessageStoreMigration(t *testing.T) {
 	if err := defaultDB.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_outbox (id) VALUES ('old')"); err != nil {
 		t.Fatal(err)
 	}
-	insert(model.GroupHint{Id: "group"})
 	insert(model.BotEvent{RecordKey: "bot", Payload: []byte{2}})
 	if _, err := NewFromEnv(ctx); err == nil || !strings.Contains(err.Error(), "-migrate") {
 		t.Fatalf("did not block unsafe cutover: %v", err)
@@ -153,16 +152,19 @@ func TestMessageStoreMigration(t *testing.T) {
 			t.Fatalf("group append: %v %v", response, err)
 		}
 	}
-	if len(bus.messages) != 0 {
-		t.Fatal("group append leaked to private MQ")
+	if len(bus.messages) != 1 || bus.messages[0].Topic != groupPushTopic {
+		t.Fatal("expected one committed group event")
 	}
-	// Fail the final outbox insert, after counter, metadata and body were written.
-	if _, err = store.Insert(ctx, model.GroupHint{Id: "room-m3-message.new"}); err != nil {
-		t.Fatal(err)
-	}
-	req.ClientMsgId = "rollback"
-	if _, err = server.send(ctx, group, req, nil); err == nil {
-		t.Fatal("expected outbox conflict")
+	rollback := errors.New("abort group write")
+	err = server.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
+		if _, err := tx.Insert(ctx, &model.Payload{Key: key(-42, 3), Data: []byte("test")}); err != nil {
+			return err
+		}
+		group.notifyMessage(hints, nil, 3, "message.new")
+		return rollback
+	})
+	if !errors.Is(err, rollback) || len(bus.messages) != 1 {
+		t.Fatal("group hint escaped rollback", err)
 	}
 	g, err := group.find(ctx, store)
 	if err != nil || g.latest != 2 {
@@ -204,7 +206,8 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 	target := conversationTarget{owner: 9, peer: 4, device: "origin"}
 	c := &stream{id: 12}
 	stage := func(tx *db.Tx, hints *directHints, msg int64) error {
-		return target.notifyMessage(ctx, tx, hints, c, msg, "message.new", 0)
+		target.notifyMessage(hints, c, msg, "message.new")
+		return nil
 	}
 	rollback := errors.New("rollback")
 	if err := s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {

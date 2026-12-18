@@ -64,9 +64,7 @@ func TestPrivateNewExcludesOnlySendingDevice(t *testing.T) {
 	} {
 		target := conversationTarget{owner: tc.owner, peer: tc.peer, device: tc.device}
 		var hints directHints
-		if err := target.notifyMessage(t.Context(), nil, &hints, &stream{id: 9}, 5, tc.kind, 0); err != nil {
-			t.Fatal(err)
-		}
+		target.notifyMessage(&hints, &stream{id: 9}, 5, tc.kind)
 		groups, err := groupPush(testPushBatch(t, hints...))
 		if err != nil || len(groups) != 2 {
 			t.Fatal(err, groups)

@@ -111,34 +111,6 @@ var tableForGroupStream = database.Table{
 
 func (GroupStream) DatabaseTable() *database.Table { return &tableForGroupStream }
 
-type GroupHint struct {
-	Id          string
-	GroupId     string
-	MsgId       int64
-	EventType   string
-	DueAtMs     int64
-	AfterUserId int64
-	BlockId     int64
-}
-
-var tableForGroupHint = database.Table{
-	Name: "message_group_outbox",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "group_id", Field: "GroupId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "after_user_id", Field: "AfterUserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "block_id", Field: "BlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-	Indexes: []database.Index{
-		{Name: "message_group_due", Columns: []string{"due_at_ms"}, Unique: false},
-	},
-}
-
-func (GroupHint) DatabaseTable() *database.Table { return &tableForGroupHint }
-
 type Cursor struct {
 	Key           string
 	SyncedThrough int64

@@ -128,6 +128,14 @@ func (c *Client) HandlePrivatePush(ctx context.Context, req *pb2.DeliveryBatchRe
 	return response, nil
 }
 
+func (c *Client) HandleGroupPush(ctx context.Context, req *pb2.DeliveryBatchRequest) (*pb2.DeliveryBatchResponse, error) {
+	response := new(pb2.DeliveryBatchResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "HandleGroupPush", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) History(ctx context.Context, req *pb.HistoryRequest) (*pb.PageResponse, error) {
 	response := new(pb.PageResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "message", "History", req, response, c.codec); err != nil {
