@@ -13,6 +13,7 @@ func main() {
 		if err != nil {
 			return err
 		}
+		defer server.Close()
 		return service.Serve(ctx, server)
 	})
 }

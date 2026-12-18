@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"strings"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
 	message "github.com/nyan233/airim/service/message/client"
@@ -21,7 +21,6 @@ import (
 	timeline "github.com/nyan233/airim/service/timeline/client"
 	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
 const chunkSize = 192 << 10
@@ -39,9 +38,18 @@ type Server struct {
 	keyID    string
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
 	s := &Server{
-		db:       db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")),
+		db:       orm,
 		users:    user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		timeline: timeline.NewClient(os.Getenv("AIRIM_TIMELINE_ADDR")),
 		messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
@@ -61,15 +69,20 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		}
 		s.keyID = fmt.Sprintf("%x", sha256.Sum256(key))
 	}
-	err := s.db.Migrate(ctx,
+	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS media_assets (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
 			request_id TEXT NOT NULL, size INTEGER NOT NULL, media_type TEXT NOT NULL, filename TEXT NOT NULL,
 			mode INTEGER NOT NULL, next_chunk INTEGER NOT NULL, ready BOOLEAN NOT NULL, key_id TEXT NOT NULL)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_upload_operation ON media_assets(owner_id, request_id)`,
 		`CREATE TABLE IF NOT EXISTS media_chunks (record_key TEXT PRIMARY KEY, data BLOB NOT NULL)`,
 	)
-	return s, err
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { _ = s.db.Close() }
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}
@@ -81,7 +94,7 @@ func assetView(row *model.Asset) *pb.Asset {
 }
 
 func (s *Server) user(ctx context.Context, token string) (int64, error) {
-	session, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: token})
+	session, err := s.users.Identity(ctx, token)
 	return session.GetUserId(), err
 }
 
@@ -144,9 +157,10 @@ func (s *Server) Get(ctx context.Context, req *pb.DownloadRequest) (*pb.AssetRes
 
 func (s *Server) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest) (*pb.ChunkResponse, error) {
 	resource := req.GetResource()
-	// Timeline downloads require the authenticated top-level gateway session.
-	// Older chat clients still use a nested resource session.
-	if resource != nil && (resource.PostId != "" || req.GetSessionToken() != "") {
+	// Never relay a nested bearer credential from an HTTP request. Direct
+	// internal callers retain their pre-existing token contract.
+	_, authenticated := rpc.IdentityFromContext(ctx)
+	if resource != nil && (authenticated || rpc.HeadersFromContext(ctx).FromService == "gateway" || resource.PostId != "" || req.GetSessionToken() != "") {
 		resource = &pb.DownloadRequest{SessionToken: req.GetSessionToken(), ResourceId: resource.ResourceId, PostId: resource.PostId,
 			PeerId: resource.PeerId, GroupId: resource.GroupId, MsgId: resource.MsgId}
 	}

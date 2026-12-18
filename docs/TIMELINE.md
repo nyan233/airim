@@ -202,7 +202,7 @@ sequenceDiagram
 
 ### 归属与接入
 
-新增 Go 业务服务 `service/timeline/`，在 `pb/timeline/` 定义 API、模型、事件及错误码。沿用 [服务约定](../AGENTS.md)、[统一网关](GATEWAY.md)、littlerpc、database ORM 和 `jjs-go`。新增路由注册、迁移、服务发现和部署配置。客户端走 `POST /api/timeline/<Method>`，身份由 `IM_SESSION_ID` 和 `user.InspectSession` 取得，不接受请求体自报的作者、互动者、权限所有者或通知接收者。
+新增 Go 业务服务 `service/timeline/`，在 `pb/timeline/` 定义 API、模型、事件及错误码。沿用 [服务约定](../AGENTS.md)、[统一网关](GATEWAY.md)、littlerpc、database ORM 和 `jjs-go`。新增路由注册、迁移、服务发现和部署配置。客户端走 `POST /api/timeline/<Method>`，网关验证 `IM_SESSION_ID` 后通过签名 RPC 头传递用户身份，不接受请求体自报的作者、互动者、权限所有者或通知接收者。
 
 | 服务 | 职责与依赖 |
 | --- | --- |

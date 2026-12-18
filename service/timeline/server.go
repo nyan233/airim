@@ -12,14 +12,13 @@ import (
 	"strings"
 	"time"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	contact "github.com/nyan233/airim/service/contact/client"
 	media "github.com/nyan233/airim/service/media/client"
 	"github.com/nyan233/airim/service/timeline/client/model"
 	"github.com/nyan233/airim/service/timeline/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -33,14 +32,23 @@ type Server struct {
 	now      func() time.Time
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
-	s := &Server{db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), now: time.Now,
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
+	s := &Server{db: orm, now: time.Now,
 		users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")), contacts: contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")),
 		media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))}
 	if err := s.db.Migrate(ctx, schema...); err != nil {
 		return nil, err
 	}
-	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		clock, err := db.First[model.Clock](ctx, tx, eq("record_key", "feed"))
 		if err != nil {
 			return err
@@ -57,8 +65,13 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		s.cursors, err = cursorCipher(clock.Secret)
 		return err
 	})
-	return s, err
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { _ = s.db.Close() }
 
 func cursorCipher(key []byte) (cipher.AEAD, error) {
 	block, err := aes.NewCipher(key)
@@ -100,7 +113,7 @@ type mutation interface {
 }
 
 func (s *Server) identity(ctx context.Context, req sessionRequest) (int64, error) {
-	session, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	session, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return 0, err
 	}

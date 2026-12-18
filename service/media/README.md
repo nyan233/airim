@@ -1,6 +1,6 @@
 # media 媒体服务
 
-媒体使用不可预测的 `resource_id`。资源元数据与分块保存在 database 中，各业务接口返回 PB 定义的状态。通过网关提交 JSON 时，`data` 使用 Base64 编码。
+媒体使用不可预测的 `resource_id`。资源元数据与分块保存在 PostgreSQL 主库中，各业务接口返回 PB 定义的状态。通过网关提交 JSON 时，`data` 使用 Base64 编码。
 
 1. 通过 `media/BeginUpload` 声明长度、类型、加密模式及 `request_id`，保存返回的 `resource_id` 和 `chunk_size`。
 2. 按顺序调用 `media/UploadChunk`，从索引 0 开始。服务每次返回 `next_chunk`，相同索引和字节可重复提交。当前块上限 192 KiB，资源上限 100 MiB。

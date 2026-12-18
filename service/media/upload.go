@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
 )

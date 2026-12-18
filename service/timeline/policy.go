@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	"github.com/nyan233/airim/service/timeline/client/model"
 	"github.com/nyan233/airim/service/timeline/client/pb"

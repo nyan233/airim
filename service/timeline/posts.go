@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	"github.com/nyan233/airim/service/timeline/client/model"
 	"github.com/nyan233/airim/service/timeline/client/pb"

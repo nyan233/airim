@@ -3,7 +3,7 @@ package timeline
 import (
 	"context"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/timeline/client/model"
 	"github.com/nyan233/airim/service/timeline/client/pb"
 )
