@@ -10,16 +10,16 @@ gateway 使用原有 HTTP 端口。启用 `AIRIM_GATEWAY_METRICS=1` 后，采集
 
 | 服务 | 首版专属指标 |
 | --- | --- |
-| database | 活动显式事务、使用中的 SQL 连接、SQL 连接等待次数 |
 | metakv | 长轮询占用数、版本写冲突、Watch 忙碌拒绝次数 |
 | MQ | 就绪状态、投递在途数、阻塞头分片数、订阅游标积压量、保留的消息字节数 |
 | MQTT | 就绪状态、在线设备数、CONNECT 认证拒绝、通知丢弃 |
+| message | [私聊提示](../../service/message/README.md#私聊推送)的待处理数、队列丢弃数和投递错误数 |
 | storage | 上传在途数、已提交的新文件字节数 |
 | permission | 权限检查允许和拒绝次数 |
 | user | 会话签发数、凭据不合法导致的登录拒绝次数 |
 | gateway | 按已配置路由统计请求量、HTTP 状态和耗时，未匹配请求统一归类 |
 
-业务可以通过 `metrics.Register(ctx, collectors...)` 注册新指标，使用 `rpc.Main` 传入的服务 context。采集回调读取内存状态，避免在抓取时访问 database 或其他远程服务。累计计数随进程重启重置，历史样本保留在 Prometheus。
+业务可以通过 `metrics.Register(ctx, collectors...)` 注册新指标，使用 `rpc.Main` 传入的服务 context。采集回调读取内存状态，避免在抓取时访问 PostgreSQL 或其他远程服务。累计计数随进程重启重置，历史样本保留在 Prometheus。
 
 ## 部署和查询
 

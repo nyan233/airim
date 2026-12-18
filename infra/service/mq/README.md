@@ -2,7 +2,7 @@
 
 MQ 基于 NSQ v1.3.0 的 nsqd 服务端代码裁剪改造 Topic、Channel、Message，并扩展 go-diskqueue v1.1.0 磁盘后端，形成嵌入式队列核心，对外统一提供 littlerpc RPC。核心位于 `infra/internal/nsqd`，服务入口为本目录 `main.go`，共用 `infra/go.mod`。不启动 NSQ TCP/HTTP listener、nsqlookupd 或其他内部通信服务。
 
-当前版本提供单节点持久化发布、event_id 去重、独立订阅、有序及并发投递、管理 RPC、Go 客户端、mqctl、服务发现和 Compose 部署。完整接口见[服务 PB](../../../../pb/infra/mq/api.proto)，设计背景见 [MQ 设计](../../mq.md)。综合管理平台可以直接使用客户端或 RPC；本次没有新增平台页面。
+当前版本提供单节点持久化发布、event_id 去重、独立订阅、有序及并发投递、管理 RPC、Go 客户端、mqctl、服务发现和 Compose 部署。完整接口见[服务 PB](../../../pb/infra/mq/api.proto)，设计背景见 [MQ 设计](../../mq.md)。综合管理平台可以直接使用客户端或 RPC；本次没有新增平台页面。
 
 ## 启动
 
@@ -49,8 +49,8 @@ JSON 使用 jjs-go，enum 数值 `mode=1` 表示 ordered，`mode=2` 表示 concu
 ```go
 c := mqclient.NewClient("") // 通过 DNS 发现 mq
 _, err := c.Publish(ctx, &pb.PublishRequest{Message: &pb.Message{
-    EventId: eventID, Topic: "device.events", PartitionKey: deviceID,
-    EventType: "DevicePresence", SchemaVersion: 1, Payload: encodedEventPB,
+    EventId: eventID, Topic: "example.order.status.v1", PartitionKey: orderID,
+    EventType: "OrderStatusChanged", SchemaVersion: 1, Payload: encodedEventPB,
 }})
 ```
 

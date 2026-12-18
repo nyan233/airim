@@ -23,10 +23,8 @@ infra/
   mqtt.md                      MQTT 设备接入与事件通知设计
   mq.md                        MQ 投递模式、管理与运维 RPC 设计
   session/                     直接读写 Valkey 的共享 Go 会话包
+  database/                    直连 PostgreSQL 的 Go ORM、连接池与分表规则
   service/
-    database/
-      client/                  Go ORM 客户端
-      main.go                  database 进程入口
     metakv/
       client/                  Go KV 客户端
       main.go                  metakv 进程入口
@@ -35,7 +33,7 @@ infra/
     storage/
       client/                  上传通道 RPC 客户端
       main.go                  storage 进程入口
-    mqtt/                      设备准入、WebSocket 通知与 MQ 上下线事件服务
+    mqtt/                      设备准入、设备路由与 WebSocket 通知服务
       client/
       main.go
     mq/                        持久化消息与 RPC 投递服务
@@ -48,7 +46,7 @@ infra/
     metakvctl/                 KV 命令行客户端
     configctl/                 读取、修改和删除 metakv 配置
     mqctl/                     MQ 管理与运维工具
-    permissioncheck/           权限服务及 database 就绪检查
+    permissioncheck/           权限服务及 PostgreSQL 就绪检查
     orm-model-gen/             从 PB 表模型生成 Go 代码
     service-gen/               从服务 proto 生成或补齐 Go 服务骨架
   deploy/
@@ -64,7 +62,6 @@ infra/
 
 ```json
 [
-  {"service": "database", "ports": [{"kind": "rpc", "port": 7101}]},
   {"service": "example", "ports": [{"kind": "rpc", "port": 7102}, {"kind": "websocket", "port": 7103}]}
 ]
 ```
@@ -86,7 +83,7 @@ infra/
 
 `from_service` 由 RPC 客户端自动填为当前进程的服务名（由 `rpc.Main(service, ...)` 配置），因此下游看到的是直接调用方，而不是最初入口。`req_id` 由入口服务生成并沿调用链继续传播，用来关联一次外部请求。调用下游不需要手工修改 `from_service`；如果确实需要覆盖，可在调用前自行 `WithHeaders`，但当前实现总是以本进程服务名发送。
 
-服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认对 metakv、database、storage 拒绝来自 gateway 的请求。metakv 允许 gateway 读写 `gateway/route-catalog/v1`。`from_service` 用于内网边界和误配置防护，不能阻止内网调用方伪造头。
+服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认对 metakv、storage 拒绝来自 gateway 的请求。metakv 允许 gateway 读写 `gateway/route-catalog/v1`。`from_service` 用于内网边界和误配置防护，不能阻止内网调用方伪造头。
 
 ```go
 // from_service 由客户端自动附带；调用方只需要提供入口生成的 req_id。
@@ -159,6 +156,8 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 在 `infra/deploy/` 执行以下命令，核对服务后拉取已发布镜像并启动。本地源码构建可用 `docker compose build` 代替拉取；镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。[Compose 镜像拉取](https://docs.docker.com/reference/cli/docker/compose/pull/) · [Compose 启动命令](https://docs.docker.com/reference/cli/docker/compose/up/)
 
 ```sh
+# 首次部署时生成并安全保存，之后沿用同一密钥
+export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
 docker compose config --services
 docker compose pull
 docker compose up -d --wait
@@ -171,7 +170,7 @@ docker compose ps
 
 - 镜像预先构建并推送至所有节点可访问的仓库；Swarm 清单使用版本化 config 挂载 `services.json`，敏感文件使用 secrets。Swarm 不负责构建镜像。
 - gateway 和无状态业务服务优先开放多副本。扩缩容时检查任务 DNS、网关元数据租约和按副本统计的请求量。
-- database、metakv、mq 和 storage 保持一个副本。MQTT 支持多副本，user 订阅设备上下线事件维护路由，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
+- metakv、mq 和 storage 保持一个副本。MQTT 支持多副本，设备路由直接由 MQTT 维护，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
 - 持久化服务使用独立数据卷并固定数据节点，默认 local volume 不会随任务跨节点迁移。更新采用 `stop-first`；存储格式变更前正常停机并备份，恢复时使用与备份格式兼容的镜像。
 
 正式运维使用 `docker stack services`、`docker stack ps`、`docker service logs`、`docker service scale` 和 `docker service rollback`；清单、镜像及配置版本保持一致。具体命令与迁移验收见 [Swarm 部署设计](deploy/README.md)。
@@ -181,39 +180,22 @@ docker compose ps
 | `AIRIM_STORAGE_APPLY_TOKEN` | 可信调用方申请上传通道时在 `apply_token` 字段提供此凭证。终端上传文件只需要业务后端转交的临时上传地址。 |
 | `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。Compose 本地默认值为 `http://localhost:8081`，对外部署时指向 HTTPS 入口。 |
 | `AIRIM_GATEWAY_METHODS` | 逗号分隔的 `服务/方法` 列表。默认空，按已注册的 biz/external 路由转发。设置后只能进一步收窄范围。 |
-| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、database、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
+| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
 | `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
 
-源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，按实际依赖把 `AIRIM_DATABASE_HOST`、`AIRIM_MQ_HOST`、`AIRIM_METAKV_HOST` 等设为 `127.0.0.1`。
+源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，按实际依赖把 `PGHOST`、`AIRIM_MQ_HOST`、`AIRIM_METAKV_HOST` 等设为 `127.0.0.1`。
 
-## database
+## PostgreSQL
 
-database 是单实例 SQL 服务。它持有 sokv 数据，通过 `sokv/sql` 执行 SQL，对内提供 littlerpc 接口。所有应用实例访问同一个 database 节点。
+需要数据库的服务使用 [database 包](database/README.md) 直连 PostgreSQL。主库名为 `database`。消息表按[逻辑表路由](database/config/routes.toml)放在 `message` 库，消息元数据、正文和多块数据各分 256 张表。两库可以共享 PG 实例，事务不可跨库。
 
-| RPC 方法 | 调用方 | 请求与结果 |
-| --- | --- | --- |
-| `Insert` | 应用 | 指定表、列和值，返回写入行数 |
-| `Update` | 应用 | 指定表、待修改字段和筛选条件，返回影响行数 |
-| `Delete` | 应用 | 指定表和筛选条件，返回影响行数 |
-| `Select` | 应用 | 指定表、投影列和筛选条件，可指定排序及数量限制，返回行集 |
-| `Begin`、`Commit`、`Rollback` | 应用 | 开启、提交或回滚一个显式事务 |
-| `Raw` | 维护 | 内网执行单条 SQL，返回查询结果集或写入统计 |
+### Go ORM 与 orm-model-gen
 
-四个应用方法使用结构化 PB 请求，一次操作一张表。条件由列、比较运算和值组成，多个条件按 AND 组合。`Update` 和 `Delete` 至少需要一个条件。服务端校验标识符，使用绑定参数传值，并拒绝 JOIN、子查询和原始 SQL 片段。这条约束对直接发起 RPC 的调用方同样有效。
+在进程启动时调用一次 `orm, err := db.Open(ctx)`，使用 `orm.ForTable(ctx, "message_schema")` 选择目标库。结构化操作使用参数绑定，`Update` 和 `Delete` 需要筛选条件。部分更新用 `db.Set` 区分缺省字段、零值与 SQL NULL。事务用 `Transact`，或显式调用 `Begin`、`Commit`、`Rollback`。详见 [Message 的物理布局与迁移](../service/message/README.md#独立库与哈希分表)。
 
-`Raw` 保持内部可见。[database 契约](../pb/infra/database/database.proto) 中 `RawRequest.sql` 沿用 Exec 语义，返回影响行数和插入 ID。查询改用 `RawRequest.query`，通过 sokv/sql 的只读 Query 执行，返回 `result_set`。两者只能传一个，都支持绑定参数并返回当前库名。查询失败不会回退到 Exec。Raw 结果集最多返回 500 行或约 1 MiB，超出时只返回完整行并设置 `truncated`。该上限仅约束返回结果，sokv/sql 在驱动内物化查询结果，查询大表应显式使用 `LIMIT`。
+`orm-model-gen` 读取名称以 `Model` 开头的消息。例如，`ModelUser` 生成 `client/model` 下的 `User` 和表、列、索引元数据。导入 `orm/options.proto` 后，使用 `(airim.orm.table)` 描述表和复合索引，使用 `(airim.orm.column)` 描述列、主键、可空性、常量默认值和单列索引。[ORM options 定义](../pb/orm/options.proto)
 
-默认一次应用调用完成一次操作。需要让多次操作一起提交时，`Begin` 返回事务标识，后续请求携带该标识。服务端将它关联到同一个底层 SQL 事务，`Commit` 或 `Rollback` 后释放。建议事务绑定调用方并设置空闲超时；底层回滚、超时或服务重启后，再使用旧标识应返回事务已失效。客户端不得将这类操作自动重放到新事务。
-
-### Go 客户端与 orm-model-gen
-
-业务代码通过 database 客户端对生成的 Go 模型执行增删改查。客户端负责把模型、字段和条件转换成应用 RPC 请求，并将查询结果还原为模型。显式事务返回一个事务对象，它提供同样的操作并自动携带事务标识。部分更新需要区分「没有修改这一列」「写入零值」和「写入 SQL NULL」。
-
-`orm-model-gen` 读取名称以 `Model` 开头的消息。例如，`ModelUser` 生成 `client/model` 下的 `User` 和表、列、索引元数据。导入 `orm/options.proto` 后，使用 `(airim.orm.table)` 描述表和复合索引，使用 `(airim.orm.column)` 描述列、主键、可空性、常量默认值和单列索引。业务侧通过 database 的 `client.NewORM("")` 使用服务发现，也可传入显式地址。通过 `Begin(ctx)` 得到的事务对象可直接调用相同的模型操作。[ORM options 定义](../pb/orm/options.proto)
-
-字段规则以所选 `sokv/sql` 版本为准。在提交 `a7c3465` 中，支持的列类型包括 `INTEGER`、`REAL`、`TEXT`、`BOOLEAN`、`BLOB`、`TIMESTAMP`、`DATETIME` 和 `DATE`。表可声明单列主键、二级索引、唯一约束、非空约束和常量默认值。例如，`ModelUser` 可以将 `int64 id` 声明为 `INTEGER PRIMARY KEY AUTO_INCREMENT`，为 `string name` 声明 `TEXT` 列和二级索引。生成器只应接受整数主键上的自增选项。可空列需要能表达缺值的 Go 类型。具体 option 名称、编号和完整类型映射在定义 PB 时确定。[sokv/sql 方言说明](https://github.com/nyan233/sokv/blob/a7c3465061d676d108807953d9fa31865b1a6133/sql/README.md)
-
-运维通过 `Raw` 建表、改表和删表时，可分别使用 `CREATE TABLE`、`ALTER TABLE` 和 `DROP TABLE`（Raw 本身不强制语句类型）。例如，为用户表添加状态列可执行 `ALTER TABLE users ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`。该版本也实现了删除列、重命名列、修改列定义、调整默认值、重命名表，以及增删和重命名索引。具体操作遵循底层约束。[sokv/sql 改表实现](https://github.com/nyan233/sokv/blob/a7c3465061d676d108807953d9fa31865b1a6133/sql/alter.go)
+ORM 兼容现有模型 DDL。整数、二进制和浮点字段分别使用 `BIGINT`、`BYTEA`、`DOUBLE PRECISION`，自增主键使用 PG identity。维护语句使用 `Raw`，只读查询使用 `QueryRaw`。
 
 ## metakv
 
@@ -245,7 +227,7 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 2. 首次访问一个服务时才发起查询。并发请求共用结果，每个请求可按自己的截止时间退出等待。后续读取内存快照，每 3 秒刷新，单次查询上限 2 秒。记录去重和排序后再比较。空记录或 NXDOMAIN 返回 `rpc.ErrNoNodes`，临时解析故障最多保留上次成功结果 30 秒。
 3. PB 和 JSON 客户端均使用 `WithNsSchemeRandom`。当前 littlerpc 的 `SyncMap118.Store` 使用 `LoadOrStore`，更新回调无法替换已缓存的服务。地址集合变化后，AirIM 从新快照等概率随机选一个地址传给同一个客户端，复用连接池。刷新期间仍可能命中刚退出的任务，RPC 层不自动重放请求。
 4. [rpc.Discover](rpc/node.go) 按需向各任务的内部 `airimNode.Identity` 校验服务名并取得 `AIRIM_NODE_ID`，后台更新，供 MQTT 定向投递、网关目录租约校验及逐节点监控使用。身份探测复用 RPC 端口，沿用调用方限制，不进入 HTTP 接口目录。
-5. 监听就绪后执行 `Ready`，服务另行向 gateway 续租接口元数据。停机前通过 `BeforeDrain` 停止接收新工作，`Drain` 处理剩余工作。MQTT 继续在数据库内校验槽位租约、连接代次与设备路由。
+5. 监听就绪后执行 `Ready`，服务另行向 gateway 续租接口元数据。停机前通过 `BeforeDrain` 停止接收新工作，`Drain` 处理剩余工作。MQTT 按设备路由定向投递，在目标节点校验内存连接及连接代次。
 
 ## storage
 
@@ -263,7 +245,7 @@ Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此�
 
 ## MQTT
 
-MQTT 服务使用 Mochi 提供统一 WebSocket 接入，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 database 持久化。设备上下线与 MQ outbox 同事务提交，通过有序 topic 按 device_id 分片通知业务服务。内部 RPC 接入 DNS 发现和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
+MQTT 服务基于 fib 提供 WebSocket 接入，由内置 Broker 管理设备连接和通知，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 PostgreSQL 持久化。设备状态和路由统一存入 `mqtt_devices`，按账号缓存到 Valkey 90 秒。目标实例投递时修正失效连接。内部 RPC 接入 DNS 发现和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
 
 ## MQ
 
@@ -271,13 +253,13 @@ MQ 服务基于 nsqd 服务端代码裁剪改造的 Topic/Channel 和磁盘队�
 
 MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再保存进度和关闭引擎。生产者、Go 客户端、mqctl 和综合管理平台通过服务发现调用 MQ；MQ 投递时按订阅中的服务名发现消费者实例。配置服务名和方法即可，无需固定 MQ 或消费者的实例地址。多节点消息归属与异常节点清理的边界见 [MQ 服务生命周期](mq.md#服务注册发现与生命周期)。
 
-所有 topic 共用 PB `Message`，使用 header 键值列表遍历保存和恢复 littlerpc 的公共头，新增普通 header 无须修改消息 PB 或 MQ 的逐字段代码。投递器从快照恢复 ctx 及日志字段，沿用 req_id，发送时设置 from_service=mq；消费者按现有规则将传入 call_id 作为 call_from_id 并生成新的 call_id。outbox 同样保存业务上下文，重试、重启和多订阅均可关联原始链路。消费尝试使用自己的超时与取消生命周期，旧的传输控制字段由 RPC 层覆盖。
+所有 topic 共用 PB `Message`，使用 header 键值列表遍历保存和恢复 littlerpc 的公共头，新增普通 header 无须修改消息 PB 或 MQ 的逐字段代码。身份头及其签名从快照中排除，恢复任务时同时清空继承的用户身份。投递器从快照恢复 ctx 及日志字段，沿用 req_id，发送时设置 from_service=mq；消费者按现有规则将传入 call_id 作为 call_from_id 并生成新的 call_id。outbox 同样保存业务上下文，重试、重启和多订阅均可关联原始链路。消费尝试使用自己的超时与取消生命周期，旧的传输控制字段由 RPC 层覆盖。
 
 管理与运维接口同样通过 littlerpc 提供，供 Go 客户端、`mqctl` 和综合管理平台共用，覆盖 topic/订阅配置、积压和失败查询、消息检查、暂停恢复、重试、历史重放、节点排空与操作审计。所有 MQ RPC 统一使用公共 perm 插件拒绝 `from_service=gateway`，内部服务和工具直接调用。配置更新使用版本校验，耗时操作返回可查询的操作 ID；运维不能绕过有序消息的未完成位置。启动、调用方权限、CLI 和消费接口示例见 [MQ 服务说明](service/mq/README.md)，目标设计见 [MQ 设计](mq.md)。
 
 ## HTTP gateway
 
-外部接口统一使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关将 Header 凭据映射为内部 RPC session_token，不接受请求体作为 HTTP 会话来源。adminweb 页面由独立 HTTP provider 托管，其 API 仍统一转发到 gateway。gateway 创建专用于转发 HTTP 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
+外部接口统一使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关读取 Valkey 会话并通过[签名 RPC 头](../docs/GATEWAY.md#读取-rpc-身份)传递业务主键、权限主体和角色。请求体不提供凭据。adminweb 页面由独立 HTTP provider 托管，其 API 仍统一转发到 gateway。gateway 创建专用于转发 HTTP 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
 
 以 `POST /api/profile/GetUser` 为例：
 
@@ -285,7 +267,7 @@ MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再�
 2. 网关将请求体作为一个已编码的 JSON 参数调用 `GetUser`。例如，HTTP 请求体 `{"id":42}` 在 RPC 负载中仍是 JSON 对象。转发时须保留数值精度，并避免将整个对象再次编码为字符串或 Base64。
 3. 下游 JSON 编解码器将请求读入方法声明的 Go 请求类型，将处理结果编码为 JSON。网关取出响应负载，以 `application/json` 返回给 HTTP 调用方。
 
-对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，限流返回 HTTP 429 与 gateway PB 错误码，依赖不可用返回 503。只有 PB 标注 biz/external 且具有有效节点登记的方法进入路由；环境方法白名单只可进一步收紧。infra 与 internal 方法不能由配置开放，database 的运维 `Raw` 留在内网。网关自身的服务发现与专用元数据存储属于内部控制面调用。
+对外 JSON 字段由下游方法的 JSON 契约定义。请求格式错误、无可用节点和下游调用失败均返回 JSON 错误，限流返回 HTTP 429 与 gateway PB 错误码，依赖不可用返回 503。只有 PB 标注 biz/external 且具有有效节点登记的方法进入路由，未登录访问还需显式声明 `allow_anonymous`，否则返回 HTTP 401；环境方法白名单只可进一步收紧。infra 与 internal 方法不能由配置开放。网关自身的服务发现与专用元数据存储属于内部控制面调用。
 
 ## 服务配置
 
@@ -295,7 +277,7 @@ MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再�
 
 ## RBAC 权限服务
 
-permission 使用 database 保存角色权限及 `key → role_id` 绑定。key 为通用主体标识，每个 key 只绑定一个角色；内置用户、运营、运维、管理员、超管五种角色，普通角色显式配置权限，超管拥有全部权限。支持自定义角色、版本校验的绑定/撤权、批量权限检查和分页管理查询，所有 RPC 始终拒绝 gateway 直调。业务在认证主体后使用 Go 客户端 `Allowed` / `Require` 接入。接口、管理边界与部署见 [permission 服务说明](service/permission/README.md)。
+permission 使用 PostgreSQL 保存角色权限及 `key → role_id` 绑定。key 为通用主体标识，每个 key 只绑定一个角色；内置用户、运营、运维、管理员、超管五种角色，普通角色显式配置权限，超管拥有全部权限。支持自定义角色、版本校验的绑定/撤权、批量权限检查和分页管理查询，所有 RPC 始终拒绝 gateway 直调。业务在认证主体后使用 Go 客户端 `Allowed` / `Require` 接入。接口、管理边界与部署见 [permission 服务说明](service/permission/README.md)。
 
 ## 指标监控
 

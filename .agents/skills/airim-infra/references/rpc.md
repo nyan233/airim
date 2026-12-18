@@ -8,7 +8,7 @@
 | 业务服务 | `pb/<name>/` | `service/<name>/` 下的服务包及 `cmd/main.go`，独立模块 |
 | 跨服务共用类型 | 已有定义的 `.proto` 与 `go_package` | 导入原类型。修改公共 options 时找出所有使用方重新生成 |
 
-用 `rg -n '^service |^import |^option go_package' pb -g '*.proto'` 确认归属。文件名可不同，例如 database 用 `database.proto`。生成器按 proto 中的服务名落盘，一个文件最多一个服务，只支持一元 RPC。不要把业务包反向引入 infra 来获取调用方类型。
+用 `rg -n '^service |^import |^option go_package' pb -g '*.proto'` 确认归属。生成器按 proto 中的服务名落盘，一个文件最多一个服务，只支持一元 RPC。不要把业务包反向引入 infra 来获取调用方类型。
 
 ## 定义与生成
 
@@ -54,7 +54,7 @@ go -C infra run ./cmd/orm-model-gen ../pb/infra/permission
 ## 保留服务错误归属
 
 1. 导入 [common/error.proto](../../../../pb/common/error.proto)，响应使用 `airim.common.Status`。`SUCCESS = 0` 和 `SYSTEM_ERROR = -1` 只在公共枚举中定义。服务的 `ErrorCode` 只保留 proto3 的 `*_ERROR_CODE_UNSPECIFIED = 0` 占位和 10000–20000 的业务码。遵循[仓库约定](../../../../AGENTS.md)，已发布的名称与数值不重用，删除项用 `reserved`。
-2. 先检查本服务的错误传输方式。`map_status_errors = true` 的服务需要手写 `rpcResult` 和响应类型的 `SetStatus`、`RPCError() error`。参照 [message 服务端](../../../../service/message/errors.go) 与 [响应适配](../../../../service/message/client/pb/errors.go)。`rpc.PublicError(ctx, ServiceName, err).Status()` 保留已有远程错误并隐藏内部原因。gateway 的历史字段编号与公共状态不同，必须保留。permission 在方法内设置 Status，database 沿用自身的 Failure 约定。
+2. 先检查本服务的错误传输方式。`map_status_errors = true` 的服务需要手写 `rpcResult` 和响应类型的 `SetStatus`、`RPCError() error`。参照 [message 服务端](../../../../service/message/errors.go) 与 [响应适配](../../../../service/message/client/pb/errors.go)。`rpc.PublicError(ctx, ServiceName, err).Status()` 保留已有远程错误并隐藏内部原因。gateway 的历史字段编号与公共状态不同，必须保留。permission 在方法内设置 Status。
 3. `rpc.CallWithCodec` 仅对实现了 `RPCError()` 的响应解码业务错误。漏写可能导致调用方拿到 nil 错误。用 `errors.As` 提取 `*rpc.RemoteError`。`code` 为 `int32`，先识别 `rpcerror.Success` 和 `rpcerror.SystemError`，业务码再按 `source` 匹配对应的 PB 常量。覆盖“下游拒绝 → 中间服务转发 → 上游仍识别原码”。可重试写操作沿用原幂等 ID。
 4. 新增面向终端的接口时检查 `client/core/protocol.go` 中的 `publicRoutes`、错误映射和相关调用方。影响 Flutter 使用的 PB 时检查 `client/desktop/tool/generate.sh` 的输入范围并重新生成。后台接口同时检查 admin 鉴权和 adminweb 请求封装。
 
