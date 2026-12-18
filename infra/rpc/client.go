@@ -108,6 +108,9 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	if deadline, ok := ctx.Deadline(); ok {
 		wireCtx.Header.Store(deadlineHeader, strconv.FormatInt(deadline.UnixNano(), 10))
 	}
+	if err := writeIdentity(ctx, wireCtx, service+"."+method, req); err != nil {
+		return err
+	}
 	done := make(chan error, 1)
 	go func() {
 		done <- c.Post(service+"."+method, opts, wireCtx, req, resp)

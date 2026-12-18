@@ -30,6 +30,9 @@ func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpc
 		return nil
 	}
 	call := args[0].Interface().(*lrpcctx.Context)
+	if err := readIdentity(call, pctx.ServiceName); err != nil {
+		return rpcerror.LNewStdError(rpcerror.ServerError, err.Error())
+	}
 	if err := readHeaders(call); err != nil {
 		return rpcerror.LNewStdError(rpcerror.ServerError, err.Error())
 	}

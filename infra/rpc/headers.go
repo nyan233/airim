@@ -40,12 +40,15 @@ type HeaderValue struct {
 	Value string
 }
 
-// SnapshotHeaders copies all headers, including keys unknown to airim. The
+// SnapshotHeaders copies non-identity headers, including unknown keys. The
 // returned slice is independent of littlerpc's non-thread-safe Context.
 func SnapshotHeaders(ctx context.Context) []HeaderValue {
 	var values []HeaderValue
 	if wire, ok := ctx.(*lrpcctx.Context); ok {
 		wire.Header.Range(func(key, value string) bool {
+			if identityHeaderKey(key) {
+				return true
+			}
 			values = append(values, HeaderValue{Key: key, Value: value})
 			return true
 		})
@@ -72,7 +75,7 @@ func RestoreHeaders(ctx context.Context, values []HeaderValue) (context.Context,
 			return nil, fmt.Errorf("invalid, duplicate or oversized RPC headers")
 		}
 		seen[value.Key] = true
-		if value.Key == deadlineHeader {
+		if value.Key == deadlineHeader || identityHeaderKey(value.Key) {
 			continue
 		}
 		copyValues = append(copyValues, value)
@@ -93,6 +96,7 @@ func RestoreHeaders(ctx context.Context, values []HeaderValue) (context.Context,
 			}
 		}
 	}
+	ctx = context.WithValue(ctx, identityKey{}, nil)
 	ctx = context.WithValue(ctx, headerValuesKey{}, copyValues)
 	ctx = context.WithValue(ctx, headersKey{}, headers)
 	return logging.WithRequest(ctx, requestInfo(headers)), nil
@@ -138,7 +142,7 @@ var localService string
 
 func writeHeaders(ctx context.Context, wire *lrpcctx.Context) {
 	for _, value := range SnapshotHeaders(ctx) {
-		if !callControlHeader(value.Key) {
+		if !callControlHeader(value.Key) && !identityHeaderKey(value.Key) {
 			wire.Header.Store(value.Key, value.Value)
 		}
 	}
@@ -200,6 +204,7 @@ func StartRootCall(ctx context.Context, service, requestID string) (context.Cont
 	if err != nil {
 		return nil, err
 	}
+	ctx = context.WithValue(ctx, identityKey{}, nil)
 	return WithHeaders(ctx, Headers{FromService: service, ReqID: requestID, CallID: id}), nil
 }
 
