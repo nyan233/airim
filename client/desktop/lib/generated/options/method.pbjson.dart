@@ -91,6 +91,8 @@ const MethodMetadata$json = {
     },
     {'1': 'rate_per_second', '3': 3, '4': 1, '5': 13, '10': 'ratePerSecond'},
     {'1': 'burst', '3': 4, '4': 1, '5': 13, '10': 'burst'},
+    {'1': 'credential', '3': 5, '4': 1, '5': 9, '10': 'credential'},
+    {'1': 'allow_anonymous', '3': 6, '4': 1, '5': 8, '10': 'allowAnonymous'},
   ],
 };
 
@@ -98,4 +100,6 @@ const MethodMetadata$json = {
 final $typed_data.Uint8List methodMetadataDescriptor = $convert.base64Decode(
     'Cg5NZXRob2RNZXRhZGF0YRISCgRuYW1lGAEgASgJUgRuYW1lEjcKCnZpc2liaWxpdHkYAiABKA'
     '4yFy5haXJpbS5NZXRob2RWaXNpYmlsaXR5Ugp2aXNpYmlsaXR5EiYKD3JhdGVfcGVyX3NlY29u'
-    'ZBgDIAEoDVINcmF0ZVBlclNlY29uZBIUCgVidXJzdBgEIAEoDVIFYnVyc3Q=');
+    'ZBgDIAEoDVINcmF0ZVBlclNlY29uZBIUCgVidXJzdBgEIAEoDVIFYnVyc3QSHgoKY3JlZGVudG'
+    'lhbBgFIAEoCVIKY3JlZGVudGlhbBInCg9hbGxvd19hbm9ueW1vdXMYBiABKAhSDmFsbG93QW5v'
+    'bnltb3Vz');

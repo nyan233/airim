@@ -63,7 +63,7 @@ service profile {
 `+methods+`}
 `)
 	}
-	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL; }`
+	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL; option (airim.allow_anonymous) = true; }`
 	const second = `rpc List(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_INTERNAL; option (airim.rate_per_second) = 20; option (airim.burst) = 50; }`
 	writeMethods(first)
 	gen := func() {
@@ -77,7 +77,7 @@ service profile {
 	if !strings.Contains(read(configPath), "profile service configuration") ||
 		!strings.Contains(read("service/profile/cmd/main.go"), "rpc.Main(service.ServiceName") ||
 		!strings.Contains(read("service/profile/registration_gen.go"), `var ServiceName = "profile"`) ||
-		!strings.Contains(read("service/profile/registration_gen.go"), `{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500}`) {
+		!strings.Contains(read("service/profile/registration_gen.go"), `{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500, AllowAnonymous: true}`) {
 		t.Fatal("missing configuration template or protobuf ServiceName")
 	}
 	write(configPath, "enabled = true\n")
@@ -143,6 +143,7 @@ service profile {
 		old, replacement, want string
 	}{
 		{"option (airim.service_kind) = SERVICE_KIND_BIZ;", "", "must declare a valid airim.service_kind"},
+		{"option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;", "option (airim.visibility) = METHOD_VISIBILITY_INTERNAL; option (airim.allow_anonymous) = true;", "requires an external business method"},
 		{"option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;", "", "must declare a valid airim.visibility"},
 		{"METHOD_VISIBILITY_INTERNAL", "METHOD_VISIBILITY_UNSPECIFIED", "must declare a valid airim.visibility"},
 		{"SERVICE_KIND_BIZ", "SERVICE_KIND_UNSPECIFIED", "must declare a valid airim.service_kind"},

@@ -171,6 +171,9 @@ func (m *rpcMethods) GatewayMetadata() *%[1]s.ServiceMetadata {
 		if m.credential != "" {
 			extra = fmt.Sprintf(", Credential: %q", m.credential)
 		}
+		if m.allowAnonymous {
+			extra += ", AllowAnonymous: true"
+		}
 		fmt.Fprintf(&body, "\t\t\t{Name: %q, Visibility: %s.MethodVisibility_%s, RatePerSecond: %d, Burst: %d%s},\n",
 			m.name, optionsPkg, m.visibility, m.rate, m.burst, extra)
 	}

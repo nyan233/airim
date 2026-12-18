@@ -103,12 +103,16 @@ class MethodMetadata extends $pb.GeneratedMessage {
     MethodVisibility? visibility,
     $core.int? ratePerSecond,
     $core.int? burst,
+    $core.String? credential,
+    $core.bool? allowAnonymous,
   }) {
     final result = MethodMetadata._();
     if (name != null) result.name = name;
     if (visibility != null) result.visibility = visibility;
     if (ratePerSecond != null) result.ratePerSecond = ratePerSecond;
     if (burst != null) result.burst = burst;
+    if (credential != null) result.credential = credential;
+    if (allowAnonymous != null) result.allowAnonymous = allowAnonymous;
     return result;
   }
 
@@ -131,6 +135,8 @@ class MethodMetadata extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'ratePerSecond',
         fieldType: $pb.PbFieldType.OU3)
     ..aI(4, _omitFieldNames ? '' : 'burst', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(5, _omitFieldNames ? '' : 'credential')
+    ..aOB(6, _omitFieldNames ? '' : 'allowAnonymous')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -190,6 +196,24 @@ class MethodMetadata extends $pb.GeneratedMessage {
   $core.bool hasBurst() => $_has(3);
   @$pb.TagNumber(4)
   void clearBurst() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get credential => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set credential($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCredential() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCredential() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get allowAnonymous => $_getBF(5);
+  @$pb.TagNumber(6)
+  set allowAnonymous($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAllowAnonymous() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAllowAnonymous() => $_clearField(6);
 }
 
 class Method {
@@ -198,6 +222,16 @@ class Method {
       _omitFieldNames ? '' : 'implFile',
       51001,
       $pb.PbFieldType.OS);
+  static final credential = $pb.Extension<$core.String>(
+      _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
+      _omitFieldNames ? '' : 'credential',
+      51008,
+      $pb.PbFieldType.OS);
+  static final allowAnonymous = $pb.Extension<$core.bool>(
+      _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
+      _omitFieldNames ? '' : 'allowAnonymous',
+      51009,
+      $pb.PbFieldType.OB);
   static final visibility = $pb.Extension<MethodVisibility>(
       _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
       _omitFieldNames ? '' : 'visibility',
@@ -236,6 +270,8 @@ class Method {
       $pb.PbFieldType.OU3);
   static void registerAllExtensions($pb.ExtensionRegistry registry) {
     registry.add(implFile);
+    registry.add(credential);
+    registry.add(allowAnonymous);
     registry.add(visibility);
     registry.add(ratePerSecond);
     registry.add(burst);

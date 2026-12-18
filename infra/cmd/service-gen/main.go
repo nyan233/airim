@@ -39,15 +39,16 @@ type serviceDefinition struct {
 }
 
 type method struct {
-	name       string
-	location   string
-	implFile   string
-	input      goType
-	output     goType
-	visibility options.MethodVisibility
-	credential string
-	rate       uint32
-	burst      uint32
+	name           string
+	location       string
+	implFile       string
+	input          goType
+	output         goType
+	visibility     options.MethodVisibility
+	credential     string
+	allowAnonymous bool
+	rate           uint32
+	burst          uint32
 }
 
 type goType struct {
@@ -269,12 +270,20 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			default:
 				return nil, fmt.Errorf("%s: method must declare a valid airim.visibility", where)
 			}
+			anonymous := proto.GetExtension(methodOpts, options.E_AllowAnonymous).(bool)
+			credential := proto.GetExtension(methodOpts, options.E_Credential).(string)
+			if anonymous && visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
+				return nil, fmt.Errorf("%s: airim.allow_anonymous requires an external business method", where)
+			}
+			if credential != "" && (credential == "anonymous") != anonymous {
+				return nil, fmt.Errorf("%s: credential domain conflicts with airim.allow_anonymous", where)
+			}
 			rate := cmp.Or(proto.GetExtension(methodOpts, options.E_RatePerSecond).(uint32), defaultRate)
 			burst := cmp.Or(proto.GetExtension(methodOpts, options.E_Burst).(uint32), rate)
 			def.methods = append(def.methods, method{
 				name: m.GoName, location: where, implFile: impl,
 				input: typeOf(plugin, m.Input), output: typeOf(plugin, m.Output),
-				credential: proto.GetExtension(methodOpts, options.E_Credential).(string), visibility: visibility, rate: rate, burst: burst,
+				credential: credential, allowAnonymous: anonymous, visibility: visibility, rate: rate, burst: burst,
 			})
 		}
 		definitions = append(definitions, def)
