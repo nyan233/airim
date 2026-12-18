@@ -1,0 +1,10 @@
+# Optional Linux host. Mount a private configuration file containing
+# static-auth-secret and the public mapping. See service/call/README.md.
+services:
+  coturn:
+    image: coturn/coturn:4.19.2-r0
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - "${AIRIM_TURN_CONFIG:?set AIRIM_TURN_CONFIG}:/etc/coturn/turnserver.conf:ro"
+    command: ["-c", "/etc/coturn/turnserver.conf"]

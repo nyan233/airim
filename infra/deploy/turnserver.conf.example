@@ -1,0 +1,29 @@
+# Copy to a private location on the TURN host. Add static-auth-secret,
+# set a real realm and bind to the intended external interface.
+realm=turn.example.invalid
+listening-port=3478
+min-port=49160
+max-port=49259
+fingerprint
+use-auth-secret
+no-cli
+no-tls
+no-dtls
+no-multicast-peers
+no-tcp-relay
+no-software-attribute
+user-quota=8
+total-quota=100
+log-file=stdout
+simple-log
+# Do not allow clients to target internal networks or metadata services.
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
