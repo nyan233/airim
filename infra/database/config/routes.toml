@@ -1,0 +1,22 @@
+# Active at startup. Unlisted tables default to the primary database.
+# CRC32-IEEE of the signed conversation ID in little-endian representation.
+[[pool]]
+name = "message"
+# Keep the legacy message_outbox entry in the persisted routing fingerprint.
+# New private messages do not create, write or poll that table.
+tables = [
+  "message_schema", "message_conversations", "message_group_streams",
+  "message_device_cursors", "message_read_state", "message_outbox",
+  "message_group_outbox", "message_bot_outbox"
+]
+
+[[pool.shard]]
+tables = ["message_meta", "message_multi_block"]
+count = 256
+column = "conversation_id"
+prefix = "record_key"
+
+[[pool.shard]]
+tables = ["message_payloads"]
+count = 256
+prefix = "record_key"

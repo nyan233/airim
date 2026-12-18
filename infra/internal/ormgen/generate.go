@@ -230,7 +230,7 @@ func render(packageName string, models []model) ([]byte, error) {
 	if usesTime {
 		out.WriteString("\t\"time\"\n\n")
 	}
-	out.WriteString("\tdatabase \"github.com/nyan233/airim/infra/service/database/client\"\n)\n\n")
+	out.WriteString("\tdatabase \"github.com/nyan233/airim/infra/database\"\n)\n\n")
 	for _, m := range models {
 		fmt.Fprintf(&out, "type %s struct {\n", m.name)
 		for _, col := range m.columns {
