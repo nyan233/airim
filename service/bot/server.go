@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	meta "github.com/nyan233/airim/infra/service/metakv/client"
 	metapb "github.com/nyan233/airim/infra/service/metakv/client/pb"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
@@ -24,7 +24,6 @@ import (
 	media "github.com/nyan233/airim/service/media/client"
 	message "github.com/nyan233/airim/service/message/client"
 	user "github.com/nyan233/airim/service/user/client"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 )
@@ -42,10 +41,19 @@ type Server struct {
 	localWebhook string
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
 	s := &Server{
 		media:        media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")),
-		db:           db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")),
+		db:           orm,
 		users:        user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		contacts:     contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")),
 		groups:       group.NewClient(os.Getenv("AIRIM_GROUP_ADDR")),
@@ -68,7 +76,10 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) Close() { s.sessions.Close() }
+func (s *Server) Close() {
+	s.sessions.Close()
+	_ = s.db.Close()
+}
 
 // All replicas must use one durable secret. Keep development bootstrap separate
 // from business tables and allow production to provide a managed key instead.
@@ -130,7 +141,7 @@ func (s *Server) signingKey(b *model.Bot) string {
 }
 
 func (s *Server) identity(ctx context.Context, session string) (int64, error) {
-	v, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: session})
+	v, err := s.users.Identity(ctx, session)
 	return v.GetUserId(), err
 }
 

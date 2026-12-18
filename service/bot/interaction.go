@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"

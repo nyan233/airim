@@ -93,7 +93,7 @@ flowchart LR
 
 ### 凭证和限流
 
-[网关](../infra/service/gateway/adminweb.go) 按 [PB 方法元数据](../pb/options/method.proto) 选择凭据头，使用 [session 包](../infra/session/README.md) 直接从 Valkey 读取限流主体。bot 外部方法必须显式声明身份类型，未知身份策略拒绝转发。
+[网关](../infra/service/gateway/adminweb.go) 按 [PB 方法元数据](../pb/options/method.proto) 选择凭据头，使用 [session 包](../infra/session/README.md) 从 Valkey 读取会话，按 `rbac_key` 限流并传递签名身份。bot 外部方法必须显式声明身份类型，未知身份策略拒绝转发。
 
 | 调用者 | HTTP 凭证 | 接口示例 | 限流身份 |
 | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ flowchart LR
 | 商户操作员 | `MERCHANT_SESSION_ID` | `bot/CreateBot`、`bot/SetListing`、`bot/CreateInvitation` | `merchant:<商户 ID>` |
 | 机器人程序 | `BOT_TOKEN` | `bot/SendMessage`、`bot/SetCommands` | `bot:<机器人用户 ID>` |
 
-登录等显式匿名入口按来源 IP 限流。网关只接受该路由声明的凭证，禁止从请求体获取会话或身份。`bot` 每次核验凭证、所属商户、机器人状态和目标授权。令牌摘要用于验证，回调密钥需能用于签名，单独加密保管。轮换 Token 不改变机器人身份或 OpenID。
+登录等显式匿名入口按来源 IP 限流。网关只接受该路由声明的凭证，禁止从请求体获取会话或身份。`bot` 从 RPC 身份获取商户或机器人主键，并按操作核对商户版本、当前程序令牌摘要、账号状态和目标授权。令牌摘要用于验证，回调密钥需能用于签名，单独加密保管。轮换 Token 不改变机器人身份或 OpenID。
 
 沿用 Valkey 的「接口 + 身份」配额和 `429 / Retry-After`、`503` 行为。并发流数量、回调并发和每群发信频率由 `bot` 另行限制，避免单个商户占满投递资源。
 
@@ -370,7 +370,7 @@ sequenceDiagram
 
 ### 多块消息存储
 
-**消息主表 `message` 在当前仓库中对应 [`message_meta`](../pb/message/model.proto)。** SSE 与普通消息共用这张表。发件人、会话、`msg_id`、发送时间、幂等键和撤回状态仍由主表维护。会话列表、历史分页、同步和已读均按这条记录处理。追加正文和结束都不会产生第二条消息、改变排序或增加未读。
+**消息头、普通正文和流式内容块均保存在独立的 `message` 库。** 下文使用[逻辑表名](../pb/message/model.proto)。SSE 与普通消息共用 `message_meta`，按[会话 ID 哈希](../service/message/README.md#独立库与哈希分表)选取 `000` 至 `255` 的物理表后缀。发件人、会话、`msg_id`、发送时间、幂等键和撤回状态仍由主表维护。会话列表、历史分页、同步和已读均按这条记录处理。追加正文和结束都不会产生第二条消息、改变排序或增加未读。
 
 | 主表字段 | 首块提交时 | 结束事务提交后 |
 | --- | --- | --- |

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/bot/client/model"

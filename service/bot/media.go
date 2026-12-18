@@ -3,7 +3,7 @@ package bot
 import (
 	"context"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
 	media "github.com/nyan233/airim/service/media/client/pb"
