@@ -47,6 +47,7 @@ type Runtime struct {
 	op                 sync.Mutex
 	mu                 sync.Mutex
 	state              *clientpb.RuntimeState
+	calls              chan *clientpb.RuntimeEvent
 	events             chan *clientpb.RuntimeEvent
 	wake               chan struct{}
 	ctx                context.Context
@@ -101,7 +102,7 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
 	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
@@ -170,6 +171,7 @@ func (r *Runtime) Close() error {
 		defer r.op.Unlock()
 		r.network.replace(nil)
 		close(r.events)
+		close(r.calls)
 	})
 	return nil
 }
@@ -422,6 +424,9 @@ func sessionToken(state *clientpb.RuntimeState) (string, error) {
 // Invoke calls a gateway operation using the active token when the request's
 // session_token field is empty.
 func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route string) (proto.Message, error) {
+	if strings.HasPrefix(route, "call/") {
+		return r.invokeCall(ctx, request, route)
+	}
 	// Older native bindings still pass a PeerRequest. Upgrade at the client boundary.
 	if legacy, ok := request.(*contactpb.PeerRequest); ok && route == "contact/Apply" {
 		state := r.Snapshot()
@@ -537,6 +542,11 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 
 func (r *Runtime) clearEventsLocked() {
 	for {
+		select {
+		case <-r.calls:
+			continue
+		default:
+		}
 		select {
 		case <-r.events:
 		default:

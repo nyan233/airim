@@ -177,6 +177,12 @@ func (c *Client) NextEvent(timeout time.Duration) ([]byte, error) {
 	if err := c.ctx.Err(); err != nil {
 		return nil, err
 	}
+	calls := c.runtime.CallEvents()
+	select {
+	case event, open := <-calls:
+		return marshalEvent(event, open)
+	default:
+	}
 	events := c.runtime.Events()
 	if timeout == 0 {
 		select {
@@ -193,6 +199,8 @@ func (c *Client) NextEvent(timeout time.Duration) ([]byte, error) {
 		return nil, c.ctx.Err()
 	case <-timer.C:
 		return nil, nil
+	case event, open := <-calls:
+		return marshalEvent(event, open)
 	case event, open := <-events:
 		return marshalEvent(event, open)
 	}
