@@ -3,11 +3,9 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -17,8 +15,8 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+	"github.com/nyan233/airim/infra/internal/nsqd"
 	"github.com/nyan233/airim/infra/rpc"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -34,11 +32,29 @@ type catalogStore interface {
 	Save(context.Context, *pb.Catalog, uint64) (uint64, error)
 	Claim(context.Context, string) error
 }
+type recordInfo struct {
+	hash uint64
+	size uint32
+}
 type logPartition struct {
-	next uint64
+	queue             *nsqd.Topic
+	records           []recordInfo // indexed relative to base, also reconstructed on recovery
+	writes            chan *publication
+	buffered, pending int
+
+	base, next uint64
+	lastAppend time.Time
+}
+type publishLocation struct {
+	offset          uint64
+	partition, size uint32
 }
 type Server struct {
 	mu              sync.Mutex
+	publishing      map[publicationKey]*publication
+	reserved        map[string]uint64
+	writers         sync.WaitGroup
+	wake            chan struct{}
 	engine          *diskEngine
 	lock            *flock.Flock
 	dir, nodeID     string
@@ -46,7 +62,7 @@ type Server struct {
 	version, epoch  uint64
 	store           catalogStore
 	logs            map[string][]*logPartition
-	indexes         map[string]*pb.PublishIndex
+	indexes         map[string]map[[32]byte]publishLocation
 	states          map[string]*pb.Delivery
 	finished        map[string]bool
 	cursorCache     map[string]uint64
@@ -70,8 +86,11 @@ func openServer(ctx context.Context, dir, nodeID string, store catalogStore) (_ 
 	if err != nil || !locked {
 		return nil, fmt.Errorf("mq data directory already in use: %v", err)
 	}
-	s := &Server{dir: dir, nodeID: nodeID, lock: lock, store: store, logs: map[string][]*logPartition{}, indexes: map[string]*pb.PublishIndex{}, states: map[string]*pb.Delivery{}, cursorCache: map[string]uint64{}, bytes: map[string]uint64{}}
+	s := &Server{dir: dir, nodeID: nodeID, lock: lock, store: store, logs: map[string][]*logPartition{}, indexes: map[string]map[[32]byte]publishLocation{}, states: map[string]*pb.Delivery{}, cursorCache: map[string]uint64{}, bytes: map[string]uint64{}}
 	s.finished = map[string]bool{}
+	s.publishing = make(map[publicationKey]*publication)
+	s.reserved = make(map[string]uint64)
+	s.wake = make(chan struct{}, 1)
 	defer func() {
 		if err != nil {
 			_ = s.Close()
@@ -121,7 +140,15 @@ func (s *Server) close() error {
 	s.mu.Lock()
 	s.draining = true
 	s.ready = false
+	for _, parts := range s.logs {
+		for _, part := range parts {
+			if part.writes != nil {
+				close(part.writes)
+			}
+		}
+	}
 	s.mu.Unlock()
+	s.writers.Wait()
 	s.workers.Wait()
 	var result error
 	if s.engine != nil {
@@ -151,7 +178,10 @@ func partitionKey(sub string, partition uint32) string {
 	return fmt.Sprintf("%s/%010d", keyName(sub), partition)
 }
 func deliveryKey(sub string, partition uint32, offset uint64) string {
-	return fmt.Sprintf("delivery/%s/%020d", partitionKey(sub, partition), offset)
+	return stateKey(partitionKey(sub, partition), offset)
+}
+func stateKey(key string, offset uint64) string {
+	return fmt.Sprintf("delivery/%s/%020d", key, offset)
 }
 func (s *Server) topic(name string) *pb.Topic {
 	for _, t := range s.catalog.Topics {
@@ -195,82 +225,6 @@ func messageHash(msg *pb.Message) []byte {
 	data, _ := proto.MarshalOptions{Deterministic: true}.Marshal(copy)
 	hash := sha256.Sum256(data)
 	return hash[:]
-}
-func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	bad := func(code pb.ErrorCode, text string) (*pb.PublishResponse, error) {
-		return &pb.PublishResponse{Status: status(code, text)}, nil
-	}
-	msg := req.GetMessage()
-	if msg == nil || !validName.MatchString(msg.EventId) || !validName.MatchString(msg.Topic) || len(msg.PartitionKey) > 1024 || proto.Size(msg) > maxMessageBytes {
-		return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, "invalid message or message exceeds 1 MiB")
-	}
-	topic := s.topic(msg.Topic)
-	if topic == nil {
-		return bad(pb.ErrorCode_MQ_NOT_FOUND, "topic not found")
-	}
-	hash := messageHash(msg)
-	indexKey := msg.Topic + "/" + msg.EventId
-	if existing := s.indexes[indexKey]; existing != nil {
-		if subtle.ConstantTimeCompare(existing.Hash, hash) != 1 {
-			return bad(pb.ErrorCode_MQ_VERSION_CONFLICT, "event_id already has different content")
-		}
-		return &pb.PublishResponse{Location: proto.Clone(existing.Location).(*pb.Location), Duplicate: true}, nil
-	}
-	if !s.ready || s.draining || s.fatal != nil {
-		return bad(pb.ErrorCode_MQ_BUSY, "mq is not ready or is draining")
-	}
-	if topic.PublishPaused {
-		return bad(pb.ErrorCode_MQ_PAUSED, "topic publication is paused")
-	}
-	msg = proto.Clone(msg).(*pb.Message)
-	msg.Headers = headersFrom(ctx)
-	if _, err := restore(context.Background(), msg.Headers); err != nil {
-		return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, err.Error())
-	}
-	if msg.CreatedAtMs == 0 {
-		msg.CreatedAtMs = time.Now().UnixMilli()
-	}
-	data, err := proto.Marshal(msg)
-	if err != nil || len(data) > maxMessageBytes {
-		return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, "invalid or oversized message")
-	}
-	if s.bytes[msg.Topic]+uint64(len(data)) > topic.MaxBytes {
-		return bad(pb.ErrorCode_MQ_CAPACITY_EXCEEDED, "topic capacity reached")
-	}
-	partition := uint32(0)
-	if topic.Partitions > 1 {
-		if msg.PartitionKey == "" {
-			return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, "partition_key required for partitioned topic")
-		}
-		h := fnv.New32a()
-		_, _ = h.Write([]byte(msg.PartitionKey))
-		partition = h.Sum32() % topic.Partitions
-	}
-	part := s.logs[msg.Topic][partition]
-	offset, err := s.engine.append(context.Background(), msg.Topic, partition, data)
-	if err != nil {
-		s.failStorage(err)
-		return &pb.PublishResponse{Status: status(rpcerror.SystemError, err.Error())}, nil
-	}
-	location := &pb.Location{Topic: msg.Topic, Partition: partition, Offset: offset}
-	index := &pb.PublishIndex{Hash: hash, Location: location}
-	part.next = offset + 1
-	s.indexes[indexKey] = index
-	s.bytes[msg.Topic] += uint64(len(data))
-	return &pb.PublishResponse{Location: location}, nil
-}
-func (s *Server) PublishBatch(ctx context.Context, req *pb.PublishBatchRequest) (*pb.PublishBatchResponse, error) {
-	result := new(pb.PublishBatchResponse)
-	if len(req.GetMessages()) > 100 {
-		return &pb.PublishBatchResponse{Status: status(pb.ErrorCode_MQ_INVALID_ARGUMENT, "batch exceeds 100 messages")}, nil
-	}
-	for _, msg := range req.GetMessages() {
-		reply, _ := s.Publish(ctx, &pb.PublishRequest{Message: msg})
-		result.Results = append(result.Results, reply)
-	}
-	return result, nil
 }
 func validateTopic(t *pb.Topic) error {
 	if t == nil || !validName.MatchString(t.Name) || t.Partitions == 0 || t.Partitions > 64 || (t.Mode != pb.DeliveryMode_ORDERED && t.Mode != pb.DeliveryMode_CONCURRENT) || t.MaxInflightPerPartition == 0 || t.MaxInflightPerPartition > 64 || (t.Mode == pb.DeliveryMode_ORDERED && t.MaxInflightPerPartition != 1) || t.MaxBytes == 0 {

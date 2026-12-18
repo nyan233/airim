@@ -260,21 +260,6 @@ func newQueueMessage(data []byte) (*nsqd.Message, error) {
 	return nsqd.NewMessage(id, data), nil
 }
 
-func (e *diskEngine) append(ctx context.Context, topic string, p uint32, data []byte) (uint64, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	part, err := e.partition(topic, p)
-	if err != nil {
-		return 0, err
-	}
-	msg, err := newQueueMessage(data)
-	if err != nil {
-		return 0, err
-	}
-	return part.PutMessage(msg)
-}
-
 func (e *diskEngine) validate(batch *pb.StateBatch) error {
 	seen := map[string]bool{}
 	for _, entry := range batch.Updates {

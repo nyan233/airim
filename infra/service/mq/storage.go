@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strings"
@@ -79,7 +80,7 @@ func (s *Server) loadRaw(ctx context.Context, key string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return append([]byte(nil), s.engine.values[key]...), nil
+	return append([]byte(nil), s.engine.value(key)...), nil
 }
 func (s *Server) saveRaw(ctx context.Context, key string, value []byte) error {
 	return s.engine.write(ctx, &pb.StateEntry{Key: key, Value: value})
@@ -116,9 +117,10 @@ func (s *Server) openLogs(topic *pb.Topic) error {
 		if err != nil {
 			return err
 		}
-		parts[p] = &logPartition{next: next}
+		parts[p] = &logPartition{queue: s.engine.topics[keyName(topic.Name)][p], base: s.engine.topics[keyName(topic.Name)][p].BaseOffset(), next: next}
 	}
 	s.logs[topic.Name] = parts
+	s.indexes[topic.Name] = make(map[[32]byte]publishLocation)
 	return nil
 }
 func (s *Server) read(ctx context.Context, topic string, partition uint32, offset uint64) (*pb.Message, error) {
@@ -144,7 +146,7 @@ func (s *Server) recover(ctx context.Context) error {
 	for name, parts := range s.engine.topics {
 		if !known[name] {
 			for _, part := range parts {
-				if part.NextOffset() > 0 {
+				if part.NextOffset() > part.BaseOffset() {
 					return errors.New("HISTORY_LOST: retained messages have no topic configuration")
 				}
 			}
@@ -155,7 +157,7 @@ func (s *Server) recover(ctx context.Context) error {
 			return err
 		}
 		for partition, part := range s.logs[topic.Name] {
-			err := s.engine.scan(ctx, topic.Name, uint32(partition), 0, part.next, func(offset uint64, data []byte) error {
+			err := s.engine.scan(ctx, topic.Name, uint32(partition), part.base, part.next, func(offset uint64, data []byte) error {
 				msg := new(pb.Message)
 				if err := proto.Unmarshal(data, msg); err != nil {
 					return err
@@ -163,12 +165,13 @@ func (s *Server) recover(ctx context.Context) error {
 				if msg.Topic != topic.Name || !validName.MatchString(msg.EventId) {
 					return errors.New("invalid stored message identity")
 				}
-				k := topic.Name + "/" + msg.EventId
-				if s.indexes[k] != nil {
+				k := sha256.Sum256([]byte(msg.EventId))
+				if _, ok := s.indexes[topic.Name][k]; ok {
 					return errors.New("duplicate event in durable log")
 				}
-				s.indexes[k] = &pb.PublishIndex{Hash: messageHash(msg), Location: &pb.Location{Topic: topic.Name, Partition: uint32(partition), Offset: offset}}
-				s.bytes[topic.Name] += uint64(proto.Size(msg))
+				s.indexes[topic.Name][k] = publishLocation{partition: uint32(partition), offset: offset, size: uint32(len(data))}
+				part.records = append(part.records, recordInfo{hash: msg.Hash, size: uint32(len(data))})
+				s.bytes[topic.Name] += uint64(len(data))
 				return nil
 			})
 			if err != nil {

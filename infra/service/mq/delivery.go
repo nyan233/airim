@@ -13,6 +13,13 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func (s *Server) signal() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
 func (s *Server) start(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {

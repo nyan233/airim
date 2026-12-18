@@ -59,7 +59,7 @@ func (s *Server) operationView(op *pb.Operation) *pb.Operation {
 			result.State = "RUNNING"
 		}
 	}
-	if op.Action == "DrainNode" && op.State == "DRAINING" && s.inflight == 0 {
+	if op.Action == "DrainNode" && op.State == "DRAINING" && s.inflight == 0 && len(s.publishing) == 0 {
 		result.State = "SUCCEEDED"
 	}
 	return result
@@ -210,7 +210,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 				}
 			}
 			// Retained logs are never recursively deleted through an RPC.
-			if s.bytes[topic.Name] != 0 {
+			if s.bytes[topic.Name]+s.reserved[topic.Name] != 0 {
 				return bad(pb.ErrorCode_MQ_BUSY, "topic retains messages; physical cleanup is not supported in this version")
 			}
 			next.Topics = slices.DeleteFunc(next.Topics, func(t *pb.Topic) bool { return t.Name == topic.Name })
@@ -224,7 +224,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 				if updated.Mode != topic.Mode || updated.Partitions != topic.Partitions {
 					return bad(pb.ErrorCode_MQ_ORDER_CONFLICT, "mode and partitions require a migration")
 				}
-				if updated.MaxBytes < s.bytes[topic.Name] {
+				if updated.MaxBytes < s.bytes[topic.Name]+s.reserved[topic.Name] {
 					return bad(pb.ErrorCode_MQ_CAPACITY_EXCEEDED, "capacity below stored bytes")
 				}
 			} else {
