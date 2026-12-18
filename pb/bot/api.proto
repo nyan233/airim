@@ -32,6 +32,7 @@ service bot {
   }
   rpc MerchantLogin(MerchantLoginRequest) returns (CredentialResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.allow_anonymous) = true;
     option (airim.credential) = "anonymous";
     option (airim.impl_file) = "merchant.go";
   }

@@ -37,6 +37,7 @@ service admin {
   }
   rpc Login(LoginRequest) returns (SessionResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.allow_anonymous) = true;
   }
   rpc ChangePassword(ChangePasswordRequest) returns (SessionResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
