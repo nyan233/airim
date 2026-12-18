@@ -14,6 +14,7 @@ require (
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
+	github.com/spaolacci/murmur3 v1.1.0
 	google.golang.org/protobuf v1.36.8
 )
 

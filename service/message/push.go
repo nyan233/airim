@@ -1,0 +1,197 @@
+package message
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"strconv"
+
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	"github.com/nyan233/airim/service/message/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
+	"google.golang.org/protobuf/proto"
+)
+
+type pushGroup struct {
+	user     int64
+	id, kind string
+	hint     *pb.NotificationHint
+	updates  []pushUpdate
+	inputs   []int
+}
+
+type pushUpdate struct {
+	id, excludeDeviceID string
+	update              *pb.ConversationUpdate
+}
+
+// Only message.new represents a monotonic sync watermark. A revocation,
+// receipt or block must keep its own identity, even for the same conversation.
+func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
+	if len(req.GetItems()) == 0 || len(req.Items) > pushBatchSize {
+		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid push batch size")
+	}
+	users := map[int64]*pushGroup{}
+	peers := map[[2]int64]int64{}
+	var groups []*pushGroup
+	for i, item := range req.Items {
+		m := item.GetMessage()
+		uid, err := strconv.ParseInt(m.GetPartitionKey(), 10, 64)
+		h := new(pb.NotificationHint)
+		if err != nil || uid <= 0 || (m.Topic != pushTopic && m.Topic != legacyPushTopic) || m.EventId == "" || m.SchemaVersion != 1 ||
+			item.Partition != req.Items[0].Partition || proto.Unmarshal(m.Payload, h) != nil || h.PeerId <= 0 || h.GroupId != "" {
+			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid private push event")
+		}
+		switch m.EventType {
+		case "message.new":
+			if len(h.Updates) != 1 || h.Updates[0].GetConversationId() <= 0 || h.Updates[0].PeerId != h.PeerId || h.Updates[0].LastMsgId != h.MsgId || h.MsgId <= 0 {
+				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid conversation update")
+			}
+			u := h.Updates[0]
+			key := [2]int64{uid, u.ConversationId}
+			if peer := peers[key]; peer != 0 && peer != u.PeerId {
+				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "inconsistent conversation peers")
+			}
+			peers[key] = u.PeerId
+			g := users[uid]
+			if g == nil {
+				g = &pushGroup{user: uid, kind: m.EventType}
+				users[uid] = g
+				groups = append(groups, g)
+			}
+			g.inputs = append(g.inputs, i)
+			g.updates = append(g.updates, pushUpdate{id: m.EventId, excludeDeviceID: h.ExcludeDeviceId, update: u})
+		case "message.read", "message.peer_read", "message.revoked", blockWritten:
+			h.ExcludeDeviceId = ""
+			groups = append(groups, &pushGroup{user: uid, kind: m.EventType, id: m.EventId, hint: h, inputs: []int{i}})
+		default:
+			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unsupported private push event")
+		}
+	}
+	return groups, nil
+}
+
+// Filter before taking the maximum. An outgoing message can follow an
+// incoming one in the same batch, even in the same conversation.
+func (g *pushGroup) notification(device string) (*mqtt.Notification, error) {
+	id, hint := g.id, g.hint
+	if g.kind == "message.new" {
+		hint = new(pb.NotificationHint)
+		positions := make(map[int64]int)
+		for _, e := range g.updates {
+			if device != "" && e.excludeDeviceID == device {
+				continue
+			}
+			u := e.update
+			if pos, ok := positions[u.ConversationId]; !ok {
+				positions[u.ConversationId] = len(hint.Updates)
+				hint.Updates = append(hint.Updates, u)
+				id = e.id
+			} else if hint.Updates[pos].LastMsgId < u.LastMsgId {
+				hint.Updates[pos] = u
+				id = e.id
+			}
+		}
+		if len(hint.Updates) == 0 {
+			return nil, nil
+		}
+		first := hint.Updates[0]
+		hint.PeerId, hint.MsgId = first.PeerId, first.LastMsgId
+	}
+	data, err := proto.Marshal(hint)
+	if err != nil {
+		return nil, err
+	}
+	if len(hint.Updates) > 1 {
+		// A multi-conversation event must not alias a single original event.
+		id = fmt.Sprintf("updates-%d-%x", g.user, sha256.Sum256(data))
+	}
+	return &mqtt.Notification{EventId: id, EventType: g.kind, SchemaVersion: 1, Payload: data}, nil
+}
+
+func (g *pushGroup) job() (user.Hint, error) {
+	n, err := g.notification("")
+	job := user.Hint{UserID: g.user, Notification: n}
+	if err != nil {
+		return job, err
+	}
+	// Other devices share the default notification. Only devices that
+	// sent messages in this batch can need a different set of updates.
+	for _, e := range g.updates {
+		device := e.excludeDeviceID
+		if device == "" {
+			continue
+		}
+		if _, ok := job.ByDevice[device]; ok {
+			continue
+		}
+		if job.ByDevice == nil {
+			job.ByDevice = make(map[string]*mqtt.Notification)
+		}
+		job.ByDevice[device], err = g.notification(device)
+		if err != nil {
+			return job, err
+		}
+	}
+	return job, nil
+}
+
+func (s *Server) HandlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchRequest) (*mqpb.DeliveryBatchResponse, error) {
+	return s.handlePrivatePush(ctx, req, func(ctx context.Context, jobs []user.Hint) []error {
+		return user.PublishHints(ctx, s.mqtt, s.users, jobs)
+	})
+}
+
+func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchRequest, publish func(context.Context, []user.Hint) []error) (*mqpb.DeliveryBatchResponse, error) {
+	groups, err := groupPush(req)
+	if err != nil {
+		return nil, err
+	}
+	s.direct.consumed.Add(uint64(len(req.Items)))
+	reply := &mqpb.DeliveryBatchResponse{Status: &pb.Status{Source: ServiceName}, Results: make([]*mqpb.DeliveryResponse, len(req.Items))}
+	complete := func(g *pushGroup, err error) {
+		for _, i := range g.inputs {
+			res := &mqpb.DeliveryResponse{Status: &pb.Status{Source: ServiceName}}
+			if err != nil {
+				s.direct.retried.Add(1)
+				res.Retryable = true
+				res.Status.Code = int32(pb.ErrorCode_MESSAGE_PUSH_RETRY)
+				res.Status.Message = "private notification could not be scheduled"
+			}
+			reply.Results[i] = res
+		}
+	}
+	// MQTT route resolution accepts 100 users per call. Keep the original
+	// offsets so a failed merged hint can return all of its inputs for retry.
+	for len(groups) > 0 {
+		n := min(100, len(groups))
+		var jobs []user.Hint
+		var sent []*pushGroup
+		for _, g := range groups[:n] {
+			if g.kind == "message.peer_read" {
+				share, err := s.receiptsAllowed(ctx, g.user, g.hint.PeerId)
+				if err != nil || !share {
+					complete(g, err)
+					continue
+				}
+			}
+			job, err := g.job()
+			if err != nil {
+				complete(g, err)
+				continue
+			}
+			jobs = append(jobs, job)
+			sent = append(sent, g)
+		}
+		if len(jobs) > 0 {
+			s.direct.notifications.Add(uint64(len(jobs)))
+			results := publish(ctx, jobs)
+			for i, g := range sent {
+				complete(g, results[i])
+			}
+		}
+		groups = groups[n:]
+	}
+	return reply, nil
+}

@@ -2,11 +2,24 @@ package message
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	"github.com/nyan233/airim/service/message/client/pb"
+	"github.com/spaolacci/murmur3"
+	"google.golang.org/protobuf/proto"
+)
+
+const (
+	legacyPushTopic  = "message.private.push.v1"
+	pushTopic        = "message.private.push.v2"
+	pushSubscription = "message-private-push-v2"
+	pushBatchSize    = 500
 )
 
 const (
@@ -14,14 +27,30 @@ const (
 	directCapacity = 2048
 )
 
-// A hint only tells a client what to sync. The message and its user's
-// cursor are durable. Never retain request contexts or message bodies here.
+// A hint contains only a sync reference, never the message body.
 type directHint struct {
-	eventID, kind                  string
-	userID, peerID, msgID, blockID int64
+	eventID, kind                          string
+	userID, peerID, convID, msgID, blockID int64
+	excludeDeviceID                        string
 }
-
 type directHints []directHint
+
+func (h directHint) event() (*mqpb.Message, error) {
+	hint := &pb.NotificationHint{PeerId: h.peerID, MsgId: h.msgID}
+	if h.kind == "message.new" {
+		hint.ExcludeDeviceId = h.excludeDeviceID
+		hint.Updates = []*pb.ConversationUpdate{{ConversationId: h.convID, PeerId: h.peerID, LastMsgId: h.msgID}}
+	}
+	if h.kind == blockWritten {
+		hint.BlockId = proto.Int64(h.blockID)
+	}
+	payload, err := proto.Marshal(hint)
+	if err != nil {
+		return nil, err
+	}
+	userKey := strconv.FormatInt(h.userID, 10)
+	return &mqpb.Message{Hash: murmur3.Sum64([]byte(userKey)), EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: pushTopic, PartitionKey: userKey, EventType: h.kind, SchemaVersion: 1, Payload: payload}, nil
+}
 
 // The database may rerun the callback after a conflict. Only hand off hints
 // produced by the attempt that actually committed, including on an idempotent
@@ -41,9 +70,10 @@ func (s *Server) writeWithHints(ctx context.Context, write func(*db.Tx, *directH
 }
 
 type directDelivery struct {
-	jobs            chan directHint
-	pending         atomic.Int64
-	failed, dropped atomic.Uint64
+	consumed, notifications, retried atomic.Uint64
+	jobs                             chan directHint
+	pending                          atomic.Int64
+	failed, dropped                  atomic.Uint64
 }
 
 // A slow or unavailable broker must not block a committed write. Clients

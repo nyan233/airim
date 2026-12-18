@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -48,6 +49,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Send", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Revoke", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "BatchSync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "HandlePrivatePush", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "History", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "ConfirmSync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "CheckStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
@@ -107,6 +110,16 @@ func (m *rpcHandlers) Revoke(ctx *lrpcctx.Context, req *pb.MessageRequest) (*pb.
 
 func (m *rpcHandlers) Sync(ctx *lrpcctx.Context, req *pb.SyncRequest) (*pb.PageResponse, error) {
 	response, err := m.server.Sync(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) BatchSync(ctx *lrpcctx.Context, req *pb.BatchSyncRequest) (*pb.BatchSyncResponse, error) {
+	response, err := m.server.BatchSync(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandlePrivatePush(ctx *lrpcctx.Context, req *pb2.DeliveryBatchRequest) (*pb2.DeliveryBatchResponse, error) {
+	response, err := m.server.HandlePrivatePush(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
