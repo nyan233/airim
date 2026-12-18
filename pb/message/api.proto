@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package airim.message;
 import "common/error.proto";
+import "infra/mq/api.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/message/client/pb;pb";
 
@@ -46,6 +47,14 @@ service message {
   rpc Sync(SyncRequest) returns (PageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc BatchSync(BatchSyncRequest) returns (BatchSyncResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "sync.go";
+  }
+  rpc HandlePrivatePush(airim.mq.DeliveryBatchRequest) returns (airim.mq.DeliveryBatchResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "direct.go";
+  }
   rpc History(HistoryRequest) returns (PageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -84,6 +93,7 @@ enum ErrorCode {
   MESSAGE_DEVICE_REQUIRED = 10005;
   MESSAGE_STREAM_CLOSED = 10006;
   MESSAGE_BLOCK_CONFLICT = 10007;
+  MESSAGE_PUSH_RETRY = 10008;
 }
 
 
@@ -169,6 +179,11 @@ message PageResponse {
   int64 cursor = 3;
   bool has_more = 4;
 }
+// Only previously committed local cursors can be explicitly confirmed.
+message SyncPosition { int64 peer_id = 1; int64 after = 2; bool confirm_after = 3; }
+message BatchSyncRequest { string session_token = 1; repeated SyncPosition positions = 2; }
+message PeerPage { int64 peer_id = 1; PageResponse page = 2; }
+message BatchSyncResponse { airim.common.Status status = 1; repeated PeerPage pages = 2; }
 message ConfirmSyncRequest {
   string session_token = 1;
   int64 peer_id = 2;
@@ -210,7 +225,21 @@ message Conversation {
 message ListResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
 
 // Payload of MQTT notifications. Clients pull authoritative message and read state through the API.
-message NotificationHint { int64 peer_id = 1; int64 msg_id = 2; string group_id = 3; optional int64 block_id = 4; }
+message ConversationUpdate {
+  int64 conversation_id = 1;
+  int64 peer_id = 2;
+  int64 last_msg_id = 3;
+}
+message NotificationHint {
+  // Legacy fields identify the first update. Group and other events are unchanged.
+  int64 peer_id = 1;
+  int64 msg_id = 2;
+  string group_id = 3;
+  optional int64 block_id = 4;
+  repeated ConversationUpdate updates = 5;
+  // Internal private message.new routing only. Never included in an MQTT payload.
+  string exclude_device_id = 6;
+}
 
 message ListGroupConversationsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
 message ListGroupConversationsResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; string next_group_id = 3; }

@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
 )
 
@@ -106,6 +107,22 @@ func (c *Client) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 func (c *Client) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.PageResponse, error) {
 	response := new(pb.PageResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "message", "Sync", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) BatchSync(ctx context.Context, req *pb.BatchSyncRequest) (*pb.BatchSyncResponse, error) {
+	response := new(pb.BatchSyncResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "BatchSync", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) HandlePrivatePush(ctx context.Context, req *pb2.DeliveryBatchRequest) (*pb2.DeliveryBatchResponse, error) {
+	response := new(pb2.DeliveryBatchResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "HandlePrivatePush", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

@@ -30,3 +30,6 @@ func (r *BlocksResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *BoundaryResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *BoundaryResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *BatchSyncResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *BatchSyncResponse) SetStatus(s *Status) { r.Status = s }
