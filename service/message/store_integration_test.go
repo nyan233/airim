@@ -56,8 +56,8 @@ func TestMessageStoreMigration(t *testing.T) {
 	insert(model.Block{RecordKey: keyBlock(key(-42, 1), 0), ConversationId: -42, MsgId: 1, ClientBlockId: "first", Content: data})
 	insert(model.Cursor{Key: "cursor", SyncedThrough: 3})
 	insert(model.Read{Key: "read", State: []byte{1}})
-	// Upgrading never drops or consumes a retired private outbox.
-	if err := defaultDB.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_outbox (id) VALUES ('old')"); err != nil {
+	// Upgrading never drops or consumes either retired device outbox.
+	if err := defaultDB.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_outbox (id) VALUES ('old')", "CREATE TABLE IF NOT EXISTS message_group_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_group_outbox (id) VALUES ('old-group')"); err != nil {
 		t.Fatal(err)
 	}
 	insert(model.BotEvent{RecordKey: "bot", Payload: []byte{2}})
@@ -88,6 +88,12 @@ func TestMessageStoreMigration(t *testing.T) {
 	}
 	defer server.Close()
 	store := server.db
+	if _, err := store.QueryRaw(ctx, "SELECT id FROM message_group_outbox LIMIT 1"); err == nil {
+		t.Fatal("legacy group outbox migrated into the message database")
+	}
+	if old, err := defaultDB.QueryRaw(ctx, "SELECT id FROM message_group_outbox"); err != nil || len(old.Rows) != 1 {
+		t.Fatalf("legacy group outbox modified: %v", err)
+	}
 	if _, err := store.QueryRaw(ctx, "SELECT id FROM message_outbox LIMIT 1"); err == nil {
 		t.Fatal("legacy private outbox migrated into the message database")
 	}

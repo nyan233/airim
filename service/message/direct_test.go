@@ -16,10 +16,11 @@ import (
 
 type recordingBus struct {
 	pushBus
-	messages []*mqpb.Message
-	reject   string
-	topic    *mqpb.Topic
-	sub      *mqpb.Subscription
+	messages                 []*mqpb.Message
+	reject                   string
+	topicRequest, subRequest *mqpb.AdminRequest
+	topic                    *mqpb.Topic
+	sub                      *mqpb.Subscription
 }
 
 func (b *recordingBus) PublishBatch(_ context.Context, req *mqpb.PublishBatchRequest) (*mqpb.PublishBatchResponse, error) {
@@ -187,11 +188,13 @@ func TestPartialPublishKeepsOnlyUnconfirmedHints(t *testing.T) {
 }
 
 func (b *recordingBus) CreateTopic(_ context.Context, r *mqpb.AdminRequest) (*mqpb.AdminResponse, error) {
+	b.topicRequest = r
 	b.topic = r.TopicConfig
 	return &mqpb.AdminResponse{}, nil
 }
 
 func (b *recordingBus) CreateSubscription(_ context.Context, r *mqpb.AdminRequest) (*mqpb.AdminResponse, error) {
+	b.subRequest = r
 	b.sub = r.SubscriptionConfig
 	return &mqpb.AdminResponse{}, nil
 }
@@ -201,6 +204,10 @@ func TestPrivatePushRoutingAndLegacyRetry(t *testing.T) {
 	q := &directDelivery{bus: b}
 	if err := q.subscribe(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	// A running MQ checks the full historical admin request, including Reason.
+	if b.topicRequest.OperationId != "message.private.push.topic.v2" || b.topicRequest.Reason != "private device sync hints by recipient" || b.subRequest.OperationId != "message.private.push.subscription.v2" || b.subRequest.Reason != "coalesce private sync hints per recipient" {
+		t.Fatal("existing v2 registration would be rejected")
 	}
 	if b.topic.Partitions != 1 || b.topic.Mode != mqpb.DeliveryMode_CONCURRENT || b.topic.SyncMode != mqpb.SyncMode_ASYNC || b.topic.MaxInflightPerPartition != 16 || !b.sub.RetryUnknown || b.sub.BatchSize != 500 || b.sub.Topic != b.topic.Name {
 		t.Fatal(b.topic, b.sub)
