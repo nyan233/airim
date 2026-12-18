@@ -31,6 +31,7 @@ func enqueueBotEvent(ctx context.Context, tx *db.Tx, t conversationTarget, row *
 		EventType:     event,
 		EventId:       id,
 		PartitionKey:  fmt.Sprint(row.ConversationId),
+		Hash:          uint64(row.ConversationId), // ordered independently for each conversation
 		Payload:       raw,
 		SchemaVersion: 1,
 		Headers:       mq.CaptureHeaders(ctx),
