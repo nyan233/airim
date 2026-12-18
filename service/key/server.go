@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"os"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	contact "github.com/nyan233/airim/service/contact/client"
@@ -28,18 +28,32 @@ type Server struct {
 	mqtt     *mqtt.Client
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
 	s := &Server{
-		db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
+		db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		contacts: contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
 	}
-	err := s.db.Migrate(ctx,
+	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS key_device_bundles (device_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
 			version INTEGER NOT NULL, identity_key BLOB NOT NULL, agreement_key BLOB NOT NULL, signature BLOB NOT NULL, revoked BOOLEAN NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS key_user_devices ON key_device_bundles(user_id, revoked, device_id)`,
 	)
-	return s, err
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { _ = s.db.Close() }
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}
@@ -56,7 +70,7 @@ func view(row *model.Bundle) *pb.Bundle {
 }
 
 func (s *Server) device(ctx context.Context, token string) (*userpb.InspectSessionResponse, error) {
-	session, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: token})
+	session, err := s.users.Identity(ctx, token)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +194,7 @@ func (s *Server) allowLookup(ctx context.Context, caller, peer int64) error {
 }
 
 func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
-	session, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	session, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return nil, err
 	}

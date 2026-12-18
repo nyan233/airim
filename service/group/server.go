@@ -11,12 +11,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/group/client/model"
 	"github.com/nyan233/airim/service/group/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
 const maxMembers = 100000
@@ -29,9 +28,18 @@ type Server struct {
 	users *user.Client
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
-	s := &Server{db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
-	err := s.db.Migrate(ctx,
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
+	s := &Server{db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS groups_info (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
 			owner_id INTEGER NOT NULL, member_count INTEGER NOT NULL, muted BOOLEAN NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS groups_create ON groups_info(owner_id, request_id)`,
@@ -40,8 +48,13 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		`CREATE UNIQUE INDEX IF NOT EXISTS group_roster ON group_members(group_id, user_id)`,
 		`CREATE INDEX IF NOT EXISTS group_user ON group_members(user_id, group_id)`,
 	)
-	return s, err
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { _ = s.db.Close() }
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}
@@ -54,7 +67,7 @@ func member(ctx context.Context, from db.Selector, id string, user int64) (*mode
 }
 
 func authenticate(ctx context.Context, s *Server, token string) (int64, error) {
-	identity, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: token})
+	identity, err := s.users.Identity(ctx, token)
 	return identity.GetUserId(), err
 }
 
