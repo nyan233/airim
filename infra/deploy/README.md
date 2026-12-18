@@ -13,14 +13,16 @@ export AIRIM_VERSION=your-release-tag
 export AIRIM_DATA_NODE=your-swarm-node-id
 export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
 export AIRIM_CONFIG_REVISION=1
+export PGHOST=pg.example.com PGUSER=airim PGPASSFILE=/secure/path/to/pgpass
 export AIRIM_VALKEY_PASSWORD="$(openssl rand -hex 32)"
+export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
 
 # 给节点打放置标签；同一节点可以同时承载基础设施和业务服务。
 docker node update --label-add airim.infra=true <infra-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
-for service in metakv database mq mqtt storage permission user contact timeline group media key message bot admin gateway rpc-metrics; do
+for service in metakv mq mqtt storage permission user contact timeline group media key message bot admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
@@ -35,7 +37,7 @@ docker stack services "$AIRIM_STACK_NAME"
 docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 ```
 
-用 `docker node ls` 获取数据节点 ID。清单将 database、metakv、MQ、storage、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
+用 `docker node ls` 获取数据节点 ID。清单将 metakv、MQ、storage、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
 
 基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
@@ -59,9 +61,23 @@ Compose / Swarm 增加固定版本的官方 Valkey 镜像，只供内部网络�
 
 Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.md) 直接读写 Valkey。部署清单给这四个服务设置 `AIRIM_SESSION_VALKEY_ADDR`（默认 `valkey:6379`）和 `AIRIM_SESSION_VALKEY_PASSWORD`（取自 `AIRIM_VALKEY_PASSWORD`）。会话与限流的地址、密码相同时，Gateway 复用限流连接。无需为 Session 部署进程或分配端口。
 
-已有的 Valkey UUID 会话沿用原键和 PB 格式，无需迁移。从旧版随机令牌升级时，先启动 Valkey，再协调切换 User、Admin、Bot 和所有 Gateway 副本。旧随机令牌无法根据数据库中的摘要还原，用户、管理员和商户需重新登录，机器人需轮换令牌。
+### 会话升级与签名密钥
+
+1. 为每个环境生成独立的 `AIRIM_RPC_IDENTITY_KEY`，至少 32 字节。首次部署可用上面的 OpenSSL 命令，后续从密钥管理系统加载相同值。Compose 和 Swarm 的所有网关及业务副本必须使用同一值。缺少有效密钥时网关拒绝启动，业务服务无法验证身份。测试脚本为隔离环境单独生成。
+2. 暂停外部流量，部署新版业务服务及网关并核对服务注册。旧版网关转发令牌，新版转发签名身份，不能混用。旧节点退出后等待目录更新，租约最长 45 秒。核对登录可以匿名调用，未登录访问 `user/GetMyProfile` 返回 401，登录后返回 200，再恢复流量。
+3. 新版只读取 `airim:session:v2:`。v1 限流记录可能包含已注销的会话，不可直接复制。IM 用户、管理员和商户需要重新登录，商户需要轮换机器人程序令牌。v1 的短期记录自然到期，长期令牌的旧键可在确认不回滚后另行清理。
 
 当前清单的 Valkey 为单实例，未开启持久化。重启可能丢失全部会话映射和短期额度。上线前应评估持久化、容量和恢复策略。运行中监测会话及限流桶总内存，noeviction 下写入失败会导致签发或限流失败。限流协议详情见[网关设计](../../docs/GATEWAY.md)。
+
+## Message 分库升级
+
+### PostgreSQL
+
+业务服务、permission 和 MQTT 直接访问 PG。Swarm 使用外部 PostgreSQL，提前创建 `database` 和 `message` 并授予普通应用账号建表、建索引、序列和读写权限。设置 `PGHOST`、`PGUSER`、`PGPASSFILE`，可选 `PGPORT`（5432）、`PGSSLMODE`（verify-full）。pgpass 文件需同时匹配两个库，Swarm 将其挂载为 secret。更新凭据时使用新的 secret 版本。按[连接预算](../database/README.md)设置 `AIRIM_PG_MAX_OPEN`，扩容时注意所有副本的连接数之和。
+
+本地 Compose 使用 postgres:17-bookworm。首次启动生成并安全保存 `AIRIM_PG_PASSWORD`，后续使用同一值。初始脚本只在空的 `postgres-data` 卷执行，创建普通账号 `airim` 和两个库。PG 端口仅在 CI 绑定宿主回环地址。
+
+切换前备份原库。旧 PG 已按相同规则分表时直接沿用，主库有未迁移的旧表时按 [Message 迁移步骤](../../service/message/README.md#存量消息迁移) 处理。sokv 数据卷需另行导入 PG。保留旧卷和回滚镜像，停止旧写入，更新所有调用方、注册表和配置版本，验收后移除旧 database 任务。仅重新部署 stack 时注意旧任务可能仍在运行。
 
 ## 日志与指标
 
@@ -69,7 +85,7 @@ Vector 以 `global` 模式在每个可调度的 Linux 节点运行，从该节�
 
 ## 编排与服务发现
 
-本版本移除了 nameserver。旧客户端依赖旧服务登记，新客户端依赖 DNS，新网关还会校验任务身份。升级前停流并保留数据卷，递增 `AIRIM_CONFIG_REVISION`，协调升级全部 RPC 进程和采集器。先确认 metakv、database、MQ 就绪，再确认其余任务健康。旧进程在混用期间可能因找不到已切换的依赖而退出。核验监控目标、网关业务响应和 MQTT 路由后，移除旧 nameserver 并恢复流量。
+本版本移除了 nameserver。旧客户端依赖旧服务登记，新客户端依赖 DNS，新网关还会校验任务身份。升级前停流并保留数据卷，递增 `AIRIM_CONFIG_REVISION`，协调升级全部 RPC 进程和采集器。先确认 metakv、PostgreSQL、MQ 就绪，再确认其余任务健康。旧进程在混用期间可能因找不到已切换的依赖而退出。核验监控目标、网关业务响应和 MQTT 路由后，移除旧 nameserver 并恢复流量。
 
 Swarm 负责节点调度、声明的副本数、故障任务重启、滚动更新、回滚、overlay 网络和外部入口分流。副本数由部署清单或运维命令调整；按负载自动扩缩容需要另行实现。业务 RPC 通过 Swarm DNS 发现节点，调用权限、日志及 header 传播仍由 infra 公共 RPC 模块处理。[Swarm mode](https://docs.docker.com/engine/swarm/)
 
@@ -77,7 +93,7 @@ Swarm 负责节点调度、声明的副本数、故障任务重启、滚动更�
 
 Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<service>`，按 `services.json` 中的 RPC 端口随机直连任务。`AIRIM_<SERVICE>_HOST` 可指定带栈名前缀的服务名。检查时从同一 overlay 网络查询 `getent ahostsv4 tasks.mqtt`，核对任务 IP 与副本数。直接解析 `mqtt` 得到的 VIP 无法标识某个设备所在的任务。
 
-`AIRIM_NODE_ID` 对可扩容服务使用服务名和槽位号，单实例服务保持原有稳定 ID。MQTT、网关和采集器通过任务原有 RPC 端口读取节点身份，避免依赖 DNS 顺序或任务名格式。MQTT 仍需数据库租约来隔离旧进程。地址缓存每 3 秒刷新，替换期间可能短暂不可达。详见[服务发现](../README.md#服务发现)。
+`AIRIM_NODE_ID` 对可扩容服务使用服务名和槽位号，单实例服务保持原有稳定 ID。MQTT、网关和采集器通过任务原有 RPC 端口读取节点身份，避免依赖 DNS 顺序或任务名格式。MQTT 通过节点 ID 和连接 ID 校验设备路由。地址缓存每 3 秒刷新，替换期间可能短暂不可达。详见[服务发现](../README.md#服务发现)。
 
 ## 各服务的扩容边界
 
@@ -86,12 +102,12 @@ Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<ser
 | 服务 | 副本策略 | 扩容前提 |
 | --- | --- | --- |
 | gateway | 首批支持多副本 | 无本地业务数据；统一入口分流、停机排空及失败处理验收通过 |
-| user 及其他无状态业务服务 | 支持按需扩容 | 共享 database；实例地址、异常节点清理、并发初始化及业务幂等验收通过 |
-| permission | 可按无状态服务扩容 | 角色与主体绑定共享 database；无本地授权缓存，需完成实例发现及异常节点清理适配 |
-| database | 固定一个副本 | 自有 sokv 数据和事务，当前没有多节点复制能力 |
+| user 及其他无状态业务服务 | 支持按需扩容 | 共享 PostgreSQL；实例地址、异常节点清理、并发初始化及业务幂等验收通过 |
+| permission | 可按无状态服务扩容 | 角色与主体绑定共享 PostgreSQL；无本地授权缓存，需完成实例发现及异常节点清理适配 |
+| PostgreSQL | 外部实例 | 连接、备份与高可用由 PG 独立管理 |
 | metakv | 固定一个副本 | 自有 sokv 数据，当前没有复制或共识能力 |
 | mq | 固定一个副本 | 单节点持久化日志及运行所有权；不能将独立副本作为一个逻辑队列扩容 |
-| mqtt | Swarm 支持多副本，`AIRIM_MQTT_REPLICAS` 默认 1 | 各副本使用独立槽位 ID 和可直达的任务地址，共用 database、MQ 和 metakv，保持主机时钟同步 |
+| mqtt | Swarm 支持多副本，`AIRIM_MQTT_REPLICAS` 默认 1 | 各副本使用独立槽位 ID 和可直达的任务地址，共用 PostgreSQL、Valkey 和 metakv，保持主机时钟同步 |
 | storage | 当前固定一个副本 | 文件及上传通道在本地磁盘，另有进程内上传互斥；扩容前需明确共享存储或对象归属、跨实例上传并发和清理规则 |
 
 Swarm 维持副本数不等于数据复制。有本地持久化数据的服务使用独立数据卷，并固定到拥有该卷的节点。默认 local volume 不会自动迁移数据；不能让持久化服务在另一台机器上创建同名空卷后被当作恢复成功。每个存储服务的放置标签只绑定一个数据节点。数据节点故障时服务等待恢复，或经过备份恢复/数据迁移后再变更放置约束。[Swarm 服务的数据卷](https://docs.docker.com/engine/swarm/services/#data-volumes)
@@ -108,11 +124,11 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 
 客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。Compose 和使用 host 端口的 `stack.local.yaml` 保持单副本。
 
-首次从单节点版本迁移时，先升级所有 user 副本，确认 `user.mqtt-presence.v1` 已创建且消费进度正常。以一个副本、`stop-first` 方式替换旧 MQTT，避免旧进程的全局对账干扰其他节点。再升级 message、contact 和 timeline。确认旧版投递端全部退出后，设置 `AIRIM_MQTT_REPLICAS=2` 并沿用上面的 stack 发布命令。回退到旧版前先缩回一个副本，避免新旧 MQTT 同时操作设备状态。升级无需更换终端设备凭据。
+从旧版上下线事件方案升级时，先停止旧的 MQTT 发布者，等已有事件处理完，再一起切换 MQTT、user 及使用推送客户端的 message、contact、timeline 等服务。使用 `stop-first`，避免同一槽位有两个活跃实例。旧版投递端依赖已移除的 user 路由接口。确认旧实例退出后可停用旧订阅 `user.mqtt-presence.v1`。升级沿用原设备凭据和 `mqtt_devices`，旧表保留供回退。详见[设备缓存与升级](../service/mqtt/README.md#设备缓存与升级)。
 
 ## 运维约定
 
-初期可用单节点 Swarm 建立部署流程；需要管理平面容错时使用三个 manager，并按容量加入 worker。管理平面可用性与 database、metakv、MQ 的数据可用性分别评估。[Manager 容错与多数派](https://docs.docker.com/engine/swarm/admin_guide/)
+初期可用单节点 Swarm 建立部署流程；需要管理平面容错时使用三个 manager，并按容量加入 worker。管理平面可用性与 PostgreSQL、metakv、MQ 的数据可用性分别评估。[Manager 容错与多数派](https://docs.docker.com/engine/swarm/admin_guide/)
 
 服务默认各运行一个副本，Vector 在每个可调度 Linux 节点运行一个任务。
 
@@ -125,7 +141,7 @@ docker service logs --tail 100 -f airim_gateway
 docker service rollback airim_gateway
 ```
 
-发布验收检查任务收敛、应用健康、任务 DNS、监控目标及实际请求。滚动更新时验证排空、旧 IP 移除及新任务接收请求。备份分别覆盖 database、metakv、MQ 和 storage 的数据，以及配套镜像和配置版本。
+发布验收检查任务收敛、应用健康、任务 DNS、监控目标及实际请求。滚动更新时验证排空、旧 IP 移除及新任务接收请求。备份分别覆盖 PostgreSQL、metakv、MQ 和 storage 的数据，以及配套镜像和配置版本。
 
 ## 迁移顺序与验收
 

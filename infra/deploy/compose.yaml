@@ -10,8 +10,12 @@ x-env: &env
   AIRIM_ENV: ${AIRIM_ENV:-dev}
   AIRIM_LOG_LEVEL: ${AIRIM_LOG_LEVEL:-info}
 
-x-session-env: &session-env
+x-business-env: &business-env
   <<: *env
+  AIRIM_RPC_IDENTITY_KEY: ${AIRIM_RPC_IDENTITY_KEY:-}
+
+x-session-env: &session-env
+  <<: *business-env
   AIRIM_SESSION_VALKEY_ADDR: ${AIRIM_SESSION_VALKEY_ADDR:-valkey:6379}
   AIRIM_SESSION_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
 
@@ -28,6 +32,18 @@ x-service: &service
     - source: registry
       target: /etc/airim/services.json
   stop_grace_period: 30s
+
+x-pg-env: &pg-env
+  PGHOST: postgres
+  PGUSER: airim
+  PGSSLMODE: disable
+  AIRIM_PG_PASSWORD_FILE: /run/secrets/airim_pgpassword
+  AIRIM_DATABASE_NAMES: ${AIRIM_DATABASE_NAMES:-message}
+  AIRIM_PG_MAX_OPEN: "${AIRIM_PG_MAX_OPEN:-8}"
+
+x-pg-service: &pg-service
+  <<: *service
+  secrets: [airim_pgpassword]
 
 x-health: &health
   interval: 10s
@@ -92,17 +108,18 @@ services:
     stop_grace_period: 90s
 
   mqtt:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}mqtt:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: mqtt}
     depends_on:
-      database: {condition: service_healthy}
-      mq: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       metakv: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*env, *pg-env]
+      AIRIM_SESSION_VALKEY_ADDR: ${AIRIM_SESSION_VALKEY_ADDR:-valkey:6379}
+      AIRIM_SESSION_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}
       AIRIM_ADVERTISE_HOST: mqtt
       AIRIM_NODE_ID: mqtt-single
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -115,26 +132,20 @@ services:
       start_period: 30s
     stop_grace_period: 90s
 
-  database:
-    <<: *service
-    image: ${AIRIM_IMAGE_PREFIX:-airim/}database:${AIRIM_VERSION:-dev}
-    build:
-      <<: *build
-      args: {SERVICE: database}
-    depends_on:
-      metakv: {condition: service_healthy}
+  postgres:
+    image: postgres:17-bookworm
     environment:
-      <<: *env
-      AIRIM_ADVERTISE_HOST: database
-      # Database rows contain application data; disable RPC payload snapshots by
-      # default and enable them only for short troubleshooting sessions.
-      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
-      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
-      AIRIM_RPC_DENY_FROM_SERVICE: gateway
-    volumes: [database-data:/var/lib/airim]
+      POSTGRES_PASSWORD_FILE: /run/secrets/airim_pgpassword
+    secrets: [airim_pgpassword]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/10-airim.sql:ro
     healthcheck:
-      <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, database, rpc]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, airim, -d, database]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
 
   storage:
     <<: *service
@@ -157,18 +168,19 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
 
   user:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}user:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: user}
     depends_on:
       valkey: {condition: service_healthy}
+      permission: {condition: service_healthy}
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       storage: {condition: service_healthy}
     environment:
-      <<: *session-env
+      <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: user
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
@@ -179,16 +191,16 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
 
   permission:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}permission:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: permission}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*env, *pg-env]
       AIRIM_ADVERTISE_HOST: permission
       AIRIM_RPC_DENY_FROM_SERVICE: gateway
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -199,17 +211,17 @@ services:
       start_period: 30s
 
   contact:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}contact:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: contact}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: contact
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -218,19 +230,19 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
   timeline:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}timeline:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: timeline}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
       media: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: timeline
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -239,17 +251,17 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, timeline, rpc]
 
   group:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}group:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: group}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: group
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -258,17 +270,17 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, group, rpc]
 
   media:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}media:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: media}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: media
       AIRIM_MEDIA_STORAGE_KEY: ${AIRIM_MEDIA_STORAGE_KEY:-}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -278,18 +290,18 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, media, rpc]
 
   key:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}key:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: key}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: key
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -298,14 +310,14 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, key, rpc]
 
   message:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}message:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: message}
     depends_on:
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
       mqtt: {condition: service_healthy}
@@ -313,7 +325,7 @@ services:
       media: {condition: service_healthy}
       key: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: message
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -322,7 +334,7 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, message, rpc]
 
   bot:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}bot:${AIRIM_VERSION:-dev}
     build:
       <<: *build
@@ -330,7 +342,7 @@ services:
     depends_on:
       valkey: {condition: service_healthy}
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
       media: {condition: service_healthy}
@@ -338,7 +350,7 @@ services:
       group: {condition: service_healthy}
       message: {condition: service_healthy}
     environment:
-      <<: *session-env
+      <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: bot
       AIRIM_BOT_MASTER_KEY: "${AIRIM_BOT_MASTER_KEY:-}"
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -348,7 +360,7 @@ services:
       test: [CMD, sh, /usr/local/bin/airim-health, bot, rpc]
 
   admin:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}admin:${AIRIM_VERSION:-dev}
     build:
       <<: *build
@@ -356,11 +368,11 @@ services:
     depends_on:
       valkey: {condition: service_healthy}
       metakv: {condition: service_healthy}
-      database: {condition: service_healthy}
+      postgres: {condition: service_healthy}
       permission: {condition: service_healthy}
       user: {condition: service_healthy}
     environment:
-      <<: *session-env
+      <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: admin
       AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
       AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-}
@@ -409,6 +421,10 @@ configs:
     file: ../../services.json
 volumes:
   mq-data: {}
-  database-data: {}
+  postgres-data: {}
   metakv-data: {}
   storage-data: {}
+
+secrets:
+  airim_pgpassword:
+    environment: AIRIM_PG_PASSWORD

@@ -4,8 +4,5 @@ services:
   metakv:
     security_opt:
       - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"
-  database:
-    # Exposed only in CI, for real transaction/concurrency tests.
-    ports: ["127.0.0.1:${AIRIM_CI_DATABASE_PORT:-18522}:12522"]
-    security_opt:
-      - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"
+  postgres:
+    ports: ["127.0.0.1:${AIRIM_CI_PG_PORT:-18522}:5432"]

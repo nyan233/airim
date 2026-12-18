@@ -15,10 +15,16 @@ export AIRIM_MQTT_WS_PORT="${AIRIM_CI_MQTT_PORT:-17749}"
 export AIRIM_TEST_GATEWAY_URL="http://$AIRIM_GATEWAY_HTTP_BIND"
 export AIRIM_ADMIN_HTTP_PORT="${AIRIM_CI_ADMIN_PORT:-18082}"
 export AIRIM_TEST_ADMIN_URL="http://127.0.0.1:$AIRIM_ADMIN_HTTP_PORT"
-export AIRIM_TEST_DATABASE_ADDR="127.0.0.1:${AIRIM_CI_DATABASE_PORT:-18522}"
+export AIRIM_PG_PASSWORD
+AIRIM_PG_PASSWORD=$(openssl rand -hex 32)
+export PGHOST=127.0.0.1 PGUSER=airim PGSSLMODE=disable PGPORT="${AIRIM_CI_PG_PORT:-18522}"
+export PGPASSWORD="$AIRIM_PG_PASSWORD" AIRIM_TEST_POSTGRES=1
+unset AIRIM_PG_PASSWORD_FILE
 export AIRIM_STORAGE_PUBLIC_URL="http://$AIRIM_STORAGE_HTTP_BIND"
 export AIRIM_MQTT_PUBLIC_URL="ws://127.0.0.1:$AIRIM_MQTT_WS_PORT/mqtt"
 export AIRIM_STORAGE_APPLY_TOKEN
+export AIRIM_RPC_IDENTITY_KEY
+AIRIM_RPC_IDENTITY_KEY=$(openssl rand -hex 32)
 export AIRIM_VALKEY_PASSWORD
 AIRIM_VALKEY_PASSWORD=$(openssl rand -hex 32)
 export AIRIM_GATEWAY_TEST_VALKEY_ADDR="127.0.0.1:${AIRIM_CI_VALKEY_PORT:-18679}"
@@ -62,12 +68,14 @@ jq '.syscalls += [
     {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
 ]' "$profile_dir/default.json" > "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
 
-"${compose[@]}" pull valkey
+"${compose[@]}" pull valkey postgres
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
+go -C "$root/infra" test ./database -count=1 -timeout 1m
+go -C "$root/service/message" test -tags integration -run '^Test(MessageStoreMigration|PrivateHintsOnlyAfterCommit|StreamExpiryDatabase)$' -count=1 -timeout 3m
 export AIRIM_SESSION_TEST_VALKEY_ADDR="$AIRIM_GATEWAY_TEST_VALKEY_ADDR"
 export AIRIM_SESSION_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
-go -C "$root/infra" test ./service/gateway ./session -run '^TestValkey' -count=1 -timeout 1m -v
+go -C "$root/infra" test ./service/gateway ./session ./service/mqtt -run '^TestValkey' -count=1 -timeout 1m -v
 AIRIM_SESSION_VALKEY_ADDR="$AIRIM_SESSION_TEST_VALKEY_ADDR" \
     AIRIM_SESSION_VALKEY_PASSWORD="$AIRIM_SESSION_TEST_VALKEY_PASSWORD" \
     AIRIM_MQTT_INTEGRATION=1 go -C "$root/service/message" test . -run '^TestProcessMQTTCluster$' -count=1 -timeout=210s -v
