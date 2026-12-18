@@ -393,8 +393,8 @@ checkForbidden:
 	}
 	online(b, false)
 	connect(b, password(b), b.Device.DeviceId, nil, false)
-	// Crash leaves a stale device row. The first targeted publish on the
-	// replacement node repairs that row, without polling or a startup scan.
+	// A publish identifies a stale generation without changing its stored route.
+	// The caller can now conditionally retire just that generation.
 	d := register("restart-device")
 	restartPassword := password(d)
 	restartClient := connect(d, restartPassword, d.Device.DeviceId, nil, true)
@@ -410,9 +410,15 @@ checkForbidden:
 	if err != nil || len(result.GetResults()) != 1 || result.Results[0].Status.Code != int32(pb.ErrorCode_MQTT_VERSION_CONFLICT) {
 		t.Fatalf("expected stale route: %v %v", result, err)
 	}
+	if online(d, true).ConnectionId != deadRoute.ConnectionId {
+		t.Fatal("Publish changed routing state")
+	}
+	if _, err := client.DisconnectDevice(management, &pb.DeviceRequest{UserId: 7, DeviceId: deadRoute.DeviceId, ConnectionId: deadRoute.ConnectionId}); err != nil {
+		t.Fatal(err)
+	}
 	afterRestart := online(d, false)
 	if afterRestart.PresenceVersion <= beforeRestart.PresenceVersion {
-		t.Fatal("targeted publish did not repair stale presence")
+		t.Fatal("conditional cleanup did not repair stale presence")
 	}
 	connect(d, restartPassword, d.Device.DeviceId, nil, false)
 	restartClient = connect(d, password(d), d.Device.DeviceId, nil, true)
@@ -486,6 +492,9 @@ checkForbidden:
 	})
 	if err != nil || len(result.GetResults()) != 1 || result.Results[0].Status.Code != int32(pb.ErrorCode_MQTT_VERSION_CONFLICT) {
 		t.Fatalf("expected disconnected target after recovery: %v %v", result, err)
+	}
+	if _, err := client.DisconnectDevice(management, &pb.DeviceRequest{UserId: 7, DeviceId: route.DeviceId, ConnectionId: route.ConnectionId}); err != nil {
+		t.Fatal(err)
 	}
 	online(other, false)
 	online(d, true)

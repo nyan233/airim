@@ -44,6 +44,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "DisconnectDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CloseConnection", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "BatchListDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "BatchPublish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Publish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
@@ -72,6 +74,14 @@ func (m *rpcHandlers) CloseConnection(ctx *lrpcctx.Context, req *pb.ConnectionRe
 
 func (m *rpcHandlers) ListDevices(ctx *lrpcctx.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {
 	return m.server.ListDevices(ctx, req)
+}
+
+func (m *rpcHandlers) BatchListDevices(ctx *lrpcctx.Context, req *pb.BatchListDevicesRequest) (*pb.BatchListDevicesResponse, error) {
+	return m.server.BatchListDevices(ctx, req)
+}
+
+func (m *rpcHandlers) BatchPublish(ctx *lrpcctx.Context, req *pb.BatchPublishRequest) (*pb.BatchPublishResponse, error) {
+	return m.server.BatchPublish(ctx, req)
 }
 
 func (m *rpcHandlers) Publish(ctx *lrpcctx.Context, req *pb.PublishRequest) (*pb.PublishResponse, error) {

@@ -62,8 +62,9 @@ func TestValkeyDeviceRoutes(t *testing.T) {
 	s.cacheDevice(d)
 	d.Status, d.KeyVersion = int32(pb.DeviceStatus_DEVICE_ACTIVE), 1
 	s.cacheDevice(d)
-	got, err := s.device(ctx, user, d.DeviceId)
-	if err != nil || got.Online || got.Status != pb.DeviceStatus_DEVICE_REVOKED {
+	offline := false
+	got, err := s.list(ctx, &pb.ListDevicesRequest{UserId: user, Online: &offline}, 100)
+	if err != nil || len(got) != 1 || got[0].Online || got[0].Status != pb.DeviceStatus_DEVICE_REVOKED {
 		t.Fatalf("lost revocation: %v %v", got, err)
 	}
 	if cachedDevice(string(raw), user+1, d.DeviceId) != nil || cachedDevice(string(raw), user, second.DeviceId) != nil {

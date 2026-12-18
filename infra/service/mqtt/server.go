@@ -169,11 +169,8 @@ func (s *Server) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*
 	if err != nil {
 		return res, nil
 	}
-	if len(rows) > int(count) {
-		res.NextAfterDeviceId = rows[count-1].DeviceId
-		rows = rows[:count]
-	}
-	res.Devices = rows
+	page := devicePage(rows, count)
+	res.Devices, res.NextAfterDeviceId = page.Devices, page.NextAfterDeviceId
 	return res, nil
 }
 
@@ -206,12 +203,6 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 	if err != nil {
 		return &pb.PublishResponse{Status: resultStatus(err)}, nil
 	}
-	// Check ownership and enqueue atomically with local takeover and revocation.
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.available(); err != nil {
-		return &pb.PublishResponse{Status: resultStatus(err)}, nil
-	}
 	notification := proto.Clone(req.Notification).(*pb.Notification)
 	if notification.CreatedAtMs == 0 {
 		notification.CreatedAtMs = time.Now().UnixMilli()
@@ -223,45 +214,47 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 	if len(data) > 64<<10 {
 		return &pb.PublishResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "notification exceeds 64 KiB"))}, nil
 	}
-	res := &pb.PublishResponse{Status: resultStatus(nil)}
+	res := &pb.PublishResponse{Status: resultStatus(nil), Results: make([]*pb.PublishResult, 0, len(targets))}
 	for _, target := range targets {
-		id := target.DeviceId
-		d, err := s.store.device(ctx, req.UserId, id)
-		if err == nil && d.Status != pb.DeviceStatus_DEVICE_ACTIVE {
-			err = reject(pb.ErrorCode_MQTT_DEVICE_INACTIVE, "device credential inactive")
-		}
-		if err == nil {
-			session := s.active[id]
-			live := session != nil && session.userID == req.UserId && !session.closed.Load()
-			// Only the addressed owner can confirm that a socket is gone.
-			// An old request, a network error or a missing DNS entry isn't proof.
-			if d.Online && d.NodeId == s.nodeID && (target.ConnectionId == "" || target.ConnectionId == d.ConnectionId) && (!live || session.connectionID != d.ConnectionId) {
-				_, repairErr := s.store.offline(ctx, &pb.ConnectionRef{NodeId: s.nodeID, DeviceId: id, ConnectionId: d.ConnectionId})
-				if repairErr != nil {
-					res.Results = append(res.Results, &pb.PublishResult{DeviceId: id, Status: resultStatus(repairErr)})
-					continue
-				}
-			}
-			moved := d.Online && (d.NodeId != s.nodeID || !live || session.connectionID != d.ConnectionId)
-			stale := target.ConnectionId != "" && (!d.Online || target.ConnectionId != d.ConnectionId || !live)
-			if moved || stale {
-				err = reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "device connection moved")
-			} else if !d.Online || !live {
-				err = reject(pb.ErrorCode_MQTT_OFFLINE, "device offline")
-			} else if !session.subscribed {
-				code := pb.ErrorCode_MQTT_OFFLINE
-				if target.ConnectionId != "" {
-					code = pb.ErrorCode_MQTT_BUSY
-				}
-				err = reject(code, "device notification subscription not ready")
-			} else if e := session.publish(data); e != nil {
-				s.dropped.Add(1)
-				err = reject(pb.ErrorCode_MQTT_BUSY, "notification could not be queued")
-			}
-		}
-		res.Results = append(res.Results, &pb.PublishResult{DeviceId: id, Status: resultStatus(err)})
+		err := s.publishLocal(req.UserId, target, data)
+		res.Results = append(res.Results, &pb.PublishResult{DeviceId: target.DeviceId, Status: resultStatus(err)})
 	}
 	return res, nil
+}
+
+// Keep the connection check and the local enqueue atomic with takeover,
+// disconnect, subscription changes and PUBACK. Storage belongs to routing.
+func (s *Server) publishLocal(user int64, target *pb.PublishTarget, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.available(); err != nil {
+		return err
+	}
+	session := s.active[target.DeviceId]
+	if session == nil || session.closed.Load() {
+		if target.ConnectionId != "" {
+			return reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "device connection moved")
+		}
+		return reject(pb.ErrorCode_MQTT_OFFLINE, "device offline")
+	}
+	if session.userID != user {
+		return reject(pb.ErrorCode_MQTT_FORBIDDEN, "device does not belong to user")
+	}
+	if target.ConnectionId != "" && session.connectionID != target.ConnectionId {
+		return reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "device connection moved")
+	}
+	if !session.subscribed {
+		code := pb.ErrorCode_MQTT_OFFLINE
+		if target.ConnectionId != "" {
+			code = pb.ErrorCode_MQTT_BUSY
+		}
+		return reject(code, "device notification subscription not ready")
+	}
+	if err := session.publish(data); err != nil {
+		s.dropped.Add(1)
+		return reject(pb.ErrorCode_MQTT_BUSY, "notification could not be queued")
+	}
+	return nil
 }
 
 func (s *Server) GetNodeStatus(context.Context, *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {

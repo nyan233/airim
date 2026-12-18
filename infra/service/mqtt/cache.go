@@ -24,7 +24,7 @@ func deviceCacheKey(user int64) string {
 
 // Compare zero-padded int64s as strings (Lua numbers lose precision).
 // A late offline callback or slow cache fill cannot replace a newer route.
-var writeDevices = valkey.NewLuaScript(`
+const writeDevicesScript = `
 for i = 2, #ARGV, 2 do
     local old = redis.call('HGET', KEYS[1], ARGV[i])
     if not old or string.sub(old,1,38) <= string.sub(ARGV[i+1],1,38) then
@@ -33,7 +33,12 @@ for i = 2, #ARGV, 2 do
 end
 if ARGV[1] == 'full' then redis.call('HSET', KEYS[1], 'complete', '1') end
 return redis.call('EXPIRE', KEYS[1], 90)
-`)
+`
+
+var writeDevices = valkey.NewLuaScript(writeDevicesScript)
+
+// Pipeline one EVAL per key without a SCRIPT LOAD round trip per batch.
+var writeBatch = valkey.NewLuaScriptNoSha(writeDevicesScript)
 
 func (s *databaseStore) cacheDevice(d *model.Device) {
 	if s.cache != nil {
@@ -45,16 +50,9 @@ func (s *databaseStore) cacheDevices(user int64, devices []*pb.Device, full bool
 	if s.cache == nil {
 		return
 	}
-	args := []string{"partial"}
-	if full {
-		args[0] = "full"
-	}
-	for _, d := range devices {
-		data, err := proto.Marshal(d)
-		if err != nil {
-			return
-		}
-		args = append(args, d.DeviceId, fmt.Sprintf("%019d%019d", d.PresenceVersion, d.KeyVersion)+string(data))
+	args := deviceArgs(devices, full)
+	if args == nil {
+		return
 	}
 	// Cache updates follow a successful commit, even if its caller has gone.
 	ctx, cancel := context.WithTimeout(context.Background(), cacheTimeout)
@@ -65,6 +63,21 @@ func (s *databaseStore) cacheDevices(user int64, devices []*pb.Device, full bool
 	}
 }
 
+func deviceArgs(devices []*pb.Device, full bool) []string {
+	args := []string{"partial"}
+	if full {
+		args[0] = "full"
+	}
+	for _, d := range devices {
+		data, err := proto.Marshal(d)
+		if err != nil {
+			return nil
+		}
+		args = append(args, d.DeviceId, fmt.Sprintf("%019d%019d", d.PresenceVersion, d.KeyVersion)+string(data))
+	}
+	return args
+}
+
 func cachedDevice(value string, user int64, id string) *pb.Device {
 	var d pb.Device
 	if len(value) <= 38 || proto.Unmarshal([]byte(value[38:]), &d) != nil || d.UserId != user || d.DeviceId != id {
@@ -73,31 +86,18 @@ func cachedDevice(value string, user int64, id string) *pb.Device {
 	return &d
 }
 
-func (s *databaseStore) device(ctx context.Context, user int64, id string) (*pb.Device, error) {
-	if s.cache != nil {
-		read, cancel := context.WithTimeout(ctx, cacheTimeout)
-		v, err := s.cache.Do(read, s.cache.B().Hget().Key(deviceCacheKey(user)).Field(id).Build()).ToString()
-		cancel()
-		if d := cachedDevice(v, user, id); err == nil && d != nil {
-			return d, nil
-		}
-	}
-	d, err := deviceByID(ctx, s.orm, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := requireOwner(d, user); err != nil {
-		return nil, err
-	}
-	s.cacheDevice(d)
-	return publicDevice(d), nil
-}
-
 func (s *databaseStore) cachedList(ctx context.Context, user int64, after string) ([]*pb.Device, bool) {
 	read, cancel := context.WithTimeout(ctx, cacheTimeout)
 	defer cancel()
 	values, err := s.cache.Do(read, s.cache.B().Hgetall().Key(deviceCacheKey(user)).Build()).AsStrMap()
-	if err != nil || values["complete"] != "1" {
+	if err != nil {
+		return nil, false
+	}
+	return decodeList(values, user, after)
+}
+
+func decodeList(values map[string]string, user int64, after string) ([]*pb.Device, bool) {
+	if values["complete"] != "1" {
 		return nil, false
 	}
 	delete(values, "complete")
@@ -119,17 +119,21 @@ func (s *databaseStore) cachedList(ctx context.Context, user int64, after string
 func (s *databaseStore) list(ctx context.Context, req *pb.ListDevicesRequest, count uint32) ([]*pb.Device, error) {
 	if s.cache != nil && !req.Refresh {
 		if rows, ok := s.cachedList(ctx, req.UserId, req.AfterDeviceId); ok {
-			return rows, nil
+			return filterOnline(rows, req.Online), nil
 		}
 	}
 	// Bound cache fills. Accounts above the maximum page size keep using
 	// keyset pagination without ever treating a partial page as a full list.
 	n := count + 1
-	if s.cache != nil && req.AfterDeviceId == "" {
+	if s.cache != nil && req.AfterDeviceId == "" && req.Online == nil {
 		n = 201
 	}
 	var rows []model.Device
-	err := s.orm.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", req.UserId), {Column: "device_id", Comparison: db.Greater, Value: req.AfterDeviceId}}, Order: []db.Order{{Column: "device_id"}}, Limit: limit(n)})
+	where := []db.Where{eq("user_id", req.UserId), {Column: "device_id", Comparison: db.Greater, Value: req.AfterDeviceId}}
+	if req.Online != nil {
+		where = append(where, eq("online", *req.Online))
+	}
+	err := s.orm.Select(ctx, &rows, db.Query{Where: where, Order: []db.Order{{Column: "device_id"}}, Limit: limit(n)})
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +141,8 @@ func (s *databaseStore) list(ctx context.Context, req *pb.ListDevicesRequest, co
 	for i := range rows {
 		devices[i] = publicDevice(&rows[i])
 	}
-	s.cacheDevices(req.UserId, devices, req.AfterDeviceId == "" && len(rows) < int(n))
+	if req.Online == nil {
+		s.cacheDevices(req.UserId, devices, req.AfterDeviceId == "" && len(rows) < int(n))
+	}
 	return devices, nil
 }
