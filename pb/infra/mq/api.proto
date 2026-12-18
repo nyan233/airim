@@ -19,27 +19,34 @@ enum ErrorCode {
   MQ_HISTORY_LOST = 10007;
   MQ_PERMISSION_DENIED = 10008;
 }
+// ORDERED serializes a subscription per full Message.hash. CONCURRENT can overlap the same hash.
 enum DeliveryMode { DELIVERY_MODE_UNSPECIFIED = 0; ORDERED = 1; CONCURRENT = 2; }
+// Omitted in existing catalogs: wait for a durable append.
+enum SyncMode { SYNC = 0; ASYNC = 1; }
 enum DeliveryState { PENDING = 0; INFLIGHT = 1; RETRY = 2; BLOCKED = 3; COMPLETED = 4; }
 message HeaderKeyValue { string key = 1; string value = 2; }
 message Message {
   string event_id = 1;
   string topic = 2;
-  string partition_key = 3;
+  string partition_key = 3; // Opaque business key. Does not imply a hash.
   string event_type = 4;
   uint32 schema_version = 5;
   bytes payload = 6;
   int64 created_at_ms = 7;
   repeated HeaderKeyValue headers = 8;
+  uint64 hash = 9; // Logical ordering key. Omitted and explicit zero share one queue.
 }
 message Topic {
   string name = 1;
-  uint32 partitions = 2;
+  uint32 partitions = 2; // Physical storage lanes only.
   DeliveryMode mode = 3;
   uint32 max_inflight_per_partition = 4;
   uint64 max_bytes = 5;
   bool publish_paused = 6;
   uint64 version = 7;
+  // Keep fully acknowledged segments for one hour by default. Explicit zero permits immediate cleanup.
+  optional uint32 retention_seconds = 8;
+  SyncMode sync_mode = 9;
 }
 message ReplayRange { uint32 partition = 1; uint64 start_offset = 2; uint64 end_offset = 3; }
 message Subscription {
@@ -54,6 +61,10 @@ message Subscription {
   repeated uint32 paused_partitions = 9;
   uint64 version = 10;
   repeated ReplayRange replay_ranges = 11;
+  // 0/1 uses DeliveryRequest. 2..500 selects batch RPCs. ORDERED admits only the first unfinished item of each hash.
+  uint32 batch_size = 12;
+  // Only for idempotent consumers. A lost reply may cause duplicates.
+  bool retry_unknown = 13;
 }
 message Location { string topic = 1; uint32 partition = 2; uint64 offset = 3; }
 message PublishRequest { Message message = 1; }
@@ -71,6 +82,12 @@ message DeliveryRequest {
 // Only code=0 acknowledges a message. retryable governs automatic retries;
 // other failures retain the message for operator recovery.
 message DeliveryResponse { airim.common.Status status = 1; bool retryable = 2; }
+message DeliveryBatchRequest { repeated DeliveryRequest items = 1; }
+// The i-th result acknowledges only the i-th input. No implicit successes.
+message DeliveryBatchResponse {
+  airim.common.Status status = 1;
+  repeated DeliveryResponse results = 2;
+}
 message Delivery {
   Location location = 1;
   string subscription_id = 2;
@@ -93,6 +110,7 @@ message PartitionStats {
   uint64 completed_out_of_order = 9;
   int64 oldest_pending_at_ms = 10;
   string subscription_id = 11;
+  uint64 base_offset = 12;
 }
 message Node {
   string id = 1;
