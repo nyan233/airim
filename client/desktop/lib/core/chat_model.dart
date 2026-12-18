@@ -16,6 +16,7 @@ import '../generated/group/api.pb.dart' as group;
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
+import 'calls.dart';
 import 'failed_messages.dart';
 import 'media_transfers.dart';
 import 'native_core.dart';
@@ -24,8 +25,26 @@ import 'privacy.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
+String callDuration(int milliseconds) {
+  final seconds = (milliseconds ~/ 1000).clamp(0, 0x7fffffff);
+  return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
 String messageText(msg.Entry e, AppLocalizations l10n) {
   if (e.revokedAtMs > Int64.ZERO) return l10n.messageRecalled;
+  if (e.content.hasCall()) {
+    final c = e.content.call;
+    final kind = c.video ? l10n.callVideo : l10n.callAudio;
+    final result = switch (c.result) {
+      'CANCELLED' => l10n.callCancelled,
+      'DECLINED' => l10n.callDeclined,
+      'BUSY' => l10n.callBusy,
+      'MISSED' => l10n.callMissed,
+      'COMPLETED' => callDuration(c.durationMs.toInt()),
+      _ => l10n.callConnectionFailed,
+    };
+    return '$kind · $result';
+  }
   if (e.content.hasContactCard()) {
     return l10n.cardPreview(e.content.contactCard.userName);
   }
@@ -51,6 +70,7 @@ String messageText(msg.Entry e, AppLocalizations l10n) {
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
   late final MediaTransfers media;
+  late final CallController calls;
   late final PrivacyController privacy;
   Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
@@ -133,12 +153,25 @@ class ChatModel extends ChangeNotifier {
   late final StreamSubscription<RuntimeEvent> _events;
   Future<void>? _refreshing;
   ChatModel(this.core, {SecretStore? secretStore}) {
+    calls = CallController(core);
+    var covered = false;
+    calls.addListener(() {
+      final wasCovered = covered;
+      covered = calls.current != null;
+      if (wasCovered && !covered && loggedIn) _notify();
+    });
     media = MediaTransfers(core, () => state, getApplicationSupportDirectory);
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
     _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (loggedIn) unawaited(run(sync));
     });
     _events = core.events.listen((event) {
+      if (event.hasNotification() &&
+          event.notification.eventType.startsWith('call.')) {
+        calls.event(event.notification.eventType, event.notification.payload);
+        return;
+      }
+      if (event.kind == EventKind.CONNECTED) calls.sync();
       if (event.kind == EventKind.TIMELINE_CHANGED ||
           event.kind == EventKind.DISCONNECTED) {
         invalidateTimeline();
@@ -227,6 +260,7 @@ class ChatModel extends ChangeNotifier {
         : const <FailedSend>[];
     if (disposed) return;
     state = next;
+    calls.bind(myId, state.session.sessionToken);
     failedSends = local;
   }
 
@@ -357,7 +391,9 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await calls.leave();
     await core.invoke('runtime/Logout', Empty());
+    calls.bind(Int64.ZERO, '');
     state = RuntimeState();
     failedSends = const [];
     invalidateTimeline();
@@ -515,6 +551,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> markRead(ConversationState c) async {
+    if (calls.current != null) return;
     final ranges = <msg.ReadRange>[];
     for (final e in c.messages) {
       if (e.msgId <= c.ownRead.readThrough ||
@@ -534,6 +571,7 @@ class ChatModel extends ChangeNotifier {
     }
     if (ranges.isEmpty) return;
     for (var offset = 0; offset < ranges.length; offset += 100) {
+      if (calls.current != null) return;
       await core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
@@ -923,7 +961,10 @@ class ChatModel extends ChangeNotifier {
     if (_inForeground == active) return;
     _inForeground = active;
     invalidateTimeline();
-    if (active && loggedIn) unawaited(run(sync));
+    if (active && loggedIn) {
+      calls.sync();
+      unawaited(run(sync));
+    }
     // Losing desktop focus hides the feed and pauses read receipts, but the
     // Go runtime must keep its MQTT subscription until logout or shutdown.
     if (defaultTargetPlatform == TargetPlatform.android ||
@@ -937,6 +978,8 @@ class ChatModel extends ChangeNotifier {
     _autoTimer.cancel();
     _refreshTimer?.cancel();
     await _events.cancel();
+    await calls.leave();
+    calls.dispose();
     await core.close();
   }
 
@@ -946,6 +989,7 @@ class ChatModel extends ChangeNotifier {
     _autoTimer.cancel();
     _refreshTimer?.cancel();
     unawaited(_events.cancel());
+    calls.dispose();
     timelineRevision.dispose();
     super.dispose();
   }
