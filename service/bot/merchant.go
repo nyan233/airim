@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nyan233/airim/infra/rpc"
 	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/bot/client/model"
@@ -103,13 +104,14 @@ func (s *Server) MerchantLogin(ctx context.Context, r *pb.MerchantLoginRequest) 
 	expiresAt := time.Now().Add(lifetime).Unix()
 	key := strconv.FormatInt(m.Id, 10)
 	id, err := session.Set(ctx, s.sessions, &session.Session{
-		Type: "merchant", Key: key, RbacKey: "merchant:" + key,
+		Type: "merchant", Key: key, RbacKey: "merchant:" + key, Role: "merchant", AccountVersion: m.Epoch,
 	}, lifetime)
 	if err != nil {
 		return nil, err
 	}
 	tok := "mer_" + id
-	if _, err = s.db.Insert(ctx, &model.Session{Digest: digest(tok), MerchantId: m.Id, Epoch: m.Epoch, ExpiresAt: expiresAt}); err != nil {
+	if _, err = s.db.Insert(ctx, &model.Session{Digest: digest(id), MerchantId: m.Id, Epoch: m.Epoch, ExpiresAt: expiresAt}); err != nil {
+		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, digest(id))
 		return nil, err
 	}
 	return &pb.CredentialResponse{Id: m.Id, SessionToken: tok}, nil
@@ -127,10 +129,24 @@ func activeMerchant(ctx context.Context, q db.Selector, id int64) (*model.Mercha
 }
 
 func (s *Server) merchant(ctx context.Context, session string) (*model.Merchant, error) {
-	if !strings.HasPrefix(session, "mer_") {
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		id, err := strconv.ParseInt(actor.Key, 10, 64)
+		if actor.Type != "merchant" || err != nil || id <= 0 || actor.AccountVersion <= 0 {
+			return nil, unauthorized()
+		}
+		m, err := activeMerchant(ctx, s.db, id)
+		if err != nil {
+			return nil, err
+		}
+		if m.Epoch != actor.AccountVersion {
+			return nil, unauthorized()
+		}
+		return m, nil
+	}
+	if isCaller(ctx, "gateway") || !strings.HasPrefix(session, "mer_") {
 		return nil, unauthorized()
 	}
-	v, err := db.First[model.Session](ctx, s.db, eq("digest", digest(session)))
+	v, err := db.First[model.Session](ctx, s.db, eq("digest", digest(strings.TrimPrefix(session, "mer_"))))
 	if err != nil {
 		return nil, err
 	}
@@ -171,14 +187,24 @@ func (s *Server) owned(ctx context.Context, tok, id string) (*model.Bot, *model.
 }
 
 func (s *Server) program(ctx context.Context, tok string) (*model.Bot, *model.Merchant, error) {
-	if !strings.HasPrefix(tok, "bt_") {
-		return nil, nil, unauthorized()
+	actor, ok := rpc.IdentityFromContext(ctx)
+	var hash string
+	if ok {
+		if actor.Type != "bot" || actor.SessionHash == "" {
+			return nil, nil, unauthorized()
+		}
+		hash = actor.SessionHash
+	} else {
+		if isCaller(ctx, "gateway") || !strings.HasPrefix(tok, "bt_") {
+			return nil, nil, unauthorized()
+		}
+		hash = digest(strings.TrimPrefix(tok, "bt_"))
 	}
-	b, err := db.First[model.Bot](ctx, s.db, eq("token_hash", digest(tok)))
+	b, err := db.First[model.Bot](ctx, s.db, eq("token_hash", hash))
 	if err != nil {
 		return nil, nil, err
 	}
-	if b == nil || b.Disabled || b.Banned {
+	if b == nil || b.Disabled || b.Banned || (ok && b.Id != actor.Key) {
 		return nil, nil, unauthorized()
 	}
 	m, err := activeMerchant(ctx, s.db, b.MerchantId)
@@ -189,7 +215,8 @@ func (s *Server) InspectCredential(ctx context.Context, r *pb.SessionRequest) (*
 	if !isCaller(ctx, "gateway") {
 		return nil, forbidden()
 	}
-	if strings.HasPrefix(r.SessionToken, "mer_") {
+	actor, _ := rpc.IdentityFromContext(ctx)
+	if actor.Type == "merchant" {
 		m, err := s.merchant(ctx, r.SessionToken)
 		if err != nil {
 			return nil, err
@@ -260,8 +287,9 @@ func (s *Server) CreateBot(ctx context.Context, r *pb.CreateBotRequest) (*pb.Bot
 	if err != nil {
 		return nil, err
 	}
-	b.TokenHash = digest(tok)
+	b.TokenHash = digest(strings.TrimPrefix(tok, "bt_"))
 	if _, err = s.db.Insert(ctx, b); err != nil {
+		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, b.TokenHash)
 		return nil, err
 	}
 	return &pb.BotResponse{Bot: info(b, m), Token: tok, WebhookSecret: s.signingKey(b)}, nil
@@ -298,7 +326,7 @@ func (s *Server) SetListing(ctx context.Context, r *pb.ListingRequest) (*pb.BotR
 // credential still has to match the current digest and state in program().
 func (s *Server) newProgramToken(ctx context.Context, b *model.Bot) (string, error) {
 	id, err := session.Set(ctx, s.sessions, &session.Session{
-		Type: "bot", Key: b.Id, RbacKey: "bot:" + strconv.FormatInt(b.UserId, 10),
+		Type: "bot", Key: b.Id, Role: "bot", RbacKey: "bot:" + strconv.FormatInt(b.UserId, 10),
 	}, session.NoExpiry)
 	if err != nil {
 		return "", err
@@ -315,14 +343,19 @@ func (s *Server) RotateToken(ctx context.Context, r *pb.ManageRequest) (*pb.BotR
 	if err != nil {
 		return nil, err
 	}
-	b.TokenHash = digest(tok)
+	oldHash := b.TokenHash
+	b.TokenHash = digest(strings.TrimPrefix(tok, "bt_"))
 	updated, err := s.db.Update(ctx, b, db.Set{"token_hash": b.TokenHash, "epoch": b.Epoch + 1}, eq("id", b.Id), eq("epoch", b.Epoch))
 	if err != nil {
 		return nil, err
 	}
 	if updated.RowsAffected != 1 {
+		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, b.TokenHash)
 		return nil, conflict()
 	}
+	// The live digest comparison in program() already rejects the old token.
+	// Cleanup failure must not hide the only copy of the replacement.
+	_ = session.RevokeHash(ctx, s.sessions, oldHash)
 	return &pb.BotResponse{Bot: info(b, m), Token: tok, WebhookSecret: s.signingKey(b)}, nil
 }
 
@@ -376,7 +409,14 @@ func (s *Server) MerchantLogout(ctx context.Context, req *pb.SessionRequest) (*p
 	if _, err := s.merchant(ctx, req.SessionToken); err != nil {
 		return nil, err
 	}
-	_, err := s.db.Delete(ctx, &model.Session{}, eq("digest", digest(req.SessionToken)))
+	hash := digest(strings.TrimPrefix(req.SessionToken, "mer_"))
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		hash = actor.SessionHash
+	}
+	if err := session.RevokeHash(ctx, s.sessions, hash); err != nil {
+		return nil, err
+	}
+	_, err := s.db.Delete(ctx, &model.Session{}, eq("digest", hash))
 	return &pb.CredentialResponse{}, err
 }
 
