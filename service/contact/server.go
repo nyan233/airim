@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	user "github.com/nyan233/airim/service/user/client"
 )
@@ -17,10 +17,24 @@ type Server struct {
 	mqtt  *mqtt.Client
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
-	s := &Server{now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR")), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
-	return s, s.migrate(ctx)
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
+	s := &Server{now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	if err := s.migrate(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+func (s *Server) Close() { _ = s.db.Close() }
 
 func (s *Server) migrate(ctx context.Context) error {
 	err := s.db.Migrate(ctx,

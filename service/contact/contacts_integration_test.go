@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
@@ -25,12 +25,17 @@ import (
 func TestApplicationTransactions(t *testing.T) {
 	ctx := t.Context()
 	codes := strings.Split(os.Getenv("AIRIM_TEST_INVITATION_CODES"), ",")
-	database, users := os.Getenv("AIRIM_TEST_DATABASE_ADDR"), os.Getenv("AIRIM_TEST_USER_ADDR")
-	if len(codes) < 2 || users == "" || database == "" {
+	users := os.Getenv("AIRIM_TEST_USER_ADDR")
+	if len(codes) < 2 || users == "" || os.Getenv("AIRIM_TEST_POSTGRES") != "1" {
 		t.Fatal("provide test database, user address and two invitations")
 	}
 	now := time.Now().Add(24 * time.Hour)
-	s := &Server{db: db.NewORM(database), users: user.NewClient(users), now: func() time.Time { return now }}
+	orm, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer orm.Close()
+	s := &Server{db: orm, users: user.NewClient(users), now: func() time.Time { return now }}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

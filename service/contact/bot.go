@@ -2,8 +2,8 @@ package contact
 
 import (
 	"context"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"

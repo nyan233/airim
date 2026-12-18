@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -47,7 +47,7 @@ func view(row *model.Pair, owner int64) *pb.Contact {
 }
 
 func (s *Server) authenticate(ctx context.Context, token string, peerID int64) (int64, error) {
-	session, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: token})
+	session, err := s.users.Identity(ctx, token)
 	if err != nil {
 		return 0, err
 	}
@@ -277,7 +277,7 @@ func (s *Server) Update(ctx context.Context, req *pb.UpdateRequest) (*pb.Contact
 }
 
 func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
-	identity, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	identity, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return nil, err
 	}

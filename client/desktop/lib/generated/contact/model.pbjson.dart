@@ -36,6 +36,30 @@ const ModelPair$json = {
     {'1': 'low_label', '3': 8, '4': 1, '5': 9, '8': {}, '10': 'lowLabel'},
     {'1': 'high_remark', '3': 9, '4': 1, '5': 9, '8': {}, '10': 'highRemark'},
     {'1': 'high_label', '3': 10, '4': 1, '5': 9, '8': {}, '10': 'highLabel'},
+    {
+      '1': 'applied_at_ms',
+      '3': 11,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'appliedAtMs'
+    },
+    {
+      '1': 'expires_at_ms',
+      '3': 12,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'expiresAtMs'
+    },
+    {
+      '1': 'accepted_at_ms',
+      '3': 13,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'acceptedAtMs'
+    },
   ],
   '7': {},
 };
@@ -50,9 +74,12 @@ final $typed_data.Uint8List modelPairDescriptor = $convert.base64Decode(
     'cKBXN0YXRlUgVzdGF0ZRIvCgpsb3dfcmVtYXJrGAcgASgJQhDa8xgMCgpsb3dfcmVtYXJrUgls'
     'b3dSZW1hcmsSLAoJbG93X2xhYmVsGAggASgJQg/a8xgLCglsb3dfbGFiZWxSCGxvd0xhYmVsEj'
     'IKC2hpZ2hfcmVtYXJrGAkgASgJQhHa8xgNCgtoaWdoX3JlbWFya1IKaGlnaFJlbWFyaxIvCgpo'
-    'aWdoX2xhYmVsGAogASgJQhDa8xgMCgpoaWdoX2xhYmVsUgloaWdoTGFiZWw6YtLzGF4KDWNvbn'
-    'RhY3RfcGFpcnMSJQoLY29udGFjdF9sb3cSBmxvd19pZBIFc3RhdGUSB2hpZ2hfaWQSJgoMY29u'
-    'dGFjdF9oaWdoEgdoaWdoX2lkEgVzdGF0ZRIGbG93X2lk');
+    'aWdoX2xhYmVsGAogASgJQhDa8xgMCgpoaWdoX2xhYmVsUgloaWdoTGFiZWwSNwoNYXBwbGllZF'
+    '9hdF9tcxgLIAEoA0IT2vMYDwoNYXBwbGllZF9hdF9tc1ILYXBwbGllZEF0TXMSNwoNZXhwaXJl'
+    'c19hdF9tcxgMIAEoA0IT2vMYDwoNZXhwaXJlc19hdF9tc1ILZXhwaXJlc0F0TXMSOgoOYWNjZX'
+    'B0ZWRfYXRfbXMYDSABKANCFNrzGBAKDmFjY2VwdGVkX2F0X21zUgxhY2NlcHRlZEF0TXM6YtLz'
+    'GF4KDWNvbnRhY3RfcGFpcnMSJQoLY29udGFjdF9sb3cSBmxvd19pZBIFc3RhdGUSB2hpZ2hfaW'
+    'QSJgoMY29udGFjdF9oaWdoEgdoaWdoX2lkEgVzdGF0ZRIGbG93X2lk');
 
 @$core.Deprecated('Use modelOutboxDescriptor instead')
 const ModelOutbox$json = {
@@ -62,6 +89,23 @@ const ModelOutbox$json = {
     {'1': 'user_id', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'userId'},
     {'1': 'peer_id', '3': 3, '4': 1, '5': 3, '8': {}, '10': 'peerId'},
     {'1': 'due_at_ms', '3': 4, '4': 1, '5': 3, '8': {}, '10': 'dueAtMs'},
+    {'1': 'event_type', '3': 5, '4': 1, '5': 9, '8': {}, '10': 'eventType'},
+    {
+      '1': 'application_version',
+      '3': 6,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'applicationVersion'
+    },
+    {
+      '1': 'accepted_at_ms',
+      '3': 7,
+      '4': 1,
+      '5': 3,
+      '8': {},
+      '10': 'acceptedAtMs'
+    },
   ],
   '7': {},
 };
@@ -70,5 +114,27 @@ const ModelOutbox$json = {
 final $typed_data.Uint8List modelOutboxDescriptor = $convert.base64Decode(
     'CgtNb2RlbE91dGJveBIaCgJpZBgBIAEoCUIK2vMYBgoCaWQYAVICaWQSJgoHdXNlcl9pZBgCIA'
     'EoA0IN2vMYCQoHdXNlcl9pZFIGdXNlcklkEiYKB3BlZXJfaWQYAyABKANCDdrzGAkKB3BlZXJf'
-    'aWRSBnBlZXJJZBIrCglkdWVfYXRfbXMYBCABKANCD9rzGAsKCWR1ZV9hdF9tc1IHZHVlQXRNcz'
-    'o10vMYMQoOY29udGFjdF9vdXRib3gSHwoSY29udGFjdF9vdXRib3hfZHVlEglkdWVfYXRfbXM=');
+    'aWRSBnBlZXJJZBIrCglkdWVfYXRfbXMYBCABKANCD9rzGAsKCWR1ZV9hdF9tc1IHZHVlQXRNcx'
+    'IvCgpldmVudF90eXBlGAUgASgJQhDa8xgMCgpldmVudF90eXBlUglldmVudFR5cGUSSgoTYXBw'
+    'bGljYXRpb25fdmVyc2lvbhgGIAEoA0IZ2vMYFQoTYXBwbGljYXRpb25fdmVyc2lvblISYXBwbG'
+    'ljYXRpb25WZXJzaW9uEjoKDmFjY2VwdGVkX2F0X21zGAcgASgDQhTa8xgQCg5hY2NlcHRlZF9h'
+    'dF9tc1IMYWNjZXB0ZWRBdE1zOjXS8xgxCg5jb250YWN0X291dGJveBIfChJjb250YWN0X291dG'
+    'JveF9kdWUSCWR1ZV9hdF9tcw==');
+
+@$core.Deprecated('Use modelApplicationRequestDescriptor instead')
+const ModelApplicationRequest$json = {
+  '1': 'ModelApplicationRequest',
+  '2': [
+    {'1': 'record_key', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'recordKey'},
+    {'1': 'contact_id', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'contactId'},
+    {'1': 'result', '3': 3, '4': 1, '5': 12, '8': {}, '10': 'result'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelApplicationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelApplicationRequestDescriptor = $convert.base64Decode(
+    'ChdNb2RlbEFwcGxpY2F0aW9uUmVxdWVzdBIxCgpyZWNvcmRfa2V5GAEgASgJQhLa8xgOCgpyZW'
+    'NvcmRfa2V5GAFSCXJlY29yZEtleRIvCgpjb250YWN0X2lkGAIgASgDQhDa8xgMCgpjb250YWN0'
+    'X2lkUgljb250YWN0SWQSJAoGcmVzdWx0GAMgASgMQgza8xgICgZyZXN1bHRSBnJlc3VsdDoi0v'
+    'MYHgocY29udGFjdF9hcHBsaWNhdGlvbl9yZXF1ZXN0cw==');

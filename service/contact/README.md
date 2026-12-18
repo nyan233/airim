@@ -1,6 +1,6 @@
 # contact 联系人服务
 
-使用当前会话识别调用者。每对用户共享一条联系人关系，双方各自维护备注和分组标签。对称关系和个人资料都保存在 database 的 `contact_pairs` 表中。
+使用当前会话识别调用者。每对用户共享一条联系人关系，双方各自维护备注和分组标签。对称关系和个人资料都保存在 PostgreSQL 主库的 `contact_pairs` 表中。
 
 [Go 核心与 TUI](../../client/README.md#联系人操作) 支持下列接口。网关请求用 `IM_SESSION_ID` 传递会话，内部 RPC 对应字段为 `session_token`。
 
@@ -97,11 +97,11 @@ message ContactAcceptedHint {
 
 ### CLI 验证
 
-在隔离测试环境运行。每条集成测试都需要独立、未使用的注册邀请码。
+在隔离测试环境运行，使用与 User 服务相同的 PG 连接配置。每条集成测试都需要独立、未使用的注册邀请码。
 
 ```sh
 go -C service/contact test ./...
-AIRIM_TEST_DATABASE_ADDR=127.0.0.1:12522 AIRIM_TEST_USER_ADDR=127.0.0.1:8132 \
+AIRIM_TEST_POSTGRES=1 AIRIM_TEST_USER_ADDR=127.0.0.1:8132 \
   AIRIM_TEST_INVITATION_CODES='<code1>,<code2>' \
   go -C service/contact test -tags integration -run '^TestApplicationTransactions$' -count=1 -v
 AIRIM_TEST_GATEWAY_URL=http://127.0.0.1:8080 AIRIM_TEST_INVITATION_CODES='<code3>,<code4>,<code5>' \
