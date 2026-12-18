@@ -4,6 +4,8 @@ airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包�
 
 [IM 业务架构](docs/IM_ARCHITECTURE.md) · [Timeline 朋友圈](docs/TIMELINE.md) · [机器人接入](service/bot/README.md) · [机器人框架设计](docs/BOT_PLATFORM.md)
 
+[10 万设备在线私聊压测](docs/IM_DM_100K_35.md) · [直连 PostgreSQL 复测](docs/IM_DIRECT_PG_35.md) · [历史压测](docs/IM_LOAD_TEST.md)
+
 ## 本地开发启动
 
 Go TUI 可连接本地网关，在两个终端中注册、添加联系人和聊天。Go、原生应用和浏览器共用客户端核心库。[客户端使用与构建](client/README.md)
@@ -12,10 +14,16 @@ Go TUI 可连接本地网关，在两个终端中注册、添加联系人和聊�
 
 ```sh
 cd infra/deploy
+# 首次部署生成一次，后续启动从本地安全配置加载同一个值
+export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
+export AIRIM_PG_PASSWORD="$(openssl rand -hex 32)"
+docker compose pull postgres valkey
 docker compose build
 docker compose up -d --pull never --wait
 docker compose ps
 ```
+
+网关和全部业务服务需配置相同的 `AIRIM_RPC_IDENTITY_KEY`，长度至少 32 字节。升级旧环境前请阅读[会话切换说明](infra/deploy/README.md)。
 
 默认网关在 `127.0.0.1:8080`，storage 在 `127.0.0.1:8081`，MQTT WebSocket 在 `localhost:17748/mqtt`。业务 API 通过网关提供，内部 RPC 在 Compose 网络内监听。新账号注册需要一次性邀请码，请先在管理台的「邀请码」页生成。邀请码为 64 位加密随机数编码成的 16 位十六进制字符串，每个码只可成功注册一次；可在使用前禁用。下面将 `<invitation_code>` 替换为实际邀请码，设备标识用于启用 MQTT 和消息补拉。
 
@@ -47,14 +55,14 @@ bash infra/deploy/test-compose.sh
 
 测试脚本为每次运行创建独立的 Compose 项目，退出时清理测试容器、卷和镜像。默认网关、storage、MQTT 和 adminweb 页面端口分别为 18080、18081、17749 和 18082，可用 `AIRIM_CI_GATEWAY_PORT`、`AIRIM_CI_STORAGE_PORT`、`AIRIM_CI_MQTT_PORT` 和 `AIRIM_CI_ADMIN_PORT` 覆盖。
 
-CI 额外在回环地址开放数据库 RPC 端口 18522（`AIRIM_CI_DATABASE_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。CI 也会在回环地址开放 Valkey 端口 18679（`AIRIM_CI_VALKEY_PORT` 可覆盖），验证原子共享限流。普通 Compose 与 Swarm 不暴露这两个端口。
+CI 额外在回环地址开放PostgreSQL 端口 18522（`AIRIM_CI_PG_PORT` 可覆盖），执行邀请码真实事务的并发与回滚测试。CI 也会在回环地址开放 Valkey 端口 18679（`AIRIM_CI_VALKEY_PORT` 可覆盖），验证原子共享限流。普通 Compose 与 Swarm 不暴露这两个端口。
 
-sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 和 `database` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
+sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 seccomp 配置为基础，仅为 `metakv` 容器开放三个所需的队列调用。运行测试的 Linux 内核需要支持 `io_uring`。[Docker seccomp 文档](https://docs.docker.com/engine/security/seccomp/)
 
 ### 构建与发布
 
 - 在仓库根目录运行 `go -C infra test ./...` 执行基础设施 Go 测试；业务服务（如 user）运行 `go -C service/<服务名> test ./...`。编译服务可直接使用仓库中的 PB 生成物。修改 proto 并重新生成时需要 `protoc` 和 `protoc-gen-go`。
 - 正式部署使用 Docker Swarm stack。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。Compose 用于本地开发联调，本地构建的默认镜像标签为 `airim/<服务名>:dev`。
-- 维护 SQL 通过内网 `database.Raw` 执行（服务端不限制语句类型，建表/改表是约定用法）；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
+- 服务通过[共享 ORM](infra/database/README.md) 直连 PostgreSQL，迁移用本地 `Raw`；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
 
 目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md)、[admin](service/admin/README.md) 和 [services.json](services.json)。
