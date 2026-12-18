@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -30,6 +31,7 @@ const ErrorCode$json = {
     {'1': 'MESSAGE_DEVICE_REQUIRED', '2': 10005},
     {'1': 'MESSAGE_STREAM_CLOSED', '2': 10006},
     {'1': 'MESSAGE_BLOCK_CONFLICT', '2': 10007},
+    {'1': 'MESSAGE_PUSH_RETRY', '2': 10008},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -43,9 +45,9 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'FHRV9JTlZBTElEX0FSR1VNRU5UEJBOEhYKEU1FU1NBR0VfTk9UX0ZPVU5EEJFOEhYKEU1FU1NB'
     'R0VfRk9SQklEREVOEJJOEiEKHE1FU1NBR0VfSURFTVBPVEVOQ1lfQ09ORkxJQ1QQk04SGwoWTU'
     'VTU0FHRV9SRVZPS0VfRVhQSVJFRBCUThIcChdNRVNTQUdFX0RFVklDRV9SRVFVSVJFRBCVThIa'
-    'ChVNRVNTQUdFX1NUUkVBTV9DTE9TRUQQlk4SGwoWTUVTU0FHRV9CTE9DS19DT05GTElDVBCXTi'
-    'IWCP///////////wEQ////////////ASoPTUVTU0FHRV9TVUNDRVNTKg5NRVNTQUdFX1NZU1RF'
-    'TQ==');
+    'ChVNRVNTQUdFX1NUUkVBTV9DTE9TRUQQlk4SGwoWTUVTU0FHRV9CTE9DS19DT05GTElDVBCXTh'
+    'IXChJNRVNTQUdFX1BVU0hfUkVUUlkQmE4iFgj///////////8BEP///////////wEqD01FU1NB'
+    'R0VfU1VDQ0VTUyoOTUVTU0FHRV9TWVNURU0=');
 
 @$core.Deprecated('Use kindDescriptor instead')
 const Kind$json = {
@@ -482,6 +484,93 @@ final $typed_data.Uint8List pageResponseDescriptor = $convert.base64Decode(
     'RhdHVzEjAKCG1lc3NhZ2VzGAIgAygLMhQuYWlyaW0ubWVzc2FnZS5FbnRyeVIIbWVzc2FnZXMS'
     'FgoGY3Vyc29yGAMgASgDUgZjdXJzb3ISGQoIaGFzX21vcmUYBCABKAhSB2hhc01vcmU=');
 
+@$core.Deprecated('Use syncPositionDescriptor instead')
+const SyncPosition$json = {
+  '1': 'SyncPosition',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'after', '3': 2, '4': 1, '5': 3, '10': 'after'},
+    {'1': 'confirm_after', '3': 3, '4': 1, '5': 8, '10': 'confirmAfter'},
+  ],
+};
+
+/// Descriptor for `SyncPosition`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List syncPositionDescriptor = $convert.base64Decode(
+    'CgxTeW5jUG9zaXRpb24SFwoHcGVlcl9pZBgBIAEoA1IGcGVlcklkEhQKBWFmdGVyGAIgASgDUg'
+    'VhZnRlchIjCg1jb25maXJtX2FmdGVyGAMgASgIUgxjb25maXJtQWZ0ZXI=');
+
+@$core.Deprecated('Use batchSyncRequestDescriptor instead')
+const BatchSyncRequest$json = {
+  '1': 'BatchSyncRequest',
+  '2': [
+    {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {
+      '1': 'positions',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.SyncPosition',
+      '10': 'positions'
+    },
+  ],
+};
+
+/// Descriptor for `BatchSyncRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchSyncRequestDescriptor = $convert.base64Decode(
+    'ChBCYXRjaFN5bmNSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbh'
+    'I5Cglwb3NpdGlvbnMYAiADKAsyGy5haXJpbS5tZXNzYWdlLlN5bmNQb3NpdGlvblIJcG9zaXRp'
+    'b25z');
+
+@$core.Deprecated('Use peerPageDescriptor instead')
+const PeerPage$json = {
+  '1': 'PeerPage',
+  '2': [
+    {'1': 'peer_id', '3': 1, '4': 1, '5': 3, '10': 'peerId'},
+    {
+      '1': 'page',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.PageResponse',
+      '10': 'page'
+    },
+  ],
+};
+
+/// Descriptor for `PeerPage`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List peerPageDescriptor = $convert.base64Decode(
+    'CghQZWVyUGFnZRIXCgdwZWVyX2lkGAEgASgDUgZwZWVySWQSLwoEcGFnZRgCIAEoCzIbLmFpcm'
+    'ltLm1lc3NhZ2UuUGFnZVJlc3BvbnNlUgRwYWdl');
+
+@$core.Deprecated('Use batchSyncResponseDescriptor instead')
+const BatchSyncResponse$json = {
+  '1': 'BatchSyncResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'pages',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.PeerPage',
+      '10': 'pages'
+    },
+  ],
+};
+
+/// Descriptor for `BatchSyncResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchSyncResponseDescriptor = $convert.base64Decode(
+    'ChFCYXRjaFN5bmNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3RhdH'
+    'VzUgZzdGF0dXMSLQoFcGFnZXMYAiADKAsyFy5haXJpbS5tZXNzYWdlLlBlZXJQYWdlUgVwYWdl'
+    'cw==');
+
 @$core.Deprecated('Use confirmSyncRequestDescriptor instead')
 const ConfirmSyncRequest$json = {
   '1': 'ConfirmSyncRequest',
@@ -764,6 +853,22 @@ final $typed_data.Uint8List listResponseDescriptor = $convert.base64Decode(
     'blINY29udmVyc2F0aW9ucxIwChRuZXh0X2NvbnZlcnNhdGlvbl9pZBgDIAEoA1ISbmV4dENvbn'
     'ZlcnNhdGlvbklk');
 
+@$core.Deprecated('Use conversationUpdateDescriptor instead')
+const ConversationUpdate$json = {
+  '1': 'ConversationUpdate',
+  '2': [
+    {'1': 'conversation_id', '3': 1, '4': 1, '5': 3, '10': 'conversationId'},
+    {'1': 'peer_id', '3': 2, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'last_msg_id', '3': 3, '4': 1, '5': 3, '10': 'lastMsgId'},
+  ],
+};
+
+/// Descriptor for `ConversationUpdate`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List conversationUpdateDescriptor = $convert.base64Decode(
+    'ChJDb252ZXJzYXRpb25VcGRhdGUSJwoPY29udmVyc2F0aW9uX2lkGAEgASgDUg5jb252ZXJzYX'
+    'Rpb25JZBIXCgdwZWVyX2lkGAIgASgDUgZwZWVySWQSHgoLbGFzdF9tc2dfaWQYAyABKANSCWxh'
+    'c3RNc2dJZA==');
+
 @$core.Deprecated('Use notificationHintDescriptor instead')
 const NotificationHint$json = {
   '1': 'NotificationHint',
@@ -780,6 +885,15 @@ const NotificationHint$json = {
       '10': 'blockId',
       '17': true
     },
+    {
+      '1': 'updates',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.message.ConversationUpdate',
+      '10': 'updates'
+    },
+    {'1': 'exclude_device_id', '3': 6, '4': 1, '5': 9, '10': 'excludeDeviceId'},
   ],
   '8': [
     {'1': '_block_id'},
@@ -790,7 +904,9 @@ const NotificationHint$json = {
 final $typed_data.Uint8List notificationHintDescriptor = $convert.base64Decode(
     'ChBOb3RpZmljYXRpb25IaW50EhcKB3BlZXJfaWQYASABKANSBnBlZXJJZBIVCgZtc2dfaWQYAi'
     'ABKANSBW1zZ0lkEhkKCGdyb3VwX2lkGAMgASgJUgdncm91cElkEh4KCGJsb2NrX2lkGAQgASgD'
-    'SABSB2Jsb2NrSWSIAQFCCwoJX2Jsb2NrX2lk');
+    'SABSB2Jsb2NrSWSIAQESOwoHdXBkYXRlcxgFIAMoCzIhLmFpcmltLm1lc3NhZ2UuQ29udmVyc2'
+    'F0aW9uVXBkYXRlUgd1cGRhdGVzEioKEWV4Y2x1ZGVfZGV2aWNlX2lkGAYgASgJUg9leGNsdWRl'
+    'RGV2aWNlSWRCCwoJX2Jsb2NrX2lk');
 
 @$core.Deprecated('Use listGroupConversationsRequestDescriptor instead')
 const ListGroupConversationsRequest$json = {
@@ -1230,6 +1346,18 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
       '4': {}
     },
     {
+      '1': 'BatchSync',
+      '2': '.airim.message.BatchSyncRequest',
+      '3': '.airim.message.BatchSyncResponse',
+      '4': {}
+    },
+    {
+      '1': 'HandlePrivatePush',
+      '2': '.airim.mq.DeliveryBatchRequest',
+      '3': '.airim.mq.DeliveryBatchResponse',
+      '4': {}
+    },
+    {
       '1': 'History',
       '2': '.airim.message.HistoryRequest',
       '3': '.airim.message.PageResponse',
@@ -1310,6 +1438,16 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.message.SendRequest': SendRequest$json,
   '.airim.message.SyncRequest': SyncRequest$json,
   '.airim.message.PageResponse': PageResponse$json,
+  '.airim.message.BatchSyncRequest': BatchSyncRequest$json,
+  '.airim.message.SyncPosition': SyncPosition$json,
+  '.airim.message.BatchSyncResponse': BatchSyncResponse$json,
+  '.airim.message.PeerPage': PeerPage$json,
+  '.airim.mq.DeliveryBatchRequest': $1.DeliveryBatchRequest$json,
+  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
+  '.airim.mq.Message': $1.Message$json,
+  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
+  '.airim.mq.DeliveryBatchResponse': $1.DeliveryBatchResponse$json,
+  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
   '.airim.message.HistoryRequest': HistoryRequest$json,
   '.airim.message.ConfirmSyncRequest': ConfirmSyncRequest$json,
   '.airim.message.CursorResponse': CursorResponse$json,
@@ -1350,18 +1488,21 @@ final $typed_data.Uint8List messageServiceDescriptor = $convert.base64Decode(
     'NzYWdlLlNlbmRSZXF1ZXN0Gh4uYWlyaW0ubWVzc2FnZS5NZXNzYWdlUmVzcG9uc2UiBNDzGAIS'
     'TQoGUmV2b2tlEh0uYWlyaW0ubWVzc2FnZS5NZXNzYWdlUmVxdWVzdBoeLmFpcmltLm1lc3NhZ2'
     'UuTWVzc2FnZVJlc3BvbnNlIgTQ8xgCEkUKBFN5bmMSGi5haXJpbS5tZXNzYWdlLlN5bmNSZXF1'
-    'ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2UiBNDzGAISSwoHSGlzdG9yeRIdLmFpcm'
-    'ltLm1lc3NhZ2UuSGlzdG9yeVJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLlBhZ2VSZXNwb25zZSIE'
-    '0PMYAhJVCgtDb25maXJtU3luYxIhLmFpcmltLm1lc3NhZ2UuQ29uZmlybVN5bmNSZXF1ZXN0Gh'
-    '0uYWlyaW0ubWVzc2FnZS5DdXJzb3JSZXNwb25zZSIE0PMYAhJVCgtDaGVja1N0YXR1cxIhLmFp'
-    'cmltLm1lc3NhZ2UuQ2hlY2tTdGF0dXNSZXF1ZXN0Gh0uYWlyaW0ubWVzc2FnZS5TdGF0dXNSZX'
-    'Nwb25zZSIE0PMYAhJNCghNYXJrUmVhZBIeLmFpcmltLm1lc3NhZ2UuTWFya1JlYWRSZXF1ZXN0'
-    'GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVzcG9uc2UiBNDzGAISVQoMR2V0UmVhZFN0YXRlEiIuYW'
-    'lyaW0ubWVzc2FnZS5Db252ZXJzYXRpb25SZXF1ZXN0GhsuYWlyaW0ubWVzc2FnZS5SZWFkUmVz'
-    'cG9uc2UiBNDzGAISUgoRTGlzdENvbnZlcnNhdGlvbnMSGi5haXJpbS5tZXNzYWdlLkxpc3RSZX'
-    'F1ZXN0GhsuYWlyaW0ubWVzc2FnZS5MaXN0UmVzcG9uc2UiBNDzGAISewoWTGlzdEdyb3VwQ29u'
-    'dmVyc2F0aW9ucxIsLmFpcmltLm1lc3NhZ2UuTGlzdEdyb3VwQ29udmVyc2F0aW9uc1JlcXVlc3'
-    'QaLS5haXJpbS5tZXNzYWdlLkxpc3RHcm91cENvbnZlcnNhdGlvbnNSZXNwb25zZSIE0PMYAhJj'
-    'Cg5BdXRob3JpemVNZWRpYRIkLmFpcmltLm1lc3NhZ2UuQXV0aG9yaXplTWVkaWFSZXF1ZXN0Gi'
-    'UuYWlyaW0ubWVzc2FnZS5BdXRob3JpemVNZWRpYVJlc3BvbnNlIgTQ8xgBGg3g8xgB6PMYAvDz'
-    'GPQD');
+    'ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2UiBNDzGAISXwoJQmF0Y2hTeW5jEh8uYW'
+    'lyaW0ubWVzc2FnZS5CYXRjaFN5bmNSZXF1ZXN0GiAuYWlyaW0ubWVzc2FnZS5CYXRjaFN5bmNS'
+    'ZXNwb25zZSIPyvMYB3N5bmMuZ2/Q8xgCEmcKEUhhbmRsZVByaXZhdGVQdXNoEh4uYWlyaW0ubX'
+    'EuRGVsaXZlcnlCYXRjaFJlcXVlc3QaHy5haXJpbS5tcS5EZWxpdmVyeUJhdGNoUmVzcG9uc2Ui'
+    'EcrzGAlkaXJlY3QuZ2/Q8xgBEksKB0hpc3RvcnkSHS5haXJpbS5tZXNzYWdlLkhpc3RvcnlSZX'
+    'F1ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2UiBNDzGAISVQoLQ29uZmlybVN5bmMS'
+    'IS5haXJpbS5tZXNzYWdlLkNvbmZpcm1TeW5jUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuQ3Vyc2'
+    '9yUmVzcG9uc2UiBNDzGAISVQoLQ2hlY2tTdGF0dXMSIS5haXJpbS5tZXNzYWdlLkNoZWNrU3Rh'
+    'dHVzUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuU3RhdHVzUmVzcG9uc2UiBNDzGAISTQoITWFya1'
+    'JlYWQSHi5haXJpbS5tZXNzYWdlLk1hcmtSZWFkUmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuUmVh'
+    'ZFJlc3BvbnNlIgTQ8xgCElUKDEdldFJlYWRTdGF0ZRIiLmFpcmltLm1lc3NhZ2UuQ29udmVyc2'
+    'F0aW9uUmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuUmVhZFJlc3BvbnNlIgTQ8xgCElIKEUxpc3RD'
+    'b252ZXJzYXRpb25zEhouYWlyaW0ubWVzc2FnZS5MaXN0UmVxdWVzdBobLmFpcmltLm1lc3NhZ2'
+    'UuTGlzdFJlc3BvbnNlIgTQ8xgCEnsKFkxpc3RHcm91cENvbnZlcnNhdGlvbnMSLC5haXJpbS5t'
+    'ZXNzYWdlLkxpc3RHcm91cENvbnZlcnNhdGlvbnNSZXF1ZXN0Gi0uYWlyaW0ubWVzc2FnZS5MaX'
+    'N0R3JvdXBDb252ZXJzYXRpb25zUmVzcG9uc2UiBNDzGAISYwoOQXV0aG9yaXplTWVkaWESJC5h'
+    'aXJpbS5tZXNzYWdlLkF1dGhvcml6ZU1lZGlhUmVxdWVzdBolLmFpcmltLm1lc3NhZ2UuQXV0aG'
+    '9yaXplTWVkaWFSZXNwb25zZSIE0PMYARoN4PMYAejzGALw8xj0Aw==');

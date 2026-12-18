@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/mq/api.pb.dart' as $1;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -1595,6 +1596,289 @@ class PageResponse extends $pb.GeneratedMessage {
   void clearHasMore() => $_clearField(4);
 }
 
+/// Only previously committed local cursors can be explicitly confirmed.
+class SyncPosition extends $pb.GeneratedMessage {
+  factory SyncPosition({
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? after,
+    $core.bool? confirmAfter,
+  }) {
+    final result = SyncPosition._();
+    if (peerId != null) result.peerId = peerId;
+    if (after != null) result.after = after;
+    if (confirmAfter != null) result.confirmAfter = confirmAfter;
+    return result;
+  }
+
+  SyncPosition._();
+
+  factory SyncPosition.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SyncPosition()..mergeFromBuffer(data, registry);
+  factory SyncPosition.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SyncPosition()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SyncPosition',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: SyncPosition.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'after')
+    ..aOB(3, _omitFieldNames ? '' : 'confirmAfter')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SyncPosition clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SyncPosition copyWith(void Function(SyncPosition) updates) =>
+      super.copyWith((message) => updates(message as SyncPosition))
+          as SyncPosition;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SyncPosition() / SyncPosition.new instead')
+  static SyncPosition create() => SyncPosition._();
+  static $pb.GeneratedMessage $_createMessage() => SyncPosition._();
+  @$core.override
+  SyncPosition createEmptyInstance() => SyncPosition._();
+  @$core.pragma('dart2js:noInline')
+  static SyncPosition getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SyncPosition>(
+          SyncPosition.$_createMessage);
+  static SyncPosition? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get after => $_getI64(1);
+  @$pb.TagNumber(2)
+  set after($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfter() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfter() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get confirmAfter => $_getBF(2);
+  @$pb.TagNumber(3)
+  set confirmAfter($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConfirmAfter() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConfirmAfter() => $_clearField(3);
+}
+
+class BatchSyncRequest extends $pb.GeneratedMessage {
+  factory BatchSyncRequest({
+    $core.String? sessionToken,
+    $core.Iterable<SyncPosition>? positions,
+  }) {
+    final result = BatchSyncRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (positions != null) result.positions.addAll(positions);
+    return result;
+  }
+
+  BatchSyncRequest._();
+
+  factory BatchSyncRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchSyncRequest()..mergeFromBuffer(data, registry);
+  factory BatchSyncRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchSyncRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchSyncRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: BatchSyncRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..pPM<SyncPosition>(2, _omitFieldNames ? '' : 'positions',
+        subBuilder: SyncPosition.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchSyncRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchSyncRequest copyWith(void Function(BatchSyncRequest) updates) =>
+      super.copyWith((message) => updates(message as BatchSyncRequest))
+          as BatchSyncRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BatchSyncRequest() / BatchSyncRequest.new instead')
+  static BatchSyncRequest create() => BatchSyncRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BatchSyncRequest._();
+  @$core.override
+  BatchSyncRequest createEmptyInstance() => BatchSyncRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BatchSyncRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BatchSyncRequest>(
+          BatchSyncRequest.$_createMessage);
+  static BatchSyncRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<SyncPosition> get positions => $_getList(1);
+}
+
+class PeerPage extends $pb.GeneratedMessage {
+  factory PeerPage({
+    $fixnum.Int64? peerId,
+    PageResponse? page,
+  }) {
+    final result = PeerPage._();
+    if (peerId != null) result.peerId = peerId;
+    if (page != null) result.page = page;
+    return result;
+  }
+
+  PeerPage._();
+
+  factory PeerPage.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PeerPage()..mergeFromBuffer(data, registry);
+  factory PeerPage.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PeerPage()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PeerPage',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: PeerPage.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aOM<PageResponse>(2, _omitFieldNames ? '' : 'page',
+        subBuilder: PageResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PeerPage clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PeerPage copyWith(void Function(PeerPage) updates) =>
+      super.copyWith((message) => updates(message as PeerPage)) as PeerPage;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PeerPage() / PeerPage.new instead')
+  static PeerPage create() => PeerPage._();
+  static $pb.GeneratedMessage $_createMessage() => PeerPage._();
+  @$core.override
+  PeerPage createEmptyInstance() => PeerPage._();
+  @$core.pragma('dart2js:noInline')
+  static PeerPage getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PeerPage>(PeerPage.$_createMessage);
+  static PeerPage? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  PageResponse get page => $_getN(1);
+  @$pb.TagNumber(2)
+  set page(PageResponse value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPage() => $_clearField(2);
+  @$pb.TagNumber(2)
+  PageResponse ensurePage() => $_ensure(1);
+}
+
+class BatchSyncResponse extends $pb.GeneratedMessage {
+  factory BatchSyncResponse({
+    $0.Status? status,
+    $core.Iterable<PeerPage>? pages,
+  }) {
+    final result = BatchSyncResponse._();
+    if (status != null) result.status = status;
+    if (pages != null) result.pages.addAll(pages);
+    return result;
+  }
+
+  BatchSyncResponse._();
+
+  factory BatchSyncResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchSyncResponse()..mergeFromBuffer(data, registry);
+  factory BatchSyncResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchSyncResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchSyncResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: BatchSyncResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..pPM<PeerPage>(2, _omitFieldNames ? '' : 'pages',
+        subBuilder: PeerPage.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchSyncResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchSyncResponse copyWith(void Function(BatchSyncResponse) updates) =>
+      super.copyWith((message) => updates(message as BatchSyncResponse))
+          as BatchSyncResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BatchSyncResponse() / BatchSyncResponse.new instead')
+  static BatchSyncResponse create() => BatchSyncResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BatchSyncResponse._();
+  @$core.override
+  BatchSyncResponse createEmptyInstance() => BatchSyncResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BatchSyncResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BatchSyncResponse>(
+          BatchSyncResponse.$_createMessage);
+  static BatchSyncResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<PeerPage> get pages => $_getList(1);
+}
+
 class ConfirmSyncRequest extends $pb.GeneratedMessage {
   factory ConfirmSyncRequest({
     $core.String? sessionToken,
@@ -2597,18 +2881,103 @@ class ListResponse extends $pb.GeneratedMessage {
 }
 
 /// Payload of MQTT notifications. Clients pull authoritative message and read state through the API.
+class ConversationUpdate extends $pb.GeneratedMessage {
+  factory ConversationUpdate({
+    $fixnum.Int64? conversationId,
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? lastMsgId,
+  }) {
+    final result = ConversationUpdate._();
+    if (conversationId != null) result.conversationId = conversationId;
+    if (peerId != null) result.peerId = peerId;
+    if (lastMsgId != null) result.lastMsgId = lastMsgId;
+    return result;
+  }
+
+  ConversationUpdate._();
+
+  factory ConversationUpdate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConversationUpdate()..mergeFromBuffer(data, registry);
+  factory ConversationUpdate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConversationUpdate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConversationUpdate',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: ConversationUpdate.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'conversationId')
+    ..aInt64(2, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(3, _omitFieldNames ? '' : 'lastMsgId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConversationUpdate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConversationUpdate copyWith(void Function(ConversationUpdate) updates) =>
+      super.copyWith((message) => updates(message as ConversationUpdate))
+          as ConversationUpdate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ConversationUpdate() / ConversationUpdate.new instead')
+  static ConversationUpdate create() => ConversationUpdate._();
+  static $pb.GeneratedMessage $_createMessage() => ConversationUpdate._();
+  @$core.override
+  ConversationUpdate createEmptyInstance() => ConversationUpdate._();
+  @$core.pragma('dart2js:noInline')
+  static ConversationUpdate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ConversationUpdate>(
+          ConversationUpdate.$_createMessage);
+  static ConversationUpdate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get conversationId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set conversationId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConversationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConversationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get peerId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set peerId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeerId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeerId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get lastMsgId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set lastMsgId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLastMsgId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLastMsgId() => $_clearField(3);
+}
+
 class NotificationHint extends $pb.GeneratedMessage {
   factory NotificationHint({
     $fixnum.Int64? peerId,
     $fixnum.Int64? msgId,
     $core.String? groupId,
     $fixnum.Int64? blockId,
+    $core.Iterable<ConversationUpdate>? updates,
+    $core.String? excludeDeviceId,
   }) {
     final result = NotificationHint._();
     if (peerId != null) result.peerId = peerId;
     if (msgId != null) result.msgId = msgId;
     if (groupId != null) result.groupId = groupId;
     if (blockId != null) result.blockId = blockId;
+    if (updates != null) result.updates.addAll(updates);
+    if (excludeDeviceId != null) result.excludeDeviceId = excludeDeviceId;
     return result;
   }
 
@@ -2629,6 +2998,9 @@ class NotificationHint extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'msgId')
     ..aOS(3, _omitFieldNames ? '' : 'groupId')
     ..aInt64(4, _omitFieldNames ? '' : 'blockId')
+    ..pPM<ConversationUpdate>(5, _omitFieldNames ? '' : 'updates',
+        subBuilder: ConversationUpdate.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'excludeDeviceId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2653,6 +3025,7 @@ class NotificationHint extends $pb.GeneratedMessage {
           NotificationHint.$_createMessage);
   static NotificationHint? _defaultInstance;
 
+  /// Legacy fields identify the first update. Group and other events are unchanged.
   @$pb.TagNumber(1)
   $fixnum.Int64 get peerId => $_getI64(0);
   @$pb.TagNumber(1)
@@ -2688,6 +3061,19 @@ class NotificationHint extends $pb.GeneratedMessage {
   $core.bool hasBlockId() => $_has(3);
   @$pb.TagNumber(4)
   void clearBlockId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<ConversationUpdate> get updates => $_getList(4);
+
+  /// Internal private message.new routing only. Never included in an MQTT payload.
+  @$pb.TagNumber(6)
+  $core.String get excludeDeviceId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set excludeDeviceId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExcludeDeviceId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExcludeDeviceId() => $_clearField(6);
 }
 
 class ListGroupConversationsRequest extends $pb.GeneratedMessage {
@@ -4106,6 +4492,14 @@ class messageApi {
           $pb.ClientContext? ctx, SyncRequest request) =>
       _client.invoke<PageResponse>(
           ctx, 'message', 'Sync', request, PageResponse());
+  $async.Future<BatchSyncResponse> batchSync(
+          $pb.ClientContext? ctx, BatchSyncRequest request) =>
+      _client.invoke<BatchSyncResponse>(
+          ctx, 'message', 'BatchSync', request, BatchSyncResponse());
+  $async.Future<$1.DeliveryBatchResponse> handlePrivatePush(
+          $pb.ClientContext? ctx, $1.DeliveryBatchRequest request) =>
+      _client.invoke<$1.DeliveryBatchResponse>(ctx, 'message',
+          'HandlePrivatePush', request, $1.DeliveryBatchResponse());
   $async.Future<PageResponse> history(
           $pb.ClientContext? ctx, HistoryRequest request) =>
       _client.invoke<PageResponse>(

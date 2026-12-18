@@ -33,6 +33,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10006, _omitEnumNames ? '' : 'MESSAGE_STREAM_CLOSED');
   static const ErrorCode MESSAGE_BLOCK_CONFLICT =
       ErrorCode._(10007, _omitEnumNames ? '' : 'MESSAGE_BLOCK_CONFLICT');
+  static const ErrorCode MESSAGE_PUSH_RETRY =
+      ErrorCode._(10008, _omitEnumNames ? '' : 'MESSAGE_PUSH_RETRY');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     MESSAGE_ERROR_CODE_UNSPECIFIED,
@@ -44,6 +46,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     MESSAGE_DEVICE_REQUIRED,
     MESSAGE_STREAM_CLOSED,
     MESSAGE_BLOCK_CONFLICT,
+    MESSAGE_PUSH_RETRY,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =
