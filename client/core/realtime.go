@@ -277,6 +277,9 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 	if err := proto.Unmarshal(notification.GetPayload(), hint); err != nil {
 		return event, fmt.Errorf("decode MQTT message hint: %w", err)
 	}
+	if event.Kind == clientpb.EventKind_MESSAGE_NEW && len(hint.Updates) > 0 {
+		return r.handleConversationUpdates(ctx, token, event, hint.Updates)
+	}
 	key := conversationKey{peer: hint.GetPeerId(), group: hint.GetGroupId()}
 	if !key.valid() {
 		return event, errors.New("MQTT message hint has an invalid conversation")

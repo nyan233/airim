@@ -53,6 +53,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 3. 一页消息和对应游标在同一次变更中提交。启用 `OnState` 时等待宿主接受后再向服务端确认。收到撤回或已读提示时，更新已有消息或读状态。
 4. 退出登录或切换账号时，结束旧会话的订阅及后台任务。终端退出可以保留设备状态，供同一用户再次启动。
 
+私聊 `message.new` 提示可在 `NotificationHint.updates` 内携带多个会话的 `conversation_id`、`peer_id` 和 `last_msg_id`。[客户端批量同步](../client/core/batch_sync.go)只拉取尚未追上或仍需确认的会话，每次最多 50 个。按本地游标请求 `message/BatchSync`，将所有返回页一起保存成功后，再通过下一次请求的 `confirm_after` 确认。通知中的最新序号只用于判断是否补拉。旧格式及群聊仍使用单会话路径。
+
 ### 权限拒发与手动重试
 
 - 服务端明确拒发时，[Go 核心](../client/core/failed.go)将请求移出待确认队列，通过 `SEND_FAILED` 通知宿主。`event.send` 包含原始目标、`client_msg_id`、类型和 PB 消息体，不含会话令牌。`event.error` 保留来源、错误码和说明。失败历史由宿主决定是否保留。
