@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/logging"
-	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
+
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
@@ -186,17 +186,13 @@ func TestRPCAccessLogProtectsInvitations(t *testing.T) {
 	for _, method := range []string{
 		"admin.GenerateInvitationCodes", "admin.ListInvitationCodes", "admin.DisableInvitationCode",
 		"user.AdminGenerateInvitationCodes", "user.AdminListInvitationCodes", "user.AdminDisableInvitationCode",
-		"database.Insert", "database.Select", "database.Update", "database.Delete",
 	} {
 		t.Run(method, func(t *testing.T) {
 			buf := captureLogs(t)
 			ctx := lrpcctx.NewContext(t.Context())
 			ctx.ServiceName = method
 			logging.WithRequest(ctx, logging.RequestInfo{ReqID: "invitation-log-test"})
-			var req any = map[string]any{"code": code}
-			if strings.HasPrefix(method, "database.") {
-				req = &dbpb.SelectRequest{Table: "user_invitation_codes"}
-			}
+			req := map[string]any{"code": code}
 			logger := &accessLog{}
 			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(req)}, nil)
 			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(map[string]any{"code": code})}, nil)
@@ -209,9 +205,6 @@ func TestRPCAccessLogProtectsInvitations(t *testing.T) {
 			}
 		})
 	}
-	if omitSensitivePayload("database.Select", []reflect.Value{reflect.ValueOf(&dbpb.SelectRequest{Table: "users"})}) {
-		t.Fatal("ordinary database payload suppressed")
-	}
 	redacted := string(redactPayload([]byte(`{"invitation_code":"0123456789abcdef","invitationCode":"0123456789abcdef","status":{"code":10006}}`)))
 	if strings.Contains(redacted, code) || !strings.Contains(redacted, `"code":10006`) {
 		t.Fatalf("invitation credential or business code redaction incorrect: %s", redacted)
@@ -219,20 +212,17 @@ func TestRPCAccessLogProtectsInvitations(t *testing.T) {
 }
 
 func TestRPCAccessLogOmitsSQL(t *testing.T) {
-	for _, method := range []string{"admin.ExecuteSQL", "database.Raw"} {
-		t.Run(method, func(t *testing.T) {
-			buf := captureLogs(t)
-			ctx := lrpcctx.NewContext(t.Context())
-			ctx.ServiceName = method
-			logger := &accessLog{}
-			req := &dbpb.RawRequest{Query: "SELECT 'private-value'"}
-			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(req)}, nil)
-			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(wrapperspb.String("private-value"))}, nil)
-			record := findRPCRecord(t, buf.Bytes(), method)
-			if record["payload_omitted"] != "sql" || record["req"] != nil || record["rsp"] != nil || strings.Contains(buf.String(), "private-value") {
-				t.Fatal("expected only SQL call metadata")
-			}
-		})
+	const method = "admin.ExecuteSQL"
+	buf := captureLogs(t)
+	ctx := lrpcctx.NewContext(t.Context())
+	ctx.ServiceName = method
+	logger := &accessLog{}
+	req := wrapperspb.String("SELECT 'private-value'")
+	logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(req)}, nil)
+	logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(wrapperspb.String("private-value"))}, nil)
+	record := findRPCRecord(t, buf.Bytes(), method)
+	if record["payload_omitted"] != "sql" || record["req"] != nil || record["rsp"] != nil || strings.Contains(buf.String(), "private-value") {
+		t.Fatal("expected only SQL call metadata")
 	}
 }
 

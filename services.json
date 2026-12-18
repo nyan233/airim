@@ -9,15 +9,6 @@
     ]
   },
   {
-    "service": "database",
-    "ports": [
-      {
-        "kind": "rpc",
-        "port": 12522
-      }
-    ]
-  },
-  {
     "service": "gateway",
     "ports": [
       {

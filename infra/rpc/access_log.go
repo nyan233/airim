@@ -162,7 +162,7 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 }
 
 func payloadOmission(method string, args []reflect.Value) string {
-	if method == "admin.ExecuteSQL" || method == "database.Raw" {
+	if method == "admin.ExecuteSQL" {
 		return "sql"
 	}
 	if omitSensitivePayload(method, args) {
@@ -172,7 +172,7 @@ func payloadOmission(method string, args []reflect.Value) string {
 }
 
 // Invitation codes, signing keys and callback URLs may also occur in unnamed
-// database and metakv values. Keep correlation and timing without payloads.
+// metakv values. Keep correlation and timing without payloads.
 func omitSensitivePayload(method string, args []reflect.Value) bool {
 	if strings.HasPrefix(method, "bot.") || method == "admin.CreateMerchant" || method == "media.UploadAsBot" {
 		return true
@@ -189,14 +189,6 @@ func omitSensitivePayload(method string, args []reflect.Value) bool {
 	case "admin.GenerateInvitationCodes", "admin.ListInvitationCodes", "admin.DisableInvitationCode",
 		"user.AdminGenerateInvitationCodes", "user.AdminListInvitationCodes", "user.AdminDisableInvitationCode":
 		return true
-	case "database.Insert", "database.Select", "database.Update", "database.Delete":
-		for _, arg := range args {
-			if arg.IsValid() && arg.CanInterface() {
-				if req, ok := arg.Interface().(interface{ GetTable() string }); ok && (req.GetTable() == "user_invitation_codes" || strings.HasPrefix(req.GetTable(), "bot_") || req.GetTable() == "message_multi_block") {
-					return true
-				}
-			}
-		}
 	}
 	return false
 }
