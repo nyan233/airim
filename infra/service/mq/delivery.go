@@ -45,12 +45,17 @@ func (s *Server) start(ctx context.Context) <-chan struct{} {
 	go func() {
 		defer close(done)
 		defer func() { <-flushed }()
+		gc := time.NewTicker(5 * time.Second)
+		defer gc.Stop()
 		retry := time.NewTimer(0)
 		defer retry.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case now := <-gc.C:
+				s.maintain(now)
+				continue
 			case <-s.wake:
 				// Allow arrivals from adjacent publish RPCs to share one callback.
 				time.Sleep(2 * time.Millisecond)

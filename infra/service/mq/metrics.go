@@ -51,6 +51,26 @@ func (s *Server) registerMetrics(ctx context.Context) {
 			}
 			return lag
 		}),
+		metrics.Gauge("mq_retained_messages", "Retained message identifiers.", func() float64 {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			var count int
+			for _, index := range s.indexes {
+				count += len(index)
+			}
+			return float64(count)
+		}),
+		metrics.Gauge("mq_delivery_records", "Individual outcomes outside the completed prefix.", func() float64 {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return float64(len(s.states))
+		}),
+		metrics.Gauge("mq_journal_bytes", "Runtime journal payload since the latest checkpoint.", func() float64 {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			size, _ := s.engine.journalStats()
+			return float64(size)
+		}),
 		metrics.Gauge("mq_retained_payload_bytes", "Retained application message bytes, excluding disk metadata.", func() float64 {
 			s.mu.Lock()
 			defer s.mu.Unlock()
