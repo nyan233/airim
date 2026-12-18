@@ -3,12 +3,11 @@ package message
 import (
 	"context"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
 type conversationTarget struct {
@@ -36,7 +35,7 @@ func (s *Server) target(ctx context.Context, req targetRequest) (conversationTar
 	if req.GetPeerId() != 0 {
 		return t, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "choose one conversation target")
 	}
-	identity, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	identity, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return t, err
 	}
@@ -64,7 +63,7 @@ func (t conversationTarget) find(ctx context.Context, from db.Selector) (*stream
 	if row == nil || err != nil {
 		return nil, err
 	}
-	// Group and private sequences share the meta table. Signed internal IDs
+	// Group and private sequences share a shard layout. Signed internal IDs
 	// keep both namespaces disjoint without changing private conversation IDs.
 	return &stream{id: -row.Id, latest: row.LatestMsgId}, nil
 }
@@ -92,7 +91,7 @@ func (c *stream) advance(ctx context.Context, tx *db.Tx) error {
 }
 
 func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupConversationsRequest) (*pb.ListGroupConversationsResponse, error) {
-	identity, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	identity, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return nil, err
 	}

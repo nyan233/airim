@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
@@ -306,7 +306,7 @@ func (s *Server) ListBlocks(ctx context.Context, req *pb.ListBlocksRequest) (*pb
 	return res, err
 }
 
-// A late or missed scan never extends the write window. Drain oldest first,
+// A late or missed scan never extends the write window. Drain overdue records,
 // reloading each parent in the closing transaction to tolerate racing workers.
 func (s *Server) scanStreams(ctx context.Context) {
 	for ctx.Err() == nil {
@@ -328,7 +328,7 @@ func (s *Server) expireStreams(ctx context.Context, now time.Time) error {
 	limit := uint32(64)
 	for ctx.Err() == nil {
 		var rows []model.Meta
-		err := s.db.Select(ctx, &rows, db.Query{
+		err := s.db.Select(ctx, &rows, db.Query{ScanShards: true,
 			Where: []db.Where{eq("kind", int64(pb.Kind_KIND_MULTI_BLOCK)), eq("is_finished", false), eq("revoked_at_ms", int64(0)), rangeWhere("sent_at_ms", db.LessOrEqual, now.Add(-streamTTL).UnixMilli())},
 			Order: []db.Order{{Column: "sent_at_ms"}, {Column: "record_key"}},
 			Limit: &limit,

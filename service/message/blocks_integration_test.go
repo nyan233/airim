@@ -4,12 +4,12 @@ package message
 
 import (
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 )
@@ -17,16 +17,14 @@ import (
 // Run only on a disposable database. Exercise the real ORM transaction and
 // multiple scanner pages without changing the host clock or waiting a day.
 func TestStreamExpiryDatabase(t *testing.T) {
-	addr := os.Getenv("AIRIM_TEST_STREAM_DATABASE")
-	if addr == "" {
-		t.Skip("requires an isolated database RPC endpoint")
-	}
-	t.Setenv("AIRIM_DATABASE_ADDR", addr)
+	dbtest.Isolate(t)
 	ctx := rpc.WithHeaders(t.Context(), rpc.Headers{FromService: "message"})
 	s, err := NewFromEnv(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer s.Close()
+	s.direct.jobs = make(chan directHint, 68)
 	now := time.Now()
 	target := conversationTarget{owner: now.UnixNano(), peer: now.UnixNano() - 1}
 	var streamID int64
@@ -57,6 +55,17 @@ func TestStreamExpiryDatabase(t *testing.T) {
 		if err = s.expireStreams(ctx, now); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if len(s.direct.jobs) != 65 {
+		t.Fatalf("expected 65 private end hints, got %d", len(s.direct.jobs))
+	}
+	seen := make(map[int64]bool)
+	for range 65 {
+		h := <-s.direct.jobs
+		if h.kind != blockWritten || h.userID != target.peer || h.peerID != target.owner || h.blockID != 3 || h.msgID < 1 || h.msgID > 65 || seen[h.msgID] {
+			t.Fatalf("invalid block hint: %+v", h)
+		}
+		seen[h.msgID] = true
 	}
 	for n := int64(1); n <= 67; n++ {
 		row, err := db.First[model.Meta](ctx, s.db, eq("record_key", key(streamID, n)))

@@ -3,7 +3,7 @@
 package model
 
 import (
-	database "github.com/nyan233/airim/infra/service/database/client"
+	database "github.com/nyan233/airim/infra/database"
 )
 
 type Conversation struct {

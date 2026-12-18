@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
-	db "github.com/nyan233/airim/infra/service/database/client"
 )
 
 const (

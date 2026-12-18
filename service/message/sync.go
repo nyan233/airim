@@ -7,10 +7,9 @@ import (
 	"slices"
 	"time"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
 func rangeWhere(column string, comparison db.Comparison, value int64) db.Where {
@@ -195,7 +194,7 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 }
 
 func (s *Server) ListConversations(ctx context.Context, req *pb.ListRequest) (*pb.ListResponse, error) {
-	identity, err := s.users.InspectSession(ctx, &userpb.InspectSessionRequest{SessionToken: req.GetSessionToken()})
+	identity, err := s.users.Identity(ctx, req.GetSessionToken())
 	if err != nil {
 		return nil, err
 	}
