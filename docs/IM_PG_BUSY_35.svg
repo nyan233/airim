@@ -1,0 +1,251 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760" role="img" aria-labelledby="title desc">
+<title id="title">私聊 200 QPS 重放的逐秒数据</title>
+<desc id="desc">第 21 秒 PG CPU 升高。第 22 秒开始，主库连接关闭和消息库事务拒绝增多。24 秒后未再观察到自动分析进程，过载持续至窗口结束。</desc>
+<rect width="1180" height="760" fill="#ffffff"/>
+<g font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" fill="#182d44">
+<text x="28" y="41" text-anchor="start" font-weight="700" font-size="26" fill="#233953">私聊 200 QPS  ·  对齐上轮突发间隔的 60 秒</text>
+<text x="28" y="72" text-anchor="start" font-weight="400" font-size="16" fill="#50647e">35 开发机    /    1 万台在线    /    连接池上限 48    /    空闲上限 16    /    每库 40 个事务名额</text>
+<rect x="557" y="118" width="45" height="538" fill="#fff0c6"/>
+<text x="579" y="106" text-anchor="middle" font-weight="650" font-size="15" fill="#8b5707">第 21–23 秒采到自动分析</text>
+<text x="28" y="171" text-anchor="start" font-weight="650" font-size="18" fill="#233953">PG CPU</text>
+<text x="28" y="198" text-anchor="start" font-weight="400" font-size="14" fill="#62738a">单核百分比</text>
+<path d="M242 126 L242 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M392 126 L392 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M542 126 L542 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M692 126 L692 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M842 126 L842 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M992 126 L992 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M1142 126 L1142 228" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M242 228 L1142 228" fill="none" stroke="#a3b5c7" stroke-width="1"/>
+<text x="230" y="233" text-anchor="end" font-weight="400" font-size="14" fill="#546982">0%</text>
+<path d="M242 177.0 L1142 177.0" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="182.0" text-anchor="end" font-weight="400" font-size="14" fill="#546982">90%</text>
+<path d="M242 126 L1142 126" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="131" text-anchor="end" font-weight="400" font-size="14" fill="#546982">180%</text>
+<rect x="243.5" y="193.21" width="12" height="34.79" fill="#166a96"><title>0–1 秒 · PG CPU 61.4</title></rect>
+<rect x="258.5" y="195.28" width="12" height="32.73" fill="#166a96"><title>1–2 秒 · PG CPU 57.75</title></rect>
+<rect x="273.5" y="192.72" width="12" height="35.27" fill="#166a96"><title>2–3 秒 · PG CPU 62.25</title></rect>
+<rect x="288.5" y="191.01" width="12" height="36.99" fill="#166a96"><title>3–4 秒 · PG CPU 65.28</title></rect>
+<rect x="303.5" y="195.11" width="12" height="32.89" fill="#166a96"><title>4–5 秒 · PG CPU 58.05</title></rect>
+<rect x="318.5" y="194.72" width="12" height="33.28" fill="#166a96"><title>5–6 秒 · PG CPU 58.73</title></rect>
+<rect x="333.5" y="195.85" width="12" height="32.15" fill="#166a96"><title>6–7 秒 · PG CPU 56.74</title></rect>
+<rect x="348.5" y="196.24" width="12" height="31.76" fill="#166a96"><title>7–8 秒 · PG CPU 56.05</title></rect>
+<rect x="363.5" y="195.27" width="12" height="32.73" fill="#166a96"><title>8–9 秒 · PG CPU 57.76</title></rect>
+<rect x="378.5" y="198.13" width="12" height="29.87" fill="#166a96"><title>9–10 秒 · PG CPU 52.72</title></rect>
+<rect x="393.5" y="198.37" width="12" height="29.63" fill="#166a96"><title>10–11 秒 · PG CPU 52.28</title></rect>
+<rect x="408.5" y="199.07" width="12" height="28.93" fill="#166a96"><title>11–12 秒 · PG CPU 51.05</title></rect>
+<rect x="423.5" y="198.43" width="12" height="29.57" fill="#166a96"><title>12–13 秒 · PG CPU 52.18</title></rect>
+<rect x="438.5" y="196.43" width="12" height="31.57" fill="#166a96"><title>13–14 秒 · PG CPU 55.72</title></rect>
+<rect x="453.5" y="198.86" width="12" height="29.14" fill="#166a96"><title>14–15 秒 · PG CPU 51.43</title></rect>
+<rect x="468.5" y="198.68" width="12" height="29.32" fill="#166a96"><title>15–16 秒 · PG CPU 51.74</title></rect>
+<rect x="483.5" y="198.55" width="12" height="29.45" fill="#166a96"><title>16–17 秒 · PG CPU 51.97</title></rect>
+<rect x="498.5" y="201.79" width="12" height="26.21" fill="#166a96"><title>17–18 秒 · PG CPU 46.26</title></rect>
+<rect x="513.5" y="200.59" width="12" height="27.41" fill="#166a96"><title>18–19 秒 · PG CPU 48.37</title></rect>
+<rect x="528.5" y="201.76" width="12" height="26.24" fill="#166a96"><title>19–20 秒 · PG CPU 46.31</title></rect>
+<rect x="543.5" y="200.22" width="12" height="27.78" fill="#166a96"><title>20–21 秒 · PG CPU 49.03</title></rect>
+<rect x="558.5" y="160.11" width="12" height="67.89" fill="#166a96"><title>21–22 秒 · PG CPU 119.8</title></rect>
+<rect x="573.5" y="133.20" width="12" height="94.80" fill="#166a96"><title>22–23 秒 · PG CPU 167.29</title></rect>
+<rect x="588.5" y="148.43" width="12" height="79.57" fill="#166a96"><title>23–24 秒 · PG CPU 140.41</title></rect>
+<rect x="603.5" y="151.82" width="12" height="76.18" fill="#166a96"><title>24–25 秒 · PG CPU 134.44</title></rect>
+<rect x="618.5" y="162.61" width="12" height="65.39" fill="#166a96"><title>25–26 秒 · PG CPU 115.39</title></rect>
+<rect x="633.5" y="153.69" width="12" height="74.31" fill="#166a96"><title>26–27 秒 · PG CPU 131.13</title></rect>
+<rect x="648.5" y="155.64" width="12" height="72.36" fill="#166a96"><title>27–28 秒 · PG CPU 127.69</title></rect>
+<rect x="663.5" y="152.61" width="12" height="75.39" fill="#166a96"><title>28–29 秒 · PG CPU 133.05</title></rect>
+<rect x="678.5" y="154.55" width="12" height="73.45" fill="#166a96"><title>29–30 秒 · PG CPU 129.61</title></rect>
+<rect x="693.5" y="158.64" width="12" height="69.36" fill="#166a96"><title>30–31 秒 · PG CPU 122.4</title></rect>
+<rect x="708.5" y="150.68" width="12" height="77.32" fill="#166a96"><title>31–32 秒 · PG CPU 136.44</title></rect>
+<rect x="723.5" y="168.25" width="12" height="59.75" fill="#166a96"><title>32–33 秒 · PG CPU 105.45</title></rect>
+<rect x="738.5" y="155.86" width="12" height="72.14" fill="#166a96"><title>33–34 秒 · PG CPU 127.3</title></rect>
+<rect x="753.5" y="156.29" width="12" height="71.71" fill="#166a96"><title>34–35 秒 · PG CPU 126.55</title></rect>
+<rect x="768.5" y="168.70" width="12" height="59.30" fill="#166a96"><title>35–36 秒 · PG CPU 104.64</title></rect>
+<rect x="783.5" y="154.17" width="12" height="73.83" fill="#166a96"><title>36–37 秒 · PG CPU 130.29</title></rect>
+<rect x="798.5" y="162.37" width="12" height="65.63" fill="#166a96"><title>37–38 秒 · PG CPU 115.82</title></rect>
+<rect x="813.5" y="157.97" width="12" height="70.03" fill="#166a96"><title>38–39 秒 · PG CPU 123.58</title></rect>
+<rect x="828.5" y="157.47" width="12" height="70.53" fill="#166a96"><title>39–40 秒 · PG CPU 124.46</title></rect>
+<rect x="843.5" y="159.90" width="12" height="68.10" fill="#166a96"><title>40–41 秒 · PG CPU 120.18</title></rect>
+<rect x="858.5" y="161.55" width="12" height="66.45" fill="#166a96"><title>41–42 秒 · PG CPU 117.26</title></rect>
+<rect x="873.5" y="159.19" width="12" height="68.81" fill="#166a96"><title>42–43 秒 · PG CPU 121.43</title></rect>
+<rect x="888.5" y="160.90" width="12" height="67.10" fill="#166a96"><title>43–44 秒 · PG CPU 118.41</title></rect>
+<rect x="903.5" y="172.51" width="12" height="55.49" fill="#166a96"><title>44–45 秒 · PG CPU 97.93</title></rect>
+<rect x="918.5" y="165.13" width="12" height="62.87" fill="#166a96"><title>45–46 秒 · PG CPU 110.95</title></rect>
+<rect x="933.5" y="164.57" width="12" height="63.43" fill="#166a96"><title>46–47 秒 · PG CPU 111.94</title></rect>
+<rect x="948.5" y="155.81" width="12" height="72.19" fill="#166a96"><title>47–48 秒 · PG CPU 127.4</title></rect>
+<rect x="963.5" y="162.06" width="12" height="65.94" fill="#166a96"><title>48–49 秒 · PG CPU 116.36</title></rect>
+<rect x="978.5" y="154.35" width="12" height="73.65" fill="#166a96"><title>49–50 秒 · PG CPU 129.97</title></rect>
+<rect x="993.5" y="162.92" width="12" height="65.08" fill="#166a96"><title>50–51 秒 · PG CPU 114.85</title></rect>
+<rect x="1008.5" y="153.81" width="12" height="74.19" fill="#166a96"><title>51–52 秒 · PG CPU 130.93</title></rect>
+<rect x="1023.5" y="159.03" width="12" height="68.97" fill="#166a96"><title>52–53 秒 · PG CPU 121.72</title></rect>
+<rect x="1038.5" y="157.61" width="12" height="70.39" fill="#166a96"><title>53–54 秒 · PG CPU 124.22</title></rect>
+<rect x="1053.5" y="167.41" width="12" height="60.59" fill="#166a96"><title>54–55 秒 · PG CPU 106.93</title></rect>
+<rect x="1068.5" y="162.51" width="12" height="65.49" fill="#166a96"><title>55–56 秒 · PG CPU 115.57</title></rect>
+<rect x="1083.5" y="159.10" width="12" height="68.90" fill="#166a96"><title>56–57 秒 · PG CPU 121.58</title></rect>
+<rect x="1098.5" y="157.78" width="12" height="70.22" fill="#166a96"><title>57–58 秒 · PG CPU 123.91</title></rect>
+<rect x="1113.5" y="160.23" width="12" height="67.77" fill="#166a96"><title>58–59 秒 · PG CPU 119.6</title></rect>
+<rect x="1128.5" y="165.19" width="12" height="62.81" fill="#166a96"><title>59–60 秒 · PG CPU 110.85</title></rect>
+<text x="28" y="313" text-anchor="start" font-weight="650" font-size="18" fill="#233953">主库关闭连接</text>
+<text x="28" y="340" text-anchor="start" font-weight="400" font-size="14" fill="#62738a">空闲超限 · 条 / 秒</text>
+<path d="M242 268 L242 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M392 268 L392 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M542 268 L542 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M692 268 L692 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M842 268 L842 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M992 268 L992 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M1142 268 L1142 370" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M242 370 L1142 370" fill="none" stroke="#a3b5c7" stroke-width="1"/>
+<text x="230" y="375" text-anchor="end" font-weight="400" font-size="14" fill="#546982">0</text>
+<path d="M242 319.0 L1142 319.0" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="324.0" text-anchor="end" font-weight="400" font-size="14" fill="#546982">50</text>
+<path d="M242 268 L1142 268" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="273" text-anchor="end" font-weight="400" font-size="14" fill="#546982">100</text>
+<rect x="288.5" y="368.98" width="12" height="1.02" fill="#3766ad"><title>3–4 秒 · 主库关闭连接 1</title></rect>
+<rect x="453.5" y="365.92" width="12" height="4.08" fill="#3766ad"><title>14–15 秒 · 主库关闭连接 4</title></rect>
+<rect x="573.5" y="357.76" width="12" height="12.24" fill="#3766ad"><title>22–23 秒 · 主库关闭连接 12</title></rect>
+<rect x="588.5" y="301.66" width="12" height="68.34" fill="#3766ad"><title>23–24 秒 · 主库关闭连接 67</title></rect>
+<rect x="603.5" y="287.38" width="12" height="82.62" fill="#3766ad"><title>24–25 秒 · 主库关闭连接 81</title></rect>
+<rect x="618.5" y="293.50" width="12" height="76.50" fill="#3766ad"><title>25–26 秒 · 主库关闭连接 75</title></rect>
+<rect x="633.5" y="305.74" width="12" height="64.26" fill="#3766ad"><title>26–27 秒 · 主库关闭连接 63</title></rect>
+<rect x="648.5" y="296.56" width="12" height="73.44" fill="#3766ad"><title>27–28 秒 · 主库关闭连接 72</title></rect>
+<rect x="663.5" y="301.66" width="12" height="68.34" fill="#3766ad"><title>28–29 秒 · 主库关闭连接 67</title></rect>
+<rect x="678.5" y="275.14" width="12" height="94.86" fill="#3766ad"><title>29–30 秒 · 主库关闭连接 93</title></rect>
+<rect x="693.5" y="307.78" width="12" height="62.22" fill="#3766ad"><title>30–31 秒 · 主库关闭连接 61</title></rect>
+<rect x="708.5" y="268.00" width="12" height="102.00" fill="#3766ad"><title>31–32 秒 · 主库关闭连接 100</title></rect>
+<rect x="723.5" y="295.54" width="12" height="74.46" fill="#3766ad"><title>32–33 秒 · 主库关闭连接 73</title></rect>
+<rect x="738.5" y="298.60" width="12" height="71.40" fill="#3766ad"><title>33–34 秒 · 主库关闭连接 70</title></rect>
+<rect x="753.5" y="293.50" width="12" height="76.50" fill="#3766ad"><title>34–35 秒 · 主库关闭连接 75</title></rect>
+<rect x="768.5" y="288.40" width="12" height="81.60" fill="#3766ad"><title>35–36 秒 · 主库关闭连接 80</title></rect>
+<rect x="783.5" y="319.00" width="12" height="51.00" fill="#3766ad"><title>36–37 秒 · 主库关闭连接 50</title></rect>
+<rect x="798.5" y="275.14" width="12" height="94.86" fill="#3766ad"><title>37–38 秒 · 主库关闭连接 93</title></rect>
+<rect x="813.5" y="310.84" width="12" height="59.16" fill="#3766ad"><title>38–39 秒 · 主库关闭连接 58</title></rect>
+<rect x="828.5" y="268.00" width="12" height="102.00" fill="#3766ad"><title>39–40 秒 · 主库关闭连接 100</title></rect>
+<rect x="843.5" y="306.76" width="12" height="63.24" fill="#3766ad"><title>40–41 秒 · 主库关闭连接 62</title></rect>
+<rect x="858.5" y="291.46" width="12" height="78.54" fill="#3766ad"><title>41–42 秒 · 主库关闭连接 77</title></rect>
+<rect x="873.5" y="289.42" width="12" height="80.58" fill="#3766ad"><title>42–43 秒 · 主库关闭连接 79</title></rect>
+<rect x="888.5" y="274.12" width="12" height="95.88" fill="#3766ad"><title>43–44 秒 · 主库关闭连接 94</title></rect>
+<rect x="903.5" y="314.92" width="12" height="55.08" fill="#3766ad"><title>44–45 秒 · 主库关闭连接 54</title></rect>
+<rect x="918.5" y="296.56" width="12" height="73.44" fill="#3766ad"><title>45–46 秒 · 主库关闭连接 72</title></rect>
+<rect x="933.5" y="312.88" width="12" height="57.12" fill="#3766ad"><title>46–47 秒 · 主库关闭连接 56</title></rect>
+<rect x="948.5" y="299.62" width="12" height="70.38" fill="#3766ad"><title>47–48 秒 · 主库关闭连接 69</title></rect>
+<rect x="963.5" y="283.30" width="12" height="86.70" fill="#3766ad"><title>48–49 秒 · 主库关闭连接 85</title></rect>
+<rect x="978.5" y="294.52" width="12" height="75.48" fill="#3766ad"><title>49–50 秒 · 主库关闭连接 74</title></rect>
+<rect x="993.5" y="273.10" width="12" height="96.90" fill="#3766ad"><title>50–51 秒 · 主库关闭连接 95</title></rect>
+<rect x="1008.5" y="279.22" width="12" height="90.78" fill="#3766ad"><title>51–52 秒 · 主库关闭连接 89</title></rect>
+<rect x="1023.5" y="290.44" width="12" height="79.56" fill="#3766ad"><title>52–53 秒 · 主库关闭连接 78</title></rect>
+<rect x="1038.5" y="274.12" width="12" height="95.88" fill="#3766ad"><title>53–54 秒 · 主库关闭连接 94</title></rect>
+<rect x="1053.5" y="292.48" width="12" height="77.52" fill="#3766ad"><title>54–55 秒 · 主库关闭连接 76</title></rect>
+<rect x="1068.5" y="292.48" width="12" height="77.52" fill="#3766ad"><title>55–56 秒 · 主库关闭连接 76</title></rect>
+<rect x="1083.5" y="284.32" width="12" height="85.68" fill="#3766ad"><title>56–57 秒 · 主库关闭连接 84</title></rect>
+<rect x="1098.5" y="273.10" width="12" height="96.90" fill="#3766ad"><title>57–58 秒 · 主库关闭连接 95</title></rect>
+<rect x="1113.5" y="299.62" width="12" height="70.38" fill="#3766ad"><title>58–59 秒 · 主库关闭连接 69</title></rect>
+<rect x="1128.5" y="280.24" width="12" height="89.76" fill="#3766ad"><title>59–60 秒 · 主库关闭连接 88</title></rect>
+<text x="28" y="455" text-anchor="start" font-weight="650" font-size="18" fill="#233953">消息库拒绝申请</text>
+<text x="28" y="482" text-anchor="start" font-weight="400" font-size="14" fill="#62738a">含重试 · 次 / 秒</text>
+<path d="M242 410 L242 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M392 410 L392 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M542 410 L542 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M692 410 L692 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M842 410 L842 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M992 410 L992 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M1142 410 L1142 512" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M242 512 L1142 512" fill="none" stroke="#a3b5c7" stroke-width="1"/>
+<text x="230" y="517" text-anchor="end" font-weight="400" font-size="14" fill="#546982">0</text>
+<path d="M242 461.0 L1142 461.0" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="466.0" text-anchor="end" font-weight="400" font-size="14" fill="#546982">2,500</text>
+<path d="M242 410 L1142 410" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="415" text-anchor="end" font-weight="400" font-size="14" fill="#546982">5,000</text>
+<rect x="573.5" y="510.74" width="12" height="1.26" fill="#884599"><title>22–23 秒 · 消息库拒绝申请 62</title></rect>
+<rect x="588.5" y="493.72" width="12" height="18.28" fill="#884599"><title>23–24 秒 · 消息库拒绝申请 896</title></rect>
+<rect x="603.5" y="482.85" width="12" height="29.15" fill="#884599"><title>24–25 秒 · 消息库拒绝申请 1429</title></rect>
+<rect x="618.5" y="474.32" width="12" height="37.68" fill="#884599"><title>25–26 秒 · 消息库拒绝申请 1847</title></rect>
+<rect x="633.5" y="469.89" width="12" height="42.11" fill="#884599"><title>26–27 秒 · 消息库拒绝申请 2064</title></rect>
+<rect x="648.5" y="466.49" width="12" height="45.51" fill="#884599"><title>27–28 秒 · 消息库拒绝申请 2231</title></rect>
+<rect x="663.5" y="469.36" width="12" height="42.64" fill="#884599"><title>28–29 秒 · 消息库拒绝申请 2090</title></rect>
+<rect x="678.5" y="464.02" width="12" height="47.98" fill="#884599"><title>29–30 秒 · 消息库拒绝申请 2352</title></rect>
+<rect x="693.5" y="460.92" width="12" height="51.08" fill="#884599"><title>30–31 秒 · 消息库拒绝申请 2504</title></rect>
+<rect x="708.5" y="457.39" width="12" height="54.61" fill="#884599"><title>31–32 秒 · 消息库拒绝申请 2677</title></rect>
+<rect x="723.5" y="449.13" width="12" height="62.87" fill="#884599"><title>32–33 秒 · 消息库拒绝申请 3082</title></rect>
+<rect x="738.5" y="449.54" width="12" height="62.46" fill="#884599"><title>33–34 秒 · 消息库拒绝申请 3062</title></rect>
+<rect x="753.5" y="439.62" width="12" height="72.38" fill="#884599"><title>34–35 秒 · 消息库拒绝申请 3548</title></rect>
+<rect x="768.5" y="437.13" width="12" height="74.87" fill="#884599"><title>35–36 秒 · 消息库拒绝申请 3670</title></rect>
+<rect x="783.5" y="432.71" width="12" height="79.29" fill="#884599"><title>36–37 秒 · 消息库拒绝申请 3887</title></rect>
+<rect x="798.5" y="433.91" width="12" height="78.09" fill="#884599"><title>37–38 秒 · 消息库拒绝申请 3828</title></rect>
+<rect x="813.5" y="429.67" width="12" height="82.33" fill="#884599"><title>38–39 秒 · 消息库拒绝申请 4036</title></rect>
+<rect x="828.5" y="435.48" width="12" height="76.52" fill="#884599"><title>39–40 秒 · 消息库拒绝申请 3751</title></rect>
+<rect x="843.5" y="430.38" width="12" height="81.62" fill="#884599"><title>40–41 秒 · 消息库拒绝申请 4001</title></rect>
+<rect x="858.5" y="434.44" width="12" height="77.56" fill="#884599"><title>41–42 秒 · 消息库拒绝申请 3802</title></rect>
+<rect x="873.5" y="429.20" width="12" height="82.80" fill="#884599"><title>42–43 秒 · 消息库拒绝申请 4059</title></rect>
+<rect x="888.5" y="432.56" width="12" height="79.44" fill="#884599"><title>43–44 秒 · 消息库拒绝申请 3894</title></rect>
+<rect x="903.5" y="424.59" width="12" height="87.41" fill="#884599"><title>44–45 秒 · 消息库拒绝申请 4285</title></rect>
+<rect x="918.5" y="430.77" width="12" height="81.23" fill="#884599"><title>45–46 秒 · 消息库拒绝申请 3982</title></rect>
+<rect x="933.5" y="431.22" width="12" height="80.78" fill="#884599"><title>46–47 秒 · 消息库拒绝申请 3960</title></rect>
+<rect x="948.5" y="426.44" width="12" height="85.56" fill="#884599"><title>47–48 秒 · 消息库拒绝申请 4194</title></rect>
+<rect x="963.5" y="427.63" width="12" height="84.37" fill="#884599"><title>48–49 秒 · 消息库拒绝申请 4136</title></rect>
+<rect x="978.5" y="426.38" width="12" height="85.62" fill="#884599"><title>49–50 秒 · 消息库拒绝申请 4197</title></rect>
+<rect x="993.5" y="421.93" width="12" height="90.07" fill="#884599"><title>50–51 秒 · 消息库拒绝申请 4415</title></rect>
+<rect x="1008.5" y="425.79" width="12" height="86.21" fill="#884599"><title>51–52 秒 · 消息库拒绝申请 4226</title></rect>
+<rect x="1023.5" y="420.16" width="12" height="91.84" fill="#884599"><title>52–53 秒 · 消息库拒绝申请 4502</title></rect>
+<rect x="1038.5" y="418.94" width="12" height="93.06" fill="#884599"><title>53–54 秒 · 消息库拒绝申请 4562</title></rect>
+<rect x="1053.5" y="422.75" width="12" height="89.25" fill="#884599"><title>54–55 秒 · 消息库拒绝申请 4375</title></rect>
+<rect x="1068.5" y="416.57" width="12" height="95.43" fill="#884599"><title>55–56 秒 · 消息库拒绝申请 4678</title></rect>
+<rect x="1083.5" y="418.10" width="12" height="93.90" fill="#884599"><title>56–57 秒 · 消息库拒绝申请 4603</title></rect>
+<rect x="1098.5" y="412.84" width="12" height="99.16" fill="#884599"><title>57–58 秒 · 消息库拒绝申请 4861</title></rect>
+<rect x="1113.5" y="410.08" width="12" height="101.92" fill="#884599"><title>58–59 秒 · 消息库拒绝申请 4996</title></rect>
+<rect x="1128.5" y="415.79" width="12" height="96.21" fill="#884599"><title>59–60 秒 · 消息库拒绝申请 4716</title></rect>
+<text x="28" y="597" text-anchor="start" font-weight="650" font-size="18" fill="#233953">客户端 10001</text>
+<text x="28" y="624" text-anchor="start" font-weight="400" font-size="14" fill="#62738a">按发出时间 · 条 / 秒</text>
+<path d="M242 552 L242 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M392 552 L392 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M542 552 L542 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M692 552 L692 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M842 552 L842 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M992 552 L992 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M1142 552 L1142 654" fill="none" stroke="#dfe6ee" stroke-width="1"/>
+<path d="M242 654 L1142 654" fill="none" stroke="#a3b5c7" stroke-width="1"/>
+<text x="230" y="659" text-anchor="end" font-weight="400" font-size="14" fill="#546982">0</text>
+<path d="M242 603.0 L1142 603.0" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="608.0" text-anchor="end" font-weight="400" font-size="14" fill="#546982">30</text>
+<path d="M242 552 L1142 552" fill="none" stroke="#dce4ec" stroke-width="1"/>
+<text x="230" y="557" text-anchor="end" font-weight="400" font-size="14" fill="#546982">60</text>
+<rect x="588.5" y="652.30" width="12" height="1.70" fill="#be4c33"><title>23–24 秒 · 客户端 10001 1</title></rect>
+<rect x="603.5" y="645.50" width="12" height="8.50" fill="#be4c33"><title>24–25 秒 · 客户端 10001 5</title></rect>
+<rect x="618.5" y="650.60" width="12" height="3.40" fill="#be4c33"><title>25–26 秒 · 客户端 10001 2</title></rect>
+<rect x="633.5" y="650.60" width="12" height="3.40" fill="#be4c33"><title>26–27 秒 · 客户端 10001 2</title></rect>
+<rect x="648.5" y="645.50" width="12" height="8.50" fill="#be4c33"><title>27–28 秒 · 客户端 10001 5</title></rect>
+<rect x="663.5" y="647.20" width="12" height="6.80" fill="#be4c33"><title>28–29 秒 · 客户端 10001 4</title></rect>
+<rect x="693.5" y="637.00" width="12" height="17.00" fill="#be4c33"><title>30–31 秒 · 客户端 10001 10</title></rect>
+<rect x="708.5" y="635.30" width="12" height="18.70" fill="#be4c33"><title>31–32 秒 · 客户端 10001 11</title></rect>
+<rect x="723.5" y="603.00" width="12" height="51.00" fill="#be4c33"><title>32–33 秒 · 客户端 10001 30</title></rect>
+<rect x="738.5" y="628.50" width="12" height="25.50" fill="#be4c33"><title>33–34 秒 · 客户端 10001 15</title></rect>
+<rect x="753.5" y="625.10" width="12" height="28.90" fill="#be4c33"><title>34–35 秒 · 客户端 10001 17</title></rect>
+<rect x="768.5" y="621.70" width="12" height="32.30" fill="#be4c33"><title>35–36 秒 · 客户端 10001 19</title></rect>
+<rect x="783.5" y="609.80" width="12" height="44.20" fill="#be4c33"><title>36–37 秒 · 客户端 10001 26</title></rect>
+<rect x="798.5" y="625.10" width="12" height="28.90" fill="#be4c33"><title>37–38 秒 · 客户端 10001 17</title></rect>
+<rect x="813.5" y="613.20" width="12" height="40.80" fill="#be4c33"><title>38–39 秒 · 客户端 10001 24</title></rect>
+<rect x="828.5" y="616.60" width="12" height="37.40" fill="#be4c33"><title>39–40 秒 · 客户端 10001 22</title></rect>
+<rect x="843.5" y="616.60" width="12" height="37.40" fill="#be4c33"><title>40–41 秒 · 客户端 10001 22</title></rect>
+<rect x="858.5" y="604.70" width="12" height="49.30" fill="#be4c33"><title>41–42 秒 · 客户端 10001 29</title></rect>
+<rect x="873.5" y="616.60" width="12" height="37.40" fill="#be4c33"><title>42–43 秒 · 客户端 10001 22</title></rect>
+<rect x="888.5" y="616.60" width="12" height="37.40" fill="#be4c33"><title>43–44 秒 · 客户端 10001 22</title></rect>
+<rect x="903.5" y="616.60" width="12" height="37.40" fill="#be4c33"><title>44–45 秒 · 客户端 10001 22</title></rect>
+<rect x="918.5" y="597.90" width="12" height="56.10" fill="#be4c33"><title>45–46 秒 · 客户端 10001 33</title></rect>
+<rect x="933.5" y="606.40" width="12" height="47.60" fill="#be4c33"><title>46–47 秒 · 客户端 10001 28</title></rect>
+<rect x="948.5" y="613.20" width="12" height="40.80" fill="#be4c33"><title>47–48 秒 · 客户端 10001 24</title></rect>
+<rect x="963.5" y="592.80" width="12" height="61.20" fill="#be4c33"><title>48–49 秒 · 客户端 10001 36</title></rect>
+<rect x="978.5" y="597.90" width="12" height="56.10" fill="#be4c33"><title>49–50 秒 · 客户端 10001 33</title></rect>
+<rect x="993.5" y="599.60" width="12" height="54.40" fill="#be4c33"><title>50–51 秒 · 客户端 10001 32</title></rect>
+<rect x="1008.5" y="587.70" width="12" height="66.30" fill="#be4c33"><title>51–52 秒 · 客户端 10001 39</title></rect>
+<rect x="1023.5" y="570.70" width="12" height="83.30" fill="#be4c33"><title>52–53 秒 · 客户端 10001 49</title></rect>
+<rect x="1038.5" y="562.20" width="12" height="91.80" fill="#be4c33"><title>53–54 秒 · 客户端 10001 54</title></rect>
+<rect x="1053.5" y="584.30" width="12" height="69.70" fill="#be4c33"><title>54–55 秒 · 客户端 10001 41</title></rect>
+<rect x="1068.5" y="601.30" width="12" height="52.70" fill="#be4c33"><title>55–56 秒 · 客户端 10001 31</title></rect>
+<rect x="1083.5" y="603.00" width="12" height="51.00" fill="#be4c33"><title>56–57 秒 · 客户端 10001 30</title></rect>
+<rect x="1098.5" y="640.40" width="12" height="13.60" fill="#be4c33"><title>57–58 秒 · 客户端 10001 8</title></rect>
+<text x="242" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">0</text>
+<text x="392" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">10</text>
+<text x="542" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">20</text>
+<text x="692" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">30</text>
+<text x="842" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">40</text>
+<text x="992" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">50</text>
+<text x="1142" y="682" text-anchor="middle" font-weight="500" font-size="15" fill="#50647e">60</text>
+<text x="28" y="682" text-anchor="start" font-weight="500" font-size="15" fill="#233953">发压时间（秒）</text>
+<text x="28" y="732" text-anchor="start" font-weight="400" font-size="16" fill="#455d79">每柱 1 秒。内部拒绝按发生时间计数。客户端错误按请求发出时间计数。PG 与连接池按最邻近采样点计算增量。</text>
+</g></svg>
