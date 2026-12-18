@@ -63,7 +63,7 @@ func TestComposeGroupMedia(t *testing.T) {
 	for offset := 0; offset < len(content); offset += int(asset.ChunkSize) {
 		page := &mediapb.ChunkResponse{}
 		issue(t, g, "media/DownloadChunk", &mediapb.DownloadChunkRequest{
-			Resource: download, Index: int64(offset) / asset.ChunkSize,
+			SessionToken: member.SessionToken, Resource: &mediapb.DownloadRequest{GroupId: groupID, MsgId: 1, ResourceId: asset.ResourceId}, Index: int64(offset) / asset.ChunkSize,
 		}, page)
 		end := min(offset+int(asset.ChunkSize), len(content))
 		if !bytes.Equal(page.Data, content[offset:end]) {

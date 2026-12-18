@@ -5,6 +5,7 @@ import (
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -16,7 +17,17 @@ func sameSend(a, b *clientpb.PendingSend) bool {
 // Transport errors and an expired session do not establish a delivery outcome.
 func definitiveFailure(err error) bool {
 	var remote *rpcerror.RemoteError
-	return errors.As(err, &remote) && !(remote.Source == "user" && remote.Code == int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	if !errors.As(err, &remote) {
+		return false
+	}
+	switch remote.Source {
+	case "gateway":
+		return remote.Code != int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED)
+	case "user":
+		return remote.Code != int32(userpb.ErrorCode_USER_UNAUTHENTICATED)
+	default:
+		return true
+	}
 }
 
 func (r *Runtime) reportSendFailure(state *clientpb.RuntimeState, p *clientpb.PendingSend, cause error) error {

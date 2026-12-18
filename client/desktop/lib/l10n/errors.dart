@@ -92,6 +92,7 @@ extension ErrorMessages on AppLocalizations {
         gateway.ErrorCode.GATEWAY_RATE_LIMITED => _rateLimit(error),
         gateway.ErrorCode.GATEWAY_LIMITER_UNAVAILABLE => serviceUnavailable,
         gateway.ErrorCode.GATEWAY_PERMISSION_DENIED => accessDenied,
+        gateway.ErrorCode.GATEWAY_UNAUTHENTICATED => sessionExpired,
         _ => unknown,
       },
       'user' => switch (user.ErrorCode.valueOf(error.code)) {

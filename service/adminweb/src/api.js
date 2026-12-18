@@ -28,14 +28,15 @@ export async function api(method, input = {}, anonymous = false) {
   if (result?.status?.code) {
     const { source, code, message } = result.status;
     if (
-      httpStatus === 200 &&
-      source === "admin" &&
-      code === 10001 &&
+      ((httpStatus === 200 && source === "admin" && code === 10001) ||
+        (httpStatus === 401 && source === "gateway" && code === 10007)) &&
       token === store.state.token
     )
       store.commit("session");
     let detail = `${message || "操作失败"}（${source} / ${code}）`;
-    if (source === "gateway" && code === 10004 && httpStatus === 429)
+    if (source === "gateway" && code === 10007 && httpStatus === 401)
+      detail = "管理员会话已过期，请重新登录";
+    else if (source === "gateway" && code === 10004 && httpStatus === 429)
       detail = /^[1-9][0-9]*$/.test(retryAfter || "")
         ? `请求过于频繁，请等待 ${retryAfter} 秒后重试`
         : "请求过于频繁，请稍后重试";

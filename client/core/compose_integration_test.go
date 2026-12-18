@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"github.com/nyan233/airim/client/internal/binding"
 	"github.com/nyan233/airim/client/internal/statefile"
 	clientpb "github.com/nyan233/airim/client/pb"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	keypb "github.com/nyan233/airim/service/key/client/pb"
@@ -249,10 +252,25 @@ func TestComposeClientBinding(t *testing.T) {
 	snapshot := new(clientpb.RuntimeState)
 	call("runtime/Snapshot", &emptypb.Empty{}, snapshot)
 	original, rotated := snapshot.GetSession(), new(userpb.AuthResponse)
+	gateway, err := core.NewGateway(os.Getenv("AIRIM_TEST_GATEWAY_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireRevoked := func(token string) {
+		t.Helper()
+		_, err := gateway.Invoke(context.Background(), &userpb.GetMyProfileRequest{SessionToken: token}, "user/GetMyProfile")
+		var httpErr *core.HTTPError
+		var gatewayErr *core.GatewayError
+		if !errors.As(err, &httpErr) || httpErr.Status != http.StatusUnauthorized ||
+			!errors.As(err, &gatewayErr) || gatewayErr.Code != gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED {
+			t.Fatalf("expected gateway rejection of revoked session, got %v", err)
+		}
+	}
 	call("user/RefreshSession", &userpb.RefreshSessionRequest{}, rotated)
 	if original.SessionToken == rotated.SessionToken || original.DeviceKey == "" || original.DeviceKey != rotated.DeviceKey {
 		t.Fatal("expected token rotation on the original device")
 	}
+	requireRevoked(original.SessionToken)
 	if err := c.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -263,6 +281,7 @@ func TestComposeClientBinding(t *testing.T) {
 		t.Fatal("reopened session does not match the registered account")
 	}
 	call("user/Logout", &userpb.LogoutRequest{}, new(userpb.LogoutResponse))
+	requireRevoked(rotated.SessionToken)
 	state := new(clientpb.RuntimeState)
 	call("runtime/Snapshot", &emptypb.Empty{}, state)
 	if state.Session != nil || state.OwnerId != 0 {

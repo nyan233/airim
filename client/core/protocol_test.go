@@ -15,6 +15,7 @@ import (
 	"github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
+	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -199,6 +200,11 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 		message    string
 	}{
 		{
+			name: "login required", httpStatus: http.StatusUnauthorized,
+			body: `{"status":{"source":"gateway","code":10007,"message":"login required"}}`,
+			code: int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED), message: "login required",
+		},
+		{
 			name: "rate limit", httpStatus: http.StatusTooManyRequests, retryAfter: "3",
 			body: `{"status":{"source":"gateway","code":10004,"message":"rate limited"}}`,
 			code: int32(gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED), message: "rate limited",
@@ -247,6 +253,9 @@ func TestGatewayPreservesHTTPFailureMetadata(t *testing.T) {
 			} else if !errors.As(err, &typed) || int32(typed.Code) != tc.code ||
 				!errors.As(err, &remote) || remote.Source != "gateway" || remote.Code != tc.code || remote.Message != tc.message {
 				t.Fatalf("unexpected structured HTTP error %v", err)
+			}
+			if tc.httpStatus == http.StatusUnauthorized && definitiveFailure(err) {
+				t.Fatal("gateway session expiry must not discard pending messages")
 			}
 			if calls.Load() != 1 {
 				t.Fatalf("Invoke made %d attempts, want 1", calls.Load())
@@ -314,5 +323,31 @@ func TestGatewayBinaryInjectsDefaultSession(t *testing.T) {
 	var result userpb.MyProfileResponse
 	if err := reply.GetResponse().UnmarshalTo(&result); err != nil || result.GetProfile().GetId() != 9007199254740993 {
 		t.Fatalf("unexpected decoded result %s (%v)", reply.String(), err)
+	}
+}
+
+func TestDownloadChunkSessionOnlyInHeader(t *testing.T) {
+	for _, tc := range []struct{ top, post, want string }{
+		{"", "", "legacy"}, {"current", "", "current"}, {"", "post", ""},
+	} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil || strings.Contains(string(body), "session_token") || r.Header.Get("IM_SESSION_ID") != tc.want {
+				t.Error("unexpected credential transport")
+			}
+			_, _ = w.Write([]byte("{}"))
+		}))
+		t.Cleanup(s.Close)
+		g, err := NewGateway(s.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := &mediapb.DownloadChunkRequest{SessionToken: tc.top, Resource: &mediapb.DownloadRequest{SessionToken: "legacy", PostId: tc.post}}
+		if _, err := g.Invoke(t.Context(), req, "media/DownloadChunk"); err != nil {
+			t.Fatal(err)
+		}
+		if req.Resource.SessionToken != "legacy" || req.SessionToken != tc.top {
+			t.Fatal("mutated caller request")
+		}
 	}
 }

@@ -132,6 +132,14 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 		token = message.Get(field).String()
 		message.Clear(field)
 	}
+	if chunk, ok := wireRequest.(*mediapb.DownloadChunkRequest); ok && chunk.Resource != nil {
+		// Older chat callers populated only the nested field. Authenticate
+		// through the HTTP header and never serialize either credential.
+		if token == "" && chunk.Resource.PostId == "" {
+			token = chunk.Resource.SessionToken
+		}
+		chunk.Resource.SessionToken = ""
+	}
 	data, err := json.Marshal(wireRequest)
 	if err != nil {
 		return nil, fmt.Errorf("encode %s request: %w", route, err)

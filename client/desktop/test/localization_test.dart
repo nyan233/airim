@@ -86,6 +86,17 @@ void main() {
       expect(strings.errorText(auth), strings.sessionExpired);
       expect(
         strings.errorText(
+          CoreException(
+            'gateway',
+            gateway.ErrorCode.GATEWAY_UNAUTHENTICATED.value,
+            _diagnostic,
+            httpStatus: 401,
+          ),
+        ),
+        strings.sessionExpired,
+      );
+      expect(
+        strings.errorText(
           const CoreException('client', -1, 'invalid contact QR'),
         ),
         strings.networkError,

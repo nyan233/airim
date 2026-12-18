@@ -12,6 +12,7 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
+	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -99,8 +100,9 @@ func TestContactJourney(t *testing.T) {
 		t.Fatal("preview changed relationship")
 	}
 	_, err = g.Invoke(ctx, &contactpb.ApplyRequest{SessionToken: "bad", ContactId: y, RequestId: "invalid"}, "contact/Apply")
-	if !errors.As(err, &ue) || ue.Code != userpb.ErrorCode_USER_UNAUTHENTICATED || ue.Source != "user" {
-		t.Fatalf("lost downstream error: %v", err)
+	var ge *core.GatewayError
+	if !errors.As(err, &ge) || ge.Code != gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED || ge.Source != "gateway" {
+		t.Fatalf("lost gateway authentication error: %v", err)
 	}
 	wait := func(match func(*clientpb.RuntimeEvent) bool) {
 		timer := time.NewTimer(12 * time.Second)

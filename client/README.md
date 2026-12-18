@@ -96,7 +96,7 @@ return runtime.Send(ctx, peerID, "你好")
 
 ## C 和 WebAssembly 的 protobuf 接口
 
-两种绑定都接受 `InvokeRequest`，返回 `InvokeResponse`。请求的 `Any` 包装该方法对应的 PB 类型，成功时解包响应的 `Any`，失败时读取 `ServiceError` 的来源、数值错误码和说明。HTTP 错误可能还包含 `http_status`、`request_id` 和 `retry_after`（原始 HTTP 响应头），网关限流返回 `GATEWAY_RATE_LIMITED`。事件接口返回 `RuntimeEvent`。[调用协议](../pb/client/protocol.proto) · [事件协议](../pb/client/runtime.proto)
+两种绑定都接受 `InvokeRequest`，返回 `InvokeResponse`。请求的 `Any` 包装该方法对应的 PB 类型，成功时解包响应的 `Any`，失败时读取 `ServiceError` 的来源、数值错误码和说明。HTTP 错误可能还包含 `http_status`、`request_id` 和 `retry_after`（原始 HTTP 响应头）。网关限流返回 HTTP 429 和 `GATEWAY_RATE_LIMITED`，需要登录的接口在会话失效时返回 HTTP 401 和 `GATEWAY_UNAUTHENTICATED`。事件接口返回 `RuntimeEvent`。[调用协议](../pb/client/protocol.proto) · [事件协议](../pb/client/runtime.proto)
 
 生成 Dart 或其他语言的绑定时，以仓库根目录的 `pb/` 作为 Protobuf 导入根目录。下列命令可从仓库根目录导出包含公共请求、事件及依赖类型的描述符集，用于检查类型或接入宿主的代码生成流程。
 
