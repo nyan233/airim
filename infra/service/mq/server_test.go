@@ -199,6 +199,9 @@ func waitFor(t *testing.T, fn func() bool) {
 func stateIs(s *Server, offset uint64, state pb.DeliveryState) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if offset < s.cursorCache[partitionKey("business", 0)] {
+		return state == pb.DeliveryState_COMPLETED
+	}
 	d := s.states[deliveryKey("business", 0, offset)]
 	return d != nil && d.State == state
 }
@@ -352,7 +355,9 @@ func TestUnknownRPCResultBlocksOrderedPartitionAndRecovery(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatal("overlapped uncertain attempt")
 	}
-	// Simulate the durable marker left by a process that exits during an RPC.
+	// Wait for the attempt (including its completion log) before mutating
+	// the otherwise immutable delivery to simulate a crash during the RPC.
+	s.workers.Wait()
 	d := s.states[deliveryKey("business", 0, 0)]
 	d.State = pb.DeliveryState_INFLIGHT
 	if err := s.save(context.Background(), deliveryKey("business", 0, 0), d); err != nil {

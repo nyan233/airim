@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"time"
 
 	"github.com/nyan233/airim/infra/internal/nsqd"
@@ -157,6 +158,48 @@ func (s *Server) finishFlow(job *deliveryJob) {
 			head.flow.ready = append(head.flow.ready, head.offset)
 		}
 	}
+}
+
+func (s *Server) schedule(ctx context.Context) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var next time.Time
+	if !s.ready || s.draining || s.fatal != nil || ctx.Err() != nil {
+		return next
+	}
+	for _, sub := range s.catalog.Subscriptions {
+		topic := s.topic(sub.Topic)
+		ordered := topic.Mode == pb.DeliveryMode_ORDERED
+		for p := uint32(0); p < topic.Partitions; p++ {
+			if paused(sub, p) {
+				continue
+			}
+			f := s.subscriptionFlow(sub, p)
+			limit := int(topic.MaxInflightPerPartition)
+			// ORDERED limits *each hash* to one in flight, even when the physical
+			// partition was created by an older version with max_inflight=1.
+			if ordered {
+				limit = maxActiveRPCs
+			}
+			if f.active >= limit || s.inflight >= maxActiveRPCs {
+				continue
+			}
+			if due := s.prefetch(f, sub, p, ordered); !due.IsZero() && (next.IsZero() || due.Before(next)) {
+				next = due
+			}
+			for len(f.ready) > 0 && f.active < limit && s.inflight < maxActiveRPCs {
+				job := s.reserveJob(sub, topic, p, f)
+				s.workers.Add(1)
+				go s.runDelivery(ctx, job)
+			}
+			// The next hash may be behind a full page of blocked followers.
+			// Keep scanning without waiting for that hash's RPC to return.
+			if _, end := s.bounds(sub, p); f.loaded < end && f.active < limit && s.inflight < maxActiveRPCs {
+				s.signal()
+			}
+		}
+	}
+	return next
 }
 
 type deliveryJob struct {

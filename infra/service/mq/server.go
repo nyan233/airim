@@ -56,6 +56,8 @@ type Server struct {
 	writers         sync.WaitGroup
 	wake            chan struct{}
 	flows           map[string][]*flow
+	journal         chan *commitRequest
+	journalDone     chan struct{}
 	dirty           map[string]*pendingProgress
 	flushMu         sync.Mutex
 	engine          *diskEngine
@@ -78,6 +80,7 @@ type Server struct {
 	closeErr        error
 	stop            context.CancelFunc
 	deliver         func(context.Context, string, string, *pb.DeliveryRequest) (*pb.DeliveryResponse, error)
+	deliverBatch    func(context.Context, string, string, *pb.DeliveryBatchRequest) (*pb.DeliveryBatchResponse, error)
 }
 
 func openServer(ctx context.Context, dir, nodeID string, store catalogStore) (_ *Server, err error) {
@@ -130,8 +133,16 @@ func openServer(ctx context.Context, dir, nodeID string, store catalogStore) (_ 
 	if err = s.recover(ctx); err != nil {
 		return nil, err
 	}
+	s.journal = make(chan *commitRequest, 128)
+	s.journalDone = make(chan struct{})
+	go s.commitLoop()
 	s.deliver = func(ctx context.Context, service, method string, req *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
 		reply := new(pb.DeliveryResponse)
+		err := rpc.Call(ctx, "", service, method, req, reply)
+		return reply, err
+	}
+	s.deliverBatch = func(ctx context.Context, service, method string, req *pb.DeliveryBatchRequest) (*pb.DeliveryBatchResponse, error) {
+		reply := new(pb.DeliveryBatchResponse)
 		err := rpc.Call(ctx, "", service, method, req, reply)
 		return reply, err
 	}
@@ -156,6 +167,11 @@ func (s *Server) close() error {
 	s.writers.Wait()
 	s.workers.Wait()
 	var result error
+	if s.journal != nil {
+		close(s.journal)
+		<-s.journalDone
+		result = s.flushAsync()
+	}
 	if s.engine != nil {
 		result = errors.Join(result, s.engine.Close())
 	}

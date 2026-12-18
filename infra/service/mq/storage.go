@@ -185,8 +185,13 @@ func (s *Server) recover(ctx context.Context) error {
 			return err
 		}
 		if delivery.State == pb.DeliveryState_INFLIGHT {
-			delivery.State = pb.DeliveryState_BLOCKED
-			delivery.LastError = status(pb.ErrorCode_MQ_BUSY, "previous attempt outcome unknown after restart; verify consumer before retry")
+			sub := s.subscription(delivery.SubscriptionId)
+			if sub.GetRetryUnknown() {
+				setOutcome(sub, delivery, nil, errors.New("previous batch interrupted by restart"))
+			} else {
+				delivery.State = pb.DeliveryState_BLOCKED
+				delivery.LastError = status(pb.ErrorCode_MQ_BUSY, "previous attempt outcome unknown after restart; verify consumer before retry")
+			}
 			if err := s.save(ctx, row.Key, delivery); err != nil {
 				return err
 			}
@@ -204,13 +209,10 @@ func (s *Server) recover(ctx context.Context) error {
 			if next > s.logs[sub.Topic][partition].next {
 				return errors.New("HISTORY_LOST: channel cursor exceeds retained log")
 			}
-			// Validate progress against durable completions, and reconstruct any
-			// contiguous completed range. Never skip a missing completion.
-			for offset := start; offset < min(next, end); offset++ {
-				d := s.states[deliveryKey(sub.Id, p, offset)]
-				if d == nil || d.State != pb.DeliveryState_COMPLETED {
-					return errors.New("HISTORY_LOST: channel cursor has no durable completion record")
-				}
+			// The durable cursor is the proof of contiguous completion.
+			// Only out-of-order outcomes still need individual records.
+			if next != 0 && next < start && len(sub.ReplayRanges) == 0 {
+				return errors.New("HISTORY_LOST: cursor before retained history")
 			}
 			advanced := max(start, next)
 			for advanced < end {
@@ -224,6 +226,7 @@ func (s *Server) recover(ctx context.Context) error {
 				if err := s.engine.setCursor(ctx, sub, p, advanced); err != nil {
 					return err
 				}
+				s.releaseCompleted(sub, p, max(start, next), advanced)
 				next = advanced
 			}
 			s.cursorCache[partitionKey(sub.Id, p)] = next

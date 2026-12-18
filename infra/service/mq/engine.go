@@ -281,8 +281,37 @@ func (e *diskEngine) apply(batch *pb.StateBatch) error {
 	if err := e.validate(batch); err != nil {
 		return err
 	}
+	// Apply outcomes before cursors, irrespective of entry ordering.
 	for _, entry := range batch.Updates {
-		e.values[entry.Key] = append([]byte(nil), entry.Value...)
+		if !strings.HasPrefix(entry.Key, "cursor/") {
+			e.values[entry.Key] = entry.Value
+		}
+	}
+	for _, entry := range batch.Updates {
+		suffix, ok := strings.CutPrefix(entry.Key, "cursor/")
+		if !ok {
+			continue
+		}
+		prefix := "delivery/" + suffix + "/"
+		var from uint64
+		if old := e.values[entry.Key]; old != nil {
+			from = binary.BigEndian.Uint64(old)
+		}
+		next := binary.BigEndian.Uint64(entry.Value)
+		// A new replay may start far beyond zero.
+		if next-from > uint64(len(e.values)) {
+			end := fmt.Sprintf("%s%020d", prefix, next)
+			for k := range e.values {
+				if strings.HasPrefix(k, prefix) && k < end {
+					delete(e.values, k)
+				}
+			}
+		} else {
+			for i := from; i < next; i++ {
+				delete(e.values, fmt.Sprintf("%s%020d", prefix, i))
+			}
+		}
+		e.values[entry.Key] = entry.Value
 	}
 	return nil
 }
@@ -378,32 +407,6 @@ func cursorEntry(sub *pb.Subscription, p uint32, next uint64) *pb.StateEntry {
 
 func (e *diskEngine) setCursor(ctx context.Context, sub *pb.Subscription, p uint32, next uint64) error {
 	return e.write(ctx, cursorEntry(sub, p, next))
-}
-
-func (e *diskEngine) startAttempt(topic *pb.Topic, sub *pb.Subscription, delivery *pb.Delivery, next uint64) error {
-	part, err := e.partition(topic.Name, delivery.Location.Partition)
-	if err != nil {
-		return err
-	}
-	msg, err := part.ReadMessage(delivery.Location.Offset)
-	if err != nil {
-		return err
-	}
-	return part.GetChannel(sub.Id).StartInFlightTimeout(msg, int64(delivery.OwnerEpoch), time.Duration(sub.TimeoutMs)*time.Millisecond, next, topic.Mode == pb.DeliveryMode_ORDERED, topic.MaxInflightPerPartition)
-}
-
-func (e *diskEngine) finishAttempt(sub *pb.Subscription, delivery *pb.Delivery, next uint64, entries ...*pb.StateEntry) error {
-	part, err := e.partition(sub.Topic, delivery.Location.Partition)
-	if err != nil {
-		return err
-	}
-	msg, err := part.ReadMessage(delivery.Location.Offset)
-	if err != nil {
-		return err
-	}
-	return part.GetChannel(sub.Id).FinishMessage(int64(delivery.OwnerEpoch), msg.ID, next, func() error {
-		return e.write(context.Background(), entries...)
-	})
 }
 
 func openIdentity(dir string) ([]byte, error) {

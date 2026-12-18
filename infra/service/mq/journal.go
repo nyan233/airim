@@ -1,10 +1,87 @@
 package main
 
 import (
+	"time"
+
 	"github.com/nyan233/airim/infra/internal/nsqd"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	"google.golang.org/protobuf/proto"
 )
+
+type commitRequest struct {
+	batch *pb.StateBatch
+	job   *deliveryJob // nil for an attempt that has not run yet
+	id    nsqd.MessageID
+	next  uint64
+	done  chan error
+}
+
+// Strict consumers wait outside s.mu. Independent subscriptions and storage
+// partitions may share a single journal write without sharing a cursor.
+func (s *Server) commit(req *commitRequest) error {
+	req.done = make(chan error, 1)
+	s.journal <- req
+	return <-req.done
+}
+func (s *Server) commitLoop() {
+	defer close(s.journalDone)
+	for first := range s.journal {
+		group := []*commitRequest{first}
+		size := proto.Size(first.batch)
+		timer := time.NewTimer(time.Millisecond)
+	collect:
+		for len(group) < 64 && size < batchWriteBytes {
+			select {
+			case r := <-s.journal:
+				if r == nil {
+					break collect
+				}
+				group = append(group, r)
+				size += proto.Size(r.batch)
+			case <-timer.C:
+				break collect
+			}
+		}
+		timer.Stop()
+		s.commitGroup(group)
+	}
+}
+
+// Project replies in journal order, including multiple hashes of one log.
+// Keep attempts, each outcome and its cursor atomic across segment rotation.
+// The disk write and sync run without holding the scheduler lock.
+func (s *Server) commitGroup(group []*commitRequest) {
+	batches := make([]*pb.StateBatch, len(group))
+	pending := make(map[string]*pb.Delivery)
+	cursors := make(map[*flow]uint64)
+	s.mu.Lock()
+	for i, r := range group {
+		batches[i] = r.batch
+		job := r.job
+		if job == nil {
+			continue
+		}
+		previous, ok := cursors[job.flow]
+		if !ok {
+			previous = s.cursorCache[job.flow.key]
+		}
+		r.next = s.completedThrough(job, previous, pending)
+		if r.next > previous {
+			r.batch.Updates = append(r.batch.Updates, cursorEntry(job.sub, job.partition, r.next))
+		}
+		cursors[job.flow] = r.next
+	}
+	s.mu.Unlock()
+	err := s.engine.commit(batches)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range group {
+		if err == nil && r.job != nil {
+			err = s.applyOutcome(r.job, r.id, r.next)
+		}
+		r.done <- err
+	}
+}
 
 type pendingProgress struct {
 	sub       *pb.Subscription

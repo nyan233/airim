@@ -154,7 +154,7 @@ func (s *Server) enqueue(ctx context.Context, msg *pb.Message) receipt {
 	if part.buffered+len(data) > maxQueuedBytes || part.pending >= maxQueuedWrites {
 		return rejected(pb.ErrorCode_MQ_BUSY, "partition write buffer full")
 	}
-	pub := &publication{key: key, message: msg, wire: wire, partition: p, syncNow: true, done: make(chan struct{})}
+	pub := &publication{key: key, message: msg, wire: wire, partition: p, syncNow: t.SyncMode == pb.SyncMode_SYNC, done: make(chan struct{})}
 	s.reserved[msg.Topic] += uint64(len(data))
 	part.buffered += len(data)
 	part.pending++
