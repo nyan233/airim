@@ -55,6 +55,7 @@ type Server struct {
 	reserved        map[string]uint64
 	writers         sync.WaitGroup
 	wake            chan struct{}
+	flows           map[string][]*flow
 	engine          *diskEngine
 	lock            *flock.Flock
 	dir, nodeID     string
@@ -91,6 +92,7 @@ func openServer(ctx context.Context, dir, nodeID string, store catalogStore) (_ 
 	s.publishing = make(map[publicationKey]*publication)
 	s.reserved = make(map[string]uint64)
 	s.wake = make(chan struct{}, 1)
+	s.flows = make(map[string][]*flow)
 	defer func() {
 		if err != nil {
 			_ = s.Close()
