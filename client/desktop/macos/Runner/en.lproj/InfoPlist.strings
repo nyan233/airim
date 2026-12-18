@@ -1,1 +1,2 @@
-"NSCameraUsageDescription" = "Scan an AirIM QR code to view a public profile.";
+"NSCameraUsageDescription" = "Scan QR codes and share video during AirIM calls.";
+"NSMicrophoneUsageDescription" = "Share your voice during AirIM calls.";

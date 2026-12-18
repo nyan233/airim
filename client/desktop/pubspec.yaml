@@ -10,6 +10,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.3
+  flutter_webrtc: ^1.8.0
   ffi: ^2.1.4
   sqlite3: ^3.9.3
   fixnum: ^1.1.1
