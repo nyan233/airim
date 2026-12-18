@@ -6,6 +6,7 @@ import (
 	"os"
 
 	db "github.com/nyan233/airim/infra/database"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	contact "github.com/nyan233/airim/service/contact/client"
 	group "github.com/nyan233/airim/service/group/client"
@@ -35,7 +36,8 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		db: store, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
+		direct: directDelivery{bus: mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), wake: make(chan struct{}, 1)},
+		db:     store, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		contacts: contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
 		groups: group.NewClient(os.Getenv("AIRIM_GROUP_ADDR")), keys: keyclient.NewClient(os.Getenv("AIRIM_KEY_ADDR")),
 		media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")),

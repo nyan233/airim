@@ -12,6 +12,7 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 // Run only on a disposable database. Exercise the real ORM transaction and
@@ -24,7 +25,8 @@ func TestStreamExpiryDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	s.direct.jobs = make(chan directHint, 68)
+	bus := new(recordingBus)
+	s.direct.bus = bus
 	now := time.Now()
 	target := conversationTarget{owner: now.UnixNano(), peer: now.UnixNano() - 1}
 	var streamID int64
@@ -56,16 +58,19 @@ func TestStreamExpiryDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(s.direct.jobs) != 65 {
-		t.Fatalf("expected 65 private end hints, got %d", len(s.direct.jobs))
+	if len(bus.messages) != 65 {
+		t.Fatalf("expected 65 private end hints, got %d", len(bus.messages))
 	}
 	seen := make(map[int64]bool)
-	for range 65 {
-		h := <-s.direct.jobs
-		if h.kind != blockWritten || h.userID != target.peer || h.peerID != target.owner || h.blockID != 3 || h.msgID < 1 || h.msgID > 65 || seen[h.msgID] {
-			t.Fatalf("invalid block hint: %+v", h)
+	for _, m := range bus.messages {
+		h := new(pb.NotificationHint)
+		if proto.Unmarshal(m.Payload, h) != nil || m.EventType != blockWritten || m.PartitionKey != fmt.Sprint(target.peer) || h.PeerId != target.owner || h.GetBlockId() != 3 || h.MsgId < 1 || h.MsgId > 65 || seen[h.MsgId] {
+			t.Fatalf("bad block hint %v", m)
 		}
-		seen[h.msgID] = true
+		seen[h.MsgId] = true
+	}
+	if len(seen) != 65 {
+		t.Fatal("missing end hints")
 	}
 	for n := int64(1); n <= 67; n++ {
 		row, err := db.First[model.Meta](ctx, s.db, eq("record_key", key(streamID, n)))

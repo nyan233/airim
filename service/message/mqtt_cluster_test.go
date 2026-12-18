@@ -17,9 +17,12 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 
 	"github.com/nyan233/airim/infra/database/dbtest"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/infra/session"
+	msg "github.com/nyan233/airim/service/message/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	jjs "github.com/nyan233/jjs-go"
@@ -56,7 +59,8 @@ func TestProcessMQTTCluster(t *testing.T) {
 			t.Fatalf("build %s: %v %s", mod, err, out)
 		}
 	}
-	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/mqtt", "./cmd/mqttcheck")
+	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/mq", "./service/mqtt", "./cmd/mqttcheck")
+	build("service/message", "-o", filepath.Join(bin, "message"+ext), "./cmd")
 	build("service/user", "-o", filepath.Join(bin, "user"+ext), "./cmd")
 	port := func() int {
 		t.Helper()
@@ -68,7 +72,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		return l.Addr().(*net.TCPAddr).Port
 	}
 	var registry []rpc.Service
-	for _, name := range []string{"metakv", "user"} {
+	for _, name := range []string{"metakv", "mq", "message", "user"} {
 		registry = append(registry, rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: port()}}})
 	}
 	type broker struct{ file, addr, url string }
@@ -88,6 +92,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 	a, b := config("a"), config("b")
 	for key, value := range map[string]string{
 		"AIRIM_SERVICES_FILE": a.file, "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1",
+		"AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_MESSAGE_HOST": "127.0.0.1", "AIRIM_MQ_ADDR": "", "AIRIM_BOT_EVENTS": "off",
 		"AIRIM_USER_HOST":       "127.0.0.1",
 		"AIRIM_MQTT_RPC_ADDRS":  a.addr + "," + b.addr,
 		"AIRIM_METAKV_HOST":     "127.0.0.1",
@@ -203,7 +208,13 @@ func TestProcessMQTTCluster(t *testing.T) {
 		tok := c.Subscribe(auth.MqttTopic, 1, func(_ paho.Client, m paho.Message) {
 			var n mqttpb.Notification
 			if proto.Unmarshal(m.Payload(), &n) == nil && n.EventType == "message.new" {
-				ch <- n.EventId
+				var hint msg.NotificationHint
+				if proto.Unmarshal(n.Payload, &hint) == nil && len(hint.Updates) == 2 {
+					a, b := hint.Updates[0], hint.Updates[1]
+					ch <- fmt.Sprintf("merged-%d-%d-%d-%d", a.ConversationId, a.LastMsgId, b.ConversationId, b.LastMsgId)
+				} else {
+					ch <- n.EventId
+				}
 			}
 		})
 		if !tok.WaitTimeout(4*time.Second) || tok.Error() != nil {
@@ -224,17 +235,33 @@ func TestProcessMQTTCluster(t *testing.T) {
 		}
 		return nil
 	}
-	server := &Server{users: users, mqtt: mqtt.NewClient("")}
-	server.direct.start(ctx, server.deliver)
-	send := func(id string, expected ...<-chan string) {
+	start("mq", "mq-test", a.file)
+	start("message", "message-test", a.file)
+	bus := mq.NewClient("")
+	wait("private push subscription", func() bool {
+		sub, err := bus.GetSubscription(ctx, &mqpb.AdminRequest{SubscriptionId: pushSubscription})
+		return err == nil && len(sub.Subscriptions) == 1 && sub.Subscriptions[0].BatchSize == 500
+	})
+	sendFrom := func(id, device string, expected ...<-chan string) {
 		t.Helper()
 		attempt, stop := context.WithTimeout(ctx, 5*time.Second)
 		defer stop()
-		server.direct.submit(directHint{eventID: id, kind: "message.new", userID: uid, peerID: 2, msgID: 11})
-		wait("push finished", func() bool { return server.direct.pending.Load() == 0 })
-		if server.direct.failed.Load() != 0 || server.direct.dropped.Load() != 0 {
-			t.Fatalf("failed or dropped push %s", id)
+		h := newTestHint(uid, 2, 9, 11)
+		h.eventID = id
+		h.excludeDeviceID = device
+		event, err := h.event()
+		if err != nil {
+			t.Fatal(err)
 		}
+		res, err := bus.PublishBatch(attempt, &mqpb.PublishBatchRequest{Messages: []*mqpb.Message{event}})
+		if err != nil || len(res.Results) != 1 || res.Results[0].GetLocation() == nil {
+			t.Fatalf("publish private hint: %v %v", res, err)
+		}
+		loc := res.Results[0].Location
+		wait("push acknowledged", func() bool {
+			reply, err := bus.GetDelivery(ctx, &mqpb.AdminRequest{SubscriptionId: pushSubscription, Partition: loc.Partition, Offset: loc.Offset})
+			return err == nil && len(reply.Deliveries) == 1 && reply.Deliveries[0].State == mqpb.DeliveryState_COMPLETED
+		})
 		for _, ch := range expected {
 			select {
 			case got := <-ch:
@@ -246,6 +273,10 @@ func TestProcessMQTTCluster(t *testing.T) {
 			}
 		}
 	}
+	send := func(id string, expected ...<-chan string) {
+		t.Helper()
+		sendFrom(id, "", expected...)
+	}
 	old, oldCh := connect(a, phone)
 	_, otherCh := connect(a, desktop)
 	wait("two routes on A", func() bool {
@@ -253,6 +284,9 @@ func TestProcessMQTTCluster(t *testing.T) {
 	})
 	initial := route(phone.DeviceId)
 	startBroker("mqtt-b", b)
+	// Any echo will appear ahead of the next expected event on its socket.
+	sendFrom("desktop-origin", desktop.DeviceId, oldCh)
+	sendFrom("phone-origin", phone.DeviceId, otherCh)
 	send("before-move", oldCh, otherCh)
 	wait("both brokers discoverable", func() bool { found, err := rpc.Discover(ctx, "mqtt"); return err == nil && len(found) == 2 })
 	current, newCh := connect(b, phone)
@@ -261,12 +295,61 @@ func TestProcessMQTTCluster(t *testing.T) {
 		return r.GetNodeId() == "mqtt-b" && r.ConnectionId != initial.ConnectionId && r.PresenceVersion > initial.PresenceVersion
 	})
 	wait("old connection closed", func() bool { return !old.IsConnectionOpen() })
+	sendFrom("phone-origin-after-move", phone.DeviceId, otherCh)
+	sendFrom("desktop-origin-after-move", desktop.DeviceId, newCh)
 	send("during-move", otherCh, newCh)
+	t.Log("sender's other device received the hint without an echo on either broker")
 	select {
 	case id := <-oldCh:
 		t.Fatalf("old connection received %s", id)
 	default:
 	}
+	// Fill one partition with exactly 500 pending events without relying
+	// on scheduler timing. Each connected device should receive one PUBLISH.
+	adminReq := &mqpb.AdminRequest{SubscriptionId: pushSubscription, ExpectedVersion: 1, OperationId: "pause-private", Reason: "test full batch"}
+	if _, err := bus.PauseDelivery(ctx, adminReq); err != nil {
+		t.Fatal(err)
+	}
+	var partition uint32
+	for part := range 5 {
+		batch := new(mqpb.PublishBatchRequest)
+		for i := range 100 {
+			id := int64(part*100 + i)
+			m, err := newTestHint(uid, 40+id%2, 23+id%2, id+1).event()
+			if err != nil {
+				t.Fatal(err)
+			}
+			batch.Messages = append(batch.Messages, m)
+		}
+		res, err := bus.PublishBatch(ctx, batch)
+		if err != nil || len(res.Results) != 100 {
+			t.Fatal("publish batch", err)
+		}
+		for i, r := range res.Results {
+			if part == 0 && i == 0 {
+				partition = r.GetLocation().GetPartition()
+			}
+			if r.GetLocation() == nil || r.Location.Partition != partition {
+				t.Fatal("user split across partitions")
+			}
+		}
+	}
+	adminReq.OperationId = "resume-private"
+	adminReq.ExpectedVersion = 2
+	if _, err := bus.ResumeDelivery(ctx, adminReq); err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range []<-chan string{otherCh, newCh} {
+		select {
+		case got := <-ch:
+			if got != "merged-23-499-24-500" {
+				t.Fatalf("expected two high watermarks, got %s", got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("missing coalesced push")
+		}
+	}
+	t.Log("500 events in two conversations produced one notification on each broker")
 	send("split", otherCh, newCh)
 	// Even when sent to the right node, a stale connection generation must
 	// return an identifiable conflict and never reach the new socket.

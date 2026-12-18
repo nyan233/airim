@@ -322,6 +322,7 @@ services:
       postgres: {condition: service_healthy}
       user: {condition: service_healthy}
       contact: {condition: service_healthy}
+      mq: {condition: service_healthy}
       mqtt: {condition: service_healthy}
       group: {condition: service_healthy}
       media: {condition: service_healthy}

@@ -10,9 +10,30 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
+	"github.com/spaolacci/murmur3"
 	"google.golang.org/protobuf/proto"
-	"time"
 )
+
+type recordingBus struct {
+	pushBus
+	messages []*mqpb.Message
+	reject   string
+	topic    *mqpb.Topic
+	sub      *mqpb.Subscription
+}
+
+func (b *recordingBus) PublishBatch(_ context.Context, req *mqpb.PublishBatchRequest) (*mqpb.PublishBatchResponse, error) {
+	res := new(mqpb.PublishBatchResponse)
+	for _, m := range req.Messages {
+		if m.EventId == b.reject {
+			res.Results = append(res.Results, &mqpb.PublishResponse{Status: &mqpb.Status{Source: "mq", Code: int32(mqpb.ErrorCode_MQ_BUSY)}})
+			continue
+		}
+		b.messages = append(b.messages, m)
+		res.Results = append(res.Results, &mqpb.PublishResponse{Location: &mqpb.Location{Topic: m.Topic}})
+	}
+	return res, nil
+}
 
 func testPushBatch(t *testing.T, hints ...directHint) *mqpb.DeliveryBatchRequest {
 	t.Helper()
@@ -116,83 +137,47 @@ func TestPush500UsersRespectLookupLimit(t *testing.T) {
 		t.Fatal(err, calls)
 	}
 }
-func TestDirectWorkersBoundedAndNonBlocking(t *testing.T) {
+func TestPartialPublishKeepsOnlyUnconfirmedHints(t *testing.T) {
 	var q directDelivery
-	entered := make(chan struct{}, directWorkers)
-	release := make(chan struct{})
-	q.start(t.Context(), func(ctx context.Context, hint directHint) error {
-		if hint.kind == "slow" {
-			entered <- struct{}{}
-			select {
-			case <-release:
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}
-		return errors.New("broker unavailable")
-	})
-	for range directWorkers {
-		q.submit(directHint{kind: "slow"})
-	}
-	timeout := time.After(3 * time.Second)
-	for range directWorkers {
-		select {
-		case <-entered:
-		case <-timeout:
-			t.Fatal("workers did not start")
-		}
-	}
-	done := make(chan struct{})
-	go func() {
-		for range directCapacity + 1 {
-			q.submit(directHint{})
-		}
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-timeout:
-		t.Fatal("full queue held up the sender")
-	}
-	if q.dropped.Load() != 1 || q.pending.Load() != directWorkers+directCapacity {
-		t.Fatalf("dropped %d, pending %d", q.dropped.Load(), q.pending.Load())
-	}
-	close(release)
-	for q.pending.Load() != 0 {
-		select {
-		case <-timeout:
-			t.Fatal("failed RPCs did not release workers")
-		case <-time.After(time.Millisecond):
-		}
-	}
-	if q.failed.Load() != directWorkers+directCapacity {
-		t.Fatalf("failed RPC count %d", q.failed.Load())
+	b := &recordingBus{reject: "u1-c9-m1"}
+	q.bus = b
+	req := testPushBatch(t, newTestHint(1, 2, 9, 1), newTestHint(2, 1, 9, 1))
+	batch := &mqpb.PublishBatchRequest{Messages: []*mqpb.Message{req.Items[0].Message, req.Items[1].Message}}
+	failed, err := q.publish(t.Context(), batch)
+	if err == nil || len(failed) != 1 || failed[0].EventId != b.reject || failed[0].PartitionKey != "1" || len(b.messages) != 1 || b.messages[0].PartitionKey != "2" {
+		t.Fatal(failed, err)
 	}
 }
 
-func TestDirectWorkerUsesServiceLifetime(t *testing.T) {
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	var q directDelivery
-	active := make(chan context.Context, 1)
-	q.start(ctx, func(attempt context.Context, _ directHint) error {
-		active <- attempt
-		<-attempt.Done()
-		return attempt.Err()
-	})
-	q.submit(directHint{})
-	select {
-	case attempt := <-active:
-		if _, ok := attempt.Deadline(); !ok {
-			t.Fatal("no RPC deadline")
-		}
-		stop()
-		select {
-		case <-attempt.Done():
-		case <-time.After(time.Second):
-			t.Fatal("push outlived service cancellation")
-		}
-	case <-time.After(time.Second):
-		t.Fatal("push did not start")
+func (b *recordingBus) CreateTopic(_ context.Context, r *mqpb.AdminRequest) (*mqpb.AdminResponse, error) {
+	b.topic = r.TopicConfig
+	return &mqpb.AdminResponse{}, nil
+}
+
+func (b *recordingBus) CreateSubscription(_ context.Context, r *mqpb.AdminRequest) (*mqpb.AdminResponse, error) {
+	b.sub = r.SubscriptionConfig
+	return &mqpb.AdminResponse{}, nil
+}
+
+func TestPrivatePushRoutingAndLegacyRetry(t *testing.T) {
+	b := new(recordingBus)
+	q := &directDelivery{bus: b}
+	if err := q.subscribe(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if b.topic.Partitions != 1 || b.topic.Mode != mqpb.DeliveryMode_CONCURRENT || b.topic.SyncMode != mqpb.SyncMode_ASYNC || b.topic.MaxInflightPerPartition != 16 || !b.sub.RetryUnknown || b.sub.BatchSize != 500 || b.sub.Topic != b.topic.Name {
+		t.Fatal(b.topic, b.sub)
+	}
+	r := testPushBatch(t, newTestHint(7, 3, 13, 5), newTestHint(7, 4, 14, 6), newTestHint(3, 7, 13, 5))
+	m := r.Items[0].Message
+	if m.Topic != b.topic.Name || m.PartitionKey != "7" || m.Hash != murmur3.Sum64([]byte("7")) || m.Hash != r.Items[1].Message.Hash || m.Hash == r.Items[2].Message.Hash {
+		t.Fatal("expected a hash of the recipient across conversations")
+	}
+	m.Topic, m.Hash = legacyPushTopic, 0
+	if failed, err := q.publish(t.Context(), &mqpb.PublishBatchRequest{Messages: []*mqpb.Message{m}}); err != nil || len(failed) != 0 {
+		t.Fatal("could not retire legacy retry", failed, err)
+	}
+	if _, err := groupPush(&mqpb.DeliveryBatchRequest{Items: r.Items[:1]}); err != nil {
+		t.Fatal("legacy backlog rejected", err)
 	}
 }

@@ -2,6 +2,8 @@ package message
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -10,6 +12,7 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	"github.com/spaolacci/murmur3"
 	"google.golang.org/protobuf/proto"
@@ -22,10 +25,17 @@ const (
 	pushBatchSize    = 500
 )
 
-const (
-	directWorkers  = 16
-	directCapacity = 2048
-)
+type pushBus interface {
+	CreateTopic(context.Context, *mqpb.AdminRequest) (*mqpb.AdminResponse, error)
+	CreateSubscription(context.Context, *mqpb.AdminRequest) (*mqpb.AdminResponse, error)
+	PublishBatch(context.Context, *mqpb.PublishBatchRequest) (*mqpb.PublishBatchResponse, error)
+}
+
+type directDelivery struct {
+	bus                                                         pushBus
+	wake                                                        chan struct{}
+	published, deferred, lost, consumed, notifications, retried atomic.Uint64
+}
 
 // A hint contains only a sync reference, never the message body.
 type directHint struct {
@@ -34,6 +44,21 @@ type directHint struct {
 	excludeDeviceID                        string
 }
 type directHints []directHint
+
+func (q *directDelivery) subscribe(ctx context.Context) error {
+	_, err := q.bus.CreateTopic(ctx, &mqpb.AdminRequest{
+		TopicConfig: &mqpb.Topic{Name: pushTopic, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
+		OperationId: "message.private.push.topic.v2", Reason: "private device sync hints by recipient",
+	})
+	if err != nil {
+		return err
+	}
+	_, err = q.bus.CreateSubscription(ctx, &mqpb.AdminRequest{
+		SubscriptionConfig: &mqpb.Subscription{Id: pushSubscription, Topic: pushTopic, TargetService: ServiceName, TargetMethod: "HandlePrivatePush", TimeoutMs: 10000, RetryIntervalMs: 250, BatchSize: pushBatchSize, RetryUnknown: true},
+		OperationId:        "message.private.push.subscription.v2", Reason: "coalesce private sync hints per recipient",
+	})
+	return err
+}
 
 func (h directHint) event() (*mqpb.Message, error) {
 	hint := &pb.NotificationHint{PeerId: h.peerID, MsgId: h.msgID}
@@ -52,65 +77,157 @@ func (h directHint) event() (*mqpb.Message, error) {
 	return &mqpb.Message{Hash: murmur3.Sum64([]byte(userKey)), EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: pushTopic, PartitionKey: userKey, EventType: h.kind, SchemaVersion: 1, Payload: payload}, nil
 }
 
-// The database may rerun the callback after a conflict. Only hand off hints
-// produced by the attempt that actually committed, including on an idempotent
-// retry that finds the message already written and produces no new hints.
+// The DB may rerun the callback. Publish only the committed attempt, even
+// when an idempotent retry found an existing message and produced no events.
 func (s *Server) writeWithHints(ctx context.Context, write func(*db.Tx, *directHints) error) error {
 	var hints directHints
 	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		hints = hints[:0]
 		return write(tx, &hints)
 	})
-	if err == nil {
-		for _, hint := range hints {
-			s.direct.submit(hint)
+	if err != nil {
+		return err
+	}
+	for len(hints) > 0 {
+		n := min(100, len(hints))
+		req := &mqpb.PublishBatchRequest{}
+		for _, h := range hints[:n] {
+			m, err := h.event()
+			if err != nil {
+				s.direct.lost.Add(1)
+				slog.ErrorContext(ctx, "encode private hint", "error", err)
+				continue
+			}
+			req.Messages = append(req.Messages, m)
+		}
+		hints = hints[n:]
+		if len(req.Messages) > 0 {
+			s.handoff(context.WithoutCancel(ctx), req)
 		}
 	}
-	return err
+	return nil
 }
 
-type directDelivery struct {
-	consumed, notifications, retried atomic.Uint64
-	jobs                             chan directHint
-	pending                          atomic.Int64
-	failed, dropped                  atomic.Uint64
-}
-
-// A slow or unavailable broker must not block a committed write. Clients
-// reconcile from their sync cursors on reconnect and during normal use.
-func (q *directDelivery) submit(hint directHint) {
-	q.pending.Add(1)
-	select {
-	case q.jobs <- hint:
-	default:
-		q.pending.Add(-1)
-		q.dropped.Add(1)
+// PublishBatch is not atomic. Keep precisely the unconfirmed events and
+// reuse their stable IDs on ambiguous outcomes.
+func (q *directDelivery) publish(ctx context.Context, req *mqpb.PublishBatchRequest) ([]*mqpb.Message, error) {
+	attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	res, err := q.bus.PublishBatch(attempt, req)
+	if err != nil {
+		return req.Messages, err
 	}
-}
-
-func (q *directDelivery) start(ctx context.Context, deliver func(context.Context, directHint) error) {
-	q.jobs = make(chan directHint, directCapacity)
-	metrics.Register(ctx,
-		metrics.Gauge("message_direct_pending", "Private hints queued or being sent.", func() float64 { return float64(q.pending.Load()) }),
-		metrics.Counter("message_direct_dropped_total", "Private hints dropped on queue overflow.", func() float64 { return float64(q.dropped.Load()) }),
-		metrics.Counter("message_direct_failed_total", "Private hints whose delivery returned an error.", func() float64 { return float64(q.failed.Load()) }),
-	)
-	for range directWorkers {
-		go func() {
-			for ctx.Err() == nil {
-				select {
-				case <-ctx.Done():
-					return
-				case hint := <-q.jobs:
-					attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-					err := deliver(attempt, hint)
-					cancel()
-					if err != nil {
-						q.failed.Add(1)
-					}
-					q.pending.Add(-1)
-				}
+	if len(res.GetResults()) != len(req.Messages) {
+		return req.Messages, errors.New("incomplete MQ publish response")
+	}
+	var failed []*mqpb.Message
+	for i, r := range res.Results {
+		if r.GetLocation() == nil || r.Location.Topic != req.Messages[i].Topic || r.RPCError() != nil {
+			failed = append(failed, req.Messages[i])
+			err = r.RPCError()
+			if err == nil {
+				err = errors.New("missing MQ publish location")
 			}
-		}()
+		}
 	}
+	q.published.Add(uint64(len(req.Messages) - len(failed)))
+	return failed, err
+}
+
+func (s *Server) handoff(ctx context.Context, req *mqpb.PublishBatchRequest) {
+	failed, err := s.direct.publish(ctx, req)
+	if len(failed) == 0 {
+		return
+	}
+	// Avoid a second database write on healthy traffic. Only an unavailable
+	// MQ or a partial result needs a durable retry record.
+	slog.WarnContext(ctx, "private push handoff deferred", "events", len(failed), "error", err)
+	retry, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	data, err := proto.Marshal(&mqpb.PublishBatchRequest{Messages: failed})
+	if err == nil {
+		_, err = s.db.Insert(retry, &model.PushRetry{Id: failed[0].EventId, Payload: data})
+	}
+	if err != nil {
+		s.direct.lost.Add(uint64(len(failed)))
+		slog.ErrorContext(ctx, "could not persist unpublished private hints", "events", len(failed), "error", err)
+		return
+	}
+	s.direct.deferred.Add(uint64(len(failed)))
+	select {
+	case s.direct.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Server) flushPushRetries(ctx context.Context) error {
+	n := uint32(64)
+	for ctx.Err() == nil {
+		var rows []model.PushRetry
+		if err := s.db.Select(ctx, &rows, db.Query{Order: []db.Order{{Column: "id"}}, Limit: &n}); err != nil {
+			return err
+		}
+		for _, r := range rows {
+			req := new(mqpb.PublishBatchRequest)
+			if err := proto.Unmarshal(r.Payload, req); err != nil {
+				return err
+			}
+			if _, err := s.direct.publish(ctx, req); err != nil {
+				return err
+			}
+			if _, err := s.db.Delete(ctx, &r, eq("id", r.Id)); err != nil {
+				return err
+			}
+		}
+		if len(rows) < int(n) {
+			return nil
+		}
+	}
+	return ctx.Err()
+}
+
+// Bootstrap and recover once on restart. Wake only after a failed handoff.
+// Losing or coalescing a wakeup does not lose any queued event.
+func (s *Server) recoverPush(ctx context.Context) {
+	subscribed := false
+	for ctx.Err() == nil {
+		var err error
+		if !subscribed {
+			setup, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err = s.direct.subscribe(setup)
+			cancel()
+			subscribed = err == nil
+		}
+		if err == nil {
+			err = s.flushPushRetries(ctx)
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			slog.WarnContext(ctx, "recover private push", "error", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.direct.wake:
+		}
+	}
+}
+
+func (q *directDelivery) register(ctx context.Context) {
+	metrics.Register(ctx,
+		metrics.Counter("message_push_published_total", "Private events accepted by MQ including retries.", func() float64 { return float64(q.published.Load()) }),
+		metrics.Counter("message_push_deferred_total", "Private events saved for MQ retry.", func() float64 { return float64(q.deferred.Load()) }),
+		metrics.Counter("message_push_lost_total", "Private events neither published nor saved for retry.", func() float64 { return float64(q.lost.Load()) }),
+		metrics.Counter("message_push_consumed_total", "Private events received including retries.", func() float64 { return float64(q.consumed.Load()) }),
+		metrics.Counter("message_push_notifications_total", "User notifications after merging.", func() float64 { return float64(q.notifications.Load()) }),
+		metrics.Counter("message_push_retry_total", "Private events returned for retry.", func() float64 { return float64(q.retried.Load()) }),
+	)
 }

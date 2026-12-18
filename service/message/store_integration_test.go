@@ -11,6 +11,8 @@ import (
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/database/dbtest"
+	"github.com/nyan233/airim/infra/rpc"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -93,7 +95,8 @@ func TestMessageStoreMigration(t *testing.T) {
 	if old, err := defaultDB.QueryRaw(ctx, "SELECT id FROM message_outbox"); err != nil || len(old.Rows) != 1 {
 		t.Fatalf("legacy private outbox modified: %v", err)
 	}
-	server.direct.jobs = make(chan directHint, 8)
+	bus := new(recordingBus)
+	server.direct.bus = bus
 	for _, spec := range schema {
 		if spec.table.Name != "message_meta" && spec.table.Name != "message_payloads" && spec.table.Name != "message_multi_block" {
 			rows, err := store.QueryRaw(ctx, "SELECT COUNT(*) FROM "+spec.table.Name)
@@ -150,8 +153,8 @@ func TestMessageStoreMigration(t *testing.T) {
 			t.Fatalf("group append: %v %v", response, err)
 		}
 	}
-	if len(server.direct.jobs) != 0 {
-		t.Fatal("group append leaked to private push workers")
+	if len(bus.messages) != 0 {
+		t.Fatal("group append leaked to private MQ")
 	}
 	// Fail the final outbox insert, after counter, metadata and body were written.
 	if _, err = store.Insert(ctx, model.GroupHint{Id: "room-m3-message.new"}); err != nil {
@@ -196,8 +199,9 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 	}
 	defer orm.Close()
 	s := &Server{db: orm}
-	s.direct.jobs = make(chan directHint, 8)
-	target := conversationTarget{owner: 9, peer: 4}
+	bus := new(recordingBus)
+	s.direct.bus = bus
+	target := conversationTarget{owner: 9, peer: 4, device: "origin"}
 	c := &stream{id: 12}
 	stage := func(tx *db.Tx, hints *directHints, msg int64) error {
 		return target.notifyMessage(ctx, tx, hints, c, msg, "message.new", 0)
@@ -208,7 +212,7 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 			return err
 		}
 		return rollback
-	}); !errors.Is(err, rollback) || len(s.direct.jobs) != 0 {
+	}); !errors.Is(err, rollback) || len(bus.messages) != 0 {
 		t.Fatalf("rolled back notification: %v", err)
 	}
 
@@ -217,7 +221,7 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 		attempt := 0
 		err := s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 			attempt++
-			if len(*hints) != 0 || len(s.direct.jobs) != 0 {
+			if len(*hints) != 0 || len(bus.messages) != 0 {
 				t.Fatal("uncommitted hint escaped its attempt")
 			}
 			if attempt == 1 {
@@ -231,16 +235,110 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 			}
 			return stage(tx, hints, 3)
 		})
-		if err != nil || attempt != 2 || (noop && len(s.direct.jobs) != 0) {
-			t.Fatalf("transaction retry: %v attempts=%d queued=%d", err, attempt, len(s.direct.jobs))
+		if err != nil || attempt != 2 || (noop && len(bus.messages) != 0) {
+			t.Fatalf("transaction retry: %v attempts=%d queued=%d", err, attempt, len(bus.messages))
 		}
 	}
-	if len(s.direct.jobs) != 2 {
-		t.Fatalf("expected exactly two hints, got %d", len(s.direct.jobs))
+	if len(bus.messages) != 2 {
+		t.Fatal("expected both events")
 	}
-	low, high := <-s.direct.jobs, <-s.direct.jobs
-	if low != (directHint{eventID: "c12-m3-message.new-low", kind: "message.new", userID: 4, peerID: 9, msgID: 3}) ||
-		high != (directHint{eventID: "c12-m3-message.new-high", kind: "message.new", userID: 9, peerID: 4, msgID: 3}) {
-		t.Fatalf("wrong pair: %+v %+v", low, high)
+	for i, h := range []directHint{
+		{eventID: "c12-m3-message.new-low", kind: "message.new", userID: 4, peerID: 9, convID: 12, msgID: 3},
+		{eventID: "c12-m3-message.new-high", kind: "message.new", userID: 9, peerID: 4, convID: 12, msgID: 3},
+	} {
+		want, err := h.event()
+		if err != nil || !proto.Equal(want, bus.messages[i]) {
+			t.Fatal(err, bus.messages[i])
+		}
+	}
+}
+
+func TestPrivateMQRecoveryAndBatchSync(t *testing.T) {
+	dbtest.Isolate(t)
+	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "7", RBACKey: "im:7", DeviceID: "phone"})
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := &recordingBus{reject: "u7-c2-m1"}
+	s.direct.bus = bus
+	own := newTestHint(7, 3, 2, 1)
+	own.excludeDeviceID = "phone"
+	req := testPushBatch(t, newTestHint(3, 7, 2, 1), own)
+	s.handoff(ctx, &mqpb.PublishBatchRequest{Messages: []*mqpb.Message{req.Items[0].Message, req.Items[1].Message}})
+	s.Close()
+	s, err = NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.direct.bus = bus
+	if err := s.flushPushRetries(ctx); err == nil {
+		t.Fatal("forgot unconfirmed event")
+	}
+	bus.reject = ""
+	for range 2 {
+		if err := s.flushPushRetries(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(bus.messages) != 2 || bus.messages[0].PartitionKey != "3" || !proto.Equal(bus.messages[1], req.Items[1].Message) {
+		t.Fatal("failed to recover one missing target", bus.messages)
+	}
+	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		for _, peer := range []int64{1, 2} {
+			c, err := (conversationTarget{owner: 7, peer: peer}).create(ctx, tx)
+			if err != nil {
+				return err
+			}
+			c.latest = 26
+			if err := c.advance(ctx, tx); err != nil {
+				return err
+			}
+			for id := int64(1); id <= c.latest; id++ {
+				row := model.Meta{Key: key(c.id, id), ConversationId: c.id, MsgId: id, SenderId: peer, ClientMsgId: fmt.Sprint(id), RevokedAtMs: 1}
+				if _, err := tx.Insert(ctx, &row); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sync := &pb.BatchSyncRequest{Positions: []*pb.SyncPosition{{PeerId: 2}, {PeerId: 1}}}
+	first, err := s.BatchSync(ctx, sync)
+	if err != nil || len(first.Pages) != 2 {
+		t.Fatal(err, first)
+	}
+	for i, p := range first.Pages {
+		if p.PeerId != sync.Positions[i].PeerId || p.Page.Cursor != 25 || !p.Page.HasMore || len(p.Page.Messages) != 25 || p.Page.Messages[0].SenderId != p.PeerId {
+			t.Fatal(p)
+		}
+		sync.Positions[i].After = p.Page.Cursor
+		sync.Positions[i].ConfirmAfter = true
+	}
+	sync.Positions[1].After = 28
+	if _, err := s.BatchSync(ctx, sync); err == nil {
+		t.Fatal("invalid cursor accepted")
+	}
+	old, err := s.Sync(ctx, &pb.SyncRequest{PeerId: 2})
+	if err != nil || old.GetMessages()[0].MsgId != 1 {
+		t.Fatal("partial confirmation escaped rollback", old, err)
+	}
+	sync.Positions[1].After = 25
+	second, err := s.BatchSync(ctx, sync)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range second.Pages {
+		if p.Page.Cursor != 27 || p.Page.HasMore || len(p.Page.Messages) != 2 {
+			t.Fatal(p)
+		}
+		original, err := s.Sync(ctx, &pb.SyncRequest{PeerId: p.PeerId})
+		if err != nil || !proto.Equal(original, p.Page) {
+			t.Fatal("wrong acknowledgement", err, original)
+		}
 	}
 }

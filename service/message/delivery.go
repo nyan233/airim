@@ -24,45 +24,32 @@ func (t conversationTarget) notifyMessage(ctx context.Context, tx *db.Tx, hints 
 	}
 	prefix := fmt.Sprintf("c%d-m%d-%s", c.id, msgID, event)
 	low, high := min(t.owner, t.peer), max(t.owner, t.peer)
-	*hints = append(*hints,
-		directHint{eventID: prefix + "-low", userID: low, peerID: high, msgID: msgID, kind: event},
-		directHint{eventID: prefix + "-high", userID: high, peerID: low, msgID: msgID, kind: event},
-	)
+	add := func(suffix string, userID, peerID int64) {
+		h := directHint{eventID: prefix + suffix, userID: userID, peerID: peerID, convID: c.id, msgID: msgID, kind: event}
+		*hints = append(*hints, h)
+	}
+	add("-low", low, high)
+	add("-high", high, low)
 	return nil
 }
 
-// StartDelivery starts the private push workers and independent group and bot loops.
+// StartDelivery starts the private MQ subscription and independent group and bot loops.
 func (s *Server) StartDelivery(ctx context.Context) {
-	s.direct.start(ctx, s.deliver)
+	s.direct.register(ctx)
+	go s.recoverPush(ctx)
 	go s.deliverGroupLoop(ctx)
 	go s.scanStreams(ctx)
 	go s.publishBotEvents(ctx)
 }
 
-func (s *Server) deliver(ctx context.Context, hint directHint) error {
-	if hint.kind == "message.peer_read" {
-		share, err := s.receiptsAllowed(ctx, hint.userID, hint.peerID)
-		if err != nil || !share {
-			return err
-		}
-	}
-	notice := &pb.NotificationHint{PeerId: hint.peerID, MsgId: hint.msgID}
-	if hint.kind == blockWritten {
-		notice.BlockId = proto.Int64(hint.blockID)
-	}
-	payload, err := proto.Marshal(notice)
-	if err != nil {
-		return err
-	}
-	notification := &mqttpb.Notification{EventId: hint.eventID, EventType: hint.kind, SchemaVersion: 1, Payload: payload}
-	return s.publishHint(ctx, hint.userID, notification)
-}
-
-func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {
+func normalizeHint(notification *mqttpb.Notification) {
 	// Storage keys are colon-delimited. MQTT event identifiers allow only name characters.
 	if notification.EventType == blockWritten {
 		notification.EventId = strings.ReplaceAll(notification.EventId, ":", "-")
 	}
+}
+func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {
+	normalizeHint(notification)
 	return user.PublishHint(ctx, s.mqtt, s.users, userID, notification)
 }
 
