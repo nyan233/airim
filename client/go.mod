@@ -1,8 +1,8 @@
 module github.com/nyan233/airim/client
 
-go 1.24.0
+go 1.27.3
 
-toolchain go1.24.6
+toolchain go1.27.4
 
 require (
 	github.com/boombuler/barcode v1.0.2
@@ -11,6 +11,7 @@ require (
 	github.com/gdamore/tcell/v2 v2.8.1
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/nyan233/airim/infra v0.0.0
+	github.com/nyan233/airim/service/bot v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/group v0.0.0
 	github.com/nyan233/airim/service/key v0.0.0
@@ -31,7 +32,6 @@ require (
 	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/lucasb-eyer/go-colorful v1.2.0 // indirect
 	github.com/mattn/go-runewidth v0.0.16 // indirect
-	github.com/nyan233/airim/service/bot v0.0.0
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	golang.org/x/sync v0.16.0 // indirect
 	golang.org/x/sys v0.35.0 // indirect

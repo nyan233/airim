@@ -1,8 +1,8 @@
 module github.com/nyan233/airim/infra
 
-go 1.24.0
+go 1.27.3
 
-toolchain go1.24.6
+toolchain go1.27.4
 
 require (
 	github.com/eclipse/paho.mqtt.golang v1.4.3

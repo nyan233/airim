@@ -1,4 +1,4 @@
-FROM golang:1.24.6-bookworm AS build
+FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
 COPY infra/go.mod infra/go.sum ./infra/
 COPY service/user/go.mod service/user/go.sum ./service/user/

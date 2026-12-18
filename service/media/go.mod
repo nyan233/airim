@@ -1,8 +1,8 @@
 module github.com/nyan233/airim/service/media
 
-go 1.24.0
+go 1.27.3
 
-toolchain go1.24.6
+toolchain go1.27.4
 
 require (
 	github.com/nyan233/airim/infra v0.0.0
