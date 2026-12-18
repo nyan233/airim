@@ -52,9 +52,9 @@ func (c *Channel) StartInFlightTimeout(msg *Message, clientID int64, timeout tim
 	return nil
 }
 
-// FinishMessage releases an owned attempt only after the caller has durably
-// stored its outcome. A failed attempt can release the RPC slot while keeping
-// the same ordered head, so B cannot overtake failed A.
+// FinishMessage releases the owned RPC slot. The service decides when to
+// checkpoint an outcome and keeps failed ordered heads in their hash lanes.
+// A buffered cursor alone is never sufficient to reclaim log segments.
 func (c *Channel) FinishMessage(clientID int64, id MessageID, next uint64, commit func() error) error {
 	c.inFlightMutex.Lock()
 	defer c.inFlightMutex.Unlock()
