@@ -36,6 +36,7 @@ enum ErrorCode {
   GATEWAY_RATE_LIMITED = 10004;
   GATEWAY_LIMITER_UNAVAILABLE = 10005;
   GATEWAY_PERMISSION_DENIED = 10006;
+  GATEWAY_UNAUTHENTICATED = 10007;
 }
 
 // Keep the gateway's original field numbers. Code follows airim.common.Status.
@@ -85,6 +86,7 @@ message Route {
   bool overridden = 6;
   // Pass this value when updating or resetting the limit.
   uint64 version = 7;
+  bool allow_anonymous = 8;
 }
 
 message UpdateRateLimitRequest {

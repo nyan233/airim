@@ -619,6 +619,7 @@ class Route extends $pb.GeneratedMessage {
     RateLimit? effectiveLimit,
     $core.bool? overridden,
     $fixnum.Int64? version,
+    $core.bool? allowAnonymous,
   }) {
     final result = Route._();
     if (route != null) result.route = route;
@@ -628,6 +629,7 @@ class Route extends $pb.GeneratedMessage {
     if (effectiveLimit != null) result.effectiveLimit = effectiveLimit;
     if (overridden != null) result.overridden = overridden;
     if (version != null) result.version = version;
+    if (allowAnonymous != null) result.allowAnonymous = allowAnonymous;
     return result;
   }
 
@@ -656,6 +658,7 @@ class Route extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'overridden')
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(8, _omitFieldNames ? '' : 'allowAnonymous')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -745,6 +748,15 @@ class Route extends $pb.GeneratedMessage {
   $core.bool hasVersion() => $_has(6);
   @$pb.TagNumber(7)
   void clearVersion() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get allowAnonymous => $_getBF(7);
+  @$pb.TagNumber(8)
+  set allowAnonymous($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAllowAnonymous() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAllowAnonymous() => $_clearField(8);
 }
 
 class UpdateRateLimitRequest extends $pb.GeneratedMessage {

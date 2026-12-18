@@ -29,6 +29,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10005, _omitEnumNames ? '' : 'GATEWAY_LIMITER_UNAVAILABLE');
   static const ErrorCode GATEWAY_PERMISSION_DENIED =
       ErrorCode._(10006, _omitEnumNames ? '' : 'GATEWAY_PERMISSION_DENIED');
+  static const ErrorCode GATEWAY_UNAUTHENTICATED =
+      ErrorCode._(10007, _omitEnumNames ? '' : 'GATEWAY_UNAUTHENTICATED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     GATEWAY_ERROR_CODE_UNSPECIFIED,
@@ -38,6 +40,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     GATEWAY_RATE_LIMITED,
     GATEWAY_LIMITER_UNAVAILABLE,
     GATEWAY_PERMISSION_DENIED,
+    GATEWAY_UNAUTHENTICATED,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

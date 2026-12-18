@@ -28,6 +28,7 @@ const ErrorCode$json = {
     {'1': 'GATEWAY_RATE_LIMITED', '2': 10004},
     {'1': 'GATEWAY_LIMITER_UNAVAILABLE', '2': 10005},
     {'1': 'GATEWAY_PERMISSION_DENIED', '2': 10006},
+    {'1': 'GATEWAY_UNAUTHENTICATED', '2': 10007},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -40,8 +41,9 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'CglFcnJvckNvZGUSIgoeR0FURVdBWV9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASHQoYR0FURV'
     'dBWV9JTlZBTElEX0FSR1VNRU5UEJFOEhYKEUdBVEVXQVlfTk9UX0ZPVU5EEJJOEhUKEEdBVEVX'
     'QVlfQ09ORkxJQ1QQk04SGQoUR0FURVdBWV9SQVRFX0xJTUlURUQQlE4SIAobR0FURVdBWV9MSU'
-    '1JVEVSX1VOQVZBSUxBQkxFEJVOEh4KGUdBVEVXQVlfUEVSTUlTU0lPTl9ERU5JRUQQlk4iFgj/'
-    '//////////8BEP///////////wEqD0dBVEVXQVlfU1VDQ0VTUyoOR0FURVdBWV9TWVNURU0=');
+    '1JVEVSX1VOQVZBSUxBQkxFEJVOEh4KGUdBVEVXQVlfUEVSTUlTU0lPTl9ERU5JRUQQlk4SHAoX'
+    'R0FURVdBWV9VTkFVVEhFTlRJQ0FURUQQl04iFgj///////////8BEP///////////wEqD0dBVE'
+    'VXQVlfU1VDQ0VTUyoOR0FURVdBWV9TWVNURU0=');
 
 @$core.Deprecated('Use statusDescriptor instead')
 const Status$json = {
@@ -241,6 +243,7 @@ const Route$json = {
     },
     {'1': 'overridden', '3': 6, '4': 1, '5': 8, '10': 'overridden'},
     {'1': 'version', '3': 7, '4': 1, '5': 4, '10': 'version'},
+    {'1': 'allow_anonymous', '3': 8, '4': 1, '5': 8, '10': 'allowAnonymous'},
   ],
 };
 
@@ -251,7 +254,8 @@ final $typed_data.Uint8List routeDescriptor = $convert.base64Decode(
     'aXR5Ugp2aXNpYmlsaXR5Ej0KDWRlZmF1bHRfbGltaXQYBCABKAsyGC5haXJpbS5nYXRld2F5Ll'
     'JhdGVMaW1pdFIMZGVmYXVsdExpbWl0EkEKD2VmZmVjdGl2ZV9saW1pdBgFIAEoCzIYLmFpcmlt'
     'LmdhdGV3YXkuUmF0ZUxpbWl0Ug5lZmZlY3RpdmVMaW1pdBIeCgpvdmVycmlkZGVuGAYgASgIUg'
-    'pvdmVycmlkZGVuEhgKB3ZlcnNpb24YByABKARSB3ZlcnNpb24=');
+    'pvdmVycmlkZGVuEhgKB3ZlcnNpb24YByABKARSB3ZlcnNpb24SJwoPYWxsb3dfYW5vbnltb3Vz'
+    'GAggASgIUg5hbGxvd0Fub255bW91cw==');
 
 @$core.Deprecated('Use updateRateLimitRequestDescriptor instead')
 const UpdateRateLimitRequest$json = {
