@@ -154,5 +154,14 @@
         "port": 9721
       }
     ]
+  },
+  {
+    "service": "call",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 6635
+      }
+    ]
   }
 ]
