@@ -6,8 +6,6 @@ import (
 	"github.com/nyan233/airim/infra/service/mqtt/connectauth"
 )
 
-const PresenceTopic = connectauth.PresenceTopic
-const PresencePartitions = connectauth.PresencePartitions
 const SignatureWindow = connectauth.SignatureWindow
 
 var DeviceIDPattern = connectauth.DeviceIDPattern

@@ -214,254 +214,6 @@ func (x *ModelNonce) GetExpiresAt() int64 {
 	return 0
 }
 
-type ModelRuntime struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Epoch         int64                  `protobuf:"varint,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	Partitions    int64                  `protobuf:"varint,3,opt,name=partitions,proto3" json:"partitions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelRuntime) Reset() {
-	*x = ModelRuntime{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelRuntime) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelRuntime) ProtoMessage() {}
-
-func (x *ModelRuntime) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelRuntime.ProtoReflect.Descriptor instead.
-func (*ModelRuntime) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ModelRuntime) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ModelRuntime) GetEpoch() int64 {
-	if x != nil {
-		return x.Epoch
-	}
-	return 0
-}
-
-func (x *ModelRuntime) GetPartitions() int64 {
-	if x != nil {
-		return x.Partitions
-	}
-	return 0
-}
-
-type ModelLease struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
-	ExpiresAtMs   int64                  `protobuf:"varint,3,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelLease) Reset() {
-	*x = ModelLease{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelLease) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelLease) ProtoMessage() {}
-
-func (x *ModelLease) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelLease.ProtoReflect.Descriptor instead.
-func (*ModelLease) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ModelLease) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ModelLease) GetOwner() string {
-	if x != nil {
-		return x.Owner
-	}
-	return ""
-}
-
-func (x *ModelLease) GetExpiresAtMs() int64 {
-	if x != nil {
-		return x.ExpiresAtMs
-	}
-	return 0
-}
-
-type ModelShard struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Sequence      int64                  `protobuf:"varint,2,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelShard) Reset() {
-	*x = ModelShard{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelShard) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelShard) ProtoMessage() {}
-
-func (x *ModelShard) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelShard.ProtoReflect.Descriptor instead.
-func (*ModelShard) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ModelShard) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-func (x *ModelShard) GetSequence() int64 {
-	if x != nil {
-		return x.Sequence
-	}
-	return 0
-}
-
-type ModelOutbox struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	ShardId       int64                  `protobuf:"varint,2,opt,name=shard_id,json=shardId,proto3" json:"shard_id,omitempty"`
-	ShardSeq      int64                  `protobuf:"varint,3,opt,name=shard_seq,json=shardSeq,proto3" json:"shard_seq,omitempty"`
-	Message       []byte                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
-	Published     bool                   `protobuf:"varint,5,opt,name=published,proto3" json:"published,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelOutbox) Reset() {
-	*x = ModelOutbox{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelOutbox) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelOutbox) ProtoMessage() {}
-
-func (x *ModelOutbox) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelOutbox.ProtoReflect.Descriptor instead.
-func (*ModelOutbox) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *ModelOutbox) GetEventId() string {
-	if x != nil {
-		return x.EventId
-	}
-	return ""
-}
-
-func (x *ModelOutbox) GetShardId() int64 {
-	if x != nil {
-		return x.ShardId
-	}
-	return 0
-}
-
-func (x *ModelOutbox) GetShardSeq() int64 {
-	if x != nil {
-		return x.ShardSeq
-	}
-	return 0
-}
-
-func (x *ModelOutbox) GetMessage() []byte {
-	if x != nil {
-		return x.Message
-	}
-	return nil
-}
-
-func (x *ModelOutbox) GetPublished() bool {
-	if x != nil {
-		return x.Published
-	}
-	return false
-}
-
 var File_infra_mqtt_model_proto protoreflect.FileDescriptor
 
 const file_infra_mqtt_model_proto_rawDesc = "" +
@@ -496,34 +248,7 @@ const file_infra_mqtt_model_proto_rawDesc = "" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt:2\xd2\xf3\x18.\n" +
 	"\vmqtt_nonces\x12\x1f\n" +
 	"\x11mqtt_nonce_expiry\x12\n" +
-	"expires_at\"p\n" +
-	"\fModelRuntime\x12\x16\n" +
-	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x14\n" +
-	"\x05epoch\x18\x02 \x01(\x03R\x05epoch\x12\x1e\n" +
-	"\n" +
-	"partitions\x18\x03 \x01(\x03R\n" +
-	"partitions:\x12\xd2\xf3\x18\x0e\n" +
-	"\fmqtt_runtime\"q\n" +
-	"\n" +
-	"ModelLease\x12\x16\n" +
-	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x14\n" +
-	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\"\n" +
-	"\rexpires_at_ms\x18\x03 \x01(\x03R\vexpiresAtMs:\x11\xd2\xf3\x18\r\n" +
-	"\vmqtt_leases\"\\\n" +
-	"\n" +
-	"ModelShard\x12\x16\n" +
-	"\x02id\x18\x01 \x01(\x03B\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x1a\n" +
-	"\bsequence\x18\x02 \x01(\x03R\bsequence:\x1a\xd2\xf3\x18\x16\n" +
-	"\x14mqtt_presence_shards\"\xa3\x02\n" +
-	"\vModelOutbox\x12!\n" +
-	"\bevent_id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\aeventId\x12\x19\n" +
-	"\bshard_id\x18\x02 \x01(\x03R\ashardId\x12\x1b\n" +
-	"\tshard_seq\x18\x03 \x01(\x03R\bshardSeq\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\fR\amessage\x12\x1c\n" +
-	"\tpublished\x18\x05 \x01(\bR\tpublished:\x80\x01\xd2\xf3\x18|\n" +
-	"\x14mqtt_presence_outbox\x12-\n" +
-	"\x14mqtt_outbox_sequence\x12\bshard_id\x12\tshard_seq\x18\x01\x125\n" +
-	"\x13mqtt_outbox_pending\x12\bshard_id\x12\tpublished\x12\tshard_seqB:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
+	"expires_atB:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
 
 var (
 	file_infra_mqtt_model_proto_rawDescOnce sync.Once
@@ -537,14 +262,10 @@ func file_infra_mqtt_model_proto_rawDescGZIP() []byte {
 	return file_infra_mqtt_model_proto_rawDescData
 }
 
-var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_infra_mqtt_model_proto_goTypes = []any{
-	(*ModelDevice)(nil),  // 0: airim.infra.mqtt.ModelDevice
-	(*ModelNonce)(nil),   // 1: airim.infra.mqtt.ModelNonce
-	(*ModelRuntime)(nil), // 2: airim.infra.mqtt.ModelRuntime
-	(*ModelLease)(nil),   // 3: airim.infra.mqtt.ModelLease
-	(*ModelShard)(nil),   // 4: airim.infra.mqtt.ModelShard
-	(*ModelOutbox)(nil),  // 5: airim.infra.mqtt.ModelOutbox
+	(*ModelDevice)(nil), // 0: airim.infra.mqtt.ModelDevice
+	(*ModelNonce)(nil),  // 1: airim.infra.mqtt.ModelNonce
 }
 var file_infra_mqtt_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -565,7 +286,7 @@ func file_infra_mqtt_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_mqtt_model_proto_rawDesc), len(file_infra_mqtt_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

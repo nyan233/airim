@@ -63,6 +63,14 @@ func (c *Client) DisconnectDevice(ctx context.Context, req *pb.DeviceRequest) (*
 	return response, nil
 }
 
+func (c *Client) CloseConnection(ctx context.Context, req *pb.ConnectionRef) (*pb.DeviceResponse, error) {
+	response := new(pb.DeviceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "CloseConnection", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {
 	response := new(pb.ListDevicesResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "mqtt", "ListDevices", req, response, c.codec); err != nil {

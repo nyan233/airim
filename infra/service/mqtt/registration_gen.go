@@ -42,6 +42,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Unregister", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RevokeDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "DisconnectDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "CloseConnection", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Publish", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
@@ -63,6 +64,10 @@ func (m *rpcHandlers) RevokeDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) 
 
 func (m *rpcHandlers) DisconnectDevice(ctx *lrpcctx.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
 	return m.server.DisconnectDevice(ctx, req)
+}
+
+func (m *rpcHandlers) CloseConnection(ctx *lrpcctx.Context, req *pb.ConnectionRef) (*pb.DeviceResponse, error) {
+	return m.server.CloseConnection(ctx, req)
 }
 
 func (m *rpcHandlers) ListDevices(ctx *lrpcctx.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {

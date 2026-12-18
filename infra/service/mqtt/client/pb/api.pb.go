@@ -506,6 +506,7 @@ type ListDevicesRequest struct {
 	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	AfterDeviceId string                 `protobuf:"bytes,2,opt,name=after_device_id,json=afterDeviceId,proto3" json:"after_device_id,omitempty"`
 	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Refresh       bool                   `protobuf:"varint,4,opt,name=refresh,proto3" json:"refresh,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -559,6 +560,13 @@ func (x *ListDevicesRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListDevicesRequest) GetRefresh() bool {
+	if x != nil {
+		return x.Refresh
+	}
+	return false
 }
 
 type ListDevicesResponse struct {
@@ -958,15 +966,13 @@ func (*NodeStatusRequest) Descriptor() ([]byte, []int) {
 }
 
 type NodeStatusResponse struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Status             *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Ready              bool                   `protobuf:"varint,2,opt,name=ready,proto3" json:"ready,omitempty"`
-	NodeId             string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	OnlineDevices      uint64                 `protobuf:"varint,4,opt,name=online_devices,json=onlineDevices,proto3" json:"online_devices,omitempty"`
-	PresenceTopic      string                 `protobuf:"bytes,5,opt,name=presence_topic,json=presenceTopic,proto3" json:"presence_topic,omitempty"`
-	PresencePartitions uint32                 `protobuf:"varint,6,opt,name=presence_partitions,json=presencePartitions,proto3" json:"presence_partitions,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Ready         bool                   `protobuf:"varint,2,opt,name=ready,proto3" json:"ready,omitempty"`
+	NodeId        string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	OnlineDevices uint64                 `protobuf:"varint,4,opt,name=online_devices,json=onlineDevices,proto3" json:"online_devices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NodeStatusResponse) Reset() {
@@ -1027,25 +1033,11 @@ func (x *NodeStatusResponse) GetOnlineDevices() uint64 {
 	return 0
 }
 
-func (x *NodeStatusResponse) GetPresenceTopic() string {
-	if x != nil {
-		return x.PresenceTopic
-	}
-	return ""
-}
-
-func (x *NodeStatusResponse) GetPresencePartitions() uint32 {
-	if x != nil {
-		return x.PresencePartitions
-	}
-	return 0
-}
-
 var File_infra_mqtt_api_proto protoreflect.FileDescriptor
 
 const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\n" +
-	"\x14infra/mqtt/api.proto\x12\x10airim.infra.mqtt\x1a\x12common/error.proto\x1a\x14options/method.proto\"\x87\x03\n" +
+	"\x14infra/mqtt/api.proto\x12\x10airim.infra.mqtt\x1a\x12common/error.proto\x1a\x17infra/mqtt/events.proto\x1a\x14options/method.proto\"\x87\x03\n" +
 	"\x06Device\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x126\n" +
@@ -1075,11 +1067,12 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\"p\n" +
 	"\x0eDeviceResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x120\n" +
-	"\x06device\x18\x02 \x01(\v2\x18.airim.infra.mqtt.DeviceR\x06device\"k\n" +
+	"\x06device\x18\x02 \x01(\v2\x18.airim.infra.mqtt.DeviceR\x06device\"\x85\x01\n" +
 	"\x12ListDevicesRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12&\n" +
 	"\x0fafter_device_id\x18\x02 \x01(\tR\rafterDeviceId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xa8\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x18\n" +
+	"\arefresh\x18\x04 \x01(\bR\arefresh\"\xa8\x01\n" +
 	"\x13ListDevicesResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x122\n" +
 	"\adevices\x18\x02 \x03(\v2\x18.airim.infra.mqtt.DeviceR\adevices\x12/\n" +
@@ -1106,14 +1099,12 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\x0fPublishResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x129\n" +
 	"\aresults\x18\x02 \x03(\v2\x1f.airim.infra.mqtt.PublishResultR\aresults\"\x13\n" +
-	"\x11NodeStatusRequest\"\xf0\x01\n" +
+	"\x11NodeStatusRequest\"\xc9\x01\n" +
 	"\x12NodeStatusResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12\x17\n" +
 	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12%\n" +
-	"\x0eonline_devices\x18\x04 \x01(\x04R\ronlineDevices\x12%\n" +
-	"\x0epresence_topic\x18\x05 \x01(\tR\rpresenceTopic\x12/\n" +
-	"\x13presence_partitions\x18\x06 \x01(\rR\x12presencePartitions*\xae\x02\n" +
+	"\x0eonline_devices\x18\x04 \x01(\x04R\ronlineDevicesJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\x0epresence_topicR\x13presence_partitions*\xae\x02\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bMQTT_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15MQTT_INVALID_ARGUMENT\x10\x91N\x12\x13\n" +
@@ -1129,13 +1120,14 @@ const file_infra_mqtt_api_proto_rawDesc = "" +
 	"\x12DEVICE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rDEVICE_ACTIVE\x10\x01\x12\x12\n" +
 	"\x0eDEVICE_REVOKED\x10\x02\x12\x17\n" +
-	"\x13DEVICE_UNREGISTERED\x10\x032\x8c\x05\n" +
+	"\x13DEVICE_UNREGISTERED\x10\x032\xfa\x05\n" +
 	"\x04mqtt\x12W\n" +
 	"\bRegister\x12!.airim.infra.mqtt.RegisterRequest\x1a\".airim.infra.mqtt.RegisterResponse\"\x04\xd0\xf3\x18\x01\x12U\n" +
 	"\n" +
 	"Unregister\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12W\n" +
 	"\fRevokeDevice\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12[\n" +
-	"\x10DisconnectDevice\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12`\n" +
+	"\x10DisconnectDevice\x12\x1f.airim.infra.mqtt.DeviceRequest\x1a .airim.infra.mqtt.DeviceResponse\"\x04\xd0\xf3\x18\x01\x12l\n" +
+	"\x0fCloseConnection\x12\x1f.airim.infra.mqtt.ConnectionRef\x1a .airim.infra.mqtt.DeviceResponse\"\x16\xca\xf3\x18\x0econnections.go\xd0\xf3\x18\x01\x12`\n" +
 	"\vListDevices\x12$.airim.infra.mqtt.ListDevicesRequest\x1a%.airim.infra.mqtt.ListDevicesResponse\"\x04\xd0\xf3\x18\x01\x12T\n" +
 	"\aPublish\x12 .airim.infra.mqtt.PublishRequest\x1a!.airim.infra.mqtt.PublishResponse\"\x04\xd0\xf3\x18\x01\x12`\n" +
 	"\rGetNodeStatus\x12#.airim.infra.mqtt.NodeStatusRequest\x1a$.airim.infra.mqtt.NodeStatusResponse\"\x04\xd0\xf3\x18\x01\x1a\x04\xe8\xf3\x18\x01B:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
@@ -1172,6 +1164,7 @@ var file_infra_mqtt_api_proto_goTypes = []any{
 	(*NodeStatusRequest)(nil),   // 14: airim.infra.mqtt.NodeStatusRequest
 	(*NodeStatusResponse)(nil),  // 15: airim.infra.mqtt.NodeStatusResponse
 	(*rpcerror.Status)(nil),     // 16: airim.common.Status
+	(*ConnectionRef)(nil),       // 17: airim.infra.mqtt.ConnectionRef
 }
 var file_infra_mqtt_api_proto_depIdxs = []int32{
 	1,  // 0: airim.infra.mqtt.Device.status:type_name -> airim.infra.mqtt.DeviceStatus
@@ -1191,18 +1184,20 @@ var file_infra_mqtt_api_proto_depIdxs = []int32{
 	5,  // 14: airim.infra.mqtt.mqtt.Unregister:input_type -> airim.infra.mqtt.DeviceRequest
 	5,  // 15: airim.infra.mqtt.mqtt.RevokeDevice:input_type -> airim.infra.mqtt.DeviceRequest
 	5,  // 16: airim.infra.mqtt.mqtt.DisconnectDevice:input_type -> airim.infra.mqtt.DeviceRequest
-	7,  // 17: airim.infra.mqtt.mqtt.ListDevices:input_type -> airim.infra.mqtt.ListDevicesRequest
-	11, // 18: airim.infra.mqtt.mqtt.Publish:input_type -> airim.infra.mqtt.PublishRequest
-	14, // 19: airim.infra.mqtt.mqtt.GetNodeStatus:input_type -> airim.infra.mqtt.NodeStatusRequest
-	4,  // 20: airim.infra.mqtt.mqtt.Register:output_type -> airim.infra.mqtt.RegisterResponse
-	6,  // 21: airim.infra.mqtt.mqtt.Unregister:output_type -> airim.infra.mqtt.DeviceResponse
-	6,  // 22: airim.infra.mqtt.mqtt.RevokeDevice:output_type -> airim.infra.mqtt.DeviceResponse
-	6,  // 23: airim.infra.mqtt.mqtt.DisconnectDevice:output_type -> airim.infra.mqtt.DeviceResponse
-	8,  // 24: airim.infra.mqtt.mqtt.ListDevices:output_type -> airim.infra.mqtt.ListDevicesResponse
-	13, // 25: airim.infra.mqtt.mqtt.Publish:output_type -> airim.infra.mqtt.PublishResponse
-	15, // 26: airim.infra.mqtt.mqtt.GetNodeStatus:output_type -> airim.infra.mqtt.NodeStatusResponse
-	20, // [20:27] is the sub-list for method output_type
-	13, // [13:20] is the sub-list for method input_type
+	17, // 17: airim.infra.mqtt.mqtt.CloseConnection:input_type -> airim.infra.mqtt.ConnectionRef
+	7,  // 18: airim.infra.mqtt.mqtt.ListDevices:input_type -> airim.infra.mqtt.ListDevicesRequest
+	11, // 19: airim.infra.mqtt.mqtt.Publish:input_type -> airim.infra.mqtt.PublishRequest
+	14, // 20: airim.infra.mqtt.mqtt.GetNodeStatus:input_type -> airim.infra.mqtt.NodeStatusRequest
+	4,  // 21: airim.infra.mqtt.mqtt.Register:output_type -> airim.infra.mqtt.RegisterResponse
+	6,  // 22: airim.infra.mqtt.mqtt.Unregister:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 23: airim.infra.mqtt.mqtt.RevokeDevice:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 24: airim.infra.mqtt.mqtt.DisconnectDevice:output_type -> airim.infra.mqtt.DeviceResponse
+	6,  // 25: airim.infra.mqtt.mqtt.CloseConnection:output_type -> airim.infra.mqtt.DeviceResponse
+	8,  // 26: airim.infra.mqtt.mqtt.ListDevices:output_type -> airim.infra.mqtt.ListDevicesResponse
+	13, // 27: airim.infra.mqtt.mqtt.Publish:output_type -> airim.infra.mqtt.PublishResponse
+	15, // 28: airim.infra.mqtt.mqtt.GetNodeStatus:output_type -> airim.infra.mqtt.NodeStatusResponse
+	21, // [21:29] is the sub-list for method output_type
+	13, // [13:21] is the sub-list for method input_type
 	13, // [13:13] is the sub-list for extension type_name
 	13, // [13:13] is the sub-list for extension extendee
 	0,  // [0:13] is the sub-list for field type_name
@@ -1213,6 +1208,7 @@ func file_infra_mqtt_api_proto_init() {
 	if File_infra_mqtt_api_proto != nil {
 		return
 	}
+	file_infra_mqtt_events_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -23,27 +23,3 @@ message ModelNonce {
   string id = 1 [(airim.orm.column) = { primary_key: true }];
   int64 expires_at = 2;
 }
-message ModelRuntime {
-  option (airim.orm.table) = { name: "mqtt_runtime" };
-  string id = 1 [(airim.orm.column) = { primary_key: true }];
-  int64 epoch = 2; int64 partitions = 3;
-}
-message ModelLease {
-  option (airim.orm.table) = { name: "mqtt_leases" };
-  string id = 1 [(airim.orm.column) = { primary_key: true }];
-  string owner = 2;
-  int64 expires_at_ms = 3;
-}
-message ModelShard {
-  option (airim.orm.table) = { name: "mqtt_presence_shards" };
-  int64 id = 1 [(airim.orm.column) = { primary_key: true }];
-  int64 sequence = 2;
-}
-message ModelOutbox {
-  option (airim.orm.table) = { name: "mqtt_presence_outbox"
-    indexes: { name: "mqtt_outbox_sequence" columns: ["shard_id", "shard_seq"] unique: true }
-    indexes: { name: "mqtt_outbox_pending" columns: ["shard_id", "published", "shard_seq"] }
-  };
-  string event_id = 1 [(airim.orm.column) = { primary_key: true }];
-  int64 shard_id = 2; int64 shard_seq = 3; bytes message = 4; bool published = 5;
-}

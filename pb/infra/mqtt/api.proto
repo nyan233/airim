@@ -2,6 +2,7 @@ syntax = "proto3";
 package airim.infra.mqtt;
 
 import "common/error.proto";
+import "infra/mqtt/events.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/infra/service/mqtt/client/pb;pb";
 
@@ -30,7 +31,7 @@ message RegisterRequest { int64 user_id = 1; string registration_id = 2; }
 message RegisterResponse { airim.common.Status status = 1; Device device = 2; string device_key = 3; string topic = 4; }
 message DeviceRequest { int64 user_id = 1; string device_id = 2; string connection_id = 3; }
 message DeviceResponse { airim.common.Status status = 1; Device device = 2; }
-message ListDevicesRequest { int64 user_id = 1; string after_device_id = 2; uint32 limit = 3; }
+message ListDevicesRequest { int64 user_id = 1; string after_device_id = 2; uint32 limit = 3; bool refresh = 4; }
 message ListDevicesResponse { airim.common.Status status = 1; repeated Device devices = 2; string next_after_device_id = 3; }
 message Notification {
   string event_id = 1; string event_type = 2; uint32 schema_version = 3;
@@ -46,7 +47,7 @@ message PublishRequest {
 message PublishResult { string device_id = 1; airim.common.Status status = 2; }
 message PublishResponse { airim.common.Status status = 1; repeated PublishResult results = 2; }
 message NodeStatusRequest {}
-message NodeStatusResponse { airim.common.Status status = 1; bool ready = 2; string node_id = 3; uint64 online_devices = 4; string presence_topic = 5; uint32 presence_partitions = 6; }
+message NodeStatusResponse { airim.common.Status status = 1; bool ready = 2; string node_id = 3; uint64 online_devices = 4; reserved 5, 6; reserved "presence_topic", "presence_partitions"; }
 service mqtt {
   option (airim.service_kind) = SERVICE_KIND_INFRA;
   rpc Register(RegisterRequest) returns (RegisterResponse) {
@@ -60,6 +61,11 @@ service mqtt {
   }
   rpc DisconnectDevice(DeviceRequest) returns (DeviceResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  // Broker-to-broker cleanup after the route change has committed.
+  rpc CloseConnection(ConnectionRef) returns (DeviceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "connections.go";
   }
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;

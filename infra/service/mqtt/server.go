@@ -10,10 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	mochi "github.com/mochi-mqtt/server/v2"
-	"github.com/mochi-mqtt/server/v2/packets"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
@@ -25,11 +22,8 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 type Server struct {
 	mu           sync.Mutex
 	store        *databaseStore
-	broker       *mochi.Server
 	nodeID       string
 	active       map[string]*wsConn
-	pending      map[string]*wsConn
-	handshakes   chan struct{}
 	ready        atomic.Bool
 	dropped      atomic.Uint64
 	authRejected atomic.Uint64
@@ -37,21 +31,8 @@ type Server struct {
 	stop         context.CancelFunc
 }
 
-func newServer(store *databaseStore, nodeID string) (*Server, error) {
-	s := &Server{store: store, nodeID: nodeID, active: map[string]*wsConn{}, pending: map[string]*wsConn{}, handshakes: make(chan struct{}, 1)}
-	caps := mochi.NewDefaultServerCapabilities()
-	caps.MinimumProtocolVersion = 4
-	caps.MaximumQos = 1
-	caps.MaximumClients = 10000
-	caps.MaximumInflight = 64
-	caps.MaximumClientWritesPending = 128
-	caps.MaximumPacketSize = 256 << 10
-	caps.RetainAvailable, caps.SharedSubAvailable, caps.WildcardSubAvailable = 0, 0, 0
-	s.broker = mochi.New(&mochi.Options{Capabilities: caps, InlineClient: true, Logger: slog.Default().With("module", "mqtt.broker")})
-	if err := s.broker.AddHook(&deviceHook{s: s}, nil); err != nil {
-		return nil, err
-	}
-	return s, nil
+func newServer(store *databaseStore, nodeID string) *Server {
+	return &Server{store: store, nodeID: nodeID, active: make(map[string]*wsConn)}
 }
 
 func resultStatus(err error) *pb.Status {
@@ -125,6 +106,8 @@ func (s *Server) RevokeDevice(ctx context.Context, req *pb.DeviceRequest) (*pb.D
 }
 
 func (s *Server) changeStatus(ctx context.Context, req *pb.DeviceRequest, status pb.DeviceStatus) (*pb.DeviceResponse, error) {
+	var remote *pb.ConnectionRef
+	defer func() { s.closeInvalidated(remote) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !validDeviceRequest(req) {
@@ -133,11 +116,21 @@ func (s *Server) changeStatus(ctx context.Context, req *pb.DeviceRequest, status
 	if err := s.available(); err != nil {
 		return &pb.DeviceResponse{Status: resultStatus(err)}, nil
 	}
-	d, err := s.store.changeStatus(ctx, req.UserId, req.DeviceId, status)
+	var d *model.Device
+	var err error
+	if status == pb.DeviceStatus_DEVICE_UNSPECIFIED {
+		d, err = s.store.disconnect(ctx, req)
+	} else {
+		d, err = s.store.changeStatus(ctx, req.UserId, req.DeviceId, status)
+	}
 	s.failLocked(err)
 	if err == nil {
-		if session := s.active[req.DeviceId]; session != nil {
-			s.dropLocked(session)
+		if d.NodeId == s.nodeID {
+			if session := s.active[req.DeviceId]; session != nil && session.connectionID == d.ConnectionId {
+				s.dropLocked(session)
+			}
+		} else {
+			remote = connectionRef(d)
 		}
 	}
 	res := &pb.DeviceResponse{Status: resultStatus(err)}
@@ -148,58 +141,17 @@ func (s *Server) changeStatus(ctx context.Context, req *pb.DeviceRequest, status
 }
 
 func (s *Server) dropLocked(session *wsConn) {
-	session.active.Store(false)
-	session.client.Stop(packets.ErrNotAuthorized)
-	s.broker.UnsubscribeClient(session.client)
-	session.client.ClearInflights()
+	session.abort()
 	if s.active[session.deviceID] == session {
 		delete(s.active, session.deviceID)
 	}
 }
 
 func (s *Server) DisconnectDevice(ctx context.Context, req *pb.DeviceRequest) (*pb.DeviceResponse, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !validDeviceRequest(req) {
-		return &pb.DeviceResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid device request"))}, nil
-	}
-	if err := s.available(); err != nil {
-		return &pb.DeviceResponse{Status: resultStatus(err)}, nil
-	}
-	var d *model.Device
-	err := s.store.transaction(ctx, func(tx *db.Tx) error {
-		var err error
-		d, err = deviceByID(ctx, tx, req.DeviceId)
-		if err != nil {
-			return err
-		}
-		if err = requireOwner(d, req.UserId); err != nil {
-			return err
-		}
-		if req.ConnectionId != "" && req.ConnectionId != d.ConnectionId {
-			return reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "connection generation changed")
-		}
-		if !d.Online {
-			return nil
-		}
-		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId, pb.PresenceReason_ADMIN_DISCONNECT)
-	})
-	s.failLocked(err)
-	if err == nil {
-		if session := s.active[req.DeviceId]; session != nil {
-			s.dropLocked(session)
-		}
-	}
-	res := &pb.DeviceResponse{Status: resultStatus(err)}
-	if err == nil {
-		res.Device = publicDevice(d)
-	}
-	return res, nil
+	return s.changeStatus(ctx, req, pb.DeviceStatus_DEVICE_UNSPECIFIED)
 }
 
 func (s *Server) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*pb.ListDevicesResponse, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if req == nil || req.UserId <= 0 || (req.AfterDeviceId != "" && !mqttclient.DeviceIDPattern.MatchString(req.AfterDeviceId)) || req.Limit > 200 {
 		return &pb.ListDevicesResponse{Status: resultStatus(reject(pb.ErrorCode_MQTT_INVALID_ARGUMENT, "invalid device query"))}, nil
 	}
@@ -210,8 +162,7 @@ func (s *Server) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*
 	if count == 0 {
 		count = 50
 	}
-	rows, err := s.store.list(ctx, req.UserId, req.AfterDeviceId, count+1)
-	s.failLocked(err)
+	rows, err := s.store.list(ctx, req, count)
 	res := &pb.ListDevicesResponse{Status: resultStatus(err)}
 	if err != nil {
 		return res, nil
@@ -220,9 +171,7 @@ func (s *Server) ListDevices(ctx context.Context, req *pb.ListDevicesRequest) (*
 		res.NextAfterDeviceId = rows[count-1].DeviceId
 		rows = rows[:count]
 	}
-	for i := range rows {
-		res.Devices = append(res.Devices, publicDevice(&rows[i]))
-	}
+	res.Devices = rows
 	return res, nil
 }
 
@@ -255,14 +204,7 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 	if err != nil {
 		return &pb.PublishResponse{Status: resultStatus(err)}, nil
 	}
-	// Serialize publishing with handshake takeover so Mochi's client map and
-	// this service's current connection always refer to the same generation.
-	select {
-	case s.handshakes <- struct{}{}:
-		defer func() { <-s.handshakes }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	// Check ownership and enqueue atomically with local takeover and revocation.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.available(); err != nil {
@@ -282,42 +224,37 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 	res := &pb.PublishResponse{Status: resultStatus(nil)}
 	for _, target := range targets {
 		id := target.DeviceId
-		var d *model.Device
-		err := s.store.read(ctx, func(tx *db.Tx) error {
-			var err error
-			d, err = deviceByID(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if err = requireOwner(d, req.UserId); err != nil {
-				return err
-			}
-			return requireActive(d)
-		})
-		s.failLocked(err)
+		d, err := s.store.device(ctx, req.UserId, id)
+		if err == nil && d.Status != pb.DeviceStatus_DEVICE_ACTIVE {
+			err = reject(pb.ErrorCode_MQTT_DEVICE_INACTIVE, "device credential inactive")
+		}
 		if err == nil {
 			session := s.active[id]
-			moved := d.Online && (d.NodeId != s.nodeID || session == nil || session.connectionID != d.ConnectionId)
-			stale := target.ConnectionId != "" && (!d.Online || target.ConnectionId != d.ConnectionId || session == nil || !session.active.Load() || session.client.Closed())
+			live := session != nil && session.userID == req.UserId && !session.closed.Load()
+			// Only the addressed owner can confirm that a socket is gone.
+			// An old request, a network error or a missing DNS entry isn't proof.
+			if d.Online && d.NodeId == s.nodeID && (target.ConnectionId == "" || target.ConnectionId == d.ConnectionId) && (!live || session.connectionID != d.ConnectionId) {
+				_, repairErr := s.store.offline(ctx, &pb.ConnectionRef{NodeId: s.nodeID, DeviceId: id, ConnectionId: d.ConnectionId})
+				if repairErr != nil {
+					res.Results = append(res.Results, &pb.PublishResult{DeviceId: id, Status: resultStatus(repairErr)})
+					continue
+				}
+			}
+			moved := d.Online && (d.NodeId != s.nodeID || !live || session.connectionID != d.ConnectionId)
+			stale := target.ConnectionId != "" && (!d.Online || target.ConnectionId != d.ConnectionId || !live)
 			if moved || stale {
 				err = reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "device connection moved")
-			} else if !d.Online || session == nil || !session.active.Load() || session.client.Closed() {
+			} else if !d.Online || !live {
 				err = reject(pb.ErrorCode_MQTT_OFFLINE, "device offline")
-			} else if _, subscribed := session.client.State.Subscriptions.Get(session.topic); !subscribed {
+			} else if !session.subscribed {
 				code := pb.ErrorCode_MQTT_OFFLINE
 				if target.ConnectionId != "" {
 					code = pb.ErrorCode_MQTT_BUSY
 				}
 				err = reject(code, "device notification subscription not ready")
-			} else if session.client.State.Inflight.Len() >= 64 {
-				err = reject(pb.ErrorCode_MQTT_BUSY, "device notification queue full")
-			} else {
-				before, beforeQuota := s.dropped.Load(), atomic.LoadInt64(&s.broker.Info.InflightDropped)
-				if publishErr := s.broker.Publish(session.topic, data, false, 1); publishErr != nil {
-					err = reject(pb.ErrorCode_MQTT_BUSY, "notification could not be queued")
-				} else if !s.ready.Load() || s.dropped.Load() != before || atomic.LoadInt64(&s.broker.Info.InflightDropped) != beforeQuota || session.client.Closed() {
-					err = reject(pb.ErrorCode_MQTT_BUSY, "notification queue unavailable")
-				}
+			} else if e := session.publish(data); e != nil {
+				s.dropped.Add(1)
+				err = reject(pb.ErrorCode_MQTT_BUSY, "notification could not be queued")
 			}
 		}
 		res.Results = append(res.Results, &pb.PublishResult{DeviceId: id, Status: resultStatus(err)})
@@ -328,5 +265,5 @@ func (s *Server) Publish(ctx context.Context, req *pb.PublishRequest) (*pb.Publi
 func (s *Server) GetNodeStatus(context.Context, *pb.NodeStatusRequest) (*pb.NodeStatusResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return &pb.NodeStatusResponse{Status: resultStatus(nil), Ready: s.ready.Load(), NodeId: s.nodeID, OnlineDevices: uint64(len(s.active)), PresenceTopic: mqttclient.PresenceTopic, PresencePartitions: mqttclient.PresencePartitions}, nil
+	return &pb.NodeStatusResponse{Status: resultStatus(nil), Ready: s.ready.Load(), NodeId: s.nodeID, OnlineDevices: uint64(len(s.active))}, nil
 }

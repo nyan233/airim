@@ -23,56 +23,15 @@ import (
 	"time"
 
 	paho "github.com/eclipse/paho.mqtt.golang"
+	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	db "github.com/nyan233/airim/infra/service/database/client"
-	mqclient "github.com/nyan233/airim/infra/service/mq/client"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
-	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	jjs "github.com/nyan233/jjs-go"
-	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/proto"
 )
-
-type presenceConsumer struct {
-	mu      sync.Mutex
-	events  []*pb.DevicePresenceEvent
-	seq     map[uint32]int64
-	seen    map[string]bool
-	retried bool
-	trace   bool
-	err     error
-}
-
-func (c *presenceConsumer) Handle(ctx *lrpcctx.Context, req *mqpb.DeliveryRequest) (*mqpb.DeliveryResponse, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	event := new(pb.DevicePresenceEvent)
-	if err := proto.Unmarshal(req.Message.Payload, event); err != nil {
-		c.err = err
-		return nil, err
-	}
-	if !c.retried {
-		c.retried = true
-		return &mqpb.DeliveryResponse{Status: &mqpb.Status{Source: "mqttconsumer", Code: 10008}, Retryable: true}, nil
-	}
-	if !c.seen[event.EventId] {
-		if event.ShardSeq != c.seq[event.ShardId]+1 {
-			c.err = fmt.Errorf("shard %d skipped from %d to %d", event.ShardId, c.seq[event.ShardId], event.ShardSeq)
-			return nil, c.err
-		}
-		c.seq[event.ShardId] = event.ShardSeq
-		c.seen[event.EventId] = true
-		c.events = append(c.events, event)
-	}
-	h := rpc.HeadersFromContext(ctx)
-	if h.ReqID == "mqtt-management-test" && h.FromService == "mq" && h.CallID != 0 && h.CallFromID != 0 {
-		c.trace = true
-	}
-	return &mqpb.DeliveryResponse{Status: &mqpb.Status{Source: "mqttconsumer"}}, nil
-}
 
 type processOutput struct {
 	mu   sync.Mutex
@@ -147,6 +106,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	if os.Getenv("AIRIM_MQTT_INTEGRATION") != "1" {
 		t.Skip("set AIRIM_MQTT_INTEGRATION=1 for full process integration")
 	}
+	dbtest.Isolate(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -155,7 +115,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, _ := filepath.Abs(filepath.Join("..", ".."))
-	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/mq", "./service/mqtt")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/mqtt")
 	build.Dir = root
 	if data, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, data)
@@ -167,7 +127,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	ports := map[string]int{}
 	var registry []rpc.Service
 	wsPort := testPort(t)
-	for _, name := range []string{"metakv", "database", "mq", "mqtt", "mqttconsumer"} {
+	for _, name := range []string{"metakv", "mqtt"} {
 		ports[name] = testPort(t)
 		entry := rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: ports[name]}}}
 		if name == "mqtt" {
@@ -180,7 +140,7 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	if err := os.WriteFile(registryPath, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registryPath, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1", "AIRIM_MQTTCONSUMER_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_MQTT_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
+	for key, value := range map[string]string{"AIRIM_SERVICES_FILE": registryPath, "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_MQTT_HOST": "127.0.0.1", "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0"} {
 		t.Setenv(key, value)
 	}
 	base := os.Environ()
@@ -202,32 +162,11 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		return p
 	}
 	start("metakv", nil)
-	start("database", nil)
-	orm := db.NewORM("")
-	waitUntil(t, "database discovery", func() bool {
-		poll, stop := context.WithTimeout(ctx, time.Second)
-		defer stop()
-		_, err := orm.Raw(poll, "CREATE TABLE IF NOT EXISTS mqtt_test_probe (id INTEGER PRIMARY KEY)")
-		return err == nil
-	})
-	broker := start("mq", nil)
-	mq := mqclient.NewClient("")
-	waitUntil(t, "MQ readiness", func() bool {
-		poll, stop := context.WithTimeout(ctx, time.Second)
-		defer stop()
-		res, err := mq.GetNodeStatus(poll, &mqpb.AdminRequest{})
-		return err == nil && len(res.Nodes) == 1 && res.Nodes[0].Ready
-	})
-	consumer := &presenceConsumer{seq: map[uint32]int64{}, seen: map[string]bool{}}
-	consumerCtx, stopConsumer := context.WithCancel(ctx)
-	consumerDone := make(chan error, 1)
-	go func() { consumerDone <- rpc.Serve(consumerCtx, "mqttconsumer", consumer) }()
-	defer func() { stopConsumer(); <-consumerDone }()
-
-	waitUntil(t, "consumer discovery", func() bool {
-		res, err := rpc.Discover(ctx, "mqttconsumer")
-		return err == nil && len(res) == 1
-	})
+	orm, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer orm.Close()
 	mqttProcess := start("mqtt", nil)
 	client := mqttclient.NewClient("")
 	waitReady := func() {
@@ -245,9 +184,6 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		})
 	}
 	waitReady()
-	if _, err := mq.CreateSubscription(ctx, &mqpb.AdminRequest{SubscriptionConfig: &mqpb.Subscription{Id: "mqtt-presence-test", Topic: mqttclient.PresenceTopic, TargetService: "mqttconsumer", TargetMethod: "Handle", TimeoutMs: 3000, RetryIntervalMs: 10}, OperationId: "mqtt-test-sub", Reason: "integration"}); err != nil {
-		t.Fatal(err)
-	}
 	management := rpc.WithHeaders(ctx, rpc.Headers{FromService: "user", ReqID: "mqtt-management-test", CallID: 123})
 	register := func(id string) *pb.RegisterResponse {
 		t.Helper()
@@ -310,6 +246,8 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 		})
 		return found
 	}
+	checkMQTT5Connection(t, url, a, password(a))
+	online(a, false)
 	// Missing device, wrong key, stale timestamp, spoofed client ID, nonce replay.
 	unknown := proto.Clone(a).(*pb.RegisterResponse)
 	unknown.Device.DeviceId = "d_00000000000000000000000000000000"
@@ -455,24 +393,8 @@ checkForbidden:
 	}
 	online(b, false)
 	connect(b, password(b), b.Device.DeviceId, nil, false)
-	// MQ downtime preserves online/offline transactions in the database outbox.
-	c := register("outbox-device")
-	killProcess(t, broker)
-	outboxClient := connect(c, password(c), c.Device.DeviceId, nil, true)
-	online(c, true)
-	outboxClient.Disconnect(50)
-	online(c, false)
-	var pending []model.Outbox
-	if err := orm.Select(ctx, &pending, db.Query{Where: []db.Where{eq("published", false)}, Limit: limit(100)}); err != nil || len(pending) == 0 {
-		t.Fatal("presence was not durably queued", err)
-	}
-	broker = start("mq", nil)
-	waitUntil(t, "outbox catch-up", func() bool {
-		var rows []model.Outbox
-		err := orm.Select(ctx, &rows, db.Query{Where: []db.Where{eq("published", false)}, Limit: limit(1)})
-		return err == nil && len(rows) == 0
-	})
-	// A crashed MQTT node reconciles stale presence and retains replay protection.
+	// Crash leaves a stale device row. The first targeted publish on the
+	// replacement node repairs that row, without polling or a startup scan.
 	d := register("restart-device")
 	restartPassword := password(d)
 	restartClient := connect(d, restartPassword, d.Device.DeviceId, nil, true)
@@ -480,9 +402,17 @@ checkForbidden:
 	killProcess(t, mqttProcess)
 	mqttProcess = start("mqtt", nil)
 	waitReady()
+	deadRoute := online(d, true)
+	if deadRoute.ConnectionId != beforeRestart.ConnectionId {
+		t.Fatal("unexpected connection generation")
+	}
+	result, err := client.Publish(management, &pb.PublishRequest{UserId: 7, Targets: []*pb.PublishTarget{{DeviceId: deadRoute.DeviceId, ConnectionId: deadRoute.ConnectionId}}, Notification: &pb.Notification{EventId: "repair", EventType: "test", SchemaVersion: 1}})
+	if err != nil || len(result.GetResults()) != 1 || result.Results[0].Status.Code != int32(pb.ErrorCode_MQTT_VERSION_CONFLICT) {
+		t.Fatalf("expected stale route: %v %v", result, err)
+	}
 	afterRestart := online(d, false)
 	if afterRestart.PresenceVersion <= beforeRestart.PresenceVersion {
-		t.Fatal("restart did not reconcile stale presence")
+		t.Fatal("targeted publish did not repair stale presence")
 	}
 	connect(d, restartPassword, d.Device.DeviceId, nil, false)
 	restartClient = connect(d, password(d), d.Device.DeviceId, nil, true)
@@ -499,24 +429,8 @@ checkForbidden:
 	online(d, true)
 	secureClient.Disconnect(50)
 	online(d, false)
-	waitUntil(t, "presence consumption", func() bool {
-		consumer.mu.Lock()
-		defer consumer.mu.Unlock()
-		seenRestart := false
-		for _, e := range consumer.events {
-			if e.Reason == pb.PresenceReason_NODE_RESTART {
-				seenRestart = true
-			}
-		}
-		return seenRestart && consumer.trace && consumer.err == nil
-	})
-	consumer.mu.Lock()
-	if consumer.err != nil {
-		t.Error(consumer.err)
-	}
-	consumer.mu.Unlock()
 	// The common perm plugin always blocks gateway, including empty env policy.
-	_, err := client.GetNodeStatus(rpc.WithHeaders(ctx, rpc.Headers{FromService: "gateway"}), &pb.NodeStatusRequest{})
+	_, err = client.GetNodeStatus(rpc.WithHeaders(ctx, rpc.Headers{FromService: "gateway"}), &pb.NodeStatusRequest{})
 	if err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatal("gateway reached MQTT", err)
 	}
@@ -539,7 +453,41 @@ checkForbidden:
 		return err == nil && res.Ready && res.NodeId == "mqtt-graceful-test"
 	})
 	url = fmt.Sprintf("ws://127.0.0.1:%d/mqtt", wsPort)
-	connect(d, password(d), d.Device.DeviceId, nil, true)
+	survivor := connect(d, password(d), d.Device.DeviceId, nil, true)
+	online(d, true)
+
+	// Losing a single offline write must not stop unrelated live sockets.
+	other := register("lost-disconnect")
+	leaving := connect(other, password(other), other.Device.DeviceId, nil, true)
+	route := online(other, true)
+	if _, err := orm.Raw(ctx, "ALTER TABLE mqtt_devices RENAME TO unavailable_devices"); err != nil {
+		t.Fatal(err)
+	}
+	leaving.Disconnect(50)
+	waitUntil(t, "surviving connection during database outage", func() bool {
+		select {
+		case err := <-gracefulDone:
+			t.Fatalf("disconnect stopped broker: %v", err)
+		default:
+		}
+		status, err := client.GetNodeStatus(ctx, &pb.NodeStatusRequest{})
+		return err == nil && status.Ready && status.OnlineDevices == 1 && survivor.IsConnected()
+	})
+	if _, err := orm.Raw(ctx, "ALTER TABLE unavailable_devices RENAME TO mqtt_devices"); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "stale route after database recovery", func() bool {
+		row, err := deviceByID(ctx, orm, route.DeviceId)
+		return err == nil && row.Online && row.ConnectionId == route.ConnectionId
+	})
+	result, err = client.Publish(management, &pb.PublishRequest{
+		UserId: 7, Targets: []*pb.PublishTarget{{DeviceId: route.DeviceId, ConnectionId: route.ConnectionId}},
+		Notification: &pb.Notification{EventId: "repair-disconnect", EventType: "test", SchemaVersion: 1},
+	})
+	if err != nil || len(result.GetResults()) != 1 || result.Results[0].Status.Code != int32(pb.ErrorCode_MQTT_VERSION_CONFLICT) {
+		t.Fatalf("expected disconnected target after recovery: %v %v", result, err)
+	}
+	online(other, false)
 	online(d, true)
 	stopGraceful()
 	select {
@@ -550,16 +498,10 @@ checkForbidden:
 	case <-time.After(20 * time.Second):
 		t.Fatal("graceful shutdown did not finish")
 	}
-	waitUntil(t, "shutdown presence event", func() bool {
-		consumer.mu.Lock()
-		defer consumer.mu.Unlock()
-		for _, event := range consumer.events {
-			if event.Reason == pb.PresenceReason_SERVER_SHUTDOWN && event.DeviceId == d.Device.DeviceId {
-				return true
-			}
-		}
-		return false
-	})
+	afterShutdown, err := deviceByID(ctx, orm, d.Device.DeviceId)
+	if err != nil || afterShutdown.Online {
+		t.Fatalf("graceful shutdown left device online: %v", err)
+	}
 	_ = phone
 	_ = replacement
 	_ = restartClient

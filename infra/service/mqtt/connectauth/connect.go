@@ -13,8 +13,6 @@ import (
 	"time"
 )
 
-const PresenceTopic = "airim.mqtt.device.presence.v1"
-const PresencePartitions uint32 = 16
 const SignatureWindow = 5 * time.Minute
 
 var DeviceIDPattern = regexp.MustCompile(`^d_[0-9a-f]{32}$`)

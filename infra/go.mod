@@ -11,7 +11,6 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.7.5
 	github.com/lesismal/fib v1.13.0
-	github.com/mochi-mqtt/server/v2 v2.7.9
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
@@ -42,7 +41,6 @@ require (
 	github.com/pingcap/tidb/pkg/parser v0.0.0-20251126154744-e4e814fdc0af // indirect
 	github.com/prometheus/client_model v0.6.2 // indirect
 	github.com/prometheus/procfs v0.16.1 // indirect
-	github.com/rs/xid v1.4.0 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/zbh255/bilog v0.3.4 // indirect
 	go.uber.org/atomic v1.11.0 // indirect

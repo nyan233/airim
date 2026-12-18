@@ -3,7 +3,7 @@
 package model
 
 import (
-	database "github.com/nyan233/airim/infra/service/database/client"
+	database "github.com/nyan233/airim/infra/database"
 )
 
 type Device struct {
@@ -66,77 +66,3 @@ var tableForNonce = database.Table{
 }
 
 func (Nonce) DatabaseTable() *database.Table { return &tableForNonce }
-
-type Runtime struct {
-	Id         string
-	Epoch      int64
-	Partitions int64
-}
-
-var tableForRuntime = database.Table{
-	Name: "mqtt_runtime",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "epoch", Field: "Epoch", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "partitions", Field: "Partitions", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (Runtime) DatabaseTable() *database.Table { return &tableForRuntime }
-
-type Lease struct {
-	Id          string
-	Owner       string
-	ExpiresAtMs int64
-}
-
-var tableForLease = database.Table{
-	Name: "mqtt_leases",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "owner", Field: "Owner", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "expires_at_ms", Field: "ExpiresAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (Lease) DatabaseTable() *database.Table { return &tableForLease }
-
-type Shard struct {
-	Id       int64
-	Sequence int64
-}
-
-var tableForShard = database.Table{
-	Name: "mqtt_presence_shards",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "sequence", Field: "Sequence", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (Shard) DatabaseTable() *database.Table { return &tableForShard }
-
-type Outbox struct {
-	EventId   string
-	ShardId   int64
-	ShardSeq  int64
-	Message   []byte
-	Published bool
-}
-
-var tableForOutbox = database.Table{
-	Name: "mqtt_presence_outbox",
-	Columns: []database.Column{
-		{Name: "event_id", Field: "EventId", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "shard_id", Field: "ShardId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "shard_seq", Field: "ShardSeq", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "message", Field: "Message", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "published", Field: "Published", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-	Indexes: []database.Index{
-		{Name: "mqtt_outbox_sequence", Columns: []string{"shard_id", "shard_seq"}, Unique: true},
-		{Name: "mqtt_outbox_pending", Columns: []string{"shard_id", "published", "shard_seq"}, Unique: false},
-	},
-}
-
-func (Outbox) DatabaseTable() *database.Table { return &tableForOutbox }

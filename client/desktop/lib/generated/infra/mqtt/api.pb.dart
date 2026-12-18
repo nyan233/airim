@@ -18,6 +18,7 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../../common/error.pb.dart' as $0;
 import 'api.pbenum.dart';
+import 'events.pb.dart' as $1;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -533,11 +534,13 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? userId,
     $core.String? afterDeviceId,
     $core.int? limit,
+    $core.bool? refresh,
   }) {
     final result = ListDevicesRequest._();
     if (userId != null) result.userId = userId;
     if (afterDeviceId != null) result.afterDeviceId = afterDeviceId;
     if (limit != null) result.limit = limit;
+    if (refresh != null) result.refresh = refresh;
     return result;
   }
 
@@ -558,6 +561,7 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
     ..aInt64(1, _omitFieldNames ? '' : 'userId')
     ..aOS(2, _omitFieldNames ? '' : 'afterDeviceId')
     ..aI(3, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(4, _omitFieldNames ? '' : 'refresh')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -608,6 +612,15 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
   $core.bool hasLimit() => $_has(2);
   @$pb.TagNumber(3)
   void clearLimit() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get refresh => $_getBF(3);
+  @$pb.TagNumber(4)
+  set refresh($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRefresh() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRefresh() => $_clearField(4);
 }
 
 class ListDevicesResponse extends $pb.GeneratedMessage {
@@ -1144,17 +1157,12 @@ class NodeStatusResponse extends $pb.GeneratedMessage {
     $core.bool? ready,
     $core.String? nodeId,
     $fixnum.Int64? onlineDevices,
-    $core.String? presenceTopic,
-    $core.int? presencePartitions,
   }) {
     final result = NodeStatusResponse._();
     if (status != null) result.status = status;
     if (ready != null) result.ready = ready;
     if (nodeId != null) result.nodeId = nodeId;
     if (onlineDevices != null) result.onlineDevices = onlineDevices;
-    if (presenceTopic != null) result.presenceTopic = presenceTopic;
-    if (presencePartitions != null)
-      result.presencePartitions = presencePartitions;
     return result;
   }
 
@@ -1179,9 +1187,6 @@ class NodeStatusResponse extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'onlineDevices', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOS(5, _omitFieldNames ? '' : 'presenceTopic')
-    ..aI(6, _omitFieldNames ? '' : 'presencePartitions',
-        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1243,24 +1248,6 @@ class NodeStatusResponse extends $pb.GeneratedMessage {
   $core.bool hasOnlineDevices() => $_has(3);
   @$pb.TagNumber(4)
   void clearOnlineDevices() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.String get presenceTopic => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set presenceTopic($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasPresenceTopic() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearPresenceTopic() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $core.int get presencePartitions => $_getIZ(5);
-  @$pb.TagNumber(6)
-  set presencePartitions($core.int value) => $_setUnsignedInt32(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasPresencePartitions() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearPresencePartitions() => $_clearField(6);
 }
 
 class mqttApi {
@@ -1284,6 +1271,12 @@ class mqttApi {
           $pb.ClientContext? ctx, DeviceRequest request) =>
       _client.invoke<DeviceResponse>(
           ctx, 'mqtt', 'DisconnectDevice', request, DeviceResponse());
+
+  /// Broker-to-broker cleanup after the route change has committed.
+  $async.Future<DeviceResponse> closeConnection(
+          $pb.ClientContext? ctx, $1.ConnectionRef request) =>
+      _client.invoke<DeviceResponse>(
+          ctx, 'mqtt', 'CloseConnection', request, DeviceResponse());
   $async.Future<ListDevicesResponse> listDevices(
           $pb.ClientContext? ctx, ListDevicesRequest request) =>
       _client.invoke<ListDevicesResponse>(

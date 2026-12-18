@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../../common/error.pbjson.dart' as $0;
+import 'events.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -196,13 +197,15 @@ const ListDevicesRequest$json = {
     {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
     {'1': 'after_device_id', '3': 2, '4': 1, '5': 9, '10': 'afterDeviceId'},
     {'1': 'limit', '3': 3, '4': 1, '5': 13, '10': 'limit'},
+    {'1': 'refresh', '3': 4, '4': 1, '5': 8, '10': 'refresh'},
   ],
 };
 
 /// Descriptor for `ListDevicesRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listDevicesRequestDescriptor = $convert.base64Decode(
     'ChJMaXN0RGV2aWNlc1JlcXVlc3QSFwoHdXNlcl9pZBgBIAEoA1IGdXNlcklkEiYKD2FmdGVyX2'
-    'RldmljZV9pZBgCIAEoCVINYWZ0ZXJEZXZpY2VJZBIUCgVsaW1pdBgDIAEoDVIFbGltaXQ=');
+    'RldmljZV9pZBgCIAEoCVINYWZ0ZXJEZXZpY2VJZBIUCgVsaW1pdBgDIAEoDVIFbGltaXQSGAoH'
+    'cmVmcmVzaBgEIAEoCFIHcmVmcmVzaA==');
 
 @$core.Deprecated('Use listDevicesResponseDescriptor instead')
 const ListDevicesResponse$json = {
@@ -380,24 +383,20 @@ const NodeStatusResponse$json = {
     {'1': 'ready', '3': 2, '4': 1, '5': 8, '10': 'ready'},
     {'1': 'node_id', '3': 3, '4': 1, '5': 9, '10': 'nodeId'},
     {'1': 'online_devices', '3': 4, '4': 1, '5': 4, '10': 'onlineDevices'},
-    {'1': 'presence_topic', '3': 5, '4': 1, '5': 9, '10': 'presenceTopic'},
-    {
-      '1': 'presence_partitions',
-      '3': 6,
-      '4': 1,
-      '5': 13,
-      '10': 'presencePartitions'
-    },
   ],
+  '9': [
+    {'1': 5, '2': 6},
+    {'1': 6, '2': 7},
+  ],
+  '10': ['presence_topic', 'presence_partitions'],
 };
 
 /// Descriptor for `NodeStatusResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List nodeStatusResponseDescriptor = $convert.base64Decode(
     'ChJOb2RlU3RhdHVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
     'R1c1IGc3RhdHVzEhQKBXJlYWR5GAIgASgIUgVyZWFkeRIXCgdub2RlX2lkGAMgASgJUgZub2Rl'
-    'SWQSJQoOb25saW5lX2RldmljZXMYBCABKARSDW9ubGluZURldmljZXMSJQoOcHJlc2VuY2VfdG'
-    '9waWMYBSABKAlSDXByZXNlbmNlVG9waWMSLwoTcHJlc2VuY2VfcGFydGl0aW9ucxgGIAEoDVIS'
-    'cHJlc2VuY2VQYXJ0aXRpb25z');
+    'SWQSJQoOb25saW5lX2RldmljZXMYBCABKARSDW9ubGluZURldmljZXNKBAgFEAZKBAgGEAdSDn'
+    'ByZXNlbmNlX3RvcGljUhNwcmVzZW5jZV9wYXJ0aXRpb25z');
 
 const $core.Map<$core.String, $core.dynamic> mqttServiceBase$json = {
   '1': 'mqtt',
@@ -423,6 +422,12 @@ const $core.Map<$core.String, $core.dynamic> mqttServiceBase$json = {
     {
       '1': 'DisconnectDevice',
       '2': '.airim.infra.mqtt.DeviceRequest',
+      '3': '.airim.infra.mqtt.DeviceResponse',
+      '4': {}
+    },
+    {
+      '1': 'CloseConnection',
+      '2': '.airim.infra.mqtt.ConnectionRef',
       '3': '.airim.infra.mqtt.DeviceResponse',
       '4': {}
     },
@@ -457,6 +462,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.infra.mqtt.Device': Device$json,
   '.airim.infra.mqtt.DeviceRequest': DeviceRequest$json,
   '.airim.infra.mqtt.DeviceResponse': DeviceResponse$json,
+  '.airim.infra.mqtt.ConnectionRef': $1.ConnectionRef$json,
   '.airim.infra.mqtt.ListDevicesRequest': ListDevicesRequest$json,
   '.airim.infra.mqtt.ListDevicesResponse': ListDevicesResponse$json,
   '.airim.infra.mqtt.PublishRequest': PublishRequest$json,
@@ -476,9 +482,11 @@ final $typed_data.Uint8List mqttServiceDescriptor = $convert.base64Decode(
     'NlUmVzcG9uc2UiBNDzGAESVwoMUmV2b2tlRGV2aWNlEh8uYWlyaW0uaW5mcmEubXF0dC5EZXZp'
     'Y2VSZXF1ZXN0GiAuYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZSIE0PMYARJbChBEaX'
     'Njb25uZWN0RGV2aWNlEh8uYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VSZXF1ZXN0GiAuYWlyaW0u'
-    'aW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZSIE0PMYARJgCgtMaXN0RGV2aWNlcxIkLmFpcmltLm'
-    'luZnJhLm1xdHQuTGlzdERldmljZXNSZXF1ZXN0GiUuYWlyaW0uaW5mcmEubXF0dC5MaXN0RGV2'
-    'aWNlc1Jlc3BvbnNlIgTQ8xgBElQKB1B1Ymxpc2gSIC5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2'
-    'hSZXF1ZXN0GiEuYWlyaW0uaW5mcmEubXF0dC5QdWJsaXNoUmVzcG9uc2UiBNDzGAESYAoNR2V0'
-    'Tm9kZVN0YXR1cxIjLmFpcmltLmluZnJhLm1xdHQuTm9kZVN0YXR1c1JlcXVlc3QaJC5haXJpbS'
-    '5pbmZyYS5tcXR0Lk5vZGVTdGF0dXNSZXNwb25zZSIE0PMYARoE6PMYAQ==');
+    'aW5mcmEubXF0dC5EZXZpY2VSZXNwb25zZSIE0PMYARJsCg9DbG9zZUNvbm5lY3Rpb24SHy5haX'
+    'JpbS5pbmZyYS5tcXR0LkNvbm5lY3Rpb25SZWYaIC5haXJpbS5pbmZyYS5tcXR0LkRldmljZVJl'
+    'c3BvbnNlIhbK8xgOY29ubmVjdGlvbnMuZ2/Q8xgBEmAKC0xpc3REZXZpY2VzEiQuYWlyaW0uaW'
+    '5mcmEubXF0dC5MaXN0RGV2aWNlc1JlcXVlc3QaJS5haXJpbS5pbmZyYS5tcXR0Lkxpc3REZXZp'
+    'Y2VzUmVzcG9uc2UiBNDzGAESVAoHUHVibGlzaBIgLmFpcmltLmluZnJhLm1xdHQuUHVibGlzaF'
+    'JlcXVlc3QaIS5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hSZXNwb25zZSIE0PMYARJgCg1HZXRO'
+    'b2RlU3RhdHVzEiMuYWlyaW0uaW5mcmEubXF0dC5Ob2RlU3RhdHVzUmVxdWVzdBokLmFpcmltLm'
+    'luZnJhLm1xdHQuTm9kZVN0YXR1c1Jlc3BvbnNlIgTQ8xgBGgTo8xgB');

@@ -9,19 +9,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"math"
 	"strconv"
 	"time"
 
-	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
-	mqclient "github.com/nyan233/airim/infra/service/mq/client"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	db "github.com/nyan233/airim/infra/database"
 	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	"google.golang.org/protobuf/proto"
 )
 
 type fault struct {
@@ -32,12 +27,9 @@ type fault struct {
 func (e *fault) Error() string                       { return e.message }
 func reject(code pb.ErrorCode, message string) error { return &fault{code, message} }
 
-var errFenced = errors.New("MQTT runtime superseded by another process")
-
 type databaseStore struct {
 	orm    *db.ORM
 	nodeID string
-	owner  string
 }
 type selector interface {
 	Select(context.Context, any, db.Query) error
@@ -81,7 +73,7 @@ func requireActive(d *model.Device) error {
 }
 
 func (s *databaseStore) register(ctx context.Context, userID int64, registrationID string) (device *model.Device, err error) {
-	err = s.transaction(ctx, func(tx *db.Tx) error {
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		var rows []model.Device
 		if err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", userID), eq("registration_id", registrationID)}, Limit: limit(1)}); err != nil {
 			return err
@@ -111,7 +103,7 @@ func (s *databaseStore) authenticate(ctx context.Context, deviceID string, crede
 	if parseErr != nil || seconds < 0 || strconv.FormatInt(seconds, 10) != credentials.Timestamp || seconds < now.Unix()-300 || seconds > now.Unix()+300 || !mqttclient.NoncePattern.MatchString(credentials.Nonce) || len(credentials.Signature) != 64 {
 		return nil, reject(pb.ErrorCode_MQTT_AUTH_FAILED, "invalid connection signature")
 	}
-	err = s.transaction(ctx, func(tx *db.Tx) error {
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		var err error
 		device, err = deviceByID(ctx, tx, deviceID)
 		if err != nil {
@@ -145,105 +137,86 @@ func (s *databaseStore) authenticate(ctx context.Context, deviceID string, crede
 	return
 }
 
-func eventContext(ctx context.Context) (context.Context, error) {
-	if rpc.HeadersFromContext(ctx).ReqID != "" {
-		return ctx, nil
-	}
-	id, err := randomHex("mqtt-")
-	if err != nil {
-		return nil, err
-	}
-	return rpc.WithHeaders(ctx, rpc.Headers{ReqID: id, FromService: "mqtt"}), nil
-}
-
-func transition(ctx context.Context, tx *db.Tx, d *model.Device, online bool, conn, node string, reason pb.PresenceReason) error {
+// One device row is the sole authority for the current socket. Keep the
+// original node and connection on disconnect to identify late callbacks.
+func transition(ctx context.Context, tx *db.Tx, d *model.Device, online bool, conn, node string) error {
 	if d.PresenceVersion == math.MaxInt64 {
 		return errors.New("device presence version exhausted")
 	}
-	ctx, err := eventContext(ctx)
-	if err != nil {
-		return err
-	}
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(d.DeviceId))
-	shardID := h.Sum32() % mqttclient.PresencePartitions
-	var shards []model.Shard
-	if err = tx.Select(ctx, &shards, db.Query{Where: []db.Where{eq("id", int64(shardID))}, Limit: limit(1)}); err != nil {
-		return err
-	}
-	if len(shards) != 1 || shards[0].Sequence == math.MaxInt64 {
-		return errors.New("invalid presence shard sequence")
-	}
-	sequence := shards[0].Sequence + 1
-	id, err := randomHex("mqtt.")
-	if err != nil {
-		return err
-	}
 	now := time.Now().UnixMilli()
-	kind := pb.PresenceType_DEVICE_OFFLINE
-	if online {
-		kind = pb.PresenceType_DEVICE_ONLINE
-	}
-	event := &pb.DevicePresenceEvent{EventId: id, EventType: kind, UserId: d.UserId, DeviceId: d.DeviceId, ConnectionId: conn, NodeId: node, PresenceVersion: d.PresenceVersion + 1, ShardId: shardID, ShardSeq: sequence, OccurredAtMs: now, Reason: reason}
-	payload, err := proto.Marshal(event)
-	if err != nil {
-		return err
-	}
-	msg := &mqpb.Message{EventId: id, Topic: mqttclient.PresenceTopic, PartitionKey: d.DeviceId, EventType: kind.String(), SchemaVersion: 1, Payload: payload, CreatedAtMs: now, Headers: mqclient.CaptureHeaders(ctx)}
-	data, err := proto.Marshal(msg)
-	if err != nil {
-		return err
-	}
-	if _, err = tx.Insert(ctx, &model.Outbox{EventId: id, ShardId: int64(shardID), ShardSeq: sequence, Message: data}); err != nil {
-		return err
-	}
-	if _, err = tx.Update(ctx, &model.Shard{}, db.Set{"sequence": sequence}, eq("id", int64(shardID))); err != nil {
-		return err
-	}
 	d.Online, d.ConnectionId, d.NodeId = online, conn, node
 	d.PresenceVersion++
 	d.UpdatedAtMs, d.LastSeenAtMs = now, now
-	_, err = tx.Update(ctx, &model.Device{}, db.Set{"online": online, "connection_id": conn, "node_id": node, "presence_version": d.PresenceVersion, "updated_at_ms": now, "last_seen_at_ms": now}, eq("device_id", d.DeviceId))
+	_, err := tx.Update(ctx, &model.Device{}, db.Set{"online": online, "connection_id": conn, "node_id": node, "presence_version": d.PresenceVersion, "updated_at_ms": now, "last_seen_at_ms": now}, eq("device_id", d.DeviceId))
 	return err
 }
 
-func (s *databaseStore) online(ctx context.Context, id string, keyVersion int64, conn, node string) (device *model.Device, err error) {
-	err = s.transaction(ctx, func(tx *db.Tx) error {
+func (s *databaseStore) online(ctx context.Context, id string, keyVersion int64, conn string) (previous *pb.ConnectionRef, err error) {
+	var d *model.Device
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		previous = nil // a retried transaction may see a different owner
 		var err error
-		device, err = deviceByID(ctx, tx, id)
+		d, err = deviceByID(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if err = requireActive(device); err != nil {
+		if err = requireActive(d); err != nil {
 			return err
 		}
-		if device.KeyVersion != keyVersion {
+		if d.KeyVersion != keyVersion {
 			return reject(pb.ErrorCode_MQTT_DEVICE_INACTIVE, "device credential changed during connection")
 		}
-		reason := pb.PresenceReason_CONNECTED
-		if device.Online {
-			reason = pb.PresenceReason_REPLACED
+		if d.Online && d.NodeId != s.nodeID {
+			previous = connectionRef(d)
 		}
-		return transition(ctx, tx, device, true, conn, node, reason)
+		return transition(ctx, tx, d, true, conn, s.nodeID)
 	})
 	return
 }
 
-func (s *databaseStore) offline(ctx context.Context, id, conn string, reason pb.PresenceReason) error {
-	return s.transaction(ctx, func(tx *db.Tx) error {
-		d, err := deviceByID(ctx, tx, id)
+// Never mark a newer connection offline, even on a retry after a concurrent
+// takeover.
+func (s *databaseStore) offline(ctx context.Context, ref *pb.ConnectionRef) (*model.Device, error) {
+	var d *model.Device
+	err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		var err error
+		d, err = deviceByID(ctx, tx, ref.DeviceId)
 		if err != nil {
 			return err
 		}
-		if !d.Online || d.NodeId != s.nodeID || d.ConnectionId != conn {
+		if !d.Online || d.NodeId != ref.NodeId || d.ConnectionId != ref.ConnectionId {
 			return nil
 		}
-		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId, reason)
+		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId)
 	})
+	return d, err
+}
+
+func (s *databaseStore) disconnect(ctx context.Context, req *pb.DeviceRequest) (*model.Device, error) {
+	var d *model.Device
+	err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		var err error
+		d, err = deviceByID(ctx, tx, req.DeviceId)
+		if err != nil {
+			return err
+		}
+		if err = requireOwner(d, req.UserId); err != nil {
+			return err
+		}
+		if req.ConnectionId != "" && req.ConnectionId != d.ConnectionId {
+			return reject(pb.ErrorCode_MQTT_VERSION_CONFLICT, "connection generation changed")
+		}
+		if !d.Online {
+			return nil
+		}
+		return transition(ctx, tx, d, false, d.ConnectionId, d.NodeId)
+	})
+
+	return d, err
 }
 
 func (s *databaseStore) changeStatus(ctx context.Context, userID int64, id string, status pb.DeviceStatus) (device *model.Device, err error) {
-	err = s.transaction(ctx, func(tx *db.Tx) error {
+	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		var err error
 		device, err = deviceByID(ctx, tx, id)
 		if err != nil {
@@ -268,70 +241,15 @@ func (s *databaseStore) changeStatus(ctx context.Context, userID int64, id strin
 			}
 		}
 		if device.Online {
-			reason := pb.PresenceReason_REVOKED
-			if status == pb.DeviceStatus_DEVICE_UNREGISTERED {
-				reason = pb.PresenceReason_UNREGISTERED
-			}
-			return transition(ctx, tx, device, false, device.ConnectionId, device.NodeId, reason)
+			return transition(ctx, tx, device, false, device.ConnectionId, device.NodeId)
 		}
 		return nil
 	})
 	return
-}
-
-func (s *databaseStore) list(ctx context.Context, userID int64, after string, count uint32) (rows []model.Device, err error) {
-	err = s.read(ctx, func(tx *db.Tx) error {
-		return tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", userID), {Column: "device_id", Comparison: db.Greater, Value: after}}, Order: []db.Order{{Column: "device_id"}}, Limit: limit(count)})
-	})
-	return
-}
-
-var errPublisherBusy = errors.New("presence shard held by another publisher")
-
-func (s *databaseStore) pending(ctx context.Context, shard uint32) (out *model.Outbox, err error) {
-	err = s.transaction(ctx, func(tx *db.Tx) error {
-		out = nil
-		var rows []model.Outbox
-		if err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("shard_id", int64(shard)), eq("published", false)}, Order: []db.Order{{Column: "shard_seq"}}, Limit: limit(1)}); err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		key := publisherKey(int64(shard))
-		holder, err := lease(ctx, tx, key)
-		if err != nil {
-			return err
-		}
-		if holder != nil && holder.Owner != s.owner && holder.ExpiresAtMs > time.Now().UnixMilli() {
-			return errPublisherBusy
-		}
-		if err := putLease(ctx, tx, key, s.owner, holder); err != nil {
-			return err
-		}
-		out = &rows[0]
-		return nil
-	})
-	return
-}
-
-func (s *databaseStore) acknowledge(ctx context.Context, row *model.Outbox) error {
-	return s.transaction(ctx, func(tx *db.Tx) error {
-		key := publisherKey(row.ShardId)
-		holder, err := lease(ctx, tx, key)
-		if err != nil || holder == nil || holder.Owner != s.owner || holder.ExpiresAtMs <= time.Now().UnixMilli() {
-			return err
-		}
-		if _, err = tx.Update(ctx, &model.Outbox{}, db.Set{"published": true}, eq("event_id", row.EventId)); err != nil {
-			return err
-		}
-		_, err = tx.Delete(ctx, holder, eq("id", key))
-		return err
-	})
 }
 
 func (s *databaseStore) cleanupNonces(ctx context.Context) error {
-	return s.transaction(ctx, func(tx *db.Tx) error {
+	return s.orm.Transact(ctx, false, func(tx *db.Tx) error {
 		_, err := tx.Delete(ctx, &model.Nonce{}, db.Where{Column: "expires_at", Comparison: db.Less, Value: time.Now().Unix()})
 		return err
 	})
@@ -341,14 +259,6 @@ var schemaStatements = []string{
 	`CREATE TABLE IF NOT EXISTS mqtt_devices (device_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, device_key BLOB NOT NULL, status INTEGER NOT NULL, key_version INTEGER NOT NULL, registration_id TEXT NOT NULL, connection_id TEXT NOT NULL, node_id TEXT NOT NULL, online BOOLEAN NOT NULL, presence_version INTEGER NOT NULL, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL, last_seen_at_ms INTEGER NOT NULL)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS mqtt_device_registration ON mqtt_devices(user_id, registration_id)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_device_user ON mqtt_devices(user_id)`,
-	`CREATE INDEX IF NOT EXISTS mqtt_device_online ON mqtt_devices(online)`,
-	`CREATE INDEX IF NOT EXISTS mqtt_device_node ON mqtt_devices(node_id,online,device_id)`,
-	`CREATE TABLE IF NOT EXISTS mqtt_leases (id TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at_ms INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS mqtt_nonces (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_nonce_expiry ON mqtt_nonces(expires_at)`,
-	`CREATE TABLE IF NOT EXISTS mqtt_runtime (id TEXT PRIMARY KEY, epoch INTEGER NOT NULL, partitions INTEGER NOT NULL)`,
-	`CREATE TABLE IF NOT EXISTS mqtt_presence_shards (id INTEGER PRIMARY KEY, sequence INTEGER NOT NULL)`,
-	`CREATE TABLE IF NOT EXISTS mqtt_presence_outbox (event_id TEXT PRIMARY KEY, shard_id INTEGER NOT NULL, shard_seq INTEGER NOT NULL, message BLOB NOT NULL, published BOOLEAN NOT NULL)`,
-	`CREATE UNIQUE INDEX IF NOT EXISTS mqtt_outbox_sequence ON mqtt_presence_outbox(shard_id, shard_seq)`,
-	`CREATE INDEX IF NOT EXISTS mqtt_outbox_pending ON mqtt_presence_outbox(shard_id, published, shard_seq)`,
 }
