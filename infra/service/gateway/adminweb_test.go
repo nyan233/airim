@@ -21,7 +21,7 @@ func TestSessionHeadersAreIsolated(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		body, err := sessionBody([]byte(`{"session_token":"body","SESSION_TOKEN":"bypass","sessionToken":"camel","id":9007199254740993}`), cred.token)
+		body, err := sessionBody([]byte(`{"session_token":"body","SESSION_TOKEN":"bypass","sessionToken":"camel","id":9007199254740993}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,12 +32,12 @@ func TestSessionHeadersAreIsolated(t *testing.T) {
 		if err := jsoncodec.Unmarshal(body, &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Token != tc.want || got.ID != 9007199254740993 {
+		if cred.token != tc.want || got.Token != "" || got.ID != 9007199254740993 {
 			t.Fatalf("%s: %s", tc.service, body)
 		}
 	}
 	for _, body := range []string{`null`, `[]`, `42`} {
-		if _, err := sessionBody([]byte(body), ""); err == nil {
+		if _, err := sessionBody([]byte(body)); err == nil {
 			t.Fatalf("accepted %s", body)
 		}
 	}

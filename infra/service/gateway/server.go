@@ -89,8 +89,14 @@ func validateRegistration(metadata *options.ServiceMetadata, id string) (service
 				visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL) {
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "invalid method metadata")
 		}
-		cred := method.GetCredential()
+		anonymous, cred := method.GetAllowAnonymous(), method.GetCredential()
+		if anonymous && (kind != options.ServiceKind_SERVICE_KIND_BIZ || visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL) {
+			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "anonymous access requires an external business method")
+		}
 		if metadata.Service == "bot" && visibility == options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
+			if anonymous && cred != "anonymous" {
+				return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "conflicting bot credential domain")
+			}
 			switch cred {
 			case "im", "bot", "merchant", "anonymous":
 			default:
@@ -99,7 +105,7 @@ func validateRegistration(metadata *options.ServiceMetadata, id string) (service
 		} else if cred != "" {
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "unexpected credential domain")
 		}
-		node.Methods[name] = methodSpec{Default: rate, Visibility: visibility, Credential: cred}
+		node.Methods[name] = methodSpec{Default: rate, Visibility: visibility, Credential: cred, AllowAnonymous: anonymous}
 	}
 	return node, nil
 }

@@ -36,7 +36,7 @@ func httpCatalog(routes ...string) *catalog {
 		snapshot.Nodes[service] = map[string]serviceNode{"node": {ExpiresAt: now.Add(nodeLease).UnixMilli()}}
 		snapshot.Routes[route] = routeRecord{
 			Kind: options.ServiceKind_SERVICE_KIND_BIZ, Active: true, Version: 1,
-			Spec: methodSpec{Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, Default: quota{100, 100}},
+			Spec: methodSpec{AllowAnonymous: route == "user/GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, Default: quota{100, 100}},
 		}
 	}
 	c.publish(snapshot)
@@ -46,14 +46,14 @@ func httpCatalog(routes ...string) *catalog {
 func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 	const body = `{"value":18446744073709551614}`
 	calls := 0
-	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, req string) ([]rpc.Node, error) {
-		if req != "media" {
+	g, err := newGateway("user/GetProfile", httpCatalog("user/GetProfile"), limiterFunc(permit), func(_ context.Context, req string) ([]rpc.Node, error) {
+		if req != "user" {
 			t.Fatalf("discover service %q", req)
 		}
-		return []rpc.Node{{ID: "node", Address: "media:5000"}}, nil
+		return []rpc.Node{{ID: "node", Address: "user:5000"}}, nil
 	}, func(_ context.Context, addr, service, method string, data []byte) ([]byte, error) {
 		calls++
-		if addr != "media:5000" || service != "media" || method != "BeginUpload" || string(data) != body {
+		if addr != "user:5000" || service != "user" || method != "GetProfile" || string(data) != body {
 			t.Fatalf("proxy: %q %q %q %s", addr, service, method, data)
 		}
 		return data, nil
@@ -67,10 +67,10 @@ func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 		body   string
 		status int
 	}{
-		{http.MethodGet, "/api/media/BeginUpload", body, http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/user/GetProfile", body, http.StatusMethodNotAllowed},
 		{http.MethodPost, "/api/database/Raw", body, http.StatusNotFound},
-		{http.MethodPost, "/api/media/BeginUpload", `{"value":}`, http.StatusBadRequest},
-		{http.MethodPost, "/api/media/BeginUpload", body, http.StatusOK},
+		{http.MethodPost, "/api/user/GetProfile", `{"value":}`, http.StatusBadRequest},
+		{http.MethodPost, "/api/user/GetProfile", body, http.StatusOK},
 	}
 	for _, tc := range cases {
 		response := httptest.NewRecorder()
@@ -87,11 +87,64 @@ func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 	}
 }
 
+func TestAnonymousAccessNeverTrustsRequestIdentity(t *testing.T) {
+	const missing = "11111111-1111-4111-8111-444444444444"
+	const down = "11111111-1111-4111-8111-555555555555"
+	var calls, lookups int
+	g, err := newGateway("", httpCatalog("user/GetProfile"), limiterFunc(func(_ context.Context, _, subject string, _ routeRecord) (time.Duration, error) {
+		if subject != "ip:192.0.2.1" {
+			t.Fatalf("invalid anonymous subject %q", subject)
+		}
+		return 0, nil
+	}), func(context.Context, string) ([]rpc.Node, error) {
+		return []rpc.Node{{ID: "node", Address: "live"}}, nil
+	}, func(ctx context.Context, _, _, _ string, body []byte) ([]byte, error) {
+		calls++
+		if _, ok := rpc.IdentityFromContext(ctx); ok || strings.Contains(string(body), "forged") {
+			t.Error("client identity escaped into RPC")
+		}
+		return []byte("{}"), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.getSession = func(_ context.Context, id string) (*session.Session, error) {
+		lookups++
+		if id == missing {
+			return nil, session.ErrNotFound
+		}
+		if id == down {
+			return nil, errors.New("valkey unavailable")
+		}
+		t.Fatal("invalid session ID sent to Valkey")
+		return nil, nil
+	}
+	for _, tc := range []struct {
+		tokens          []string
+		status, lookups int
+	}{
+		{nil, 200, 0}, {[]string{"malformed"}, 200, 0}, {[]string{missing}, 200, 1},
+		{[]string{down}, 503, 1}, {[]string{missing, missing}, 400, 0},
+	} {
+		calls, lookups = 0, 0
+		req := httptest.NewRequest("POST", "/api/user/GetProfile", strings.NewReader(`{"session_token":"forged","sessionToken":"forged"}`))
+		for _, token := range tc.tokens {
+			req.Header.Add("IM_SESSION_ID", token)
+		}
+		req.Header.Set("airim-identity", "forged")
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, req)
+		if w.Code != tc.status || lookups != tc.lookups || (calls == 1) != (tc.status == 200) {
+			t.Fatalf("status %d (want %d), calls %d, lookups %d", w.Code, tc.status, calls, lookups)
+		}
+	}
+}
+
 func TestGatewayPropagatesRequestID(t *testing.T) {
 	const requestID = "test-request-id"
 	var forwarded rpc.Headers
-	g, err := newGateway("media/BeginUpload", httpCatalog("media/BeginUpload"), limiterFunc(permit), func(_ context.Context, _ string) ([]rpc.Node, error) {
-		return []rpc.Node{{ID: "node", Address: "media:5000"}}, nil
+	g, err := newGateway("user/GetProfile", httpCatalog("user/GetProfile"), limiterFunc(permit), func(_ context.Context, _ string) ([]rpc.Node, error) {
+		return []rpc.Node{{ID: "node", Address: "user:5000"}}, nil
 	}, func(ctx context.Context, _, _, _ string, data []byte) ([]byte, error) {
 		forwarded = rpc.HeadersFromContext(ctx)
 		return data, nil
@@ -99,7 +152,7 @@ func TestGatewayPropagatesRequestID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/media/BeginUpload", strings.NewReader(`{"size":5}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/user/GetProfile", strings.NewReader(`{"size":5}`))
 	request.Header.Set("X-Request-ID", requestID)
 	response := httptest.NewRecorder()
 	g.ServeHTTP(response, request)
@@ -175,6 +228,7 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 	const missing = "11111111-1111-4111-8111-444444444444"
 	const down = "11111111-1111-4111-8111-555555555555"
 	var subject, forwarded string
+	var actor rpc.Identity
 	c := httpCatalog("message/Send", "admin/ListAccounts")
 	g, err := newGateway("", c, limiterFunc(func(_ context.Context, _, s string, _ routeRecord) (time.Duration, error) {
 		subject = s
@@ -184,10 +238,11 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 			t.Fatalf("unexpected discovery %q", r)
 		}
 		return []rpc.Node{{ID: "unregistered", Address: "stale"}, {ID: "node", Address: "live"}}, nil
-	}, func(_ context.Context, address, svc, method string, body []byte) ([]byte, error) {
+	}, func(ctx context.Context, address, svc, method string, body []byte) ([]byte, error) {
 		if address != "live" || (svc+"/"+method != "message/Send" && svc+"/"+method != "admin/ListAccounts") {
 			t.Fatalf("unexpected identity probe %s/%s at %s", svc, method, address)
 		}
+		actor, _ = rpc.IdentityFromContext(ctx)
 		forwarded = string(body)
 		return []byte("{}"), nil
 	})
@@ -201,7 +256,7 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 	g.getSession = func(_ context.Context, id string) (*session.Session, error) {
 		switch id {
 		case first, other:
-			return &session.Session{Type: "user", Key: "10001", RbacKey: "im:9007199254740993"}, nil
+			return &session.Session{Type: "user", Key: "10001", Role: "user", DeviceId: "device1", RbacKey: "im:9007199254740993"}, nil
 		case admin:
 			return &session.Session{Type: "admin", Key: "10001", RbacKey: "admin:9007199254740993"}, nil
 		case missing:
@@ -219,8 +274,8 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 	}{
 		{first, "im:9007199254740993", 200}, {other, "im:9007199254740993", 200},
 		{"adm_" + admin, "admin:9007199254740993", 200},
-		{admin, "ip:192.0.2.10", 200}, {"adm_" + first, "ip:192.0.2.10", 200},
-		{missing, "ip:192.0.2.10", 200}, {"malformed", "ip:192.0.2.10", 200}, {"", "ip:192.0.2.10", 200}, {down, "", 503},
+		{admin, "ip:192.0.2.10", 401}, {"adm_" + first, "ip:192.0.2.10", 401},
+		{missing, "ip:192.0.2.10", 401}, {"malformed", "ip:192.0.2.10", 401}, {"", "ip:192.0.2.10", 401}, {down, "", 503},
 	} {
 		route, header := "message/Send", "IM_SESSION_ID"
 		if strings.HasPrefix(tc.token, "adm_") {
@@ -228,6 +283,8 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 		}
 		request := httptest.NewRequest("POST", "/api/"+route, strings.NewReader(`{"session_token":"fake","user_id":1234}`))
 		request.Header.Set(header, tc.token)
+		request.Header.Set("airim-identity", "untrusted")
+		request.Header.Set("rbac_key", "forged")
 		request.RemoteAddr = "10.1.2.3:1234"
 		request.Header.Set("X-Forwarded-For", "192.0.2.99, 192.0.2.10, 10.0.1.2")
 		w := httptest.NewRecorder()
@@ -241,11 +298,19 @@ func TestGatewayVerifiedIdentityAndTrustedProxy(t *testing.T) {
 				t.Fatal("failed open")
 			}
 		} else if strings.HasPrefix(tc.want, "ip:") {
-			if strings.Contains(forwarded, "session_token") {
+			if forwarded != "" || !strings.Contains(w.Body.String(), `"code":10007`) {
 				t.Fatal("unverified credential forwarded")
 			}
-		} else if !strings.Contains(forwarded, tc.token) {
-			t.Fatal("verified credential lost")
+		} else {
+			if forwarded == "" || strings.Contains(forwarded, tc.token) || strings.Contains(forwarded, "session_token") || actor.Key != "10001" || actor.RBACKey != tc.want {
+				t.Fatal("incorrect authenticated principal or bearer token forwarded")
+			}
+			if header == "IM_SESSION_ID" && (actor.Type != "user" || actor.Role != "user" || actor.DeviceID != "device1" || actor.SessionHash != "") {
+				t.Fatal("wrong user identity or credential digest disclosed")
+			}
+			if header == "ADMIN_SESSION_ID" && (actor.Type != "admin" || len(actor.SessionHash) != 64) {
+				t.Fatal("incorrect admin metadata")
+			}
 		}
 	}
 }
@@ -262,7 +327,7 @@ func TestConcurrentSessionSubjects(t *testing.T) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		return &session.Session{Type: "user", RbacKey: "im:" + id}, nil
+		return &session.Session{Type: "user", Key: id, RbacKey: "im:" + id}, nil
 	}}
 	var wg sync.WaitGroup
 	for i := range n {
@@ -271,7 +336,7 @@ func TestConcurrentSessionSubjects(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprintf("11111111-1111-4111-8111-%012d", i)
 			got, verified, err := g.subject(t.Context(), httptest.NewRequest("POST", "/", nil), credential{kind: "user", token: id})
-			if err != nil || !verified || got != "im:"+id {
+			if err != nil || verified == nil || got != "im:"+id {
 				t.Errorf("subject failed: %v", err)
 			}
 		}()

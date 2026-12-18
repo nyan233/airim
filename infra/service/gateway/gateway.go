@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -136,16 +137,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	subject, verified, err := g.subject(callCtx, r, cred)
+	subject, principal, err := g.subject(callCtx, r, cred)
 	if err != nil {
 		logErr = err
 		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")
 		return
 	}
-	if !verified {
-		cred.token = ""
-	}
-	body, err = sessionBody(body, cred.token)
+	body, err = sessionBody(body)
 	if err != nil {
 		writeError(responder, http.StatusBadRequest, "request must be a JSON object")
 		return
@@ -161,6 +159,24 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		responder.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
 		writeGatewayStatus(responder, http.StatusTooManyRequests, gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED, "rate limit exceeded")
 		return
+	}
+	if principal == nil {
+		if !record.Spec.AllowAnonymous {
+			writeGatewayStatus(responder, http.StatusUnauthorized, gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED, "login required")
+			return
+		}
+	} else {
+		actor := rpc.Identity{
+			Type: principal.Type, Key: principal.Key, RBACKey: principal.RbacKey,
+			Role: principal.Role, DeviceID: principal.DeviceId, AccountVersion: principal.AccountVersion,
+		}
+		// Keep the digest at the credential owner. IM consumers need only
+		// the principal and device, never a reusable token or its digest.
+		if service == principal.Type || (service == "bot" && principal.Type == "merchant") {
+			sum := sha256.Sum256([]byte(strings.TrimPrefix(cred.token, cred.prefix)))
+			actor.SessionHash = hex.EncodeToString(sum[:])
+		}
+		callCtx = rpc.WithIdentity(callCtx, actor)
 	}
 	address, err := g.discoverAddress(callCtx, snapshot, service)
 	if err != nil {

@@ -42,9 +42,10 @@ func (q quota) pb() *gatewaypb.RateLimit {
 }
 
 type methodSpec struct {
-	Credential string
-	Visibility options.MethodVisibility
-	Default    quota
+	AllowAnonymous bool
+	Credential     string
+	Visibility     options.MethodVisibility
+	Default        quota
 }
 
 type serviceNode struct {
@@ -75,7 +76,7 @@ func (r routeRecord) effective() quota {
 
 func (r routeRecord) pb(route string) *gatewaypb.Route {
 	return &gatewaypb.Route{
-		Route: route, Kind: r.Kind, Visibility: r.Spec.Visibility,
+		Route: route, Kind: r.Kind, Visibility: r.Spec.Visibility, AllowAnonymous: r.public() && r.Spec.AllowAnonymous,
 		DefaultLimit: r.Spec.Default.pb(), EffectiveLimit: r.effective().pb(),
 		Overridden: r.Override.Rate != 0, Version: r.Version,
 	}
@@ -209,6 +210,8 @@ func (d *catalogData) reconcileRoutes() bool {
 					if current.spec.Credential != spec.Credential || spec.Visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
 						current.spec.Visibility = options.MethodVisibility_METHOD_VISIBILITY_INTERNAL
 					}
+					// During a rollout all live replicas must opt in.
+					current.spec.AllowAnonymous = current.spec.AllowAnonymous && spec.AllowAnonymous
 					current.spec.Default.Rate = min(current.spec.Default.Rate, spec.Default.Rate)
 					current.spec.Default.Burst = min(current.spec.Default.Burst, spec.Default.Burst)
 				}

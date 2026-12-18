@@ -22,17 +22,19 @@ service example {
 
 生成的 `GatewayMetadata` 提供完整接口目录与解析后的默认值。元数据方法不暴露为 littlerpc 业务 RPC。新增和修改定义后需重新运行 service-gen 并更新生成物。
 
+外部方法默认需要登录。确实允许未登录访问时，在方法内声明 `option (airim.allow_anonymous) = true;`。生成器和注册入口都只接受 `biz/external` 的匿名声明。当前允许匿名访问的方法为 `user/Register`、`user/Login`、`user/GetProfile`、`admin/Login` 和 `bot/MerchantLogin`。机器人方法同时声明凭据域。
+
 ## 注册与恢复
 
 服务在 RPC 监听就绪后，向 gateway 的内部 RPC 8083 调用 `RegisterService`，上报服务名、节点标识与接口元数据。失败后指数退避，成功后每 10 秒续期；停机时取消该协程。gateway 校验调用方服务名必须与上报服务一致。
 
-节点元数据租约为 45 秒。滚动部署期间只开放活跃节点共同支持的外部方法；内部可见性和较保守的默认额度优先。转发按 `rpc.Discover` 核对 DNS 任务的节点 ID，从具有有效目录租约的节点中随机选择。租约过期的节点不能通过旧发现记录继续接收流量。更改可见性后仍应保留业务端鉴权，已进入执行中的请求不追溯取消。
+节点元数据租约为 45 秒。滚动部署期间只开放活跃节点共同支持的外部方法；内部可见性和较保守的默认额度优先。只有全部活跃副本都明确允许匿名访问时，网关才允许未登录调用。旧副本缺少此字段时按需要登录处理。转发按 `rpc.Discover` 核对 DNS 任务的节点 ID，从具有有效目录租约的节点中随机选择。租约过期的节点不能通过旧发现记录继续接收流量。更改可见性后仍应保留业务端鉴权，已进入执行中的请求不追溯取消。
 
 目录和管理员覆盖保存在 metakv 的 `gateway/route-catalog/v1`，采用 CAS 防止多个 gateway 并发丢失更新。metakv 对 gateway 仅例外放行该 key 的 Get/Put。任务 DNS 和内部 `airimNode.Identity` 负责实例发现，均不开放为 HTTP 路由。
 
 ## 限流与身份
 
-Gateway [提取 HTTP 凭据](../infra/service/gateway/adminweb.go)，调用 [session.Get](../infra/session/session.go) 直接从 Valkey 读取会话。只用记录中的 `type` 和 `rbac_key` [选择限流主体](../infra/service/gateway/identity.go)。所有网关共用 Valkey 令牌桶，已识别的请求按「路由 + rbac_key」计数。同一用户多设备、多次登录共享一份额度。HTTP 头和请求体都不能指定限流主体。
+Gateway [按方法提取 HTTP 凭据](../infra/service/gateway/adminweb.go)，去掉协议前缀后按 UUID 调用一次 [session.Get](../infra/session/session.go)。[身份解析](../infra/service/gateway/identity.go)和限流复用同一份结果。所有网关共用 Valkey 令牌桶，同一路由按 `rbac_key` 计数，同一用户多设备、多次登录共享额度。
 
 | 凭据来源 | 线上格式 | 预期 type | rbac_key 示例 |
 |---|---|---|---|
@@ -41,7 +43,34 @@ Gateway [提取 HTTP 凭据](../infra/service/gateway/adminweb.go)，调用 [ses
 | `MERCHANT_SESSION_ID` | `mer_` + UUID | `merchant` | `merchant:42` |
 | `BOT_TOKEN` | `bt_` + UUID | `bot` | `bot:42` |
 
-网关去掉协议前缀再查询 UUID，转发时保留完整凭据。仅校验成功且类型匹配才注入 `session_token`。匿名请求、缺失、格式无效、查无记录或类型不匹配的凭据按来源 IP 计数，转发时移除会话字段。业务照常执行身份认证、撤销和权限检查。限流身份解析无需调用 user、admin 或 bot，不再有网关本地的身份探测并发上限或身份缓存。
+| 请求情况 | 网关处理 |
+|---|---|
+| 未开放、内部、基础设施或未注册的方法 | HTTP 404，不读取会话 |
+| 缺失、格式无效、过期、已撤销或类型不符的会话 | 按 IP 限流。允许匿名访问的方法不带身份转发，其余返回 HTTP 401 和 `gateway/GATEWAY_UNAUTHENTICATED=10007` |
+| 选定的凭据头重复、含空白或逗号，或 bot 凭据头与方法不符 | HTTP 400 |
+| 会话有效且类型符合 | 按 `rbac_key` 限流，将经过验证的身份写入 RPC 头 |
+| Valkey 读取失败、超时或记录损坏 | HTTP 503，不能当作未登录继续执行 |
+
+身份校验不会信任 HTTP 请求体中的令牌，也不会复制客户端自填的身份头。对需要登录的方法，IP 限流可以先返回 429。会话失效时客户端应重新登录。
+
+### 读取 RPC 身份
+
+网关向业务服务传递 [`rpc.Identity`](../infra/rpc/identity.go)。`Type` 确定凭据域，`Key` 是业务主键，`RBACKey` 是带命名空间的权限主体，`Role` 是签发时的角色快照。可选字段包括设备 ID 和账号版本。只有签发服务会收到用于撤销或核对令牌的摘要。原始令牌和会话内的私有 `data` 不随 RPC 转发。
+
+```go
+actor, ok := rpc.IdentityFromContext(ctx)
+if !ok || actor.Type != "user" {
+    return nil, ErrUnauthenticated
+}
+userID, ok := userclient.UserID(actor)
+if !ok {
+    return nil, ErrUnauthenticated
+}
+```
+
+IM 服务可直接调用 [`users.Identity(ctx, token)`](../service/user/client/identity.go) 取得用户和设备 ID。它从已验证的上下文读取 `Key`，不会把 `RBACKey` 拆成用户 ID。只有未经过网关且没有身份的内部调用可使用旧的令牌参数。私聊发信由 message 检查联系人关系，user 的 `GetChatPolicy` 在一次业务调用中检查双方账号状态和双向拉黑。管理操作仍按当前账号版本和实时权限授权。
+
+网关和业务服务使用共享的 `AIRIM_RPC_IDENTITY_KEY` 对身份头做 HMAC-SHA256 签名校验，签名同时绑定 RPC 方法、调用方、调用 ID、请求 ID 和截止时间。业务服务代用户调用带 `session_token` 字段的内部 RPC 时会重新签名，省略会话摘要。MQ、outbox 的头快照、数据库请求和新建根调用不继承身份。持有密钥的服务属于信任边界，RPC 端口仍须放在受信网络内。部署与版本切换见[部署说明](../infra/deploy/README.md)。
 
 排查 503 时可按[网关返回的原因](../infra/service/gateway/gateway.go)区分阶段。`rate limit identity unavailable` 表示 Valkey 会话查询超时、读取失败或记录损坏，网关在扣令牌前拒绝请求。`rate limiter unavailable` 表示共享令牌桶操作失败。两种错误都不会降级放行。
 
@@ -55,7 +84,7 @@ admin 对外提供 `ListGatewayRoutes`、`GetGatewayRateLimit`、`UpdateGatewayR
 
 管理服务通过内部 gateway RPC 操作配置；用户无法通过 HTTP 直调 gateway 管理 RPC。写操作提交所看到的 route version，过期版本返回冲突。页面应刷新并让操作者重新确认，不静默覆盖其他管理员的修改。
 
-PB 默认值与管理员覆盖分别保存。服务重启、重复注册和 PB 默认更新不会抹掉管理员覆盖；恢复默认仅清除覆盖。管理员只能改开放接口的速率和突发容量，不能变更服务类型或接口可见性。各 gateway 周期读取共享目录，配置传播存在短暂延迟。
+PB 默认值与管理员覆盖分别保存。服务重启、重复注册和 PB 默认更新不会抹掉管理员覆盖；恢复默认仅清除覆盖。管理员只能改开放接口的速率和突发容量，不能变更服务类型、接口可见性或匿名访问策略。各 gateway 周期读取共享目录，配置传播存在短暂延迟。
 
 ## 运维边界
 
@@ -67,8 +96,8 @@ Valkey 保存会话和令牌桶，metakv 保存持久化配置。默认清单的
 
 唯一 API 入口为 gateway，adminweb 独立 HTTP provider 只提供页面，并将 `/api/` 转发到统一网关。adminweb → gateway → admin 是管理 API 的调用链路；gateway 不再打包或提供管理页面，也不再部署 admin-gateway。
 
-HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的各外部方法用 PB 元数据指定凭据域。网关移除请求体里的会话字段，缺失 Header 时不会回退到请求体。登录响应继续使用 `session_token`，RPC/FFI PB 无需变更。
+HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的各外部方法用 PB 元数据指定凭据域。网关移除请求体顶层的会话字段，缺失 Header 时不会回退到请求体。登录响应继续使用 `session_token`，RPC/FFI PB 无需变更。
 
 Go 1.24 原生协议配置同时开启 HTTP/1.1、HTTPS HTTP/2 和明文 prior-knowledge HTTP/2（h2c）。adminweb provider 的容器内 API 转发使用 h2c。浏览器直接使用 HTTP/2 需要 HTTPS；明文网页连接仍可使用 HTTP/1.1。网关通过 `AIRIM_GATEWAY_TLS_CERT` 与 `AIRIM_GATEWAY_TLS_KEY` 同时配置证书和私钥路径后启用 TLS；使用部署 override 挂载证书，并将 adminweb 的 ADMIN_API_URL 改为对应 HTTPS 域名，配置受信任 CA。默认容器内明文通信不要求证书。不要用跳过证书验证的方式部署 HTTPS。
 
-Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留这两种 session Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。
+Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。

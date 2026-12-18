@@ -65,6 +65,45 @@ func errorCode(t *testing.T, err error, code pb.ErrorCode) {
 	}
 }
 
+func TestAnonymousRequiresAllReplicas(t *testing.T) {
+	const biz = options.ServiceKind_SERVICE_KIND_BIZ
+	const external = options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL
+	login := method("Login", external, 5)
+	login.AllowAnonymous = true
+	if _, err := validateRegistration(metadata(options.ServiceKind_SERVICE_KIND_INFRA, "user", login), "a"); err == nil {
+		t.Fatal("infra method accepted anonymous access")
+	}
+	login.Visibility = options.MethodVisibility_METHOD_VISIBILITY_INTERNAL
+	if _, err := validateRegistration(metadata(biz, "user", login), "a"); err == nil {
+		t.Fatal("internal method accepted anonymous access")
+	}
+	login.Visibility = external
+	a, err := validateRegistration(metadata(biz, "user", login), "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := validateRegistration(metadata(biz, "user", method("Login", external, 10)), "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const route = "user/Login"
+	d := catalogData{
+		Nodes:  map[string]map[string]serviceNode{"user": {"a": a, "b": b}},
+		Routes: map[string]routeRecord{route: {Override: quota{50, 50}}},
+	}
+	for _, agree := range []bool{false, true, false} {
+		d.Nodes["user"]["b"] = b
+		if agree {
+			d.Nodes["user"]["b"] = a
+		}
+		d.reconcileRoutes()
+		r := d.Routes[route]
+		if !r.public() || r.pb(route).AllowAnonymous != agree || r.effective().Rate != 50 {
+			t.Fatalf("replica agreement %v, got %+v", agree, r)
+		}
+	}
+}
+
 func TestCatalogRolloutAndOverridesAcrossInstances(t *testing.T) {
 	store := &catalogStore{}
 	a := &Server{catalog: &catalog{kv: store}}

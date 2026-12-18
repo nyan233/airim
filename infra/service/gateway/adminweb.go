@@ -65,7 +65,9 @@ func readCredential(service, domain string, headers http.Header) (credential, er
 	return c, nil
 }
 
-func sessionBody(body []byte, token string) ([]byte, error) {
+// The HTTP body is never a credential source. Preserve business fields such
+// as a target user_id or an administrative role, but never inject a bearer token.
+func sessionBody(body []byte) ([]byte, error) {
 	var input map[string]json.RawMessage
 	if err := jsoncodec.Unmarshal(body, &input); err != nil {
 		return nil, err
@@ -76,12 +78,5 @@ func sessionBody(body []byte, token string) ([]byte, error) {
 	maps.DeleteFunc(input, func(key string, _ json.RawMessage) bool {
 		return strings.EqualFold(key, "session_token") || strings.EqualFold(key, "sessionToken")
 	})
-	if token != "" {
-		encoded, err := jsoncodec.Marshal(token)
-		if err != nil {
-			return nil, err
-		}
-		input["session_token"] = encoded
-	}
 	return jsoncodec.Marshal(input)
 }

@@ -21,8 +21,8 @@ func TestBotCredentialDomains(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		body, err := sessionBody([]byte(`{"session_token":"fake","sessionToken":"fake"}`), cred.token)
-		if err != nil || strings.Contains(string(body), "fake") || !strings.Contains(string(body), tc.value) {
+		body, err := sessionBody([]byte(`{"session_token":"fake","sessionToken":"fake"}`))
+		if err != nil || strings.Contains(string(body), "fake") || cred.token != tc.value || strings.Contains(string(body), "session_token") {
 			t.Errorf("%s: %s %v", tc.domain, body, err)
 		}
 		h.Add("ADMIN_SESSION_ID", "other")

@@ -16,23 +16,23 @@ import (
 
 // Only the selected header can supply a session ID. An unresolved credential
 // must not reach the business method as an authenticated, IP-limited request.
-func (g *gateway) subject(ctx context.Context, r *http.Request, cred credential) (string, bool, error) {
+func (g *gateway) subject(ctx context.Context, r *http.Request, cred credential) (string, *session.Session, error) {
 	if id, ok := strings.CutPrefix(cred.token, cred.prefix); ok && session.ValidID(id) {
 		lookup, cancel := context.WithTimeout(ctx, time.Second)
 		defer cancel()
 		result, err := g.getSession(lookup, id)
 		switch {
 		case errors.Is(err, session.ErrNotFound):
-			// Let the business method produce its usual unauthenticated error.
+			// The method policy determines whether anonymous access is allowed.
 		case err != nil:
-			return "", false, err
-		case result.GetRbacKey() == "":
-			return "", false, errors.New("invalid session record")
+			return "", nil, err
+		case result.GetRbacKey() == "" || result.GetKey() == "" || result.GetType() == "":
+			return "", nil, errors.New("invalid session record")
 		case result.Type == cred.kind:
-			return result.RbacKey, true, nil
+			return result.RbacKey, result, nil
 		}
 	}
-	return "ip:" + clientIP(r, g.trustedProxies), false, nil
+	return "ip:" + clientIP(r, g.trustedProxies), nil, nil
 }
 
 func parseTrustedProxies(raw string) ([]netip.Prefix, error) {

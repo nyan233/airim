@@ -21,6 +21,9 @@ func main() {
 }
 
 func run(ctx context.Context) error {
+	if err := rpc.CheckIdentityKey(); err != nil {
+		return err
+	}
 	port, err := rpc.Port(ServiceName, "http")
 	if err != nil {
 		return err
