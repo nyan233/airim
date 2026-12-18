@@ -136,6 +136,10 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	}
 	res := &pb.ChatPolicyResponse{}
 	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+		// The sender's identity no longer entails a session-table read.
+		if err := requireActiveAccount(ctx, tx, first); err != nil {
+			return err
+		}
 		if err := requireActiveAccount(ctx, tx, second); err != nil {
 			return err
 		}

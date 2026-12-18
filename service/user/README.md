@@ -1,6 +1,6 @@
 # user 用户服务
 
-提供账号注册、登录、登出、会话管理、用户资料（昵称、头像、性别、签名、心情）以及头像上传通道。用户和会话数据都持久化在 database 服务中，不依赖 Redis。
+提供账号注册、登录、登出、会话管理、用户资料（昵称、头像、性别、签名、心情）以及头像上传通道。账号、会话摘要及设备绑定保存在 PostgreSQL 主库。网关从 Valkey 读取有效会话并向业务服务传递签名身份。
 
 [添加联系人与用户资料设计](#添加联系人与用户资料) · [我的二维码](#我的二维码) · [按名字搜索](#按名字搜索) · [个人名片与好友推荐](#个人名片与好友推荐) · [用户资料页](#用户资料页)
 
@@ -14,7 +14,7 @@ service/user/
   auth.go           注册/登录/登出/会话
   profile.go        资料查询与更新
   avatar.go         头像上传通道与头像设置
-  store.go          database 存储接口、ORM 实现、建表 DDL
+  store.go          PostgreSQL 存储接口、ORM 实现、建表 DDL
   password.go       密码哈希与会话令牌
   validate.go       字段校验
 ```
@@ -50,9 +50,9 @@ service/user/
 
 账号创建和邀请码核销提交后才签发会话并注册 MQTT 设备。若会话签发或设备注册失败，账号仍然存在且邀请码已使用。恢复后可用原账号、密码和设备标识登录。
 
-user 启动后自动订阅 `airim.mqtt.device.presence.v1`。内部方法 `HandleDevicePresence` 在同一事务里更新设备路由和分片消费进度，离线记录保留版本，旧连接的下线不能删除新连接。内部方法 `ListDeviceRoutes` 按账号分页返回在线且持有有效登录会话的设备。登录后首次上线、设备重连和 MQ 延迟期间，推送端可回查 MQTT 的设备表。详见 [MQTT 服务说明](../../infra/service/mqtt/README.md)。
+设备路由由 MQTT 的 `mqtt_devices` 和 90 秒 Valkey 缓存统一维护。user 保留登录与设备的绑定，内部方法 `ListActiveSessionDevices` 过滤已退出或过期的会话。业务推送通过 `user/client.PublishHint` 查询 MQTT 设备、核实登录并按节点投递。详见 [MQTT 服务说明](../../infra/service/mqtt/README.md)。
 
-刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，消息 outbox 向仍持有有效会话的设备发送新通知。
+刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，推送端仅向仍持有有效会话的设备发送新通知。
 
 私聊偏好按本人及对方的 `peer_id` 保存，群聊偏好按本人及 `group_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与私聊消息发送。私聊公开已读需双方均开启。
 
@@ -178,7 +178,7 @@ message ContactQRCode {
 
 ## 存储设计
 
-启动时通过 database 服务的 `Raw` 接口执行幂等 DDL（Raw 是内网维护接口，不限制语句类型）：
+服务启动时通过本地 ORM 直连 PostgreSQL 执行幂等 DDL。
 
 ```sql
 CREATE TABLE users (
@@ -206,7 +206,7 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 ```
 
 - 密码使用 bcrypt 哈希，数据库不保存明文。
-- 每次注册、登录或刷新通过 [session 包](../../infra/session/README.md) 签发独立的 UUID v4 令牌，数据库只保存其 SHA-256 摘要。多台设备共享 `im:<用户 ID>` 的限流额度。刷新和注销后，旧令牌在业务库失效，Valkey 中的记录按原 TTL 到期。
+- 每次注册、登录或刷新通过 [session 包](../../infra/session/README.md) 签发独立的 UUID v4 令牌，数据库只保存其 SHA-256 摘要。多台设备共享 `im:<用户 ID>` 的限流额度。刷新、注销、停用账号和撤销会话时，同步删除 Valkey 对应的旧记录。网关用 `IM_SESSION_ID` 查询会话，内部 RPC 可通过 `rpc.IdentityFromContext` 读取已验证的身份。
 - 会话默认 30 天（`AIRIM_SESSION_TTL`），过期后在鉴权时拒绝，登录时会机会式清理该用户的过期会话。
 - 时间字段均为 Unix 秒。
 
@@ -239,11 +239,13 @@ curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/
 
 # 更新资料
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/UpdateProfile \
-  -d '{"session_token":"<token>","gender":"female","signature":"hi","mood":"happy"}'
+  -H 'IM_SESSION_ID: <token>' \
+  -d '{"gender":"female","signature":"hi","mood":"happy"}'
 
 # 申请头像上传通道
 curl -fsS -H 'Content-Type: application/json' -X POST http://127.0.0.1:8080/api/user/ApplyAvatarUpload \
-  -d '{"session_token":"<token>","size":1024,"media_type":"image/png"}'
+  -H 'IM_SESSION_ID: <token>' \
+  -d '{"size":1024,"media_type":"image/png"}'
 ```
 
 gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../../infra/deploy/compose.yaml)，可通过环境变量覆盖。
@@ -252,7 +254,7 @@ gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../.
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `AIRIM_DATABASE_ADDR` | 空（服务发现） | database 服务地址，空时经 DNS 发现 |
+| `PGHOST`、`PGUSER`、`PGPASSFILE` | 见 pgx | [PostgreSQL 直连配置](../../infra/database/README.md) |
 | `AIRIM_STORAGE_ADDR` | 空（服务发现） | storage RPC 地址 |
 | `AIRIM_STORAGE_PUBLIC_URL` | `http://localhost:8081` | 头像 URL 的允许基址，与 storage 配置一致 |
 | `AIRIM_STORAGE_APPLY_TOKEN` | 空 | 代用户申请上传通道的凭证；为空时禁用头像上传 |
@@ -269,7 +271,7 @@ go -C service/user build ./...
 
 测试使用内存 fake store/uploader 覆盖注册、登录、会话过期、资料局部更新、头像校验等逻辑，并用 `sokv/sql` 直接执行生产建表语句，验证 DDL 语法和幂等性。另有 JSON 契约测试固定 gateway 请求/响应形状。
 
-集成测试（真实 metakv/database/storage/user 栈）带 `integration` build tag。启动完整服务，并用管理台生成一枚未使用的邀请码。将其填入以下命令：
+集成测试（真实 metakv/PostgreSQL/storage/user 栈）带 `integration` build tag。启动完整服务，并用管理台生成一枚未使用的邀请码。将其填入以下命令：
 
 ```sh
 AIRIM_INTEGRATION=1 AIRIM_METAKV_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<invitation_code>' \
@@ -287,4 +289,4 @@ AIRIM_INTEGRATION=1 AIRIM_METAKV_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<inv
 
 ## 邀请码事务测试
 
-将 `AIRIM_TEST_DATABASE_ADDR` 指向可丢弃的独立 database 实例，执行 `go -C service/user test -tags integration -run '^TestInvitationTransactions$'`。测试将创建用户和邀请码，验证并发注册和停用、重复账号回滚以及生成碰撞重试。
+配置独立 PG 测试实例并设置 `AIRIM_TEST_POSTGRES=1`，执行 `go -C service/user test -tags integration -run '^TestInvitationTransactions$'`。测试将创建用户和邀请码，验证并发注册和停用、重复账号回滚以及生成碰撞重试。

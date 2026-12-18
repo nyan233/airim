@@ -10,7 +10,11 @@ import (
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/rpc"
+	permission "github.com/nyan233/airim/infra/service/permission/client"
+	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
 	"github.com/nyan233/airim/infra/session"
+	userclient "github.com/nyan233/airim/service/user/client"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -95,20 +99,37 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (_ *pb.AuthRes
 	return s.issueDeviceSession(ctx, user, s.now().Unix(), req.GetDeviceInstanceId())
 }
 
-// Logout deletes the session associated with the token. It is idempotent so a
-// stale token does not turn a client-side logout into an error.
+// Only lifecycle operations need the session digest. An identity for a
+// different domain must not fall back to a token supplied in the request.
+func sessionDigest(ctx context.Context, token string) string {
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		if _, valid := userclient.UserID(actor); valid {
+			return actor.SessionHash
+		}
+		return ""
+	}
+	if token = strings.TrimSpace(token); token == "" || rpc.HeadersFromContext(ctx).FromService == "gateway" {
+		return ""
+	}
+	return hashSessionToken(token)
+}
+
+// Logout is idempotent. Invalidate access before removing the durable record.
 func (s *Server) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
-	token := strings.TrimSpace(req.GetSessionToken())
-	if token == "" {
+	digest := sessionDigest(ctx, req.GetSessionToken())
+	if digest == "" {
 		return &pb.LogoutResponse{}, nil
+	}
+	if err := s.revokeSession(ctx, digest); err != nil {
+		return nil, err
 	}
 	if s.orm != nil {
 		err := s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-			return removeSession(ctx, tx, hashSessionToken(token))
+			return removeSession(ctx, tx, digest)
 		})
 		return &pb.LogoutResponse{}, err
 	}
-	if err := s.store.DeleteSession(ctx, hashSessionToken(token)); err != nil {
+	if err := s.store.DeleteSession(ctx, digest); err != nil {
 		return nil, fmt.Errorf("delete session: %w", err)
 	}
 	return &pb.LogoutResponse{}, nil
@@ -128,16 +149,26 @@ func (s *Server) issueSession(ctx context.Context, user *model.User, now int64) 
 	}, nil
 }
 
-// Reserve a new ID once, outside retried database writes. Only a committed
-// business session can authorize a request, even if Set succeeded earlier.
+// Issue once, outside retried database writes. Never return the credential
+// until its device and revocation records have committed.
 func (s *Server) newSessionToken(ctx context.Context, userID int64, deviceID string) (string, error) {
 	data, err := proto.Marshal(&pb.InspectSessionResponse{UserId: userID, DeviceId: deviceID})
 	if err != nil {
 		return "", err
 	}
 	key := strconv.FormatInt(userID, 10)
+	role := permission.RoleUser
+	if s.permissions != nil {
+		binding, err := s.permissions.GetSubject(ctx, &permissionpb.GetSubjectRequest{Key: "im:" + key})
+		if err != nil {
+			return "", err
+		}
+		if assigned := binding.GetSubject().GetRoleId(); assigned != "" {
+			role = assigned
+		}
+	}
 	return s.setSession(ctx, &session.Session{
-		Type: "user", Key: key, RbacKey: "im:" + key, Data: data,
+		Type: "user", Key: key, RbacKey: "im:" + key, Role: role, DeviceId: deviceID, Data: data,
 	}, s.config.sessionTTL)
 }
 
@@ -170,16 +201,41 @@ func (s *Server) createSession(ctx context.Context, userID, now int64) (string, 
 		})
 	}
 	if insertErr != nil {
+		s.discardSession(ctx, token)
 		return "", 0, insertErr
 	}
 	return token, expiresAt, nil
 }
 
-// sessionUser resolves a session token to the owning user and rejects expired
-// sessions.
+func (s *Server) discardSession(ctx context.Context, token string) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+	if err := s.revokeSession(cleanup, hashSessionToken(token)); err != nil {
+		slog.Warn("could not invalidate unissued session")
+	}
+}
+
+// The gateway has already resolved the device and principal. Load only
+// business state. Direct internal token callers still require authentication.
 func (s *Server) sessionUser(ctx context.Context, token string) (*model.User, error) {
+	if actor, ok := rpc.IdentityFromContext(ctx); ok {
+		id, valid := userclient.UserID(actor)
+		if !valid {
+			return nil, ErrUnauthenticated
+		}
+		if s.orm != nil {
+			if err := requireActiveAccount(ctx, s.orm, id); err != nil {
+				return nil, err
+			}
+		}
+		u, err := s.store.UserByID(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			return nil, ErrUnauthenticated
+		}
+		return u, err
+	}
 	token = strings.TrimSpace(token)
-	if token == "" {
+	if token == "" || rpc.HeadersFromContext(ctx).FromService == "gateway" {
 		return nil, fmt.Errorf("%w: session token is required", ErrUnauthenticated)
 	}
 	if s.orm != nil {

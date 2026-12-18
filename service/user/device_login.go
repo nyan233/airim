@@ -36,6 +36,7 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 		return insertBoundSession(ctx, tx, session, deviceID)
 	})
 	if err != nil {
+		s.discardSession(ctx, token)
 		return nil, err
 	}
 	s.sessionsIssued.Add(1)

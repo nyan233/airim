@@ -12,7 +12,9 @@ import (
 
 	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
+	"github.com/nyan233/airim/infra/rpc"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
+	permission "github.com/nyan233/airim/infra/service/permission/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/infra/session"
@@ -53,7 +55,9 @@ type serverConfig struct {
 // Server implements the user RPC methods. Create it with NewFromEnv or the
 // package-internal constructor used by tests.
 type Server struct {
+	permissions    *permission.Client
 	setSession     func(context.Context, *session.Session, time.Duration) (string, error)
+	revokeSession  func(context.Context, string) error
 	closeSessions  func()
 	discoveryKey   []byte
 	contactIssuer  string
@@ -117,6 +121,10 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
 	server := newServer(store, uploader, config)
 	server.orm = orm
+	// Minimal installations without a permission service use the IM default.
+	if _, err := rpc.Port("permission", "rpc"); err == nil {
+		server.permissions = permission.NewClient(os.Getenv("AIRIM_PERMISSION_ADDR"))
+	}
 	if err := server.initDiscovery(ctx); err != nil {
 		return nil, err
 	}
@@ -126,6 +134,9 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	}
 	server.setSession = func(ctx context.Context, v *session.Session, ttl time.Duration) (string, error) {
 		return session.Set(ctx, sessions, v, ttl)
+	}
+	server.revokeSession = func(ctx context.Context, digest string) error {
+		return session.RevokeHash(ctx, sessions, digest)
 	}
 	server.closeSessions = sessions.Close
 	server.mqttURL = mqttURL

@@ -169,7 +169,7 @@ func (s *Server) AdminUpdateUser(ctx context.Context, req *pb.AdminUpdateUserReq
 			}
 		}
 		if req.GetDisabled() || req.RevokeSessions {
-			if err := revokeUserSessions(ctx, tx, row.Id); err != nil {
+			if err := s.revokeUserSessions(ctx, tx, row.Id); err != nil {
 				return err
 			}
 		}
@@ -180,12 +180,15 @@ func (s *Server) AdminUpdateUser(ctx context.Context, req *pb.AdminUpdateUserReq
 	return out, err
 }
 
-func revokeUserSessions(ctx context.Context, tx *db.Tx, userID int64) error {
+func (s *Server) revokeUserSessions(ctx context.Context, tx *db.Tx, userID int64) error {
 	var sessions []model.Session
 	if err := tx.Select(ctx, &sessions, db.Query{Columns: []string{"token_hash"}, Where: []db.Where{equals("user_id", userID)}}); err != nil {
 		return err
 	}
 	for _, session := range sessions {
+		if err := s.revokeSession(ctx, session.TokenHash); err != nil {
+			return err
+		}
 		if _, err := tx.Delete(ctx, &model.SessionDevice{}, equals("token_hash", session.TokenHash)); err != nil {
 			return err
 		}

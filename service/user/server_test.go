@@ -11,6 +11,7 @@ import (
 	"time"
 
 	database "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/rpc"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/user/client/model"
@@ -188,6 +189,7 @@ func newTestServer(t *testing.T) (*Server, *fakeStore, *fakeUploader) {
 		maxAvatarBytes:    1 << 20,
 	})
 	server.setSession = new(testSessions).Set
+	server.revokeSession = func(context.Context, string) error { return nil }
 	server.now = func() time.Time { return time.Unix(testNow, 0) }
 	return server, store, uploader
 }
@@ -494,5 +496,39 @@ func TestSetAvatar(t *testing.T) {
 	}
 	if response.GetProfile().GetAvatarUrl() != "" {
 		t.Fatalf("avatar was not cleared: %v", response.GetProfile())
+	}
+}
+
+func TestGatewayUserAndLogoutUseSignedIdentity(t *testing.T) {
+	s, store, _ := newTestServer(t)
+	login := register(t, s)
+	digest := hashSessionToken(login.SessionToken)
+	gateway := rpc.WithHeaders(t.Context(), rpc.Headers{FromService: "gateway"})
+	ctx := rpc.WithIdentity(gateway, rpc.Identity{Type: "user", Key: fmt.Sprint(login.Profile.Id), RBACKey: "im:actor", SessionHash: digest})
+	if _, err := s.GetMyProfile(gateway, &pb.GetMyProfileRequest{SessionToken: login.SessionToken}); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("trusted bearer in gateway request body: %v", err)
+	}
+	profile, err := s.GetMyProfile(ctx, &pb.GetMyProfileRequest{})
+	if err != nil || profile.Account != strings.ToLower(testAccount) || profile.GetProfile().GetId() != login.Profile.Id {
+		t.Fatalf("header-only profile: %v", err)
+	}
+	failure := errors.New("unavailable")
+	s.revokeSession = func(_ context.Context, hash string) error {
+		if hash != digest || store.sessions[hash] == nil {
+			t.Fatal("revocation must address the current durable session first")
+		}
+		return failure
+	}
+	if _, err := s.Logout(ctx, &pb.LogoutRequest{SessionToken: "ignored"}); !errors.Is(err, failure) || store.sessions[digest] == nil {
+		t.Fatalf("lost revocation record after failed invalidation: %v", err)
+	}
+	s.revokeSession = func(_ context.Context, hash string) error {
+		if hash != digest {
+			t.Fatal("invalid session digest")
+		}
+		return nil
+	}
+	if _, err := s.Logout(ctx, &pb.LogoutRequest{}); err != nil || store.sessions[digest] != nil {
+		t.Fatalf("header-only logout: %v", err)
 	}
 }

@@ -44,11 +44,15 @@ func (s *Server) InspectSession(ctx context.Context, req *pb.InspectSessionReque
 }
 
 func activeSession(ctx context.Context, tx *db.Tx, token string, now int64) (*model.Session, error) {
-	var sessions []model.Session
 	if token == "" {
 		return nil, ErrUnauthenticated
 	}
-	err := tx.Select(ctx, &sessions, db.Query{Where: []db.Where{equals("token_hash", hashSessionToken(token))}, Limit: limitOne()})
+	return activeSessionHash(ctx, tx, hashSessionToken(token), now)
+}
+
+func activeSessionHash(ctx context.Context, tx *db.Tx, digest string, now int64) (*model.Session, error) {
+	var sessions []model.Session
+	err := tx.Select(ctx, &sessions, db.Query{Where: []db.Where{equals("token_hash", digest)}, Limit: limitOne()})
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +80,7 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 	}
 	result := &pb.ActiveSessionDevicesResponse{}
 	now := s.now().Unix()
-	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
+	filter := func(tx db.Selector) error {
 		for _, id := range req.GetDeviceIds() {
 			session, err := db.First[model.SessionDevice](ctx, tx, equals("device_id", id),
 				db.Where{Column: "expires_at", Comparison: db.Greater, Value: now})
@@ -88,7 +92,15 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 			}
 		}
 		return nil
-	})
+	}
+	// A single device needs just one SELECT. Keep a consistent snapshot
+	// across all lookups for multi-device deliveries.
+	var err error
+	if len(req.GetDeviceIds()) <= 1 {
+		err = filter(s.orm)
+	} else {
+		err = s.orm.Transact(ctx, true, func(tx *db.Tx) error { return filter(tx) })
+	}
 	return result, err
 }
 
@@ -96,12 +108,15 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
 	// Resolve the binding before issuing a new ID. Revalidate under the write
 	// transaction so logout or a competing refresh cannot resurrect a session.
-	previous := strings.TrimSpace(req.GetSessionToken())
+	previous := sessionDigest(ctx, req.GetSessionToken())
+	if previous == "" {
+		return nil, ErrUnauthenticated
+	}
 	now := s.now().Unix()
 	var owner int64
 	var deviceID string
 	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
-		old, err := activeSession(ctx, tx, previous, now)
+		old, err := activeSessionHash(ctx, tx, previous, now)
 		if err != nil {
 			return err
 		}
@@ -119,7 +134,7 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 	expires := now + int64(s.config.sessionTTL.Seconds())
 	response := &pb.AuthResponse{ContactIssuer: s.contactIssuer, SessionToken: token, ExpiresAt: expires}
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-		old, err := activeSession(ctx, tx, previous, s.now().Unix())
+		old, err := activeSessionHash(ctx, tx, previous, s.now().Unix())
 		if err != nil {
 			return err
 		}
@@ -141,6 +156,11 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 		if err := fenceSessionIssuance(ctx, tx, old.UserId); err != nil {
 			return err
 		}
+		// DEL is idempotent across retries. A failed commit can end a login
+		// early but must never leave a rotated credential usable.
+		if err := s.revokeSession(ctx, old.TokenHash); err != nil {
+			return err
+		}
 		if err := removeSession(ctx, tx, old.TokenHash); err != nil {
 			return err
 		}
@@ -155,6 +175,7 @@ func (s *Server) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 		return nil
 	})
 	if err != nil {
+		s.discardSession(ctx, token)
 		return nil, err
 	}
 	s.sessionsIssued.Add(1)

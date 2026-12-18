@@ -36,7 +36,7 @@ func TestInvitationTransactions(t *testing.T) {
 		server := newServer(store, nil, serverConfig{sessionTTL: time.Hour})
 		server.orm = orm
 		server.setSession = sessions.Set
-
+		server.revokeSession = func(context.Context, string) error { return nil }
 		return server
 	}
 	first := newUserServer(orm)
