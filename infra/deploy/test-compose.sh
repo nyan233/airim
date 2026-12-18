@@ -72,7 +72,7 @@ jq '.syscalls += [
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
 go -C "$root/infra" test ./database -count=1 -timeout 1m
-go -C "$root/service/message" test -tags integration -run '^Test(MessageStoreMigration|PrivateHintsOnlyAfterCommit|StreamExpiryDatabase)$' -count=1 -timeout 3m
+go -C "$root/service/message" test -tags integration -run '^Test(MessageStoreMigration|PrivateHintsOnlyAfterCommit|PrivateMQRecoveryAndBatchSync|StreamExpiryDatabase)$' -count=1 -timeout 3m
 export AIRIM_SESSION_TEST_VALKEY_ADDR="$AIRIM_GATEWAY_TEST_VALKEY_ADDR"
 export AIRIM_SESSION_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
 go -C "$root/infra" test ./service/gateway ./session ./service/mqtt -run '^TestValkey' -count=1 -timeout 1m -v
