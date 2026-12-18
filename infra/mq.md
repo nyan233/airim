@@ -1,6 +1,6 @@
 # MQ 服务设计
 
-MQ 服务通过 littlerpc 接收消息，持久化后按 topic 配置调用目标业务服务的 RPC。Go 客户端、CLI 和综合管理平台共用 MQ 的 RPC 接口。首版基于 NSQ v1.3.0 的 nsqd 服务端代码裁剪改造 Topic/Channel/Message 及磁盘队列，在同一进程内管理消息和消费状态，实现单节点发布、投递、管理 RPC、客户端、CLI 及 Compose 配置。本文保留目标设计；已实现行为、启动示例和当前边界见 [MQ 服务说明](service/mq/README.md)。多节点副本、迁移和历史清理尚未实现。
+MQ 服务通过 littlerpc 接收消息，按 topic 选择写入策略和投递模式，再调用目标业务服务的 RPC。Go 客户端、CLI 和综合管理平台共用 MQ 的 RPC 接口。首版基于 NSQ v1.3.0 的 nsqd 服务端代码裁剪改造 Topic/Channel/Message 及磁盘队列，在同一进程内管理消息和消费状态，实现单节点发布、投递、管理 RPC、客户端、CLI 及 Compose 配置。本文保留目标设计。已实现行为、启动示例和当前边界见 [MQ 服务说明](service/mq/README.md)。多节点副本和跨节点迁移仍属于后续设计。
 
 ## 目录与职责
 
@@ -18,9 +18,11 @@ MQ 服务通过 littlerpc 接收消息，持久化后按 topic 配置调用目�
 
 业务调用方统一使用 littlerpc。队列核心位于 `infra/internal/nsqd/`，源自 nsqd 的 Topic、Channel、Message 和 go-diskqueue 的分段写入、长度帧与元数据提交机制；不启动 NSQ 的 TCP/HTTP、lookupd 或 admin 服务。它是项目自己的服务端改造版，外部协议和持久化语义均有扩展。上游版本、许可证及改造范围见 [UPSTREAM.md](internal/nsqd/UPSTREAM.md)。运行日志接入现有日志模块。
 
-业务消息按 topic 和 partition 保留在磁盘。Channel 表示某个订阅在某个分片上的消费视图，显式跟踪在途消息归属；顺序模式校验消息必须位于当前头部，失败后仍保留头部位置，不通过重新入队改变次序。并发模式允许其他消息完成，但连续进度不能跨过尚未完成的消息。
+每条消息把 `uint64 hash` 和原始 `partition_key` 一起写盘。订阅以完整的 hash 区分逻辑队列，未传时统一使用 0。生产者根据业务指定 hash。物理日志编号由 `hash % partitions` 计算，物理分区只决定存放位置和查询坐标。
 
-投递尝试、逐条完成状态、下一条待处理 offset 和运行操作写入 `engine/runtime/` 的 PB 状态日志。一次成功确认将完成状态和连续进度写入同一条记录，fsync 并提交磁盘尾部后才释放在途归属。重启重放日志恢复状态，不使用 KV 数据库保存进度。磁盘后端保留已确认历史以支持查询与独立重放，不执行原版队列的读后删除和坏文件跳过行为。
+每个订阅在每条物理日志上有一个 Channel，保存连续确认位置和缺口后的单条结果。调度时依据消息 hash 找到各个逻辑队头。A1、A2、B1、B2 即使写在同一个文件，A1 重试期间 B1、B2 仍能依次完成。此时清理游标停在 A1。重启从已同步的状态快照和 PB 日志恢复各 hash 的未完成项。
+
+默认 `SYNC` 主题在消息及尾部元数据完成同步后返回。显式开启 `ASYNC` 的主题可在写入页缓存后返回，异常退出可能丢失尚未同步的消息。启用 `retry_unknown` 的幂等订阅在异步主题上允许延迟保存进度，进程中断后可能重复投递。写进度前先同步消息，清理仅依据持久化进度。详细批量参数见 [MQ 服务说明](service/mq/README.md#逻辑分片写入和确认)。
 
 ```mermaid
 flowchart TB
@@ -66,11 +68,11 @@ DNS 负责节点可达地址发现，消息引擎负责分片和日志归属，�
 
 ## Topic 和订阅配置
 
-Topic 决定分片及投递模式；订阅决定该 topic 投递到哪个服务和方法。一个 topic 可以有多个订阅，每个订阅拥有独立的消费进度，同一订阅的业务节点共同分担投递。首版订阅不能覆盖 topic 的顺序要求。
+Topic 决定物理日志数量、写入策略和投递模式。订阅指定目标服务和方法。一个 topic 可以有多个订阅，每个订阅拥有独立的消费进度，同一订阅的业务节点共同分担投递。首版订阅不能覆盖 topic 的顺序要求。
 
 | 配置 | 字段与含义 |
 | --- | --- |
-| Topic | `name`、`partitions`、投递模式、分片在途上限和容量；实际字段见服务 PB，分片 key 由每个 Message 提供，历史保留策略后续补齐 |
+| Topic | `name`、`partitions`、`mode`、`sync_mode`、并发上限和容量。`retention_seconds` 控制整段确认后的保留时间，默认一小时 |
 | Subscription | `subscription_id`、`topic`、`target_service`、`target_method`、`timeout_ms`、重试退避、启用状态 |
 | 配置状态 | `desired_version`、各节点 `applied_version`、应用状态和失败原因 |
 
@@ -82,44 +84,37 @@ Topic 决定分片及投递模式；订阅决定该 topic 投递到哪个服务�
 
 | 模式 | 并发和失败行为 | 示例 |
 | --- | --- | --- |
-| `ordered` | 每个订阅每个分片最多一个有效在途消息；A 成功并保存进度后才处理 B。A 未成功时该分片后续消息全部等待 | 订单状态变更 |
-| `concurrent` | 每个订阅每个分片允许多个在途消息；失败消息独立等待重试，其他消息继续执行 | 独立图片审核任务 |
+| `ordered` | 每个订阅的每个 hash 最多只有一条消息正在投递。失败只阻塞该 hash。不同 hash 可以同时调用目标服务 | 同一会话的 Bot 事件 |
+| `concurrent` | 同一个 hash 的多条消息可以同时消费，失败项独立重试，其他项继续执行 | 私聊同步提示 |
 
-`max_inflight_per_partition` 是同一订阅同一分片在所有投递节点间共享的上限。`ordered` 固定为 1，`concurrent` 必须为正数。按 key 分片只能固定归属，本身不提供串行处理保证。
+`max_inflight_per_partition` 在并发模式限制每个订阅在每条物理日志上的 RPC 数。有序模式固定每个 hash 一条在途，沿用配置值 1。节点最多同时处理 128 个投递 RPC。启用批量订阅时，有序模式每个 hash 只选一个队头，并发模式在预取窗口内把相同 hash 的消息尽量放入同一批。
 
-```json
-{
-  "name": "example.order.status.v1",
-  "partitions": 16,
-  "partition_key": "order_id",
-  "delivery": {"mode": "ordered", "max_inflight_per_partition": 1}
-}
-```
+生产者设置逻辑分片，私聊提示取收件人十进制 ID 的 MurmurHash3 64 位值。实际主题配置可通过 mqctl 读取，以下为创建配置示例。
 
 ```json
 {
-  "name": "airim.image.review.v1",
-  "partitions": 16,
-  "partition_key": "image_id",
-  "delivery": {"mode": "concurrent", "max_inflight_per_partition": 8}
+  "name": "message.private.push.v2",
+  "partitions": 1,
+  "mode": 2,
+  "max_inflight_per_partition": 16,
+  "max_bytes": 8589934592,
+  "sync_mode": 1
 }
 ```
 
-并发模式需要持久化每条消息的完成和待重试状态，连续完成的位置才能推进游标。B、C 先完成不能覆盖尚未完成的 A；重启后只恢复未完成工作，已完成消息仍由业务幂等兜底。该状态机制必须在选定引擎上验证，普通分区游标不足以直接实现。
-
-模式、分片数量和分片规则首版创建后不可直接修改。后续需要变更时设计停发、排空和迁移流程。并发上限可动态调整，降低时等待在途数量自然下降。修改目标服务或方法前暂停并排空受影响的投递；未完成消息不得在重试中无声切换处理接口。
+主题的投递模式、物理日志数和同步策略在创建后保持固定。修改投递目标、批量大小或结果未知时的重试策略前，先暂停并排空受影响的订阅。
 
 ## 发布和 RPC 投递
 
-业务数据与 outbox 同事务提交，再调用 `Publish`。消息统一使用下文的 `Message`，包含事件标识、topic、分片 key、类型和版本、PB payload，以及可持久化的 RPC 上下文。发布重试沿用 event_id；去重范围和保留期须明确，业务端仍承担幂等处理。成功响应包含消息位置，表示达到约定的持久化接收条件，不表示目标业务已经处理成功。批量发布逐条报告结果，不能让调用方误认为全批原子提交。
+业务数据与 outbox 同事务提交，再调用 `Publish`。消息统一使用下文的 `Message`，包含事件标识、topic、hash、业务 key、类型和版本、PB payload，以及可持久化的 RPC 上下文。发布重试沿用 event_id；去重范围和保留期须明确，业务端仍承担幂等处理。成功响应包含消息位置，表示已按主题策略接收。消费结果单独记录。批量发布逐条报告结果，不能让调用方误认为全批原子提交。
 
 建议目标 RPC 采用统一的 PB 投递请求 `DeliveryRequest`，包含 `Message`、`subscription_id`、partition、offset、attempt 和投递归属代次；业务自行解码对应事件的 PB payload。原始消息内容与每个订阅、每次尝试的投递状态分开保存。方法路径来自经过校验的订阅配置，节点地址通过 DNS 解析。业务返回明确成功才确认消息；异步启动任务后立即返回意味着业务已经自行承担后续可靠性。
 
-投递从 Message 的 RPC 上下文恢复调用及日志关联信息，具体传播规则见下节。日志记录 topic、订阅、分片、位置、event_id、尝试次数、耗时和结果；payload 查询及 req/rsp 日志遵循权限、脱敏和大小限制。
+投递从 Message 的 RPC 上下文恢复调用及日志关联信息，具体传播规则见下节。发布和投递日志记录 topic、订阅、hash、物理分片、位置、event_id、尝试次数、耗时和结果。正文保留前 512 字节，历史数据由管理 RPC 查询。
 
 响应丢失可能造成重复投递，业务去重记录和业务修改需要同事务提交。分片接管须携带归属代次并阻止旧投递者继续推进；对会改变顺序状态的业务，接收端也需要校验代次或连续业务序号，处理超时后旧调用仍在执行的情况。只有发送端串行不足以保证故障下的业务执行顺序。
 
-业务确认、重试状态及消费进度必须持久化。系统错误 `-1` 和不可重试的业务错误记录为需人工处理；临时故障按策略退避。`ordered` 在任一未成功结果上保留分片阻塞；`concurrent` 保留该消息的未完成状态并允许其他消息继续。达到自动重试阈值只停止自动尝试并告警，不能自动当成成功或删除消息。
+业务确认、重试状态及消费进度按所选策略持久化。系统错误 `-1` 和不可重试的业务错误记录为需人工处理；临时故障按策略退避。`ordered` 在任一未成功结果上仅阻塞对应 hash。`concurrent` 保留该消息的未完成状态并允许其他消息继续。达到自动重试阈值只停止自动尝试并告警，不能自动当成成功或删除消息。
 
 ## 通用 Message 与 RPC 上下文
 
@@ -142,6 +137,7 @@ message Message {
   bytes payload = 6;
   int64 created_at_ms = 7;
   repeated HeaderKeyValue headers = 8;
+  uint64 hash = 9;
 }
 ```
 
@@ -185,15 +181,15 @@ message Message {
 
 | 分类 | 方法 | 语义 |
 | --- | --- | --- |
-| 发布 | `Publish`、`PublishBatch` | 持久化接收，返回消息位置与逐条结果 |
+| 发布 | `Publish`、`PublishBatch` | 按主题写入策略接收，返回消息位置与逐条结果 |
 | Topic 管理 | `CreateTopic`、`GetTopic`、`ListTopics`、`UpdateTopic`、`DeleteTopic` | 配置、模式、并发、容量和保留策略；修改带版本校验 |
 | 订阅管理 | `CreateSubscription`、`GetSubscription`、`ListSubscriptions`、`UpdateSubscription`、`DeleteSubscription` | 维护目标服务和 RPC 方法、超时与重试策略，展示配置应用状态 |
 | Topic 状态 | `GetTopicStats`、`ListPartitions` | 消息范围、占用容量、写入及处理速率、各订阅积压、最老未完成消息年龄 |
 | 投递状态 | `GetSubscriptionStats`、`ListDeliveries`、`GetDelivery` | 连续完成位置、完成但未连续的数量、在途及重试数量、阻塞位置、最近错误与下次重试时间 |
-| 消息检查 | `GetMessage`、`ListMessages` | 按 topic 和分片位置有界读取，查看 envelope 与经过授权、脱敏、截断的 payload，不改变消费进度 |
+| 消息检查 | `GetMessage`、`ListMessages` | 按 topic 和分片位置有界读取，查看消息及完整的 hash |
 | 运行控制 | `PausePublish`、`ResumePublish` | 对 topic 暂停或恢复新发布；暂停后发布返回明确的业务错误，已接收消息保留 |
 | 运行控制 | `PauseDelivery`、`ResumeDelivery` | 对指定订阅的全部或部分分片暂停或恢复；不影响其他订阅 |
-| 故障恢复 | `RetryDelivery` | 对失败或等待重试的消息提前重试；有序模式只允许当前未完成的头部消息 |
+| 故障恢复 | `RetryDelivery` | 对失败或等待重试的消息提前重试；有序模式只允许该 hash 当前未完成的头部消息 |
 | 历史重放 | `CreateReplay` | 以独立重放订阅和明确的分片位置范围重放，保持原订阅游标与原 event_id |
 | 运维任务 | `GetOperation`、`ListOperations` | 查询排空、删除和重放等操作的状态、范围、进度与错误 |
 | 节点运维 | `ListNodes`、`GetNodeStatus`、`DrainNode` | 查看健康、磁盘、分片归属及投递负载；停止节点接收新工作并等待在途处理及安全交接 |
@@ -207,9 +203,11 @@ message Message {
 
 暂停配置持久化后阻止受影响范围的新投递；已有 RPC 可能继续执行。响应提供 `PAUSING` 和 `PAUSED` 等运行状态，只有所有有效投递者应用暂停、在途调用完成且进度持久化后才报告已暂停。调用取消不代表目标业务已停止执行，超时未排空时持续显示未完成状态。
 
-恢复从未完成位置继续，不重置进度。重试保留 event_id；同一消息已有有效在途调用时返回状态冲突。修改重试策略不清除原有失败记录。有序模式不能通过重试 B、清除错误或达到超时来绕过 A。
+恢复从未完成位置继续，不重置进度。重试保留 event_id；同一消息已有有效在途调用时返回状态冲突。修改重试策略不清除原有失败记录。有序模式下同一 hash 的 B 不能通过重试、清除错误或超时来绕过 A。
 
 ### 重放、删除与保留
+
+现有单节点实现按分片维护连续确认进度，定期回收超过保留期的完整消息段。已确认前缀压缩为游标，保留期内仍可通过管理接口查看消息和投递状态。去重范围、重启恢复和日志字段见 [MQ 保留与排查](service/mq/README.md#已确认消息的保留与排查)。
 
 重放必须提供范围、目标订阅及配置快照，返回可查询的 operation_id。沿用 event_id 时，已经处理过该事件的业务可能通过幂等记录返回成功；需要重新计算业务结果时，应使用业务明确提供的重建接口，不能伪造新的事件 ID 绕过去重。普通重放目标受服务调用授权约束。
 
@@ -236,7 +234,7 @@ MQ 错误码在自己的 PB enum 中定义，遵循仓库约定。至少区分�
 - MQ 排空期间拒绝新工作，在途工作安全完成或保留恢复状态。重启后恢复未完成消息，地址变更不会导致错误确认。
 - topic 和订阅的增删改查、并发更新冲突、重复 operation_id 和进程重启恢复行为一致。
 - metakv 配置保存成功但节点应用失败时可查询到差异；断线和 watch 历史截断后重新同步配置。
-- 订单示例 topic 使用 ordered，A 失败时 B 等待，重启、超时及接管后仍遵守业务顺序。
+- 有序主题中 A1 失败时 A2 等待，同一物理日志里的 B1、B2 能继续完成。重启后仍遵守该顺序。
 - 图片审核 topic 使用 concurrent，可以观测到有界并发；A 失败时 B、C 继续，重启不遗失 A。
 - 发布业务、outbox 发布器、MQ、消费者及消费者下游的日志保持原 req_id，call_from_id/call_id 可还原跨队列调用；发布请求结束后仍能正常投递。
 - 多订阅、重试、重启和重放保持不可变的消息上下文，每次消费调用生成新的 call_id；重复发布不覆盖首次快照，header 越界或重复 key 被拒绝。
