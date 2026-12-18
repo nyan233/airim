@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"

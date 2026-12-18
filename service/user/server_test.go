@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/nyan233/airim/infra/service/database/client"
+	database "github.com/nyan233/airim/infra/database"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/user/client/model"

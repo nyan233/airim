@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	database "github.com/nyan233/airim/infra/service/database/client"
+	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 

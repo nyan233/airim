@@ -181,8 +181,7 @@ class ModelUser extends $pb.GeneratedMessage {
   void clearUpdatedAt() => $_clearField(10);
 }
 
-/// ModelSession 把登录会话持久化在 database 服务中；token_hash 是会话令牌的
-/// SHA-256 十六进制摘要，数据库泄露时不会直接暴露可用令牌。
+/// ModelSession 在 PostgreSQL 中记录用户会话，token_hash 只保存令牌的 SHA-256 十六进制摘要。
 class ModelSession extends $pb.GeneratedMessage {
   factory ModelSession({
     $core.String? tokenHash,
@@ -405,6 +404,183 @@ class ModelInvitationCode extends $pb.GeneratedMessage {
   $core.bool hasDisabledAt() => $_has(6);
   @$pb.TagNumber(7)
   void clearDisabledAt() => $_clearField(7);
+}
+
+class ModelContactCode extends $pb.GeneratedMessage {
+  factory ModelContactCode({
+    $fixnum.Int64? userId,
+    $fixnum.Int64? generatedAt,
+    $fixnum.Int64? expiresAt,
+    $core.List<$core.int>? nonce,
+    $core.List<$core.int>? proofHash,
+  }) {
+    final result = ModelContactCode._();
+    if (userId != null) result.userId = userId;
+    if (generatedAt != null) result.generatedAt = generatedAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (nonce != null) result.nonce = nonce;
+    if (proofHash != null) result.proofHash = proofHash;
+    return result;
+  }
+
+  ModelContactCode._();
+
+  factory ModelContactCode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelContactCode()..mergeFromBuffer(data, registry);
+  factory ModelContactCode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelContactCode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelContactCode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelContactCode.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'userId')
+    ..aInt64(2, _omitFieldNames ? '' : 'generatedAt')
+    ..aInt64(3, _omitFieldNames ? '' : 'expiresAt')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'nonce', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'proofHash', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelContactCode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelContactCode copyWith(void Function(ModelContactCode) updates) =>
+      super.copyWith((message) => updates(message as ModelContactCode))
+          as ModelContactCode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelContactCode() / ModelContactCode.new instead')
+  static ModelContactCode create() => ModelContactCode._();
+  static $pb.GeneratedMessage $_createMessage() => ModelContactCode._();
+  @$core.override
+  ModelContactCode createEmptyInstance() => ModelContactCode._();
+  @$core.pragma('dart2js:noInline')
+  static ModelContactCode getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelContactCode>(
+          ModelContactCode.$_createMessage);
+  static ModelContactCode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get userId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set userId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get generatedAt => $_getI64(1);
+  @$pb.TagNumber(2)
+  set generatedAt($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGeneratedAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGeneratedAt() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get expiresAt => $_getI64(2);
+  @$pb.TagNumber(3)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpiresAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpiresAt() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get nonce => $_getN(3);
+  @$pb.TagNumber(4)
+  set nonce($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNonce() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNonce() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get proofHash => $_getN(4);
+  @$pb.TagNumber(5)
+  set proofHash($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProofHash() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProofHash() => $_clearField(5);
+}
+
+class ModelDiscoveryKey extends $pb.GeneratedMessage {
+  factory ModelDiscoveryKey({
+    $core.String? purpose,
+    $core.List<$core.int>? secret,
+  }) {
+    final result = ModelDiscoveryKey._();
+    if (purpose != null) result.purpose = purpose;
+    if (secret != null) result.secret = secret;
+    return result;
+  }
+
+  ModelDiscoveryKey._();
+
+  factory ModelDiscoveryKey.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelDiscoveryKey()..mergeFromBuffer(data, registry);
+  factory ModelDiscoveryKey.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelDiscoveryKey()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelDiscoveryKey',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ModelDiscoveryKey.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'purpose')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'secret', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelDiscoveryKey clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelDiscoveryKey copyWith(void Function(ModelDiscoveryKey) updates) =>
+      super.copyWith((message) => updates(message as ModelDiscoveryKey))
+          as ModelDiscoveryKey;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelDiscoveryKey() / ModelDiscoveryKey.new instead')
+  static ModelDiscoveryKey create() => ModelDiscoveryKey._();
+  static $pb.GeneratedMessage $_createMessage() => ModelDiscoveryKey._();
+  @$core.override
+  ModelDiscoveryKey createEmptyInstance() => ModelDiscoveryKey._();
+  @$core.pragma('dart2js:noInline')
+  static ModelDiscoveryKey getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelDiscoveryKey>(
+          ModelDiscoveryKey.$_createMessage);
+  static ModelDiscoveryKey? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get purpose => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set purpose($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPurpose() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPurpose() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get secret => $_getN(1);
+  @$pb.TagNumber(2)
+  set secret($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSecret() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSecret() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

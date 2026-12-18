@@ -25,8 +25,7 @@ message ModelUser {
   int64 updated_at = 10 [(airim.orm.column) = { name: "updated_at" }];
 }
 
-// ModelSession 把登录会话持久化在 database 服务中；token_hash 是会话令牌的
-// SHA-256 十六进制摘要，数据库泄露时不会直接暴露可用令牌。
+// ModelSession 在 PostgreSQL 中记录用户会话，token_hash 只保存令牌的 SHA-256 十六进制摘要。
 message ModelSession {
   option (airim.orm.table) = {
     name: "user_sessions"

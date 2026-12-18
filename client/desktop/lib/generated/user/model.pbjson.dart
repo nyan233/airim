@@ -49,8 +49,8 @@ final $typed_data.Uint8List modelUserDescriptor = $convert.base64Decode(
     'ZW5kZXIYBiABKAlCDNrzGAgKBmdlbmRlclIGZ2VuZGVyEi0KCXNpZ25hdHVyZRgHIAEoCUIP2v'
     'MYCwoJc2lnbmF0dXJlUglzaWduYXR1cmUSHgoEbW9vZBgIIAEoCUIK2vMYBgoEbW9vZFIEbW9v'
     'ZBIvCgpjcmVhdGVkX2F0GAkgASgDQhDa8xgMCgpjcmVhdGVkX2F0UgljcmVhdGVkQXQSLwoKdX'
-    'BkYXRlZF9hdBgKIAEoA0IQ2vMYDAoKdXBkYXRlZF9hdFIJdXBkYXRlZEF0OifS8xgjCgV1c2Vy'
-    'cxIaCg11c2Vyc19hY2NvdW50EgdhY2NvdW50GAE=');
+    'BkYXRlZF9hdBgKIAEoA0IQ2vMYDAoKdXBkYXRlZF9hdFIJdXBkYXRlZEF0Oj/S8xg7CgV1c2Vy'
+    'cxIWCgp1c2Vyc19uYW1lEgRuYW1lEgJpZBIaCg11c2Vyc19hY2NvdW50EgdhY2NvdW50GAE=');
 
 @$core.Deprecated('Use modelSessionDescriptor instead')
 const ModelSession$json = {
@@ -112,3 +112,40 @@ final $typed_data.Uint8List modelInvitationCodeDescriptor = $convert.base64Decod
     'QSJgoHdXNlZF9hdBgGIAEoA0IN2vMYCQoHdXNlZF9hdFIGdXNlZEF0EjIKC2Rpc2FibGVkX2F0'
     'GAcgASgDQhHa8xgNCgtkaXNhYmxlZF9hdFIKZGlzYWJsZWRBdDob0vMYFwoVdXNlcl9pbnZpdG'
     'F0aW9uX2NvZGVz');
+
+@$core.Deprecated('Use modelContactCodeDescriptor instead')
+const ModelContactCode$json = {
+  '1': 'ModelContactCode',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '8': {}, '10': 'userId'},
+    {'1': 'generated_at', '3': 2, '4': 1, '5': 3, '8': {}, '10': 'generatedAt'},
+    {'1': 'expires_at', '3': 3, '4': 1, '5': 3, '8': {}, '10': 'expiresAt'},
+    {'1': 'nonce', '3': 4, '4': 1, '5': 12, '8': {}, '10': 'nonce'},
+    {'1': 'proof_hash', '3': 5, '4': 1, '5': 12, '8': {}, '10': 'proofHash'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelContactCode`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelContactCodeDescriptor = $convert.base64Decode(
+    'ChBNb2RlbENvbnRhY3RDb2RlEigKB3VzZXJfaWQYASABKANCD9rzGAsKB3VzZXJfaWQYAVIGdX'
+    'NlcklkEjUKDGdlbmVyYXRlZF9hdBgCIAEoA0IS2vMYDgoMZ2VuZXJhdGVkX2F0UgtnZW5lcmF0'
+    'ZWRBdBIvCgpleHBpcmVzX2F0GAMgASgDQhDa8xgMCgpleHBpcmVzX2F0UglleHBpcmVzQXQSIQ'
+    'oFbm9uY2UYBCABKAxCC9rzGAcKBW5vbmNlUgVub25jZRIvCgpwcm9vZl9oYXNoGAUgASgMQhDa'
+    '8xgMCgpwcm9vZl9oYXNoUglwcm9vZkhhc2g6GNLzGBQKEnVzZXJfY29udGFjdF9jb2Rlcw==');
+
+@$core.Deprecated('Use modelDiscoveryKeyDescriptor instead')
+const ModelDiscoveryKey$json = {
+  '1': 'ModelDiscoveryKey',
+  '2': [
+    {'1': 'purpose', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'purpose'},
+    {'1': 'secret', '3': 2, '4': 1, '5': 12, '8': {}, '10': 'secret'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelDiscoveryKey`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelDiscoveryKeyDescriptor = $convert.base64Decode(
+    'ChFNb2RlbERpc2NvdmVyeUtleRIpCgdwdXJwb3NlGAEgASgJQg/a8xgLCgdwdXJwb3NlGAFSB3'
+    'B1cnBvc2USJAoGc2VjcmV0GAIgASgMQgza8xgICgZzZWNyZXRSBnNlY3JldDoZ0vMYFQoTdXNl'
+    'cl9kaXNjb3Zlcnlfa2V5cw==');

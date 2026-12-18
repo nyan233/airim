@@ -5,27 +5,28 @@ package user
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
-// TestInvitationTransactions requires a disposable database service. Each server
+// TestInvitationTransactions requires disposable PostgreSQL databases. Each server
 // uses a separate ORM to exercise the same path as independent user processes.
 func TestInvitationTransactions(t *testing.T) {
-	address := os.Getenv("AIRIM_TEST_DATABASE_ADDR")
-	if address == "" {
-		t.Skip("set AIRIM_TEST_DATABASE_ADDR to a disposable database service")
-	}
+	dbtest.Isolate(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	orm := db.NewORM(address)
+	orm, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer orm.Close()
 	if err := migrate(ctx, orm); err != nil {
 		t.Fatal(err)
 	}
@@ -35,10 +36,16 @@ func TestInvitationTransactions(t *testing.T) {
 		server := newServer(store, nil, serverConfig{sessionTTL: time.Hour})
 		server.orm = orm
 		server.setSession = sessions.Set
+
 		return server
 	}
 	first := newUserServer(orm)
-	second := newUserServer(db.NewORM(address))
+	otherORM, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer otherORM.Close()
+	second := newUserServer(otherORM)
 	adminCtx := rpc.WithHeaders(ctx, rpc.Headers{FromService: "admin"})
 	generated, err := first.AdminGenerateInvitationCodes(adminCtx, &pb.AdminGenerateInvitationCodesRequest{Count: 4, CreatedByAdminId: 8})
 	if err != nil {

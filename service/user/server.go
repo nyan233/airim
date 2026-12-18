@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
-	database "github.com/nyan233/airim/infra/service/database/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
@@ -75,9 +75,9 @@ func newServer(store Store, uploader avatarUploader, config serverConfig) *Serve
 }
 
 // NewFromEnv builds the production server from environment variables, applies
-// the database schema through database.Raw and returns the handler ready for
+// the PostgreSQL schema and returns the handler ready for
 // Serve.
-func NewFromEnv(ctx context.Context) (*Server, error) {
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	sessionTTL, err := sessionTTLFromEnv()
 	if err != nil {
 		return nil, err
@@ -92,7 +92,15 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		avatarBase:        avatarBase,
 		maxAvatarBytes:    maxAvatarBytes,
 	}
-	orm := database.NewORM(os.Getenv("AIRIM_DATABASE_ADDR"))
+	orm, err := database.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
 	mqttURL := os.Getenv("AIRIM_MQTT_PUBLIC_URL")
 	if mqttURL != "" {
 		endpoint, err := url.Parse(mqttURL)
@@ -130,7 +138,10 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	return server, nil
 }
 
-func (s *Server) Close() { s.closeSessions() }
+func (s *Server) Close() {
+	s.closeSessions()
+	_ = s.orm.Close()
+}
 
 func sessionTTLFromEnv() (time.Duration, error) {
 	raw := os.Getenv("AIRIM_SESSION_TTL")

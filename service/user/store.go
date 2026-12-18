@@ -4,12 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	database "github.com/nyan233/airim/infra/service/database/client"
+	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/user/client/model"
 )
 
-// Store persists accounts, invitations and sessions. The production implementation talks to
-// the database service; tests provide an in-memory implementation.
+// Store persists accounts, invitations and sessions. The production store uses PostgreSQL.
 type Store interface {
 	// InsertUserWithInvitation commits account creation and invitation consumption together.
 	InsertUserWithInvitation(ctx context.Context, user *model.User, code string) (int64, error)
@@ -147,9 +146,7 @@ func limitOne() *uint32 {
 	return &one
 }
 
-// schemaStatements are idempotent DDL executed at startup through
-// database.Raw. The database service only exposes a single statement per Raw
-// call, so each statement is kept separate.
+// schemaStatements are idempotent DDL executed at startup.
 var schemaStatements = []string{
 	`CREATE TABLE IF NOT EXISTS user_discovery_keys (purpose TEXT PRIMARY KEY, secret BLOB NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS user_contact_codes (user_id INTEGER PRIMARY KEY, generated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, nonce BLOB NOT NULL, proof_hash BLOB NOT NULL)`,
