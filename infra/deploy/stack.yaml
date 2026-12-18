@@ -152,6 +152,8 @@ services:
   mqtt:
     <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}mqtt:${AIRIM_VERSION:?set AIRIM_VERSION}
+    ulimits:
+      nofile: {soft: 300000, hard: 300000}
     environment:
       <<: [*internal-env, *pg-env]
       AIRIM_SESSION_VALKEY_ADDR: ${AIRIM_SESSION_VALKEY_ADDR:-valkey:6379}

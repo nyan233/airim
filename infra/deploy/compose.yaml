@@ -110,6 +110,8 @@ services:
   mqtt:
     <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}mqtt:${AIRIM_VERSION:-dev}
+    ulimits:
+      nofile: {soft: 300000, hard: 300000}
     build:
       <<: *build
       args: {SERVICE: mqtt}

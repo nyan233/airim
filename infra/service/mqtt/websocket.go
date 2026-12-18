@@ -16,7 +16,7 @@ import (
 
 const (
 	maxPacketBytes = 256 << 10
-	maxDevices     = 10_000
+	maxDevices     = 100_000
 )
 
 type wsListener struct {
