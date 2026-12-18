@@ -76,6 +76,11 @@ func openStore(ctx context.Context, migrate bool) (*db.ORM, error) {
 	if err := store.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_schema (version INTEGER PRIMARY KEY)"); err != nil {
 		return nil, err
 	}
+	// Also install the retry table on databases with the original v1 layout.
+	retries := table(func(r model.PushRetry) any { return r.Id }, nil)
+	if err := store.Migrate(ctx, retries.ddl()...); err != nil {
+		return nil, err
+	}
 	state, err := store.QueryRaw(ctx, "SELECT version FROM message_schema")
 	if err != nil {
 		return nil, err

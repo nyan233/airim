@@ -228,3 +228,18 @@ var tableForBotEvent = database.Table{
 }
 
 func (BotEvent) DatabaseTable() *database.Table { return &tableForBotEvent }
+
+type PushRetry struct {
+	Id      string
+	Payload []byte
+}
+
+var tableForPushRetry = database.Table{
+	Name: "message_push_retry",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "payload", Field: "Payload", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (PushRetry) DatabaseTable() *database.Table { return &tableForPushRetry }

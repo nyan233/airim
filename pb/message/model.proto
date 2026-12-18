@@ -118,3 +118,10 @@ message ModelBotEvent {
   bytes payload = 3 [(airim.orm.column) = { name: "payload" }];
   int64 due_at_ms = 4 [(airim.orm.column) = { name: "due_at_ms" }];
 }
+
+// Failed handoffs only. Successful publications never write to this table.
+message ModelPushRetry {
+  option (airim.orm.table) = { name: "message_push_retry" };
+  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
+  bytes payload = 2 [(airim.orm.column) = { name: "payload" }];
+}

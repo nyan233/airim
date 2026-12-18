@@ -1020,6 +1020,77 @@ class ModelBotEvent extends $pb.GeneratedMessage {
   void clearDueAtMs() => $_clearField(4);
 }
 
+/// Failed handoffs only. Successful publications never write to this table.
+class ModelPushRetry extends $pb.GeneratedMessage {
+  factory ModelPushRetry({
+    $core.String? id,
+    $core.List<$core.int>? payload,
+  }) {
+    final result = ModelPushRetry._();
+    if (id != null) result.id = id;
+    if (payload != null) result.payload = payload;
+    return result;
+  }
+
+  ModelPushRetry._();
+
+  factory ModelPushRetry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPushRetry()..mergeFromBuffer(data, registry);
+  factory ModelPushRetry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ModelPushRetry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ModelPushRetry',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: ModelPushRetry.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPushRetry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ModelPushRetry copyWith(void Function(ModelPushRetry) updates) =>
+      super.copyWith((message) => updates(message as ModelPushRetry))
+          as ModelPushRetry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ModelPushRetry() / ModelPushRetry.new instead')
+  static ModelPushRetry create() => ModelPushRetry._();
+  static $pb.GeneratedMessage $_createMessage() => ModelPushRetry._();
+  @$core.override
+  ModelPushRetry createEmptyInstance() => ModelPushRetry._();
+  @$core.pragma('dart2js:noInline')
+  static ModelPushRetry getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelPushRetry>(
+          ModelPushRetry.$_createMessage);
+  static ModelPushRetry? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get payload => $_getN(1);
+  @$pb.TagNumber(2)
+  set payload($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPayload() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPayload() => $_clearField(2);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

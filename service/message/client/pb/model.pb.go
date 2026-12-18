@@ -746,6 +746,59 @@ func (x *ModelBotEvent) GetDueAtMs() int64 {
 	return 0
 }
 
+// Failed handoffs only. Successful publications never write to this table.
+type ModelPushRetry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Payload       []byte                 `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelPushRetry) Reset() {
+	*x = ModelPushRetry{}
+	mi := &file_message_model_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelPushRetry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelPushRetry) ProtoMessage() {}
+
+func (x *ModelPushRetry) ProtoReflect() protoreflect.Message {
+	mi := &file_message_model_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelPushRetry.ProtoReflect.Descriptor instead.
+func (*ModelPushRetry) Descriptor() ([]byte, []int) {
+	return file_message_model_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ModelPushRetry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelPushRetry) GetPayload() []byte {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
 var File_message_model_proto protoreflect.FileDescriptor
 
 const file_message_model_proto_rawDesc = "" +
@@ -910,7 +963,14 @@ const file_message_model_proto_rawDesc = "" +
 	"\tdue_at_ms\x18\x04 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
 	"\tdue_at_msR\adueAtMs:6\xd2\xf3\x182\n" +
 	"\x12message_bot_outbox\x12\x1c\n" +
-	"\x0fmessage_bot_due\x12\tdue_at_msB7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
+	"\x0fmessage_bot_due\x12\tdue_at_ms\"o\n" +
+	"\x0eModelPushRetry\x12\x1a\n" +
+	"\x02id\x18\x01 \x01(\tB\n" +
+	"\xda\xf3\x18\x06\n" +
+	"\x02id\x18\x01R\x02id\x12'\n" +
+	"\apayload\x18\x02 \x01(\fB\r\xda\xf3\x18\t\n" +
+	"\apayloadR\apayload:\x18\xd2\xf3\x18\x14\n" +
+	"\x12message_push_retryB7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
 
 var (
 	file_message_model_proto_rawDescOnce sync.Once
@@ -924,7 +984,7 @@ func file_message_model_proto_rawDescGZIP() []byte {
 	return file_message_model_proto_rawDescData
 }
 
-var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_message_model_proto_goTypes = []any{
 	(*ModelConversation)(nil), // 0: airim.message.ModelConversation
 	(*ModelMeta)(nil),         // 1: airim.message.ModelMeta
@@ -935,6 +995,7 @@ var file_message_model_proto_goTypes = []any{
 	(*ModelRead)(nil),         // 6: airim.message.ModelRead
 	(*ModelBlock)(nil),        // 7: airim.message.ModelBlock
 	(*ModelBotEvent)(nil),     // 8: airim.message.ModelBotEvent
+	(*ModelPushRetry)(nil),    // 9: airim.message.ModelPushRetry
 }
 var file_message_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -955,7 +1016,7 @@ func file_message_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_message_model_proto_rawDesc), len(file_message_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

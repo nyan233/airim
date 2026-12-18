@@ -322,3 +322,18 @@ final $typed_data.Uint8List modelBotEventDescriptor = $convert.base64Decode(
     'VHlwZRInCgdwYXlsb2FkGAMgASgMQg3a8xgJCgdwYXlsb2FkUgdwYXlsb2FkEisKCWR1ZV9hdF'
     '9tcxgEIAEoA0IP2vMYCwoJZHVlX2F0X21zUgdkdWVBdE1zOjbS8xgyChJtZXNzYWdlX2JvdF9v'
     'dXRib3gSHAoPbWVzc2FnZV9ib3RfZHVlEglkdWVfYXRfbXM=');
+
+@$core.Deprecated('Use modelPushRetryDescriptor instead')
+const ModelPushRetry$json = {
+  '1': 'ModelPushRetry',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'id'},
+    {'1': 'payload', '3': 2, '4': 1, '5': 12, '8': {}, '10': 'payload'},
+  ],
+  '7': {},
+};
+
+/// Descriptor for `ModelPushRetry`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List modelPushRetryDescriptor = $convert.base64Decode(
+    'Cg5Nb2RlbFB1c2hSZXRyeRIaCgJpZBgBIAEoCUIK2vMYBgoCaWQYAVICaWQSJwoHcGF5bG9hZB'
+    'gCIAEoDEIN2vMYCQoHcGF5bG9hZFIHcGF5bG9hZDoY0vMYFAoSbWVzc2FnZV9wdXNoX3JldHJ5');
