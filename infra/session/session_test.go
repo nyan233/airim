@@ -72,14 +72,29 @@ func TestValkeySessions(t *testing.T) {
 		}
 	}
 
-	// A record written by the old RPC implementation, independent of our encoder.
+	// v1 could outlive logout. Do not upgrade it to an authenticated session.
 	legacy := newID()
 	key := fmt.Sprintf("airim:session:v1:%x", sha256.Sum256([]byte(legacy)))
 	const wire = "\x0a\x04user\x12\x0242\x1a\x05im:42\x22\x03\x00\xff\x01"
 	if err := a.Do(ctx, a.B().Set().Key(key).Value(wire).ExSeconds(30).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := Get(ctx, b, legacy); !errors.Is(err, ErrNotFound) {
+		t.Fatal("pre-migration session accepted")
+	}
+	key = storageKey(legacy)
+	if err := a.Do(ctx, a.B().Set().Key(key).Value(wire).ExSeconds(30).Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
 	read(legacy)
+	for range 2 {
+		if err := RevokeHash(ctx, a, fmt.Sprintf("%x", sha256.Sum256([]byte(legacy)))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Get(ctx, b, legacy); !errors.Is(err, ErrNotFound) {
+		t.Fatal("revoked session accepted")
+	}
 
 	first, second := put(time.Second), put(30*time.Second)
 	if first == second {

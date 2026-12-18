@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -94,9 +95,24 @@ func Get(ctx context.Context, c valkey.Client, id string) (*Session, error) {
 	return record, nil
 }
 
-// Never expose reusable credentials in a Valkey key listing.
+// v1 was used only for rate limiting and may contain revoked sessions.
+const storagePrefix = "airim:session:v2:"
+
 func storageKey(id string) string {
-	return fmt.Sprintf("airim:session:v1:%x", sha256.Sum256([]byte(id)))
+	return fmt.Sprintf("%s%x", storagePrefix, sha256.Sum256([]byte(id)))
+}
+
+// RevokeHash accepts the lowercase SHA-256 digest of an unprefixed session ID.
+// Owners can invalidate all devices from their DB rows without storing tokens.
+// Repeating DEL on a transaction retry or an expired key is safe.
+func RevokeHash(ctx context.Context, c valkey.Client, digest string) error {
+	if len(digest) != sha256.Size*2 || strings.ToLower(digest) != digest {
+		return ErrInvalid
+	}
+	if _, err := hex.DecodeString(digest); err != nil {
+		return ErrInvalid
+	}
+	return c.Do(ctx, c.B().Del().Key(storagePrefix+digest).Build()).Error()
 }
 
 func newID() string {

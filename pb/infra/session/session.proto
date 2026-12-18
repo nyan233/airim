@@ -10,4 +10,9 @@ message Session {
   string rbac_key = 3;
   // An opaque protobuf payload owned by the issuer.
   bytes data = 4;
+  // Login-time role is informational. Grants are evaluated by the owner.
+  string role = 5;
+  string device_id = 6;
+  // Issuer's account version for live revocation checks.
+  int64 account_version = 7;
 }

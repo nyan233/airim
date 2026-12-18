@@ -28,9 +28,14 @@ type Session struct {
 	Key     string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	RbacKey string                 `protobuf:"bytes,3,opt,name=rbac_key,json=rbacKey,proto3" json:"rbac_key,omitempty"`
 	// An opaque protobuf payload owned by the issuer.
-	Data          []byte `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Data []byte `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	// Login-time role is informational. Grants are evaluated by the owner.
+	Role     string `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
+	DeviceId string `protobuf:"bytes,6,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// Issuer's account version for live revocation checks.
+	AccountVersion int64 `protobuf:"varint,7,opt,name=account_version,json=accountVersion,proto3" json:"account_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -91,16 +96,40 @@ func (x *Session) GetData() []byte {
 	return nil
 }
 
+func (x *Session) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *Session) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *Session) GetAccountVersion() int64 {
+	if x != nil {
+		return x.AccountVersion
+	}
+	return 0
+}
+
 var File_infra_session_session_proto protoreflect.FileDescriptor
 
 const file_infra_session_session_proto_rawDesc = "" +
 	"\n" +
-	"\x1binfra/session/session.proto\x12\rairim.session\"^\n" +
+	"\x1binfra/session/session.proto\x12\rairim.session\"\xb8\x01\n" +
 	"\aSession\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x19\n" +
 	"\brbac_key\x18\x03 \x01(\tR\arbacKey\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\fR\x04dataB(Z&github.com/nyan233/airim/infra/sessionb\x06proto3"
+	"\x04data\x18\x04 \x01(\fR\x04data\x12\x12\n" +
+	"\x04role\x18\x05 \x01(\tR\x04role\x12\x1b\n" +
+	"\tdevice_id\x18\x06 \x01(\tR\bdeviceId\x12'\n" +
+	"\x0faccount_version\x18\a \x01(\x03R\x0eaccountVersionB(Z&github.com/nyan233/airim/infra/sessionb\x06proto3"
 
 var (
 	file_infra_session_session_proto_rawDescOnce sync.Once
