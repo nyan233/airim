@@ -198,6 +198,10 @@ const ListDevicesRequest$json = {
     {'1': 'after_device_id', '3': 2, '4': 1, '5': 9, '10': 'afterDeviceId'},
     {'1': 'limit', '3': 3, '4': 1, '5': 13, '10': 'limit'},
     {'1': 'refresh', '3': 4, '4': 1, '5': 8, '10': 'refresh'},
+    {'1': 'online', '3': 5, '4': 1, '5': 8, '9': 0, '10': 'online', '17': true},
+  ],
+  '8': [
+    {'1': '_online'},
   ],
 };
 
@@ -205,7 +209,8 @@ const ListDevicesRequest$json = {
 final $typed_data.Uint8List listDevicesRequestDescriptor = $convert.base64Decode(
     'ChJMaXN0RGV2aWNlc1JlcXVlc3QSFwoHdXNlcl9pZBgBIAEoA1IGdXNlcklkEiYKD2FmdGVyX2'
     'RldmljZV9pZBgCIAEoCVINYWZ0ZXJEZXZpY2VJZBIUCgVsaW1pdBgDIAEoDVIFbGltaXQSGAoH'
-    'cmVmcmVzaBgEIAEoCFIHcmVmcmVzaA==');
+    'cmVmcmVzaBgEIAEoCFIHcmVmcmVzaBIbCgZvbmxpbmUYBSABKAhIAFIGb25saW5liAEBQgkKB1'
+    '9vbmxpbmU=');
 
 @$core.Deprecated('Use listDevicesResponseDescriptor instead')
 const ListDevicesResponse$json = {
@@ -243,6 +248,125 @@ final $typed_data.Uint8List listDevicesResponseDescriptor = $convert.base64Decod
     'F0dXNSBnN0YXR1cxIyCgdkZXZpY2VzGAIgAygLMhguYWlyaW0uaW5mcmEubXF0dC5EZXZpY2VS'
     'B2RldmljZXMSLwoUbmV4dF9hZnRlcl9kZXZpY2VfaWQYAyABKAlSEW5leHRBZnRlckRldmljZU'
     'lk');
+
+@$core.Deprecated('Use batchListDevicesRequestDescriptor instead')
+const BatchListDevicesRequest$json = {
+  '1': 'BatchListDevicesRequest',
+  '2': [
+    {'1': 'user_ids', '3': 1, '4': 3, '5': 3, '10': 'userIds'},
+    {'1': 'online', '3': 2, '4': 1, '5': 8, '9': 0, '10': 'online', '17': true},
+    {'1': 'refresh', '3': 3, '4': 1, '5': 8, '10': 'refresh'},
+    {'1': 'limit', '3': 4, '4': 1, '5': 13, '10': 'limit'},
+    {
+      '1': 'after_device_ids',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.BatchListDevicesRequest.AfterDeviceIdsEntry',
+      '10': 'afterDeviceIds'
+    },
+  ],
+  '3': [BatchListDevicesRequest_AfterDeviceIdsEntry$json],
+  '8': [
+    {'1': '_online'},
+  ],
+};
+
+@$core.Deprecated('Use batchListDevicesRequestDescriptor instead')
+const BatchListDevicesRequest_AfterDeviceIdsEntry$json = {
+  '1': 'AfterDeviceIdsEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 3, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `BatchListDevicesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchListDevicesRequestDescriptor = $convert.base64Decode(
+    'ChdCYXRjaExpc3REZXZpY2VzUmVxdWVzdBIZCgh1c2VyX2lkcxgBIAMoA1IHdXNlcklkcxIbCg'
+    'ZvbmxpbmUYAiABKAhIAFIGb25saW5liAEBEhgKB3JlZnJlc2gYAyABKAhSB3JlZnJlc2gSFAoF'
+    'bGltaXQYBCABKA1SBWxpbWl0EmcKEGFmdGVyX2RldmljZV9pZHMYBSADKAsyPS5haXJpbS5pbm'
+    'ZyYS5tcXR0LkJhdGNoTGlzdERldmljZXNSZXF1ZXN0LkFmdGVyRGV2aWNlSWRzRW50cnlSDmFm'
+    'dGVyRGV2aWNlSWRzGkEKE0FmdGVyRGV2aWNlSWRzRW50cnkSEAoDa2V5GAEgASgDUgNrZXkSFA'
+    'oFdmFsdWUYAiABKAlSBXZhbHVlOgI4AUIJCgdfb25saW5l');
+
+@$core.Deprecated('Use devicePageDescriptor instead')
+const DevicePage$json = {
+  '1': 'DevicePage',
+  '2': [
+    {
+      '1': 'devices',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.Device',
+      '10': 'devices'
+    },
+    {
+      '1': 'next_after_device_id',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'nextAfterDeviceId'
+    },
+  ],
+};
+
+/// Descriptor for `DevicePage`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List devicePageDescriptor = $convert.base64Decode(
+    'CgpEZXZpY2VQYWdlEjIKB2RldmljZXMYASADKAsyGC5haXJpbS5pbmZyYS5tcXR0LkRldmljZV'
+    'IHZGV2aWNlcxIvChRuZXh0X2FmdGVyX2RldmljZV9pZBgCIAEoCVIRbmV4dEFmdGVyRGV2aWNl'
+    'SWQ=');
+
+@$core.Deprecated('Use batchListDevicesResponseDescriptor instead')
+const BatchListDevicesResponse$json = {
+  '1': 'BatchListDevicesResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'users',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.BatchListDevicesResponse.UsersEntry',
+      '10': 'users'
+    },
+  ],
+  '3': [BatchListDevicesResponse_UsersEntry$json],
+};
+
+@$core.Deprecated('Use batchListDevicesResponseDescriptor instead')
+const BatchListDevicesResponse_UsersEntry$json = {
+  '1': 'UsersEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 3, '10': 'key'},
+    {
+      '1': 'value',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.infra.mqtt.DevicePage',
+      '10': 'value'
+    },
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `BatchListDevicesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchListDevicesResponseDescriptor = $convert.base64Decode(
+    'ChhCYXRjaExpc3REZXZpY2VzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW'
+    '9uLlN0YXR1c1IGc3RhdHVzEksKBXVzZXJzGAIgAygLMjUuYWlyaW0uaW5mcmEubXF0dC5CYXRj'
+    'aExpc3REZXZpY2VzUmVzcG9uc2UuVXNlcnNFbnRyeVIFdXNlcnMaVgoKVXNlcnNFbnRyeRIQCg'
+    'NrZXkYASABKANSA2tleRIyCgV2YWx1ZRgCIAEoCzIcLmFpcmltLmluZnJhLm1xdHQuRGV2aWNl'
+    'UGFnZVIFdmFsdWU6AjgB');
 
 @$core.Deprecated('Use notificationDescriptor instead')
 const Notification$json = {
@@ -359,6 +483,56 @@ final $typed_data.Uint8List publishResponseDescriptor = $convert.base64Decode(
     'IGc3RhdHVzEjkKB3Jlc3VsdHMYAiADKAsyHy5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hSZXN1'
     'bHRSB3Jlc3VsdHM=');
 
+@$core.Deprecated('Use batchPublishRequestDescriptor instead')
+const BatchPublishRequest$json = {
+  '1': 'BatchPublishRequest',
+  '2': [
+    {'1': 'node_id', '3': 1, '4': 1, '5': 9, '10': 'nodeId'},
+    {
+      '1': 'items',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.PublishRequest',
+      '10': 'items'
+    },
+  ],
+};
+
+/// Descriptor for `BatchPublishRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchPublishRequestDescriptor = $convert.base64Decode(
+    'ChNCYXRjaFB1Ymxpc2hSZXF1ZXN0EhcKB25vZGVfaWQYASABKAlSBm5vZGVJZBI2CgVpdGVtcx'
+    'gCIAMoCzIgLmFpcmltLmluZnJhLm1xdHQuUHVibGlzaFJlcXVlc3RSBWl0ZW1z');
+
+@$core.Deprecated('Use batchPublishResponseDescriptor instead')
+const BatchPublishResponse$json = {
+  '1': 'BatchPublishResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+    {
+      '1': 'items',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.infra.mqtt.PublishResponse',
+      '10': 'items'
+    },
+  ],
+};
+
+/// Descriptor for `BatchPublishResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List batchPublishResponseDescriptor = $convert.base64Decode(
+    'ChRCYXRjaFB1Ymxpc2hSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
+    'RhdHVzUgZzdGF0dXMSNwoFaXRlbXMYAiADKAsyIS5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hS'
+    'ZXNwb25zZVIFaXRlbXM=');
+
 @$core.Deprecated('Use nodeStatusRequestDescriptor instead')
 const NodeStatusRequest$json = {
   '1': 'NodeStatusRequest',
@@ -438,6 +612,18 @@ const $core.Map<$core.String, $core.dynamic> mqttServiceBase$json = {
       '4': {}
     },
     {
+      '1': 'BatchListDevices',
+      '2': '.airim.infra.mqtt.BatchListDevicesRequest',
+      '3': '.airim.infra.mqtt.BatchListDevicesResponse',
+      '4': {}
+    },
+    {
+      '1': 'BatchPublish',
+      '2': '.airim.infra.mqtt.BatchPublishRequest',
+      '3': '.airim.infra.mqtt.BatchPublishResponse',
+      '4': {}
+    },
+    {
       '1': 'Publish',
       '2': '.airim.infra.mqtt.PublishRequest',
       '3': '.airim.infra.mqtt.PublishResponse',
@@ -465,9 +651,18 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.infra.mqtt.ConnectionRef': $1.ConnectionRef$json,
   '.airim.infra.mqtt.ListDevicesRequest': ListDevicesRequest$json,
   '.airim.infra.mqtt.ListDevicesResponse': ListDevicesResponse$json,
+  '.airim.infra.mqtt.BatchListDevicesRequest': BatchListDevicesRequest$json,
+  '.airim.infra.mqtt.BatchListDevicesRequest.AfterDeviceIdsEntry':
+      BatchListDevicesRequest_AfterDeviceIdsEntry$json,
+  '.airim.infra.mqtt.BatchListDevicesResponse': BatchListDevicesResponse$json,
+  '.airim.infra.mqtt.BatchListDevicesResponse.UsersEntry':
+      BatchListDevicesResponse_UsersEntry$json,
+  '.airim.infra.mqtt.DevicePage': DevicePage$json,
+  '.airim.infra.mqtt.BatchPublishRequest': BatchPublishRequest$json,
   '.airim.infra.mqtt.PublishRequest': PublishRequest$json,
   '.airim.infra.mqtt.Notification': Notification$json,
   '.airim.infra.mqtt.PublishTarget': PublishTarget$json,
+  '.airim.infra.mqtt.BatchPublishResponse': BatchPublishResponse$json,
   '.airim.infra.mqtt.PublishResponse': PublishResponse$json,
   '.airim.infra.mqtt.PublishResult': PublishResult$json,
   '.airim.infra.mqtt.NodeStatusRequest': NodeStatusRequest$json,
@@ -486,7 +681,12 @@ final $typed_data.Uint8List mqttServiceDescriptor = $convert.base64Decode(
     'JpbS5pbmZyYS5tcXR0LkNvbm5lY3Rpb25SZWYaIC5haXJpbS5pbmZyYS5tcXR0LkRldmljZVJl'
     'c3BvbnNlIhbK8xgOY29ubmVjdGlvbnMuZ2/Q8xgBEmAKC0xpc3REZXZpY2VzEiQuYWlyaW0uaW'
     '5mcmEubXF0dC5MaXN0RGV2aWNlc1JlcXVlc3QaJS5haXJpbS5pbmZyYS5tcXR0Lkxpc3REZXZp'
-    'Y2VzUmVzcG9uc2UiBNDzGAESVAoHUHVibGlzaBIgLmFpcmltLmluZnJhLm1xdHQuUHVibGlzaF'
-    'JlcXVlc3QaIS5haXJpbS5pbmZyYS5tcXR0LlB1Ymxpc2hSZXNwb25zZSIE0PMYARJgCg1HZXRO'
-    'b2RlU3RhdHVzEiMuYWlyaW0uaW5mcmEubXF0dC5Ob2RlU3RhdHVzUmVxdWVzdBokLmFpcmltLm'
-    'luZnJhLm1xdHQuTm9kZVN0YXR1c1Jlc3BvbnNlIgTQ8xgBGgTo8xgB');
+    'Y2VzUmVzcG9uc2UiBNDzGAESewoQQmF0Y2hMaXN0RGV2aWNlcxIpLmFpcmltLmluZnJhLm1xdH'
+    'QuQmF0Y2hMaXN0RGV2aWNlc1JlcXVlc3QaKi5haXJpbS5pbmZyYS5tcXR0LkJhdGNoTGlzdERl'
+    'dmljZXNSZXNwb25zZSIQyvMYCGJhdGNoLmdv0PMYARJvCgxCYXRjaFB1Ymxpc2gSJS5haXJpbS'
+    '5pbmZyYS5tcXR0LkJhdGNoUHVibGlzaFJlcXVlc3QaJi5haXJpbS5pbmZyYS5tcXR0LkJhdGNo'
+    'UHVibGlzaFJlc3BvbnNlIhDK8xgIYmF0Y2guZ2/Q8xgBElQKB1B1Ymxpc2gSIC5haXJpbS5pbm'
+    'ZyYS5tcXR0LlB1Ymxpc2hSZXF1ZXN0GiEuYWlyaW0uaW5mcmEubXF0dC5QdWJsaXNoUmVzcG9u'
+    'c2UiBNDzGAESYAoNR2V0Tm9kZVN0YXR1cxIjLmFpcmltLmluZnJhLm1xdHQuTm9kZVN0YXR1c1'
+    'JlcXVlc3QaJC5haXJpbS5pbmZyYS5tcXR0Lk5vZGVTdGF0dXNSZXNwb25zZSIE0PMYARoE6PMY'
+    'AQ==');

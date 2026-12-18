@@ -535,12 +535,14 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
     $core.String? afterDeviceId,
     $core.int? limit,
     $core.bool? refresh,
+    $core.bool? online,
   }) {
     final result = ListDevicesRequest._();
     if (userId != null) result.userId = userId;
     if (afterDeviceId != null) result.afterDeviceId = afterDeviceId;
     if (limit != null) result.limit = limit;
     if (refresh != null) result.refresh = refresh;
+    if (online != null) result.online = online;
     return result;
   }
 
@@ -562,6 +564,7 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'afterDeviceId')
     ..aI(3, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
     ..aOB(4, _omitFieldNames ? '' : 'refresh')
+    ..aOB(5, _omitFieldNames ? '' : 'online')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -621,6 +624,15 @@ class ListDevicesRequest extends $pb.GeneratedMessage {
   $core.bool hasRefresh() => $_has(3);
   @$pb.TagNumber(4)
   void clearRefresh() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get online => $_getBF(4);
+  @$pb.TagNumber(5)
+  set online($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOnline() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOnline() => $_clearField(5);
 }
 
 class ListDevicesResponse extends $pb.GeneratedMessage {
@@ -702,6 +714,248 @@ class ListDevicesResponse extends $pb.GeneratedMessage {
   $core.bool hasNextAfterDeviceId() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextAfterDeviceId() => $_clearField(3);
+}
+
+/// Cursors and limits apply independently to each user. An absent online
+/// filter returns all devices. Every requested user has a page, even if empty.
+class BatchListDevicesRequest extends $pb.GeneratedMessage {
+  factory BatchListDevicesRequest({
+    $core.Iterable<$fixnum.Int64>? userIds,
+    $core.bool? online,
+    $core.bool? refresh,
+    $core.int? limit,
+    $core.Iterable<$core.MapEntry<$fixnum.Int64, $core.String>>? afterDeviceIds,
+  }) {
+    final result = BatchListDevicesRequest._();
+    if (userIds != null) result.userIds.addAll(userIds);
+    if (online != null) result.online = online;
+    if (refresh != null) result.refresh = refresh;
+    if (limit != null) result.limit = limit;
+    if (afterDeviceIds != null)
+      result.afterDeviceIds.addEntries(afterDeviceIds);
+    return result;
+  }
+
+  BatchListDevicesRequest._();
+
+  factory BatchListDevicesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchListDevicesRequest()..mergeFromBuffer(data, registry);
+  factory BatchListDevicesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchListDevicesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchListDevicesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: BatchListDevicesRequest.$_createMessage)
+    ..p<$fixnum.Int64>(1, _omitFieldNames ? '' : 'userIds', $pb.PbFieldType.K6)
+    ..aOB(2, _omitFieldNames ? '' : 'online')
+    ..aOB(3, _omitFieldNames ? '' : 'refresh')
+    ..aI(4, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..m<$fixnum.Int64, $core.String>(5, _omitFieldNames ? '' : 'afterDeviceIds',
+        entryClassName: 'BatchListDevicesRequest.AfterDeviceIdsEntry',
+        keyFieldType: $pb.PbFieldType.O6,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('airim.infra.mqtt'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchListDevicesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchListDevicesRequest copyWith(
+          void Function(BatchListDevicesRequest) updates) =>
+      super.copyWith((message) => updates(message as BatchListDevicesRequest))
+          as BatchListDevicesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BatchListDevicesRequest() / BatchListDevicesRequest.new instead')
+  static BatchListDevicesRequest create() => BatchListDevicesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BatchListDevicesRequest._();
+  @$core.override
+  BatchListDevicesRequest createEmptyInstance() => BatchListDevicesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BatchListDevicesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BatchListDevicesRequest>(
+          BatchListDevicesRequest.$_createMessage);
+  static BatchListDevicesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$fixnum.Int64> get userIds => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get online => $_getBF(1);
+  @$pb.TagNumber(2)
+  set online($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOnline() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOnline() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get refresh => $_getBF(2);
+  @$pb.TagNumber(3)
+  set refresh($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRefresh() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRefresh() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get limit => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set limit($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLimit() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLimit() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbMap<$fixnum.Int64, $core.String> get afterDeviceIds => $_getMap(4);
+}
+
+class DevicePage extends $pb.GeneratedMessage {
+  factory DevicePage({
+    $core.Iterable<Device>? devices,
+    $core.String? nextAfterDeviceId,
+  }) {
+    final result = DevicePage._();
+    if (devices != null) result.devices.addAll(devices);
+    if (nextAfterDeviceId != null) result.nextAfterDeviceId = nextAfterDeviceId;
+    return result;
+  }
+
+  DevicePage._();
+
+  factory DevicePage.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DevicePage()..mergeFromBuffer(data, registry);
+  factory DevicePage.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DevicePage()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DevicePage',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: DevicePage.$_createMessage)
+    ..pPM<Device>(1, _omitFieldNames ? '' : 'devices',
+        subBuilder: Device.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextAfterDeviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DevicePage clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DevicePage copyWith(void Function(DevicePage) updates) =>
+      super.copyWith((message) => updates(message as DevicePage)) as DevicePage;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DevicePage() / DevicePage.new instead')
+  static DevicePage create() => DevicePage._();
+  static $pb.GeneratedMessage $_createMessage() => DevicePage._();
+  @$core.override
+  DevicePage createEmptyInstance() => DevicePage._();
+  @$core.pragma('dart2js:noInline')
+  static DevicePage getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DevicePage>(DevicePage.$_createMessage);
+  static DevicePage? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Device> get devices => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextAfterDeviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextAfterDeviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextAfterDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextAfterDeviceId() => $_clearField(2);
+}
+
+class BatchListDevicesResponse extends $pb.GeneratedMessage {
+  factory BatchListDevicesResponse({
+    $0.Status? status,
+    $core.Iterable<$core.MapEntry<$fixnum.Int64, DevicePage>>? users,
+  }) {
+    final result = BatchListDevicesResponse._();
+    if (status != null) result.status = status;
+    if (users != null) result.users.addEntries(users);
+    return result;
+  }
+
+  BatchListDevicesResponse._();
+
+  factory BatchListDevicesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchListDevicesResponse()..mergeFromBuffer(data, registry);
+  factory BatchListDevicesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchListDevicesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchListDevicesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: BatchListDevicesResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..m<$fixnum.Int64, DevicePage>(2, _omitFieldNames ? '' : 'users',
+        entryClassName: 'BatchListDevicesResponse.UsersEntry',
+        keyFieldType: $pb.PbFieldType.O6,
+        valueFieldType: $pb.PbFieldType.OM,
+        valueCreator: DevicePage.$_createMessage,
+        valueDefaultOrMaker: DevicePage.getDefault,
+        packageName: const $pb.PackageName('airim.infra.mqtt'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchListDevicesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchListDevicesResponse copyWith(
+          void Function(BatchListDevicesResponse) updates) =>
+      super.copyWith((message) => updates(message as BatchListDevicesResponse))
+          as BatchListDevicesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BatchListDevicesResponse() / BatchListDevicesResponse.new instead')
+  static BatchListDevicesResponse create() => BatchListDevicesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BatchListDevicesResponse._();
+  @$core.override
+  BatchListDevicesResponse createEmptyInstance() =>
+      BatchListDevicesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BatchListDevicesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BatchListDevicesResponse>(
+          BatchListDevicesResponse.$_createMessage);
+  static BatchListDevicesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbMap<$fixnum.Int64, DevicePage> get users => $_getMap(1);
 }
 
 class Notification extends $pb.GeneratedMessage {
@@ -1109,6 +1363,142 @@ class PublishResponse extends $pb.GeneratedMessage {
   $pb.PbList<PublishResult> get results => $_getList(1);
 }
 
+/// One call per addressed broker. Results match items and their targets in order.
+class BatchPublishRequest extends $pb.GeneratedMessage {
+  factory BatchPublishRequest({
+    $core.String? nodeId,
+    $core.Iterable<PublishRequest>? items,
+  }) {
+    final result = BatchPublishRequest._();
+    if (nodeId != null) result.nodeId = nodeId;
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  BatchPublishRequest._();
+
+  factory BatchPublishRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchPublishRequest()..mergeFromBuffer(data, registry);
+  factory BatchPublishRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchPublishRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchPublishRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: BatchPublishRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nodeId')
+    ..pPM<PublishRequest>(2, _omitFieldNames ? '' : 'items',
+        subBuilder: PublishRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchPublishRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchPublishRequest copyWith(void Function(BatchPublishRequest) updates) =>
+      super.copyWith((message) => updates(message as BatchPublishRequest))
+          as BatchPublishRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use BatchPublishRequest() / BatchPublishRequest.new instead')
+  static BatchPublishRequest create() => BatchPublishRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BatchPublishRequest._();
+  @$core.override
+  BatchPublishRequest createEmptyInstance() => BatchPublishRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BatchPublishRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BatchPublishRequest>(
+          BatchPublishRequest.$_createMessage);
+  static BatchPublishRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get nodeId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nodeId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNodeId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNodeId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<PublishRequest> get items => $_getList(1);
+}
+
+class BatchPublishResponse extends $pb.GeneratedMessage {
+  factory BatchPublishResponse({
+    $0.Status? status,
+    $core.Iterable<PublishResponse>? items,
+  }) {
+    final result = BatchPublishResponse._();
+    if (status != null) result.status = status;
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  BatchPublishResponse._();
+
+  factory BatchPublishResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchPublishResponse()..mergeFromBuffer(data, registry);
+  factory BatchPublishResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BatchPublishResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BatchPublishResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: BatchPublishResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..pPM<PublishResponse>(2, _omitFieldNames ? '' : 'items',
+        subBuilder: PublishResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchPublishResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BatchPublishResponse copyWith(void Function(BatchPublishResponse) updates) =>
+      super.copyWith((message) => updates(message as BatchPublishResponse))
+          as BatchPublishResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BatchPublishResponse() / BatchPublishResponse.new instead')
+  static BatchPublishResponse create() => BatchPublishResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BatchPublishResponse._();
+  @$core.override
+  BatchPublishResponse createEmptyInstance() => BatchPublishResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BatchPublishResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BatchPublishResponse>(
+          BatchPublishResponse.$_createMessage);
+  static BatchPublishResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<PublishResponse> get items => $_getList(1);
+}
+
 class NodeStatusRequest extends $pb.GeneratedMessage {
   factory NodeStatusRequest() => NodeStatusRequest._();
 
@@ -1281,6 +1671,14 @@ class mqttApi {
           $pb.ClientContext? ctx, ListDevicesRequest request) =>
       _client.invoke<ListDevicesResponse>(
           ctx, 'mqtt', 'ListDevices', request, ListDevicesResponse());
+  $async.Future<BatchListDevicesResponse> batchListDevices(
+          $pb.ClientContext? ctx, BatchListDevicesRequest request) =>
+      _client.invoke<BatchListDevicesResponse>(
+          ctx, 'mqtt', 'BatchListDevices', request, BatchListDevicesResponse());
+  $async.Future<BatchPublishResponse> batchPublish(
+          $pb.ClientContext? ctx, BatchPublishRequest request) =>
+      _client.invoke<BatchPublishResponse>(
+          ctx, 'mqtt', 'BatchPublish', request, BatchPublishResponse());
   $async.Future<PublishResponse> publish(
           $pb.ClientContext? ctx, PublishRequest request) =>
       _client.invoke<PublishResponse>(

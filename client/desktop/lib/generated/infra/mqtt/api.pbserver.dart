@@ -34,6 +34,10 @@ abstract class mqttServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.ConnectionRef request);
   $async.Future<$2.ListDevicesResponse> listDevices(
       $pb.ServerContext ctx, $2.ListDevicesRequest request);
+  $async.Future<$2.BatchListDevicesResponse> batchListDevices(
+      $pb.ServerContext ctx, $2.BatchListDevicesRequest request);
+  $async.Future<$2.BatchPublishResponse> batchPublish(
+      $pb.ServerContext ctx, $2.BatchPublishRequest request);
   $async.Future<$2.PublishResponse> publish(
       $pb.ServerContext ctx, $2.PublishRequest request);
   $async.Future<$2.NodeStatusResponse> getNodeStatus(
@@ -53,6 +57,10 @@ abstract class mqttServiceBase extends $pb.GeneratedService {
         return $1.ConnectionRef();
       case 'ListDevices':
         return $2.ListDevicesRequest();
+      case 'BatchListDevices':
+        return $2.BatchListDevicesRequest();
+      case 'BatchPublish':
+        return $2.BatchPublishRequest();
       case 'Publish':
         return $2.PublishRequest();
       case 'GetNodeStatus':
@@ -77,6 +85,10 @@ abstract class mqttServiceBase extends $pb.GeneratedService {
         return closeConnection(ctx, request as $1.ConnectionRef);
       case 'ListDevices':
         return listDevices(ctx, request as $2.ListDevicesRequest);
+      case 'BatchListDevices':
+        return batchListDevices(ctx, request as $2.BatchListDevicesRequest);
+      case 'BatchPublish':
+        return batchPublish(ctx, request as $2.BatchPublishRequest);
       case 'Publish':
         return publish(ctx, request as $2.PublishRequest);
       case 'GetNodeStatus':
