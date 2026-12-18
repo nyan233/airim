@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	db "github.com/nyan233/airim/infra/service/database/client"
+	db "github.com/nyan233/airim/infra/database"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
 	"github.com/nyan233/airim/infra/service/permission/client/model"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"

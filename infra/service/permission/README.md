@@ -1,6 +1,6 @@
 # permission RBAC 权限服务
 
-permission 是 infra 内部服务，使用 littlerpc，通过 DNS 发现节点。角色、权限配置和主体绑定通过 database ORM 持久化，不依赖 user 表、不保存本地授权缓存。入口为本目录 `main.go`，共享 `infra/go.mod`。[RPC 契约](../../../pb/infra/permission/api.proto) · [表模型](../../../pb/infra/permission/model.proto)
+permission 是 infra 内部服务，使用 littlerpc，通过 DNS 发现节点。角色、权限配置和主体绑定通过 PostgreSQL ORM 持久化，不依赖 user 表、不保存本地授权缓存。入口为本目录 `main.go`，共享 `infra/go.mod`。[RPC 契约](../../../pb/infra/permission/api.proto) · [表模型](../../../pb/infra/permission/model.proto)
 
 ## 权限模型
 
@@ -32,11 +32,11 @@ permission 是 infra 内部服务，使用 littlerpc，通过 DNS 发现节点�
 | `SetSubjectRole` | 原子替换 key 的唯一角色；role_id 为空时撤销绑定 |
 | `GetSubject` / `ListSubjects` | 读取主体绑定及版本，或按 key 分页查询 |
 | `Check` | 返回逐项允许结果、匹配角色、all_allowed 和主体绑定版本 |
-| `GetNodeStatus` | 检查监听就绪及 database 可用性，供内部探针使用 |
+| `GetNodeStatus` | 检查监听就绪及 PostgreSQL 可用性，供内部探针使用 |
 
 PutRole 和 SetSubjectRole 使用 `expected_version`：0 表示首次创建，修改时必须携带查询到的当前版本；成功后版本递增。DeleteRole 要求正版本。冲突返回 `PERMISSION_VERSION_CONFLICT`，调用方重新读取并确认目标后再修改，不自动覆盖并发变更。响应丢失时先读取当前配置及版本，确认上次操作是否已生效，再决定是否重试。
 
-撤权保留空绑定及递增版本，删除角色保留带版本的 tombstone，避免旧版本请求在删除后重新创建状态。恢复已删除的自定义角色需要其当前 tombstone 版本，绑定前校验角色有效。删除检查、角色变更和主体绑定均使用 database 写事务，并共同更新数据库中的 policy revision，使跨表、跨实例的并发写入发生冲突，避免删除与绑定同时成功而产生悬空授权。并发修改可能返回版本冲突，即使两次操作针对不同主体；授权配置写入优先保证一致性。Check 在同一只读事务中读取主体和角色；后续检查立即读取已提交变更，不等待缓存刷新。
+撤权保留空绑定及递增版本，删除角色保留带版本的 tombstone，避免旧版本请求在删除后重新创建状态。恢复已删除的自定义角色需要其当前 tombstone 版本，绑定前校验角色有效。删除检查、角色变更和主体绑定均使用 PostgreSQL 写事务，并共同更新数据库中的 policy revision，使跨表、跨实例的并发写入发生冲突，避免删除与绑定同时成功而产生悬空授权。并发修改可能返回版本冲突，即使两次操作针对不同主体；授权配置写入优先保证一致性。Check 在同一只读事务中读取主体和角色；后续检查立即读取已提交变更，不等待缓存刷新。
 
 分页默认 100 条、最多 500 条，使用 after_role_id 或 after_key 游标。无后续页时 next_after_* 为空。ListSubjects 包含已撤权的空绑定，便于继续按版本更新。跨页不维持同一个数据库快照。
 
@@ -78,17 +78,17 @@ if err := permissions.Require(ctx, "user:42", "image.review"); err != nil {
 docker compose -f infra/deploy/compose.yaml up -d --build permission
 ```
 
-启动依赖 database；permission 无本地数据卷，RPC 端口 **9072** 登记在根目录 `services.json`，不发布到宿主机。启动完成表初始化和内置角色初始化并登记节点后，探针才报告就绪。Docker 镜像包含 `permissioncheck -addr host:9072`；该探针会检查 database，不只检查端口。
+启动依赖 PostgreSQL；permission 无本地数据卷，RPC 端口 **9072** 登记在根目录 `services.json`，不发布到宿主机。启动完成表初始化和内置角色初始化并登记节点后，探针才报告就绪。Docker 镜像包含 `permissioncheck -addr host:9072`；该探针会检查 PostgreSQL，不只检查端口。
 
-源码运行 `go -C infra run ./service/permission`；使用公共 `AIRIM_SERVICES_FILE`、`AIRIM_DISCOVERY_MODE`、`AIRIM_ADVERTISE_HOST`、`AIRIM_NODE_ID` 等配置。可选 `AIRIM_DATABASE_ADDR` 指定 database RPC 地址，默认通过服务发现访问。首次绑定超管使用可信内部 Go 客户端，服务不会猜测管理员 user_id。
+源码运行 `go -C infra run ./service/permission`；使用公共 `AIRIM_SERVICES_FILE`、`AIRIM_DISCOVERY_MODE`、`AIRIM_ADVERTISE_HOST`、`AIRIM_NODE_ID` 等配置。按[直连配置](../../database/README.md)提供 PG 凭据。首次绑定超管使用可信内部 Go 客户端，服务不会猜测管理员 user_id。
 
-正式部署目标为 [Swarm](../../deploy/README.md)。服务本身共享 database，无本地授权状态；多副本部署仍需完成统一的实例地址与异常节点清理适配。首版清单运行一个实例。
+正式部署目标为 [Swarm](../../deploy/README.md)。服务本身共享 PostgreSQL，无本地授权状态；多副本部署仍需完成统一的实例地址与异常节点清理适配。首版清单运行一个实例。
 
 验证命令：
 
 ```sh
 go -C infra test ./service/permission/... ./cmd/permissioncheck
-AIRIM_PERMISSION_INTEGRATION=1 go -C infra test ./service/permission -run TestProcessRBACPersistenceAndDiscovery -count=1
+AIRIM_TEST_POSTGRES=1 AIRIM_PERMISSION_INTEGRATION=1 go -C infra test ./service/permission -run TestProcessRBACPersistenceAndDiscovery -count=1
 ```
 
-集成测试使用真实 metakv、database、permission 子进程，覆盖单角色替换、撤权、超管、自定义角色、在用角色删除、版本冲突、分页、PB/JSON 调用、gateway 拒绝和进程/数据库重启恢复。
+集成测试使用专用 PG（`AIRIM_TEST_POSTGRES=1`）和真实 metakv、permission 子进程，覆盖单角色替换、撤权、超管、自定义角色、在用角色删除、版本冲突、分页、PB/JSON 调用、gateway 拒绝和进程重启恢复及数据库不可用时拒绝授权。

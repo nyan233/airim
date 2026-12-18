@@ -14,8 +14,9 @@ import (
 	"testing"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	client "github.com/nyan233/airim/infra/service/permission/client"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"
 	jjs "github.com/nyan233/jjs-go"
@@ -47,6 +48,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	if os.Getenv("AIRIM_PERMISSION_INTEGRATION") != "1" {
 		t.Skip("set AIRIM_PERMISSION_INTEGRATION=1 for database-backed process tests")
 	}
+	dbtest.Isolate(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -54,7 +56,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	if err := os.Mkdir(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/permission", "./cmd/permissioncheck")
+	build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/permission", "./cmd/permissioncheck")
 	build.Dir = filepath.Join("..", "..")
 	if data, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, data)
@@ -65,7 +67,7 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	}
 	var registry []rpc.Service
 	ports := map[string]int{}
-	for _, name := range []string{"metakv", "database", "permission"} {
+	for _, name := range []string{"metakv", "permission"} {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -84,8 +86,8 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	}
 	for key, value := range map[string]string{
 		"AIRIM_SERVICES_FILE": registryPath, "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1",
-		"AIRIM_PERMISSION_HOST": "127.0.0.1", "AIRIM_METAKV_HOST": "127.0.0.1", "AIRIM_DATABASE_HOST": "127.0.0.1",
-		"AIRIM_DATABASE_ADDR": "", "AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn",
+		"AIRIM_PERMISSION_HOST": "127.0.0.1", "AIRIM_METAKV_HOST": "127.0.0.1",
+		"AIRIM_RPC_DENY_FROM_SERVICE": "", "AIRIM_LOG_LEVEL": "warn",
 		"AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0",
 	} {
 		t.Setenv(key, value)
@@ -125,12 +127,11 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 		t.Fatalf("timed out waiting for %s", what)
 	}
 	start("metakv")
-	database := start("database")
-	orm := db.NewORM("")
-	wait("database", func(poll context.Context) bool {
-		_, err := orm.Raw(poll, "CREATE TABLE IF NOT EXISTS permission_test_probe (id INTEGER PRIMARY KEY)")
-		return err == nil
-	})
+	orm, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer orm.Close()
 	process := start("permission")
 	c := client.NewClient("")
 	waitReady := func() {
@@ -349,16 +350,9 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	if data, err := probe.CombinedOutput(); err != nil {
 		t.Fatalf("readiness CLI: %v %s", err, data)
 	}
-	// Kill both processes to verify that policy survives database recovery.
+	// A fresh service process must load the persisted policy.
 	_ = process.cmd.Process.Kill()
 	<-process.done
-	_ = database.cmd.Process.Kill()
-	<-database.done
-	start("database")
-	wait("database recovery", func(poll context.Context) bool {
-		_, err := orm.Raw(poll, "CREATE TABLE IF NOT EXISTS permission_test_probe (id INTEGER PRIMARY KEY)")
-		return err == nil
-	})
 	start("permission")
 	waitReady()
 	expectAllowed("user:42", "future.permission", true)
@@ -370,8 +364,9 @@ func TestProcessRBACPersistenceAndDiscovery(t *testing.T) {
 	if err != nil || bound.Subject.RoleId != client.RoleSuperadmin || bound.Subject.Version != 4 {
 		t.Fatalf("binding lost: %v %v", bound, err)
 	}
-	_ = processes[len(processes)-2].cmd.Process.Kill()
-	<-processes[len(processes)-2].done
+	if _, err := orm.Raw(ctx, "ALTER TABLE permission_subjects RENAME TO unavailable_subjects"); err != nil {
+		t.Fatal(err)
+	}
 	if allowed, err := c.Allowed(ctx, "user:42", "future.permission"); err == nil || allowed {
 		t.Fatalf("database failure granted: %v %v", allowed, err)
 	}

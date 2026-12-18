@@ -3,16 +3,20 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 )
 
 func main() {
 	rpc.Main(ServiceName, func(ctx context.Context) error {
-		store := &databaseStore{orm: db.NewORM(os.Getenv("AIRIM_DATABASE_ADDR"))}
+		orm, err := db.Open(ctx)
+		if err != nil {
+			return err
+		}
+		defer orm.Close()
+		store := &databaseStore{orm: orm}
 		if err := store.initialize(ctx); err != nil {
 			return fmt.Errorf("initialize permission schema: %w", err)
 		}

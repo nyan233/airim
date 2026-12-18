@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"unicode/utf8"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/infra/service/permission/client/pb"
 )
 
