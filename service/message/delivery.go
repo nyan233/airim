@@ -16,12 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func enqueue(ctx context.Context, tx *db.Tx, id string, owner, peer, messageID int64, event string, now int64) error {
-	_, err := tx.Insert(ctx, &model.Outbox{Id: id, UserId: owner, PeerId: peer, MsgId: messageID, EventType: event, DueAtMs: now})
-	return err
-}
-
-func (t conversationTarget) enqueueMessage(ctx context.Context, tx *db.Tx, c *stream, msgID int64, event string, now int64) error {
+func (t conversationTarget) notifyMessage(ctx context.Context, tx *db.Tx, hints *directHints, c *stream, msgID int64, event string, now int64) error {
 	if t.group != "" {
 		id := fmt.Sprintf("%s-m%d-%s", t.group, msgID, event)
 		_, err := tx.Insert(ctx, &model.GroupHint{Id: id, GroupId: t.group, MsgId: msgID, EventType: event, DueAtMs: now})
@@ -29,78 +24,38 @@ func (t conversationTarget) enqueueMessage(ctx context.Context, tx *db.Tx, c *st
 	}
 	prefix := fmt.Sprintf("c%d-m%d-%s", c.id, msgID, event)
 	low, high := min(t.owner, t.peer), max(t.owner, t.peer)
-	if err := enqueue(ctx, tx, prefix+"-low", low, high, msgID, event, now); err != nil {
-		return err
-	}
-	return enqueue(ctx, tx, prefix+"-high", high, low, msgID, event, now)
+	*hints = append(*hints,
+		directHint{eventID: prefix + "-low", userID: low, peerID: high, msgID: msgID, kind: event},
+		directHint{eventID: prefix + "-high", userID: high, peerID: low, msgID: msgID, kind: event},
+	)
+	return nil
 }
 
-// StartDelivery retries committed hints. Duplicate deliveries use the same ID.
+// StartDelivery starts the private push workers and independent group and bot loops.
 func (s *Server) StartDelivery(ctx context.Context) {
+	s.direct.start(ctx, s.deliver)
 	go s.deliverGroupLoop(ctx)
 	go s.scanStreams(ctx)
 	go s.publishBotEvents(ctx)
-	go func() {
-		ticker := time.NewTicker(500 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				s.deliverBatch(ctx)
-			}
-		}
-	}()
 }
 
-func (s *Server) deliverBatch(ctx context.Context) {
-	var pending []model.Outbox
-	limit := uint32(32)
-	now := time.Now().UnixMilli()
-	if err := s.db.Select(ctx, &pending, db.Query{
-		Where: []db.Where{rangeWhere("due_at_ms", db.LessOrEqual, now)},
-		Order: []db.Order{{Column: "due_at_ms"}}, Limit: &limit,
-	}); err != nil {
-		slog.WarnContext(ctx, "read message outbox", "error", err)
-		return
-	}
-	for _, hint := range pending {
-		if ctx.Err() != nil {
-			return
-		}
-		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := s.deliver(attempt, hint)
-		cancel()
-		if err != nil {
-			slog.WarnContext(ctx, "publish message hint", "event_id", hint.Id, "error", err)
-			_, err = s.db.Update(ctx, &hint, db.Set{"due_at_ms": time.Now().Add(5 * time.Second).UnixMilli()}, eq("id", hint.Id))
-		} else {
-			_, err = s.db.Delete(ctx, &hint, eq("id", hint.Id))
-		}
-		if err != nil {
-			slog.WarnContext(ctx, "update message outbox", "event_id", hint.Id, "error", err)
-		}
-	}
-}
-
-func (s *Server) deliver(ctx context.Context, hint model.Outbox) error {
-	if hint.EventType == "message.peer_read" {
-		share, err := s.receiptsAllowed(ctx, hint.UserId, hint.PeerId)
+func (s *Server) deliver(ctx context.Context, hint directHint) error {
+	if hint.kind == "message.peer_read" {
+		share, err := s.receiptsAllowed(ctx, hint.userID, hint.peerID)
 		if err != nil || !share {
 			return err
 		}
 	}
-	notice := &pb.NotificationHint{PeerId: hint.PeerId, MsgId: hint.MsgId}
-	if hint.EventType == blockWritten {
-		notice.BlockId = proto.Int64(hint.BlockId)
+	notice := &pb.NotificationHint{PeerId: hint.peerID, MsgId: hint.msgID}
+	if hint.kind == blockWritten {
+		notice.BlockId = proto.Int64(hint.blockID)
 	}
 	payload, err := proto.Marshal(notice)
 	if err != nil {
 		return err
 	}
-	notification := &mqttpb.Notification{EventId: hint.Id, EventType: hint.EventType, SchemaVersion: 1, Payload: payload}
-	return s.publishHint(ctx, hint.UserId, notification)
+	notification := &mqttpb.Notification{EventId: hint.eventID, EventType: hint.kind, SchemaVersion: 1, Payload: payload}
+	return s.publishHint(ctx, hint.userID, notification)
 }
 
 func (s *Server) publishHint(ctx context.Context, userID int64, notification *mqttpb.Notification) error {

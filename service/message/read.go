@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"slices"
-	"time"
 
 	db "github.com/nyan233/airim/infra/service/database/client"
 	"github.com/nyan233/airim/service/message/client/model"
@@ -93,7 +92,7 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 		}
 	}
 	res := &pb.ReadResponse{}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		c, err := target.find(ctx, tx)
 		if err != nil {
 			return err
@@ -138,12 +137,9 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 			return err
 		}
 		eventID := "read-" + hex.EncodeToString(nonce[:])
-		now := time.Now().UnixMilli()
-		if err := enqueue(ctx, tx, eventID+"-own", owner, peer, 0, "message.read", now); err != nil {
-			return err
-		}
+		*hints = append(*hints, directHint{eventID: eventID + "-own", userID: owner, peerID: peer, kind: "message.read"})
 		if share {
-			return enqueue(ctx, tx, eventID+"-peer", peer, owner, 0, "message.peer_read", now)
+			*hints = append(*hints, directHint{eventID: eventID + "-peer", userID: peer, peerID: owner, kind: "message.peer_read"})
 		}
 		return nil
 	})

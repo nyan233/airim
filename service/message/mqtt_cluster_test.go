@@ -20,7 +20,6 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/infra/session"
-	"github.com/nyan233/airim/service/message/client/model"
 	user "github.com/nyan233/airim/service/user/client"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	jjs "github.com/nyan233/jjs-go"
@@ -226,12 +225,15 @@ func TestProcessMQTTCluster(t *testing.T) {
 		return nil
 	}
 	server := &Server{users: users, mqtt: mqtt.NewClient("")}
+	server.direct.start(ctx, server.deliver)
 	send := func(id string, expected ...<-chan string) {
 		t.Helper()
 		attempt, stop := context.WithTimeout(ctx, 5*time.Second)
 		defer stop()
-		if err := server.deliver(attempt, model.Outbox{Id: id, EventType: "message.new", UserId: uid, PeerId: 2, MsgId: 11}); err != nil {
-			t.Fatalf("publish %s: %v", id, err)
+		server.direct.submit(directHint{eventID: id, kind: "message.new", userID: uid, peerID: 2, msgID: 11})
+		wait("push finished", func() bool { return server.direct.pending.Load() == 0 })
+		if server.direct.failed.Load() != 0 || server.direct.dropped.Load() != 0 {
+			t.Fatalf("failed or dropped push %s", id)
 		}
 		for _, ch := range expected {
 			select {

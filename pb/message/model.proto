@@ -88,20 +88,6 @@ message ModelRead {
   bytes state = 2 [(airim.orm.column) = { name: "state" }];
 }
 
-message ModelOutbox {
-  option (airim.orm.table) = {
-    name: "message_outbox"
-    indexes: { name: "message_outbox_due" columns: ["due_at_ms"] }
-  };
-  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
-  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
-  int64 peer_id = 3 [(airim.orm.column) = { name: "peer_id" }];
-  int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
-  string event_type = 5 [(airim.orm.column) = { name: "event_type" }];
-  int64 due_at_ms = 6 [(airim.orm.column) = { name: "due_at_ms" }];
-  int64 block_id = 7 [(airim.orm.column) = { name: "block_id" }];
-}
-
 message ModelBlock {
   option (airim.orm.table) = {
     name: "message_multi_block"

@@ -19,6 +19,7 @@ import (
 )
 
 type Server struct {
+	direct   directDelivery
 	db       *db.ORM
 	users    *user.Client
 	contacts *contact.Client
@@ -61,11 +62,6 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		`CREATE INDEX IF NOT EXISTS message_group_due ON message_group_outbox(due_at_ms)`,
 		`CREATE TABLE IF NOT EXISTS message_device_cursors (record_key TEXT PRIMARY KEY, synced_through INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS message_read_state (record_key TEXT PRIMARY KEY, state BLOB NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS message_outbox (
-			id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL, msg_id INTEGER NOT NULL,
-			event_type TEXT NOT NULL, due_at_ms INTEGER NOT NULL
-		)`,
-		`CREATE INDEX IF NOT EXISTS message_outbox_due ON message_outbox(due_at_ms)`,
 		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS last_block_id INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS is_finished BOOLEAN NOT NULL DEFAULT FALSE`,
 		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS finished_normally BOOLEAN NOT NULL DEFAULT FALSE`,
@@ -73,7 +69,6 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS initiator_id INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE message_meta ADD COLUMN IF NOT EXISTS total_bytes INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE message_group_outbox ADD COLUMN IF NOT EXISTS block_id INTEGER NOT NULL DEFAULT 0`,
-		`ALTER TABLE message_outbox ADD COLUMN IF NOT EXISTS block_id INTEGER NOT NULL DEFAULT 0`,
 		`CREATE INDEX IF NOT EXISTS message_unfinished ON message_meta(kind, is_finished, sent_at_ms, record_key)`,
 		`CREATE TABLE IF NOT EXISTS message_multi_block (
     record_key TEXT PRIMARY KEY, conversation_id INTEGER NOT NULL, msg_id INTEGER NOT NULL, block_id INTEGER NOT NULL,

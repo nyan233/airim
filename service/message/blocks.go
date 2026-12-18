@@ -75,7 +75,7 @@ func (s *Server) SendAsBot(ctx context.Context, req *pb.BotSendRequest) (*pb.Mes
 	return s.send(ctx, t, &pb.SendRequest{PeerId: t.peer, GroupId: t.group, Kind: req.Kind, Content: req.Content, ClientMsgId: req.ClientMsgId}, req)
 }
 
-func insertBlock(ctx context.Context, tx *db.Tx, t conversationTarget, row *model.Meta, id int64, clientID, fp string, kind pb.Kind, body []byte, content *pb.MessageContent, end bool, now int64) error {
+func insertBlock(ctx context.Context, tx *db.Tx, hints *directHints, t conversationTarget, row *model.Meta, id int64, clientID, fp string, kind pb.Kind, body []byte, content *pb.MessageContent, end bool, now int64) error {
 	block := &model.Block{
 		RecordKey:      keyBlock(row.Key, id),
 		ConversationId: row.ConversationId,
@@ -102,8 +102,8 @@ func insertBlock(ctx context.Context, tx *db.Tx, t conversationTarget, row *mode
 	if t.owner != row.SenderId {
 		receiver = t.owner
 	}
-	_, err := tx.Insert(ctx, &model.Outbox{Id: eventID, UserId: receiver, PeerId: row.SenderId, MsgId: row.MsgId, BlockId: id, EventType: blockWritten, DueAtMs: now})
-	return err
+	*hints = append(*hints, directHint{eventID: eventID, userID: receiver, peerID: row.SenderId, msgID: row.MsgId, blockID: id, kind: blockWritten})
+	return nil
 }
 
 func keyBlock(key string, id int64) string { return fmt.Sprintf("%s:%d", key, id) }
@@ -169,7 +169,7 @@ func (s *Server) AppendBlock(ctx context.Context, req *pb.AppendBlockRequest) (*
 	}
 	fp := fmt.Sprintf("%x", sha256.Sum256(append([]byte{byte(req.Kind)}, raw...)))
 	res := &pb.BlockResponse{}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		row, err := blockMeta(ctx, tx, t, ref.MsgId)
 		if err != nil {
 			return err
@@ -203,7 +203,7 @@ func (s *Server) AppendBlock(ctx context.Context, req *pb.AppendBlockRequest) (*
 			return err
 		}
 		res.BlockId = row.LastBlockId + 1
-		return insertBlock(ctx, tx, t, row, res.BlockId, req.ClientBlockId, fp, req.Kind, raw, req.Content, false, now)
+		return insertBlock(ctx, tx, hints, t, row, res.BlockId, req.ClientBlockId, fp, req.Kind, raw, req.Content, false, now)
 	})
 	return res, err
 }
@@ -227,7 +227,7 @@ func (s *Server) CancelStream(ctx context.Context, req *pb.MessageRequest) (*pb.
 
 func (s *Server) finish(ctx context.Context, t conversationTarget, id int64, ref *pb.StreamRef, normal, automatic bool) (*pb.BlockResponse, error) {
 	res := &pb.BlockResponse{}
-	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err := s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		row, err := blockMeta(ctx, tx, t, id)
 		if err != nil {
 			return err
@@ -256,7 +256,7 @@ func (s *Server) finish(ctx context.Context, t conversationTarget, id int64, ref
 			}
 		}
 		res.BlockId++
-		return insertBlock(ctx, tx, t, row, res.BlockId, "#end", "", 0, []byte{}, nil, true, now)
+		return insertBlock(ctx, tx, hints, t, row, res.BlockId, "#end", "", 0, []byte{}, nil, true, now)
 	})
 	return res, err
 }

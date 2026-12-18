@@ -174,18 +174,23 @@ func subscribe(t *testing.T, auth *userpb.AuthResponse) <-chan []byte {
 
 func expectNewMessage(t *testing.T, events <-chan []byte, peer int64, groupID string, msgID int64) {
 	t.Helper()
+	expectMessageHint(t, events, "message.new", peer, groupID, msgID)
+}
+
+func expectMessageHint(t *testing.T, events <-chan []byte, kind string, peer int64, groupID string, msgID int64) {
+	t.Helper()
 	timeout := time.NewTimer(12 * time.Second)
 	defer timeout.Stop()
 	for {
 		select {
 		case <-timeout.C:
-			t.Fatal("timed out waiting for MQTT message.new notification")
+			t.Fatalf("timed out waiting for MQTT %s notification", kind)
 		case raw := <-events:
 			var notification mqttpb.Notification
 			if err := proto.Unmarshal(raw, &notification); err != nil {
 				t.Fatalf("invalid MQTT notification: %v", err)
 			}
-			if notification.EventType != "message.new" {
+			if notification.EventType != kind {
 				continue
 			}
 			var hint pb.NotificationHint
@@ -207,6 +212,7 @@ func TestComposePrivateChat(t *testing.T) {
 	g := composeGateway(t)
 	alice := register(t, g, "ci_private_alice", "ci-private-alice")
 	bob := register(t, g, "ci_private_bob", "ci-private-bob-phone")
+	aliceEvents := subscribe(t, alice)
 	phoneEvents := subscribe(t, bob)
 	send := &pb.SendRequest{SessionToken: alice.SessionToken, PeerId: bob.Profile.Id, ClientMsgId: "one-send",
 		Kind: pb.Kind_KIND_TEXT, Content: textBody("hello from Alice")}
@@ -226,6 +232,7 @@ func TestComposePrivateChat(t *testing.T) {
 		}
 	})
 	expectNewMessage(t, phoneEvents, alice.Profile.Id, "", 1)
+	expectNewMessage(t, aliceEvents, bob.Profile.Id, "", 1)
 
 	computer := loginDevice(t, g, "ci_private_bob", "ci-private-bob-computer")
 	if computer.DeviceId == bob.DeviceId {
@@ -250,4 +257,25 @@ func TestComposePrivateChat(t *testing.T) {
 	if len(page.Messages) != 1 || page.Messages[0].MsgId != 1 {
 		t.Fatal("one device's sync cursor affected another device")
 	}
+	checkReadAndRevoke(t, g, alice, bob, aliceEvents, phoneEvents, 1)
+}
+
+func checkReadAndRevoke(t *testing.T, g *gateway, alice, bob *userpb.AuthResponse, aliceEvents, bobEvents <-chan []byte, msgID int64) {
+	t.Helper()
+	for _, side := range []struct{ self, other *userpb.AuthResponse }{{alice, bob}, {bob, alice}} {
+		issue(t, g, "user/SetConversationPreferences", &userpb.SetConversationPreferencesRequest{
+			SessionToken: side.self.SessionToken, PeerId: side.other.Profile.Id, ShareReadReceipts: proto.Bool(true),
+		}, &userpb.PreferencesResponse{})
+	}
+	issue(t, g, "message/MarkRead", &pb.MarkReadRequest{
+		SessionToken: bob.SessionToken, PeerId: alice.Profile.Id, ReadThrough: msgID,
+	}, &pb.ReadResponse{})
+	expectMessageHint(t, bobEvents, "message.read", alice.Profile.Id, "", 0)
+	expectMessageHint(t, aliceEvents, "message.peer_read", bob.Profile.Id, "", 0)
+
+	issue(t, g, "message/Revoke", &pb.MessageRequest{
+		SessionToken: alice.SessionToken, PeerId: bob.Profile.Id, MsgId: msgID,
+	}, &pb.MessageResponse{})
+	expectMessageHint(t, aliceEvents, "message.revoked", bob.Profile.Id, "", msgID)
+	expectMessageHint(t, bobEvents, "message.revoked", alice.Profile.Id, "", msgID)
 }

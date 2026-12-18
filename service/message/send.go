@@ -119,7 +119,7 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 			return nil, err
 		}
 	}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		c, err := findPrior(tx)
 		if err != nil || response.Message != nil {
 			return err
@@ -147,7 +147,7 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 			return err
 		}
 		if multi {
-			err = insertBlock(ctx, tx, t, row, 0, "#first", fingerprint, req.Kind, data, content, false, row.SentAtMs)
+			err = insertBlock(ctx, tx, hints, t, row, 0, "#first", fingerprint, req.Kind, data, content, false, row.SentAtMs)
 		} else {
 			_, err = tx.Insert(ctx, &model.Payload{Key: row.Key, Data: data})
 		}
@@ -159,7 +159,7 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 				return err
 			}
 		}
-		if err := t.enqueueMessage(ctx, tx, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
+		if err := t.notifyMessage(ctx, tx, hints, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
 			return err
 		}
 		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
@@ -182,7 +182,7 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid msg_id")
 	}
 	result := &pb.MessageResponse{}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		c, err := t.find(ctx, tx)
 		if err != nil {
 			return err
@@ -217,7 +217,7 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			if _, err := tx.Delete(ctx, &model.Payload{}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if err := t.enqueueMessage(ctx, tx, c, row.MsgId, "message.revoked", now); err != nil {
+			if err := t.notifyMessage(ctx, tx, hints, c, row.MsgId, "message.revoked", now); err != nil {
 				return err
 			}
 		}
