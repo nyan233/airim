@@ -22,7 +22,7 @@ docker node update --label-add airim.infra=true <infra-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
-for service in metakv mq mqtt storage permission user contact timeline group media key message bot admin gateway rpc-metrics; do
+for service in metakv mq mqtt storage permission user contact timeline group media key message call bot admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
@@ -42,6 +42,10 @@ docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
 同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+
+## 语音与视频通话
+
+`call` 通过现有 gateway 接收请求，经 MQTT 设备订阅下发事件。通话状态使用独立的 `call-valkey`，默认仅尝试直连。跨网络使用时按[通话服务部署说明](../../service/call/README.md#部署)添加 STUN、TURN 和临时凭据配置。
 
 ## 管理页面与 HTTP/2
 

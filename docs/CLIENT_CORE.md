@@ -19,6 +19,10 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，可用 `runtime/Sync` 和 `runtime/Snapshot` 重建当前会话视图。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
 
+## 通话信令
+
+[一对一语音与视频通话](../service/call/README.md) 通过 `call/*` 网关接口上行，设备原有的 MQTT 订阅接收下行。Go 宿主从 `Runtime.CallEvents()` 读取独立的通话事件，原生和浏览器绑定通过 `NextEvent` 优先返回这些事件。通话事件不进入持久化状态。出现 `call.resync` 或重连时调用 `call/Sync` 补齐信令。宿主负责 WebRTC 媒体和本机采集权限，Go 核心不处理音视频帧。
+
 ## 宿主存储
 
 [Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
