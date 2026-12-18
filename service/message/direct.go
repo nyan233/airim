@@ -50,16 +50,22 @@ func (q *directDelivery) subscribe(ctx context.Context) error {
 	return q.configure(ctx, pushTopic, pushSubscription, "HandlePrivatePush", "message.private.push", "v2")
 }
 func (q *directDelivery) configure(ctx context.Context, topic, subscription, method, prefix, version string) error {
+	// MQ fingerprints the complete request, including the audit reason.
+	// Reuse the exact v2 private registration when upgrading a running broker.
+	topicReason, subReason := "message sync hints", "coalesce message sync hints"
+	if topic == pushTopic {
+		topicReason, subReason = "private device sync hints by recipient", "coalesce private sync hints per recipient"
+	}
 	_, err := q.bus.CreateTopic(ctx, &mqpb.AdminRequest{
 		TopicConfig: &mqpb.Topic{Name: topic, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
-		OperationId: prefix + ".topic." + version, Reason: "message sync hints",
+		OperationId: prefix + ".topic." + version, Reason: topicReason,
 	})
 	if err != nil {
 		return err
 	}
 	_, err = q.bus.CreateSubscription(ctx, &mqpb.AdminRequest{
 		SubscriptionConfig: &mqpb.Subscription{Id: subscription, Topic: topic, TargetService: ServiceName, TargetMethod: method, TimeoutMs: 10000, RetryIntervalMs: 250, BatchSize: pushBatchSize, RetryUnknown: true},
-		OperationId:        prefix + ".subscription." + version, Reason: "coalesce message sync hints",
+		OperationId:        prefix + ".subscription." + version, Reason: subReason,
 	})
 	return err
 }
