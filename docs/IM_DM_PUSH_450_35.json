@@ -1,0 +1,1969 @@
+{
+  "date": "2026-12-18",
+  "base": "6874e33c85b83c66bd4dd722a21274325ebb6857",
+  "method": "Isolated build with timing probes. Windows native clients, 4-core host 35, 100000 concurrent MQTT devices, 50000 pairs, 1 broker, 1 gateway, 1 Message process, 2000000 users, PostgreSQL 17, shared_buffers 8 GiB. HTTP/2 private sends, 128 byte text. No client resync.",
+  "conditions": {
+    "pre": "original warmup",
+    "base": "16 workers, original lock scope",
+    "outside": "16 workers, same device lookup before acquiring the MQTT mutex for one target with connection ID",
+    "wide": "32 workers, original lock scope",
+    "outside450H": "same pair trace as outside450B within 90 s, fresh message IDs, no cache modification",
+    "local": "Timing control only in the isolated synthetic fixture. A matching live target skips the second route lookup. This does not check revocation on another replica."
+  },
+  "units": {
+    "times": "ms for elapsed time. peak is the pending counter after increment on successful enqueue, including workers and concurrent submit attempts. drop and isLocal use n only. CPU per service = percent of one core. Host = percent of all four cores.",
+    "scope": "worker busy time excludes queue. RPCs are sequential within a push. The server subdivides that same time. Only delivered notifications enter receiver_ms. Buckets use each probe timestamp on the server. The first_minute_from_first_submit percentages use interval overlap across the 60 s since first submit. The mutex total covers Publish, PINGREQ and other connected packets. Client counts within window use the Windows HTTP start.",
+    "send": "MQTT packet creation and handoff to WebSocket, excludes waiting for PUBACK",
+    "rpc_other": "mean caller time minus mean RPC handler time, includes scheduling, codec and transport. No assumption that the difference is network time.",
+    "counts": "One send expects two notifications. Both ends received in window sums sender and recipient, not pairs. \"published\" includes drain. \"both\" in audit counts messages with both notifications. Max message pending in audit only covers pre/post samples.",
+    "cpu": "host_cpu and *_machine_pct are percentages of four logical CPUs. sum_cpu = test apps + PostgreSQL in % of one CPU. remaining_machine_pct = host_cpu minus measured test and existing container shares. Includes unattributed work and measurement error.",
+    "detail": "Each distribution row uses distribution_fields. Absent probes have zero events. Each segments_5s row uses segment_fields. Per-second details for base450A cover the first UTC second with a submit through the last second with a completion, including partial seconds. Duration columns are means by probe timestamp.",
+    "budget": "budget_ms = workers * 1000 / required_hints_per_s. implied_capacity_per_s extrapolates the average busy time through drain. The measured rate is both_ends_received_per_s.",
+    "lock": "wait and hold cover the shared MQTT mutex. lookup is inside hold only for pre/base/wide. send is inside hold. pingWait and ackWait occur off the caller path. deviceGet is the HGET. listGet includes checking completeness.",
+    "time": "start in Unix ms on Windows. Percentiles are nearest-rank. 5-second receive latency groups notifications by HTTP request start, not by arrival. vacuums and analyzes refer to message tables."
+  },
+  "clock_filtered": 2,
+  "audit": {
+    "online_samples": 158,
+    "min_online": 100000,
+    "failed_connects": 0,
+    "lost": 0,
+    "invalid": 0,
+    "probes": 22,
+    "min_server_online": 100000,
+    "max_message_pending_at_boundaries": 0,
+    "accepted": 249000,
+    "planned": 249000,
+    "stored": 249000,
+    "both": 225172,
+    "receiver_count": 228431,
+    "sender_count": 228520,
+    "duplicates": 0,
+    "unmatched": 0,
+    "missing_after_ok": 0,
+    "stored_after_error": 0,
+    "unique_attempted_senders": 100000,
+    "successful_senders": 100000,
+    "unique_pairs": 50000
+  },
+  "db_audit": {
+    "shards": 256,
+    "payloads": 249000,
+    "at": 1797580077139,
+    "rows": 249000,
+    "missing_after_ok": 0
+  },
+  "historical": {
+    "warm100": {
+      "rpc_mean_ms": {
+        "mqtt.ListDevices": 0.92024,
+        "user.ListActiveSessionDevices": 0.37495,
+        "mqtt.Publish": 0.46683
+      },
+      "dropped": 0,
+      "expected": 12000,
+      "total_received": 12000,
+      "receiver_ms": {
+        "p50": 6.68,
+        "p95": 15.233,
+        "p99": 27.743,
+        "p100": 116.717
+      },
+      "host_cpu": 53.21
+    },
+    "steady200": {
+      "rpc_mean_ms": {
+        "mqtt.ListDevices": 0.83196,
+        "user.ListActiveSessionDevices": 0.31138,
+        "mqtt.Publish": 0.45853
+      },
+      "dropped": 0,
+      "expected": 24000,
+      "total_received": 24000,
+      "receiver_ms": {
+        "p50": 5.514,
+        "p95": 15.276,
+        "p99": 33.295,
+        "p100": 111.255
+      },
+      "host_cpu": 59.6
+    },
+    "steady300": {
+      "rpc_mean_ms": {
+        "mqtt.ListDevices": 1.54118,
+        "user.ListActiveSessionDevices": 0.51212,
+        "mqtt.Publish": 1.57835
+      },
+      "dropped": 0,
+      "expected": 36000,
+      "total_received": 36000,
+      "receiver_ms": {
+        "p50": 7.969,
+        "p95": 60.2,
+        "p99": 234.067,
+        "p100": 467.518
+      },
+      "host_cpu": 78.23
+    },
+    "steady400": {
+      "rpc_mean_ms": {
+        "mqtt.ListDevices": 3.14132,
+        "user.ListActiveSessionDevices": 0.99124,
+        "mqtt.Publish": 6.54334
+      },
+      "dropped": 0,
+      "expected": 48000,
+      "total_received": 48000,
+      "receiver_ms": {
+        "p50": 80.142,
+        "p95": 1119.963,
+        "p99": 1281.545,
+        "p100": 1686.219
+      },
+      "host_cpu": 93.91
+    },
+    "high450": {
+      "rpc_mean_ms": {
+        "mqtt.ListDevices": 4.10556,
+        "user.ListActiveSessionDevices": 1.31413,
+        "mqtt.Publish": 9.64712
+      },
+      "dropped": 10500,
+      "expected": 54000,
+      "total_received": 43500,
+      "receiver_ms": {
+        "p50": 2778.813,
+        "p95": 4177.093,
+        "p99": 4859.288,
+        "p100": 5042.645
+      },
+      "host_cpu": 96.69,
+      "within_window_both_ends": 41430,
+      "received_per_5s": [3419, 3881, 2307, 2946, 3745, 3663, 3627, 3505, 3663, 3445, 3283, 3946]
+    }
+  },
+  "distribution_fields": ["n", "avg", "p50", "p95", "p99", "max"],
+  "segment_fields": ["start_s", "acks", "host_cpu", "sum_machine_pct", "existing_machine_pct", "remaining_machine_pct", "pg_cpu", "message_cpu", "mqtt_cpu", "analyzes", "vacuums", "http_p99", "receiver_p95", "receiver_p99"],
+  "second_fields": ["sec", "busy", "wait", "hold", "lookup", "send", "listRPC", "publishRPC", "activeRPC", "queue", "listSQL", "n", "drops", "peak"],
+  "phases": {
+    "pre100": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 200,
+        "budget_ms": 80.0,
+        "rpc_ms": 2.4922,
+        "rpc_handler_ms": 1.6027,
+        "rpc_other_ms": 0.8895,
+        "residual_ms": 0.0173,
+        "implied_capacity_per_s": 6375.7,
+        "both_ends_received_per_s": 199.967,
+        "peak_including_workers": 16,
+        "published": 12000,
+        "dropped": 0,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 12000,
+            "avg_ms": 0.83091
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 12000,
+            "avg_ms": 0.33962
+          },
+          "mqtt.Publish": {
+            "count": 12000,
+            "avg_ms": 0.4322
+          }
+        },
+        "active_span_s": 61,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 3.137,
+          "completed_in_60s": 12000,
+          "first_drop_at_s": null,
+          "drain_after_60s_s": 0.0,
+          "mutex_pct": 8.776,
+          "publish_pct": 4.183,
+          "ping_pct": 4.564,
+          "packet_other_pct": 0.029
+        },
+        "listRPC_pct_busy": 46.49,
+        "activeRPC_pct_busy": 24.463,
+        "publishRPC_pct_busy": 28.356,
+        "wait_pct_busy": 5.127,
+        "hold_pct_busy": 8.335,
+        "send_pct_busy": 1.929,
+        "lookup_pct_busy": 6.027
+      },
+      "distributions": {
+        "ackHold": [12000, 0.00144, 0.00103, 0.00197, 0.0053, 0.84393],
+        "ackWait": [12000, 0.06267, 9e-05, 0.25006, 1.05119, 35.32834],
+        "activeRPC": [12000, 0.6139, 0.45033, 1.38552, 3.22107, 15.18698],
+        "activeSQL": [12000, 0.26775, 0.20323, 0.55375, 1.54685, 8.56074],
+        "busy": [12000, 2.50953, 1.87308, 5.25564, 12.46077, 74.03018],
+        "deviceGet": [12000, 0.13698, 0.0872, 0.31684, 0.97826, 11.41327],
+        "deviceHit": [12000, 0.14392, 0.09242, 0.32905, 1.00335, 11.73012],
+        "discover": [12000, 0.00154, 0.00127, 0.00224, 0.00503, 0.53775],
+        "hold": [12000, 0.20917, 0.14722, 0.45879, 1.28056, 12.74802],
+        "listAll": [12000, 0.73692, 0.53882, 1.63646, 3.90331, 30.6881],
+        "listGet": [12000, 0.20381, 0.13964, 0.4481, 1.39691, 8.04613],
+        "listRPC": [12000, 1.16668, 0.8524, 2.57559, 6.12675, 36.02131],
+        "listSQL": [12000, 0.30688, 0.23096, 0.63254, 1.67177, 28.94341],
+        "listSet": [12000, 0.22301, 0.14869, 0.52009, 1.61869, 22.29447],
+        "lookup": [12000, 0.15125, 0.09811, 0.34552, 1.03022, 11.73884],
+        "peak": [12000, 1.5815, 2, 2, 4, 16],
+        "pingHold": [106435, 0.03001, 0.01943, 0.06218, 0.19006, 9.64737],
+        "pingWait": [106435, 0.28245, 0.06017, 1.09186, 3.13213, 41.32544],
+        "publishAll": [12000, 0.33799, 0.23773, 0.79881, 2.13606, 30.69084],
+        "publishRPC": [12000, 0.71161, 0.48587, 1.61952, 4.02132, 39.38609],
+        "queue": [12000, 0.06127, 0.05579, 0.14316, 0.34201, 2.26556],
+        "send": [12000, 0.04842, 0.03839, 0.07687, 0.22759, 6.63719],
+        "wait": [12000, 0.12867, 0.0002, 0.32623, 1.20277, 26.93894]
+      },
+      "within_window_both_ends": 11998,
+      "within_window_receiver": 5999,
+      "segments_5s": [
+        [0, 500, 53.67, 31.44, 14.73, 7.5, 26.24, 26.2, 31.4, 0, 0, 81.821, 20.913, 87.466],
+        [5, 500, 51.0, 32.83, 13.38, 4.79, 24.77, 28.4, 33.8, 0, 0, 26.426, 13.684, 39.152],
+        [10, 500, 53.52, 32.36, 15.15, 6.01, 23.49, 28.0, 33.6, 0, 0, 32.684, 15.576, 59.189],
+        [15, 500, 55.3, 33.94, 14.12, 7.24, 23.66, 30.0, 36.0, 0, 0, 17.473, 14.399, 20.047],
+        [20, 500, 45.16, 27.84, 12.64, 4.68, 18.67, 22.4, 33.8, 0, 0, 9.245, 10.416, 15.306],
+        [25, 500, 41.59, 25.98, 10.69, 4.91, 18.3, 22.2, 28.2, 0, 0, 10.176, 9.021, 13.222],
+        [30, 500, 40.21, 24.56, 11.69, 3.96, 16.46, 20.4, 27.4, 0, 0, 8.64, 8.135, 11.043],
+        [35, 500, 38.79, 24.59, 10.69, 3.51, 16.12, 20.4, 27.4, 0, 0, 7.166, 7.229, 9.384],
+        [40, 500, 47.58, 28.35, 13.83, 5.41, 19.38, 24.4, 30.4, 0, 0, 49.23, 19.916, 59.334],
+        [45, 500, 52.62, 33.02, 14.13, 5.46, 22.7, 28.6, 34.2, 0, 0, 61.32, 23.026, 73.796],
+        [50, 500, 50.35, 30.37, 14.48, 5.5, 21.79, 26.6, 32.0, 0, 0, 20.157, 14.563, 32.773],
+        [55, 500, 49.49, 32.19, 12.53, 4.77, 21.32, 26.6, 38.0, 0, 0, 21.794, 16.654, 34.005]
+      ],
+      "start": 1797579320646,
+      "secs": 60,
+      "target": 100,
+      "planned": 6000,
+      "success": 6000,
+      "window_qps": 100.0,
+      "stored_ok": 6000,
+      "receiver_count": 6000,
+      "sender_count": 6000,
+      "missing_recipient": 0,
+      "missing_sender": 0,
+      "unreceived_both": 0,
+      "http_ms": {
+        "p50": 4.536,
+        "p95": 10.243,
+        "p99": 26.951,
+        "p100": 141.141
+      },
+      "receiver_ms": {
+        "p50": 6.018,
+        "p95": 14.17,
+        "p99": 38.49,
+        "p100": 150.64
+      },
+      "receiver_delivery_pct": 100.0,
+      "direct_drops_delta": 0,
+      "direct_failures_delta": 0,
+      "pair_sha256": "cff2c4f4d0d84831fbe4a32199e24ece3bb271b6625f443c0429b0fbf32c0eb2",
+      "vacuum": {
+        "analyzes": 0,
+        "vacuums": 0,
+        "live_rows_est_end": 11746,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 48.27,
+        "sum_cpu": 119.16,
+        "sum_machine_pct": 29.79,
+        "remaining_machine_pct": 5.31,
+        "existing_machine_pct": 13.17,
+        "pg_cpu": 21.08,
+        "message_cpu": 25.35,
+        "mqtt_cpu": 32.18,
+        "user_cpu": 16.4,
+        "gateway_cpu": 9.95,
+        "valkey-server_cpu": 5.03,
+        "contact_cpu": 5.8,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 0
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 6000
+        }
+      },
+      "windows_sender_offset": 0,
+      "same_pairs_as": "warm100"
+    },
+    "pre200": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 400,
+        "budget_ms": 40.0,
+        "rpc_ms": 2.4274,
+        "rpc_handler_ms": 1.5684,
+        "rpc_other_ms": 0.8591,
+        "residual_ms": 0.0164,
+        "implied_capacity_per_s": 6547.05,
+        "both_ends_received_per_s": 399.967,
+        "peak_including_workers": 17,
+        "published": 24000,
+        "dropped": 0,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 24000,
+            "avg_ms": 0.81735
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 24000,
+            "avg_ms": 0.29677
+          },
+          "mqtt.Publish": {
+            "count": 24000,
+            "avg_ms": 0.45426
+          }
+        },
+        "active_span_s": 61,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 6.11,
+          "completed_in_60s": 24000,
+          "first_drop_at_s": null,
+          "drain_after_60s_s": 0.0,
+          "mutex_pct": 12.268,
+          "publish_pct": 8.22,
+          "ping_pct": 3.998,
+          "packet_other_pct": 0.05
+        },
+        "listRPC_pct_busy": 46.393,
+        "activeRPC_pct_busy": 22.891,
+        "publishRPC_pct_busy": 30.045,
+        "wait_pct_busy": 5.47,
+        "hold_pct_busy": 8.408,
+        "send_pct_busy": 1.78,
+        "lookup_pct_busy": 6.259
+      },
+      "distributions": {
+        "ackHold": [24000, 0.00126, 0.00096, 0.00179, 0.00333, 0.4896],
+        "ackWait": [24000, 0.06894, 7e-05, 0.1962, 1.33121, 17.92943],
+        "activeRPC": [24000, 0.55943, 0.41508, 1.26056, 2.61691, 12.63657],
+        "activeSQL": [24000, 0.22546, 0.17517, 0.45731, 1.01421, 5.15184],
+        "busy": [24000, 2.44385, 1.84191, 5.05531, 12.35901, 55.86134],
+        "deviceGet": [24000, 0.14094, 0.08064, 0.40768, 1.13968, 11.28949],
+        "deviceHit": [24000, 0.14622, 0.08502, 0.4196, 1.15305, 11.29721],
+        "discover": [24000, 0.0014, 0.00114, 0.00195, 0.00389, 1.03429],
+        "hold": [24000, 0.20549, 0.13574, 0.55374, 1.3399, 12.24997],
+        "listAll": [24000, 0.6975, 0.47915, 1.64465, 3.61061, 36.56153],
+        "listGet": [24000, 0.2014, 0.11969, 0.58301, 1.50792, 13.16657],
+        "listRPC": [24000, 1.13377, 0.78572, 2.57803, 5.93767, 42.06081],
+        "listSQL": [24000, 0.27568, 0.20504, 0.64147, 1.40079, 21.73086],
+        "listSet": [24000, 0.21799, 0.13256, 0.63663, 1.63589, 11.05185],
+        "lookup": [24000, 0.15296, 0.09043, 0.43506, 1.17834, 11.29967],
+        "peak": [24000, 1.69825, 2, 3, 6, 17],
+        "pingHold": [107227, 0.02612, 0.01568, 0.05696, 0.17841, 7.42797],
+        "pingWait": [107227, 0.26725, 0.03525, 1.02157, 3.2533, 24.41239],
+        "publishAll": [24000, 0.33932, 0.22041, 0.83872, 2.84051, 23.47681],
+        "publishRPC": [24000, 0.73425, 0.47888, 1.78649, 4.9832, 28.38295],
+        "queue": [24000, 0.05192, 0.0486, 0.13325, 0.29957, 1.83495],
+        "send": [24000, 0.04349, 0.03447, 0.07562, 0.23533, 2.48029],
+        "wait": [24000, 0.13369, 0.00015, 0.34235, 1.72629, 23.00128]
+      },
+      "within_window_both_ends": 23998,
+      "within_window_receiver": 11999,
+      "segments_5s": [
+        [0, 999, 62.06, 43.09, 12.32, 6.65, 33.91, 39.4, 40.2, 0, 0, 30.256, 18.499, 53.175],
+        [5, 1000, 59.61, 42.44, 12.12, 5.05, 32.64, 39.6, 40.4, 0, 0, 19.611, 13.729, 29.274],
+        [10, 1000, 59.82, 42.72, 11.71, 5.39, 33.11, 39.2, 40.0, 0, 0, 15.044, 13.133, 21.544],
+        [15, 1001, 61.05, 43.41, 12.31, 5.33, 32.11, 39.2, 45.0, 0, 0, 17.944, 15.665, 26.354],
+        [20, 1000, 58.68, 42.57, 11.35, 4.76, 32.83, 39.8, 39.8, 0, 0, 13.073, 11.2, 17.308],
+        [25, 999, 60.12, 42.62, 12.22, 5.27, 32.98, 39.6, 40.0, 0, 0, 17.977, 10.999, 31.378],
+        [30, 1000, 58.82, 42.58, 11.37, 4.88, 32.65, 39.6, 40.0, 0, 0, 11.2, 10.484, 15.193],
+        [35, 1000, 61.8, 44.22, 12.23, 5.35, 33.03, 39.8, 45.8, 0, 0, 17.472, 16.281, 28.355],
+        [40, 1000, 58.88, 42.66, 11.21, 5.01, 31.98, 39.8, 40.6, 0, 0, 10.284, 10.79, 14.432],
+        [45, 1000, 59.55, 42.31, 12.13, 5.11, 31.74, 39.8, 40.0, 0, 0, 15.703, 10.76, 20.458],
+        [50, 1000, 59.63, 42.67, 11.48, 5.48, 32.08, 39.8, 40.4, 0, 0, 10.793, 9.842, 16.649],
+        [55, 1001, 62.04, 44.1, 12.13, 5.81, 32.47, 39.8, 45.6, 0, 0, 19.464, 15.941, 36.636]
+      ],
+      "start": 1797579386666,
+      "secs": 60,
+      "target": 200,
+      "planned": 12000,
+      "success": 12000,
+      "window_qps": 200.0,
+      "stored_ok": 12000,
+      "receiver_count": 12000,
+      "sender_count": 12000,
+      "missing_recipient": 0,
+      "missing_sender": 0,
+      "unreceived_both": 0,
+      "http_ms": {
+        "p50": 3.995,
+        "p95": 8.717,
+        "p99": 17.225,
+        "p100": 50.649
+      },
+      "receiver_ms": {
+        "p50": 5.624,
+        "p95": 12.533,
+        "p99": 27.425,
+        "p100": 79.71
+      },
+      "receiver_delivery_pct": 100.0,
+      "direct_drops_delta": 0,
+      "direct_failures_delta": 0,
+      "pair_sha256": "2fbcc113f82ab89a21a2d4a3e079e69047710c7490a804fd0f75496dd5759f39",
+      "vacuum": {
+        "analyzes": 0,
+        "vacuums": 0,
+        "live_rows_est_end": 35426,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 60.18,
+        "sum_cpu": 171.8,
+        "sum_machine_pct": 42.95,
+        "remaining_machine_pct": 5.35,
+        "existing_machine_pct": 11.88,
+        "pg_cpu": 32.63,
+        "message_cpu": 39.62,
+        "mqtt_cpu": 41.48,
+        "user_cpu": 24.45,
+        "gateway_cpu": 14.45,
+        "valkey-server_cpu": 8.07,
+        "contact_cpu": 8.12,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 6000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 18000
+        }
+      },
+      "windows_sender_offset": 6000,
+      "same_pairs_as": "steady200"
+    },
+    "pre300": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 600,
+        "budget_ms": 26.6667,
+        "rpc_ms": 5.3291,
+        "rpc_handler_ms": 3.4583,
+        "rpc_other_ms": 1.8707,
+        "residual_ms": 0.0212,
+        "implied_capacity_per_s": 2990.53,
+        "both_ends_received_per_s": 599.9,
+        "peak_including_workers": 283,
+        "published": 36000,
+        "dropped": 0,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 36000,
+            "avg_ms": 1.48196
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 36000,
+            "avg_ms": 0.48758
+          },
+          "mqtt.Publish": {
+            "count": 36000,
+            "avg_ms": 1.4888
+          }
+        },
+        "active_span_s": 61,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 20.063,
+          "completed_in_60s": 36000,
+          "first_drop_at_s": null,
+          "drain_after_60s_s": 0.0,
+          "mutex_pct": 28.954,
+          "publish_pct": 23.194,
+          "ping_pct": 5.648,
+          "packet_other_pct": 0.112
+        },
+        "listRPC_pct_busy": 40.195,
+        "activeRPC_pct_busy": 19.668,
+        "publishRPC_pct_busy": 39.742,
+        "wait_pct_busy": 17.042,
+        "hold_pct_busy": 7.225,
+        "send_pct_busy": 1.121,
+        "lookup_pct_busy": 5.873
+      },
+      "distributions": {
+        "ackHold": [36000, 0.00187, 0.00102, 0.00195, 0.00614, 2.14563],
+        "ackWait": [36000, 0.74013, 8e-05, 3.96863, 13.52687, 78.13181],
+        "activeRPC": [36000, 1.05227, 0.60257, 3.28883, 6.45627, 25.835],
+        "activeSQL": [36000, 0.33697, 0.20686, 0.95312, 2.27294, 12.82668],
+        "busy": [36000, 5.35023, 2.81285, 16.97214, 36.20573, 103.82276],
+        "deviceGet": [36000, 0.29819, 0.11533, 1.13842, 2.81543, 18.97561],
+        "deviceHit": [36000, 0.30516, 0.12092, 1.15737, 2.85073, 18.98619],
+        "discover": [36000, 0.00194, 0.00111, 0.00197, 0.00498, 3.06662],
+        "hold": [36000, 0.38657, 0.18142, 1.36805, 3.09968, 20.56041],
+        "listAll": [36000, 1.28762, 0.70807, 4.07242, 8.19193, 47.02905],
+        "listGet": [36000, 0.42349, 0.1791, 1.60544, 3.7884, 18.47031],
+        "listRPC": [36000, 2.15053, 1.26816, 6.62663, 12.54138, 48.5449],
+        "listSQL": [36000, 0.40241, 0.2529, 1.11504, 2.5358, 41.23027],
+        "listSet": [36000, 0.45823, 0.19731, 1.70991, 3.97893, 25.51064],
+        "lookup": [36000, 0.31422, 0.12799, 1.18037, 2.88478, 18.98997],
+        "peak": [36000, 7.19406, 2, 18, 176, 283],
+        "pingHold": [106402, 0.03438, 0.01546, 0.08013, 0.41945, 9.72032],
+        "pingWait": [106402, 1.23212, 0.12665, 5.23656, 21.78595, 61.40648],
+        "publishAll": [36000, 1.29853, 0.29891, 5.91727, 17.17435, 79.46315],
+        "publishRPC": [36000, 2.12627, 0.75556, 8.39975, 21.34285, 83.27965],
+        "queue": [36000, 4.87363, 0.06068, 2.51245, 209.05298, 365.26008],
+        "send": [36000, 0.05999, 0.03592, 0.1511, 0.58311, 8.90249],
+        "wait": [36000, 0.91179, 0.0002, 4.95832, 15.36883, 72.3333]
+      },
+      "within_window_both_ends": 35994,
+      "within_window_receiver": 17997,
+      "segments_5s": [
+        [0, 1499, 83.45, 65.05, 12.89, 5.51, 80.24, 52.6, 48.6, 512, 0, 216.991, 440.809, 530.277],
+        [5, 1498, 77.64, 59.68, 12.26, 5.7, 52.6, 54.6, 51.2, 0, 0, 38.669, 40.932, 82.502],
+        [10, 1501, 78.9, 60.95, 12.51, 5.44, 50.6, 55.2, 58.0, 0, 0, 25.974, 31.266, 53.59],
+        [15, 1499, 77.35, 59.93, 11.88, 5.54, 50.48, 55.6, 52.6, 0, 0, 23.338, 25.501, 34.84],
+        [20, 1499, 78.43, 60.24, 12.46, 5.73, 49.28, 54.4, 57.4, 0, 0, 35.391, 53.354, 71.296],
+        [25, 1499, 76.72, 59.39, 11.52, 5.81, 49.43, 55.2, 51.6, 0, 0, 21.299, 21.918, 39.228],
+        [30, 1503, 78.72, 59.43, 13.05, 6.24, 51.82, 54.8, 51.0, 0, 0, 44.031, 45.219, 82.336],
+        [35, 1499, 78.93, 60.88, 11.78, 6.27, 50.1, 55.4, 57.4, 0, 0, 43.707, 40.032, 70.311],
+        [40, 1501, 78.99, 59.84, 13.09, 6.06, 51.26, 55.19, 51.99, 0, 0, 40.168, 35.559, 68.941],
+        [45, 1501, 77.56, 59.48, 11.72, 6.36, 49.52, 55.41, 52.01, 0, 0, 25.605, 24.339, 50.149],
+        [50, 1500, 79.55, 60.55, 12.79, 6.21, 49.2, 55.39, 56.99, 0, 0, 23.872, 27.209, 39.453],
+        [55, 1499, 77.81, 59.4, 12.11, 6.31, 48.5, 55.01, 52.41, 0, 0, 38.482, 24.893, 82.185]
+      ],
+      "start": 1797579453062,
+      "secs": 60,
+      "target": 300,
+      "planned": 18000,
+      "success": 18000,
+      "window_qps": 299.967,
+      "stored_ok": 18000,
+      "receiver_count": 18000,
+      "sender_count": 18000,
+      "missing_recipient": 0,
+      "missing_sender": 0,
+      "unreceived_both": 0,
+      "http_ms": {
+        "p50": 5.737,
+        "p95": 22.347,
+        "p99": 75.981,
+        "p100": 340.175
+      },
+      "receiver_ms": {
+        "p50": 8.148,
+        "p95": 47.624,
+        "p99": 325.183,
+        "p100": 710.307
+      },
+      "receiver_delivery_pct": 100.0,
+      "direct_drops_delta": 0,
+      "direct_failures_delta": 0,
+      "pair_sha256": "f0b2c28eec9fe961a120eb8a8640d38f6cc1ce755b2c9ce67e22b276a05da421",
+      "vacuum": {
+        "analyzes": 512,
+        "vacuums": 0,
+        "live_rows_est_end": 71785,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 78.68,
+        "sum_cpu": 241.61,
+        "sum_machine_pct": 60.4,
+        "remaining_machine_pct": 5.94,
+        "existing_machine_pct": 12.34,
+        "pg_cpu": 52.75,
+        "message_cpu": 54.9,
+        "mqtt_cpu": 53.43,
+        "user_cpu": 33.72,
+        "gateway_cpu": 20.57,
+        "valkey-server_cpu": 11.88,
+        "contact_cpu": 11.27,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 18000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 36000
+        }
+      },
+      "windows_sender_offset": 18000,
+      "same_pairs_as": "steady300"
+    },
+    "base400": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 800,
+        "budget_ms": 20.0,
+        "rpc_ms": 14.7563,
+        "rpc_handler_ms": 10.019,
+        "rpc_other_ms": 4.7373,
+        "residual_ms": 0.0306,
+        "implied_capacity_per_s": 1082.03,
+        "both_ends_received_per_s": 777.55,
+        "peak_including_workers": 1514,
+        "published": 48000,
+        "dropped": 0,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 48000,
+            "avg_ms": 3.00678
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 48000,
+            "avg_ms": 0.93679
+          },
+          "mqtt.Publish": {
+            "count": 48000,
+            "avg_ms": 6.07545
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 72.881,
+          "completed_in_60s": 46670,
+          "first_drop_at_s": null,
+          "drain_after_60s_s": 0.636,
+          "mutex_pct": 71.462,
+          "publish_pct": 62.682,
+          "ping_pct": 8.59,
+          "packet_other_pct": 0.19
+        },
+        "listRPC_pct_busy": 31.291,
+        "activeRPC_pct_busy": 16.095,
+        "publishRPC_pct_busy": 52.406,
+        "wait_pct_busy": 33.016,
+        "hold_pct_busy": 5.371,
+        "send_pct_busy": 0.598,
+        "lookup_pct_busy": 4.649
+      },
+      "distributions": {
+        "ackHold": [48000, 0.00242, 0.00107, 0.00207, 0.01015, 3.0606],
+        "ackWait": [48000, 4.34613, 2.07077, 15.33085, 28.53441, 81.30562],
+        "activeRPC": [48000, 2.38001, 1.65954, 6.6101, 11.55994, 41.68864],
+        "activeSQL": [48000, 0.56372, 0.31202, 1.78729, 3.78227, 36.39164],
+        "busy": [48000, 14.78696, 12.38001, 36.62142, 57.80402, 111.48779],
+        "deviceGet": [48000, 0.66657, 0.30878, 2.42914, 4.85523, 23.32694],
+        "deviceHit": [48000, 0.67617, 0.31587, 2.45235, 4.8936, 23.33684],
+        "discover": [48000, 0.00223, 0.00102, 0.00198, 0.00483, 4.20157],
+        "hold": [48000, 0.79423, 0.40496, 2.7418, 5.30028, 24.6918],
+        "listAll": [48000, 2.65774, 1.90951, 7.17944, 12.42696, 37.05019],
+        "listGet": [48000, 0.97608, 0.54535, 3.2474, 6.33558, 25.19508],
+        "listRPC": [48000, 4.62704, 3.57547, 11.68743, 19.45813, 51.64816],
+        "listSQL": [48000, 0.64548, 0.38544, 1.99064, 3.88515, 14.43807],
+        "listSet": [48000, 1.03113, 0.58874, 3.3302, 6.30123, 23.30955],
+        "lookup": [48000, 0.68742, 0.32427, 2.48537, 4.93637, 23.34086],
+        "peak": [48000, 129.13325, 23, 1052, 1478, 1514],
+        "pingHold": [106501, 0.05033, 0.0156, 0.13816, 0.82283, 11.90183],
+        "pingWait": [106501, 6.2175, 3.21624, 23.41631, 39.65988, 109.14344],
+        "publishAll": [48000, 5.67661, 3.66223, 17.83953, 32.5386, 86.1209],
+        "publishRPC": [48000, 7.74927, 5.79476, 22.04991, 37.85041, 91.31911],
+        "queue": [48000, 143.72155, 8.38107, 1308.90764, 1612.87495, 1738.66426],
+        "send": [48000, 0.08847, 0.03459, 0.3356, 1.07146, 11.31122],
+        "wait": [48000, 4.88202, 2.9239, 16.48967, 30.27148, 80.86572]
+      },
+      "within_window_both_ends": 46653,
+      "within_window_receiver": 23326,
+      "segments_5s": [
+        [0, 1995, 92.77, 74.54, 12.72, 5.51, 74.78, 63.99, 62.59, 0, 0, 58.103, 186.53, 212.368],
+        [5, 2000, 90.94, 73.5, 12.71, 4.72, 69.16, 65.41, 59.81, 0, 0, 39.298, 86.838, 101.165],
+        [10, 2003, 92.48, 74.51, 12.61, 5.36, 67.68, 65.2, 66.6, 0, 0, 37.07, 142.426, 175.212],
+        [15, 1999, 90.59, 73.19, 12.67, 4.73, 66.17, 65.6, 61.0, 0, 0, 42.112, 82.426, 108.713],
+        [20, 1999, 93.0, 73.84, 13.37, 5.79, 68.52, 64.8, 64.8, 0, 0, 60.494, 241.516, 285.959],
+        [25, 1999, 93.43, 75.66, 12.95, 4.82, 75.3, 67.6, 60.6, 0, 0, 44.112, 96.468, 110.16],
+        [30, 1998, 95.59, 76.93, 13.22, 5.45, 81.63, 67.8, 63.0, 0, 0, 85.156, 280.217, 332.964],
+        [35, 2003, 95.03, 78.16, 12.73, 4.14, 80.58, 70.2, 61.8, 0, 0, 60.959, 290.611, 315.301],
+        [40, 1998, 94.97, 76.94, 12.76, 5.27, 81.76, 69.8, 58.8, 0, 0, 81.283, 195.771, 233.148],
+        [45, 2001, 96.15, 79.57, 12.6, 3.98, 84.98, 70.8, 65.0, 0, 0, 144.817, 361.128, 417.091],
+        [50, 1913, 95.5, 77.19, 12.97, 5.34, 91.97, 67.8, 55.0, 500, 0, 502.766, 701.847, 956.982],
+        [55, 2086, 97.79, 81.28, 12.49, 4.03, 115.15, 64.99, 54.19, 12, 0, 679.591, 1945.32, 2045.966]
+      ],
+      "start": 1797579518989,
+      "secs": 60,
+      "target": 400,
+      "planned": 24000,
+      "success": 24000,
+      "window_qps": 399.9,
+      "stored_ok": 24000,
+      "receiver_count": 24000,
+      "sender_count": 24000,
+      "missing_recipient": 0,
+      "missing_sender": 0,
+      "unreceived_both": 0,
+      "http_ms": {
+        "p50": 14.851,
+        "p95": 152.664,
+        "p99": 500.574,
+        "p100": 964.641
+      },
+      "receiver_ms": {
+        "p50": 44.638,
+        "p95": 1483.032,
+        "p99": 1869.493,
+        "p100": 2257.258
+      },
+      "receiver_delivery_pct": 100.0,
+      "direct_drops_delta": 0,
+      "direct_failures_delta": 0,
+      "pair_sha256": "c6b10c256353765c6ee43b004a6d36329bce8a548f54fa41976e9a28e0f619cc",
+      "vacuum": {
+        "analyzes": 512,
+        "vacuums": 0,
+        "live_rows_est_end": 119773,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 94.03,
+        "sum_cpu": 305.11,
+        "sum_machine_pct": 76.28,
+        "remaining_machine_pct": 4.93,
+        "existing_machine_pct": 12.82,
+        "pg_cpu": 79.81,
+        "message_cpu": 67.0,
+        "mqtt_cpu": 61.1,
+        "user_cpu": 40.3,
+        "gateway_cpu": 25.98,
+        "valkey-server_cpu": 14.07,
+        "contact_cpu": 13.8,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 36000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 60000
+        }
+      },
+      "windows_sender_offset": 36000,
+      "same_pairs_as": "steady400"
+    },
+    "base450A": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 22.4013,
+        "rpc_handler_ms": 15.0582,
+        "rpc_other_ms": 7.3431,
+        "residual_ms": 0.0336,
+        "implied_capacity_per_s": 713.17,
+        "both_ends_received_per_s": 690.633,
+        "peak_including_workers": 2065,
+        "published": 43515,
+        "dropped": 10485,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 43515,
+            "avg_ms": 4.08886
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 43515,
+            "avg_ms": 1.31769
+          },
+          "mqtt.Publish": {
+            "count": 43515,
+            "avg_ms": 9.65165
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.907,
+          "completed_in_60s": 41440,
+          "first_drop_at_s": 10.088,
+          "drain_after_60s_s": 1.075,
+          "mutex_pct": 86.877,
+          "publish_pct": 76.604,
+          "ping_pct": 10.027,
+          "packet_other_pct": 0.246
+        },
+        "seconds_with_overflow": 51,
+        "listRPC_pct_busy": 29.312,
+        "activeRPC_pct_busy": 15.945,
+        "publishRPC_pct_busy": 54.593,
+        "wait_pct_busy": 35.755,
+        "hold_pct_busy": 4.798,
+        "send_pct_busy": 0.447,
+        "lookup_pct_busy": 4.256
+      },
+      "distributions": {
+        "ackHold": [43515, 0.00346, 0.00106, 0.00214, 0.01123, 4.50364],
+        "ackWait": [43515, 7.12806, 5.37012, 21.19014, 34.11342, 116.38425],
+        "activeRPC": [43515, 3.57722, 2.75388, 9.15621, 14.65783, 39.8926],
+        "activeSQL": [43515, 0.75439, 0.39207, 2.53982, 5.24906, 22.87424],
+        "busy": [43515, 22.43494, 19.53913, 45.7665, 64.98005, 154.3941],
+        "deviceGet": [43515, 0.93078, 0.4476, 3.35019, 6.25694, 33.28271],
+        "deviceHit": [43515, 0.94263, 0.45664, 3.38254, 6.32089, 33.29038],
+        "discover": [43515, 0.00291, 0.00098, 0.00201, 0.00501, 8.76705],
+        "drop": [10485, 1.0, 1, 1, 1, 1],
+        "hold": [43515, 1.07639, 0.56905, 3.70078, 6.66659, 33.77316],
+        "listAll": [43515, 3.63929, 2.84965, 9.27282, 14.66083, 41.39679],
+        "listGet": [43515, 1.37314, 0.86091, 4.34958, 7.5696, 22.97908],
+        "listRPC": [43515, 6.5762, 5.50415, 14.89325, 22.412, 55.14805],
+        "listSQL": [43515, 0.82131, 0.47467, 2.60967, 5.00235, 27.47331],
+        "listSet": [43515, 1.43547, 0.8969, 4.46192, 8.08602, 27.31035],
+        "lookup": [43515, 0.95484, 0.46636, 3.41012, 6.37331, 33.33292],
+        "peak": [43515, 1822.44808, 2046, 2064, 2064, 2065],
+        "pingHold": [106732, 0.05919, 0.01445, 0.15581, 1.0982, 19.07831],
+        "pingWait": [106732, 9.91343, 7.66407, 28.65389, 45.39372, 113.46363],
+        "publishAll": [43515, 9.0985, 7.32103, 23.93145, 38.14204, 116.83562],
+        "publishRPC": [43515, 12.2479, 10.31697, 28.6331, 44.18652, 129.40863],
+        "queue": [43515, 2575.21285, 2758.55059, 3638.95274, 4390.38275, 4647.41708],
+        "send": [43515, 0.10031, 0.03478, 0.40756, 1.33, 10.62924],
+        "wait": [43515, 8.02161, 6.32057, 22.13653, 35.97712, 116.60264]
+      },
+      "within_window_both_ends": 41438,
+      "within_window_receiver": 20703,
+      "segments_5s": [
+        [0, 2238, 94.43, 78.06, 12.26, 4.11, 91.63, 70.8, 52.4, 0, 0, 82.046, 1274.225, 1306.035],
+        [5, 2244, 95.91, 77.64, 13.78, 4.5, 88.27, 69.8, 56.6, 0, 0, 105.235, 2635.532, 2658.621],
+        [10, 2237, 95.91, 79.05, 12.13, 4.73, 89.77, 72.6, 55.2, 0, 0, 82.135, 2884.219, 2910.199],
+        [15, 2258, 96.82, 79.11, 13.2, 4.52, 91.2, 70.4, 58.0, 0, 0, 111.156, 3456.38, 3500.042],
+        [20, 2258, 96.77, 79.34, 12.79, 4.64, 92.08, 71.2, 54.4, 0, 0, 81.971, 2857.146, 2868.667],
+        [25, 2250, 97.17, 79.2, 13.28, 4.69, 90.08, 71.6, 56.0, 0, 0, 98.309, 3269.214, 3328.817],
+        [30, 2243, 97.23, 79.67, 13.28, 4.28, 90.65, 71.6, 58.4, 0, 0, 85.745, 2922.449, 3002.967],
+        [35, 2258, 97.22, 77.67, 13.45, 6.1, 88.87, 71.2, 52.4, 0, 0, 74.936, 3197.158, 3241.575],
+        [40, 2242, 97.38, 80.09, 12.85, 4.45, 89.03, 71.99, 60.79, 0, 0, 88.817, 2919.723, 2937.374],
+        [45, 1997, 98.14, 80.39, 13.23, 4.52, 123.01, 63.2, 45.6, 341, 0, 868.572, 4829.822, 4981.532],
+        [50, 2513, 98.29, 80.72, 13.21, 4.36, 107.02, 71.81, 46.41, 171, 0, 663.931, 4081.466, 4196.651],
+        [55, 2250, 97.18, 79.36, 13.16, 4.66, 90.21, 71.0, 59.0, 0, 0, 65.707, 2972.893, 3026.879]
+      ],
+      "start": 1797579585863,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.8,
+      "stored_ok": 27000,
+      "receiver_count": 21745,
+      "sender_count": 21770,
+      "missing_recipient": 5255,
+      "missing_sender": 5230,
+      "unreceived_both": 4233,
+      "http_ms": {
+        "p50": 25.449,
+        "p95": 429.022,
+        "p99": 685.235,
+        "p100": 1081.249
+      },
+      "receiver_ms": {
+        "p50": 2806.254,
+        "p95": 4081.118,
+        "p99": 4730.774,
+        "p100": 5180.187
+      },
+      "receiver_delivery_pct": 80.537,
+      "direct_drops_delta": 10485,
+      "direct_failures_delta": 0,
+      "pair_sha256": "a359a61a439b50581bd4f8be6cd6903c773727afd1c04b3f24a65b6069b32d0b",
+      "vacuum": {
+        "analyzes": 512,
+        "vacuums": 0,
+        "live_rows_est_end": 173219,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 96.87,
+        "sum_cpu": 316.77,
+        "sum_machine_pct": 79.19,
+        "remaining_machine_pct": 4.63,
+        "existing_machine_pct": 13.05,
+        "pg_cpu": 94.32,
+        "message_cpu": 70.6,
+        "mqtt_cpu": 54.6,
+        "user_cpu": 39.68,
+        "gateway_cpu": 27.15,
+        "valkey-server_cpu": 13.1,
+        "contact_cpu": 14.23,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 0,
+          "message_meta": 60000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 10485,
+          "message_meta": 87000
+        }
+      },
+      "windows_sender_offset": 60000,
+      "same_pairs_as": "high450",
+      "seconds": [
+        [0, 18.504, 7.139, 1.009, 0.893, 0.092, 5.359, 10.589, 2.698, 17.367, 0.787, 357, 0, 56],
+        [1, 22.524, 8.662, 1.082, 0.955, 0.108, 6.552, 12.509, 3.393, 212.914, 0.929, 705, 0, 276],
+        [2, 22.222, 8.307, 1.069, 0.953, 0.096, 6.384, 12.414, 3.326, 397.429, 0.878, 729, 0, 435],
+        [3, 21.521, 8.668, 1.069, 0.947, 0.099, 6.132, 12.468, 3.021, 598.849, 0.782, 742, 0, 622],
+        [4, 23.057, 8.046, 1.096, 0.969, 0.103, 6.779, 12.376, 3.78, 797.601, 0.806, 700, 0, 809],
+        [5, 22.302, 7.421, 1.057, 0.933, 0.1, 7.01, 11.836, 3.454, 990.99, 0.905, 716, 0, 988],
+        [6, 21.582, 8.621, 1.088, 0.993, 0.079, 6.1, 12.4, 3.008, 1205.336, 0.717, 737, 0, 1176],
+        [7, 26.246, 11.794, 1.176, 1.063, 0.097, 6.862, 16.143, 3.204, 1546.002, 0.926, 609, 0, 1470],
+        [8, 24.704, 7.652, 1.102, 0.973, 0.104, 7.833, 12.48, 4.531, 1719.903, 0.854, 645, 0, 1668],
+        [9, 23.041, 8.547, 1.093, 0.977, 0.09, 6.585, 12.805, 3.524, 2012.89, 0.761, 696, 0, 1888],
+        [10, 21.901, 8.195, 1.029, 0.89, 0.104, 6.106, 12.359, 3.344, 2185.93, 0.746, 732, 30, 2064],
+        [11, 21.732, 8.206, 1.057, 0.929, 0.112, 5.991, 12.38, 3.327, 2376.916, 0.757, 738, 132, 2064],
+        [12, 21.052, 8.505, 1.06, 0.939, 0.09, 5.901, 12.23, 2.899, 2548.063, 0.718, 758, 152, 2064],
+        [13, 19.994, 6.941, 0.976, 0.87, 0.084, 5.966, 10.808, 3.216, 2653.287, 0.757, 800, 116, 2064],
+        [14, 22.385, 7.194, 1.041, 0.933, 0.091, 7.045, 11.629, 3.72, 2653.57, 0.836, 716, 158, 2064],
+        [15, 22.923, 7.373, 1.126, 1.002, 0.107, 7.096, 11.952, 3.796, 2734.201, 0.888, 699, 200, 2064],
+        [16, 20.605, 7.71, 0.952, 0.829, 0.103, 5.937, 11.576, 3.099, 2786.09, 0.727, 774, 173, 2064],
+        [17, 21.932, 7.759, 1.055, 0.912, 0.117, 6.29, 11.971, 3.651, 2813.714, 0.804, 731, 153, 2064],
+        [18, 32.202, 12.347, 1.525, 1.342, 0.157, 8.977, 18.604, 4.714, 2838.096, 1.058, 493, 349, 2064],
+        [19, 25.528, 9.887, 1.179, 1.065, 0.094, 7.006, 14.44, 3.858, 3213.607, 0.868, 629, 310, 2064],
+        [20, 23.745, 8.652, 1.138, 1.024, 0.097, 6.966, 13.126, 3.662, 3234.147, 0.719, 672, 210, 2064],
+        [21, 21.889, 8.69, 1.075, 0.967, 0.092, 5.751, 12.448, 3.645, 3272.054, 0.719, 734, 210, 2064],
+        [22, 20.264, 7.185, 0.983, 0.863, 0.101, 6.097, 10.99, 3.178, 2827.694, 0.764, 790, 106, 2064],
+        [23, 22.291, 7.541, 1.048, 0.922, 0.099, 6.709, 11.8, 3.627, 2731.133, 0.762, 720, 152, 2064],
+        [24, 21.064, 6.975, 1.003, 0.886, 0.096, 6.412, 10.932, 3.7, 2666.427, 0.843, 757, 173, 2064],
+        [25, 22.815, 9.105, 1.13, 1.007, 0.104, 6.293, 13.107, 3.365, 2743.283, 0.763, 704, 177, 2064],
+        [26, 20.113, 6.951, 0.974, 0.862, 0.091, 5.984, 10.806, 3.301, 2767.543, 0.801, 795, 131, 2064],
+        [27, 20.383, 7.062, 0.998, 0.871, 0.098, 6.22, 10.99, 3.133, 2687.623, 0.739, 783, 129, 2064],
+        [28, 24.581, 8.601, 1.139, 1.008, 0.109, 7.175, 13.729, 3.74, 2680.736, 0.914, 650, 204, 2064],
+        [29, 21.699, 6.881, 1.019, 0.907, 0.094, 6.7, 10.991, 3.899, 2776.847, 0.832, 740, 154, 2064],
+        [30, 29.196, 10.797, 1.458, 1.302, 0.12, 8.627, 16.398, 4.393, 2819.201, 1.097, 537, 341, 2064],
+        [31, 22.219, 8.89, 1.104, 0.985, 0.102, 6.013, 13.022, 2.982, 3116.674, 0.782, 734, 236, 2064],
+        [32, 20.863, 7.672, 1.055, 0.921, 0.115, 6.215, 11.515, 3.105, 3003.264, 0.84, 768, 104, 2064],
+        [33, 21.825, 7.599, 1.063, 0.953, 0.087, 6.292, 11.938, 3.538, 2904.717, 0.762, 733, 143, 2064],
+        [34, 21.364, 7.359, 1.046, 0.913, 0.11, 6.067, 11.262, 3.994, 2678.42, 0.817, 749, 198, 2064],
+        [35, 21.88, 6.7, 1.047, 0.914, 0.11, 7.107, 11.09, 3.694, 2725.74, 0.885, 727, 131, 2064],
+        [36, 20.842, 7.793, 1.02, 0.883, 0.113, 6.168, 11.621, 2.966, 2776.991, 0.768, 767, 160, 2064],
+        [37, 25.866, 7.775, 1.235, 1.109, 0.107, 8.254, 13.28, 4.303, 2741.739, 0.804, 620, 267, 2064],
+        [38, 25.83, 10.034, 1.356, 1.215, 0.117, 7.464, 14.667, 3.736, 2905.913, 0.932, 615, 256, 2064],
+        [39, 21.667, 8.124, 1.071, 0.954, 0.095, 6.127, 12.125, 3.332, 3094.551, 0.742, 748, 193, 2064],
+        [40, 20.819, 6.772, 1.012, 0.877, 0.108, 6.261, 10.761, 3.826, 2969.426, 0.753, 759, 94, 2064],
+        [41, 21.582, 6.659, 0.967, 0.849, 0.097, 6.624, 11.31, 3.538, 2815.586, 0.772, 748, 191, 2064],
+        [42, 25.22, 10.31, 1.2, 1.068, 0.114, 6.86, 14.684, 3.642, 2706.365, 0.911, 632, 265, 2064],
+        [43, 20.464, 7.216, 0.955, 0.847, 0.086, 5.965, 11.012, 3.442, 2855.868, 0.787, 783, 117, 2064],
+        [44, 21.238, 7.046, 1.025, 0.91, 0.094, 6.45, 11.03, 3.745, 2794.525, 0.794, 756, 149, 2064],
+        [45, 21.443, 8.132, 1.033, 0.901, 0.116, 6.181, 12.014, 3.206, 2715.703, 0.784, 748, 139, 2064],
+        [46, 19.956, 7.189, 0.959, 0.839, 0.09, 5.714, 10.889, 3.33, 2676.322, 0.757, 797, 136, 2064],
+        [47, 22.0, 7.6, 1.068, 0.959, 0.09, 6.314, 11.512, 4.147, 2593.1, 0.85, 729, 118, 2064],
+        [48, 39.497, 14.726, 1.788, 1.65, 0.12, 11.205, 22.541, 5.906, 2837.206, 1.373, 397, 137, 2064],
+        [49, 38.839, 14.974, 1.668, 1.537, 0.118, 11.146, 21.717, 5.868, 3413.117, 1.435, 419, 189, 2064],
+        [50, 35.126, 14.407, 1.648, 1.488, 0.123, 9.535, 20.318, 5.325, 3792.244, 1.204, 450, 662, 2064],
+        [51, 30.17, 8.985, 1.465, 1.284, 0.156, 9.058, 15.151, 5.865, 4204.662, 1.23, 538, 433, 2064],
+        [52, 32.995, 11.448, 1.523, 1.398, 0.104, 9.673, 17.465, 5.809, 4499.241, 1.126, 484, 644, 2064],
+        [53, 26.044, 7.756, 1.224, 1.084, 0.117, 8.199, 13.109, 4.592, 4178.846, 0.956, 615, 438, 2064],
+        [54, 22.685, 7.104, 1.074, 0.966, 0.09, 7.006, 11.724, 3.926, 3622.388, 0.836, 706, 217, 2064],
+        [55, 24.783, 8.28, 1.168, 1.037, 0.108, 7.595, 13.225, 4.17, 3219.575, 0.854, 636, 227, 2065],
+        [56, 23.548, 7.94, 1.082, 0.977, 0.088, 6.739, 12.621, 3.976, 3066.656, 0.823, 690, 234, 2064],
+        [57, 21.299, 7.22, 1.007, 0.901, 0.087, 6.67, 11.168, 3.39, 2984.49, 0.751, 751, 179, 2064],
+        [58, 24.327, 9.8, 1.212, 1.071, 0.119, 6.705, 14.128, 3.5, 2908.499, 0.852, 656, 198, 2064],
+        [59, 22.922, 7.208, 1.105, 0.998, 0.095, 7.168, 11.572, 4.104, 2890.69, 0.849, 700, 206, 2064],
+        [60, 10.834, 3.777, 0.538, 0.458, 0.067, 3.23, 5.796, 1.774, 2529.448, 0.52, 1483, 64, 2064],
+        [61, 9.634, 3.322, 0.491, 0.412, 0.066, 2.926, 5.192, 1.493, 1370.159, 0.482, 989, 0, 0]
+      ]
+    },
+    "outside450A": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 18.8008,
+        "rpc_handler_ms": 10.0544,
+        "rpc_other_ms": 8.7463,
+        "residual_ms": 0.0368,
+        "implied_capacity_per_s": 849.37,
+        "both_ends_received_per_s": 825.117,
+        "peak_including_workers": 2064,
+        "published": 51534,
+        "dropped": 2466,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 51534,
+            "avg_ms": 5.36643
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 51534,
+            "avg_ms": 1.56788
+          },
+          "mqtt.Publish": {
+            "count": 51534,
+            "avg_ms": 3.12012
+          }
+        },
+        "active_span_s": 61,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.937,
+          "completed_in_60s": 49523,
+          "first_drop_at_s": 34.028,
+          "drain_after_60s_s": 0.715,
+          "mutex_pct": 21.943,
+          "publish_pct": 9.988,
+          "ping_pct": 11.675,
+          "packet_other_pct": 0.28
+        },
+        "seconds_with_overflow": 17,
+        "listRPC_pct_busy": 44.105,
+        "activeRPC_pct_busy": 22.434,
+        "publishRPC_pct_busy": 33.266,
+        "wait_pct_busy": 2.458,
+        "hold_pct_busy": 0.631,
+        "send_pct_busy": 0.539,
+        "lookup_pct_busy": 10.238
+      },
+      "distributions": {
+        "ackHold": [51534, 0.00332, 0.00094, 0.00214, 0.00948, 6.10257],
+        "ackWait": [51534, 0.21043, 6e-05, 1.26581, 4.36303, 31.53408],
+        "activeRPC": [51534, 4.22596, 3.30176, 10.49794, 17.13925, 70.92552],
+        "activeSQL": [51534, 0.87349, 0.44921, 2.899, 6.33838, 46.05131],
+        "busy": [51534, 18.83754, 16.50809, 37.54003, 52.99145, 147.68445],
+        "deviceGet": [51534, 1.90284, 1.25375, 5.82101, 10.16332, 32.50265],
+        "deviceHit": [51534, 1.91797, 1.26603, 5.85429, 10.24301, 32.50476],
+        "discover": [51534, 0.00233, 0.0008, 0.00195, 0.00333, 3.88558],
+        "drop": [2466, 1.0, 1, 1, 1, 1],
+        "hold": [51534, 0.11878, 0.0344, 0.53327, 1.63533, 14.92607],
+        "listAll": [51534, 4.81482, 3.85561, 11.97148, 19.18838, 56.67404],
+        "listGet": [51534, 1.95244, 1.30139, 5.93974, 10.34121, 32.51862],
+        "listRPC": [51534, 8.30825, 7.09815, 18.30988, 27.73845, 67.46403],
+        "listSQL": [51534, 0.94849, 0.53924, 3.11899, 5.74519, 28.2873],
+        "listSet": [51534, 1.90084, 1.23821, 5.86846, 10.15204, 32.46534],
+        "lookup": [51534, 1.92857, 1.27614, 5.87434, 10.25252, 32.50701],
+        "peak": [51534, 1457.04232, 1718, 2059, 2064, 2064],
+        "pingHold": [106936, 0.06825, 0.01429, 0.20823, 1.32695, 18.51063],
+        "pingWait": [106936, 0.9144, 0.0131, 4.45774, 9.1846, 32.4372],
+        "publishAll": [51534, 2.51087, 1.70905, 7.42505, 12.6074, 52.00059],
+        "publishRPC": [51534, 6.26655, 5.14368, 14.64131, 22.10565, 74.40762],
+        "queue": [51534, 1717.42284, 1870.1746, 3118.54528, 3523.4093, 3631.39378],
+        "send": [51534, 0.1015, 0.02758, 0.44765, 1.50123, 14.37866],
+        "wait": [51534, 0.46295, 0.00012, 2.70304, 6.34447, 31.46089]
+      },
+      "within_window_both_ends": 49507,
+      "within_window_receiver": 24752,
+      "segments_5s": [
+        [0, 2241, 95.6, 78.08, 12.93, 4.59, 90.09, 69.6, 57.0, 0, 0, 148.085, 517.818, 546.222],
+        [5, 2249, 96.42, 79.19, 12.9, 4.33, 94.29, 72.4, 52.8, 0, 0, 103.923, 816.063, 859.903],
+        [10, 2253, 96.82, 78.48, 12.62, 5.72, 92.96, 70.2, 56.2, 0, 0, 183.112, 1448.479, 1484.087],
+        [15, 2245, 96.82, 79.36, 12.94, 4.53, 93.77, 72.19, 53.39, 0, 0, 104.884, 1651.308, 1675.374],
+        [20, 2256, 97.48, 80.17, 13.0, 4.31, 91.94, 71.21, 59.61, 0, 0, 123.166, 1836.233, 1854.447],
+        [25, 2245, 97.84, 78.59, 13.36, 5.89, 92.07, 71.6, 53.4, 0, 0, 188.33, 2120.968, 2142.814],
+        [30, 2254, 97.74, 80.42, 12.95, 4.37, 91.88, 72.2, 60.0, 0, 0, 95.317, 2345.003, 2360.873],
+        [35, 1947, 98.34, 80.83, 13.04, 4.47, 126.6, 62.8, 46.0, 452, 0, 900.025, 4226.791, 4339.055],
+        [40, 2546, 98.24, 81.33, 12.63, 4.28, 107.25, 72.4, 47.2, 0, 0, 611.517, 3479.881, 3589.909],
+        [45, 2251, 97.98, 79.86, 13.4, 4.72, 92.33, 71.8, 58.2, 0, 0, 103.775, 2477.983, 2495.06],
+        [50, 2228, 97.74, 81.02, 12.69, 4.03, 92.19, 72.6, 60.0, 0, 0, 80.633, 2322.18, 2361.357],
+        [55, 2253, 97.84, 80.2, 13.21, 4.43, 93.66, 72.6, 57.2, 0, 0, 127.603, 2381.466, 2407.737]
+      ],
+      "start": 1797579656376,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.467,
+      "stored_ok": 27000,
+      "receiver_count": 25767,
+      "sender_count": 25767,
+      "missing_recipient": 1233,
+      "missing_sender": 1233,
+      "unreceived_both": 1077,
+      "http_ms": {
+        "p50": 29.373,
+        "p95": 440.265,
+        "p99": 729.494,
+        "p100": 1051.613
+      },
+      "receiver_ms": {
+        "p50": 1949.107,
+        "p95": 3408.725,
+        "p99": 4126.284,
+        "p100": 4444.82
+      },
+      "receiver_delivery_pct": 95.433,
+      "direct_drops_delta": 2466,
+      "direct_failures_delta": 0,
+      "pair_sha256": "932e53b3e8ce4c322275d6af2a8429f62db1c22bc832ea0ac5ae009e3f618e30",
+      "vacuum": {
+        "analyzes": 452,
+        "vacuums": 0,
+        "live_rows_est_end": 228098,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 97.41,
+        "sum_cpu": 319.18,
+        "sum_machine_pct": 79.8,
+        "remaining_machine_pct": 4.64,
+        "existing_machine_pct": 12.97,
+        "pg_cpu": 96.59,
+        "message_cpu": 70.97,
+        "mqtt_cpu": 55.08,
+        "user_cpu": 40.2,
+        "gateway_cpu": 26.65,
+        "valkey-server_cpu": 12.52,
+        "contact_cpu": 14.08,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 10485,
+          "message_meta": 87000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 12951,
+          "message_meta": 114000
+        }
+      },
+      "windows_sender_offset": 87000
+    },
+    "wide450A": {
+      "summary": {
+        "workers": 32,
+        "required_hints_per_s": 900,
+        "budget_ms": 35.5556,
+        "rpc_ms": 41.7281,
+        "rpc_handler_ms": 33.3934,
+        "rpc_other_ms": 8.3347,
+        "residual_ms": 0.0401,
+        "implied_capacity_per_s": 766.13,
+        "both_ends_received_per_s": 743.717,
+        "peak_including_workers": 2081,
+        "published": 46666,
+        "dropped": 7334,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 46666,
+            "avg_ms": 4.60063
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 46666,
+            "avg_ms": 1.47678
+          },
+          "mqtt.Publish": {
+            "count": 46666,
+            "avg_ms": 27.31599
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.848,
+          "completed_in_60s": 44651,
+          "first_drop_at_s": 11.222,
+          "drain_after_60s_s": 1.004,
+          "mutex_pct": 95.059,
+          "publish_pct": 84.463,
+          "ping_pct": 10.356,
+          "packet_other_pct": 0.24
+        },
+        "seconds_with_overflow": 49,
+        "listRPC_pct_busy": 17.811,
+        "activeRPC_pct_busy": 9.622,
+        "publishRPC_pct_busy": 72.472,
+        "wait_pct_busy": 61.124,
+        "hold_pct_busy": 2.646,
+        "send_pct_busy": 0.236,
+        "lookup_pct_busy": 2.355
+      },
+      "distributions": {
+        "ackHold": [46666, 0.00315, 0.00101, 0.00213, 0.01185, 2.78924],
+        "ackWait": [46666, 24.43306, 21.79117, 54.21997, 81.59683, 172.44859],
+        "activeRPC": [46666, 4.0189, 3.03041, 10.60456, 17.0069, 52.90129],
+        "activeSQL": [46666, 0.82543, 0.42719, 2.77236, 5.89387, 31.47092],
+        "busy": [46666, 41.76823, 36.86383, 81.25114, 119.40403, 215.62126],
+        "deviceGet": [46666, 0.95938, 0.43936, 3.5172, 6.76697, 23.69569],
+        "deviceHit": [46666, 0.97058, 0.44863, 3.53973, 6.81456, 23.70025],
+        "discover": [46666, 0.00283, 0.00091, 0.00198, 0.00383, 3.63907],
+        "drop": [7334, 1.0, 1, 1, 1, 1],
+        "hold": [46666, 1.10516, 0.55667, 3.82942, 7.27178, 23.7508],
+        "listAll": [46666, 4.09129, 3.18362, 10.41813, 16.42924, 58.61392],
+        "listGet": [46666, 1.57858, 1.00965, 4.98252, 8.62093, 48.1555],
+        "listRPC": [46666, 7.43915, 6.2026, 16.97392, 26.32002, 64.29896],
+        "listSQL": [46666, 0.88082, 0.505, 2.835, 5.32358, 22.21111],
+        "listSet": [46666, 1.62632, 1.03175, 5.05419, 8.996, 34.3674],
+        "lookup": [46666, 0.98354, 0.45962, 3.56394, 6.86052, 23.70579],
+        "peak": [46666, 1839.47242, 2051, 2079, 2080, 2081],
+        "pingHold": [106936, 0.06107, 0.01518, 0.16304, 1.1473, 17.36851],
+        "pingWait": [106936, 29.57061, 25.32075, 69.34143, 106.73309, 267.4922],
+        "publishAll": [46666, 26.63573, 23.47182, 57.62212, 87.23571, 172.15883],
+        "publishRPC": [46666, 30.27008, 26.64955, 63.24727, 94.25119, 175.21593],
+        "queue": [46666, 2383.3003, 2569.49713, 3113.87404, 3946.7427, 4046.87031],
+        "send": [46666, 0.09848, 0.03394, 0.39662, 1.31193, 15.80782],
+        "wait": [46666, 25.53025, 22.47938, 55.8473, 84.59271, 165.91541]
+      },
+      "within_window_both_ends": 44623,
+      "within_window_receiver": 22312,
+      "segments_5s": [
+        [0, 2226, 95.59, 76.76, 13.85, 4.98, 89.28, 69.4, 55.6, 0, 0, 147.21, 1402.746, 1418.453],
+        [5, 2253, 95.97, 77.85, 12.45, 5.67, 91.29, 70.2, 52.8, 0, 0, 139.355, 2497.311, 2510.989],
+        [10, 2255, 96.42, 77.5, 13.33, 5.59, 89.35, 69.6, 56.4, 0, 0, 106.045, 2844.364, 2861.888],
+        [15, 2248, 96.78, 80.57, 11.99, 4.22, 92.01, 72.6, 56.8, 0, 0, 92.493, 2749.337, 2773.15],
+        [20, 2226, 97.03, 79.28, 13.34, 4.41, 89.05, 71.4, 59.6, 0, 0, 127.465, 2898.602, 2912.413],
+        [25, 2261, 96.46, 80.15, 12.17, 4.14, 93.29, 72.6, 55.4, 0, 0, 80.525, 4063.284, 4091.089],
+        [30, 2253, 98.59, 80.47, 13.41, 4.71, 119.93, 65.6, 44.6, 278, 0, 633.356, 3930.257, 4057.02],
+        [35, 2263, 97.73, 79.31, 13.66, 4.76, 91.23, 70.4, 58.6, 0, 0, 134.098, 3021.279, 3115.205],
+        [40, 2246, 97.18, 79.5, 13.15, 4.53, 91.98, 72.39, 55.59, 0, 0, 118.5, 2773.419, 2803.027],
+        [45, 2252, 97.73, 80.56, 12.86, 4.31, 91.45, 71.61, 60.61, 0, 0, 197.427, 2900.056, 2920.318],
+        [50, 2253, 97.83, 80.09, 13.28, 4.46, 92.86, 72.6, 55.6, 0, 0, 78.769, 2734.816, 2753.595],
+        [55, 2258, 97.68, 80.42, 12.7, 4.56, 92.28, 71.6, 60.0, 0, 0, 131.602, 2909.206, 2929.857]
+      ],
+      "start": 1797579723469,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.9,
+      "stored_ok": 27000,
+      "receiver_count": 23334,
+      "sender_count": 23332,
+      "missing_recipient": 3666,
+      "missing_sender": 3668,
+      "unreceived_both": 3010,
+      "http_ms": {
+        "p50": 26.547,
+        "p95": 144.704,
+        "p99": 459.433,
+        "p100": 842.433
+      },
+      "receiver_ms": {
+        "p50": 2641.962,
+        "p95": 3468.232,
+        "p99": 4024.13,
+        "p100": 4199.51
+      },
+      "receiver_delivery_pct": 86.422,
+      "direct_drops_delta": 7334,
+      "direct_failures_delta": 0,
+      "pair_sha256": "49d08100497883e58bb6ce4ff1b1eee0e2084569a1bf0340e6a9c0013580e398",
+      "vacuum": {
+        "analyzes": 278,
+        "vacuums": 0,
+        "live_rows_est_end": 281380,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 97.08,
+        "sum_cpu": 317.49,
+        "sum_machine_pct": 79.37,
+        "remaining_machine_pct": 4.68,
+        "existing_machine_pct": 13.02,
+        "pg_cpu": 93.67,
+        "message_cpu": 70.83,
+        "mqtt_cpu": 55.97,
+        "user_cpu": 39.77,
+        "gateway_cpu": 26.72,
+        "valkey-server_cpu": 13.33,
+        "contact_cpu": 14.12,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 12951,
+          "message_meta": 114000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 20285,
+          "message_meta": 141000
+        }
+      },
+      "windows_sender_offset": 114000
+    },
+    "base450B": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 27.1829,
+        "rpc_handler_ms": 18.8452,
+        "rpc_other_ms": 8.3377,
+        "residual_ms": 0.0385,
+        "implied_capacity_per_s": 587.77,
+        "both_ends_received_per_s": 563.2,
+        "peak_including_workers": 2065,
+        "published": 35863,
+        "dropped": 18137,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 35863,
+            "avg_ms": 4.84486
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 35863,
+            "avg_ms": 1.66991
+          },
+          "mqtt.Publish": {
+            "count": 35863,
+            "avg_ms": 12.33046
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.945,
+          "completed_in_60s": 33796,
+          "first_drop_at_s": 8.413,
+          "drain_after_60s_s": 1.05,
+          "mutex_pct": 88.292,
+          "publish_pct": 76.355,
+          "ping_pct": 11.745,
+          "packet_other_pct": 0.193
+        },
+        "seconds_with_overflow": 53,
+        "listRPC_pct_busy": 28.033,
+        "activeRPC_pct_busy": 15.651,
+        "publishRPC_pct_busy": 56.174,
+        "wait_pct_busy": 38.221,
+        "hold_pct_busy": 4.782,
+        "send_pct_busy": 0.4,
+        "lookup_pct_busy": 4.292
+      },
+      "distributions": {
+        "ackHold": [35863, 0.00332, 0.00107, 0.00217, 0.01007, 4.04014],
+        "ackWait": [35863, 9.33991, 6.11936, 31.74486, 60.06106, 218.54423],
+        "activeRPC": [35863, 4.26056, 2.95546, 11.39675, 21.92509, 162.35299],
+        "activeSQL": [35863, 1.00879, 0.4183, 3.19589, 9.466, 152.10562],
+        "busy": [35863, 27.22145, 21.09942, 66.46993, 109.63393, 266.81815],
+        "deviceGet": [35863, 1.13961, 0.49359, 4.26761, 8.97676, 41.63266],
+        "deviceHit": [35863, 1.15413, 0.50438, 4.29943, 9.02716, 41.63815],
+        "discover": [35863, 0.00274, 0.001, 0.00205, 0.00577, 2.28476],
+        "drop": [18137, 1.0, 1, 1, 1, 1],
+        "hold": [35863, 1.30173, 0.62375, 4.66101, 9.44598, 42.63134],
+        "listAll": [35863, 4.34183, 3.10586, 12.02893, 21.98547, 55.51165],
+        "listGet": [35863, 1.66975, 0.94054, 5.54333, 11.17139, 45.74738],
+        "listRPC": [35863, 7.63095, 5.95214, 18.86268, 30.4168, 72.19071],
+        "listSQL": [35863, 0.92385, 0.50193, 3.05142, 6.09484, 26.73882],
+        "listSet": [35863, 1.74117, 1.00256, 5.79173, 11.09663, 43.31317],
+        "lookup": [35863, 1.16841, 0.51537, 4.3445, 9.04689, 41.64185],
+        "peak": [35863, 1835.71968, 2052, 2064, 2064, 2065],
+        "pingHold": [106897, 0.06886, 0.01448, 0.1643, 1.31048, 31.73728],
+        "pingWait": [106897, 16.46115, 9.69079, 56.09151, 108.83633, 229.12095],
+        "publishAll": [35863, 11.70656, 8.15984, 35.56274, 66.05322, 229.21827],
+        "publishRPC": [35863, 15.29141, 11.27603, 42.00672, 74.20216, 231.51047],
+        "queue": [35863, 3197.46228, 2762.8026, 7567.33963, 8377.96876, 8507.28748],
+        "send": [35863, 0.10883, 0.0354, 0.43071, 1.44377, 20.30131],
+        "wait": [35863, 10.40427, 7.1033, 32.98776, 61.8254, 217.1476]
+      },
+      "within_window_both_ends": 33792,
+      "within_window_receiver": 16860,
+      "segments_5s": [
+        [0, 2241, 94.04, 75.47, 13.02, 5.55, 90.72, 69.2, 48.4, 0, 0, 155.88, 1854.148, 1873.829],
+        [5, 2235, 95.35, 77.97, 12.32, 5.06, 87.74, 70.39, 56.99, 0, 0, 72.753, 4349.544, 4785.961],
+        [10, 2194, 98.04, 66.31, 12.99, 18.74, 83.84, 61.21, 35.41, 0, 0, 312.523, 7501.108, 7576.765],
+        [15, 2270, 99.35, 62.2, 12.76, 24.39, 83.34, 58.6, 28.2, 0, 0, 342.456, 8719.782, 8811.537],
+        [20, 1861, 99.45, 61.66, 12.74, 25.05, 98.61, 50.59, 26.19, 156, 0, 1193.399, 8270.965, 8351.664],
+        [25, 2506, 99.1, 69.54, 12.28, 17.28, 97.53, 64.41, 30.41, 78, 0, 1246.65, 6790.634, 6887.294],
+        [30, 2435, 97.94, 78.33, 13.36, 6.25, 93.73, 70.2, 53.6, 0, 0, 331.426, 3286.604, 3568.504],
+        [35, 2248, 97.17, 79.28, 12.83, 5.07, 92.94, 72.4, 53.2, 0, 0, 135.995, 2852.993, 3007.395],
+        [40, 2252, 97.68, 78.11, 13.36, 6.21, 91.25, 70.2, 56.0, 0, 0, 158.721, 3491.515, 3506.104],
+        [45, 2250, 97.38, 79.98, 13.12, 4.28, 90.88, 72.4, 56.0, 0, 0, 80.619, 2817.975, 2847.611],
+        [50, 2249, 97.63, 79.72, 13.19, 4.72, 89.94, 72.2, 58.2, 0, 0, 69.334, 3165.258, 3216.399],
+        [55, 2249, 97.43, 79.48, 13.07, 4.88, 89.92, 71.8, 57.4, 0, 0, 98.906, 2777.526, 2920.135]
+      ],
+      "start": 1797579790378,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.833,
+      "stored_ok": 27000,
+      "receiver_count": 17890,
+      "sender_count": 17973,
+      "missing_recipient": 9110,
+      "missing_sender": 9027,
+      "unreceived_both": 7764,
+      "http_ms": {
+        "p50": 34.915,
+        "p95": 947.952,
+        "p99": 1107.766,
+        "p100": 1453.785
+      },
+      "receiver_ms": {
+        "p50": 2805.085,
+        "p95": 7731.314,
+        "p99": 8589.684,
+        "p100": 8885.674
+      },
+      "receiver_delivery_pct": 66.259,
+      "direct_drops_delta": 18137,
+      "direct_failures_delta": 0,
+      "pair_sha256": "8bba0839d626542c6754d80efe187b3c200440ea0740978349de095d0e4a48c5",
+      "vacuum": {
+        "analyzes": 234,
+        "vacuums": 0,
+        "live_rows_est_end": 335876,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 97.55,
+        "sum_cpu": 296.02,
+        "sum_machine_pct": 74.0,
+        "remaining_machine_pct": 10.62,
+        "existing_machine_pct": 12.92,
+        "pg_cpu": 90.87,
+        "message_cpu": 66.97,
+        "mqtt_cpu": 46.67,
+        "user_cpu": 37.0,
+        "gateway_cpu": 25.88,
+        "valkey-server_cpu": 11.67,
+        "contact_cpu": 13.85,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 20285,
+          "message_meta": 141000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 38422,
+          "message_meta": 168000
+        }
+      },
+      "windows_sender_offset": 141000
+    },
+    "outside450B": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 18.6815,
+        "rpc_handler_ms": 10.0814,
+        "rpc_other_ms": 8.6001,
+        "residual_ms": 0.0325,
+        "implied_capacity_per_s": 854.98,
+        "both_ends_received_per_s": 830.533,
+        "peak_including_workers": 2065,
+        "published": 51897,
+        "dropped": 2103,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 51897,
+            "avg_ms": 5.35096
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 51897,
+            "avg_ms": 1.5426
+          },
+          "mqtt.Publish": {
+            "count": 51897,
+            "avg_ms": 3.18784
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.816,
+          "completed_in_60s": 49840,
+          "first_drop_at_s": 20.219,
+          "drain_after_60s_s": 0.812,
+          "mutex_pct": 22.4,
+          "publish_pct": 10.045,
+          "ping_pct": 12.066,
+          "packet_other_pct": 0.29
+        },
+        "seconds_with_overflow": 24,
+        "listRPC_pct_busy": 43.966,
+        "activeRPC_pct_busy": 22.273,
+        "publishRPC_pct_busy": 33.588,
+        "wait_pct_busy": 2.562,
+        "hold_pct_busy": 0.635,
+        "send_pct_busy": 0.549,
+        "lookup_pct_busy": 10.526
+      },
+      "distributions": {
+        "ackHold": [51897, 0.00342, 0.00094, 0.00215, 0.00874, 19.24914],
+        "ackWait": [51897, 0.2338, 6e-05, 1.38918, 4.64001, 46.14056],
+        "activeRPC": [51897, 4.16808, 3.336, 10.19149, 16.52585, 37.56804],
+        "activeSQL": [51897, 0.85288, 0.45292, 2.79747, 5.89479, 27.46655],
+        "busy": [51897, 18.71398, 16.56118, 36.76797, 52.37508, 108.29985],
+        "deviceGet": [51897, 1.94364, 1.28834, 5.8593, 9.88024, 46.56834],
+        "deviceHit": [51897, 1.95765, 1.30019, 5.87795, 9.90791, 47.248],
+        "discover": [51897, 0.00235, 0.00081, 0.00194, 0.0036, 3.71996],
+        "drop": [2103, 1.0, 1, 1, 1, 1],
+        "hold": [51897, 0.11875, 0.03458, 0.5414, 1.65912, 14.31402],
+        "listAll": [51897, 4.79489, 3.88227, 11.66022, 18.15371, 62.46621],
+        "listGet": [51897, 1.94448, 1.33479, 5.66373, 9.64892, 46.33257],
+        "listRPC": [51897, 8.22782, 7.09045, 17.76356, 26.2546, 69.90921],
+        "listSQL": [51897, 0.93995, 0.5443, 3.02031, 5.62217, 45.52746],
+        "listSet": [51897, 1.90003, 1.23583, 5.87851, 9.65037, 33.404],
+        "lookup": [51897, 1.96979, 1.31136, 5.90576, 9.95614, 47.25153],
+        "peak": [51897, 1522.26905, 1939, 2059, 2064, 2065],
+        "pingHold": [106734, 0.07062, 0.01432, 0.21415, 1.34658, 27.47888],
+        "pingWait": [106734, 0.99311, 0.03783, 4.73792, 10.10135, 46.14307],
+        "publishAll": [51897, 2.56857, 1.75384, 7.59033, 12.77216, 47.32488],
+        "publishRPC": [51897, 6.28559, 5.1748, 14.57184, 22.28442, 61.25053],
+        "queue": [51897, 1770.61903, 2180.4126, 2508.9611, 2666.51888, 2700.28627],
+        "send": [51897, 0.10268, 0.02773, 0.46532, 1.53505, 11.65315],
+        "wait": [51897, 0.47946, 0.00012, 2.77074, 6.80191, 28.31113]
+      },
+      "within_window_both_ends": 49832,
+      "within_window_receiver": 24923,
+      "segments_5s": [
+        [0, 2238, 94.93, 76.91, 13.34, 4.69, 87.97, 68.6, 55.4, 0, 0, 82.387, 459.276, 484.121],
+        [5, 2253, 96.31, 78.31, 13.39, 4.61, 92.46, 71.6, 52.6, 0, 0, 73.48, 709.067, 731.365],
+        [10, 2251, 96.98, 78.67, 12.79, 5.52, 91.2, 70.2, 57.8, 0, 0, 163.933, 1187.603, 1214.365],
+        [15, 2103, 97.74, 79.57, 13.37, 4.8, 120.38, 64.4, 44.2, 278, 0, 657.888, 2921.205, 3017.863],
+        [20, 2383, 97.74, 81.0, 12.61, 4.13, 99.36, 71.2, 55.4, 0, 0, 297.215, 2727.464, 2792.913],
+        [25, 2263, 97.73, 79.42, 13.62, 4.69, 94.42, 71.6, 54.4, 0, 0, 127.001, 2515.953, 2531.065],
+        [30, 2238, 97.53, 80.68, 12.7, 4.15, 92.98, 72.6, 58.2, 0, 0, 90.387, 2547.691, 2568.367],
+        [35, 2262, 97.79, 79.44, 13.65, 4.7, 93.07, 71.6, 56.0, 0, 0, 95.996, 2534.162, 2549.931],
+        [40, 2234, 97.58, 80.99, 12.47, 4.12, 92.72, 71.6, 60.6, 0, 0, 114.142, 2453.04, 2493.866],
+        [45, 2266, 97.83, 79.34, 13.67, 4.81, 93.68, 72.4, 53.6, 0, 0, 107.487, 2467.205, 2487.126],
+        [50, 2239, 97.89, 81.12, 12.54, 4.23, 92.71, 72.2, 60.8, 0, 0, 91.133, 2378.022, 2400.855],
+        [55, 2262, 97.73, 79.33, 13.58, 4.82, 92.11, 71.8, 54.6, 0, 0, 74.061, 2369.988, 2409.903]
+      ],
+      "start": 1797579856602,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.867,
+      "stored_ok": 27000,
+      "receiver_count": 25955,
+      "sender_count": 25942,
+      "missing_recipient": 1045,
+      "missing_sender": 1058,
+      "unreceived_both": 908,
+      "http_ms": {
+        "p50": 27.792,
+        "p95": 180.148,
+        "p99": 480.461,
+        "p100": 881.779
+      },
+      "receiver_ms": {
+        "p50": 2224.589,
+        "p95": 2703.922,
+        "p99": 2866.613,
+        "p100": 3177.588
+      },
+      "receiver_delivery_pct": 96.13,
+      "direct_drops_delta": 2103,
+      "direct_failures_delta": 0,
+      "pair_sha256": "bc72654c9393edd47009781b690e81eb0ac415eb7d1d8c96690badbc0ae82f59",
+      "vacuum": {
+        "analyzes": 278,
+        "vacuums": 0,
+        "live_rows_est_end": 389983,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 97.32,
+        "sum_cpu": 318.26,
+        "sum_machine_pct": 79.56,
+        "remaining_machine_pct": 4.61,
+        "existing_machine_pct": 13.14,
+        "pg_cpu": 95.25,
+        "message_cpu": 70.82,
+        "mqtt_cpu": 55.3,
+        "user_cpu": 40.27,
+        "gateway_cpu": 26.78,
+        "valkey-server_cpu": 12.65,
+        "contact_cpu": 14.1,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 38422,
+          "message_meta": 168000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 40525,
+          "message_meta": 195000
+        }
+      },
+      "windows_sender_offset": 168000
+    },
+    "outside450H": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 11.5785,
+        "rpc_handler_ms": 5.1158,
+        "rpc_other_ms": 6.4627,
+        "residual_ms": 0.031,
+        "implied_capacity_per_s": 1378.18,
+        "both_ends_received_per_s": 899.733,
+        "peak_including_workers": 765,
+        "published": 54000,
+        "dropped": 0,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 54000,
+            "avg_ms": 1.74848
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 54000,
+            "avg_ms": 1.23445
+          },
+          "mqtt.Publish": {
+            "count": 54000,
+            "avg_ms": 2.13288
+          }
+        },
+        "active_span_s": 61,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 65.299,
+          "completed_in_60s": 53990,
+          "first_drop_at_s": null,
+          "drain_after_60s_s": 0.005,
+          "mutex_pct": 20.11,
+          "publish_pct": 9.541,
+          "ping_pct": 10.299,
+          "packet_other_pct": 0.269
+        },
+        "listRPC_pct_busy": 33.895,
+        "activeRPC_pct_busy": 27.874,
+        "publishRPC_pct_busy": 37.963,
+        "wait_pct_busy": 3.06,
+        "hold_pct_busy": 0.913,
+        "send_pct_busy": 0.786,
+        "lookup_pct_busy": 11.088
+      },
+      "distributions": {
+        "ackHold": [54000, 0.00299, 0.00099, 0.00218, 0.01048, 6.3071],
+        "ackWait": [54000, 0.16927, 6e-05, 0.98793, 3.4205, 32.10225],
+        "activeRPC": [54000, 3.2361, 2.28423, 9.18113, 15.08662, 36.0081],
+        "activeSQL": [54000, 0.7177, 0.37676, 2.39995, 5.33871, 22.71937],
+        "busy": [54000, 11.60954, 9.41371, 28.25178, 42.19501, 105.34696],
+        "deviceGet": [54000, 1.2678, 0.70136, 4.32775, 7.81841, 30.80597],
+        "deviceHit": [54000, 1.27743, 0.70957, 4.35212, 7.85076, 30.80855],
+        "discover": [54000, 0.00229, 0.0009, 0.0019, 0.00464, 2.16976],
+        "hold": [54000, 0.10603, 0.0365, 0.44413, 1.39539, 16.80581],
+        "listAll": [54000, 1.38148, 0.74837, 4.77277, 8.60486, 29.16214],
+        "listGet": [54000, 1.2984, 0.70825, 4.48827, 8.10471, 24.79469],
+        "listHit": [51897, 1.29991, 0.7065, 4.51374, 8.15719, 24.79481],
+        "listRPC": [54000, 3.9351, 2.86952, 10.855, 17.17173, 72.87771],
+        "listSQL": [2103, 0.76348, 0.44129, 2.47435, 4.73323, 14.32127],
+        "listSet": [2103, 1.26641, 0.70074, 4.11676, 7.31451, 17.11113],
+        "lookup": [54000, 1.28728, 0.71858, 4.37551, 7.86353, 30.82129],
+        "peak": [54000, 60.76869, 13, 313, 695, 765],
+        "pingHold": [107293, 0.06094, 0.01446, 0.17631, 1.10466, 19.19118],
+        "pingWait": [107293, 0.85159, 0.14041, 3.94819, 7.87624, 27.15071],
+        "publishAll": [54000, 1.74923, 1.00087, 5.80749, 10.73277, 39.20264],
+        "publishRPC": [54000, 4.40732, 3.23224, 11.92995, 19.04785, 73.74023],
+        "queue": [54000, 49.74507, 0.44954, 326.58985, 629.32199, 664.25833],
+        "send": [54000, 0.09126, 0.02926, 0.38536, 1.27995, 16.7953],
+        "wait": [54000, 0.35525, 0.00011, 2.03186, 5.35879, 28.91747]
+      },
+      "within_window_both_ends": 53984,
+      "within_window_receiver": 26992,
+      "segments_5s": [
+        [0, 2227, 92.13, 74.2, 12.8, 5.13, 81.88, 73.0, 44.4, 0, 0, 109.855, 136.725, 182.583],
+        [5, 2140, 94.32, 76.49, 13.23, 4.6, 99.56, 71.8, 38.6, 167, 0, 467.392, 318.873, 486.304],
+        [10, 2357, 97.34, 78.44, 12.95, 5.95, 106.41, 70.6, 42.2, 67, 0, 549.551, 894.612, 987.012],
+        [15, 2239, 94.28, 75.63, 13.8, 4.84, 85.85, 75.8, 41.4, 0, 0, 115.297, 261.812, 321.229],
+        [20, 2260, 95.09, 76.89, 13.28, 4.92, 87.53, 75.2, 44.4, 0, 0, 104.293, 186.493, 227.35],
+        [25, 2254, 95.24, 77.6, 12.98, 4.66, 85.7, 75.2, 49.8, 0, 0, 223.443, 222.601, 330.363],
+        [30, 2260, 94.92, 75.33, 13.15, 6.45, 84.89, 75.2, 41.0, 0, 0, 156.727, 164.595, 227.114],
+        [35, 2252, 95.45, 77.44, 13.24, 4.76, 85.39, 75.8, 48.8, 0, 0, 92.668, 186.339, 212.298],
+        [40, 2238, 94.51, 76.27, 13.06, 5.17, 84.13, 76.4, 42.8, 0, 0, 86.963, 92.108, 122.74],
+        [45, 2265, 94.17, 75.98, 13.25, 4.94, 85.87, 76.0, 41.8, 0, 0, 99.199, 147.138, 179.298],
+        [50, 2252, 95.4, 77.11, 13.3, 4.99, 85.06, 75.0, 48.2, 0, 0, 77.502, 156.623, 184.747],
+        [55, 2248, 94.01, 75.77, 13.24, 5.0, 83.94, 76.4, 42.4, 0, 0, 71.105, 102.977, 121.756]
+      ],
+      "same_pairs_as": "outside450B",
+      "start": 1797579924563,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.867,
+      "stored_ok": 27000,
+      "receiver_count": 27000,
+      "sender_count": 27000,
+      "missing_recipient": 0,
+      "missing_sender": 0,
+      "unreceived_both": 0,
+      "http_ms": {
+        "p50": 18.822,
+        "p95": 155.787,
+        "p99": 389.963,
+        "p100": 829.726
+      },
+      "receiver_ms": {
+        "p50": 34.072,
+        "p95": 476.257,
+        "p99": 834.579,
+        "p100": 1177.126
+      },
+      "receiver_delivery_pct": 100.0,
+      "direct_drops_delta": 0,
+      "direct_failures_delta": 0,
+      "pair_sha256": "bc72654c9393edd47009781b690e81eb0ac415eb7d1d8c96690badbc0ae82f59",
+      "vacuum": {
+        "analyzes": 234,
+        "vacuums": 0,
+        "live_rows_est_end": 443574,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 94.74,
+        "sum_cpu": 305.72,
+        "sum_machine_pct": 76.43,
+        "remaining_machine_pct": 5.11,
+        "existing_machine_pct": 13.2,
+        "pg_cpu": 88.02,
+        "message_cpu": 74.7,
+        "mqtt_cpu": 43.82,
+        "user_cpu": 42.67,
+        "gateway_cpu": 27.82,
+        "valkey-server_cpu": 11.02,
+        "contact_cpu": 14.57,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 40525,
+          "message_meta": 195000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 40525,
+          "message_meta": 222000
+        }
+      },
+      "windows_sender_offset": 168000
+    },
+    "local450A": {
+      "summary": {
+        "workers": 16,
+        "required_hints_per_s": 900,
+        "budget_ms": 17.7778,
+        "rpc_ms": 18.0151,
+        "rpc_handler_ms": 8.8871,
+        "rpc_other_ms": 9.128,
+        "residual_ms": 0.0315,
+        "implied_capacity_per_s": 886.59,
+        "both_ends_received_per_s": 874.017,
+        "peak_including_workers": 2064,
+        "published": 53476,
+        "dropped": 524,
+        "server": {
+          "mqtt.ListDevices": {
+            "count": 53476,
+            "avg_ms": 5.74264
+          },
+          "user.ListActiveSessionDevices": {
+            "count": 53476,
+            "avg_ms": 1.69087
+          },
+          "mqtt.Publish": {
+            "count": 53476,
+            "avg_ms": 1.45363
+          }
+        },
+        "active_span_s": 62,
+        "first_minute_from_first_submit": {
+          "worker_busy_pct": 99.787,
+          "completed_in_60s": 52443,
+          "first_drop_at_s": 12.942,
+          "drain_after_60s_s": 0.445,
+          "mutex_pct": 23.781,
+          "publish_pct": 10.599,
+          "ping_pct": 12.862,
+          "packet_other_pct": 0.32
+        },
+        "seconds_with_overflow": 8,
+        "listRPC_pct_busy": 48.989,
+        "activeRPC_pct_busy": 24.889,
+        "publishRPC_pct_busy": 25.947,
+        "wait_pct_busy": 3.363,
+        "hold_pct_busy": 0.667,
+        "send_pct_busy": 0.569,
+        "lookup_pct_busy": 0.0
+      },
+      "distributions": {
+        "ackHold": [53476, 0.00363, 0.00092, 0.00219, 0.01012, 7.92676],
+        "ackWait": [53476, 0.2727, 6e-05, 1.64994, 5.46175, 27.0536],
+        "activeRPC": [53476, 4.49162, 3.60603, 10.77725, 17.59719, 88.18057],
+        "activeSQL": [53476, 0.95104, 0.49385, 3.13277, 6.79605, 72.94639],
+        "busy": [53476, 18.04662, 15.93402, 35.4146, 52.78453, 115.25334],
+        "discover": [53476, 0.0028, 0.00076, 0.00194, 0.00355, 6.24733],
+        "drop": [524, 1.0, 1, 1, 1, 1],
+        "hold": [53476, 0.12031, 0.03475, 0.53017, 1.65681, 11.81212],
+        "isLocal": [53476, 1.0, 1, 1, 1, 1],
+        "listAll": [53476, 5.11399, 4.10441, 12.54418, 20.20032, 52.74403],
+        "listGet": [53476, 2.06262, 1.37932, 6.19893, 10.88637, 40.40813],
+        "listRPC": [53476, 8.84087, 7.65765, 18.93889, 29.18908, 87.06735],
+        "listSQL": [53476, 0.97476, 0.55145, 3.15585, 6.1156, 21.77092],
+        "listSet": [53476, 2.06612, 1.33669, 6.37192, 11.28171, 41.18518],
+        "peak": [53476, 1636.45142, 1820, 2035, 2060, 2064],
+        "pingHold": [107194, 0.07549, 0.01634, 0.23293, 1.43336, 28.71545],
+        "pingWait": [107194, 1.0798, 0.06288, 5.18026, 10.36193, 31.27044],
+        "publishAll": [53476, 0.72768, 0.0588, 3.61586, 8.12869, 33.07134],
+        "publishRPC": [53476, 4.68261, 3.71806, 11.55167, 18.52979, 53.26315],
+        "queue": [53476, 1814.39416, 1979.61275, 2342.29303, 2548.74685, 2588.76211],
+        "send": [53476, 0.10276, 0.02768, 0.44978, 1.53829, 11.80369],
+        "wait": [53476, 0.6069, 0.00012, 3.36958, 7.82748, 33.03221]
+      },
+      "within_window_both_ends": 52441,
+      "within_window_receiver": 26222,
+      "segments_5s": [
+        [0, 2016, 96.13, 76.35, 13.4, 6.38, 121.8, 59.0, 42.6, 278, 0, 654.076, 2146.774, 2276.62],
+        [5, 2464, 97.08, 80.56, 12.37, 4.15, 100.74, 73.4, 49.6, 0, 0, 453.09, 2257.096, 2354.167],
+        [10, 2250, 97.28, 75.94, 13.86, 7.48, 93.96, 70.2, 47.4, 0, 0, 207.997, 2618.844, 2646.106],
+        [15, 2247, 97.58, 80.25, 12.09, 5.24, 94.04, 72.0, 58.2, 0, 0, 116.749, 2325.82, 2348.556],
+        [20, 2256, 97.38, 78.72, 13.82, 4.83, 95.25, 72.19, 51.59, 0, 0, 87.071, 2336.745, 2393.708],
+        [25, 2247, 97.43, 80.89, 12.49, 4.04, 93.3, 72.21, 59.81, 0, 0, 77.452, 2321.277, 2379.845],
+        [30, 2257, 97.79, 78.31, 14.24, 5.24, 92.75, 71.6, 53.4, 0, 0, 100.53, 2183.375, 2299.13],
+        [35, 2252, 97.73, 80.48, 11.9, 5.34, 92.97, 72.59, 58.39, 0, 0, 156.167, 2333.466, 2357.152],
+        [40, 2247, 97.83, 78.7, 14.18, 4.95, 92.99, 72.41, 52.81, 0, 0, 87.134, 1982.684, 2002.312],
+        [45, 2251, 97.59, 81.89, 11.8, 3.9, 93.41, 73.2, 62.0, 0, 0, 101.821, 1859.596, 1889.933],
+        [50, 2251, 97.93, 78.56, 14.13, 5.23, 92.79, 71.4, 52.4, 0, 0, 120.726, 1598.1, 1619.698],
+        [55, 2250, 97.59, 81.78, 11.96, 3.85, 93.96, 73.0, 62.4, 0, 0, 113.217, 1520.327, 1552.101]
+      ],
+      "start": 1797579992065,
+      "secs": 60,
+      "target": 450,
+      "planned": 27000,
+      "success": 27000,
+      "window_qps": 449.8,
+      "stored_ok": 27000,
+      "receiver_count": 26740,
+      "sender_count": 26736,
+      "missing_recipient": 260,
+      "missing_sender": 264,
+      "unreceived_both": 229,
+      "http_ms": {
+        "p50": 29.88,
+        "p95": 234.557,
+        "p99": 500.19,
+        "p100": 770.0
+      },
+      "receiver_ms": {
+        "p50": 2050.065,
+        "p95": 2395.309,
+        "p99": 2604.482,
+        "p100": 2693.036
+      },
+      "receiver_delivery_pct": 99.037,
+      "direct_drops_delta": 524,
+      "direct_failures_delta": 0,
+      "pair_sha256": "b5acb810f0a7495e0f63a28a6e710ddf289867aeb4c3f1787292fed713ce9303",
+      "vacuum": {
+        "analyzes": 278,
+        "vacuums": 0,
+        "live_rows_est_end": 497882,
+        "dead_rows_est_end": 0
+      },
+      "cpu": {
+        "host_cpu": 97.44,
+        "sum_cpu": 317.48,
+        "sum_machine_pct": 79.37,
+        "remaining_machine_pct": 5.05,
+        "existing_machine_pct": 13.02,
+        "pg_cpu": 96.5,
+        "message_cpu": 71.1,
+        "mqtt_cpu": 54.22,
+        "user_cpu": 40.42,
+        "gateway_cpu": 26.67,
+        "valkey-server_cpu": 11.53,
+        "contact_cpu": 13.97,
+        "app_oom": 0,
+        "pg_oom": 0
+      },
+      "probes": {
+        "pre": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 40525,
+          "message_meta": 222000
+        },
+        "post": {
+          "active": 100000,
+          "db_online": 100000,
+          "routes": 100000,
+          "direct_pending": 0,
+          "direct_dropped_total": 41049,
+          "message_meta": 249000
+        }
+      },
+      "windows_sender_offset": 195000
+    }
+  }
+}
