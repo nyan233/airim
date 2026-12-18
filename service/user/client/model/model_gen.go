@@ -163,49 +163,6 @@ var tableForSessionDevice = database.Table{
 
 func (SessionDevice) DatabaseTable() *database.Table { return &tableForSessionDevice }
 
-type DeviceRoute struct {
-	DeviceId        string
-	UserId          int64
-	NodeId          string
-	ConnectionId    string
-	PresenceVersion int64
-	Online          bool
-}
-
-var tableForDeviceRoute = database.Table{
-	Name: "user_device_routes",
-	Columns: []database.Column{
-		{Name: "device_id", Field: "DeviceId", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "node_id", Field: "NodeId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "connection_id", Field: "ConnectionId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "presence_version", Field: "PresenceVersion", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "online", Field: "Online", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-	Indexes: []database.Index{
-		{Name: "user_device_routes_account", Columns: []string{"user_id", "device_id"}, Unique: false},
-	},
-}
-
-func (DeviceRoute) DatabaseTable() *database.Table { return &tableForDeviceRoute }
-
-type PresenceCursor struct {
-	ShardId  int64
-	ShardSeq int64
-	EventId  string
-}
-
-var tableForPresenceCursor = database.Table{
-	Name: "user_presence_cursors",
-	Columns: []database.Column{
-		{Name: "shard_id", Field: "ShardId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "shard_seq", Field: "ShardSeq", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "event_id", Field: "EventId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (PresenceCursor) DatabaseTable() *database.Table { return &tableForPresenceCursor }
-
 type Preference struct {
 	Key               string
 	UserId            int64

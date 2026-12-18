@@ -15,9 +15,8 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
-	mq "github.com/nyan233/airim/infra/service/mq/client"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+
+	"github.com/nyan233/airim/infra/database/dbtest"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/infra/session"
@@ -28,12 +27,13 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Uses fresh storage, real MQ delivery and independent WS/RPC ports so each
+// Uses fresh storage, independent WS/RPC ports so each
 // connection's placement (including the takeover) is deterministic.
 func TestProcessMQTTCluster(t *testing.T) {
 	if os.Getenv("AIRIM_MQTT_INTEGRATION") != "1" {
 		t.Skip("set AIRIM_MQTT_INTEGRATION=1 for the two-broker process test")
 	}
+	dbtest.Isolate(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 180*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -57,7 +57,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 			t.Fatalf("build %s: %v %s", mod, err, out)
 		}
 	}
-	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/database", "./service/mq", "./service/mqtt")
+	build("infra", "-o", bin+string(os.PathSeparator), "./service/metakv", "./service/mqtt", "./cmd/mqttcheck")
 	build("service/user", "-o", filepath.Join(bin, "user"+ext), "./cmd")
 	port := func() int {
 		t.Helper()
@@ -69,7 +69,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		return l.Addr().(*net.TCPAddr).Port
 	}
 	var registry []rpc.Service
-	for _, name := range []string{"metakv", "database", "mq", "user"} {
+	for _, name := range []string{"metakv", "user"} {
 		registry = append(registry, rpc.Service{Service: name, Ports: []rpc.ServicePort{{Kind: "rpc", Port: port()}}})
 	}
 	type broker struct{ file, addr, url string }
@@ -89,16 +89,16 @@ func TestProcessMQTTCluster(t *testing.T) {
 	a, b := config("a"), config("b")
 	for key, value := range map[string]string{
 		"AIRIM_SERVICES_FILE": a.file, "AIRIM_BIND_HOST": "127.0.0.1", "AIRIM_ADVERTISE_HOST": "127.0.0.1",
-		"AIRIM_DATABASE_HOST": "127.0.0.1", "AIRIM_MQ_HOST": "127.0.0.1", "AIRIM_USER_HOST": "127.0.0.1",
+		"AIRIM_USER_HOST":       "127.0.0.1",
 		"AIRIM_MQTT_RPC_ADDRS":  a.addr + "," + b.addr,
 		"AIRIM_METAKV_HOST":     "127.0.0.1",
-		"AIRIM_MQTT_PUBLIC_URL": a.url, "AIRIM_MQTT_ADDR": "", "AIRIM_MQ_ADDR": "", "AIRIM_DATABASE_ADDR": "",
+		"AIRIM_MQTT_PUBLIC_URL": a.url, "AIRIM_MQTT_ADDR": "",
 		"AIRIM_MQTT_TLS_CERT_FILE": "", "AIRIM_MQTT_TLS_KEY_FILE": "", "AIRIM_RPC_DENY_FROM_SERVICE": "",
 		"AIRIM_LOG_LEVEL": "warn", "AIRIM_RPC_LOG_REQ_MAX_BYTES": "0", "AIRIM_RPC_LOG_RSP_MAX_BYTES": "0",
 	} {
 		t.Setenv(key, value)
 	}
-	start := func(name, id, file string) *os.Process {
+	start := func(name, id, file string) *exec.Cmd {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, filepath.Join(bin, name+ext))
 		cmd.Env = append(os.Environ(), "AIRIM_SERVICES_FILE="+file, "AIRIM_DATA_DIR="+filepath.Join(dir, id), "AIRIM_NODE_ID="+id)
@@ -108,13 +108,15 @@ func TestProcessMQTTCluster(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			if cmd.ProcessState == nil {
+				_ = cmd.Process.Kill()
+				_ = cmd.Wait()
+			}
 			if t.Failed() {
 				t.Logf("%s: %s", id, logs)
 			}
 		})
-		return cmd.Process
+		return cmd
 	}
 	wait := func(label string, check func() bool) {
 		t.Helper()
@@ -127,36 +129,27 @@ func TestProcessMQTTCluster(t *testing.T) {
 		}
 		t.Fatalf("timeout waiting for %s", label)
 	}
-	for _, service := range []string{"metakv", "database"} {
-		start(service, service, a.file)
-	}
-	orm := db.NewORM("")
-	wait("database", func() bool {
-		_, err := orm.Raw(ctx, "CREATE TABLE IF NOT EXISTS mqtt_cluster_test (id INTEGER PRIMARY KEY)")
-		return err == nil
-	})
-	start("mq", "mq", a.file)
-	bus := mq.NewClient("")
-	wait("MQ", func() bool {
-		status, err := bus.GetNodeStatus(ctx, &mqpb.AdminRequest{})
-		return err == nil && len(status.Nodes) == 1 && status.Nodes[0].Ready
-	})
-	startBroker := func(id string, v broker) *os.Process {
+	start("metakv", "metakv", a.file)
+	startBroker := func(id string, v broker) *exec.Cmd {
 		t.Helper()
 		p := start("mqtt", id, v.file)
+		// Use the container health check during startup. Once it succeeds the
+		// original, long-lived client must also reconnect and verify the node ID.
+		wait(id+" healthcheck", func() bool {
+			check := exec.CommandContext(ctx, filepath.Join(bin, "mqttcheck"+ext), "-addr", v.addr)
+			return check.Run() == nil
+		})
 		wait(id, func() bool {
-			status, err := mqtt.NewClient(v.addr).GetNodeStatus(ctx, &mqttpb.NodeStatusRequest{})
+			poll, stop := context.WithTimeout(ctx, time.Second)
+			defer stop()
+			status, err := mqtt.NewClient(v.addr).GetNodeStatus(poll, &mqttpb.NodeStatusRequest{})
 			return err == nil && status.Ready && status.NodeId == id
 		})
 		return p
 	}
 	first := startBroker("mqtt-a", a)
 	start("user", "user", a.file)
-	const subID = "user.mqtt-presence.v1"
-	wait("user presence subscription", func() bool {
-		if _, err := bus.GetSubscription(ctx, &mqpb.AdminRequest{SubscriptionId: subID}); err != nil {
-			return false
-		}
+	wait("user ready", func() bool {
 		found, err := rpc.Discover(ctx, "user")
 		return err == nil && len(found) == 1
 	})
@@ -219,14 +212,14 @@ func TestProcessMQTTCluster(t *testing.T) {
 		}
 		return c, ch
 	}
-	route := func(device string) *userpb.DeviceRoute {
+	route := func(device string) *mqttpb.Device {
 		t.Helper()
-		res, err := users.ListDeviceRoutes(ctx, &userpb.DeviceRoutesRequest{UserId: uid})
+		res, err := mqtt.NewClient("").ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: uid})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, r := range res.Routes {
-			if r.DeviceId == device {
+		for _, r := range res.Devices {
+			if r.DeviceId == device && r.Online {
 				return r
 			}
 		}
@@ -259,31 +252,19 @@ func TestProcessMQTTCluster(t *testing.T) {
 	initial := route(phone.DeviceId)
 	startBroker("mqtt-b", b)
 	send("before-move", oldCh, otherCh)
-	// Freeze user on A while the real connection moves to B. The notification
-	// must refresh only the stale device and must not be published back to A.
-	_, err = bus.PauseDelivery(ctx, &mqpb.AdminRequest{SubscriptionId: subID, ExpectedVersion: 1, OperationId: "pause-presence", Reason: "exercise delayed routing"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	wait("both brokers discoverable", func() bool { found, err := rpc.Discover(ctx, "mqtt"); return err == nil && len(found) == 2 })
 	current, newCh := connect(b, phone)
-	if route(phone.DeviceId).GetNodeId() != "mqtt-a" {
-		t.Fatal("expected a stale A route")
-	}
-	send("during-move", otherCh, newCh)
+	wait("device moved to B", func() bool {
+		r := route(phone.DeviceId)
+		return r.GetNodeId() == "mqtt-b" && r.ConnectionId != initial.ConnectionId && r.PresenceVersion > initial.PresenceVersion
+	})
 	wait("old connection closed", func() bool { return !old.IsConnectionOpen() })
+	send("during-move", otherCh, newCh)
 	select {
 	case id := <-oldCh:
 		t.Fatalf("old connection received %s", id)
 	default:
 	}
-	_, err = bus.ResumeDelivery(ctx, &mqpb.AdminRequest{SubscriptionId: subID, ExpectedVersion: 2, OperationId: "resume-presence", Reason: "finish takeover"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	wait("user learns B", func() bool {
-		r := route(phone.DeviceId)
-		return r.GetNodeId() == "mqtt-b" && r.ConnectionId != initial.ConnectionId && r.PresenceVersion > initial.PresenceVersion
-	})
 	send("split", otherCh, newCh)
 	// Even when sent to the right node, a stale connection generation must
 	// return an identifiable conflict and never reach the new socket.
@@ -298,24 +279,62 @@ func TestProcessMQTTCluster(t *testing.T) {
 	if !errors.As(result.Results[0].HintError(), &conflict) || conflict.Source != "mqtt" || conflict.Code != int32(mqttpb.ErrorCode_MQTT_VERSION_CONFLICT) {
 		t.Fatalf("wanted MQTT version conflict, got %v", result.Results[0].Status)
 	}
-	t.Log("A to B takeover, stale projection refresh and split delivery passed")
-	if err := first.Kill(); err != nil {
+	t.Log("A to B takeover, stale generation rejection and split delivery passed")
+	// Management can land on A while the live socket belongs to B. An old
+	// request must not undo a reconnect to the same broker.
+	manager := mqtt.NewClient(a.addr)
+	active := route(phone.DeviceId)
+	disconnect := &mqttpb.DeviceRequest{UserId: uid, DeviceId: phone.DeviceId, ConnectionId: active.ConnectionId}
+	if _, err := manager.DisconnectDevice(ctx, disconnect); err != nil {
 		t.Fatal(err)
 	}
-	wait("dead node fenced and reaped", func() bool {
-		nodes, err := rpc.Discover(ctx, "mqtt")
-		return err == nil && len(nodes) == 1 && nodes[0].ID == "mqtt-b" && route(desktop.DeviceId) == nil
-	})
+	wait("remote disconnect closed B", func() bool { return !current.IsConnectionOpen() && route(phone.DeviceId) == nil })
+	current, newCh = connect(b, phone)
+	wait("phone reconnected on B", func() bool { return route(phone.DeviceId).GetNodeId() == "mqtt-b" })
+	if _, err := manager.DisconnectDevice(ctx, disconnect); !errors.As(err, &conflict) || conflict.Code != int32(mqttpb.ErrorCode_MQTT_VERSION_CONFLICT) {
+		t.Fatalf("old disconnect should conflict: %v", err)
+	}
+	send("after-remote-disconnect", otherCh, newCh)
+	for _, operation := range []string{"revoke", "unregister"} {
+		extra, err := users.Login(ctx, &userpb.LoginRequest{Account: account, Password: password, DeviceInstanceId: operation + "-install"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		client, _ := connect(b, extra)
+		wait(operation+" device online", func() bool { return route(extra.DeviceId).GetNodeId() == "mqtt-b" })
+		req := &mqttpb.DeviceRequest{UserId: uid, DeviceId: extra.DeviceId}
+		if operation == "revoke" {
+			_, err = manager.RevokeDevice(ctx, req)
+		} else {
+			_, err = manager.Unregister(ctx, req)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		wait("remote "+operation, func() bool { return !client.IsConnectionOpen() && route(extra.DeviceId) == nil })
+	}
+	t.Log("remote disconnect, stale generation, revoke and unregister passed")
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	// Reap the previous process before attempting to bind the same two ports.
+	_ = first.Wait()
+	startBroker("mqtt-a", a)
+	if route(desktop.DeviceId) == nil {
+		t.Fatal("startup unexpectedly swept devices")
+	}
 	send("survivor", newCh)
+	wait("failed delivery repaired stale socket", func() bool { return route(desktop.DeviceId) == nil })
 	current.Disconnect(100)
-	wait("user consumes offline", func() bool { return route(phone.DeviceId) == nil })
+	wait("device offline", func() bool { return route(phone.DeviceId) == nil })
 	_, lastCh := connect(b, phone)
-	wait("user consumes reconnect", func() bool { return route(phone.DeviceId).GetNodeId() == "mqtt-b" })
+	wait("device reconnected", func() bool { return route(phone.DeviceId).GetNodeId() == "mqtt-b" })
 	if _, err := users.Logout(ctx, &userpb.LogoutRequest{SessionToken: phone.SessionToken}); err != nil {
 		t.Fatal(err)
 	}
-	if route(phone.DeviceId) != nil {
-		t.Fatal("logged out device still eligible")
+	activeDevices, err := users.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: []string{phone.DeviceId}})
+	if err != nil || len(activeDevices.DeviceIds) > 0 {
+		t.Fatalf("logged out device still eligible: %v", err)
 	}
 	send("after-logout")
 	select {
@@ -323,5 +342,5 @@ func TestProcessMQTTCluster(t *testing.T) {
 		t.Fatalf("logged out phone received %s", got)
 	case <-time.After(250 * time.Millisecond):
 	}
-	t.Log("expired A cleaned up, B retained its route and delivered until disconnect")
+	t.Log("stale A repaired on demand, B retained its route and delivered until disconnect")
 }

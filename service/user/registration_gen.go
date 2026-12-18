@@ -8,7 +8,6 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
-	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/user/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -40,22 +39,20 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
 			{Name: "CreateBotAccount", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
+			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
 			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "SearchProfiles", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 10, Burst: 10},
 			{Name: "IssueContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ResolveContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "AllowedPeers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
 			{Name: "GetMyProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UpdateProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ApplyAvatarUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "SetAvatar", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "InspectSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListActiveSessionDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "HandleDevicePresence", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "ListDeviceRoutes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RefreshSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "SetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -143,16 +140,6 @@ func (m *rpcHandlers) InspectSession(ctx *lrpcctx.Context, req *pb.InspectSessio
 
 func (m *rpcHandlers) ListActiveSessionDevices(ctx *lrpcctx.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
 	response, err := m.server.ListActiveSessionDevices(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
-func (m *rpcHandlers) HandleDevicePresence(ctx *lrpcctx.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
-	response, err := m.server.HandleDevicePresence(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
-func (m *rpcHandlers) ListDeviceRoutes(ctx *lrpcctx.Context, req *pb.DeviceRoutesRequest) (*pb.DeviceRoutesResponse, error) {
-	response, err := m.server.ListDeviceRoutes(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

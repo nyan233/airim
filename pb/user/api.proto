@@ -3,7 +3,6 @@ syntax = "proto3";
 package airim.user;
 import "common/error.proto";
 import "options/method.proto";
-import "infra/mq/api.proto";
 
 option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
 
@@ -17,9 +16,11 @@ service user {
   }
   rpc Register(RegisterRequest) returns (AuthResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.allow_anonymous) = true;
   }
   rpc Login(LoginRequest) returns (AuthResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.allow_anonymous) = true;
   }
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
@@ -43,6 +44,7 @@ service user {
   }
   rpc GetProfile(GetProfileRequest) returns (ProfileResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.allow_anonymous) = true;
   }
   rpc GetMyProfile(GetMyProfileRequest) returns (MyProfileResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
@@ -61,14 +63,6 @@ service user {
   }
   rpc ListActiveSessionDevices(ActiveSessionDevicesRequest) returns (ActiveSessionDevicesResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-  }
-  rpc HandleDevicePresence(airim.mq.DeliveryRequest) returns (airim.mq.DeliveryResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-    option (airim.impl_file) = "presence.go";
-  }
-  rpc ListDeviceRoutes(DeviceRoutesRequest) returns (DeviceRoutesResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
-    option (airim.impl_file) = "presence.go";
   }
   rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
@@ -230,20 +224,6 @@ message InspectSessionResponse {
 }
 message ActiveSessionDevicesRequest { repeated string device_ids = 1; }
 message ActiveSessionDevicesResponse { airim.common.Status status = 1; repeated string device_ids = 2; }
-message DeviceRoutesRequest { int64 user_id = 1; string after_device_id = 2; }
-message DeviceRoute {
-  string device_id = 1;
-  string node_id = 2;
-  string connection_id = 3;
-  int64 presence_version = 4;
-}
-message DeviceRoutesResponse {
-  airim.common.Status status = 1;
-  repeated DeviceRoute routes = 2;
-  string next_after_device_id = 3;
-  bool needs_refresh = 4;
-}
-
 message ConversationPreferences {
   bool pinned = 1;
   bool muted = 2;

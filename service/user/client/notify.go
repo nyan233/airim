@@ -15,70 +15,59 @@ var errRefresh = errors.New("MQTT device route requires refresh")
 
 type ActiveSessions interface {
 	ListActiveSessionDevices(context.Context, *userpb.ActiveSessionDevicesRequest) (*userpb.ActiveSessionDevicesResponse, error)
-	ListDeviceRoutes(context.Context, *userpb.DeviceRoutesRequest) (*userpb.DeviceRoutesResponse, error)
 }
 
-// PublishHint uses the user's projection first. Refresh once from the MQTT
-// device table on a cold route, takeover or lost node. Never send Publish to
-// the load-balanced service address, including on retry.
+// Resolve routes from MQTT and filter by live logins. On a stale generation
+// bypass the device cache once, without resending to successful targets.
 func PublishHint(ctx context.Context, broker *mqtt.Client, sessions ActiveSessions, userID int64, notification *mqttpb.Notification) error {
 	delivered := make(map[string]bool)
-	refresh := false
-	after := ""
-	for {
-		page, err := sessions.ListDeviceRoutes(ctx, &userpb.DeviceRoutesRequest{UserId: userID, AfterDeviceId: after})
-		if err != nil {
-			return err
-		}
-		err = publishRoutes(ctx, userID, notification, page.Routes, delivered)
-		if err != nil && !errors.Is(err, errRefresh) {
-			return err
-		}
-		refresh = refresh || page.NeedsRefresh || err != nil
-		after = page.NextAfterDeviceId
-		if after == "" {
-			break
-		}
-	}
-	if !refresh {
-		return nil
-	}
-	for {
-		page, err := broker.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
-		if err != nil {
-			return err
-		}
-		var ids []string
-		devices := make(map[string]*mqttpb.Device)
-		for _, d := range page.Devices {
-			if d.Online && !delivered[d.DeviceId] {
-				ids = append(ids, d.DeviceId)
-				devices[d.DeviceId] = d
-			}
-		}
-		if len(ids) > 0 {
-			active, err := sessions.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: ids})
+	for _, refresh := range []bool{false, true} {
+		after := ""
+		var stale error
+		for {
+			page, err := broker.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: userID, AfterDeviceId: after, Limit: 100})
 			if err != nil {
 				return err
 			}
-			var routes []*userpb.DeviceRoute
-			for _, id := range active.DeviceIds {
-				if d := devices[id]; d != nil {
-					routes = append(routes, &userpb.DeviceRoute{DeviceId: id, NodeId: d.NodeId, ConnectionId: d.ConnectionId, PresenceVersion: d.PresenceVersion})
+			var ids []string
+			candidates := make(map[string]*mqttpb.Device)
+			for _, d := range page.Devices {
+				if d.Online && d.Status == mqttpb.DeviceStatus_DEVICE_ACTIVE && !delivered[d.DeviceId] {
+					ids = append(ids, d.DeviceId)
+					candidates[d.DeviceId] = d
 				}
 			}
-			if err := publishRoutes(ctx, userID, notification, routes, delivered); err != nil {
-				return err
+			if len(ids) > 0 {
+				active, err := sessions.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: ids})
+				if err != nil {
+					return err
+				}
+				var routes []*mqttpb.Device
+				for _, id := range active.DeviceIds {
+					if d := candidates[id]; d != nil {
+						routes = append(routes, d)
+					}
+				}
+				if err := publishRoutes(ctx, userID, notification, routes, delivered, refresh); err != nil {
+					if !errors.Is(err, errRefresh) {
+						return err
+					}
+					stale = err
+				}
+			}
+			after = page.NextAfterDeviceId
+			if after == "" {
+				break
 			}
 		}
-		after = page.NextAfterDeviceId
-		if after == "" {
-			return nil
+		if stale == nil || refresh {
+			return stale
 		}
 	}
+	return nil
 }
 
-func publishRoutes(ctx context.Context, userID int64, notification *mqttpb.Notification, routes []*userpb.DeviceRoute, delivered map[string]bool) error {
+func publishRoutes(ctx context.Context, userID int64, notification *mqttpb.Notification, routes []*mqttpb.Device, delivered map[string]bool, refreshed bool) error {
 	if len(routes) == 0 {
 		return nil
 	}
@@ -100,6 +89,12 @@ func publishRoutes(ctx context.Context, userID int64, notification *mqttpb.Notif
 	for node, targets := range groups {
 		addr := addresses[node]
 		if addr == "" {
+			// After rechecking the authoritative row, a removed slot has no
+			// socket we can deliver to. Do not hold up the other devices or
+			// declare a connection dead based on DNS alone.
+			if refreshed {
+				continue
+			}
 			stale = fmt.Errorf("%w: %w for MQTT node %q", errRefresh, rpc.ErrNoNodes, node)
 			continue
 		}

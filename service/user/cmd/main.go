@@ -15,7 +15,6 @@ func main() {
 		}
 		defer server.Close()
 		server.StartPolicyDelivery(ctx)
-		server.StartPresence(ctx)
 		return service.Serve(ctx, server)
 	})
 }

@@ -16,7 +16,6 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
-import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -445,75 +444,6 @@ final $typed_data.Uint8List activeSessionDevicesResponseDescriptor =
     $convert.base64Decode(
         'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLm'
         'NvbW1vbi5TdGF0dXNSBnN0YXR1cxIdCgpkZXZpY2VfaWRzGAIgAygJUglkZXZpY2VJZHM=');
-
-@$core.Deprecated('Use deviceRoutesRequestDescriptor instead')
-const DeviceRoutesRequest$json = {
-  '1': 'DeviceRoutesRequest',
-  '2': [
-    {'1': 'user_id', '3': 1, '4': 1, '5': 3, '10': 'userId'},
-    {'1': 'after_device_id', '3': 2, '4': 1, '5': 9, '10': 'afterDeviceId'},
-  ],
-};
-
-/// Descriptor for `DeviceRoutesRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List deviceRoutesRequestDescriptor = $convert.base64Decode(
-    'ChNEZXZpY2VSb3V0ZXNSZXF1ZXN0EhcKB3VzZXJfaWQYASABKANSBnVzZXJJZBImCg9hZnRlcl'
-    '9kZXZpY2VfaWQYAiABKAlSDWFmdGVyRGV2aWNlSWQ=');
-
-@$core.Deprecated('Use deviceRouteDescriptor instead')
-const DeviceRoute$json = {
-  '1': 'DeviceRoute',
-  '2': [
-    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
-    {'1': 'node_id', '3': 2, '4': 1, '5': 9, '10': 'nodeId'},
-    {'1': 'connection_id', '3': 3, '4': 1, '5': 9, '10': 'connectionId'},
-    {'1': 'presence_version', '3': 4, '4': 1, '5': 3, '10': 'presenceVersion'},
-  ],
-};
-
-/// Descriptor for `DeviceRoute`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List deviceRouteDescriptor = $convert.base64Decode(
-    'CgtEZXZpY2VSb3V0ZRIbCglkZXZpY2VfaWQYASABKAlSCGRldmljZUlkEhcKB25vZGVfaWQYAi'
-    'ABKAlSBm5vZGVJZBIjCg1jb25uZWN0aW9uX2lkGAMgASgJUgxjb25uZWN0aW9uSWQSKQoQcHJl'
-    'c2VuY2VfdmVyc2lvbhgEIAEoA1IPcHJlc2VuY2VWZXJzaW9u');
-
-@$core.Deprecated('Use deviceRoutesResponseDescriptor instead')
-const DeviceRoutesResponse$json = {
-  '1': 'DeviceRoutesResponse',
-  '2': [
-    {
-      '1': 'status',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.airim.common.Status',
-      '10': 'status'
-    },
-    {
-      '1': 'routes',
-      '3': 2,
-      '4': 3,
-      '5': 11,
-      '6': '.airim.user.DeviceRoute',
-      '10': 'routes'
-    },
-    {
-      '1': 'next_after_device_id',
-      '3': 3,
-      '4': 1,
-      '5': 9,
-      '10': 'nextAfterDeviceId'
-    },
-    {'1': 'needs_refresh', '3': 4, '4': 1, '5': 8, '10': 'needsRefresh'},
-  ],
-};
-
-/// Descriptor for `DeviceRoutesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List deviceRoutesResponseDescriptor = $convert.base64Decode(
-    'ChREZXZpY2VSb3V0ZXNSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyFC5haXJpbS5jb21tb24uU3'
-    'RhdHVzUgZzdGF0dXMSLwoGcm91dGVzGAIgAygLMhcuYWlyaW0udXNlci5EZXZpY2VSb3V0ZVIG'
-    'cm91dGVzEi8KFG5leHRfYWZ0ZXJfZGV2aWNlX2lkGAMgASgJUhFuZXh0QWZ0ZXJEZXZpY2VJZB'
-    'IjCg1uZWVkc19yZWZyZXNoGAQgASgIUgxuZWVkc1JlZnJlc2g=');
 
 @$core.Deprecated('Use conversationPreferencesDescriptor instead')
 const ConversationPreferences$json = {
@@ -1278,18 +1208,6 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
       '4': {}
     },
     {
-      '1': 'HandleDevicePresence',
-      '2': '.airim.mq.DeliveryRequest',
-      '3': '.airim.mq.DeliveryResponse',
-      '4': {}
-    },
-    {
-      '1': 'ListDeviceRoutes',
-      '2': '.airim.user.DeviceRoutesRequest',
-      '3': '.airim.user.DeviceRoutesResponse',
-      '4': {}
-    },
-    {
       '1': 'RefreshSession',
       '2': '.airim.user.RefreshSessionRequest',
       '3': '.airim.user.AuthResponse',
@@ -1390,13 +1308,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.InspectSessionResponse': InspectSessionResponse$json,
   '.airim.user.ActiveSessionDevicesRequest': ActiveSessionDevicesRequest$json,
   '.airim.user.ActiveSessionDevicesResponse': ActiveSessionDevicesResponse$json,
-  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
-  '.airim.mq.Message': $1.Message$json,
-  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
-  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
-  '.airim.user.DeviceRoutesRequest': DeviceRoutesRequest$json,
-  '.airim.user.DeviceRoutesResponse': DeviceRoutesResponse$json,
-  '.airim.user.DeviceRoute': DeviceRoute$json,
   '.airim.user.RefreshSessionRequest': RefreshSessionRequest$json,
   '.airim.user.GetConversationPreferencesRequest':
       GetConversationPreferencesRequest$json,
@@ -1428,52 +1339,48 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 /// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'CgR1c2VyEmQKEENyZWF0ZUJvdEFjY291bnQSIy5haXJpbS51c2VyLkNyZWF0ZUJvdEFjY291bn'
-    'RSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiDsrzGAZib3QuZ2/Q8xgBEkcK'
+    'RSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiDsrzGAZib3QuZ2/Q8xgBEksK'
     'CFJlZ2lzdGVyEhsuYWlyaW0udXNlci5SZWdpc3RlclJlcXVlc3QaGC5haXJpbS51c2VyLkF1dG'
-    'hSZXNwb25zZSIE0PMYAhJBCgVMb2dpbhIYLmFpcmltLnVzZXIuTG9naW5SZXF1ZXN0GhguYWly'
-    'aW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAISRQoGTG9nb3V0EhkuYWlyaW0udXNlci5Mb2dvdX'
-    'RSZXF1ZXN0GhouYWlyaW0udXNlci5Mb2dvdXRSZXNwb25zZSIE0PMYAhJxCg5TZWFyY2hQcm9m'
-    'aWxlcxIhLmFpcmltLnVzZXIuU2VhcmNoUHJvZmlsZXNSZXF1ZXN0GiIuYWlyaW0udXNlci5TZW'
-    'FyY2hQcm9maWxlc1Jlc3BvbnNlIhjK8xgMZGlzY292ZXJ5Lmdv0PMYAtjzGAoSaAoOSXNzdWVD'
-    'b250YWN0UVISIS5haXJpbS51c2VyLklzc3VlQ29udGFjdFFSUmVxdWVzdBodLmFpcmltLnVzZX'
-    'IuQ29udGFjdFFSUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmoKEFJlc29sdmVDb250'
-    'YWN0UVISIy5haXJpbS51c2VyLlJlc29sdmVDb250YWN0UVJSZXF1ZXN0GhsuYWlyaW0udXNlci'
-    '5Qcm9maWxlUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgCEmcKDEFsbG93ZWRQZWVycxIf'
-    'LmFpcmltLnVzZXIuQWxsb3dlZFBlZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQWxsb3dlZFBlZX'
-    'JzUmVzcG9uc2UiFMrzGAxkaXNjb3ZlcnkuZ2/Q8xgBEk4KCkdldFByb2ZpbGUSHS5haXJpbS51'
-    'c2VyLkdldFByb2ZpbGVSZXF1ZXN0GhsuYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiBNDzGA'
-    'ISVAoMR2V0TXlQcm9maWxlEh8uYWlyaW0udXNlci5HZXRNeVByb2ZpbGVSZXF1ZXN0Gh0uYWly'
-    'aW0udXNlci5NeVByb2ZpbGVSZXNwb25zZSIE0PMYAhJUCg1VcGRhdGVQcm9maWxlEiAuYWlyaW'
-    '0udXNlci5VcGRhdGVQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJvZmlsZVJlc3BvbnNl'
-    'IgTQ8xgCEmYKEUFwcGx5QXZhdGFyVXBsb2FkEiQuYWlyaW0udXNlci5BcHBseUF2YXRhclVwbG'
-    '9hZFJlcXVlc3QaJS5haXJpbS51c2VyLkFwcGx5QXZhdGFyVXBsb2FkUmVzcG9uc2UiBNDzGAIS'
-    'TAoJU2V0QXZhdGFyEhwuYWlyaW0udXNlci5TZXRBdmF0YXJSZXF1ZXN0GhsuYWlyaW0udXNlci'
-    '5Qcm9maWxlUmVzcG9uc2UiBNDzGAISXQoOSW5zcGVjdFNlc3Npb24SIS5haXJpbS51c2VyLklu'
-    'c3BlY3RTZXNzaW9uUmVxdWVzdBoiLmFpcmltLnVzZXIuSW5zcGVjdFNlc3Npb25SZXNwb25zZS'
-    'IE0PMYARJzChhMaXN0QWN0aXZlU2Vzc2lvbkRldmljZXMSJy5haXJpbS51c2VyLkFjdGl2ZVNl'
-    'c3Npb25EZXZpY2VzUmVxdWVzdBooLmFpcmltLnVzZXIuQWN0aXZlU2Vzc2lvbkRldmljZXNSZX'
-    'Nwb25zZSIE0PMYARJiChRIYW5kbGVEZXZpY2VQcmVzZW5jZRIZLmFpcmltLm1xLkRlbGl2ZXJ5'
-    'UmVxdWVzdBoaLmFpcmltLm1xLkRlbGl2ZXJ5UmVzcG9uc2UiE8rzGAtwcmVzZW5jZS5nb9DzGA'
-    'ESagoQTGlzdERldmljZVJvdXRlcxIfLmFpcmltLnVzZXIuRGV2aWNlUm91dGVzUmVxdWVzdBog'
-    'LmFpcmltLnVzZXIuRGV2aWNlUm91dGVzUmVzcG9uc2UiE8rzGAtwcmVzZW5jZS5nb9DzGAESUw'
-    'oOUmVmcmVzaFNlc3Npb24SIS5haXJpbS51c2VyLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBoYLmFp'
-    'cmltLnVzZXIuQXV0aFJlc3BvbnNlIgTQ8xgCEnIKGkdldENvbnZlcnNhdGlvblByZWZlcmVuY2'
-    'VzEi0uYWlyaW0udXNlci5HZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlc1JlcXVlc3QaHy5haXJp'
-    'bS51c2VyLlByZWZlcmVuY2VzUmVzcG9uc2UiBNDzGAIScgoaU2V0Q29udmVyc2F0aW9uUHJlZm'
-    'VyZW5jZXMSLS5haXJpbS51c2VyLlNldENvbnZlcnNhdGlvblByZWZlcmVuY2VzUmVxdWVzdBof'
-    'LmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0PMYAhJfChBMaXN0QmxvY2tlZFVzZX'
-    'JzEiMuYWlyaW0udXNlci5MaXN0QmxvY2tlZFVzZXJzUmVxdWVzdBogLmFpcmltLnVzZXIuQmxv'
-    'Y2tlZFVzZXJzUmVzcG9uc2UiBNDzGAISVAoNR2V0Q2hhdFBvbGljeRIdLmFpcmltLnVzZXIuQ2'
-    'hhdFBvbGljeVJlcXVlc3QaHi5haXJpbS51c2VyLkNoYXRQb2xpY3lSZXNwb25zZSIE0PMYARJU'
-    'CgxBZG1pbkdldFVzZXISHy5haXJpbS51c2VyLkFkbWluR2V0VXNlclJlcXVlc3QaHS5haXJpbS'
-    '51c2VyLkFkbWluVXNlclJlc3BvbnNlIgTQ8xgBElkKDkFkbWluTGlzdFVzZXJzEiEuYWlyaW0u'
-    'dXNlci5BZG1pbkxpc3RVc2Vyc1JlcXVlc3QaHi5haXJpbS51c2VyLkFkbWluVXNlcnNSZXNwb2'
-    '5zZSIE0PMYARJaCg9BZG1pblVwZGF0ZVVzZXISIi5haXJpbS51c2VyLkFkbWluVXBkYXRlVXNl'
-    'clJlcXVlc3QaHS5haXJpbS51c2VyLkFkbWluVXNlclJlc3BvbnNlIgTQ8xgBEnoKHEFkbWluR2'
-    'VuZXJhdGVJbnZpdGF0aW9uQ29kZXMSLy5haXJpbS51c2VyLkFkbWluR2VuZXJhdGVJbnZpdGF0'
-    'aW9uQ29kZXNSZXF1ZXN0GiMuYWlyaW0udXNlci5JbnZpdGF0aW9uQ29kZXNSZXNwb25zZSIE0P'
-    'MYARJyChhBZG1pbkxpc3RJbnZpdGF0aW9uQ29kZXMSKy5haXJpbS51c2VyLkFkbWluTGlzdElu'
-    'dml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLkludml0YXRpb25Db2Rlc1Jlc3Bvbn'
-    'NlIgTQ8xgBEnUKGkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlEi0uYWlyaW0udXNlci5BZG1p'
-    'bkRpc2FibGVJbnZpdGF0aW9uQ29kZVJlcXVlc3QaIi5haXJpbS51c2VyLkludml0YXRpb25Db2'
-    'RlUmVzcG9uc2UiBNDzGAEaCODzGAHo8xgC');
+    'hSZXNwb25zZSII0PMYAoj0GAESRQoFTG9naW4SGC5haXJpbS51c2VyLkxvZ2luUmVxdWVzdBoY'
+    'LmFpcmltLnVzZXIuQXV0aFJlc3BvbnNlIgjQ8xgCiPQYARJFCgZMb2dvdXQSGS5haXJpbS51c2'
+    'VyLkxvZ291dFJlcXVlc3QaGi5haXJpbS51c2VyLkxvZ291dFJlc3BvbnNlIgTQ8xgCEnEKDlNl'
+    'YXJjaFByb2ZpbGVzEiEuYWlyaW0udXNlci5TZWFyY2hQcm9maWxlc1JlcXVlc3QaIi5haXJpbS'
+    '51c2VyLlNlYXJjaFByb2ZpbGVzUmVzcG9uc2UiGMrzGAxkaXNjb3ZlcnkuZ2/Q8xgC2PMYChJo'
+    'Cg5Jc3N1ZUNvbnRhY3RRUhIhLmFpcmltLnVzZXIuSXNzdWVDb250YWN0UVJSZXF1ZXN0Gh0uYW'
+    'lyaW0udXNlci5Db250YWN0UVJSZXNwb25zZSIUyvMYDGRpc2NvdmVyeS5nb9DzGAISagoQUmVz'
+    'b2x2ZUNvbnRhY3RRUhIjLmFpcmltLnVzZXIuUmVzb2x2ZUNvbnRhY3RRUlJlcXVlc3QaGy5haX'
+    'JpbS51c2VyLlByb2ZpbGVSZXNwb25zZSIUyvMYDGRpc2NvdmVyeS5nb9DzGAISZwoMQWxsb3dl'
+    'ZFBlZXJzEh8uYWlyaW0udXNlci5BbGxvd2VkUGVlcnNSZXF1ZXN0GiAuYWlyaW0udXNlci5BbG'
+    'xvd2VkUGVlcnNSZXNwb25zZSIUyvMYDGRpc2NvdmVyeS5nb9DzGAESUgoKR2V0UHJvZmlsZRId'
+    'LmFpcmltLnVzZXIuR2V0UHJvZmlsZVJlcXVlc3QaGy5haXJpbS51c2VyLlByb2ZpbGVSZXNwb2'
+    '5zZSII0PMYAoj0GAESVAoMR2V0TXlQcm9maWxlEh8uYWlyaW0udXNlci5HZXRNeVByb2ZpbGVS'
+    'ZXF1ZXN0Gh0uYWlyaW0udXNlci5NeVByb2ZpbGVSZXNwb25zZSIE0PMYAhJUCg1VcGRhdGVQcm'
+    '9maWxlEiAuYWlyaW0udXNlci5VcGRhdGVQcm9maWxlUmVxdWVzdBobLmFpcmltLnVzZXIuUHJv'
+    'ZmlsZVJlc3BvbnNlIgTQ8xgCEmYKEUFwcGx5QXZhdGFyVXBsb2FkEiQuYWlyaW0udXNlci5BcH'
+    'BseUF2YXRhclVwbG9hZFJlcXVlc3QaJS5haXJpbS51c2VyLkFwcGx5QXZhdGFyVXBsb2FkUmVz'
+    'cG9uc2UiBNDzGAISTAoJU2V0QXZhdGFyEhwuYWlyaW0udXNlci5TZXRBdmF0YXJSZXF1ZXN0Gh'
+    'suYWlyaW0udXNlci5Qcm9maWxlUmVzcG9uc2UiBNDzGAISXQoOSW5zcGVjdFNlc3Npb24SIS5h'
+    'aXJpbS51c2VyLkluc3BlY3RTZXNzaW9uUmVxdWVzdBoiLmFpcmltLnVzZXIuSW5zcGVjdFNlc3'
+    'Npb25SZXNwb25zZSIE0PMYARJzChhMaXN0QWN0aXZlU2Vzc2lvbkRldmljZXMSJy5haXJpbS51'
+    'c2VyLkFjdGl2ZVNlc3Npb25EZXZpY2VzUmVxdWVzdBooLmFpcmltLnVzZXIuQWN0aXZlU2Vzc2'
+    'lvbkRldmljZXNSZXNwb25zZSIE0PMYARJTCg5SZWZyZXNoU2Vzc2lvbhIhLmFpcmltLnVzZXIu'
+    'UmVmcmVzaFNlc3Npb25SZXF1ZXN0GhguYWlyaW0udXNlci5BdXRoUmVzcG9uc2UiBNDzGAIScg'
+    'oaR2V0Q29udmVyc2F0aW9uUHJlZmVyZW5jZXMSLS5haXJpbS51c2VyLkdldENvbnZlcnNhdGlv'
+    'blByZWZlcmVuY2VzUmVxdWVzdBofLmFpcmltLnVzZXIuUHJlZmVyZW5jZXNSZXNwb25zZSIE0P'
+    'MYAhJyChpTZXRDb252ZXJzYXRpb25QcmVmZXJlbmNlcxItLmFpcmltLnVzZXIuU2V0Q29udmVy'
+    'c2F0aW9uUHJlZmVyZW5jZXNSZXF1ZXN0Gh8uYWlyaW0udXNlci5QcmVmZXJlbmNlc1Jlc3Bvbn'
+    'NlIgTQ8xgCEl8KEExpc3RCbG9ja2VkVXNlcnMSIy5haXJpbS51c2VyLkxpc3RCbG9ja2VkVXNl'
+    'cnNSZXF1ZXN0GiAuYWlyaW0udXNlci5CbG9ja2VkVXNlcnNSZXNwb25zZSIE0PMYAhJUCg1HZX'
+    'RDaGF0UG9saWN5Eh0uYWlyaW0udXNlci5DaGF0UG9saWN5UmVxdWVzdBoeLmFpcmltLnVzZXIu'
+    'Q2hhdFBvbGljeVJlc3BvbnNlIgTQ8xgBElQKDEFkbWluR2V0VXNlchIfLmFpcmltLnVzZXIuQW'
+    'RtaW5HZXRVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2VyUmVzcG9uc2UiBNDzGAES'
+    'WQoOQWRtaW5MaXN0VXNlcnMSIS5haXJpbS51c2VyLkFkbWluTGlzdFVzZXJzUmVxdWVzdBoeLm'
+    'FpcmltLnVzZXIuQWRtaW5Vc2Vyc1Jlc3BvbnNlIgTQ8xgBEloKD0FkbWluVXBkYXRlVXNlchIi'
+    'LmFpcmltLnVzZXIuQWRtaW5VcGRhdGVVc2VyUmVxdWVzdBodLmFpcmltLnVzZXIuQWRtaW5Vc2'
+    'VyUmVzcG9uc2UiBNDzGAESegocQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2RlcxIvLmFpcmlt'
+    'LnVzZXIuQWRtaW5HZW5lcmF0ZUludml0YXRpb25Db2Rlc1JlcXVlc3QaIy5haXJpbS51c2VyLk'
+    'ludml0YXRpb25Db2Rlc1Jlc3BvbnNlIgTQ8xgBEnIKGEFkbWluTGlzdEludml0YXRpb25Db2Rl'
+    'cxIrLmFpcmltLnVzZXIuQWRtaW5MaXN0SW52aXRhdGlvbkNvZGVzUmVxdWVzdBojLmFpcmltLn'
+    'VzZXIuSW52aXRhdGlvbkNvZGVzUmVzcG9uc2UiBNDzGAESdQoaQWRtaW5EaXNhYmxlSW52aXRh'
+    'dGlvbkNvZGUSLS5haXJpbS51c2VyLkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlUmVxdWVzdB'
+    'oiLmFpcmltLnVzZXIuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');

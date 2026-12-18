@@ -6,7 +6,6 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
-	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
@@ -147,22 +146,6 @@ func (c *Client) InspectSession(ctx context.Context, req *pb.InspectSessionReque
 func (c *Client) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSessionDevicesRequest) (*pb.ActiveSessionDevicesResponse, error) {
 	response := new(pb.ActiveSessionDevicesResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ListActiveSessionDevices", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-func (c *Client) HandleDevicePresence(ctx context.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
-	response := new(pb2.DeliveryResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "user", "HandleDevicePresence", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-func (c *Client) ListDeviceRoutes(ctx context.Context, req *pb.DeviceRoutesRequest) (*pb.DeviceRoutesResponse, error) {
-	response := new(pb.DeviceRoutesResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ListDeviceRoutes", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil
