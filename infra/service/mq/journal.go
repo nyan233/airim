@@ -1,0 +1,113 @@
+package main
+
+import (
+	"github.com/nyan233/airim/infra/internal/nsqd"
+	"github.com/nyan233/airim/infra/service/mq/client/pb"
+	"google.golang.org/protobuf/proto"
+)
+
+type pendingProgress struct {
+	sub       *pb.Subscription
+	partition uint32
+	cursor    uint64
+	outcomes  map[uint64]*pb.Delivery
+}
+
+// Only idempotent subscriptions opt into possible replay after a crash.
+// The in-memory prefix is authoritative for scheduling, never for deletion.
+func (s *Server) markProgress(job *deliveryJob, next uint64) {
+	key := job.flow.key
+	p := s.dirty[key]
+	if p == nil {
+		p = &pendingProgress{sub: job.sub, partition: job.partition, outcomes: make(map[uint64]*pb.Delivery)}
+		s.dirty[key] = p
+	}
+	p.cursor = next
+	for _, d := range job.items {
+		if d.Location.Offset >= next {
+			p.outcomes[d.Location.Offset] = d
+		}
+	}
+}
+
+func (s *Server) flushAsync() error {
+	s.flushMu.Lock()
+	defer s.flushMu.Unlock()
+	s.mu.Lock()
+	dirty := s.dirty
+	s.dirty = make(map[string]*pendingProgress)
+	var logs []*nsqd.Topic
+	for _, t := range s.catalog.Topics {
+		if t.SyncMode != pb.SyncMode_ASYNC {
+			continue
+		}
+		for _, p := range s.logs[t.Name] {
+			logs = append(logs, p.queue)
+		}
+	}
+	s.mu.Unlock()
+	return s.persistProgress(logs, dirty)
+}
+
+// Called only for a paused and drained subscription under flushMu and mu.
+// Settle its last buffered outcomes before switching to strict journalling.
+func (s *Server) syncSubscription(sub *pb.Subscription) error {
+	if !sub.RetryUnknown || s.topic(sub.Topic).SyncMode != pb.SyncMode_ASYNC {
+		return nil
+	}
+	var logs []*nsqd.Topic
+	dirty := make(map[string]*pendingProgress)
+	for p, part := range s.logs[sub.Topic] {
+		key := partitionKey(sub.Id, uint32(p))
+		if pending := s.dirty[key]; pending != nil {
+			logs = append(logs, part.queue)
+			dirty[key] = pending
+		}
+	}
+	if err := s.persistProgress(logs, dirty); err != nil {
+		s.failStorage(err)
+		return err
+	}
+	for key := range dirty {
+		delete(s.dirty, key)
+	}
+	return nil
+}
+
+func (s *Server) persistProgress(logs []*nsqd.Topic, dirty map[string]*pendingProgress) error {
+	// A cursor, retry or out-of-order ACK must never outlive its event.
+	for _, q := range logs {
+		if err := q.Sync(); err != nil {
+			return err
+		}
+	}
+	var batches []*pb.StateBatch
+	current := new(pb.StateBatch)
+	size := 0
+	add := func(row *pb.StateEntry) {
+		if size >= 1<<20 {
+			batches = append(batches, current)
+			current = new(pb.StateBatch)
+			size = 0
+		}
+		current.Updates = append(current.Updates, row)
+		size += proto.Size(row) + 6
+	}
+	for _, p := range dirty {
+		for off, d := range p.outcomes {
+			if off < p.cursor {
+				continue
+			}
+			data, err := proto.Marshal(d)
+			if err != nil {
+				return err
+			}
+			add(&pb.StateEntry{Key: deliveryKey(p.sub.Id, p.partition, off), Value: data})
+		}
+		add(cursorEntry(p.sub, p.partition, p.cursor))
+	}
+	if len(current.Updates) > 0 {
+		batches = append(batches, current)
+	}
+	return s.engine.commit(batches)
+}

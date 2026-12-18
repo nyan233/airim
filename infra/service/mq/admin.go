@@ -121,6 +121,10 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 			slog.InfoContext(ctx, "mq admin operation", "module", "mq.admin", "action", action, "operation_id", req.OperationId, "reason", req.Reason, "topic", req.Topic, "subscription_id", req.SubscriptionId, "code", code, "error", resultErr)
 		}
 	}()
+	if action == "RetryDelivery" || action == "UpdateSubscription" || action == "DeleteSubscription" {
+		s.flushMu.Lock()
+		defer s.flushMu.Unlock()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if req == nil {
@@ -211,7 +215,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 			}
 			// Retained logs are never recursively deleted through an RPC.
 			if s.bytes[topic.Name]+s.reserved[topic.Name] != 0 {
-				return bad(pb.ErrorCode_MQ_BUSY, "topic retains messages; physical cleanup is not supported in this version")
+				return bad(pb.ErrorCode_MQ_BUSY, "topic still retains messages")
 			}
 			next.Topics = slices.DeleteFunc(next.Topics, func(t *pb.Topic) bool { return t.Name == topic.Name })
 		} else {
@@ -221,8 +225,8 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 					return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, "matching topic_config required")
 				}
 				updated = proto.Clone(req.TopicConfig).(*pb.Topic)
-				if updated.Mode != topic.Mode || updated.Partitions != topic.Partitions {
-					return bad(pb.ErrorCode_MQ_ORDER_CONFLICT, "mode and partitions require a migration")
+				if updated.Mode != topic.Mode || updated.Partitions != topic.Partitions || updated.SyncMode != topic.SyncMode {
+					return bad(pb.ErrorCode_MQ_ORDER_CONFLICT, "mode, sync policy and physical partitions require a migration")
 				}
 				if updated.MaxBytes < s.bytes[topic.Name]+s.reserved[topic.Name] {
 					return bad(pb.ErrorCode_MQ_CAPACITY_EXCEEDED, "capacity below stored bytes")
@@ -270,6 +274,9 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 			if !sub.Paused || s.activeFor(sub.Id) > 0 || s.unfinished(sub) > 0 {
 				return bad(pb.ErrorCode_MQ_BUSY, "subscription must be paused, drained and fully completed")
 			}
+			if err := s.syncSubscription(sub); err != nil {
+				return failure(rpcerror.SystemError, err.Error()), nil
+			}
 			next.Subscriptions = slices.DeleteFunc(next.Subscriptions, func(v *pb.Subscription) bool { return v.Id == sub.Id })
 		} else if action == "CreateReplay" {
 			if !validName.MatchString(req.ReplaySubscriptionId) || s.subscription(req.ReplaySubscriptionId) != nil || s.reservedSubscription(req.ReplaySubscriptionId) || len(req.ReplayRanges) == 0 {
@@ -285,7 +292,7 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 				return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, err.Error())
 			}
 			for _, r := range v.ReplayRanges {
-				if r.EndOffset >= s.logs[v.Topic][r.Partition].next {
+				if r.StartOffset < s.logs[v.Topic][r.Partition].base || r.EndOffset >= s.logs[v.Topic][r.Partition].next {
 					return bad(pb.ErrorCode_MQ_HISTORY_LOST, "replay range is outside stored history")
 				}
 			}
@@ -301,8 +308,13 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 				if !proto.Equal(&pb.Subscription{ReplayRanges: v.ReplayRanges}, &pb.Subscription{ReplayRanges: sub.ReplayRanges}) {
 					return bad(pb.ErrorCode_MQ_INVALID_ARGUMENT, "replay ranges are immutable")
 				}
-				if (v.TargetService != sub.TargetService || v.TargetMethod != sub.TargetMethod) && (!sub.Paused || s.activeFor(sub.Id) > 0) {
+				if (v.TargetService != sub.TargetService || v.TargetMethod != sub.TargetMethod || v.BatchSize != sub.BatchSize || v.RetryUnknown != sub.RetryUnknown) && (!sub.Paused || s.activeFor(sub.Id) > 0) {
 					return bad(pb.ErrorCode_MQ_BUSY, "pause and drain before changing target")
+				}
+				if v.RetryUnknown != sub.RetryUnknown {
+					if err := s.syncSubscription(sub); err != nil {
+						return failure(rpcerror.SystemError, err.Error()), nil
+					}
 				}
 			} else if len(req.Partitions) == 0 {
 				v.Paused = action == "PauseDelivery"
@@ -362,8 +374,12 @@ func (s *Server) admin(ctx context.Context, req *pb.AdminRequest, action string)
 		}
 		return failure(rpcerror.SystemError, err.Error()), nil
 	}
+	if action == "DeleteSubscription" {
+		delete(s.flows, sub.Id)
+	}
 	s.catalog = next
 	s.version = version
+	s.signal()
 	return &pb.AdminResponse{Operations: []*pb.Operation{s.operationView(operation)}, DesiredVersion: s.version, AppliedVersion: s.version}, nil
 }
 func (s *Server) reservedSubscription(id string) bool {
@@ -392,10 +408,19 @@ func (s *Server) runtimeOperation(ctx context.Context, req *pb.AdminRequest, act
 		if current.State != pb.DeliveryState_RETRY && current.State != pb.DeliveryState_BLOCKED {
 			return bad(pb.ErrorCode_MQ_BUSY, "delivery is in flight or completed")
 		}
-		start, _ := s.bounds(sub, req.Partition)
-		head := max(start, s.cursorCache[partitionKey(sub.Id, req.Partition)])
-		if s.topic(sub.Topic).Mode == pb.DeliveryMode_ORDERED && req.Offset != head {
-			return bad(pb.ErrorCode_MQ_ORDER_CONFLICT, "only the unfinished head can retry")
+		// Ordered retry is local to the hash, even with an older gap on disk.
+		part := s.logs[sub.Topic][req.Partition]
+		if s.topic(sub.Topic).Mode == pb.DeliveryMode_ORDERED {
+			start, _ := s.bounds(sub, req.Partition)
+			for i := max(start, s.cursorCache[partitionKey(sub.Id, req.Partition)]); i < req.Offset; i++ {
+				if part.info(i).hash == part.info(req.Offset).hash && s.states[deliveryKey(sub.Id, req.Partition, i)].GetState() != pb.DeliveryState_COMPLETED {
+					return bad(pb.ErrorCode_MQ_ORDER_CONFLICT, "only the unfinished hash head can retry")
+				}
+			}
+		}
+		if err := part.queue.Sync(); err != nil {
+			s.failStorage(err)
+			return failure(rpcerror.SystemError, err.Error()), nil
 		}
 		delivery = proto.Clone(current).(*pb.Delivery)
 		delivery.State = pb.DeliveryState_RETRY
@@ -430,6 +455,10 @@ func (s *Server) runtimeOperation(ctx context.Context, req *pb.AdminRequest, act
 	}
 	if delivery != nil {
 		s.states[deliveryKey(delivery.SubscriptionId, delivery.Location.Partition, delivery.Location.Offset)] = delivery
+		if pending := s.dirty[partitionKey(delivery.SubscriptionId, delivery.Location.Partition)]; pending != nil {
+			delete(pending.outcomes, delivery.Location.Offset)
+		}
+		s.signal()
 	} else {
 		s.draining = true
 		s.ready = false
@@ -495,7 +524,14 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 			}
 			offset = value
 		}
-		end := s.logs[req.Topic][req.Partition].next
+		part := s.logs[req.Topic][req.Partition]
+		if action == "ListMessages" && req.PageToken == "" && offset == 0 {
+			offset = part.base
+		}
+		if offset < part.base {
+			return bad(pb.ErrorCode_MQ_HISTORY_LOST, "message has expired")
+		}
+		end := part.next
 		if action == "GetMessage" {
 			if offset >= end {
 				return bad(pb.ErrorCode_MQ_NOT_FOUND, "message not found")
@@ -531,6 +567,13 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 			}
 			offset = value
 		}
+		base := s.logs[sub.Topic][req.Partition].base
+		if action == "ListDeliveries" && req.PageToken == "" && offset == 0 {
+			offset = base
+		}
+		if offset < base {
+			return bad(pb.ErrorCode_MQ_HISTORY_LOST, "delivery has expired")
+		}
 		start, end := s.bounds(sub, req.Partition)
 		offset = max(offset, start)
 		if action == "GetDelivery" {
@@ -547,6 +590,9 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 					return bad(pb.ErrorCode_MQ_HISTORY_LOST, err.Error())
 				}
 				d = &pb.Delivery{Location: &pb.Location{Topic: sub.Topic, Partition: req.Partition, Offset: offset}, SubscriptionId: sub.Id, EventId: msg.EventId}
+				if offset < s.cursorCache[partitionKey(sub.Id, req.Partition)] {
+					d.State = pb.DeliveryState_COMPLETED
+				}
 			}
 			out.Deliveries = append(out.Deliveries, proto.Clone(d).(*pb.Delivery))
 			offset++
@@ -584,7 +630,7 @@ func (s *Server) query(ctx context.Context, req *pb.AdminRequest, action string)
 		}
 		for _, sub := range subs {
 			for p, part := range s.logs[topic.Name] {
-				stat := &pb.PartitionStats{Partition: uint32(p), NextOffset: part.next}
+				stat := &pb.PartitionStats{Partition: uint32(p), NextOffset: part.next, BaseOffset: part.base}
 				if sub != nil {
 					stat.SubscriptionId = sub.Id
 					start, end := s.bounds(sub, uint32(p))

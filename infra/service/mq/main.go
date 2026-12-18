@@ -50,6 +50,7 @@ func main() {
 				s.mu.Lock()
 				if !s.draining {
 					s.ready = true
+					s.signal()
 				}
 				s.mu.Unlock()
 			},
@@ -79,8 +80,6 @@ func (s *Server) watchCatalog(ctx context.Context, store *metaStore) error {
 			if err := proto.Unmarshal(event.Value, catalog); err != nil {
 				return err
 			}
-			s.mu.Lock()
-			defer s.mu.Unlock()
 			return s.applyCatalog(catalog, event.Version)
 		})
 		if ctx.Err() != nil {
@@ -95,9 +94,7 @@ func (s *Server) watchCatalog(ctx context.Context, store *metaStore) error {
 		if loadErr != nil {
 			return loadErr
 		}
-		s.mu.Lock()
 		loadErr = s.applyCatalog(catalog, newVersion)
-		s.mu.Unlock()
 		if loadErr != nil {
 			return loadErr
 		}
@@ -105,6 +102,10 @@ func (s *Server) watchCatalog(ctx context.Context, store *metaStore) error {
 	return ctx.Err()
 }
 func (s *Server) applyCatalog(catalog *pb.Catalog, version uint64) error {
+	s.flushMu.Lock()
+	defer s.flushMu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if version <= s.version {
 		return nil
 	}
@@ -119,10 +120,10 @@ func (s *Server) applyCatalog(catalog *pb.Catalog, version uint64) error {
 				break
 			}
 		}
-		if next == nil && s.bytes[old.Name] > 0 {
+		if next == nil && s.bytes[old.Name]+s.reserved[old.Name] > 0 {
 			return errors.New("cannot remove nonempty topic through metakv")
 		}
-		if next != nil && (next.Mode != old.Mode || next.Partitions != old.Partitions) {
+		if next != nil && (next.Mode != old.Mode || next.Partitions != old.Partitions || next.SyncMode != old.SyncMode) {
 			return errors.New("topic mode and partition migration is not supported")
 		}
 	}
@@ -140,8 +141,13 @@ func (s *Server) applyCatalog(catalog *pb.Catalog, version uint64) error {
 		if next != nil && (next.Topic != old.Topic || !proto.Equal(&pb.Subscription{ReplayRanges: next.ReplayRanges}, &pb.Subscription{ReplayRanges: old.ReplayRanges})) {
 			return errors.New("subscription history range is immutable")
 		}
-		if next != nil && (next.TargetService != old.TargetService || next.TargetMethod != old.TargetMethod) && (!old.Paused || s.activeFor(old.Id) > 0) {
+		if next != nil && (next.TargetService != old.TargetService || next.TargetMethod != old.TargetMethod || next.BatchSize != old.BatchSize || next.RetryUnknown != old.RetryUnknown) && (!old.Paused || s.activeFor(old.Id) > 0) {
 			return errors.New("pause and drain before changing subscription target")
+		}
+		if next == nil || next.RetryUnknown != old.RetryUnknown {
+			if err := s.syncSubscription(old); err != nil {
+				return err
+			}
 		}
 	}
 	for _, topic := range catalog.Topics {
@@ -149,8 +155,24 @@ func (s *Server) applyCatalog(catalog *pb.Catalog, version uint64) error {
 			return err
 		}
 	}
+	for _, sub := range catalog.Subscriptions {
+		if len(sub.ReplayRanges) > 0 && s.subscription(sub.Id) == nil {
+			for _, r := range sub.ReplayRanges {
+				part := s.logs[sub.Topic][r.Partition]
+				if r.StartOffset < part.base || r.EndOffset >= part.next {
+					return errors.New("replay outside retained log")
+				}
+			}
+		}
+	}
 	sortedTopics(catalog)
 	s.catalog = catalog
+	for id := range s.flows {
+		if s.subscription(id) == nil {
+			delete(s.flows, id)
+		}
+	}
 	s.version = version
+	s.signal()
 	return nil
 }

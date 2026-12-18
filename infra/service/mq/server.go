@@ -56,6 +56,8 @@ type Server struct {
 	writers         sync.WaitGroup
 	wake            chan struct{}
 	flows           map[string][]*flow
+	dirty           map[string]*pendingProgress
+	flushMu         sync.Mutex
 	engine          *diskEngine
 	lock            *flock.Flock
 	dir, nodeID     string
@@ -93,6 +95,7 @@ func openServer(ctx context.Context, dir, nodeID string, store catalogStore) (_ 
 	s.reserved = make(map[string]uint64)
 	s.wake = make(chan struct{}, 1)
 	s.flows = make(map[string][]*flow)
+	s.dirty = make(map[string]*pendingProgress)
 	defer func() {
 		if err != nil {
 			_ = s.Close()
@@ -229,14 +232,32 @@ func messageHash(msg *pb.Message) []byte {
 	return hash[:]
 }
 func validateTopic(t *pb.Topic) error {
-	if t == nil || !validName.MatchString(t.Name) || t.Partitions == 0 || t.Partitions > 64 || (t.Mode != pb.DeliveryMode_ORDERED && t.Mode != pb.DeliveryMode_CONCURRENT) || t.MaxInflightPerPartition == 0 || t.MaxInflightPerPartition > 64 || (t.Mode == pb.DeliveryMode_ORDERED && t.MaxInflightPerPartition != 1) || t.MaxBytes == 0 {
-		return errors.New("invalid topic, mode, partitions, capacity or concurrency")
+	if t == nil || !validName.MatchString(t.Name) || t.Partitions == 0 || t.Partitions > 64 || t.MaxBytes == 0 {
+		return errors.New("invalid topic, partitions or capacity")
+	}
+	if t.SyncMode != pb.SyncMode_SYNC && t.SyncMode != pb.SyncMode_ASYNC {
+		return errors.New("unknown topic sync mode")
+	}
+	switch t.Mode {
+	case pb.DeliveryMode_ORDERED:
+		if t.MaxInflightPerPartition != 1 {
+			return errors.New("ordered delivery requires one in-flight event per hash")
+		}
+	case pb.DeliveryMode_CONCURRENT:
+		if t.MaxInflightPerPartition == 0 || t.MaxInflightPerPartition > 64 {
+			return errors.New("concurrent in-flight limit must be in 1..64")
+		}
+	default:
+		return errors.New("unknown topic delivery mode")
 	}
 	return nil
 }
 func validateSubscription(sub *pb.Subscription, topic *pb.Topic) error {
 	if sub == nil || topic == nil || !validName.MatchString(sub.Id) || sub.Topic != topic.Name || !validService.MatchString(sub.TargetService) || !validMethod.MatchString(sub.TargetMethod) || sub.TargetService == "mq" || sub.TimeoutMs == 0 || sub.TimeoutMs > 60000 || sub.RetryIntervalMs < 10 || sub.RetryIntervalMs > 3600000 {
 		return errors.New("invalid subscription, target, timeout or retry interval")
+	}
+	if sub.BatchSize > 500 {
+		return errors.New("batch delivery supports at most 500 events")
 	}
 	seen := map[uint32]bool{}
 	for _, part := range sub.PausedPartitions {
