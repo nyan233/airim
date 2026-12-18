@@ -16,30 +16,37 @@ import (
 	"sync"
 )
 
-const metadataMagic = "AIRIMDQ1"
+const metadataMagic = "AIRIMDQ2"
 
 var checksumTable = crc32.MakeTable(crc32.Castagnoli)
 
 type position struct {
-	file, byte int64
-	size       uint32
+	byte int64
+	size uint32
+}
+
+type segment struct {
+	first     uint64
+	positions []position
 }
 
 // Queue retains NSQ's length-prefixed, segmented disk format and explicit
 // write positions. Reads are non-destructive: Channel acknowledgement, rather
-// than ReadChan delivery, controls progress. Each acknowledged append persists
-// the data and an atomic tail checkpoint. No background network or timer runs.
+// than ReadChan delivery, controls progress. Sync publishes the durable tail.
+// Buffered appends after that point are readable, but may be lost on restart.
 type Queue struct {
-	mu              sync.RWMutex
-	dir             string
-	maxBytesPerFile int64
-	maxMsgSize      uint32
-	writeFileNum    int64
-	writePos        int64
-	writeFile       *os.File
-	positions       []position
-	closed          bool
-	failure         error
+	mu                  sync.RWMutex
+	dir                 string
+	maxBytesPerFile     int64
+	maxMsgSize          uint32
+	writeFileNum        int64
+	writePos            int64
+	writeFile           *os.File
+	base, next, durable uint64
+	firstFile           int64
+	segments            []segment
+	closed              bool
+	failure             error
 }
 
 func Open(dir string, segmentBytes int64, maxMessageBytes uint32) (_ *Queue, err error) {
@@ -67,20 +74,26 @@ func Open(dir string, segmentBytes int64, maxMessageBytes uint32) (_ *Queue, err
 	if err != nil {
 		return nil, err
 	}
-	if len(meta) != 36 || string(meta[:8]) != metadataMagic || crc32.Checksum(meta[:32], checksumTable) != binary.BigEndian.Uint32(meta[32:]) {
+	legacy := len(meta) == 36 && string(meta[:8]) == "AIRIMDQ1"
+	if (!legacy && (len(meta) != 52 || string(meta[:8]) != metadataMagic)) || crc32.Checksum(meta[:len(meta)-4], checksumTable) != binary.BigEndian.Uint32(meta[len(meta)-4:]) {
 		return nil, errors.New("invalid diskqueue tail checkpoint")
 	}
 	d.writeFileNum = int64(binary.BigEndian.Uint64(meta[8:16]))
 	d.writePos = int64(binary.BigEndian.Uint64(meta[16:24]))
-	depth := binary.BigEndian.Uint64(meta[24:32])
-	if d.writeFileNum < 0 || d.writePos < 0 || (d.writePos == 0 && (d.writeFileNum != 0 || depth != 0)) {
+	tail := binary.BigEndian.Uint64(meta[24:32])
+	if !legacy {
+		d.base = binary.BigEndian.Uint64(meta[32:40])
+		d.firstFile = int64(binary.BigEndian.Uint64(meta[40:48]))
+	}
+	d.next = d.base
+	d.durable = tail
+	if d.firstFile < 0 || d.writeFileNum < d.firstFile || d.writePos < 0 || d.base > tail || (legacy && d.writePos == 0 && (tail != 0 || d.writeFileNum != 0)) {
 		return nil, errors.New("invalid diskqueue tail position")
 	}
-	var expected int64
+	expected := d.firstFile
 	for _, fileNum := range files {
-		if fileNum > d.writeFileNum || (d.writePos == 0 && depth == 0) {
-			// The atomic checkpoint is the acceptance boundary. Files after it
-			// contain only writes that were never acknowledged.
+		if fileNum < d.firstFile || fileNum > d.writeFileNum || (d.writePos == 0 && fileNum == d.writeFileNum) {
+			// Interrupted unlink or uncommitted append outside the durable bounds.
 			if err = os.Remove(d.fileName(fileNum)); err != nil {
 				return nil, err
 			}
@@ -94,7 +107,10 @@ func Open(dir string, segmentBytes int64, maxMessageBytes uint32) (_ *Queue, err
 			return nil, err
 		}
 	}
-	if uint64(len(d.positions)) != depth || (depth > 0 && expected != d.writeFileNum+1) {
+	if d.writePos != 0 {
+		expected--
+	}
+	if d.next != tail || expected != d.writeFileNum {
 		return nil, errors.New("HISTORY_LOST: diskqueue checkpoint exceeds retained history")
 	}
 	if err = SyncDirectory(dir); err != nil {
@@ -141,6 +157,9 @@ func (d *Queue) recoverFile(fileNum int64) (err error) {
 			return errors.New("HISTORY_LOST: diskqueue segment is shorter than committed tail")
 		}
 	}
+	if limit == 0 {
+		return errors.New("HISTORY_LOST: empty diskqueue segment")
+	}
 	for pos := int64(0); pos < limit; {
 		var header [4]byte
 		if _, err = f.ReadAt(header[:], pos); err != nil {
@@ -150,11 +169,11 @@ func (d *Queue) recoverFile(fileNum int64) (err error) {
 		if size < 4 || size-4 > d.maxMsgSize || pos+4+int64(size) > limit {
 			return errors.New("HISTORY_LOST: invalid committed diskqueue frame length")
 		}
-		p := position{file: fileNum, byte: pos, size: size}
+		p := position{byte: pos, size: size}
 		if _, err = readOne(f, p); err != nil {
 			return err
 		}
-		d.positions = append(d.positions, p)
+		d.record(fileNum, p)
 		pos += 4 + int64(size)
 	}
 	if info.Size() > limit {
@@ -166,13 +185,134 @@ func (d *Queue) recoverFile(fileNum int64) (err error) {
 	return nil
 }
 
+func (d *Queue) record(file int64, p position) {
+	if file == d.firstFile+int64(len(d.segments)) {
+		d.segments = append(d.segments, segment{first: d.next})
+	}
+	last := &d.segments[len(d.segments)-1]
+	last.positions = append(last.positions, p)
+	d.next++
+}
+
+func (d *Queue) BaseOffset() uint64 {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.base
+}
+
+// SegmentEnds returns exclusive ends, including the current writer.
+func (d *Queue) SegmentEnds() []uint64 {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	ends := make([]uint64, len(d.segments))
+	for i, seg := range d.segments {
+		ends[i] = seg.first + uint64(len(seg.positions))
+	}
+	return ends
+}
+
+// TrimBefore removes only whole segments. Persist the new lower bound before
+// unlinking anything, so Open can finish an interrupted deletion.
+func (d *Queue) TrimBefore(offset uint64) (err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return errors.New("diskqueue closed")
+	}
+	if d.failure != nil {
+		return d.failure
+	}
+	if offset > d.durable {
+		return errors.New("trim exceeds durable tail")
+	}
+	n := sort.Search(len(d.segments), func(i int) bool {
+		seg := &d.segments[i]
+		return seg.first+uint64(len(seg.positions)) > offset
+	})
+	if n == 0 {
+		return nil
+	}
+	defer func() {
+		if err != nil {
+			d.failure = err
+		}
+	}()
+	// Trim writes both bounds, so the current tail must also be safe.
+	if err = d.flush(); err != nil {
+		return err
+	}
+	old := d.firstFile
+	d.firstFile += int64(n)
+	if d.firstFile > d.writeFileNum {
+		if d.writeFile != nil {
+			err = d.writeFile.Close()
+			d.writeFile = nil
+			if err != nil {
+				return err
+			}
+		}
+		d.writeFileNum = d.firstFile
+		d.writePos = 0
+	}
+	last := d.segments[n-1]
+	d.base = last.first + uint64(len(last.positions))
+	clear(d.segments[:n])
+	d.segments = d.segments[n:]
+	if err = d.persistMetaData(); err != nil {
+		return err
+	}
+	for file := old; file < d.firstFile; file++ {
+		if err = os.Remove(d.fileName(file)); err != nil {
+			return err
+		}
+	}
+	return SyncDirectory(d.dir)
+}
+
 func (d *Queue) NextOffset() uint64 {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
-	return uint64(len(d.positions))
+	return d.next
 }
 
 func (d *Queue) Append(data []byte) (uint64, error) {
+	return d.AppendBatch([][]byte{data}, true)
+}
+
+func (d *Queue) DurableOffset() uint64 {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.durable
+}
+
+func (d *Queue) Sync() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return errors.New("diskqueue closed")
+	}
+	return d.flush()
+}
+
+// Called with d.mu held. A failed sync has an uncertain outcome; stop appends
+// until recovery reopens the last complete checkpoint.
+func (d *Queue) flush() error {
+	if d.failure != nil || d.durable == d.next {
+		return d.failure
+	}
+	if d.failure = d.writeFile.Sync(); d.failure != nil {
+		return d.failure
+	}
+	if d.failure = d.persistMetaData(); d.failure != nil {
+		return d.failure
+	}
+	d.durable = d.next
+	return nil
+}
+
+// AppendBatch packs adjacent frames into one write per segment. The returned
+// first offset is meaningful only on success. Rotation seals the previous file.
+func (d *Queue) AppendBatch(records [][]byte, syncNow bool) (uint64, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
@@ -181,36 +321,50 @@ func (d *Queue) Append(data []byte) (uint64, error) {
 	if d.failure != nil {
 		return 0, d.failure
 	}
-	if uint64(len(data)) > uint64(d.maxMsgSize) {
-		return 0, errors.New("diskqueue message exceeds limit")
+	for _, data := range records {
+		if uint64(len(data)) > uint64(d.maxMsgSize) {
+			return 0, errors.New("diskqueue message exceeds limit")
+		}
 	}
-	offset := uint64(len(d.positions))
-	if err := d.writeOne(data); err != nil {
-		d.failure = err
-		return 0, err
+	first := d.next
+	for len(records) > 0 {
+		if d.writePos > 0 && d.writePos+int64(len(records[0])+8) > d.maxBytesPerFile {
+			if err := d.flush(); err != nil {
+				return 0, err
+			}
+			if d.writeFile != nil {
+				d.failure = d.writeFile.Close()
+				d.writeFile = nil
+				if d.failure != nil {
+					return 0, d.failure
+				}
+			}
+			d.writeFileNum++
+			d.writePos = 0
+		}
+		var size, n int
+		for n < len(records) {
+			next := size + 8 + len(records[n])
+			if n > 0 && d.writePos+int64(next) > d.maxBytesPerFile {
+				break
+			}
+			size = next
+			n++
+		}
+		if d.failure = d.writeFrames(records[:n], size); d.failure != nil {
+			return 0, d.failure
+		}
+		records = records[n:]
 	}
-	if err := d.persistMetaData(); err != nil {
-		d.failure = err
-		return 0, err
+	if syncNow || d.next-d.durable >= 1000 {
+		if err := d.flush(); err != nil {
+			return 0, err
+		}
 	}
-	return offset, nil
+	return first, nil
 }
 
-// writeOne is adapted from NSQ's writeOne: rotate before an oversized frame,
-// encode the big-endian length and make a single write. A CRC protects each
-// payload, and fsync completes before the checkpoint can accept this frame.
-func (d *Queue) writeOne(data []byte) error {
-	totalBytes := int64(8 + len(data))
-	if d.writePos > 0 && d.writePos+totalBytes > d.maxBytesPerFile {
-		if d.writeFile != nil {
-			if err := d.writeFile.Close(); err != nil {
-				return err
-			}
-			d.writeFile = nil
-		}
-		d.writeFileNum++
-		d.writePos = 0
-	}
+func (d *Queue) writeFrames(records [][]byte, size int) error {
 	if d.writeFile == nil {
 		var err error
 		d.writeFile, err = os.OpenFile(d.fileName(d.writeFileNum), os.O_RDWR|os.O_CREATE, 0600)
@@ -218,38 +372,88 @@ func (d *Queue) writeOne(data []byte) error {
 			return err
 		}
 	}
-	frame := make([]byte, totalBytes)
-	binary.BigEndian.PutUint32(frame[:4], uint32(len(data)+4))
-	binary.BigEndian.PutUint32(frame[4:8], crc32.Checksum(data, checksumTable))
-	copy(frame[8:], data)
-	n, err := d.writeFile.WriteAt(frame, d.writePos)
-	if err == nil && n != len(frame) {
-		err = io.ErrShortWrite
+	buf := make([]byte, 0, size)
+	for _, data := range records {
+		buf = binary.BigEndian.AppendUint32(buf, uint32(len(data)+4))
+		buf = binary.BigEndian.AppendUint32(buf, crc32.Checksum(data, checksumTable))
+		buf = append(buf, data...)
 	}
+	n, err := d.writeFile.WriteAt(buf, d.writePos)
 	if err != nil {
 		return err
 	}
-	if err = d.writeFile.Sync(); err != nil {
-		return err
+	if n != len(buf) {
+		return io.ErrShortWrite
 	}
-	d.positions = append(d.positions, position{file: d.writeFileNum, byte: d.writePos, size: uint32(len(data) + 4)})
-	d.writePos += totalBytes
+	for _, data := range records {
+		d.record(d.writeFileNum, position{byte: d.writePos, size: uint32(len(data) + 4)})
+		d.writePos += int64(8 + len(data))
+	}
 	return nil
 }
 
-func (d *Queue) ReadAt(offset uint64) (_ []byte, err error) {
+// ReadBatch reuses the file descriptor and coalesces contiguous selected
+// offsets. A retry can leave holes, so never read the entire intervening span.
+func (d *Queue) ReadBatch(offsets []uint64) (_ [][]byte, err error) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
-	if d.closed || offset >= uint64(len(d.positions)) {
-		return nil, errors.New("diskqueue position unavailable")
+	var f *os.File
+	var current int64 = -1
+	defer func() {
+		if f != nil {
+			err = errors.Join(err, f.Close())
+		}
+	}()
+	out := make([][]byte, 0, len(offsets))
+	for len(offsets) > 0 {
+		off := offsets[0]
+		if d.closed || off < d.base || off >= d.next {
+			return nil, errors.New("diskqueue position unavailable")
+		}
+		i := sort.Search(len(d.segments), func(i int) bool { return d.segments[i].first > off }) - 1
+		file := d.firstFile + int64(i)
+		if current != file {
+			if f != nil {
+				if err = f.Close(); err != nil {
+					return nil, err
+				}
+			}
+			f, err = os.Open(d.fileName(file))
+			if err != nil {
+				return nil, err
+			}
+			current = file
+		}
+		seg := &d.segments[i]
+		ps := seg.positions[off-seg.first:]
+		n := 1
+		for n < len(ps) && n < len(offsets) && offsets[n] == off+uint64(n) {
+			n++
+		}
+		buf := make([]byte, ps[n-1].byte+int64(ps[n-1].size)+4-ps[0].byte)
+		if _, err = f.ReadAt(buf, ps[0].byte); err != nil {
+			return nil, err
+		}
+		for _, p := range ps[:n] {
+			frame := buf[:int(p.size)+4]
+			data, checkErr := checkFrame(frame, p)
+			if checkErr != nil {
+				return nil, checkErr
+			}
+			out = append(out, data)
+			buf = buf[len(frame):]
+		}
+		offsets = offsets[n:]
 	}
-	p := d.positions[offset]
-	f, err := os.Open(d.fileName(p.file))
+	return out, nil
+}
+
+func (d *Queue) ReadAt(offset uint64) ([]byte, error) {
+	frames, err := d.ReadBatch([]uint64{offset})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	return readOne(f, p)
+	return frames[0], nil
 }
 
 func readOne(f *os.File, p position) ([]byte, error) {
@@ -257,6 +461,10 @@ func readOne(f *os.File, p position) ([]byte, error) {
 	if _, err := f.ReadAt(frame, p.byte); err != nil {
 		return nil, err
 	}
+	return checkFrame(frame, p)
+}
+
+func checkFrame(frame []byte, p position) ([]byte, error) {
 	if binary.BigEndian.Uint32(frame[:4]) != p.size || crc32.Checksum(frame[8:], checksumTable) != binary.BigEndian.Uint32(frame[4:8]) {
 		return nil, errors.New("HISTORY_LOST: diskqueue frame checksum mismatch")
 	}
@@ -264,12 +472,14 @@ func readOne(f *os.File, p position) ([]byte, error) {
 }
 
 func (d *Queue) persistMetaData() error {
-	var meta [36]byte
+	var meta [52]byte
 	copy(meta[:8], metadataMagic)
 	binary.BigEndian.PutUint64(meta[8:16], uint64(d.writeFileNum))
 	binary.BigEndian.PutUint64(meta[16:24], uint64(d.writePos))
-	binary.BigEndian.PutUint64(meta[24:32], uint64(len(d.positions)))
-	binary.BigEndian.PutUint32(meta[32:], crc32.Checksum(meta[:32], checksumTable))
+	binary.BigEndian.PutUint64(meta[24:32], d.next)
+	binary.BigEndian.PutUint64(meta[32:40], d.base)
+	binary.BigEndian.PutUint64(meta[40:48], uint64(d.firstFile))
+	binary.BigEndian.PutUint32(meta[48:], crc32.Checksum(meta[:48], checksumTable))
 	return WriteFile(filepath.Join(d.dir, "queue.diskqueue.meta.dat"), meta[:])
 }
 
@@ -284,10 +494,11 @@ func (d *Queue) Close() error {
 		return nil
 	}
 	d.closed = true
+	err := d.flush()
 	if d.writeFile != nil {
-		return d.writeFile.Close()
+		err = errors.Join(err, d.writeFile.Close())
 	}
-	return nil
+	return err
 }
 
 // WriteFile follows NSQ's temp-file + fsync + rename metadata protocol, with
