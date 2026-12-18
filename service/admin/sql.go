@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
+	dbpb "github.com/nyan233/airim/infra/database/pb"
 	"github.com/nyan233/airim/infra/rpc"
-	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	"github.com/nyan233/airim/service/admin/client/pb"
 )
 
@@ -21,40 +22,41 @@ func (s *Server) ExecuteSQL(ctx context.Context, req *pb.ExecuteSQLRequest) (*pb
 	if strings.TrimSpace(req.GetSql()) == "" {
 		return nil, reject(pb.ErrorCode_ADMIN_INVALID_ARGUMENT, "SQL required")
 	}
-	raw := &dbpb.RawRequest{}
+	name := s.db.DatabaseName()
+	var rows *dbpb.SelectResponse
+	var changed db.Result
 	if req.GetWrite() {
 		if !validReason(req.GetReason()) {
 			return nil, reject(pb.ErrorCode_ADMIN_INVALID_ARGUMENT, "write reason required (up to 512 bytes)")
 		}
-		raw.Sql = req.GetSql()
+		changed, err = s.db.ExecuteSQL(ctx, req.GetSql())
 	} else {
-		raw.Query = req.GetSql()
+		rows, err = s.db.QueryRaw(ctx, req.GetSql())
 	}
-	result, err := s.database.Raw(ctx, raw)
 	if err != nil {
+		var failure *db.OperationError
+		if errors.As(err, &failure) {
+			return nil, &rpc.RemoteError{Source: "database", Code: int32(failure.Code), Message: failure.Message}
+		}
 		return nil, err
 	}
-	if f := result.GetFailure(); f != nil {
-		return nil, &rpc.RemoteError{Source: "database", Code: int32(f.GetCode()), Message: f.GetMessage()}
-	}
 	if req.GetWrite() {
-		audit(ctx, actor.Id, "execute_sql", result.GetDatabase(), req.GetReason())
+		audit(ctx, actor.Id, "execute_sql", name, req.GetReason())
 		return &pb.ExecuteSQLResponse{
-			Database:     result.GetDatabase(),
-			RowsAffected: strconv.FormatInt(result.GetRowsAffected(), 10),
-			LastInsertId: strconv.FormatInt(result.GetLastInsertId(), 10),
+			Database:     name,
+			RowsAffected: strconv.FormatInt(changed.RowsAffected, 10),
+			LastInsertId: strconv.FormatInt(changed.LastInsertID, 10),
 		}, nil
 	}
-	return sqlRows(result)
+	return sqlRows(name, rows)
 }
 
-func sqlRows(result *dbpb.MutationResponse) (*pb.ExecuteSQLResponse, error) {
-	set := result.GetResultSet()
+func sqlRows(name string, set *dbpb.SelectResponse) (*pb.ExecuteSQLResponse, error) {
 	if set == nil {
-		return nil, errors.New("database.Raw returned no result set")
+		return nil, errors.New("database query returned no result set")
 	}
 	out := &pb.ExecuteSQLResponse{
-		Database: result.GetDatabase(), Columns: set.GetColumns(), Truncated: set.GetTruncated(),
+		Database: name, Columns: set.GetColumns(), Truncated: set.GetTruncated(),
 	}
 	for _, row := range set.GetRows() {
 		display := &pb.SQLRow{Cells: make([]*pb.SQLCell, len(row.GetValues()))}
@@ -76,7 +78,7 @@ func sqlRows(result *dbpb.MutationResponse) (*pb.ExecuteSQLResponse, error) {
 			case *dbpb.Value_TimeValue:
 				cell.Value = x.TimeValue.AsTime().Format(time.RFC3339Nano)
 			default:
-				return nil, errors.New("database.Raw returned an unsupported value")
+				return nil, errors.New("database query returned an unsupported value")
 			}
 			display.Cells[i] = cell
 		}

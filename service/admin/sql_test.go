@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	dbpb "github.com/nyan233/airim/infra/database/pb"
 	"github.com/nyan233/airim/infra/rpc"
-	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	"github.com/nyan233/airim/service/admin/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 	"google.golang.org/protobuf/proto"
@@ -28,7 +28,7 @@ func TestSQLResultJSON(t *testing.T) {
 			{Kind: &dbpb.Value_TimeValue{TimeValue: timestamppb.New(stamp)}},
 		}}},
 	}
-	got, err := sqlRows(&dbpb.MutationResponse{Database: "test", ResultSet: set})
+	got, err := sqlRows("test", set)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	dbpb "github.com/nyan233/airim/infra/database/pb"
 	"github.com/nyan233/airim/infra/rpc"
-	dbpb "github.com/nyan233/airim/infra/service/database/client/pb"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
@@ -64,6 +64,16 @@ func (g gateway) post(t *testing.T, route string, req any, out response) (int, e
 		return 0, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized {
+		var failure struct {
+			Status *gatewaypb.Status `json:"status"`
+		}
+		data, err := io.ReadAll(res.Body)
+		if err != nil || jjs.Unmarshal(data, &failure) != nil || failure.Status == nil || failure.Status.RPCError() == nil {
+			return res.StatusCode, fmt.Errorf("%s: missing gateway error", route)
+		}
+		return res.StatusCode, failure.Status.RPCError()
+	}
 	if res.StatusCode != http.StatusOK {
 		return res.StatusCode, fmt.Errorf("%s: HTTP %d (request ID %s)", route, res.StatusCode, res.Header.Get("X-Request-ID"))
 	}
@@ -177,7 +187,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	if tables.Database == "" || len(tables.Columns) != 1 || len(tables.Rows) == 0 {
 		t.Fatal("SQL console did not return the database catalog")
 	}
-	if status, _ := business.post(t, "database/Raw", &dbpb.RawRequest{Query: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}); status != http.StatusNotFound {
+	if status, _ := business.post(t, "database/Raw", &pb.ExecuteSQLRequest{Sql: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}); status != http.StatusNotFound {
 		t.Fatalf("public gateway database.Raw returned HTTP %d", status)
 	}
 	sql.Sql = "SELECT * FROM nonexistent_sql_console_table"
@@ -233,7 +243,7 @@ func TestComposeAdminManagement(t *testing.T) {
 			}
 		} else {
 			var remote *rpc.RemoteError
-			if !errors.As(account.RPCError(), &remote) || remote.Source != "admin" || remote.Code != int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED) {
+			if !errors.As(account.RPCError(), &remote) || res.StatusCode != http.StatusUnauthorized || remote.Source != "gateway" || remote.Code != int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED) {
 				t.Fatalf("wrong credential source accepted: %s", data)
 			}
 		}
@@ -261,7 +271,7 @@ func TestComposeAdminManagement(t *testing.T) {
 		Account: "root", Password: imPassword, DeviceInstanceId: "ci-admin-im-root", InvitationCode: code,
 	}, im)
 	rejected(t, admin, "admin/Login", &pb.LoginRequest{Account: "root", Password: imPassword}, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-	rejected(t, business, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, business, "admin/ListUsers", &pb.ListUsersRequest{SessionToken: im.SessionToken}, &pb.UsersResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
 
 	rejected(t, business, "user/Register", &userpb.RegisterRequest{
 		Account: "ci_invitation_reuse", Password: imPassword, InvitationCode: code,
@@ -270,8 +280,8 @@ func TestComposeAdminManagement(t *testing.T) {
 		SessionToken: rootToken, Code: code, Reason: "attempt to revoke a used invitation",
 	}, &pb.InvitationCodeResponse{}, "user", int32(userpb.ErrorCode_USER_INVITATION_CODE_USED))
 	rejected(t, admin, "admin/Login", initial, &pb.SessionResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: bootstrap.SessionToken}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
-	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: rootToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: bootstrap.SessionToken}, &pb.AccountResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: rootToken}, &userpb.MyProfileResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
 
 	staff := &pb.AccountResponse{}
 	const tempPassword = "ci-staff-temporary-password"
@@ -324,11 +334,11 @@ func TestComposeAdminManagement(t *testing.T) {
 	if !disabled.GetUser().GetDisabled() {
 		t.Fatal("IM account was not disabled")
 	}
-	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
 	rejected(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{}, "user", int32(userpb.ErrorCode_USER_ACCOUNT_DISABLED))
 	disable.Disabled = proto.Bool(false)
 	ok(t, admin, "admin/UpdateUser", disable, &pb.UserResponse{})
-	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "user", int32(userpb.ErrorCode_USER_UNAUTHENTICATED))
+	rejected(t, business, "user/GetMyProfile", &userpb.GetMyProfileRequest{SessionToken: im.SessionToken}, &userpb.MyProfileResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
 	ok(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{})
 
 	nodes := &pb.NodesResponse{}
@@ -412,5 +422,5 @@ func TestComposeAdminManagement(t *testing.T) {
 		AccountId: root.Account.Id, Disabled: true, Reason: "root protection test"}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
 	ok(t, admin, "admin/SetAccountDisabled", &pb.SetAccountDisabledRequest{SessionToken: rootToken,
 		AccountId: staffID, Disabled: true, Reason: "disable test account"}, &pb.AccountResponse{})
-	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: staffToken}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_UNAUTHENTICATED))
+	rejected(t, admin, "admin/Me", &pb.SessionRequest{SessionToken: staffToken}, &pb.AccountResponse{}, "gateway", int32(gatewaypb.ErrorCode_GATEWAY_UNAUTHENTICATED))
 }

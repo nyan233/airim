@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/logquery"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	gateway "github.com/nyan233/airim/infra/service/gateway/client"
 	metakv "github.com/nyan233/airim/infra/service/metakv/client"
 	mq "github.com/nyan233/airim/infra/service/mq/client"
@@ -26,7 +26,6 @@ const initialPassword = "123456"
 type Server struct {
 	sessions    valkey.Client
 	db          *db.ORM
-	database    *db.Client
 	users       *user.Client
 	gateway     *gateway.Client
 	permissions *permission.Client
@@ -37,14 +36,22 @@ type Server struct {
 	registry    []rpc.Service
 }
 
-func NewFromEnv(ctx context.Context) (*Server, error) {
+func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	registry, err := rpc.LoadServices()
 	if err != nil {
 		return nil, err
 	}
-	databaseAddr := os.Getenv("AIRIM_DATABASE_ADDR")
+	orm, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = orm.Close()
+		}
+	}()
 	s := &Server{
-		db: db.NewORM(databaseAddr), database: db.NewClient(databaseAddr),
+		db:          orm,
 		users:       user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		permissions: permission.NewClient(os.Getenv("AIRIM_PERMISSION_ADDR")), registry: registry,
 		mq: mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")),
@@ -80,7 +87,10 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) Close() { s.sessions.Close() }
+func (s *Server) Close() {
+	s.sessions.Close()
+	_ = s.db.Close()
+}
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}

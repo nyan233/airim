@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	db "github.com/nyan233/airim/infra/service/database/client"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
 	permissionpb "github.com/nyan233/airim/infra/service/permission/client/pb"
 	"github.com/nyan233/airim/infra/session"
