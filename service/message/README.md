@@ -26,6 +26,7 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 | `message_multi_block` | `message_multi_block_000` 至 `message_multi_block_255` | 流式内容和结束块 |
 | 会话目录、群聊目录、设备游标、已读状态 | 各一张表 | 定位会话、分页和同步进度 |
 | 群通知、Bot 业务事件 | 各一张表 | 按到期时间查询待办 |
+| `message_push_retry` | 消息库单表 | 只保存 MQ 未确认的私聊通知 |
 
 [分片键](../../infra/database/routing.go)为会话内部 ID。私聊双方按较小、较大用户 ID 定位同一会话。群聊使用群流 ID 的相反数。[哈希函数](../../infra/database/shard.go)取有符号 ID 的补码，按小端序编码为 8 字节，计算 CRC32-IEEE 后对 256 取余。例如 `42` 落在 `247`，`-42` 落在 `097`。变更算法、编码或分表数都需要迁移数据。
 
@@ -33,13 +34,22 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 
 ## 私聊推送
 
-[早期直推测试](../../docs/IM_MQTT_DIRECT_35.md)仍经过 database 中间件。改为直连 PostgreSQL 并换用 fib 后，[10 万台在线私聊压测](../../docs/IM_DM_100K_35.md)的两轮 400 QPS 短测均送达双方，450 QPS 时直推队列满，部分通知被丢弃。
+[早期直推测试](../../docs/IM_MQTT_DIRECT_35.md)仍经过 database 中间件。改为直连 PostgreSQL 并换用 fib 后，[10 万台在线私聊压测](../../docs/IM_DM_100K_35.md)的两轮 400 QPS 短测均送达双方，450 QPS 时直推队列满，部分通知被丢弃。[批量推送复测](../../docs/IM_DM_BATCH_35.md)中，三轮 450 QPS 各持续 60 秒，收发双方共收到 162,000 次通知，无丢弃或重复，收件 P95 为 414～540 ms。切换到 [持久化 MQ 后复测](../../docs/IM_DM_MQ_35.md)，相同发起速率下三轮合计窗口内成功吞吐降至 225.31 QPS，收件 P95 为 9.69 秒。
 
-新消息、撤回、已读状态与私聊分块提示通过 [writeWithHints](direct.go) 在提交成功后交给进程内的推送协程。事务冲突重试时清空上次的提示，重复请求命中已有消息、重复撤回、已读状态无变化或事务失败时不再生成提示。已读状态发给自己的在线设备。对端回执须双方允许共享，投递前再次核实。
+[逻辑分片与异步批写复测](../../docs/IM_DM_MQ_HASH_35.md)的窗口内成功吞吐为 449.58 QPS，收件 P95 为 352 ms。上述压测均在取消发送本机回推前完成。后续单账号单设备压测应分别核对收件端送达和发送本机零回推，多端场景还要核对发送账号的其他在线设备。
 
-每个 message 实例启动 16 个推送协程，最多缓冲 2,048 份提示。一次私聊新消息通常产生两份。推送沿用服务生命周期，单次最多 5 秒。队列满时直接跳过本次提示，推送失败不影响已提交的消息，也不触发服务端持久化重试。进程退出、提交结果未知等情况也可能漏发。设备重连或在线期间每分钟通过[客户端核心](../../client/core/realtime.go)按游标同步。客户端按消息 ID 合并，不能假设通知按发送顺序到达。
+1. [写入事务](direct.go)只收集本次提交的提示。事务重试会清空上次的提示，回滚和幂等命中不会重复发布。提交后调用 `PublishBatch`，收发双方各有一个事件。`partition_key` 保存目标用户 ID 的十进制字符串，`hash` 使用该字符串的 MurmurHash3 64 位值。发送方的 `message.new` 事件还携带来自认证会话的 `exclude_device_id`，随 MQ 重投和数据库补发保留。该字段只用于调度，发给设备的 MQTT 载荷不包含它。
+2. 主题 `message.private.push.v2` 使用一条物理日志。`message-private-push-v2` 采用并发消费，最多同时处理 16 个批次，每批至多 500 条。MQ 在预取窗口里按用户 hash 归组，调用内部接口 [HandlePrivatePush](push.go)。`Send` 已把提交的消息返回发送设备，客户端直接合并到本地。对每台设备先排除它自己发出的 `message.new`，再按会话取该批剩余消息的最大序号，将多个会话合入一个 `updates` 列表。同账号的其他有效在线设备和收件人的有效在线设备正常接收。没有来源设备的旧事件仍同步所有有效在线设备。同一用户可有多批在途，客户端按会话取最大序号，不依赖批次顺序。例如同一批中会话 A 收到 201，手机又发出 203，会话 B 收到 9。手机收到 A 到 201、B 到 9 的通知，电脑收到 A 到 203、B 到 9 的通知。
+3. 单独投递撤回、已读和每个内容块。已读回执在消费时复查双方共享设置。Message 通过 MQTT 和 User 的批量接口查询在线设备及有效登录，按节点定向发布。MQTT 发布只访问本地连接。已经离线的设备后续按游标同步。
+4. MQ 按输入事件逐条确认。用户通知调度失败时，该通知覆盖的输入都返回可重试状态。传输结果不明或 MQ 重启后遗留的在途通知允许重投。重试可能重复抵达，客户端按会话和消息 ID 合并。MQ 确认只表示调度已完成，设备保存进度由同步接口单独确认。
 
-[监控指标](../../infra/metrics/README.md)中，`airim_message_direct_pending` 包括排队中及执行中的提示，`airim_message_direct_dropped_total` 记录队列溢出，`airim_message_direct_failed_total` 记录投递返回错误。指标无法证明设备收到提示，压测另行核对真实 MQTT 收件。
+### 投递失败和升级
+
+- 私聊通知主题显式启用 `ASYNC` 和 `retry_unknown`。正常接收只等写入页缓存。MQ 每 100 ms 或累计至少 1,000 条同步消息，滚动文件和正常退出也会同步。异常退出可能丢失尚未同步的提示，或重投已送达的提示。消息正文已在 PG 提交，可由客户端同步补齐。
+- 发送接口在 PG 提交后等待 MQ 接收结果，单次发布超时 2 秒。MQ 只确认部分事件时，Message 仅把未确认事件写入 `message_push_retry`，启动或收到失败信号后补发，复用原事件 ID。无失败时不轮询该表。PG 提交与 MQ 发布之间仍有进程崩溃窗口，两者都无法保存提示时依赖客户端重连及每分钟一次的补同步。推送失败不改变消息写入结果。
+- 观测 [Message 指标](direct.go) `airim_message_push_published_total`、`deferred_total`、`lost_total`、`consumed_total`、`notifications_total`、`retry_total`（同一前缀）。其中 `notifications_total` 统计合并后的用户通知任务，实际 MQTT 投递量还取决于设备数和本机过滤。在 MQ 查看订阅各分片积压和阻塞状态。当前主题初始容量为 8 GiB，按业务消息 PB 计量，MQ 默认在整段连续确认后再保留一小时，随后释放历史和对应的内存索引。详见 [MQ 清理和日志](../../infra/service/mq/README.md#已确认消息的保留与排查)。容量耗尽会导致新发布失败，补发记录随之增长。
+- 先升级 MQ 和 MQTT，再切换 Message，确认 v2 订阅生效。旧主题和订阅保留，旧版 v1 积压和数据库里的待补发记录仍可处理。新事件只发布到 v2。Message 自动创建补发表。避免新旧 Message 混跑期间将批量回调分给旧实例。旧客户端仍能读取首个会话的 `peer_id`、`msg_id`，其他会话由定时同步补齐。新版 Go 核心继续接受旧格式通知。
+- [双节点进程测试](mqtt_cluster_test.go)暂停订阅后向两个私聊写入同一用户的 500 条提示，恢复后两台设备各收到一条通知，两个最新序号分别为 499 和 500。这是预先积压的聚合测试，实际合并率取决于每次调度前到达的同一用户的消息数量。
 
 新库不建 `message_outbox`。升级不删除、迁移或重放旧表里的私聊提示。如需投递剩余提示，可在旧实例停写后先清空待办再切换。群消息沿用 [message_group_outbox](delivery.go) 分页投递和重试，`message_bot_outbox` 仍用于后端 Bot 业务事件。
 
@@ -115,11 +125,12 @@ message ContactCardContent {
 | `message/Send` | 发送超时后，沿用原 `client_msg_id`、类型和正文重试，返回同一消息 ID。 |
 | `message/History` | 按 `before_msg_id` 倒序翻页，`cursor` 为本页最后一条 ID。 |
 | `message/Sync`、`message/ConfirmSync` | 默认从当前设备已确认位置开始补拉，客户端落盘后确认页末位置。用 `after=0` 可重新拉取。 |
+| `message/BatchSync` | 一次最多 50 个私聊，每页所有会话合计最多 50 条消息。`positions` 中每项指定 `peer_id` 和本地已保存的 `after`。仅在 `confirm_after=true` 时确认该位置。各页按请求顺序返回。 |
 | `message/ListConversations`、`message/ListGroupConversations` | 发现私聊与群聊，读取最新消息、设备游标及自己的已读位置。 |
 | `message/Revoke`、`message/CheckStatus` | 发送者可在五分钟内撤回，历史保留占位。客户端可查询消息的撤回状态及服务端检查时间。 |
 | `message/MarkRead`、`message/GetReadState` | 账号多个设备共享自己的连续已读前缀和跳读区间。私聊双方均开启公开已读时可查看对方进度。 |
 
-补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。群通知分批遍历成员并记录进度。私聊、群聊和流式消息提示共用 `user/client.PublishHint`，按在线设备的节点分组，通过 littlerpc 定向发送。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
+补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。群通知分批遍历成员并记录进度。推送调度在 Message 进程内运行。[调用方代码](../user/client/notify.go)用 `mqtt.BatchListDevices` 和 `user.ListActiveSessionDevices` 分别向数据所属服务查询在线设备与有效登录。同批次的通知按节点合并，定向调用 `mqtt.BatchPublish`。遇到连接代次变更时，仅刷新并重投失败的设备和事件。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
 
 密文消息保持与普通消息相同的排序和游标。信封使用设备 ID 和对应密钥包版本，初次提交时选中的对端设备均须在线。拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，由客户端实现加解密与指纹核验。
 
