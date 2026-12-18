@@ -611,6 +611,183 @@ class ContactCardContent extends $pb.GeneratedMessage {
   void clearUserSign() => $_clearField(4);
 }
 
+class CallContent extends $pb.GeneratedMessage {
+  factory CallContent({
+    $core.String? callId,
+    $core.bool? video,
+    $core.String? result,
+    $fixnum.Int64? durationMs,
+  }) {
+    final result$ = CallContent._();
+    if (callId != null) result$.callId = callId;
+    if (video != null) result$.video = video;
+    if (result != null) result$.result = result;
+    if (durationMs != null) result$.durationMs = durationMs;
+    return result$;
+  }
+
+  CallContent._();
+
+  factory CallContent.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallContent()..mergeFromBuffer(data, registry);
+  factory CallContent.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallContent()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CallContent',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: CallContent.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'callId')
+    ..aOB(2, _omitFieldNames ? '' : 'video')
+    ..aOS(3, _omitFieldNames ? '' : 'result')
+    ..aInt64(4, _omitFieldNames ? '' : 'durationMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallContent clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallContent copyWith(void Function(CallContent) updates) =>
+      super.copyWith((message) => updates(message as CallContent))
+          as CallContent;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CallContent() / CallContent.new instead')
+  static CallContent create() => CallContent._();
+  static $pb.GeneratedMessage $_createMessage() => CallContent._();
+  @$core.override
+  CallContent createEmptyInstance() => CallContent._();
+  @$core.pragma('dart2js:noInline')
+  static CallContent getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CallContent>(
+          CallContent.$_createMessage);
+  static CallContent? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get callId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set callId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCallId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCallId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get video => $_getBF(1);
+  @$pb.TagNumber(2)
+  set video($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVideo() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVideo() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get result => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set result($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasResult() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearResult() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get durationMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set durationMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDurationMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDurationMs() => $_clearField(4);
+}
+
+class RecordCallRequest extends $pb.GeneratedMessage {
+  factory RecordCallRequest({
+    $fixnum.Int64? callerId,
+    $fixnum.Int64? calleeId,
+    CallContent? call,
+  }) {
+    final result = RecordCallRequest._();
+    if (callerId != null) result.callerId = callerId;
+    if (calleeId != null) result.calleeId = calleeId;
+    if (call != null) result.call = call;
+    return result;
+  }
+
+  RecordCallRequest._();
+
+  factory RecordCallRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordCallRequest()..mergeFromBuffer(data, registry);
+  factory RecordCallRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordCallRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordCallRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
+      createEmptyInstance: RecordCallRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'callerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'calleeId')
+    ..aOM<CallContent>(3, _omitFieldNames ? '' : 'call',
+        subBuilder: CallContent.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordCallRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordCallRequest copyWith(void Function(RecordCallRequest) updates) =>
+      super.copyWith((message) => updates(message as RecordCallRequest))
+          as RecordCallRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RecordCallRequest() / RecordCallRequest.new instead')
+  static RecordCallRequest create() => RecordCallRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RecordCallRequest._();
+  @$core.override
+  RecordCallRequest createEmptyInstance() => RecordCallRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RecordCallRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RecordCallRequest>(
+          RecordCallRequest.$_createMessage);
+  static RecordCallRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get callerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set callerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCallerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCallerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get calleeId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set calleeId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCalleeId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCalleeId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  CallContent get call => $_getN(2);
+  @$pb.TagNumber(3)
+  set call(CallContent value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCall() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCall() => $_clearField(3);
+  @$pb.TagNumber(3)
+  CallContent ensureCall() => $_ensure(2);
+}
+
 enum MessageContent_Body {
   text,
   richText,
@@ -618,6 +795,7 @@ enum MessageContent_Body {
   link,
   encrypted,
   contactCard,
+  call,
   notSet
 }
 
@@ -629,6 +807,7 @@ class MessageContent extends $pb.GeneratedMessage {
     LinkContent? link,
     EncryptedContent? encrypted,
     ContactCardContent? contactCard,
+    CallContent? call,
   }) {
     final result = MessageContent._();
     if (text != null) result.text = text;
@@ -637,6 +816,7 @@ class MessageContent extends $pb.GeneratedMessage {
     if (link != null) result.link = link;
     if (encrypted != null) result.encrypted = encrypted;
     if (contactCard != null) result.contactCard = contactCard;
+    if (call != null) result.call = call;
     return result;
   }
 
@@ -657,13 +837,14 @@ class MessageContent extends $pb.GeneratedMessage {
     4: MessageContent_Body.link,
     5: MessageContent_Body.encrypted,
     6: MessageContent_Body.contactCard,
+    7: MessageContent_Body.call,
     0: MessageContent_Body.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'MessageContent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.message'),
       createEmptyInstance: MessageContent.$_createMessage)
-    ..oo(0, [1, 2, 3, 4, 5, 6])
+    ..oo(0, [1, 2, 3, 4, 5, 6, 7])
     ..aOM<TextContent>(1, _omitFieldNames ? '' : 'text',
         subBuilder: TextContent.$_createMessage)
     ..aOM<RichTextContent>(2, _omitFieldNames ? '' : 'richText',
@@ -676,6 +857,8 @@ class MessageContent extends $pb.GeneratedMessage {
         subBuilder: EncryptedContent.$_createMessage)
     ..aOM<ContactCardContent>(6, _omitFieldNames ? '' : 'contactCard',
         subBuilder: ContactCardContent.$_createMessage)
+    ..aOM<CallContent>(7, _omitFieldNames ? '' : 'call',
+        subBuilder: CallContent.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -706,6 +889,7 @@ class MessageContent extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
   @$pb.TagNumber(6)
+  @$pb.TagNumber(7)
   MessageContent_Body whichBody() =>
       _MessageContent_BodyByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(1)
@@ -714,6 +898,7 @@ class MessageContent extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
   @$pb.TagNumber(6)
+  @$pb.TagNumber(7)
   void clearBody() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -781,6 +966,17 @@ class MessageContent extends $pb.GeneratedMessage {
   void clearContactCard() => $_clearField(6);
   @$pb.TagNumber(6)
   ContactCardContent ensureContactCard() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  CallContent get call => $_getN(6);
+  @$pb.TagNumber(7)
+  set call(CallContent value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCall() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCall() => $_clearField(7);
+  @$pb.TagNumber(7)
+  CallContent ensureCall() => $_ensure(6);
 }
 
 class Entry extends $pb.GeneratedMessage {
@@ -4452,6 +4648,10 @@ class messageApi {
 
   messageApi(this._client);
 
+  $async.Future<MessageResponse> recordCall(
+          $pb.ClientContext? ctx, RecordCallRequest request) =>
+      _client.invoke<MessageResponse>(
+          ctx, 'message', 'RecordCall', request, MessageResponse());
   $async.Future<MessageResponse> sendAsBot(
           $pb.ClientContext? ctx, BotSendRequest request) =>
       _client.invoke<MessageResponse>(

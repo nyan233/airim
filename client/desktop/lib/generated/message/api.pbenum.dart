@@ -73,6 +73,7 @@ class Kind extends $pb.ProtobufEnum {
       Kind._(9, _omitEnumNames ? '' : 'KIND_CONTACT_CARD');
   static const Kind KIND_MULTI_BLOCK =
       Kind._(10, _omitEnumNames ? '' : 'KIND_MULTI_BLOCK');
+  static const Kind KIND_CALL = Kind._(11, _omitEnumNames ? '' : 'KIND_CALL');
 
   static const $core.List<Kind> values = <Kind>[
     KIND_UNSPECIFIED,
@@ -86,10 +87,11 @@ class Kind extends $pb.ProtobufEnum {
     KIND_ENCRYPTED,
     KIND_CONTACT_CARD,
     KIND_MULTI_BLOCK,
+    KIND_CALL,
   ];
 
   static final $core.List<Kind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 10);
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
   static Kind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
