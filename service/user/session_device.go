@@ -79,29 +79,28 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 		}
 	}
 	result := &pb.ActiveSessionDevicesResponse{}
-	now := s.now().Unix()
-	filter := func(tx db.Selector) error {
-		for _, id := range req.GetDeviceIds() {
-			session, err := db.First[model.SessionDevice](ctx, tx, equals("device_id", id),
-				db.Where{Column: "expires_at", Comparison: db.Greater, Value: now})
-			if err != nil {
-				return err
-			}
-			if session != nil {
-				result.DeviceIds = append(result.DeviceIds, id)
-			}
+	if len(req.GetDeviceIds()) == 0 {
+		return result, nil
+	}
+	var rows []model.SessionDevice
+	err := s.orm.Select(ctx, &rows, db.Query{
+		Columns: []string{"device_id"}, Distinct: true,
+		Where: []db.Where{db.In("device_id", req.DeviceIds),
+			{Column: "expires_at", Comparison: db.Greater, Value: s.now().Unix()}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	active := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		active[row.DeviceId] = true
+	}
+	for _, id := range req.DeviceIds {
+		if active[id] {
+			result.DeviceIds = append(result.DeviceIds, id)
 		}
-		return nil
 	}
-	// A single device needs just one SELECT. Keep a consistent snapshot
-	// across all lookups for multi-device deliveries.
-	var err error
-	if len(req.GetDeviceIds()) <= 1 {
-		err = filter(s.orm)
-	} else {
-		err = s.orm.Transact(ctx, true, func(tx *db.Tx) error { return filter(tx) })
-	}
-	return result, err
+	return result, nil
 }
 
 // RefreshSession rotates the token atomically and preserves the MQTT device.
