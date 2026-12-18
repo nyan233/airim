@@ -100,7 +100,7 @@ func awaitMQTT(ctx context.Context, token mqtt.Token) error {
 }
 
 func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) (bool, error) {
-	notifications := make(chan []byte, 128)
+	notifications := make(chan *mqttpb.Notification, 128)
 	overflow := make(chan struct{}, 1)
 	lost := make(chan error, 1)
 	client, err := newMQTTClient(ctx, auth, lost, &r.network)
@@ -110,8 +110,16 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 		err = awaitMQTT(connectCtx, client.Connect())
 		if err == nil {
 			err = awaitMQTT(connectCtx, client.Subscribe(auth.GetMqttTopic(), 1, func(_ mqtt.Client, msg mqtt.Message) {
+				n := new(mqttpb.Notification)
+				if err := proto.Unmarshal(msg.Payload(), n); err != nil {
+					r.emitErrorForSession(auth.GetSessionToken(), err)
+					return
+				}
+				if r.routeCall(auth.GetSessionToken(), n) {
+					return
+				}
 				select {
-				case notifications <- append([]byte(nil), msg.Payload()...):
+				case notifications <- n:
 				default:
 					select {
 					case overflow <- struct{}{}:
@@ -172,7 +180,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 		case <-overflow:
 			r.catchUp(ctx, auth.GetSessionToken())
 		case payload := <-notifications:
-			event, err := r.handleNotification(ctx, auth.GetSessionToken(), payload)
+			event, err := r.handleDecoded(ctx, auth.GetSessionToken(), payload)
 			if err != nil {
 				r.emitErrorForSession(auth.GetSessionToken(), err)
 			}
@@ -234,6 +242,9 @@ func (r *Runtime) handleNotification(ctx context.Context, token string, payload 
 	if err := proto.Unmarshal(payload, notification); err != nil {
 		return nil, fmt.Errorf("decode MQTT notification: %w", err)
 	}
+	return r.handleDecoded(ctx, token, notification)
+}
+func (r *Runtime) handleDecoded(ctx context.Context, token string, notification *mqttpb.Notification) (*clientpb.RuntimeEvent, error) {
 	event := &clientpb.RuntimeEvent{Kind: clientpb.EventKind_NOTIFICATION, EventId: notification.GetEventId(), Notification: notification}
 	if notification.GetSchemaVersion() != 1 {
 		return event, nil

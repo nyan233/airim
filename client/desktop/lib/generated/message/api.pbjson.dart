@@ -64,6 +64,7 @@ const Kind$json = {
     {'1': 'KIND_ENCRYPTED', '2': 8},
     {'1': 'KIND_CONTACT_CARD', '2': 9},
     {'1': 'KIND_MULTI_BLOCK', '2': 10},
+    {'1': 'KIND_CALL', '2': 11},
   ],
 };
 
@@ -72,7 +73,7 @@ final $typed_data.Uint8List kindDescriptor = $convert.base64Decode(
     'CgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABINCglLSU5EX1RFWFQQARISCg5LSU5EX1JJQ0'
     'hfVEVYVBACEg4KCktJTkRfSU1BR0UQAxIOCgpLSU5EX0FVRElPEAQSDgoKS0lORF9WSURFTxAF'
     'Eg0KCUtJTkRfRklMRRAGEg0KCUtJTkRfTElOSxAHEhIKDktJTkRfRU5DUllQVEVEEAgSFQoRS0'
-    'lORF9DT05UQUNUX0NBUkQQCRIUChBLSU5EX01VTFRJX0JMT0NLEAo=');
+    'lORF9DT05UQUNUX0NBUkQQCRIUChBLSU5EX01VTFRJX0JMT0NLEAoSDQoJS0lORF9DQUxMEAs=');
 
 @$core.Deprecated('Use textContentDescriptor instead')
 const TextContent$json = {
@@ -207,6 +208,46 @@ final $typed_data.Uint8List contactCardContentDescriptor = $convert.base64Decode
     'VzZXJfYXZhdGFyGAIgASgJUgp1c2VyQXZhdGFyEhsKCXVzZXJfbmFtZRgDIAEoCVIIdXNlck5h'
     'bWUSGwoJdXNlcl9zaWduGAQgASgJUgh1c2VyU2lnbg==');
 
+@$core.Deprecated('Use callContentDescriptor instead')
+const CallContent$json = {
+  '1': 'CallContent',
+  '2': [
+    {'1': 'call_id', '3': 1, '4': 1, '5': 9, '10': 'callId'},
+    {'1': 'video', '3': 2, '4': 1, '5': 8, '10': 'video'},
+    {'1': 'result', '3': 3, '4': 1, '5': 9, '10': 'result'},
+    {'1': 'duration_ms', '3': 4, '4': 1, '5': 3, '10': 'durationMs'},
+  ],
+};
+
+/// Descriptor for `CallContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List callContentDescriptor = $convert.base64Decode(
+    'CgtDYWxsQ29udGVudBIXCgdjYWxsX2lkGAEgASgJUgZjYWxsSWQSFAoFdmlkZW8YAiABKAhSBX'
+    'ZpZGVvEhYKBnJlc3VsdBgDIAEoCVIGcmVzdWx0Eh8KC2R1cmF0aW9uX21zGAQgASgDUgpkdXJh'
+    'dGlvbk1z');
+
+@$core.Deprecated('Use recordCallRequestDescriptor instead')
+const RecordCallRequest$json = {
+  '1': 'RecordCallRequest',
+  '2': [
+    {'1': 'caller_id', '3': 1, '4': 1, '5': 3, '10': 'callerId'},
+    {'1': 'callee_id', '3': 2, '4': 1, '5': 3, '10': 'calleeId'},
+    {
+      '1': 'call',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.CallContent',
+      '10': 'call'
+    },
+  ],
+};
+
+/// Descriptor for `RecordCallRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recordCallRequestDescriptor = $convert.base64Decode(
+    'ChFSZWNvcmRDYWxsUmVxdWVzdBIbCgljYWxsZXJfaWQYASABKANSCGNhbGxlcklkEhsKCWNhbG'
+    'xlZV9pZBgCIAEoA1IIY2FsbGVlSWQSLgoEY2FsbBgDIAEoCzIaLmFpcmltLm1lc3NhZ2UuQ2Fs'
+    'bENvbnRlbnRSBGNhbGw=');
+
 @$core.Deprecated('Use messageContentDescriptor instead')
 const MessageContent$json = {
   '1': 'MessageContent',
@@ -265,6 +306,15 @@ const MessageContent$json = {
       '9': 0,
       '10': 'contactCard'
     },
+    {
+      '1': 'call',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.CallContent',
+      '9': 0,
+      '10': 'call'
+    },
   ],
   '8': [
     {'1': 'body'},
@@ -279,7 +329,8 @@ final $typed_data.Uint8List messageContentDescriptor = $convert.base64Decode(
     'NvbnRlbnRIAFIFbWVkaWESMAoEbGluaxgEIAEoCzIaLmFpcmltLm1lc3NhZ2UuTGlua0NvbnRl'
     'bnRIAFIEbGluaxI/CgllbmNyeXB0ZWQYBSABKAsyHy5haXJpbS5tZXNzYWdlLkVuY3J5cHRlZE'
     'NvbnRlbnRIAFIJZW5jcnlwdGVkEkYKDGNvbnRhY3RfY2FyZBgGIAEoCzIhLmFpcmltLm1lc3Nh'
-    'Z2UuQ29udGFjdENhcmRDb250ZW50SABSC2NvbnRhY3RDYXJkQgYKBGJvZHk=');
+    'Z2UuQ29udGFjdENhcmRDb250ZW50SABSC2NvbnRhY3RDYXJkEjAKBGNhbGwYByABKAsyGi5haX'
+    'JpbS5tZXNzYWdlLkNhbGxDb250ZW50SABSBGNhbGxCBgoEYm9keQ==');
 
 @$core.Deprecated('Use entryDescriptor instead')
 const Entry$json = {
@@ -1286,6 +1337,12 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
   '1': 'message',
   '2': [
     {
+      '1': 'RecordCall',
+      '2': '.airim.message.RecordCallRequest',
+      '3': '.airim.message.MessageResponse',
+      '4': {}
+    },
+    {
       '1': 'SendAsBot',
       '2': '.airim.message.BotSendRequest',
       '3': '.airim.message.MessageResponse',
@@ -1412,7 +1469,11 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
 @$core.Deprecated('Use messageServiceDescriptor instead')
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     messageServiceBase$messageJson = {
-  '.airim.message.BotSendRequest': BotSendRequest$json,
+  '.airim.message.RecordCallRequest': RecordCallRequest$json,
+  '.airim.message.CallContent': CallContent$json,
+  '.airim.message.MessageResponse': MessageResponse$json,
+  '.airim.common.Status': $0.Status$json,
+  '.airim.message.Entry': Entry$json,
   '.airim.message.MessageContent': MessageContent$json,
   '.airim.message.TextContent': TextContent$json,
   '.airim.message.RichTextContent': RichTextContent$json,
@@ -1422,9 +1483,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.message.EncryptedContent': EncryptedContent$json,
   '.airim.message.DeviceEnvelope': DeviceEnvelope$json,
   '.airim.message.ContactCardContent': ContactCardContent$json,
-  '.airim.message.MessageResponse': MessageResponse$json,
-  '.airim.common.Status': $0.Status$json,
-  '.airim.message.Entry': Entry$json,
+  '.airim.message.BotSendRequest': BotSendRequest$json,
   '.airim.message.AppendBlockRequest': AppendBlockRequest$json,
   '.airim.message.StreamRef': StreamRef$json,
   '.airim.message.BlockResponse': BlockResponse$json,
@@ -1472,37 +1531,39 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
 
 /// Descriptor for `message`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List messageServiceDescriptor = $convert.base64Decode(
-    'CgdtZXNzYWdlEl0KCVNlbmRBc0JvdBIdLmFpcmltLm1lc3NhZ2UuQm90U2VuZFJlcXVlc3QaHi'
-    '5haXJpbS5tZXNzYWdlLk1lc3NhZ2VSZXNwb25zZSIRyvMYCWJsb2Nrcy5nb9DzGAESYQoLQXBw'
-    'ZW5kQmxvY2sSIS5haXJpbS5tZXNzYWdlLkFwcGVuZEJsb2NrUmVxdWVzdBocLmFpcmltLm1lc3'
-    'NhZ2UuQmxvY2tSZXNwb25zZSIRyvMYCWJsb2Nrcy5nb9DzGAESYwoMRmluaXNoU3RyZWFtEiIu'
-    'YWlyaW0ubWVzc2FnZS5GaW5pc2hTdHJlYW1SZXF1ZXN0GhwuYWlyaW0ubWVzc2FnZS5CbG9ja1'
-    'Jlc3BvbnNlIhHK8xgJYmxvY2tzLmdv0PMYARJgCgpMaXN0QmxvY2tzEiAuYWlyaW0ubWVzc2Fn'
-    'ZS5MaXN0QmxvY2tzUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuQmxvY2tzUmVzcG9uc2UiEcrzGA'
-    'libG9ja3MuZ2/Q8xgCEl4KDENhbmNlbFN0cmVhbRIdLmFpcmltLm1lc3NhZ2UuTWVzc2FnZVJl'
-    'cXVlc3QaHC5haXJpbS5tZXNzYWdlLkJsb2NrUmVzcG9uc2UiEcrzGAlibG9ja3MuZ2/Q8xgCEm'
-    'IKFEdldEJvdFZpc2libGVNZXNzYWdlEhcuYWlyaW0ubWVzc2FnZS5Cb3RFdmVudBoeLmFpcmlt'
-    'Lm1lc3NhZ2UuTWVzc2FnZVJlc3BvbnNlIhHK8xgJYmxvY2tzLmdv0PMYARJmChdHZXRDb252ZX'
-    'JzYXRpb25Cb3VuZGFyeRIXLmFpcmltLm1lc3NhZ2UuQm90RXZlbnQaHy5haXJpbS5tZXNzYWdl'
-    'LkJvdW5kYXJ5UmVzcG9uc2UiEcrzGAlibG9ja3MuZ2/Q8xgBEkgKBFNlbmQSGi5haXJpbS5tZX'
-    'NzYWdlLlNlbmRSZXF1ZXN0Gh4uYWlyaW0ubWVzc2FnZS5NZXNzYWdlUmVzcG9uc2UiBNDzGAIS'
-    'TQoGUmV2b2tlEh0uYWlyaW0ubWVzc2FnZS5NZXNzYWdlUmVxdWVzdBoeLmFpcmltLm1lc3NhZ2'
-    'UuTWVzc2FnZVJlc3BvbnNlIgTQ8xgCEkUKBFN5bmMSGi5haXJpbS5tZXNzYWdlLlN5bmNSZXF1'
-    'ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2UiBNDzGAISXwoJQmF0Y2hTeW5jEh8uYW'
-    'lyaW0ubWVzc2FnZS5CYXRjaFN5bmNSZXF1ZXN0GiAuYWlyaW0ubWVzc2FnZS5CYXRjaFN5bmNS'
-    'ZXNwb25zZSIPyvMYB3N5bmMuZ2/Q8xgCEmcKEUhhbmRsZVByaXZhdGVQdXNoEh4uYWlyaW0ubX'
-    'EuRGVsaXZlcnlCYXRjaFJlcXVlc3QaHy5haXJpbS5tcS5EZWxpdmVyeUJhdGNoUmVzcG9uc2Ui'
-    'EcrzGAlkaXJlY3QuZ2/Q8xgBEksKB0hpc3RvcnkSHS5haXJpbS5tZXNzYWdlLkhpc3RvcnlSZX'
-    'F1ZXN0GhsuYWlyaW0ubWVzc2FnZS5QYWdlUmVzcG9uc2UiBNDzGAISVQoLQ29uZmlybVN5bmMS'
-    'IS5haXJpbS5tZXNzYWdlLkNvbmZpcm1TeW5jUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuQ3Vyc2'
-    '9yUmVzcG9uc2UiBNDzGAISVQoLQ2hlY2tTdGF0dXMSIS5haXJpbS5tZXNzYWdlLkNoZWNrU3Rh'
-    'dHVzUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuU3RhdHVzUmVzcG9uc2UiBNDzGAISTQoITWFya1'
-    'JlYWQSHi5haXJpbS5tZXNzYWdlLk1hcmtSZWFkUmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuUmVh'
-    'ZFJlc3BvbnNlIgTQ8xgCElUKDEdldFJlYWRTdGF0ZRIiLmFpcmltLm1lc3NhZ2UuQ29udmVyc2'
-    'F0aW9uUmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuUmVhZFJlc3BvbnNlIgTQ8xgCElIKEUxpc3RD'
-    'b252ZXJzYXRpb25zEhouYWlyaW0ubWVzc2FnZS5MaXN0UmVxdWVzdBobLmFpcmltLm1lc3NhZ2'
-    'UuTGlzdFJlc3BvbnNlIgTQ8xgCEnsKFkxpc3RHcm91cENvbnZlcnNhdGlvbnMSLC5haXJpbS5t'
-    'ZXNzYWdlLkxpc3RHcm91cENvbnZlcnNhdGlvbnNSZXF1ZXN0Gi0uYWlyaW0ubWVzc2FnZS5MaX'
-    'N0R3JvdXBDb252ZXJzYXRpb25zUmVzcG9uc2UiBNDzGAISYwoOQXV0aG9yaXplTWVkaWESJC5h'
-    'aXJpbS5tZXNzYWdlLkF1dGhvcml6ZU1lZGlhUmVxdWVzdBolLmFpcmltLm1lc3NhZ2UuQXV0aG'
-    '9yaXplTWVkaWFSZXNwb25zZSIE0PMYARoN4PMYAejzGALw8xj0Aw==');
+    'CgdtZXNzYWdlEl8KClJlY29yZENhbGwSIC5haXJpbS5tZXNzYWdlLlJlY29yZENhbGxSZXF1ZX'
+    'N0Gh4uYWlyaW0ubWVzc2FnZS5NZXNzYWdlUmVzcG9uc2UiD8rzGAdjYWxsLmdv0PMYARJdCglT'
+    'ZW5kQXNCb3QSHS5haXJpbS5tZXNzYWdlLkJvdFNlbmRSZXF1ZXN0Gh4uYWlyaW0ubWVzc2FnZS'
+    '5NZXNzYWdlUmVzcG9uc2UiEcrzGAlibG9ja3MuZ2/Q8xgBEmEKC0FwcGVuZEJsb2NrEiEuYWly'
+    'aW0ubWVzc2FnZS5BcHBlbmRCbG9ja1JlcXVlc3QaHC5haXJpbS5tZXNzYWdlLkJsb2NrUmVzcG'
+    '9uc2UiEcrzGAlibG9ja3MuZ2/Q8xgBEmMKDEZpbmlzaFN0cmVhbRIiLmFpcmltLm1lc3NhZ2Uu'
+    'RmluaXNoU3RyZWFtUmVxdWVzdBocLmFpcmltLm1lc3NhZ2UuQmxvY2tSZXNwb25zZSIRyvMYCW'
+    'Jsb2Nrcy5nb9DzGAESYAoKTGlzdEJsb2NrcxIgLmFpcmltLm1lc3NhZ2UuTGlzdEJsb2Nrc1Jl'
+    'cXVlc3QaHS5haXJpbS5tZXNzYWdlLkJsb2Nrc1Jlc3BvbnNlIhHK8xgJYmxvY2tzLmdv0PMYAh'
+    'JeCgxDYW5jZWxTdHJlYW0SHS5haXJpbS5tZXNzYWdlLk1lc3NhZ2VSZXF1ZXN0GhwuYWlyaW0u'
+    'bWVzc2FnZS5CbG9ja1Jlc3BvbnNlIhHK8xgJYmxvY2tzLmdv0PMYAhJiChRHZXRCb3RWaXNpYm'
+    'xlTWVzc2FnZRIXLmFpcmltLm1lc3NhZ2UuQm90RXZlbnQaHi5haXJpbS5tZXNzYWdlLk1lc3Nh'
+    'Z2VSZXNwb25zZSIRyvMYCWJsb2Nrcy5nb9DzGAESZgoXR2V0Q29udmVyc2F0aW9uQm91bmRhcn'
+    'kSFy5haXJpbS5tZXNzYWdlLkJvdEV2ZW50Gh8uYWlyaW0ubWVzc2FnZS5Cb3VuZGFyeVJlc3Bv'
+    'bnNlIhHK8xgJYmxvY2tzLmdv0PMYARJICgRTZW5kEhouYWlyaW0ubWVzc2FnZS5TZW5kUmVxdW'
+    'VzdBoeLmFpcmltLm1lc3NhZ2UuTWVzc2FnZVJlc3BvbnNlIgTQ8xgCEk0KBlJldm9rZRIdLmFp'
+    'cmltLm1lc3NhZ2UuTWVzc2FnZVJlcXVlc3QaHi5haXJpbS5tZXNzYWdlLk1lc3NhZ2VSZXNwb2'
+    '5zZSIE0PMYAhJFCgRTeW5jEhouYWlyaW0ubWVzc2FnZS5TeW5jUmVxdWVzdBobLmFpcmltLm1l'
+    'c3NhZ2UuUGFnZVJlc3BvbnNlIgTQ8xgCEl8KCUJhdGNoU3luYxIfLmFpcmltLm1lc3NhZ2UuQm'
+    'F0Y2hTeW5jUmVxdWVzdBogLmFpcmltLm1lc3NhZ2UuQmF0Y2hTeW5jUmVzcG9uc2UiD8rzGAdz'
+    'eW5jLmdv0PMYAhJnChFIYW5kbGVQcml2YXRlUHVzaBIeLmFpcmltLm1xLkRlbGl2ZXJ5QmF0Y2'
+    'hSZXF1ZXN0Gh8uYWlyaW0ubXEuRGVsaXZlcnlCYXRjaFJlc3BvbnNlIhHK8xgJZGlyZWN0Lmdv'
+    '0PMYARJLCgdIaXN0b3J5Eh0uYWlyaW0ubWVzc2FnZS5IaXN0b3J5UmVxdWVzdBobLmFpcmltLm'
+    '1lc3NhZ2UuUGFnZVJlc3BvbnNlIgTQ8xgCElUKC0NvbmZpcm1TeW5jEiEuYWlyaW0ubWVzc2Fn'
+    'ZS5Db25maXJtU3luY1JlcXVlc3QaHS5haXJpbS5tZXNzYWdlLkN1cnNvclJlc3BvbnNlIgTQ8x'
+    'gCElUKC0NoZWNrU3RhdHVzEiEuYWlyaW0ubWVzc2FnZS5DaGVja1N0YXR1c1JlcXVlc3QaHS5h'
+    'aXJpbS5tZXNzYWdlLlN0YXR1c1Jlc3BvbnNlIgTQ8xgCEk0KCE1hcmtSZWFkEh4uYWlyaW0ubW'
+    'Vzc2FnZS5NYXJrUmVhZFJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLlJlYWRSZXNwb25zZSIE0PMY'
+    'AhJVCgxHZXRSZWFkU3RhdGUSIi5haXJpbS5tZXNzYWdlLkNvbnZlcnNhdGlvblJlcXVlc3QaGy'
+    '5haXJpbS5tZXNzYWdlLlJlYWRSZXNwb25zZSIE0PMYAhJSChFMaXN0Q29udmVyc2F0aW9ucxIa'
+    'LmFpcmltLm1lc3NhZ2UuTGlzdFJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLkxpc3RSZXNwb25zZS'
+    'IE0PMYAhJ7ChZMaXN0R3JvdXBDb252ZXJzYXRpb25zEiwuYWlyaW0ubWVzc2FnZS5MaXN0R3Jv'
+    'dXBDb252ZXJzYXRpb25zUmVxdWVzdBotLmFpcmltLm1lc3NhZ2UuTGlzdEdyb3VwQ29udmVyc2'
+    'F0aW9uc1Jlc3BvbnNlIgTQ8xgCEmMKDkF1dGhvcml6ZU1lZGlhEiQuYWlyaW0ubWVzc2FnZS5B'
+    'dXRob3JpemVNZWRpYVJlcXVlc3QaJS5haXJpbS5tZXNzYWdlLkF1dGhvcml6ZU1lZGlhUmVzcG'
+    '9uc2UiBNDzGAEaDeDzGAHo8xgC8PMY9AM=');

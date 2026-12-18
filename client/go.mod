@@ -12,6 +12,7 @@ require (
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/bot v0.0.0
+	github.com/nyan233/airim/service/call v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/group v0.0.0
 	github.com/nyan233/airim/service/key v0.0.0
@@ -56,3 +57,5 @@ replace github.com/nyan233/airim/infra => ../infra
 replace github.com/nyan233/airim/service/timeline => ../service/timeline
 
 replace github.com/nyan233/airim/service/bot => ../service/bot
+
+replace github.com/nyan233/airim/service/call => ../service/call

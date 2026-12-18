@@ -17,6 +17,7 @@ import (
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	botpb "github.com/nyan233/airim/service/bot/client/pb"
+	callpb "github.com/nyan233/airim/service/call/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	keypb "github.com/nyan233/airim/service/key/client/pb"
@@ -76,6 +77,7 @@ func canonicalGatewayURL(endpoint url.URL) string {
 
 // Public RPC allowlist defines the IM methods supported by this client.
 var publicRoutes = gatewayMethods(map[string]string{
+	"call":     "Invite Accept Reject Hangup Signal Sync",
 	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
 	"timeline": "GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility",
 	"contact":  "Get Apply Respond Remove Update List",
@@ -236,6 +238,7 @@ type GroupError = ServiceError[grouppb.ErrorCode]
 type KeyError = ServiceError[keypb.ErrorCode]
 type MediaError = ServiceError[mediapb.ErrorCode]
 type BotError = ServiceError[botpb.ErrorCode]
+type CallError = ServiceError[callpb.ErrorCode]
 type MessageError = ServiceError[messagepb.ErrorCode]
 
 func (e *ServiceError[Code]) Unwrap() error { return e.RemoteError }
@@ -265,6 +268,8 @@ func serviceError(err error) error {
 		return &MediaError{Code: mediapb.ErrorCode(remote.Code), RemoteError: remote}
 	case "bot":
 		return &BotError{Code: botpb.ErrorCode(remote.Code), RemoteError: remote}
+	case "call":
+		return &CallError{Code: callpb.ErrorCode(remote.Code), RemoteError: remote}
 	case "message":
 		return &MessageError{Code: messagepb.ErrorCode(remote.Code), RemoteError: remote}
 	default:

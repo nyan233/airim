@@ -1,6 +1,6 @@
 # airim
 
-airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、群组 `group`、媒体 `media`、设备公开密钥 `key`、朋友圈 `timeline`、机器人 `bot` 和管理服务 `admin`。
+airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包括账号与设备会话 `user`、联系人 `contact`、私聊与群聊 `message`、语音与视频通话 `call`、群组 `group`、媒体 `media`、设备公开密钥 `key`、朋友圈 `timeline`、机器人 `bot` 和管理服务 `admin`。
 
 [IM 业务架构](docs/IM_ARCHITECTURE.md) · [Timeline 朋友圈](docs/TIMELINE.md) · [机器人接入](service/bot/README.md) · [机器人框架设计](docs/BOT_PLATFORM.md)
 
@@ -65,4 +65,4 @@ sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 se
 - 正式部署使用 Docker Swarm stack。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。Compose 用于本地开发联调，本地构建的默认镜像标签为 `airim/<服务名>:dev`。
 - 服务通过[共享 ORM](infra/database/README.md) 直连 PostgreSQL，迁移用本地 `Raw`；申请上传通道通过 `AIRIM_STORAGE_APPLY_TOKEN` 配置凭证，user 服务启动时会通过 Raw 创建自己的表，代用户申请头像上传通道时复用同一个 `AIRIM_STORAGE_APPLY_TOKEN`。对外部署 storage 时将 `AIRIM_STORAGE_PUBLIC_URL` 设为客户端能访问的 HTTPS 地址，并配置相应的反向代理。
 
-目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md)、[admin](service/admin/README.md) 和 [services.json](services.json)。
+目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[call](service/call/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md)、[admin](service/admin/README.md) 和 [services.json](services.json)。

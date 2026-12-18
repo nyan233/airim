@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chat_model.dart';
 import '../core/desktop_proxy.dart';
 import '../l10n/strings.dart';
+import 'call_overlay.dart';
 import 'chat_shell.dart';
 import 'language.dart';
 import 'login_page.dart';
@@ -53,6 +54,9 @@ class AirimApp extends StatelessWidget {
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => session == null
+              ? child!
+              : CallOverlay(model: session, child: child!),
           home: session == null
               ? Builder(builder: startup!)
               : AnimatedBuilder(

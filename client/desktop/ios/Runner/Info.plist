@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan an AirIM QR code to view a public profile.</string>
+	<string>Scan QR codes and share video during AirIM calls.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Share your voice during AirIM calls.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleLocalizations</key>

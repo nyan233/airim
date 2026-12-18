@@ -162,6 +162,10 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 }
 
 func payloadOmission(method string, args []reflect.Value) string {
+	// Signaling contains network addresses, SDP and short-lived TURN credentials.
+	if strings.HasPrefix(method, "call.") {
+		return "call_signaling"
+	}
 	if method == "admin.ExecuteSQL" {
 		return "sql"
 	}

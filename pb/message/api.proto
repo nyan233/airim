@@ -10,6 +10,10 @@ service message {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.default_rate_per_second) = 500;
   option (airim.map_status_errors) = true;
+  rpc RecordCall(RecordCallRequest) returns (MessageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "call.go";
+  }
   rpc SendAsBot(BotSendRequest) returns (MessageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "blocks.go";
@@ -109,6 +113,7 @@ enum Kind {
   KIND_ENCRYPTED = 8;
   KIND_CONTACT_CARD = 9;
   KIND_MULTI_BLOCK = 10;
+  KIND_CALL = 11;
 }
 message TextContent { string text = 1; }
 message RichTextNode { string text = 1; int64 mention_user_id = 2; }
@@ -128,6 +133,17 @@ message ContactCardContent {
   string user_name = 3;
   string user_sign = 4;
 }
+message CallContent {
+  string call_id = 1;
+  bool video = 2;
+  string result = 3;
+  int64 duration_ms = 4;
+}
+message RecordCallRequest {
+  int64 caller_id = 1;
+  int64 callee_id = 2;
+  CallContent call = 3;
+}
 message MessageContent {
   oneof body {
     TextContent text = 1;
@@ -136,6 +152,7 @@ message MessageContent {
     LinkContent link = 4;
     EncryptedContent encrypted = 5;
     ContactCardContent contact_card = 6;
+    CallContent call = 7;
   }
 }
 message Entry {

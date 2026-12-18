@@ -49,6 +49,21 @@ class RichMessage extends StatelessWidget {
           selectable: selectable,
         );
       }
+      if (entry.content.hasCall() && entry.revokedAtMs == Int64.ZERO) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              entry.content.call.video
+                  ? Icons.videocam_outlined
+                  : Icons.call_outlined,
+              size: 19,
+            ),
+            const SizedBox(width: 8),
+            Flexible(child: Text(messageText(entry, context.l10n))),
+          ],
+        );
+      }
       if (entry.content.hasContactCard()) {
         final card = entry.content.contactCard;
         if (entry.msgId == Int64.ZERO) {

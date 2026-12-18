@@ -22,6 +22,8 @@ import 'api.pbjson.dart';
 export 'api.pb.dart';
 
 abstract class messageServiceBase extends $pb.GeneratedService {
+  $async.Future<$2.MessageResponse> recordCall(
+      $pb.ServerContext ctx, $2.RecordCallRequest request);
   $async.Future<$2.MessageResponse> sendAsBot(
       $pb.ServerContext ctx, $2.BotSendRequest request);
   $async.Future<$2.BlockResponse> appendBlock(
@@ -65,6 +67,8 @@ abstract class messageServiceBase extends $pb.GeneratedService {
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
+      case 'RecordCall':
+        return $2.RecordCallRequest();
       case 'SendAsBot':
         return $2.BotSendRequest();
       case 'AppendBlock':
@@ -113,6 +117,8 @@ abstract class messageServiceBase extends $pb.GeneratedService {
   $async.Future<$pb.GeneratedMessage> handleCall($pb.ServerContext ctx,
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
+      case 'RecordCall':
+        return recordCall(ctx, request as $2.RecordCallRequest);
       case 'SendAsBot':
         return sendAsBot(ctx, request as $2.BotSendRequest);
       case 'AppendBlock':

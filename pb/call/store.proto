@@ -1,0 +1,17 @@
+syntax = "proto3";
+package airim.call;
+import "call/api.proto";
+option go_package = "github.com/nyan233/airim/service/call/client/pb;pb";
+
+// Private, expiring Valkey snapshot. Never returned on the wire.
+message Stored {
+  Call call = 1;
+  string origin = 2;
+  string winner = 3;
+  repeated Signal outbound = 4;
+  repeated Signal inbound = 5;
+  int64 caller_seen = 6;
+  int64 callee_seen = 7;
+  int64 retry_at = 8;
+  uint32 attempts = 9;
+}

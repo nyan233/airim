@@ -81,6 +81,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
   final Map<int, Completer<Object?>> _pending = {};
   late SendPort _worker;
   late Isolate _isolate;
+  Isolate? _eventWorker;
   int _sequence = 0;
   bool _closed = false;
   @override
@@ -127,6 +128,12 @@ class NativeCore implements ClientCore, FailedMessageSource {
         proxyAddress,
       ]);
       await ready.future;
+      // A slow history or upload invocation must not block incoming calls.
+      core._eventWorker = await Isolate.spawn(_pollEvents, (
+        core._receive.sendPort,
+        library,
+        core._handle,
+      ));
       return core;
     } catch (_) {
       core._receive.close();
@@ -178,6 +185,11 @@ class NativeCore implements ClientCore, FailedMessageSource {
     // event polling or disabling a broken proxy.
     final data = input.writeToBuffer();
     final bytes = switch (route) {
+      _ when route.startsWith('call/') => await _independentCall(
+        _library,
+        _handle,
+        data,
+      ),
       'runtime/ProxyAvatar' => await _avatarCall(data),
       'runtime/TestProxy' ||
       'runtime/SetProxy' => await _independentCall(_library, _handle, data),
@@ -195,6 +207,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _eventWorker?.kill();
     try {
       await _send('close');
     } finally {
@@ -325,7 +338,9 @@ Future<Uint8List> _independentCall(
   int handle,
   Uint8List bytes,
 ) => Isolate.run(() {
-  final lib = DynamicLibrary.open(library);
+  final lib = library.isEmpty
+      ? DynamicLibrary.process()
+      : DynamicLibrary.open(library);
   try {
     return _request(
       lib.lookupFunction<_CallN, _CallD>('AirimCall'),
@@ -334,9 +349,31 @@ Future<Uint8List> _independentCall(
       bytes,
     );
   } finally {
-    lib.close();
+    if (library.isNotEmpty) lib.close();
   }
 });
+
+void _pollEvents((SendPort, String, int) args) {
+  final (parent, library, handle) = args;
+  final lib = library.isEmpty
+      ? DynamicLibrary.process()
+      : DynamicLibrary.open(library);
+  final output = _outputFor(lib);
+  final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
+  try {
+    while (true) {
+      final bytes = output((out, size) => next(handle, 500, out, size));
+      if (bytes.isNotEmpty) parent.send(['event', bytes]);
+    }
+  } catch (e) {
+    parent.send([
+      'event',
+      RuntimeEvent(kind: EventKind.ERROR, detail: e.toString()).writeToBuffer(),
+    ]);
+  } finally {
+    if (library.isNotEmpty) lib.close();
+  }
+}
 
 void _nativeWorker(List<Object> args) {
   final parent = args[0] as SendPort;
@@ -347,7 +384,6 @@ void _nativeWorker(List<Object> args) {
         : DynamicLibrary.open(library);
     final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpenWithState');
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
-    final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
     final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
     final output = _outputFor(lib);
     final proxyAddress = args[5] as String;
@@ -404,28 +440,10 @@ void _nativeWorker(List<Object> args) {
       calloc.free(handlePointer);
     }
     final commands = ReceivePort();
-    final timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      try {
-        for (var i = 0; i < 32; i++) {
-          final bytes = output((out, size) => next(handle, 0, out, size));
-          if (bytes.isEmpty) break;
-          parent.send(['event', bytes]);
-        }
-      } catch (e) {
-        parent.send([
-          'event',
-          RuntimeEvent(
-            kind: EventKind.ERROR,
-            detail: e.toString(),
-          ).writeToBuffer(),
-        ]);
-      }
-    });
     commands.listen((dynamic message) {
       final m = message as List;
       try {
         if (m[0] == 'close') {
-          timer.cancel();
           output((out, size) => close(handle, out, size));
           commands.close();
           parent.send(['result', m[1], null]);

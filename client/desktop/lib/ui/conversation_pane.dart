@@ -20,6 +20,7 @@ import 'conversation_settings.dart';
 import 'emoji_picker.dart';
 import 'media_bubble.dart';
 import 'media_composer.dart';
+import 'proxy_scope.dart';
 import 'theme.dart';
 
 class ConversationDraftController extends TextEditingController {
@@ -72,6 +73,38 @@ class _ConversationPaneState extends State<ConversationPane> {
   Set<String> get selectedDevices => draft._selectedDevices;
   bool get isBot =>
       c.groupId.isEmpty && m.profiles['${c.peerId}']?.isBot == true;
+  Future<void> _dial(bool video) async {
+    if (privateSend || isBot || c.groupId.isNotEmpty) return;
+    final peer = c.peerId, calls = m.calls;
+    if (ProxyScope.of(context)?.notifier?.value.enabled == true) {
+      final l = context.l10n;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(l.callProxyNotice),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(video ? l.callVideo : l.callAudio),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          proceed != true ||
+          peer != c.peerId ||
+          calls != m.calls ||
+          privateSend) {
+        return;
+      }
+    }
+    await calls.dial(peer, video);
+  }
+
   Future<void> robots() async {
     if (privateSend || sending) return;
     final choice = await botHub(context, m, chat: c);
@@ -249,6 +282,30 @@ class _ConversationPaneState extends State<ConversationPane> {
                       icon: const Icon(Icons.smart_toy_outlined, size: 22),
                     ),
                   if (!widget.mobile && c.groupId.isEmpty && !isBot)
+                    ListenableBuilder(
+                      listenable: draft,
+                      builder: (_, _) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final video in [false, true])
+                            IconButton(
+                              onPressed: privateSend
+                                  ? null
+                                  : () => _dial(video),
+                              tooltip: video
+                                  ? context.l10n.callVideo
+                                  : context.l10n.callAudio,
+                              icon: Icon(
+                                video
+                                    ? Icons.videocam_outlined
+                                    : Icons.call_outlined,
+                                size: 22,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     IconButton(
                       onPressed: settings,
                       tooltip: context.l10n.chatPrivacy,
@@ -361,6 +418,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     tooltip: context.l10n.chatActions,
     onSelected: (action) {
       switch (action) {
+        case 'audioCall':
+        case 'videoCall':
+          unawaited(_dial(action == 'videoCall'));
         case 'bots':
           unawaited(robots());
         case 'profile':
@@ -379,6 +439,16 @@ class _ConversationPaneState extends State<ConversationPane> {
       if (c.groupId.isNotEmpty)
         PopupMenuItem(value: 'invite', child: Text(context.l10n.inviteMembers))
       else if (!isBot) ...[
+        if (!privateSend) ...[
+          PopupMenuItem(
+            value: 'audioCall',
+            child: Text(context.l10n.callAudio),
+          ),
+          PopupMenuItem(
+            value: 'videoCall',
+            child: Text(context.l10n.callVideo),
+          ),
+        ],
         PopupMenuItem(value: 'profile', child: Text(context.l10n.viewProfile)),
         PopupMenuItem(
           value: 'settings',

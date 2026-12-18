@@ -1,0 +1,108 @@
+syntax = "proto3";
+package airim.call;
+import "common/error.proto";
+import "options/method.proto";
+option go_package = "github.com/nyan233/airim/service/call/client/pb;pb";
+
+service call {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
+  option (airim.map_status_errors) = true;
+  rpc Invite(InviteRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+    option (airim.rate_per_second) = 2;
+  }
+  rpc Accept(ActionRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+  }
+  rpc Reject(ActionRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+  }
+  rpc Hangup(ActionRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+  }
+  rpc Signal(SignalRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+  }
+  rpc Sync(SyncRequest) returns (CallResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "calls.go";
+  }
+}
+
+enum ErrorCode {
+  CALL_ERROR_CODE_UNSPECIFIED = 0;
+  CALL_INVALID_ARGUMENT = 10000;
+  CALL_FORBIDDEN = 10001;
+  CALL_BUSY = 10002;
+  CALL_NOT_FOUND = 10003;
+  CALL_CONFLICT = 10004;
+  CALL_SIGNAL_ORDER = 10005;
+}
+enum Phase { PHASE_UNSPECIFIED = 0; RINGING = 1; CONNECTING = 2; CONNECTED = 3; ENDED = 4; }
+enum Reason {
+  REASON_UNSPECIFIED = 0;
+  CANCELLED = 1;
+  DECLINED = 2;
+  MISSED = 3;
+  FAILED = 4;
+  COMPLETED = 5;
+  BUSY = 6;
+}
+message Call {
+  string call_id = 1;
+  int64 caller_id = 2;
+  int64 callee_id = 3;
+  bool video = 4;
+  Phase phase = 5;
+  Reason reason = 6;
+  int64 version = 7;
+  int64 created_at_ms = 8;
+  int64 connected_at_ms = 9;
+  int64 ended_at_ms = 10;
+  int64 expires_at_ms = 11;
+  uint32 generation = 12;
+}
+message InviteRequest {
+  string session_token = 1;
+  int64 peer_id = 2;
+  bool video = 3;
+  string request_id = 4;
+}
+message ActionRequest { string session_token = 1; string call_id = 2; }
+enum SignalKind { SIGNAL_UNSPECIFIED = 0; OFFER = 1; ANSWER = 2; ICE = 3; }
+message Candidate { string candidate = 1; string mid = 2; int32 index = 3; }
+message Signal {
+  SignalKind kind = 1;
+  uint32 generation = 2;
+  uint32 seq = 3;
+  string sdp = 4;
+  repeated Candidate candidates = 5;
+  bool complete = 6;
+}
+message SignalRequest { string session_token = 1; string call_id = 2; Signal signal = 3; }
+message SyncRequest {
+  string session_token = 1;
+  // Empty on first subscription. Only the current device's active call is returned.
+  string call_id = 2;
+  uint32 generation = 3;
+  uint32 after_seq = 4;
+  bool ringing = 5;
+  bool connected = 6;
+}
+// MQTT payload. No TURN credentials or session tokens on the notification channel.
+message Update {
+  Call call = 1;
+  bool answered_elsewhere = 2;
+  repeated Signal signals = 3;
+}
+message IceServer { repeated string urls = 1; string username = 2; string credential = 3; }
+message CallResponse {
+  airim.common.Status status = 1;
+  Update update = 2;
+  repeated IceServer ice_servers = 3;
+}

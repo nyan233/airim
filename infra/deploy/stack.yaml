@@ -226,6 +226,42 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
 
+  call-valkey:
+    image: valkey/valkey:9.2.2-alpine
+    environment:
+      VALKEY_PASSWORD: "${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}"
+    command:
+      - sh
+      - -ec
+      - |
+        { if [ -n "$$VALKEY_PASSWORD" ]; then printf 'requirepass "%s"\n' "$$VALKEY_PASSWORD"; fi; } |
+          valkey-server - --maxmemory 256mb --maxmemory-policy noeviction --save "" --appendonly no
+    healthcheck:
+      test: [CMD-SHELL, 'VALKEYCLI_AUTH="$$VALKEY_PASSWORD" valkey-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      <<: *infra-deploy
+      replicas: 1
+    logging: *logging
+
+  call:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}call:${AIRIM_VERSION:?set AIRIM_VERSION}
+    deploy: *business-deploy
+    environment:
+      <<: *business-env
+      AIRIM_CALL_VALKEY_ADDR: call-valkey:6379
+      AIRIM_CALL_VALKEY_PASSWORD: "${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}"
+      AIRIM_ICE_URLS: "${AIRIM_ICE_URLS:-}"
+      AIRIM_TURN_SECRET: "${AIRIM_TURN_SECRET:-}"
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, call, rpc]
+
   timeline:
     <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}timeline:${AIRIM_VERSION:?set AIRIM_VERSION}

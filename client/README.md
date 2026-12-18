@@ -101,7 +101,7 @@ return runtime.Send(ctx, peerID, "你好")
 生成 Dart 或其他语言的绑定时，以仓库根目录的 `pb/` 作为 Protobuf 导入根目录。下列命令可从仓库根目录导出包含公共请求、事件及依赖类型的描述符集，用于检查类型或接入宿主的代码生成流程。
 
 ```sh
-protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error.proto client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto message/api.proto key/api.proto media/api.proto infra/gateway/api.proto
+protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error.proto client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto call/api.proto message/api.proto key/api.proto media/api.proto infra/gateway/api.proto
 ```
 
 | Route | 输入 | 成功输出 |

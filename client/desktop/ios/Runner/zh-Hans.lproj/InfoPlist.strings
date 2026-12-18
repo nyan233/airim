@@ -1,3 +1,4 @@
-"NSCameraUsageDescription" = "扫描 AirIM 个人二维码，查看对方的公开资料。";
+"NSCameraUsageDescription" = "扫描二维码或在视频通话中共享画面。";
+"NSMicrophoneUsageDescription" = "在语音或视频通话中传送你的声音。";
 "NSLocalNetworkUsageDescription" = "用于连接局域网中的 AirIM 服务。";
 "NSPhotoLibraryUsageDescription" = "用于选择要发送的照片、视频或设置头像。";

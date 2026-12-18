@@ -55,7 +55,7 @@ services:
   valkey:
     image: valkey/valkey:9.2.2-alpine
     environment:
-      VALKEY_PASSWORD: "${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}"
+      VALKEY_PASSWORD: &local-valkey-password "${AIRIM_VALKEY_PASSWORD:-airim-local-valkey}"
     command: [sh, -c, 'exec valkey-server --requirepass "$$VALKEY_PASSWORD" --maxmemory 256mb --maxmemory-policy noeviction --save "" --appendonly no']
     healthcheck:
       test: [CMD-SHELL, 'VALKEYCLI_AUTH="$$VALKEY_PASSWORD" valkey-cli ping | grep -q PONG']
@@ -230,6 +230,47 @@ services:
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, contact, rpc]
+
+  call-valkey:
+    image: valkey/valkey:9.2.2-alpine
+    environment:
+      VALKEY_PASSWORD: *local-valkey-password
+    command:
+      - sh
+      - -ec
+      - |
+        { if [ -n "$$VALKEY_PASSWORD" ]; then printf 'requirepass "%s"\n' "$$VALKEY_PASSWORD"; fi; } |
+          valkey-server - --maxmemory 256mb --maxmemory-policy noeviction --save "" --appendonly no
+    healthcheck:
+      test: [CMD-SHELL, 'VALKEYCLI_AUTH="$$VALKEY_PASSWORD" valkey-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  call:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}call:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: call}
+    depends_on:
+      metakv: {condition: service_healthy}
+      call-valkey: {condition: service_healthy}
+      message: {condition: service_healthy}
+      mqtt: {condition: service_healthy}
+    environment:
+      <<: *business-env
+      AIRIM_ADVERTISE_HOST: call
+      AIRIM_CALL_VALKEY_ADDR: call-valkey:6379
+      AIRIM_CALL_VALKEY_PASSWORD: *local-valkey-password
+      AIRIM_ICE_URLS: "${AIRIM_ICE_URLS:-}"
+      AIRIM_TURN_SECRET: "${AIRIM_TURN_SECRET:-}"
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, call, rpc]
 
   timeline:
     <<: *pg-service
