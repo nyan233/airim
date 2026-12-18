@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nyan233/airim/infra/internal/nsqd"
@@ -20,12 +21,15 @@ import (
 )
 
 // diskEngine embeds the adapted nsqd Topic/Channel and disk queue code. The
-// service mutex serializes state mutations; no network adapter is involved.
+// journal has its own lock and is independent of the physical topic writers.
 type diskEngine struct {
-	dir     string
-	runtime *nsqd.Topic
-	topics  map[string][]*nsqd.Topic // keyName(topic) -> partition Topics
-	values  map[string][]byte        // projection of the durable runtime journal
+	wal          sync.Mutex
+	dir          string
+	journalBytes uint64
+	lastSnapshot time.Time
+	runtime      *nsqd.Topic
+	topics       map[string][]*nsqd.Topic // keyName(topic) -> partition Topics
+	values       map[string][]byte        // projection of the durable runtime journal
 }
 
 func openDiskEngine(ctx context.Context, dir string) (_ *diskEngine, err error) {
@@ -53,7 +57,12 @@ func openDiskEngine(ctx context.Context, dir string) (_ *diskEngine, err error) 
 	if err != nil {
 		return nil, err
 	}
-	for offset := uint64(0); offset < e.runtime.NextOffset(); offset++ {
+	start, err := e.loadSnapshot()
+	if err != nil {
+		return nil, err
+	}
+	e.lastSnapshot = time.Now()
+	for offset := start; offset < e.runtime.NextOffset(); offset++ {
 		if err = ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -61,6 +70,7 @@ func openDiskEngine(ctx context.Context, dir string) (_ *diskEngine, err error) 
 		if readErr != nil {
 			return nil, readErr
 		}
+		e.journalBytes += uint64(len(record.Body))
 		batch := new(pb.StateBatch)
 		if err = proto.Unmarshal(record.Body, batch); err != nil {
 			return nil, err
@@ -209,7 +219,7 @@ func (e *diskEngine) scan(ctx context.Context, topic string, p uint32, start, en
 	if err != nil {
 		return err
 	}
-	if end > part.NextOffset() {
+	if start < part.BaseOffset() || end > part.NextOffset() {
 		return errors.New("HISTORY_LOST: requested history is unavailable")
 	}
 	for offset := start; offset < end; offset++ {
@@ -296,28 +306,61 @@ func (e *diskEngine) write(ctx context.Context, entries ...*pb.StateEntry) error
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	batch := &pb.StateBatch{Updates: entries}
-	if err := e.validate(batch); err != nil {
-		return err
-	}
-	data, err := proto.Marshal(batch)
-	if err != nil {
-		return err
-	}
-	if len(data) > 2<<20 {
-		return errors.New("runtime state batch exceeds 2 MiB")
-	}
-	msg, err := newQueueMessage(data)
-	if err != nil {
-		return err
-	}
-	if _, err = e.runtime.PutMessage(msg); err != nil {
-		return err
-	}
-	return e.apply(batch)
+	return e.commit([]*pb.StateBatch{{Updates: entries}})
 }
 
+// Preserve individual journal frames for recovery. One grouped append shares
+// the sync barrier; it can contain independent starts and acknowledgements.
+func (e *diskEngine) commit(batches []*pb.StateBatch) error {
+	if len(batches) == 0 {
+		return nil
+	}
+	e.wal.Lock()
+	defer e.wal.Unlock()
+	records := make([]*nsqd.Message, len(batches))
+	for i, b := range batches {
+		if err := e.validate(b); err != nil {
+			return err
+		}
+		data, err := proto.Marshal(b)
+		if err != nil {
+			return err
+		}
+		if len(data) > 2<<20 {
+			return errors.New("runtime state batch exceeds 2 MiB")
+		}
+		if records[i], err = newQueueMessage(data); err != nil {
+			return err
+		}
+	}
+	if _, err := e.runtime.PutMessages(records, true); err != nil {
+		return err
+	}
+	for i, b := range batches {
+		e.journalBytes += uint64(len(records[i].Body))
+		if err := e.apply(b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *diskEngine) value(key string) []byte {
+	e.wal.Lock()
+	defer e.wal.Unlock()
+	return e.values[key] // immutable once published
+}
+func (e *diskEngine) journalStats() (uint64, time.Time) {
+	e.wal.Lock()
+	defer e.wal.Unlock()
+	return e.journalBytes, e.lastSnapshot
+}
 func (e *diskEngine) entries(prefix string) []*pb.StateEntry {
+	e.wal.Lock()
+	defer e.wal.Unlock()
+	return e.entriesLocked(prefix)
+}
+func (e *diskEngine) entriesLocked(prefix string) []*pb.StateEntry {
 	var result []*pb.StateEntry
 	for key, value := range e.values {
 		if strings.HasPrefix(key, prefix) {
@@ -332,7 +375,7 @@ func (e *diskEngine) cursor(ctx context.Context, sub *pb.Subscription, p uint32)
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	data := e.values["cursor/"+partitionKey(sub.Id, p)]
+	data := e.value("cursor/" + partitionKey(sub.Id, p))
 	if data == nil {
 		return 0, nil
 	}
