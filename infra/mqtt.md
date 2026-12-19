@@ -138,7 +138,7 @@ Publish 成功响应表示 MQTT 服务接受了对应目标的投递工作。离
 
 ### 消息提交与投递
 
-[私聊推送](../service/message/README.md#私聊推送)和[群消息订阅推送](../docs/im-message-architecture.md#6-群消息订阅推送)由 Message 在 PG 提交后发布到 MQ，批量消费后调用 MQTT。私聊使用 `BatchPublish`。所有群统一使用 `PublishSubscription`，每个 MQTT 节点只遍历匹配的本机连接。MQTT 故障不会撤销已经提交的消息，终端使用游标补齐遗漏。
+[私聊推送](../service/message/README.md#私聊推送)和[群消息订阅推送](../docs/im-message-architecture.md#6-群消息订阅推送)由 Message 在 PG 提交后发布到 MQ，批量消费后调用 MQTT。私聊和小群使用 `BatchPublish`，Message 按目标节点并发调用。订阅就绪的大群使用 `PublishSubscription`，每个 MQTT 节点只遍历匹配的本机连接。群成员和投递方式由 Group 管理。MQTT 故障不会撤销已经提交的消息，终端使用游标补齐遗漏。
 
 服务端订阅键只用于本机索引。客户端仍只订阅自己的设备 Topic，收到 SUBACK 后向 Group 请求绑定，再补拉消息。Group 管理成员变化，MQTT 仅维护通用订阅索引和连接有效期。断线时释放对应绑定，最后一台本机设备离开时清理用户索引。验收时分别测量订阅内存、通知扇出、设备补拉次数和热点会话延迟。
 

@@ -59,7 +59,7 @@ MQTT 承载实时投递，`message` 对业务消息的持久化、排序、投�
 
 业务服务已接入网关。消息正文使用 PB 定义的 `MessageContent`，媒体类型共用附件引用，链接单独建模。群聊允许当前成员读取完整历史，退群后失去群历史和相关附件的访问资格。媒体授权绑定到实际消息引用。设备公开密钥及私聊密文信封由服务端保存，协商和指纹核验由客户端实现。
 
-[群消息订阅推送](im-message-architecture.md#6-群消息订阅推送)复用私聊的提交后 MQ 发布、批量消费和失败补发。私聊通过 MQTT 管理的设备路由定向投递。群聊由 `group` 更新订阅集合，`message` 按群发布，MQTT 各实例向本机订阅设备广播。
+[群消息订阅推送](im-message-architecture.md#6-群消息订阅推送)复用私聊的提交后 MQ 发布、批量消费和失败补发。私聊通过 MQTT 管理的设备路由定向投递。小群通过 Group 查询成员，Message 复用私聊按节点并发推送。大群由 Group 更新订阅，订阅就绪后由 MQTT 各实例向本机匹配设备广播。
 
 [消息服务契约](../service/message/README.md) · [群组](../service/group/README.md) · [媒体](../service/media/README.md) · [设备公开密钥](../service/key/README.md)
 

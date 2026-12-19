@@ -341,7 +341,7 @@ sequenceDiagram
     M->>Q: message.new 和 message.block.written(42, 0)
     M-->>B: msg_id=42，block_id=0
     Q->>M: 批量投递设备提示
-    M->>T: 私聊定向投递或群订阅广播
+    M->>T: 私聊和小群定向投递或大群订阅广播
     T-->>C: 通知有新消息和首块
     C->>M: Sync 后 ListBlocks(42)，省略块游标
     M-->>C: 块 0

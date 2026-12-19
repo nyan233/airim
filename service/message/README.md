@@ -55,9 +55,9 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 
 ## 群聊推送
 
-群聊使用 [MQ 批量消费与本机订阅广播](group_push.go)，不再创建、写入或扫描 `message_group_outbox`。切换方案、订阅生命周期和失败语义见[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)。
+群聊使用 [MQ 批量消费与分流投递](group_push.go)，不再创建、写入或扫描 `message_group_outbox`。切换方案、订阅生命周期和失败语义见[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)。
 
-新版复用[私聊发布和补发流程](direct.go)。PG 提交后，每个群事件向 MQ 发布一条引用，只有 MQ 未确认的事件才进入 `message_push_retry`。Message 按群合并新消息，向各 MQTT 实例发布订阅提示。撤回和内容块保留各自的事件 ID。所有群使用同一条链路，发送时不展开成员列表。
+新版复用[私聊发布和补发流程](direct.go)。PG 提交后，每个群事件向 MQ 发布一条引用，只有 MQ 未确认的事件才进入 `message_push_retry`。Message 按群合并新消息，批量调用 `group.ResolvePushTargets`。小群按用户查询在线且已登录的设备，按 MQTT 节点并发调用 `BatchPublish`。准备订阅期间按页获取成员。订阅就绪后向各 MQTT 实例调用 `PublishSubscription`。撤回和内容块保留各自的事件 ID。
 
 ## 存量消息迁移
 
