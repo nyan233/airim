@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airim_desktop/core/call_media.dart';
+import 'package:airim_desktop/core/call_settings.dart';
 import 'package:airim_desktop/core/calls.dart';
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/desktop_proxy.dart';
@@ -67,7 +68,11 @@ class _Media extends WebRtcMedia {
   bool opened = false, stopped = false;
   final applied = <int>[];
   @override
-  Future<void> open(bool video, List<IceServer> servers) async {
+  Future<void> open(
+    bool video,
+    List<IceServer> servers,
+    CallSettings settings,
+  ) async {
     opened = true;
   }
 

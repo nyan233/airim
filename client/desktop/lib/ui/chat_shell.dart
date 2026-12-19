@@ -7,6 +7,7 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
+import 'call_settings_dialog.dart';
 import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
@@ -242,6 +243,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                           onSelected: (value) {
                             if (value == 'proxy') {
                               showProxySettings(context);
+                            } else if (value == 'videoSettings') {
+                              showCallSettings(context, m.calls.settings);
                             } else if (value == 'language') {
                               chooseLanguage(context);
                             } else if (value == 'sync') {
@@ -275,6 +278,10 @@ class _ChatShellState extends State<_DesktopChatShell>
                             PopupMenuItem(
                               value: 'sync',
                               child: Text(context.l10n.reconnect),
+                            ),
+                            PopupMenuItem(
+                              value: 'videoSettings',
+                              child: Text(context.l10n.callVideoSettings),
                             ),
                             if (ProxyScope.of(context) != null)
                               PopupMenuItem(
