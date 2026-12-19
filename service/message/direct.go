@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	groupPushTopic   = "message.group.push.v1"
 	legacyPushTopic  = "message.private.push.v1"
 	pushTopic        = "message.private.push.v2"
 	pushSubscription = "message-private-push-v2"
@@ -39,32 +40,43 @@ type directDelivery struct {
 
 // A hint contains only a sync reference, never the message body.
 type directHint struct {
-	eventID, kind                          string
+	eventID, kind, groupID                 string
 	userID, peerID, convID, msgID, blockID int64
 	excludeDeviceID                        string
 }
 type directHints []directHint
 
 func (q *directDelivery) subscribe(ctx context.Context) error {
+	return q.configure(ctx, pushTopic, pushSubscription, "HandlePrivatePush", "message.private.push", "v2")
+}
+func (q *directDelivery) configure(ctx context.Context, topic, subscription, method, prefix, version string) error {
+	// MQ fingerprints the complete request, including the audit reason.
+	// Reuse the exact v2 private registration when upgrading a running broker.
+	topicReason, subReason := "message sync hints", "coalesce message sync hints"
+	if topic == pushTopic {
+		topicReason, subReason = "private device sync hints by recipient", "coalesce private sync hints per recipient"
+	}
 	_, err := q.bus.CreateTopic(ctx, &mqpb.AdminRequest{
-		TopicConfig: &mqpb.Topic{Name: pushTopic, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
-		OperationId: "message.private.push.topic.v2", Reason: "private device sync hints by recipient",
+		TopicConfig: &mqpb.Topic{Name: topic, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
+		OperationId: prefix + ".topic." + version, Reason: topicReason,
 	})
 	if err != nil {
 		return err
 	}
 	_, err = q.bus.CreateSubscription(ctx, &mqpb.AdminRequest{
-		SubscriptionConfig: &mqpb.Subscription{Id: pushSubscription, Topic: pushTopic, TargetService: ServiceName, TargetMethod: "HandlePrivatePush", TimeoutMs: 10000, RetryIntervalMs: 250, BatchSize: pushBatchSize, RetryUnknown: true},
-		OperationId:        "message.private.push.subscription.v2", Reason: "coalesce private sync hints per recipient",
+		SubscriptionConfig: &mqpb.Subscription{Id: subscription, Topic: topic, TargetService: ServiceName, TargetMethod: method, TimeoutMs: 10000, RetryIntervalMs: 250, BatchSize: pushBatchSize, RetryUnknown: true},
+		OperationId:        prefix + ".subscription." + version, Reason: subReason,
 	})
 	return err
 }
 
 func (h directHint) event() (*mqpb.Message, error) {
-	hint := &pb.NotificationHint{PeerId: h.peerID, MsgId: h.msgID}
+	hint := &pb.NotificationHint{GroupId: h.groupID, PeerId: h.peerID, MsgId: h.msgID}
 	if h.kind == "message.new" {
 		hint.ExcludeDeviceId = h.excludeDeviceID
-		hint.Updates = []*pb.ConversationUpdate{{ConversationId: h.convID, PeerId: h.peerID, LastMsgId: h.msgID}}
+		if h.groupID == "" {
+			hint.Updates = []*pb.ConversationUpdate{{ConversationId: h.convID, PeerId: h.peerID, LastMsgId: h.msgID}}
+		}
 	}
 	if h.kind == blockWritten {
 		hint.BlockId = proto.Int64(h.blockID)
@@ -73,8 +85,11 @@ func (h directHint) event() (*mqpb.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	userKey := strconv.FormatInt(h.userID, 10)
-	return &mqpb.Message{Hash: murmur3.Sum64([]byte(userKey)), EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: pushTopic, PartitionKey: userKey, EventType: h.kind, SchemaVersion: 1, Payload: payload}, nil
+	key, topic := strconv.FormatInt(h.userID, 10), pushTopic
+	if h.groupID != "" {
+		key, topic = h.groupID, groupPushTopic
+	}
+	return &mqpb.Message{Hash: murmur3.Sum64([]byte(key)), EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: topic, PartitionKey: key, EventType: h.kind, SchemaVersion: 1, Payload: payload}, nil
 }
 
 // The DB may rerun the callback. Publish only the committed attempt, even
@@ -95,7 +110,7 @@ func (s *Server) writeWithHints(ctx context.Context, write func(*db.Tx, *directH
 			m, err := h.event()
 			if err != nil {
 				s.direct.lost.Add(1)
-				slog.ErrorContext(ctx, "encode private hint", "error", err)
+				slog.ErrorContext(ctx, "encode message hint", "error", err)
 				continue
 			}
 			req.Messages = append(req.Messages, m)
@@ -141,7 +156,7 @@ func (s *Server) handoff(ctx context.Context, req *mqpb.PublishBatchRequest) {
 	}
 	// Avoid a second database write on healthy traffic. Only an unavailable
 	// MQ or a partial result needs a durable retry record.
-	slog.WarnContext(ctx, "private push handoff deferred", "events", len(failed), "error", err)
+	slog.WarnContext(ctx, "message push handoff deferred", "events", len(failed), "error", err)
 	retry, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	data, err := proto.Marshal(&mqpb.PublishBatchRequest{Messages: failed})
@@ -150,7 +165,7 @@ func (s *Server) handoff(ctx context.Context, req *mqpb.PublishBatchRequest) {
 	}
 	if err != nil {
 		s.direct.lost.Add(uint64(len(failed)))
-		slog.ErrorContext(ctx, "could not persist unpublished private hints", "events", len(failed), "error", err)
+		slog.ErrorContext(ctx, "could not persist unpublished message hints", "events", len(failed), "error", err)
 		return
 	}
 	s.direct.deferred.Add(uint64(len(failed)))
@@ -195,6 +210,9 @@ func (s *Server) recoverPush(ctx context.Context) {
 		if !subscribed {
 			setup, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = s.direct.subscribe(setup)
+			if err == nil {
+				err = s.direct.configure(setup, groupPushTopic, "message-group-push-v1", "HandleGroupPush", "message.group.push", "v1")
+			}
 			cancel()
 			subscribed = err == nil
 		}
@@ -205,7 +223,7 @@ func (s *Server) recoverPush(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			slog.WarnContext(ctx, "recover private push", "error", err)
+			slog.WarnContext(ctx, "recover message push", "error", err)
 			select {
 			case <-ctx.Done():
 				return

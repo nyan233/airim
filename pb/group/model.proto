@@ -16,6 +16,16 @@ message ModelGroup {
   bool muted = 6 [(airim.orm.column) = { name: "muted" }];
   string request_id = 7 [(airim.orm.column) = { name: "request_id" }];
   string fingerprint = 8 [(airim.orm.column) = { name: "fingerprint" }];
+  int64 delivery_mode = 9 [(airim.orm.column) = { name: "delivery_mode" }];
+}
+
+message ModelSubscriptionState {
+  option (airim.orm.table) = { name: "group_subscription_state" };
+  int64 user_id = 1 [(airim.orm.column) = { name: "user_id" primary_key: true }];
+  int64 version = 2 [(airim.orm.column) = { name: "version" }];
+  bool pending = 3 [(airim.orm.column) = { name: "pending" }];
+  bool refresh = 4 [(airim.orm.column) = { name: "refresh" }];
+  bool notify = 5 [(airim.orm.column) = { name: "notify" }];
 }
 
 message ModelMember {
@@ -29,4 +39,5 @@ message ModelMember {
   int64 user_id = 3 [(airim.orm.column) = { name: "user_id" }];
   int64 role = 4 [(airim.orm.column) = { name: "role" }];
   bool muted = 5 [(airim.orm.column) = { name: "muted" }];
+  bool subscribed = 6 [(airim.orm.column) = { name: "subscribed" }];
 }

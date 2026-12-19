@@ -3,9 +3,11 @@ package contact
 import (
 	"context"
 	"os"
+	"sync/atomic"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/metrics"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	user "github.com/nyan233/airim/service/user/client"
 )
@@ -15,6 +17,8 @@ type Server struct {
 	db    *db.ORM
 	users *user.Client
 	mqtt  *mqtt.Client
+
+	applications, approvals, declines, removals atomic.Uint64
 }
 
 func NewFromEnv(ctx context.Context) (_ *Server, err error) {
@@ -31,6 +35,12 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	if err := s.migrate(ctx); err != nil {
 		return nil, err
 	}
+	metrics.Register(ctx,
+		metrics.Counter("contact_applications_total", "New contact applications committed.", func() float64 { return float64(s.applications.Load()) }),
+		metrics.Counter("contact_approvals_total", "Contact applications accepted.", func() float64 { return float64(s.approvals.Load()) }),
+		metrics.Counter("contact_declines_total", "Contact applications declined.", func() float64 { return float64(s.declines.Load()) }),
+		metrics.Counter("contact_removals_total", "Relationships changed to removed.", func() float64 { return float64(s.removals.Load()) }),
+	)
 	return s, nil
 }
 

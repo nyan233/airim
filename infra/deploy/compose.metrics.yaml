@@ -1,7 +1,59 @@
 services:
-  gateway:
+  postgres:
+    networks: [default, grafana]
+    secrets: [grafana_pg, exporter_pg]
+    volumes:
+      - ./monitor-postgres.sh:/docker-entrypoint-initdb.d/20-monitor.sh:ro
+
+  adminweb:
+    networks: [default, grafana]
     environment:
-      AIRIM_GATEWAY_METRICS: "1"
+      AIRIM_GRAFANA_URL: http://grafana:3000
+      AIRIM_GRAFANA_PUBLIC_URL: ${AIRIM_GRAFANA_PUBLIC_URL:-http://127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}/grafana/}
+
+  grafana:
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}grafana:${AIRIM_VERSION:-dev}
+    build: ./grafana
+    restart: unless-stopped
+    networks: [grafana]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      GF_SERVER_ROOT_URL: ${AIRIM_GRAFANA_PUBLIC_URL:-http://127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}/grafana/}
+      GF_DATABASE_HOST: postgres:5432
+      GF_DATABASE_SSL_MODE: disable
+      GF_DATABASE_PASSWORD__FILE: /run/secrets/grafana_pg
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/grafana_key
+    secrets: [grafana_pg, grafana_key]
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    restart: unless-stopped
+    networks: [default]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: airim_exporter
+      DATA_SOURCE_PASS_FILE: /run/secrets/exporter_pg
+    secrets: [exporter_pg]
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    restart: unless-stopped
+    networks: [collectors]
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project
+      - --enable_metrics=cpu,memory,network,diskIO
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
 
   rpc-metrics:
     image: ${AIRIM_IMAGE_PREFIX:-airim/}rpc-metrics:${AIRIM_VERSION:-dev}
@@ -28,6 +80,7 @@ services:
     restart: unless-stopped
 
   prometheus:
+    networks: [default, grafana, collectors]
     image: prom/prometheus:v3.13.6-distroless
     command:
       - --config.file=/etc/prometheus/airim.yml
@@ -47,3 +100,15 @@ configs:
 
 volumes:
   prometheus-data: {}
+
+networks:
+  grafana: {internal: true}
+  collectors: {internal: true}
+
+secrets:
+  grafana_pg:
+    environment: AIRIM_GRAFANA_PG_PASSWORD
+  exporter_pg:
+    environment: AIRIM_EXPORTER_PG_PASSWORD
+  grafana_key:
+    environment: AIRIM_GRAFANA_SECRET_KEY

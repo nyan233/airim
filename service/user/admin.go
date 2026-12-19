@@ -177,6 +177,9 @@ func (s *Server) AdminUpdateUser(ctx context.Context, req *pb.AdminUpdateUserReq
 		out.User.Disabled = disabled
 		return nil
 	})
+	if err == nil && (req.GetDisabled() || req.RevokeSessions) {
+		s.disconnectInactive(req.UserId, "")
+	}
 	return out, err
 }
 

@@ -38,6 +38,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "group",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "BindSubscriptions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Create", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Update", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -47,9 +48,15 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ListMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListMyGroups", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckAccess", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResolvePushTargets", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListDeliveryMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) BindSubscriptions(ctx *lrpcctx.Context, req *pb.BindSubscriptionsRequest) (*pb.BindSubscriptionsResponse, error) {
+	response, err := m.server.BindSubscriptions(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) Create(ctx *lrpcctx.Context, req *pb.CreateRequest) (*pb.GroupResponse, error) {
@@ -94,6 +101,11 @@ func (m *rpcHandlers) ListMyGroups(ctx *lrpcctx.Context, req *pb.ListMyGroupsReq
 
 func (m *rpcHandlers) CheckAccess(ctx *lrpcctx.Context, req *pb.AccessRequest) (*pb.AccessResponse, error) {
 	response, err := m.server.CheckAccess(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ResolvePushTargets(ctx *lrpcctx.Context, req *pb.PushTargetsRequest) (*pb.PushTargetsResponse, error) {
+	response, err := m.server.ResolvePushTargets(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

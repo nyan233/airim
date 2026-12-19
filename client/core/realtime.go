@@ -13,6 +13,7 @@ import (
 	clientpb "github.com/nyan233/airim/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/infra/service/mqtt/connectauth"
+	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -141,7 +142,21 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 	r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_CONNECTED})
 	defer r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_DISCONNECTED})
 	defer r.invalidateTimeline(auth.GetSessionToken())
-	r.catchUp(ctx, auth.GetSessionToken())
+	var retry <-chan time.Time
+	delay := reconnectMin
+	bind := func() {
+		retry = nil
+		_, err := invoke[*grouppb.BindSubscriptionsResponse](ctx, r, "group/BindSubscriptions", &grouppb.BindSubscriptionsRequest{SessionToken: auth.SessionToken})
+		if err != nil {
+			retry = time.After(delay)
+			delay = min(reconnectMax, delay*2)
+		}
+		// Catch up on the initial attempt, and again when a delayed bind succeeds.
+		if err == nil || delay == 2*reconnectMin {
+			r.catchUp(ctx, auth.SessionToken)
+		}
+	}
+	bind()
 	ticker := time.NewTicker(reconcileEvery)
 	defer ticker.Stop()
 	expiry := time.NewTimer(time.Hour)
@@ -175,6 +190,8 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 			if err := r.refreshContacts(ctx, auth.SessionToken, nil); err != nil {
 				r.emitErrorForSession(auth.SessionToken, err)
 			}
+		case <-retry:
+			bind()
 		case <-ticker.C:
 			r.catchUp(ctx, auth.GetSessionToken())
 		case <-overflow:
@@ -250,6 +267,8 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 		return event, nil
 	}
 	switch notification.GetEventType() {
+	case "group.membership.changed":
+		return event, r.syncSession(ctx, token)
 	case "timeline.liked", "timeline.commented", "timeline.notifications.changed", "timeline.feed.changed", "timeline.invalidated", "timeline.settings.changed":
 		return nil, r.refreshTimeline(ctx, token, notification.EventId, notification.EventType == "timeline.invalidated" || notification.EventType == "timeline.settings.changed")
 	case "contact.accepted", "contact.changed":

@@ -358,98 +358,6 @@ func (x *ModelGroupStream) GetLatestMsgId() int64 {
 	return 0
 }
 
-type ModelGroupHint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	MsgId         int64                  `protobuf:"varint,3,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
-	EventType     string                 `protobuf:"bytes,4,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
-	DueAtMs       int64                  `protobuf:"varint,5,opt,name=due_at_ms,json=dueAtMs,proto3" json:"due_at_ms,omitempty"`
-	AfterUserId   int64                  `protobuf:"varint,6,opt,name=after_user_id,json=afterUserId,proto3" json:"after_user_id,omitempty"`
-	BlockId       int64                  `protobuf:"varint,7,opt,name=block_id,json=blockId,proto3" json:"block_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelGroupHint) Reset() {
-	*x = ModelGroupHint{}
-	mi := &file_message_model_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelGroupHint) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelGroupHint) ProtoMessage() {}
-
-func (x *ModelGroupHint) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelGroupHint.ProtoReflect.Descriptor instead.
-func (*ModelGroupHint) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ModelGroupHint) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ModelGroupHint) GetGroupId() string {
-	if x != nil {
-		return x.GroupId
-	}
-	return ""
-}
-
-func (x *ModelGroupHint) GetMsgId() int64 {
-	if x != nil {
-		return x.MsgId
-	}
-	return 0
-}
-
-func (x *ModelGroupHint) GetEventType() string {
-	if x != nil {
-		return x.EventType
-	}
-	return ""
-}
-
-func (x *ModelGroupHint) GetDueAtMs() int64 {
-	if x != nil {
-		return x.DueAtMs
-	}
-	return 0
-}
-
-func (x *ModelGroupHint) GetAfterUserId() int64 {
-	if x != nil {
-		return x.AfterUserId
-	}
-	return 0
-}
-
-func (x *ModelGroupHint) GetBlockId() int64 {
-	if x != nil {
-		return x.BlockId
-	}
-	return 0
-}
-
 type ModelCursor struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -460,7 +368,7 @@ type ModelCursor struct {
 
 func (x *ModelCursor) Reset() {
 	*x = ModelCursor{}
-	mi := &file_message_model_proto_msgTypes[5]
+	mi := &file_message_model_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -472,7 +380,7 @@ func (x *ModelCursor) String() string {
 func (*ModelCursor) ProtoMessage() {}
 
 func (x *ModelCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[5]
+	mi := &file_message_model_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -485,7 +393,7 @@ func (x *ModelCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelCursor.ProtoReflect.Descriptor instead.
 func (*ModelCursor) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{5}
+	return file_message_model_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ModelCursor) GetKey() string {
@@ -512,7 +420,7 @@ type ModelRead struct {
 
 func (x *ModelRead) Reset() {
 	*x = ModelRead{}
-	mi := &file_message_model_proto_msgTypes[6]
+	mi := &file_message_model_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -524,7 +432,7 @@ func (x *ModelRead) String() string {
 func (*ModelRead) ProtoMessage() {}
 
 func (x *ModelRead) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[6]
+	mi := &file_message_model_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -537,7 +445,7 @@ func (x *ModelRead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelRead.ProtoReflect.Descriptor instead.
 func (*ModelRead) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{6}
+	return file_message_model_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ModelRead) GetKey() string {
@@ -573,7 +481,7 @@ type ModelBlock struct {
 
 func (x *ModelBlock) Reset() {
 	*x = ModelBlock{}
-	mi := &file_message_model_proto_msgTypes[7]
+	mi := &file_message_model_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +493,7 @@ func (x *ModelBlock) String() string {
 func (*ModelBlock) ProtoMessage() {}
 
 func (x *ModelBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[7]
+	mi := &file_message_model_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +506,7 @@ func (x *ModelBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelBlock.ProtoReflect.Descriptor instead.
 func (*ModelBlock) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{7}
+	return file_message_model_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ModelBlock) GetRecordKey() string {
@@ -690,7 +598,7 @@ type ModelBotEvent struct {
 
 func (x *ModelBotEvent) Reset() {
 	*x = ModelBotEvent{}
-	mi := &file_message_model_proto_msgTypes[8]
+	mi := &file_message_model_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +610,7 @@ func (x *ModelBotEvent) String() string {
 func (*ModelBotEvent) ProtoMessage() {}
 
 func (x *ModelBotEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[8]
+	mi := &file_message_model_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +623,7 @@ func (x *ModelBotEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelBotEvent.ProtoReflect.Descriptor instead.
 func (*ModelBotEvent) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{8}
+	return file_message_model_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ModelBotEvent) GetRecordKey() string {
@@ -757,7 +665,7 @@ type ModelPushRetry struct {
 
 func (x *ModelPushRetry) Reset() {
 	*x = ModelPushRetry{}
-	mi := &file_message_model_proto_msgTypes[9]
+	mi := &file_message_model_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +677,7 @@ func (x *ModelPushRetry) String() string {
 func (*ModelPushRetry) ProtoMessage() {}
 
 func (x *ModelPushRetry) ProtoReflect() protoreflect.Message {
-	mi := &file_message_model_proto_msgTypes[9]
+	mi := &file_message_model_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +690,7 @@ func (x *ModelPushRetry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPushRetry.ProtoReflect.Descriptor instead.
 func (*ModelPushRetry) Descriptor() ([]byte, []int) {
-	return file_message_model_proto_rawDescGZIP(), []int{9}
+	return file_message_model_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ModelPushRetry) GetId() string {
@@ -878,29 +786,7 @@ const file_message_model_proto_rawDesc = "" +
 	"\rlatest_msg_id\x18\x03 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
 	"\rlatest_msg_idR\vlatestMsgId:;\xd2\xf3\x187\n" +
 	"\x15message_group_streams\x12\x1e\n" +
-	"\x10message_group_id\x12\bgroup_id\x18\x01\"\xfa\x02\n" +
-	"\x0eModelGroupHint\x12\x1a\n" +
-	"\x02id\x18\x01 \x01(\tB\n" +
-	"\xda\xf3\x18\x06\n" +
-	"\x02id\x18\x01R\x02id\x12)\n" +
-	"\bgroup_id\x18\x02 \x01(\tB\x0e\xda\xf3\x18\n" +
-	"\n" +
-	"\bgroup_idR\agroupId\x12#\n" +
-	"\x06msg_id\x18\x03 \x01(\x03B\f\xda\xf3\x18\b\n" +
-	"\x06msg_idR\x05msgId\x12/\n" +
-	"\n" +
-	"event_type\x18\x04 \x01(\tB\x10\xda\xf3\x18\f\n" +
-	"\n" +
-	"event_typeR\teventType\x12+\n" +
-	"\tdue_at_ms\x18\x05 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
-	"\tdue_at_msR\adueAtMs\x127\n" +
-	"\rafter_user_id\x18\x06 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
-	"\rafter_user_idR\vafterUserId\x12)\n" +
-	"\bblock_id\x18\a \x01(\x03B\x0e\xda\xf3\x18\n" +
-	"\n" +
-	"\bblock_idR\ablockId::\xd2\xf3\x186\n" +
-	"\x14message_group_outbox\x12\x1e\n" +
-	"\x11message_group_due\x12\tdue_at_ms\"\x8e\x01\n" +
+	"\x10message_group_id\x12\bgroup_id\x18\x01\"\x8e\x01\n" +
 	"\vModelCursor\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
@@ -984,18 +870,17 @@ func file_message_model_proto_rawDescGZIP() []byte {
 	return file_message_model_proto_rawDescData
 }
 
-var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_message_model_proto_goTypes = []any{
 	(*ModelConversation)(nil), // 0: airim.message.ModelConversation
 	(*ModelMeta)(nil),         // 1: airim.message.ModelMeta
 	(*ModelPayload)(nil),      // 2: airim.message.ModelPayload
 	(*ModelGroupStream)(nil),  // 3: airim.message.ModelGroupStream
-	(*ModelGroupHint)(nil),    // 4: airim.message.ModelGroupHint
-	(*ModelCursor)(nil),       // 5: airim.message.ModelCursor
-	(*ModelRead)(nil),         // 6: airim.message.ModelRead
-	(*ModelBlock)(nil),        // 7: airim.message.ModelBlock
-	(*ModelBotEvent)(nil),     // 8: airim.message.ModelBotEvent
-	(*ModelPushRetry)(nil),    // 9: airim.message.ModelPushRetry
+	(*ModelCursor)(nil),       // 4: airim.message.ModelCursor
+	(*ModelRead)(nil),         // 5: airim.message.ModelRead
+	(*ModelBlock)(nil),        // 6: airim.message.ModelBlock
+	(*ModelBotEvent)(nil),     // 7: airim.message.ModelBotEvent
+	(*ModelPushRetry)(nil),    // 8: airim.message.ModelPushRetry
 }
 var file_message_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -1016,7 +901,7 @@ func file_message_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_message_model_proto_rawDesc), len(file_message_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

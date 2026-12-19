@@ -114,6 +114,53 @@ async function login(page) {
     page.getByRole("heading", { name: "工作台", exact: true }),
   ).toBeVisible();
 }
+test("monitor links use scoped sessions and preserve node filters on desktop and mobile", async ({ page }) => {
+  await mock(page);
+  await page.route("**/admin/", async route => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace("</head>", '<meta name="airim-monitor" content="enabled"></head>');
+    await route.fulfill({ response, body: html });
+  });
+  let denied = false;
+  await page.context().route("**/grafana/**", async route => {
+    if (route.request().url().endsWith("/session")) {
+      expect(route.request().headers().admin_session_id).toBe("test-session");
+      return route.fulfill({status: denied ? 403 : 204});
+    }
+    expect(route.request().headers().admin_session_id).toBeUndefined();
+    return route.fulfill({ contentType: "text/html", body: "<h1>Grafana</h1>" });
+  });
+  await login(page);
+  await page.getByText("监控中心", {exact: true}).click();
+  await expect(page.locator(".board")).toHaveCount(11);
+  await page.screenshot({path: "test-results/monitor.png", fullPage: true});
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: width === 390 ? 844 : 1000});
+    await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const link = page.getByRole("button", {name:"PostgreSQL"});
+    const target = page.context().waitForEvent("page");
+    await link.click();
+    const tab = await target;
+    await tab.waitForURL("**/grafana/d/airim-postgres/**");
+    expect(await tab.evaluate(() => sessionStorage.getItem("airim.admin.session"))).toBeNull();
+    await tab.close();
+  }
+  await page.screenshot({path:"test-results/monitor-mobile.png", fullPage:true});
+  await page.goto("/admin/#/services");
+  await page.getByRole("button", {name: /发现节点/}).first().click();
+  const node = page.getByRole("button", {name:"历史监控"});
+  const target = page.context().waitForEvent("page");
+  await node.click();
+  const tab = await target;
+  await tab.waitForURL("**/grafana/d/airim-rpc/**");
+  expect(tab.url()).toContain("var-service=user&var-instance=node-01");
+  await tab.close();
+  denied = true;
+  await node.click();
+  await expect(page.getByText(/没有监控访问权限/)).toBeVisible();
+  await expect(page.getByText("node-01", {exact:true})).toBeVisible();
+});
+
 test("login, navigation, cursor pagination and user mutation", async ({
   page,
 }) => {

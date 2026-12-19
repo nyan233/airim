@@ -164,7 +164,9 @@ func (s *Server) handle(w *wsConn, raw []byte) bool {
 				code = codes.NotAuthorized
 			}
 			if t.Name == w.topic {
-				w.subscribed = true
+				if !w.subscribed {
+					s.trackSubscription(w)
+				}
 				w.qos = min(t.Qos, packets.Qos1)
 				w.subscriptionID = subID
 				code = w.qos
@@ -180,7 +182,8 @@ func (s *Server) handle(w *wsConn, raw []byte) bool {
 		for _, t := range p.Topics {
 			code := codes.NoSubscriptionExisted
 			if t == w.topic && w.subscribed {
-				w.subscribed = false
+				s.releaseSubscriptions(w)
+
 				code = codes.Success
 			}
 			if w.version == packets.Version5 {
@@ -332,6 +335,7 @@ func (s *Server) disconnected(w *wsConn) {
 	if w.deviceID == "" || s.active[w.deviceID] != w {
 		return
 	}
+	s.releaseSubscriptions(w)
 	delete(s.active, w.deviceID)
 	if s.fatal != nil {
 		return

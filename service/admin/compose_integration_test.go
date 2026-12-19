@@ -342,6 +342,15 @@ func TestComposeAdminManagement(t *testing.T) {
 	ok(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{})
 
 	nodes := &pb.NodesResponse{}
+	monitor := &pb.MonitorIdentityResponse{}
+	ok(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: rootToken}, monitor)
+	if monitor.Role != "Admin" || monitor.Login != fmt.Sprintf("airim-admin-%d", root.Account.Id) {
+		t.Fatal("unexpected root monitoring identity")
+	}
+	ok(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: staffToken}, monitor)
+	if monitor.Role != "Viewer" || monitor.Login != fmt.Sprintf("airim-admin-%d", staffID) {
+		t.Fatal("unexpected read-only monitoring identity")
+	}
 	ok(t, admin, "admin/DiscoverService", &pb.DiscoverServiceRequest{SessionToken: staffToken, Service: "user"}, nodes)
 	if len(nodes.Nodes) == 0 {
 		t.Fatal("discovery did not return the user node")
@@ -417,6 +426,7 @@ func TestComposeAdminManagement(t *testing.T) {
 
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID,
 		ExpectedVersion: binding.Version, Reason: "revoke read access"}, &pb.AccountRoleResponse{})
+	rejected(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: staffToken}, monitor, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/SetAccountDisabled", &pb.SetAccountDisabledRequest{SessionToken: rootToken,
 		AccountId: root.Account.Id, Disabled: true, Reason: "root protection test"}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))

@@ -83,7 +83,7 @@ var publicRoutes = gatewayMethods(map[string]string{
 	"contact":  "Get Apply Respond Remove Update List",
 	"bot":      "ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback",
 	"message":  "Send Revoke ListBlocks CancelStream Sync BatchSync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
-	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups",
+	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions",
 	"media":    "BeginUpload UploadChunk CompleteUpload Get DownloadChunk",
 	"key":      "Publish Revoke List",
 })

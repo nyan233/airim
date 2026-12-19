@@ -166,9 +166,7 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 				return err
 			}
 		}
-		if err := t.notifyMessage(ctx, tx, hints, c, row.MsgId, "message.new", row.SentAtMs); err != nil {
-			return err
-		}
+		t.notifyMessage(hints, c, row.MsgId, "message.new")
 		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
 			Content: contentForDevice(content, t.device), SentAtMs: row.SentAtMs}
 		if multi {
@@ -224,9 +222,7 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			if _, err := tx.Delete(ctx, &model.Payload{}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if err := t.notifyMessage(ctx, tx, hints, c, row.MsgId, "message.revoked", now); err != nil {
-				return err
-			}
+			t.notifyMessage(hints, c, row.MsgId, "message.revoked")
 		}
 		result.Message, err = getEntry(ctx, tx, t.owner, t.device, row)
 		return err

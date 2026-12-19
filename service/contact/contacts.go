@@ -70,7 +70,9 @@ func (s *Server) allowApplication(ctx context.Context, a, b int64) error {
 
 func (s *Server) change(ctx context.Context, owner, peer int64, requestID string, mutate func(*model.Pair, int64) (db.Set, error)) (*pb.ContactResponse, error) {
 	response := &pb.ContactResponse{}
+	var transition int64
 	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		transition = 0
 		// Look up the operation before checking today's policy or relationship.
 		var request *model.ApplicationRequest
 		if requestID != "" {
@@ -127,8 +129,24 @@ func (s *Server) change(ctx context.Context, owner, peer int64, requestID string
 		if err != nil {
 			return err
 		}
+		if previous != row.State || version != row.ApplicationVersion {
+			transition = row.State
+		}
 		return enqueueChange(ctx, tx, row, previous, s.now().UnixMilli())
 	})
+	// Replayed requests, no-op mutations and failed attempts do not count.
+	if err == nil {
+		switch transition {
+		case pending:
+			s.applications.Add(1)
+		case accepted:
+			s.approvals.Add(1)
+		case declined:
+			s.declines.Add(1)
+		case removed:
+			s.removals.Add(1)
+		}
+	}
 	return response, err
 }
 

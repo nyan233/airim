@@ -12,6 +12,8 @@
 
 普通成员在全群禁言时只能读，群主和未被单独禁言的管理员仍可发言。当前群主保留所有权。首版群组由管理员直接加人，现有成员可以读完整群历史，退群后失去群历史和相关附件的访问资格。
 
-`message` 通过内网 `CheckAccess` 验证发言和历史读取权限，通过 `ListDeliveryMembers` 分页投递通知。业务调用传入 `group_id` 就能使用共享消息流。个人置顶、免打扰和隐藏使用 `user` 的会话偏好接口。
+`message` 通过内网 `CheckAccess` 验证发言和历史读取权限。业务调用传入 `group_id` 就能使用共享消息流。个人置顶、免打扰和隐藏使用 `user` 的会话偏好接口。
+
+[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)由 Group 决定投递方式。默认不超过 100 人时通过内网 `ResolvePushTargets` 返回成员 ID，Message 复用私聊批量投递。超过 `AIRIM_GROUP_DIRECT_LIMIT`（1–100）后，Group 为现有成员刷新订阅，完成前继续按成员投递。切换成功后缩员也保留订阅模式。设备上线时只加载需要订阅的群。
 
 [群组 PB](../../pb/group/api.proto) · [消息服务](../message/README.md)

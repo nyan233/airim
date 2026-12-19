@@ -43,6 +43,7 @@ func TestComposeGroupMedia(t *testing.T) {
 	}, &pb.MessageResponse{}, "message", int32(pb.ErrorCode_MESSAGE_FORBIDDEN))
 
 	events := subscribe(t, member)
+	issue(t, g, "group/BindSubscriptions", &grouppb.BindSubscriptionsRequest{SessionToken: member.SessionToken}, &grouppb.BindSubscriptionsResponse{})
 	content := bytes.Repeat([]byte("file fixture\n"), 20000)
 	asset := uploadFile(t, g, owner.SessionToken, content)
 	sent := &pb.MessageResponse{}

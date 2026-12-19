@@ -25,6 +25,7 @@ case "${1:-status}" in
       proxy_args=(--build-arg "HTTP_PROXY=$AIRIM_BUILD_PROXY" --build-arg "HTTPS_PROXY=$AIRIM_BUILD_PROXY")
     fi
     docker compose -f infra/deploy/compose.yaml --parallel 2 build "${proxy_args[@]}"
+    docker build "${proxy_args[@]}" -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
     docker build "${proxy_args[@]}" --build-arg SERVICE=rpc-metrics -f infra/deploy/Dockerfile \
       -t "${AIRIM_IMAGE_PREFIX}rpc-metrics:${AIRIM_VERSION}" .
     ;;

@@ -352,8 +352,14 @@ services:
 
   adminweb:
     image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION:?set AIRIM_VERSION}
+    networks: [default, grafana]
+    secrets:
+      - {source: monitor_key, uid: "1000", mode: 0400}
     environment:
       ADMIN_API_URL: http://gateway:8080
+      AIRIM_GRAFANA_URL: http://grafana:3000
+      AIRIM_GRAFANA_PUBLIC_URL: ${AIRIM_GRAFANA_PUBLIC_URL:?set AIRIM_GRAFANA_PUBLIC_URL}
+      AIRIM_MONITOR_KEY_FILE: /run/secrets/monitor_key
     deploy: *business-deploy
     logging: *logging
 
@@ -366,7 +372,6 @@ services:
       AIRIM_GATEWAY_VALKEY_PASSWORD: ${AIRIM_VALKEY_PASSWORD:?set AIRIM_VALKEY_PASSWORD}
       AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS:-}
       AIRIM_NODE_ID: "{{.Service.Name}}.{{.Task.Slot}}"
-      AIRIM_GATEWAY_METRICS: "1"
       AIRIM_GATEWAY_METHODS: "${AIRIM_GATEWAY_METHODS:-}"
     ports:
       - target: 8080
@@ -384,6 +389,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.13.6-distroless
+    networks: [default, grafana, collectors]
     deploy: *data-deploy
     logging: *logging
     configs:
@@ -395,6 +401,54 @@ services:
       - --storage.tsdb.retention.time=15d
       - --storage.tsdb.retention.size=2GB
     volumes: [prometheus-data:/prometheus]
+
+  grafana:
+    image: ${AIRIM_IMAGE_PREFIX:?set AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION:?set AIRIM_VERSION}
+    networks: [grafana]
+    deploy: *infra-deploy
+    logging: *logging
+    environment:
+      GF_SERVER_ROOT_URL: ${AIRIM_GRAFANA_PUBLIC_URL:?set AIRIM_GRAFANA_PUBLIC_URL}
+      GF_DATABASE_HOST: "${PGHOST:?set PGHOST}:${PGPORT:-5432}"
+      GF_DATABASE_SSL_MODE: ${PGSSLMODE:-verify-full}
+      GF_AUTH_PROXY_WHITELIST: ${AIRIM_GRAFANA_PROXY_CIDRS:-}
+      GF_DATABASE_PASSWORD__FILE: /run/secrets/grafana_pg
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/grafana_key
+    secrets:
+      - {source: grafana_pg, uid: "472", mode: 0400}
+      - {source: grafana_key, uid: "472", mode: 0400}
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    networks: [collectors]
+    deploy: *infra-deploy
+    logging: *logging
+    environment:
+      DATA_SOURCE_URI: "${PGHOST:?set PGHOST}:${PGPORT:-5432}/postgres?sslmode=${PGSSLMODE:-verify-full}"
+      DATA_SOURCE_USER: airim_exporter
+      DATA_SOURCE_PASS_FILE: /run/secrets/exporter_pg
+    secrets:
+      - {source: exporter_pg, uid: "65534", mode: 0400}
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    deploy:
+      <<: *deploy
+      mode: global
+    networks: [collectors]
+    logging: *logging
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.stack.namespace
+      - --enable_metrics=cpu,memory,network,diskIO
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
 
   victorialogs:
     image: victoriametrics/victoria-logs:v1.55.0
@@ -431,6 +485,10 @@ services:
 networks:
   default:
     driver: overlay
+  grafana:
+    driver: overlay
+  collectors:
+    driver: overlay
 
 configs:
   registry:
@@ -454,3 +512,11 @@ volumes:
 secrets:
   airim_pgpass:
     file: ${PGPASSFILE:?set PGPASSFILE}
+  grafana_pg:
+    file: ${AIRIM_GRAFANA_PG_PASSWORD_FILE:?set AIRIM_GRAFANA_PG_PASSWORD_FILE}
+  exporter_pg:
+    file: ${AIRIM_EXPORTER_PG_PASSWORD_FILE:?set AIRIM_EXPORTER_PG_PASSWORD_FILE}
+  grafana_key:
+    file: ${AIRIM_GRAFANA_SECRET_KEY_FILE:?set AIRIM_GRAFANA_SECRET_KEY_FILE}
+  monitor_key:
+    file: ${AIRIM_MONITOR_KEY_FILE:?set AIRIM_MONITOR_KEY_FILE}

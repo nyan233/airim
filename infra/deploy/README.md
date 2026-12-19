@@ -1,6 +1,6 @@
 # Swarm 部署与扩容
 
-正式部署使用 [stack.yaml](stack.yaml)，包含所有业务服务和基础设施，以及 Prometheus、Vector 和 VictoriaLogs。`compose.yaml` 用于本地开发和单机联调。
+正式部署使用 [stack.yaml](stack.yaml)，包含所有业务服务和基础设施，以及 Grafana、Prometheus、cAdvisor、PostgreSQL exporter、Vector 和 VictoriaLogs。`compose.yaml` 用于本地开发和单机联调。首次部署和旧栈升级前，先准备 [监控数据库、密钥与入口](MONITORING.md)。
 
 ## 发布与启动
 
@@ -14,6 +14,11 @@ export AIRIM_DATA_NODE=your-swarm-node-id
 export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
 export AIRIM_CONFIG_REVISION=1
 export PGHOST=pg.example.com PGUSER=airim PGPASSFILE=/secure/path/to/pgpass
+export AIRIM_GRAFANA_PUBLIC_URL=https://admin.example.com/grafana/
+export AIRIM_GRAFANA_PG_PASSWORD_FILE=/secure/path/to/grafana_pg
+export AIRIM_EXPORTER_PG_PASSWORD_FILE=/secure/path/to/exporter_pg
+export AIRIM_GRAFANA_SECRET_KEY_FILE=/secure/path/to/grafana_key
+export AIRIM_MONITOR_KEY_FILE=/secure/path/to/monitor_key
 export AIRIM_VALKEY_PASSWORD="$(openssl rand -hex 32)"
 export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
 
@@ -29,6 +34,8 @@ for service in metakv mq mqtt storage permission user contact timeline group med
 done
 docker buildx build --platform linux/amd64 --push \
   -f service/adminweb/Dockerfile -t "${AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION}" .
+docker buildx build --platform linux/amd64 --push \
+  -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
 
 # 在 Swarm manager 使用同一套变量和仓库版本执行。
 docker stack config -c infra/deploy/stack.yaml
@@ -85,7 +92,7 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 
 ## 日志与指标
 
-Vector 以 `global` 模式在每个可调度的 Linux 节点运行，从该节点的 Docker socket 收集当前 stack 标记的容器日志，通过 overlay 发送给 VictoriaLogs。综合管理平台后端在同一内部网络使用 `http://victorialogs:9428` 和 `http://prometheus:9090`。RPC 指标经现有 RPC 端口按实例采集，gateway 指标由 Prometheus 通过 `tasks.gateway` 逐任务采集。 [日志查询](../logging.md) · [指标说明](../metrics/README.md)
+Vector 以 `global` 模式在每个可调度的 Linux 节点运行，收集当前 stack 标记的容器日志，通过 overlay 发送给 VictoriaLogs。admin 保留独立的日志查询权限。Grafana 通过内部地址 `http://prometheus:9090` 查询指标。gateway 和其他服务共用逐实例 RPC 采集路径。Prometheus 通过 `tasks.cadvisor` 抓取每个节点的容器指标。[日志查询](../logging.md) · [监控部署](MONITORING.md) · [指标说明](../metrics/README.md)
 
 ## 编排与服务发现
 
@@ -122,7 +129,7 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 - 同一版本的 `services.json` 作为 Swarm config 挂载，容器内路径仍为 `/etc/airim/services.json`。内容变更时创建新版本的 config 并更新引用；服务镜像、清单和端口文件一起发布。私钥等敏感文件通过 secrets 挂载，服务配置须指向对应文件路径。
 - Swarm 不按 Compose 的 `depends_on.condition: service_healthy` 排列启动。启动阶段依靠服务端重试、网关目录续租及 `deploy.restart_policy` 最终就绪。运行期依赖中断由调用方处理，不能只依赖容器重启。健康检查区分端口监听与业务可用；现有部分检查仅探测端口，需要在迁移验收中补齐。
 - 默认采用 `stop-first` 更新和回滚，持久化服务保持一个副本，避免同一数据卷被并发打开。无状态服务满足就绪与排空条件后可采用 `start-first`。配置更新监控窗口及失败回滚策略；涉及存储格式变更时仍需显式备份和恢复流程。
-- gateway、storage、MQTT 的 ingress 发布端口默认为 8080、8081 和 17748，可通过 `AIRIM_GATEWAY_PORT`、`AIRIM_STORAGE_PORT` 和 `AIRIM_MQTT_WS_PORT` 配置。生产入口由 HTTPS/WSS 反向代理接入，并通过防火墙将直连发布端口限制在可信网络。gateway 的 `/metrics` 留给内部采集。日志、指标查询和业务 RPC 端口都留在 overlay 网络。
+- gateway、storage、MQTT 的 ingress 发布端口默认为 8080、8081 和 17748，可通过 `AIRIM_GATEWAY_PORT`、`AIRIM_STORAGE_PORT` 和 `AIRIM_MQTT_WS_PORT` 配置。生产入口由 HTTPS/WSS 反向代理接入，并通过防火墙将直连发布端口限制在可信网络。Grafana、日志、指标查询和业务 RPC 端口都留在 overlay 网络。
 
 ### MQTT 扩容与升级
 

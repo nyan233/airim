@@ -12,6 +12,7 @@ import (
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
@@ -162,6 +163,9 @@ func TestApplicationTransactions(t *testing.T) {
 	if !proto.Equal(first, submit("two")) || submit("four").ApplicationVersion != 4 {
 		t.Fatal("request replay after removal")
 	}
+	if s.applications.Load() != 4 || s.declines.Load() != 1 || s.approvals.Load() != 1 || s.removals.Load() != 1 {
+		t.Fatal("contact metrics must count only committed transitions")
+	}
 	// Simulate a pre-upgrade pending pair. A second startup must not move its deadline.
 	_, err = s.db.Raw(ctx, "UPDATE contact_pairs SET applied_at_ms = 0, expires_at_ms = 0 WHERE record_key = ?", pairKey(x, y))
 	must(err)
@@ -173,5 +177,29 @@ func TestApplicationTransactions(t *testing.T) {
 	must(err)
 	if current.Contact.AppliedAtMs != migrated || current.Contact.ExpiresAtMs != migrated+applicationTTL.Milliseconds() {
 		t.Fatal(current)
+	}
+}
+
+func TestContactApplicationMetrics(t *testing.T) {
+	dbtest.Isolate(t)
+	ctx := t.Context()
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	applyOnce := func(row *model.Pair, now int64) (db.Set, error) {
+		return apply(row, 1, now), nil
+	}
+	for _, id := range []string{"first", "first", "no-change"} {
+		if _, err := s.change(ctx, 1, 2, id, applyOnce); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.change(ctx, 1, 3, "first", applyOnce); err == nil {
+		t.Fatal("conflicting replay accepted")
+	}
+	if s.applications.Load() != 1 {
+		t.Fatal("replays and no-op requests must not increment applications")
 	}
 }

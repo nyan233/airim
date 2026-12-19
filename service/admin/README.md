@@ -21,6 +21,7 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 角色查询 | `GetRole`、`ListRoles`、`GetAccountRole` | `admin.roles.read` |
 | 角色与绑定变更 | `PutRole`、`DeleteRole`、`SetAccountRole` | root |
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
+| [Grafana 访问](../../infra/deploy/MONITORING.md) | `GetMonitorAccess` | 基础权限 `admin.infra.read`，可叠加 `admin.monitor.edit` 或 `admin.monitor.admin` |
 | 请求日志 | `QueryRequestLogs` | `admin.infra.logs.read` |
 | JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
 | SQL 控制台 | `ExecuteSQL` | root |

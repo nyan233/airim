@@ -94,8 +94,8 @@ func insertBlock(ctx context.Context, tx *db.Tx, hints *directHints, t conversat
 	}
 	eventID := "block-" + block.RecordKey
 	if t.group != "" {
-		_, err := tx.Insert(ctx, &model.GroupHint{Id: eventID, GroupId: t.group, MsgId: row.MsgId, BlockId: id, EventType: blockWritten, DueAtMs: now})
-		return err
+		*hints = append(*hints, directHint{eventID: eventID, groupID: t.group, msgID: row.MsgId, blockID: id, kind: blockWritten})
+		return nil
 	}
 	// The only terminal user of a private bot stream is the human participant.
 	receiver := t.peer

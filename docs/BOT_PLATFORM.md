@@ -326,33 +326,42 @@ data: {}
 
 ### 一次生成只占一个消息位置
 
+下图按[群消息订阅推送](im-message-architecture.md#6-群消息订阅推送)展示设备提示的成功路径。私聊和群聊都由 `message` 提交后发布 MQ，再由 `message` 消费并调度 MQTT。发往商户 Webhook 的后端业务事件仍使用独立的事务 outbox。
+
 ```mermaid
 sequenceDiagram
     participant B as bot
     participant M as message
-    participant D as database
+    participant D as PostgreSQL
+    participant Q as MQ
     participant T as MQTT
     participant C as 接收设备
     B->>M: SendAsBot，multi_block=true，首块
-    M->>D: 同一事务写主表消息 42、内容块 0 和两种提示
+    M->>D: 同一事务提交主表消息 42 和内容块 0
+    M->>Q: message.new 和 message.block.written(42, 0)
     M-->>B: msg_id=42，block_id=0
-    M->>T: message.new 和 message.block.written(42, 0)
+    Q->>M: 批量投递设备提示
+    M->>T: 私聊和小群定向投递或大群订阅广播
     T-->>C: 通知有新消息和首块
     C->>M: Sync 后 ListBlocks(42)，省略块游标
     M-->>C: 块 0
     loop 后续每个块
         B->>M: AppendBlock(42, client_block_id, kind, content)
-        M->>D: 同一事务分配块号、写块和提示
+        M->>D: 同一事务提交块 N 并更新主表末尾
+        M->>Q: message.block.written(42, N)
         M-->>B: msg_id=42，block_id=N
-        M->>T: message.block.written(42, N)
+        Q->>M: 批量投递设备提示
+        M->>T: 发布块 N 提示
         T-->>C: 第 N 块已写入
         C->>M: ListBlocks(42, after_block_id=本地连续末尾)
         M-->>C: 按块号升序返回缺少的块
     end
     B->>M: FinishStream(42)
-    M->>D: 同一事务写结束块、标记主表已结束、登记提示
+    M->>D: 同一事务提交结束块并标记主表已结束
+    M->>Q: message.block.written(42, N+1)
     M-->>B: 返回最终块号
-    M->>T: message.block.written(42, N+1)
+    Q->>M: 批量投递设备提示
+    M->>T: 发布结束块提示
     T-->>C: 最后一块已写入
     C->>M: ListBlocks(42, after_block_id=N)
     M-->>C: block_id=N+1，type=end
@@ -364,8 +373,8 @@ sequenceDiagram
 
 | 内部 RPC | 请求与事务语义 |
 | --- | --- |
-| `SendAsBot` | 缺省沿用普通发送。`multi_block=true` 时提交目标、`client_msg_id`、首块 `kind + content`。复用[普通发送](../service/message/send.go)的会话序号和幂等检查，同一事务内分配 `msg_id`、插入主表记录和内容块 0、登记 `message.new` 和首块写入提示。返回 `msg_id`、`block_id=0` |
-| `AppendBlock` | 提交目标、`msg_id`、`client_block_id`、`expected_last_block_id` 和本块 `kind + content`。仅在[写入期限](#写入期限与凌晨自动结束)内向未撤回、未结束的消息追加内容。事务内分配 `last_block_id + 1`，写块、更新主表末尾并登记写入提示。返回实际块号。禁止调用方直接提交 `type=end` |
+| `SendAsBot` | 缺省沿用普通发送。`multi_block=true` 时提交目标、`client_msg_id`、首块 `kind + content`。复用[普通发送](../service/message/send.go)的会话序号和幂等检查，同一事务内分配 `msg_id`、插入主表记录和内容块 0。提交后发布 `message.new` 和首块写入提示。返回 `msg_id`、`block_id=0` |
+| `AppendBlock` | 提交目标、`msg_id`、`client_block_id`、`expected_last_block_id` 和本块 `kind + content`。仅在[写入期限](#写入期限与凌晨自动结束)内向未撤回、未结束的消息追加内容。事务内分配 `last_block_id + 1`，写块并更新主表末尾。提交后发布写入提示，返回实际块号。禁止调用方直接提交 `type=end` |
 | `FinishStream` | 调用[结束事务](#结束块与主表状态)。成功或幂等重试都只返回最终块号 |
 
 ### 多块消息存储
@@ -404,7 +413,7 @@ sequenceDiagram
 服务端在 `message_meta` 中用 `is_finished` 判断能否继续写入。仅在已结束时读取 `finished_normally`。商户明确完成回复（SSE `done` 或主动正常结束）记为 `true`，取消、失败、超时和凌晨自动结束均记为 `false`。主表无需另存具体原因。
 
 1. 按会话和 `msg_id` 读取主表并校验结束路径。已结束时直接返回最终块号，保留原标记。对未结束的消息，按 `is_finished=false`、未撤回、原 `last_block_id` 及相应的时间条件更新，检查实际受影响行数。
-2. 取原末尾加一作为结束块号，写入唯一的 `type=end`，同步设置主表的 `is_finished=true`、`last_block_id` 和 `finished_normally`，并登记该块的 `message.block.written` 事件。三项操作在同一事务中完成，失败一起回滚。
+2. 取原末尾加一作为结束块号，在同一事务中写入唯一的 `type=end`，同步设置主表的 `is_finished=true`、`last_block_id` 和 `finished_normally`。事务成功提交后发布该块的 `message.block.written` 事件。
 3. 追加、结束、撤回或多个扫描实例并发时，条件更新失败的一方重读主表。若追加先提交，结束块紧随新的末尾。若结束先提交，后续追加失败。终态不可改写，重试不会产生第二个结束块或第二次通知。
 
 上例中消息 42 的四个内容块占用 0 至 3。正常结束后，主表记录 `is_finished=true`、`last_block_id=4`、`finished_normally=true`。无论如何结束，客户端拉取到的最后一块都如下所示。
@@ -432,9 +441,9 @@ can_append = kind == KIND_MULTI_BLOCK && !is_finished
 
 ### 逐块通知与拉取
 
-**每个内容块和最后的结束块各登记一次 `message.block.written`。** 首块另发 `message.new` 以复用会话发现和未读逻辑。结束块的写入提示就是结束通知。服务端不合并不同块的事件，重复提交和回滚不会新增事件。
+**每个内容块和最后的结束块各对应一个 `message.block.written` 事件。** 首块另发 `message.new` 以复用会话发现和未读逻辑。结束块的写入提示就是结束通知。服务端不合并不同块的事件，重复提交和回滚不会新增事件。
 
-1. **事务投递。** 扩展[私聊和群聊 outbox](../service/message/delivery.go) 保存块号。事件 ID 纳入会话、`msg_id`、事件类型、`block_id` 和投递目标，避免同一消息的不同块互相去重。与块同事务写入，提交后由投递器向有权接收的在线设备发布，重投沿用同一个 `event_id`。
+1. **提交后投递。** [私聊](../service/message/README.md#私聊推送)按目标用户发布，[群聊](im-message-architecture.md#6-群消息订阅推送)按群发布。事件 ID 区分会话、`msg_id`、事件类型、`block_id` 和投递目标。只有 MQ 未确认的提示才写入 `message_push_retry`，重投沿用同一个 `event_id`。
 2. **MQTT 载荷。** 沿用 [`Notification`](../pb/infra/mqtt/api.proto) 信封，`schema_version = 1`。扩展 `NotificationHint`，使用 `peer_id` 或 `group_id` 定位会话，携带 `msg_id` 和 `optional int64 block_id`。明确传递首块的零值。提示不含正文和附件内容。
 3. **拉取消息块。** 新增外部 RPC `message/ListBlocks`，以 IM 会话鉴权。请求指定 `peer_id` 或 `group_id`、`msg_id`、`optional int64 after_block_id` 和 `limit`。省略游标从块 0 开始，显式传 0 从块 1 开始。每页重新校验可见性和撤回状态，从同一快照读取主表和块表。按 `block_id` 升序返回块列表、`has_more` 和 `last_block_id`。内容块携带现有的 `kind + content`，结束块只携带消息号、块号和 `type=end`。
 4. **设备恢复。** Go 核心按会话和 `msg_id` 维护已连续接收的最大块号，宿主按服务器和账号保存该状态。未知消息先同步消息头，再拉缺块。重复或乱序提示可以共用一次分页拉取，游标只推进到连续落盘的位置。消息头与待补拉任务一并落盘后才确认会话同步。MQTT 确认、会话 `synced_through` 和已读位置都不能代替块游标。
@@ -585,7 +594,7 @@ DEFAULT              机器人默认配置
 | `message` | BotEventOutbox | 发给后端消费者的 MQ 事件和原消息同事务，机器人写入的块不触发新的 Webhook |
 | `message` | `message_meta` | 消息主体、发送时间、末尾块号及服务端的 `is_finished` 和 `finished_normally`。按类型、结束标识和发送时间扫描到期消息 |
 | `message` | [`message_multi_block`](#多块消息存储) | 全部 SSE 正文和唯一的结束块，按 `(conversation_id, msg_id, block_id)` 唯一，按写入键去重 |
-| `message` | `message_outbox`、`message_group_outbox` | 每个块与对应的 MQTT 提示同事务写入，重试沿用原事件 ID |
+| `message` | `message_push_retry` | 私聊和群聊共用的设备提示补发表，仅保存 MQ 未确认的事件 |
 
 管理操作记录操作者、作用对象、版本、变更原因与结果。后台按商户及机器人查看投递成功率、延迟、积压、超时、死信、活跃流和生成耗时。日志与指标限制可识别信息，平台重投需单独授权和审计。
 
@@ -595,7 +604,7 @@ DEFAULT              机器人默认配置
 
 1. **身份和安装。** 先扩展 PB 元数据、服务注册与 gateway，再加入 `bot`、BOT 账号类型和管理员、商户后台。跑通公开市场、邀请码安装、权限切换和移除。验证普通好友及群成员入口无法绕过安装校验后开放市场。
 2. **消息闭环。** 接入事务 outbox、MQ、商户映射、Webhook、普通回复和主动发送。提供商户本地测试程序，覆盖签名校验、去重和故障恢复。媒体与历史能力在各自鉴权测试通过后单独开启。
-3. **流式消息。** 新建 `message_multi_block`，迁移主表的结束字段、扫描索引和私聊、群聊 outbox，旧消息保持原类型和正文。先上线读写 RPC、凌晨自动结束任务和 Go 核心补拉机制，再接 Webhook SSE、主动流及 Flutter 渲染。旧客户端显示可读的占位或完成摘要，无法安全降级时按客户端能力控制启用。
+3. **流式消息。** 新建 `message_multi_block`，迁移主表的结束字段和扫描索引，旧消息保持原类型和正文。先上线读写 RPC、提交后 MQ 提示、凌晨自动结束任务和 Go 核心补拉机制，再接 Webhook SSE、主动流及 Flutter 渲染。旧客户端显示可读的占位或完成摘要，无法安全降级时按客户端能力控制启用。
 4. **交互。** 上线命令、菜单、内联按钮和参数表单。更新 [核心库路由](../client/core/protocol.go)、[Flutter PB 生成入口](../client/desktop/tool/generate.sh) 和桌面、移动端测试。商户 Go SDK 可在 `client/bot/` 封装验签、事件分发、流式写入与取消。
 
 新增机制分阶段启用，优先部署可读取新数据的版本。保留旧消息字段编号，迁移存量普通账号和旧路由的默认行为。回滚时关闭新增安装和流创建，终止或排空在途任务，保留已经提交的正文与审计记录。
@@ -619,7 +628,7 @@ DEFAULT              机器人默认配置
 | 正常结束后重复调用结束接口，再尝试追加 | 主表标记已正常结束。重试只返回原结束块号，追加失败，结束块不可覆盖 |
 | 距首块发送满 24 小时前 1 毫秒、恰好满 24 小时及扫描前分别提交新块 | 前者允许写入且不续期，后两者拒绝，未增加块号和通知。读请求仍能获取已提交的块 |
 | 凌晨任务跨页扫描，两个实例并发执行，重启后补扫 | 只处理已到期、未撤回、未结束的多块消息。每条补写一个结束块，主表标记已结束且 `finished_normally=false`。已结束、未到期及普通消息保持原状 |
-| 结束事务中途失败或结束块的 MQTT 通知丢失 | 事务失败时主表、块表和 outbox 一起回滚。提交后通知丢失时，设备重连补齐结束块，气泡停止生成 |
+| 结束事务中途失败或结束块的 MQTT 通知丢失 | 事务失败时主表和块表一起回滚，不发布提示。提交后通知丢失时，设备重连补齐结束块，气泡停止生成 |
 | 对相同文字、图片、视频、文件分别走普通消息和多块消息，使用同一资源引用 | 两条路径使用相同的 `Kind` 和 `MessageContent`，同一个解码器可以读取两者。相邻文字直接拼接，保留单独的 `\n` 和缩进 |
 | 分别正常完成、取消、失败、超时和凌晨自动结束 | 仅正常完成时主表的 `finished_normally=true`。所有结束块均只含 `msg_id`、`block_id` 和 `type=end`，通知、同步、历史、补拉均不泄露结束原因 |
 | 不同会话中 `msg_id` 相同，重试首块、并发追加、回滚后重试、同键换正文 | 各自从 0 开始，互不串写。重试命中原块，回滚不占块号，冲突不覆盖原块且不重复通知 |

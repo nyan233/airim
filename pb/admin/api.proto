@@ -48,6 +48,11 @@ service admin {
   rpc Me(SessionRequest) returns (AccountResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc GetMonitorAccess(SessionRequest) returns (MonitorIdentityResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.rate_per_second) = 500;
+    option (airim.impl_file) = "monitor.go";
+  }
   rpc CreateAccount(CreateAccountRequest) returns (AccountResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -316,4 +321,10 @@ message ExecuteSQLResponse {
   bool truncated = 5;
   string rows_affected = 6;
   string last_insert_id = 7;
+}
+
+message MonitorIdentityResponse {
+  airim.common.Status status = 1;
+  string login = 2;
+  string role = 3;
 }

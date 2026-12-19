@@ -44,11 +44,12 @@
             prop="address"
             label="地址"
             min-width="200"
-          /><el-table-column label="操作" width="100"
+          /><el-table-column label="操作" :width="monitoring ? 205 : 100"
             ><template slot-scope="s"
               ><el-button type="text" @click="metrics(s.row)"
-                >运行指标</el-button
-              ></template
+                >运行指标</el-button>
+              <monitor-link v-if="monitoring" board="rpc" :service="selected" :instance="s.row.node_id">历史监控</monitor-link>
+            </template
             ></el-table-column
           ></el-table
         ></el-card
@@ -278,10 +279,13 @@
 <script>
 import { api } from "../api";
 import DataTable from "../components/DataTable.vue";
+import MonitorLink from "../components/MonitorLink.vue";
+import { monitoring } from "../monitor";
 export default {
-  components: { DataTable },
+  components: { DataTable, MonitorLink },
   props: { page: String },
   data: () => ({
+    monitoring,
     nodes: [],
     partitions: [],
     storedBytes: 0,

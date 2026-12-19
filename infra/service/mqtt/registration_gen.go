@@ -38,6 +38,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "mqtt",
 		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
 		Methods: []*options.MethodMetadata{
+			{Name: "SetSubscriptions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PublishSubscription", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Unregister", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RevokeDevice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
@@ -50,6 +52,14 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "GetNodeStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) SetSubscriptions(ctx *lrpcctx.Context, req *pb.SetSubscriptionsRequest) (*pb.SetSubscriptionsResponse, error) {
+	return m.server.SetSubscriptions(ctx, req)
+}
+
+func (m *rpcHandlers) PublishSubscription(ctx *lrpcctx.Context, req *pb.PublishSubscriptionRequest) (*pb.PublishSubscriptionResponse, error) {
+	return m.server.PublishSubscription(ctx, req)
 }
 
 func (m *rpcHandlers) Register(ctx *lrpcctx.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {

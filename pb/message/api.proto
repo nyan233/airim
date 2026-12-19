@@ -59,6 +59,10 @@ service message {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "direct.go";
   }
+  rpc HandleGroupPush(airim.mq.DeliveryBatchRequest) returns (airim.mq.DeliveryBatchResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "group_push.go";
+  }
   rpc History(HistoryRequest) returns (PageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -254,7 +258,7 @@ message NotificationHint {
   string group_id = 3;
   optional int64 block_id = 4;
   repeated ConversationUpdate updates = 5;
-  // Internal private message.new routing only. Never included in an MQTT payload.
+  // Internal message.new routing only. Never included in an MQTT payload.
   string exclude_device_id = 6;
 }
 

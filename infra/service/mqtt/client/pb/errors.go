@@ -24,3 +24,6 @@ func (r *PublishResult) HintError() error {
 	}
 	return s.RPCError()
 }
+
+func (r *SetSubscriptionsResponse) RPCError() error    { return r.GetStatus().RPCError() }
+func (r *PublishSubscriptionResponse) RPCError() error { return r.GetStatus().RPCError() }

@@ -8,6 +8,10 @@ option go_package = "github.com/nyan233/airim/service/group/client/pb;pb";
 service group {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc BindSubscriptions(BindSubscriptionsRequest) returns (BindSubscriptionsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "subscriptions.go";
+  }
   rpc Create(CreateRequest) returns (GroupResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -35,10 +39,18 @@ service group {
   rpc CheckAccess(AccessRequest) returns (AccessResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
+  // Resolve once per MQ batch. Large groups expose no member list.
+  rpc ResolvePushTargets(PushTargetsRequest) returns (PushTargetsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "delivery.go";
+  }
   rpc ListDeliveryMembers(DeliveryRequest) returns (DeliveryResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
 }
+
+message BindSubscriptionsRequest { string session_token = 1; }
+message BindSubscriptionsResponse { airim.common.Status status = 1; uint64 version = 2; }
 
 enum ErrorCode {
   GROUP_ERROR_CODE_UNSPECIFIED = 0;
@@ -82,5 +94,16 @@ message ListMyGroupsRequest { string session_token = 1; string after_group_id = 
 message GroupsResponse { airim.common.Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
 message AccessRequest { string group_id = 1; int64 user_id = 2; }
 message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; }
+message PushTargetsRequest { repeated string group_ids = 1; }
+message PushTarget {
+  bool subscription = 1;
+  repeated int64 user_ids = 2;
+  // During promotion the roster may exceed one batch. Read it via ListDeliveryMembers.
+  bool paginated = 3;
+}
+message PushTargetsResponse {
+  airim.common.Status status = 1;
+  map<string, PushTarget> groups = 2;
+}
 message DeliveryRequest { string group_id = 1; int64 after_user_id = 2; uint32 limit = 3; }
 message DeliveryResponse { airim.common.Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }

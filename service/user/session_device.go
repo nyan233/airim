@@ -3,8 +3,10 @@ package user
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
@@ -82,9 +84,14 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 	if len(req.GetDeviceIds()) == 0 {
 		return result, nil
 	}
+	columns := []string{"device_id"}
+	if req.IncludeExpiry {
+		columns = append(columns, "expires_at")
+		result.ExpiresAt = make(map[string]int64)
+	}
 	var rows []model.SessionDevice
 	err := s.orm.Select(ctx, &rows, db.Query{
-		Columns: []string{"device_id"}, Distinct: true,
+		Columns: columns, Distinct: true,
 		Where: []db.Where{db.In("device_id", req.DeviceIds),
 			{Column: "expires_at", Comparison: db.Greater, Value: s.now().Unix()}},
 	})
@@ -94,6 +101,9 @@ func (s *Server) ListActiveSessionDevices(ctx context.Context, req *pb.ActiveSes
 	active := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		active[row.DeviceId] = true
+		if req.IncludeExpiry {
+			result.ExpiresAt[row.DeviceId] = max(result.ExpiresAt[row.DeviceId], row.ExpiresAt)
+		}
 	}
 	for _, id := range req.DeviceIds {
 		if active[id] {
@@ -209,4 +219,48 @@ func validateDeviceInstance(id string) error {
 		return fmt.Errorf("%w: invalid device_instance_id", ErrInvalidArgument)
 	}
 	return nil
+}
+
+// Capture the connection generation before rechecking logins. Replacements
+// after this point cannot be closed by the delayed logout callback.
+func (s *Server) disconnectInactive(uid int64, device string) {
+	if s.mqtt == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	online := true
+	query := &mqttpb.ListDevicesRequest{UserId: uid, Online: &online, Limit: 100, Refresh: true}
+	for {
+		page, err := s.mqtt.ListDevices(ctx, query)
+		if err != nil {
+			slog.Warn("lookup connections on logout", "error", err)
+			return
+		}
+		var ids []string
+		refs := make(map[string]string)
+		for _, d := range page.Devices {
+			if d.Online && d.ConnectionId != "" && (device == "" || device == d.DeviceId) {
+				ids = append(ids, d.DeviceId)
+				refs[d.DeviceId] = d.ConnectionId
+			}
+		}
+		active, err := s.ListActiveSessionDevices(ctx, &pb.ActiveSessionDevicesRequest{DeviceIds: ids})
+		if err != nil {
+			slog.Warn("recheck logins on logout", "error", err)
+			return
+		}
+		for _, id := range active.DeviceIds {
+			delete(refs, id)
+		}
+		for id, ref := range refs {
+			if _, err := s.mqtt.DisconnectDevice(ctx, &mqttpb.DeviceRequest{UserId: uid, DeviceId: id, ConnectionId: ref}); err != nil {
+				slog.Warn("disconnect on logout", "error", err)
+			}
+		}
+		if page.NextAfterDeviceId == "" || (device != "" && len(ids) > 0) {
+			return
+		}
+		query.AfterDeviceId = page.NextAfterDeviceId
+	}
 }

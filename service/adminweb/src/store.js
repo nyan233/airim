@@ -1,10 +1,10 @@
 import Vue from "vue";
 import Vuex from "vuex";
 Vue.use(Vuex);
-const key = "airim.admin.session";
+export const sessionKey = "airim.admin.session";
 let token = "";
 try {
-  token = sessionStorage.getItem(key) || "";
+  token = sessionStorage.getItem(sessionKey) || "";
 } catch {}
 export default new Vuex.Store({
   state: { token, account: null, ready: false, collapsed: false },
@@ -13,8 +13,8 @@ export default new Vuex.Store({
       state.token = token;
       state.account = account;
       try {
-        if (token) sessionStorage.setItem(key, token);
-        else sessionStorage.removeItem(key);
+        if (token) sessionStorage.setItem(sessionKey, token);
+        else sessionStorage.removeItem(sessionKey);
       } catch {}
     },
     ready(state) {
