@@ -1,0 +1,52 @@
+/* Conversation inspector and app dialogs */
+.details, dialog { color: var(--ink); background: var(--surface) }
+.details { width: 312px; display: flex; flex-direction: column; border-left: 1px solid var(--outline); z-index: 6; flex-shrink: 0 }
+.panel-scrim { display: none }
+.detail-body { padding: 0 20px 24px; overflow-y: auto }
+.details header, dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.details header { padding: 0 16px 0 20px; flex: 0 0 var(--bar-height) }
+.details .section-label { padding: 12px 0 }
+.details .search-box { margin-bottom: 14px }
+.member-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 4px; padding: 5px 0 12px }
+.member-grid button { font-size: 12px; color: var(--secondary) }
+.member-grid button:hover { color: var(--brand) }
+.member-grid .avatar { margin: 0 auto 7px }
+.media-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px }
+.media-grid img { width: 100%; aspect-ratio: 1; border-radius: 6px }
+.setting-group { margin: 14px 0 10px; border-block: 1px solid var(--outline); padding: 6px 0 }
+.setting, .choice { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px }
+.setting > svg { color: var(--secondary); width: 18px; height: 18px }
+.setting:hover { color: var(--brand) }
+.setting .end { margin-left: auto; color: var(--muted) }
+.switch { width: 34px; height: 20px; margin-left: auto; border-radius: 16px; background: #b3bfbc; padding: 3px }
+.switch::after { content: ''; display: block; width: 14px; height: 14px; background: white; border-radius: 50% }
+[aria-checked=true] .switch { background: var(--primary) }
+[aria-checked=true] .switch::after { margin-left: auto }
+.search-hit { width: 100%; text-align: left; padding: 14px 8px; display: grid; gap: 6px; border-radius: 8px }
+.search-hit .truncate { color: var(--muted); font-size: 13px }
+.search-hit strong { font-size: 14px }
+.search-hit:hover, .choice:hover { background: var(--soft) }
+dialog { width: min(410px, calc(100% - 30px)); border: 0; border-radius: 19px; padding: 0; box-shadow: var(--popup-shadow); max-height: 88dvh }
+dialog::backdrop { background: #0d1f244f; backdrop-filter: blur(3px) }
+.modal-inner { padding: 19px 24px 24px }
+dialog header { margin-bottom: 14px }
+dialog header .icon-btn { margin-right: -7px }
+dialog .hint { font-size: 12px; margin-top: 12px; border-top: 1px solid var(--outline); padding: 16px 0 0; text-align: left }
+.person-card { display: grid; justify-items: center; gap: 8px; margin: 8px 0 26px; color: var(--muted); font-size: 13px }
+.person-card h2 { color: var(--ink) }
+.person-card img { --avatar: 74px; margin-bottom: 8px }
+.lightbox { width: fit-content; max-width: 94vw; text-align: center }
+.full-image { width: auto; max-width: min(84vw,1100px); max-height: 61dvh; object-fit: contain; margin: 0 auto 16px; border-radius: 10px }
+.choice-list { margin: 10px 0 16px; max-height: 40dvh; overflow-y: auto }
+.choice { cursor: pointer; --avatar: 32px; min-height: 50px; padding: 0 7px; border-radius: 7px }
+.choice input { opacity: 0; position: absolute }
+.choice .box { border: 1px solid var(--quiet); margin-left: auto; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px }
+.choice input:checked + .box { background: var(--primary); color: white; border-color: transparent }
+.choice input:focus-visible + .box { outline: 2px solid var(--ring); outline-offset: 2px }
+.group-name { margin-bottom: 16px }
+.moment { display: flex; gap: 12px; margin-top: 14px }
+.moment p { margin: 6px 0 10px }
+.moment div img { width: 100%; border-radius: 10px }
+.moment footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px }
+.moment [aria-pressed=true] { color: var(--red) }
+.toast { position: fixed; left: 50%; bottom: 34px; translate: -50%; padding: 10px 20px; background: #213d38; box-shadow: var(--popup-shadow); color: #fff; z-index: 12; border-radius: 10px; white-space: nowrap }

@@ -2,6 +2,8 @@
 
 客户端 Go 模块位于 `client/`。Go 程序、原生 C ABI 和浏览器 WebAssembly 都使用同一个 Go 运行时处理设备会话、待发送队列、消息补拉和实时事件。
 
+[网页客户端](web/README.md) 使用 Vue 3 和 TypeScript，在 Web Worker 中运行 Go WASM 核心。支持登录状态恢复、通讯录，以及私聊与群聊的文字、图片和文件收发。独立的演示模式可构建为单个离线 HTML 文件。
+
 ## 在 TUI 体验机器人
 
 先按[机器人接入指南](../service/bot/README.md)运行演示回调。登录后输入 `/bots` 查看公开机器人。`/bot-add <bot_id> all` 确认授权并打开私聊，`/bot-invite <code>` 可预览未上架的机器人。文本流会原位更新，`/stop <msg_id>` 停止自己发起的生成，`/history` 补拉并查看完整内容。

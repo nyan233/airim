@@ -1,0 +1,48 @@
+main.login-page { background:linear-gradient(150deg,#ecf7f1,#f6f8f8 60%,#eaf6f2); overflow:auto; padding:20px; }
+.login-box { background:var(--surface); margin:auto; border-radius:22px; box-shadow:0 18px 80px #054d3410; border:1px solid var(--outline); width:min(100%,404px); padding:36px; }
+.login-box .brand { margin-bottom:36px }
+.login-box h1 { font-size:24px; margin-bottom:8px }
+.login-box p, .login-box small {color:var(--muted); font-size:13px }
+.login-box small {display:block;text-align:center;margin-top:20px;font-size:12px}
+.login-box label { display:block; font-size:13px; font-weight:500; margin:22px 0 8px }
+.login-box .search-box {height:46px}
+.login-box .search-box input {font-size:15px}
+.login-box .primary.full { height:46px; margin-top:26px }
+.login-box .icon-btn { margin-right:-6px }
+.form-error, .send-error, .setting.signout {color:#cf5049}
+.form-error, .send-error {font-size:13px;margin-top:10px;overflow-wrap:anywhere}
+.send-error button, .delivery button {color:var(--brand);font-size:12px}
+.welcome {flex:1;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:var(--chat);padding:20px;text-align:center}
+.welcome h2 {max-width:100%;overflow-wrap:anywhere;font-size:20px}
+.welcome img {width:62px;height:62px;margin-bottom:8px}
+.welcome p {color:var(--muted)}
+.welcome div,.people-search,.friend-row,.new-actions,.manage-friends,.connection {display:flex;align-items:center;gap:10px}
+.welcome div {margin-top:12px;gap:22px}
+.manage-friends {padding:12px 10px; margin:8px 0 0;width:100%;border-bottom:1px solid var(--outline)}
+.manage-friends svg, .link-btn, .connection span {color:var(--brand)}
+.manage-friends .unread {margin-left:auto}
+.connection {padding:0 var(--gutter);width:100%;color:var(--secondary);font-size:12px;gap:6px;min-height:30px;margin:-7px 0 8px}
+.connection i {width:7px;height:7px;background:orange;border-radius:50%}
+.connection.online i {background:var(--primary)}
+.connection span {margin-left:auto}
+.connection + .hint {padding:0 var(--gutter) 10px;text-align:left}
+.people-search .search-box {flex:1;min-width:0}
+.people-search .primary {height:38px}
+.friend-row {margin:4px 0;padding:8px;--avatar:34px}
+.friend-row>:nth-child(2) {flex:1}
+.friend-row small {display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.new-actions {margin-bottom:16px;justify-content:space-between}
+.sync-issue {max-width:min(90vw,500px);white-space:normal;overflow-wrap:anywhere}
+.spinning {animation:spin 1s linear infinite}
+.attachment-view {max-width:100%}
+.attachment-view .document {text-align:left}
+.attachment-view .file-info small {overflow-wrap:anywhere}
+.attachment-caption {margin-top:6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.live-files {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.compact .document {width:100%;padding:10px;gap:8px;background:var(--chat)}
+.compact .photo img {height:88px;width:120px;object-fit:cover}
+.pending-file small {color:var(--brand);font-size:12px}
+.upload-error {font-size:12px;color:#c84743;line-height:1.5;padding-top:4px}
+.login-box .link-btn.full {width:100%;margin-top:16px}
+@keyframes spin {to{transform:rotate(360deg)}}
+@media(max-width:720px){.login-box{padding:24px}.login-box .search-box input{font-size:16px}.login-box .brand{margin-bottom:26px}}
