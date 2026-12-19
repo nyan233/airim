@@ -37,9 +37,6 @@ func (s *Server) changeMember(ctx context.Context, token, id string, target int6
 		}
 		res.Member, err = apply(tx, actor, row)
 		changed = (row == nil) != (res.Member == nil)
-		if err == nil && changed {
-			return subscriptionChanged(ctx, tx, target)
-		}
 		return err
 	})
 	if err == nil && changed {
@@ -48,19 +45,25 @@ func (s *Server) changeMember(ctx context.Context, token, id string, target int6
 	return res, err
 }
 
-func (s *Server) changeCount(ctx context.Context, tx *db.Tx, id string, delta int64) error {
+func (s *Server) changeCount(ctx context.Context, tx *db.Tx, id string, delta int64) (bool, error) {
 	g, err := db.First[model.Group](ctx, tx, eq("id", id))
 	if err != nil {
-		return err
+		return false, err
 	}
 	if g == nil {
-		return reject(pb.ErrorCode_GROUP_NOT_FOUND, "group not found")
+		return false, reject(pb.ErrorCode_GROUP_NOT_FOUND, "group not found")
 	}
 	if g.MemberCount+delta > maxMembers {
-		return reject(pb.ErrorCode_GROUP_FULL, "member limit reached")
+		return false, reject(pb.ErrorCode_GROUP_FULL, "member limit reached")
 	}
-	_, err = tx.Update(ctx, g, db.Set{"member_count": g.MemberCount + delta}, eq("id", id))
-	return err
+	g.MemberCount += delta
+	if g.DeliveryMode == directMode && g.MemberCount > s.directLimit {
+		if err = s.promote(ctx, tx, g); err != nil {
+			return false, err
+		}
+	}
+	_, err = tx.Update(ctx, g, db.Set{"member_count": g.MemberCount}, eq("id", id))
+	return g.DeliveryMode != directMode, err
 }
 
 func (s *Server) AddMember(ctx context.Context, req *pb.MemberRequest) (*pb.MemberResponse, error) {
@@ -81,12 +84,15 @@ func (s *Server) AddMember(ctx context.Context, req *pb.MemberRequest) (*pb.Memb
 		if row != nil {
 			return memberView(row), nil
 		}
-		if err := s.changeCount(ctx, tx, req.GroupId, 1); err != nil {
+		subscribed, err := s.changeCount(ctx, tx, req.GroupId, 1)
+		if err != nil {
 			return nil, err
 		}
-		row = &model.Member{Key: memberKey(req.GroupId, req.UserId), GroupId: req.GroupId, UserId: req.UserId, Role: int64(pb.Role_ROLE_MEMBER)}
-		_, err := tx.Insert(ctx, row)
-		return memberView(row), err
+		row = &model.Member{Subscribed: subscribed, Key: memberKey(req.GroupId, req.UserId), GroupId: req.GroupId, UserId: req.UserId, Role: int64(pb.Role_ROLE_MEMBER)}
+		if _, err = tx.Insert(ctx, row); err != nil {
+			return nil, err
+		}
+		return memberView(row), subscriptionChanged(ctx, tx, row.UserId, subscribed, true)
 	})
 }
 
@@ -98,11 +104,13 @@ func (s *Server) RemoveMember(ctx context.Context, req *pb.MemberRequest) (*pb.M
 		if row.Role == owner || (actor.UserId != row.UserId && (actor.Role < admin || actor.Role <= row.Role)) {
 			return nil, reject(pb.ErrorCode_GROUP_FORBIDDEN, "cannot remove this member")
 		}
-		if err := s.changeCount(ctx, tx, req.GroupId, -1); err != nil {
+		if _, err := s.changeCount(ctx, tx, req.GroupId, -1); err != nil {
 			return nil, err
 		}
-		_, err := tx.Delete(ctx, row, eq("record_key", row.Key))
-		return nil, err
+		if _, err := tx.Delete(ctx, row, eq("record_key", row.Key)); err != nil {
+			return nil, err
+		}
+		return nil, subscriptionChanged(ctx, tx, row.UserId, row.Subscribed, true)
 	})
 }
 

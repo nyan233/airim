@@ -7,14 +7,15 @@ import (
 )
 
 type Group struct {
-	Id          string
-	Name        string
-	Description string
-	OwnerId     int64
-	MemberCount int64
-	Muted       bool
-	RequestId   string
-	Fingerprint string
+	Id           string
+	Name         string
+	Description  string
+	OwnerId      int64
+	MemberCount  int64
+	Muted        bool
+	RequestId    string
+	Fingerprint  string
+	DeliveryMode int64
 }
 
 var tableForGroup = database.Table{
@@ -28,6 +29,7 @@ var tableForGroup = database.Table{
 		{Name: "muted", Field: "Muted", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "request_id", Field: "RequestId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "fingerprint", Field: "Fingerprint", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "delivery_mode", Field: "DeliveryMode", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "groups_create", Columns: []string{"owner_id", "request_id"}, Unique: true},
@@ -40,6 +42,8 @@ type SubscriptionState struct {
 	UserId  int64
 	Version int64
 	Pending bool
+	Refresh bool
+	Notify  bool
 }
 
 var tableForSubscriptionState = database.Table{
@@ -48,17 +52,20 @@ var tableForSubscriptionState = database.Table{
 		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
 		{Name: "version", Field: "Version", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "pending", Field: "Pending", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "refresh", Field: "Refresh", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "notify", Field: "Notify", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 }
 
 func (SubscriptionState) DatabaseTable() *database.Table { return &tableForSubscriptionState }
 
 type Member struct {
-	Key     string
-	GroupId string
-	UserId  int64
-	Role    int64
-	Muted   bool
+	Key        string
+	GroupId    string
+	UserId     int64
+	Role       int64
+	Muted      bool
+	Subscribed bool
 }
 
 var tableForMember = database.Table{
@@ -69,6 +76,7 @@ var tableForMember = database.Table{
 		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "role", Field: "Role", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "muted", Field: "Muted", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "subscribed", Field: "Subscribed", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "group_roster", Columns: []string{"group_id", "user_id"}, Unique: true},

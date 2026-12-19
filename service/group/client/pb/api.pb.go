@@ -1174,6 +1174,163 @@ func (x *AccessResponse) GetRole() Role {
 	return Role_ROLE_UNSPECIFIED
 }
 
+type PushTargetsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupIds      []string               `protobuf:"bytes,1,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushTargetsRequest) Reset() {
+	*x = PushTargetsRequest{}
+	mi := &file_group_api_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushTargetsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushTargetsRequest) ProtoMessage() {}
+
+func (x *PushTargetsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushTargetsRequest.ProtoReflect.Descriptor instead.
+func (*PushTargetsRequest) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PushTargetsRequest) GetGroupIds() []string {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
+}
+
+type PushTarget struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Subscription bool                   `protobuf:"varint,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	UserIds      []int64                `protobuf:"varint,2,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// During promotion the roster may exceed one batch. Read it via ListDeliveryMembers.
+	Paginated     bool `protobuf:"varint,3,opt,name=paginated,proto3" json:"paginated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushTarget) Reset() {
+	*x = PushTarget{}
+	mi := &file_group_api_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushTarget) ProtoMessage() {}
+
+func (x *PushTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushTarget.ProtoReflect.Descriptor instead.
+func (*PushTarget) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PushTarget) GetSubscription() bool {
+	if x != nil {
+		return x.Subscription
+	}
+	return false
+}
+
+func (x *PushTarget) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *PushTarget) GetPaginated() bool {
+	if x != nil {
+		return x.Paginated
+	}
+	return false
+}
+
+type PushTargetsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Groups        map[string]*PushTarget `protobuf:"bytes,2,rep,name=groups,proto3" json:"groups,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushTargetsResponse) Reset() {
+	*x = PushTargetsResponse{}
+	mi := &file_group_api_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushTargetsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushTargetsResponse) ProtoMessage() {}
+
+func (x *PushTargetsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushTargetsResponse.ProtoReflect.Descriptor instead.
+func (*PushTargetsResponse) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PushTargetsResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *PushTargetsResponse) GetGroups() map[string]*PushTarget {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
 type DeliveryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
@@ -1185,7 +1342,7 @@ type DeliveryRequest struct {
 
 func (x *DeliveryRequest) Reset() {
 	*x = DeliveryRequest{}
-	mi := &file_group_api_proto_msgTypes[17]
+	mi := &file_group_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1197,7 +1354,7 @@ func (x *DeliveryRequest) String() string {
 func (*DeliveryRequest) ProtoMessage() {}
 
 func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[17]
+	mi := &file_group_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1210,7 +1367,7 @@ func (x *DeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryRequest.ProtoReflect.Descriptor instead.
 func (*DeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{17}
+	return file_group_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeliveryRequest) GetGroupId() string {
@@ -1245,7 +1402,7 @@ type DeliveryResponse struct {
 
 func (x *DeliveryResponse) Reset() {
 	*x = DeliveryResponse{}
-	mi := &file_group_api_proto_msgTypes[18]
+	mi := &file_group_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1257,7 +1414,7 @@ func (x *DeliveryResponse) String() string {
 func (*DeliveryResponse) ProtoMessage() {}
 
 func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_group_api_proto_msgTypes[18]
+	mi := &file_group_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1270,7 +1427,7 @@ func (x *DeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeliveryResponse.ProtoReflect.Descriptor instead.
 func (*DeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_group_api_proto_rawDescGZIP(), []int{18}
+	return file_group_api_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeliveryResponse) GetStatus() *rpcerror.Status {
@@ -1376,7 +1533,20 @@ const file_group_api_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\bcan_read\x18\x02 \x01(\bR\acanRead\x12\x19\n" +
 	"\bcan_send\x18\x03 \x01(\bR\acanSend\x12%\n" +
-	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\"f\n" +
+	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\"1\n" +
+	"\x12PushTargetsRequest\x12\x1b\n" +
+	"\tgroup_ids\x18\x01 \x03(\tR\bgroupIds\"i\n" +
+	"\n" +
+	"PushTarget\x12\"\n" +
+	"\fsubscription\x18\x01 \x01(\bR\fsubscription\x12\x19\n" +
+	"\buser_ids\x18\x02 \x03(\x03R\auserIds\x12\x1c\n" +
+	"\tpaginated\x18\x03 \x01(\bR\tpaginated\"\xdd\x01\n" +
+	"\x13PushTargetsResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12D\n" +
+	"\x06groups\x18\x02 \x03(\v2,.airim.group.PushTargetsResponse.GroupsEntryR\x06groups\x1aR\n" +
+	"\vGroupsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12-\n" +
+	"\x05value\x18\x02 \x01(\v2\x17.airim.group.PushTargetR\x05value:\x028\x01\"f\n" +
 	"\x0fDeliveryRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x02 \x01(\x03R\vafterUserId\x12\x14\n" +
@@ -1399,7 +1569,7 @@ const file_group_api_proto_rawDesc = "" +
 	"\n" +
 	"ROLE_ADMIN\x10\x02\x12\x0e\n" +
 	"\n" +
-	"ROLE_OWNER\x10\x032\x9e\a\n" +
+	"ROLE_OWNER\x10\x032\x8c\b\n" +
 	"\x05group\x12|\n" +
 	"\x11BindSubscriptions\x12%.airim.group.BindSubscriptionsRequest\x1a&.airim.group.BindSubscriptionsResponse\"\x18\xca\xf3\x18\x10subscriptions.go\xd0\xf3\x18\x02\x12F\n" +
 	"\x06Create\x12\x1a.airim.group.CreateRequest\x1a\x1a.airim.group.GroupResponse\"\x04\xd0\xf3\x18\x02\x12B\n" +
@@ -1410,7 +1580,8 @@ const file_group_api_proto_rawDesc = "" +
 	"\tSetMember\x12\x1d.airim.group.SetMemberRequest\x1a\x1b.airim.group.MemberResponse\"\x04\xd0\xf3\x18\x02\x12R\n" +
 	"\vListMembers\x12\x1f.airim.group.ListMembersRequest\x1a\x1c.airim.group.MembersResponse\"\x04\xd0\xf3\x18\x02\x12S\n" +
 	"\fListMyGroups\x12 .airim.group.ListMyGroupsRequest\x1a\x1b.airim.group.GroupsResponse\"\x04\xd0\xf3\x18\x02\x12L\n" +
-	"\vCheckAccess\x12\x1a.airim.group.AccessRequest\x1a\x1b.airim.group.AccessResponse\"\x04\xd0\xf3\x18\x01\x12X\n" +
+	"\vCheckAccess\x12\x1a.airim.group.AccessRequest\x1a\x1b.airim.group.AccessResponse\"\x04\xd0\xf3\x18\x01\x12l\n" +
+	"\x12ResolvePushTargets\x12\x1f.airim.group.PushTargetsRequest\x1a .airim.group.PushTargetsResponse\"\x13\xca\xf3\x18\vdelivery.go\xd0\xf3\x18\x01\x12X\n" +
 	"\x13ListDeliveryMembers\x12\x1c.airim.group.DeliveryRequest\x1a\x1d.airim.group.DeliveryResponse\"\x04\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/group/client/pb;pbb\x06proto3"
 
 var (
@@ -1426,7 +1597,7 @@ func file_group_api_proto_rawDescGZIP() []byte {
 }
 
 var file_group_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_group_api_proto_goTypes = []any{
 	(ErrorCode)(0),                    // 0: airim.group.ErrorCode
 	(Role)(0),                         // 1: airim.group.Role
@@ -1447,52 +1618,61 @@ var file_group_api_proto_goTypes = []any{
 	(*GroupsResponse)(nil),            // 16: airim.group.GroupsResponse
 	(*AccessRequest)(nil),             // 17: airim.group.AccessRequest
 	(*AccessResponse)(nil),            // 18: airim.group.AccessResponse
-	(*DeliveryRequest)(nil),           // 19: airim.group.DeliveryRequest
-	(*DeliveryResponse)(nil),          // 20: airim.group.DeliveryResponse
-	(*rpcerror.Status)(nil),           // 21: airim.common.Status
+	(*PushTargetsRequest)(nil),        // 19: airim.group.PushTargetsRequest
+	(*PushTarget)(nil),                // 20: airim.group.PushTarget
+	(*PushTargetsResponse)(nil),       // 21: airim.group.PushTargetsResponse
+	(*DeliveryRequest)(nil),           // 22: airim.group.DeliveryRequest
+	(*DeliveryResponse)(nil),          // 23: airim.group.DeliveryResponse
+	nil,                               // 24: airim.group.PushTargetsResponse.GroupsEntry
+	(*rpcerror.Status)(nil),           // 25: airim.common.Status
 }
 var file_group_api_proto_depIdxs = []int32{
-	21, // 0: airim.group.BindSubscriptionsResponse.status:type_name -> airim.common.Status
+	25, // 0: airim.group.BindSubscriptionsResponse.status:type_name -> airim.common.Status
 	1,  // 1: airim.group.Member.role:type_name -> airim.group.Role
-	21, // 2: airim.group.GroupResponse.status:type_name -> airim.common.Status
+	25, // 2: airim.group.GroupResponse.status:type_name -> airim.common.Status
 	4,  // 3: airim.group.GroupResponse.group:type_name -> airim.group.Group
 	1,  // 4: airim.group.SetMemberRequest.role:type_name -> airim.group.Role
-	21, // 5: airim.group.MemberResponse.status:type_name -> airim.common.Status
+	25, // 5: airim.group.MemberResponse.status:type_name -> airim.common.Status
 	5,  // 6: airim.group.MemberResponse.member:type_name -> airim.group.Member
-	21, // 7: airim.group.MembersResponse.status:type_name -> airim.common.Status
+	25, // 7: airim.group.MembersResponse.status:type_name -> airim.common.Status
 	5,  // 8: airim.group.MembersResponse.members:type_name -> airim.group.Member
-	21, // 9: airim.group.GroupsResponse.status:type_name -> airim.common.Status
+	25, // 9: airim.group.GroupsResponse.status:type_name -> airim.common.Status
 	4,  // 10: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
-	21, // 11: airim.group.AccessResponse.status:type_name -> airim.common.Status
+	25, // 11: airim.group.AccessResponse.status:type_name -> airim.common.Status
 	1,  // 12: airim.group.AccessResponse.role:type_name -> airim.group.Role
-	21, // 13: airim.group.DeliveryResponse.status:type_name -> airim.common.Status
-	2,  // 14: airim.group.group.BindSubscriptions:input_type -> airim.group.BindSubscriptionsRequest
-	6,  // 15: airim.group.group.Create:input_type -> airim.group.CreateRequest
-	7,  // 16: airim.group.group.Get:input_type -> airim.group.GroupRequest
-	8,  // 17: airim.group.group.Update:input_type -> airim.group.UpdateRequest
-	10, // 18: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
-	10, // 19: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
-	11, // 20: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
-	13, // 21: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
-	15, // 22: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
-	17, // 23: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
-	19, // 24: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
-	3,  // 25: airim.group.group.BindSubscriptions:output_type -> airim.group.BindSubscriptionsResponse
-	9,  // 26: airim.group.group.Create:output_type -> airim.group.GroupResponse
-	9,  // 27: airim.group.group.Get:output_type -> airim.group.GroupResponse
-	9,  // 28: airim.group.group.Update:output_type -> airim.group.GroupResponse
-	12, // 29: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
-	12, // 30: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
-	12, // 31: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
-	14, // 32: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
-	16, // 33: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
-	18, // 34: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
-	20, // 35: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
-	25, // [25:36] is the sub-list for method output_type
-	14, // [14:25] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	25, // 13: airim.group.PushTargetsResponse.status:type_name -> airim.common.Status
+	24, // 14: airim.group.PushTargetsResponse.groups:type_name -> airim.group.PushTargetsResponse.GroupsEntry
+	25, // 15: airim.group.DeliveryResponse.status:type_name -> airim.common.Status
+	20, // 16: airim.group.PushTargetsResponse.GroupsEntry.value:type_name -> airim.group.PushTarget
+	2,  // 17: airim.group.group.BindSubscriptions:input_type -> airim.group.BindSubscriptionsRequest
+	6,  // 18: airim.group.group.Create:input_type -> airim.group.CreateRequest
+	7,  // 19: airim.group.group.Get:input_type -> airim.group.GroupRequest
+	8,  // 20: airim.group.group.Update:input_type -> airim.group.UpdateRequest
+	10, // 21: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
+	10, // 22: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
+	11, // 23: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
+	13, // 24: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
+	15, // 25: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
+	17, // 26: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
+	19, // 27: airim.group.group.ResolvePushTargets:input_type -> airim.group.PushTargetsRequest
+	22, // 28: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
+	3,  // 29: airim.group.group.BindSubscriptions:output_type -> airim.group.BindSubscriptionsResponse
+	9,  // 30: airim.group.group.Create:output_type -> airim.group.GroupResponse
+	9,  // 31: airim.group.group.Get:output_type -> airim.group.GroupResponse
+	9,  // 32: airim.group.group.Update:output_type -> airim.group.GroupResponse
+	12, // 33: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
+	12, // 34: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
+	12, // 35: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
+	14, // 36: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
+	16, // 37: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
+	18, // 38: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
+	21, // 39: airim.group.group.ResolvePushTargets:output_type -> airim.group.PushTargetsResponse
+	23, // 40: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
+	29, // [29:41] is the sub-list for method output_type
+	17, // [17:29] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_group_api_proto_init() }
@@ -1508,7 +1688,7 @@ func file_group_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_api_proto_rawDesc), len(file_group_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

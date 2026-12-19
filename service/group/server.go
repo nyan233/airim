@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -25,10 +26,11 @@ var groupID = regexp.MustCompile("^g_[a-f0-9]{32}$")
 var requestID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
-	db    *db.ORM
-	users *user.Client
-	mqtt  *mqtt.Client
-	wake  chan struct{}
+	db          *db.ORM
+	users       *user.Client
+	mqtt        *mqtt.Client
+	wake        chan struct{}
+	directLimit int64
 }
 
 func NewFromEnv(ctx context.Context) (_ *Server, err error) {
@@ -41,7 +43,14 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			_ = orm.Close()
 		}
 	}()
-	s := &Server{db: orm, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), wake: make(chan struct{}, 1), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	limit := int64(100)
+	if v := os.Getenv("AIRIM_GROUP_DIRECT_LIMIT"); v != "" {
+		limit, err = strconv.ParseInt(v, 10, 64)
+		if err != nil || limit < 1 || limit > 100 {
+			return nil, fmt.Errorf("AIRIM_GROUP_DIRECT_LIMIT must be between 1 and 100")
+		}
+	}
+	s := &Server{directLimit: limit, db: orm, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), wake: make(chan struct{}, 1), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
 	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS groups_info (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
 			owner_id INTEGER NOT NULL, member_count INTEGER NOT NULL, muted BOOLEAN NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL)`,
@@ -52,8 +61,17 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		`CREATE INDEX IF NOT EXISTS group_user ON group_members(user_id, group_id)`,
 		`CREATE TABLE IF NOT EXISTS group_subscription_state (user_id INTEGER PRIMARY KEY, version INTEGER NOT NULL, pending BOOLEAN NOT NULL)`,
 		`CREATE INDEX IF NOT EXISTS group_pending ON group_subscription_state(user_id) WHERE pending`,
+		`ALTER TABLE groups_info ADD COLUMN IF NOT EXISTS delivery_mode INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE group_members ADD COLUMN IF NOT EXISTS subscribed BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE group_subscription_state ADD COLUMN IF NOT EXISTS refresh BOOLEAN NOT NULL DEFAULT TRUE`,
+		`ALTER TABLE group_subscription_state ADD COLUMN IF NOT EXISTS notify BOOLEAN NOT NULL DEFAULT TRUE`,
+		`CREATE INDEX IF NOT EXISTS group_subscription_topics ON group_members(user_id, group_id) WHERE subscribed`,
+		`CREATE INDEX IF NOT EXISTS group_promoting ON groups_info(id) WHERE delivery_mode=1`,
 	)
 	if err != nil {
+		return nil, err
+	}
+	if err = s.promoteExisting(ctx); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -124,7 +142,7 @@ func (s *Server) Create(ctx context.Context, req *pb.CreateRequest) (*pb.GroupRe
 			return err
 		}
 		res.Group = view(row)
-		return subscriptionChanged(ctx, tx, owner)
+		return subscriptionChanged(ctx, tx, owner, false, true)
 	})
 	if err == nil {
 		s.scheduleRefresh()

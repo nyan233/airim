@@ -19,3 +19,6 @@ func (r *DeliveryResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *BindSubscriptionsResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *BindSubscriptionsResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *PushTargetsResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *PushTargetsResponse) SetStatus(s *Status) { r.Status = s }

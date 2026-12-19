@@ -111,6 +111,14 @@ func (c *Client) CheckAccess(ctx context.Context, req *pb.AccessRequest) (*pb.Ac
 	return response, nil
 }
 
+func (c *Client) ResolvePushTargets(ctx context.Context, req *pb.PushTargetsRequest) (*pb.PushTargetsResponse, error) {
+	response := new(pb.PushTargetsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "ResolvePushTargets", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) ListDeliveryMembers(ctx context.Context, req *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
 	response := new(pb.DeliveryResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "group", "ListDeliveryMembers", req, response, c.codec); err != nil {

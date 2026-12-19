@@ -17,15 +17,15 @@ import (
 	up "github.com/nyan233/airim/service/user/client/pb"
 )
 
-func subscriptionChanged(ctx context.Context, tx *db.Tx, uid int64) error {
+func subscriptionChanged(ctx context.Context, tx *db.Tx, uid int64, refresh, notify bool) error {
 	state, err := db.First[model.SubscriptionState](ctx, tx, eq("user_id", uid))
 	if err != nil {
 		return err
 	}
 	if state == nil {
-		_, err = tx.Insert(ctx, &model.SubscriptionState{UserId: uid, Version: 1, Pending: true})
+		_, err = tx.Insert(ctx, &model.SubscriptionState{UserId: uid, Version: 1, Pending: true, Refresh: refresh, Notify: notify})
 	} else {
-		_, err = tx.Update(ctx, state, db.Set{"version": state.Version + 1, "pending": true}, eq("user_id", uid))
+		_, err = tx.Update(ctx, state, db.Set{"version": state.Version + 1, "pending": true, "refresh": refresh || state.Pending && state.Refresh, "notify": notify || state.Pending && state.Notify}, eq("user_id", uid))
 	}
 	return err
 }
@@ -38,7 +38,7 @@ func (s *Server) snapshot(ctx context.Context, uid int64) (*mp.SetSubscriptionsR
 			return err
 		}
 		var rows []model.Member
-		if err = tx.Select(ctx, &rows, db.Query{Columns: []string{"group_id"}, Where: []db.Where{eq("user_id", uid)}}); err != nil {
+		if err = tx.Select(ctx, &rows, db.Query{Columns: []string{"group_id"}, Where: []db.Where{eq("user_id", uid), eq("subscribed", true)}}); err != nil {
 			return err
 		}
 		req.Version = 0
@@ -56,25 +56,21 @@ func (s *Server) snapshot(ctx context.Context, uid int64) (*mp.SetSubscriptionsR
 
 // Resolve the connection before taking a membership snapshot. An older
 // request cannot attach its credentials to a replacement connection.
-func (s *Server) online(ctx context.Context, uid int64, device string) (map[string]*mp.ConnectionRef, error) {
+func (s *Server) online(ctx context.Context, uid int64, device string) ([]*mp.ConnectionRef, error) {
 	online := true
 	query := &mp.ListDevicesRequest{UserId: uid, Online: &online, Refresh: true, Limit: 200}
-	targets := make(map[string]*mp.ConnectionRef)
+	var targets []*mp.ConnectionRef
 	for {
 		page, err := s.mqtt.ListDevices(ctx, query)
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range page.Devices {
-			if !d.Online || d.NodeId == "" || d.ConnectionId == "" {
+			if !d.Online || d.NodeId == "" || d.ConnectionId == "" || device != "" && d.DeviceId != device {
 				continue
 			}
-			if device == "" {
-				targets[d.NodeId] = nil
-				continue
-			}
-			if d.DeviceId == device {
-				targets[d.NodeId] = &mp.ConnectionRef{NodeId: d.NodeId, ConnectionId: d.ConnectionId, DeviceId: d.DeviceId}
+			targets = append(targets, &mp.ConnectionRef{NodeId: d.NodeId, DeviceId: d.DeviceId, ConnectionId: d.ConnectionId})
+			if device != "" {
 				return targets, nil
 			}
 		}
@@ -85,12 +81,14 @@ func (s *Server) online(ctx context.Context, uid int64, device string) (map[stri
 	}
 }
 
+// New large-group members may already have a live connection but no prior
+// subscriptions. Bind those connections explicitly, just as on SUBACK.
 func (s *Server) applySubscriptions(ctx context.Context, uid int64, device string) (uint64, error) {
-	targets, err := s.online(ctx, uid, device)
+	refs, err := s.online(ctx, uid, device)
 	if err != nil {
 		return 0, err
 	}
-	if len(targets) == 0 {
+	if len(refs) == 0 {
 		if device != "" {
 			return 0, errors.New("MQTT connection unavailable")
 		}
@@ -100,41 +98,73 @@ func (s *Server) applySubscriptions(ctx context.Context, uid int64, device strin
 	if err != nil {
 		return 0, err
 	}
-	if device != "" {
-		active, err := s.users.ListActiveSessionDevices(ctx, &up.ActiveSessionDevicesRequest{DeviceIds: []string{device}, IncludeExpiry: true})
-		if err != nil {
-			return 0, err
-		}
-		req.AuthExpiresAt = active.ExpiresAt[device]
-		if req.AuthExpiresAt <= time.Now().Unix() {
-			return 0, reject(pb.ErrorCode_GROUP_FORBIDDEN, "inactive device login")
-		}
-	}
 	nodes, err := rpc.Discover(ctx, "mqtt")
 	if err != nil {
 		return 0, err
 	}
-	version := req.Version
+	clients := make(map[string]*mqtt.Client, len(nodes))
 	for _, node := range nodes {
-		ref, ok := targets[node.ID]
-		if !ok {
-			continue
+		clients[node.ID] = mqtt.NewClient(node.Address)
+	}
+	version := req.Version
+	if len(req.Topics) == 0 {
+		// Preserve the revision floor against a delayed bind after the last leave.
+		seen := map[string]bool{}
+		for _, ref := range refs {
+			if seen[ref.NodeId] {
+				continue
+			}
+			client := clients[ref.NodeId]
+			if client == nil {
+				return 0, rpc.ErrNoNodes
+			}
+			req.NodeId = ref.NodeId
+			res, err := client.SetSubscriptions(ctx, req)
+			if err != nil {
+				return 0, err
+			}
+			version = max(version, res.Version)
+			seen[ref.NodeId] = true
 		}
-		req.NodeId, req.Connection = node.ID, ref
-		res, err := mqtt.NewClient(node.Address).SetSubscriptions(ctx, req)
+		return version, nil
+	}
+	for len(refs) > 0 {
+		n := min(len(refs), 100)
+		batch := refs[:n]
+		refs = refs[n:]
+		ids := make([]string, n)
+		for i, ref := range batch {
+			ids[i] = ref.DeviceId
+		}
+		active, err := s.users.ListActiveSessionDevices(ctx, &up.ActiveSessionDevicesRequest{DeviceIds: ids, IncludeExpiry: true})
 		if err != nil {
 			return 0, err
 		}
-		version = max(version, res.Version)
-		delete(targets, node.ID)
+		for _, ref := range batch {
+			req.AuthExpiresAt = active.ExpiresAt[ref.DeviceId]
+			if req.AuthExpiresAt <= time.Now().Unix() {
+				if device != "" {
+					return 0, reject(pb.ErrorCode_GROUP_FORBIDDEN, "inactive device login")
+				}
+				continue
+			}
+			client := clients[ref.NodeId]
+			if client == nil {
+				return 0, rpc.ErrNoNodes
+			}
+			req.NodeId, req.Connection = ref.NodeId, ref
+			res, err := client.SetSubscriptions(ctx, req)
+			if err != nil {
+				var remote *rpc.RemoteError
+				if device == "" && errors.As(err, &remote) && remote.Source == "mqtt" && remote.Code == int32(mp.ErrorCode_MQTT_VERSION_CONFLICT) {
+					continue
+				}
+				return 0, err
+			}
+			version = max(version, res.Version)
+		}
 	}
-	if len(targets) != 0 {
-		return 0, rpc.ErrNoNodes
-	}
-	if device == "" {
-		err = user.PublishHint(ctx, s.mqtt, s.users, uid, &mp.Notification{EventType: "group.membership.changed", EventId: fmt.Sprintf("membership-%d-%d", uid, version), SchemaVersion: 1})
-	}
-	return version, err
+	return version, nil
 }
 
 func (s *Server) BindSubscriptions(ctx context.Context, req *pb.BindSubscriptionsRequest) (*pb.BindSubscriptionsResponse, error) {
@@ -144,6 +174,16 @@ func (s *Server) BindSubscriptions(ctx context.Context, req *pb.BindSubscription
 	}
 	if id.DeviceId == "" {
 		return nil, reject(pb.ErrorCode_GROUP_FORBIDDEN, "device login required")
+	}
+	// This indexed existence check avoids listing 100 small groups or
+	// allocating an empty subscription on every client connection.
+	var topics []model.Member
+	one := uint32(1)
+	if err = s.db.Select(ctx, &topics, db.Query{Columns: []string{"group_id"}, Where: []db.Where{eq("user_id", id.UserId), eq("subscribed", true)}, Limit: &one}); err != nil {
+		return nil, err
+	}
+	if len(topics) == 0 {
+		return &pb.BindSubscriptionsResponse{}, nil
 	}
 	v, err := s.applySubscriptions(ctx, id.UserId, id.DeviceId)
 	return &pb.BindSubscriptionsResponse{Version: v}, err
@@ -189,7 +229,13 @@ func (s *Server) refreshPending(ctx context.Context) error {
 			}
 			last = row.UserId
 			call, cancel := context.WithTimeout(ctx, 5*time.Second)
-			_, err := s.applySubscriptions(call, row.UserId, "")
+			var err error
+			if row.Refresh {
+				_, err = s.applySubscriptions(call, row.UserId, "")
+			}
+			if err == nil && row.Notify {
+				err = user.PublishHint(call, s.mqtt, s.users, row.UserId, &mp.Notification{EventType: "group.membership.changed", EventId: fmt.Sprintf("membership-%d-%d", row.UserId, row.Version), SchemaVersion: 1})
+			}
 			cancel()
 			if err != nil {
 				failed = err
@@ -200,7 +246,7 @@ func (s *Server) refreshPending(ctx context.Context) error {
 			}
 		}
 		if len(rows) < int(limit) {
-			return failed
+			return errors.Join(failed, s.finishPromotions(ctx))
 		}
 	}
 }
