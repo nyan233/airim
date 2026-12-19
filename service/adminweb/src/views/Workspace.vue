@@ -18,6 +18,7 @@
       ><password-form @done="$router.push('/overview')" /></el-card
     ><rate-limits v-else-if="meta.id === 'rate-limits'" />
     <sql-console v-else-if="meta.id === 'sql'" />
+    <monitoring v-else-if="meta.id === 'monitor'" />
     <operations v-else :page="meta.id" />
   </div>
 </template>
@@ -32,6 +33,7 @@ export default {
   components: {
     Dashboard, Invitations, Management, Operations, PasswordForm, RateLimits,
     SqlConsole: () => import("./SqlConsole.vue"),
+    Monitoring: () => import("./Monitoring.vue"),
   },
   computed: {
     meta() {

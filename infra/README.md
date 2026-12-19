@@ -281,7 +281,7 @@ permission 使用 PostgreSQL 保存角色权限及 `key → role_id` 绑定。ke
 
 ## 指标监控
 
-RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 `rpc.Discover` 发现的节点抓取，Prometheus 持久化历史时序供综合管理平台查询。公共 RPC 指标和各服务专属指标见 [服务监控说明](metrics/README.md)。
+RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 `rpc.Discover` 发现的节点抓取，Prometheus 持久化历史时序。通过管理台「监控中心」访问 Grafana。[部署和登录](deploy/MONITORING.md) · [指标口径](metrics/README.md)
 
 ## 日志
 

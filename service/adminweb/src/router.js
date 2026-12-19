@@ -1,6 +1,7 @@
 import Vue from "vue";
 import Router from "vue-router";
 import Workspace from "./views/Workspace.vue";
+import { monitoring } from "./monitor";
 Vue.use(Router);
 export const pages = [
   {
@@ -38,6 +39,12 @@ export const pages = [
     group: "账号与权限",
     description: "查看和维护角色的精确权限集合",
   },
+  ...(monitoring ? [{
+    id: "monitor",
+    title: "监控中心",
+    icon: "el-icon-data-line",
+    group: "系统运维",
+  }] : []),
   {
     id: "services",
     title: "服务节点",

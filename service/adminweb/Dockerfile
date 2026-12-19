@@ -9,7 +9,7 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY service/adminweb/server.mjs ./server.mjs
+COPY service/adminweb/server.mjs service/adminweb/monitor.mjs ./
 COPY service/adminweb/LICENSE.vue-element-admin ./LICENSE.vue-element-admin
 USER node
 EXPOSE 8080

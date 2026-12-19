@@ -106,4 +106,8 @@ func TestGroupPushPromotion(t *testing.T) {
 	if g := targets(); !g.Subscription {
 		t.Fatal("premature downgrade after removing member")
 	}
+	if s.directTargets.Load() != 5 || s.directMembers.Load() != 104 ||
+		s.pagedTargets.Load() != 1 || s.subscriptionTargets.Load() != 2 {
+		t.Fatal("delivery counters must count each group returned by a successful lookup")
+	}
 }

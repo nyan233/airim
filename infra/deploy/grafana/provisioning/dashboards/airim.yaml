@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: airim
+    folder: AirIM
+    folderUid: airim
+    type: file
+    updateIntervalSeconds: 60
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/airim/dashboards

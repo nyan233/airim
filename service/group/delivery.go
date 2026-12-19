@@ -114,5 +114,19 @@ func (s *Server) ResolvePushTargets(ctx context.Context, req *pb.PushTargetsRequ
 		}
 		return nil
 	})
+	// Count the final result once, even when the transaction was retried.
+	if err == nil {
+		for _, target := range res.Groups {
+			switch {
+			case target.Subscription:
+				s.subscriptionTargets.Add(1)
+			case target.Paginated:
+				s.pagedTargets.Add(1)
+			default:
+				s.directTargets.Add(1)
+				s.directMembers.Add(uint64(len(target.UserIds)))
+			}
+		}
+	}
 	return res, err
 }

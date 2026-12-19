@@ -103,6 +103,14 @@ func (c *Client) Me(ctx context.Context, req *pb.SessionRequest) (*pb.AccountRes
 	return response, nil
 }
 
+func (c *Client) GetMonitorAccess(ctx context.Context, req *pb.SessionRequest) (*pb.MonitorIdentityResponse, error) {
+	response := new(pb.MonitorIdentityResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetMonitorAccess", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) CreateAccount(ctx context.Context, req *pb.CreateAccountRequest) (*pb.AccountResponse, error) {
 	response := new(pb.AccountResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "CreateAccount", req, response, c.codec); err != nil {

@@ -12,11 +12,25 @@ scrape_configs:
       - target_label: __address__
         replacement: rpc-metrics:9464
 
-  - job_name: airim-gateway
+  - job_name: postgres
     static_configs:
-      - targets: [gateway:8080]
-        labels:
-          service: gateway
+      - targets: [postgres-exporter:9187]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'pg_(up|exporter_last_scrape_error|database_size_bytes|settings_max_connections|stat_activity_count|stat_database_.*|locks_count)'
+        action: keep
+
+  - job_name: containers
+    static_configs:
+      - targets: [cadvisor:8080]
+    metric_relabel_configs:
+      # Select this deployment only. Match the actual Compose project name.
+      - source_labels: [container_label_com_docker_compose_project]
+        regex: airim
+        action: keep
+      - source_labels: [__name__]
+        regex: 'container_(cpu_usage_seconds_total|memory_working_set_bytes|network_(receive|transmit)_bytes_total|fs_(reads|writes)_bytes_total|start_time_seconds)'
+        action: keep
 
   - job_name: prometheus
     static_configs:

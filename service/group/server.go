@@ -10,9 +10,11 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/service/group/client/model"
@@ -31,6 +33,8 @@ type Server struct {
 	mqtt        *mqtt.Client
 	wake        chan struct{}
 	directLimit int64
+
+	directTargets, subscriptionTargets, pagedTargets, directMembers atomic.Uint64
 }
 
 func NewFromEnv(ctx context.Context) (_ *Server, err error) {
@@ -74,6 +78,12 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	if err = s.promoteExisting(ctx); err != nil {
 		return nil, err
 	}
+	metrics.Register(ctx,
+		metrics.Counter("group_direct_targets_total", "Resolved group targets using direct delivery.", func() float64 { return float64(s.directTargets.Load()) }),
+		metrics.Counter("group_subscription_targets_total", "Resolved group targets using subscriptions.", func() float64 { return float64(s.subscriptionTargets.Load()) }),
+		metrics.Counter("group_paged_targets_total", "Resolved group targets requiring roster pagination.", func() float64 { return float64(s.pagedTargets.Load()) }),
+		metrics.Counter("group_direct_members_total", "Members returned for direct delivery.", func() float64 { return float64(s.directMembers.Load()) }),
+	)
 	return s, nil
 }
 
