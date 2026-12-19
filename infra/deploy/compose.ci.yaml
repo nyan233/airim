@@ -1,5 +1,8 @@
 services:
-  valkey:
+  # Host tests use separate PostgreSQL schemas but reuse user IDs. Keep their
+  # MQTT routes and sessions out of the Compose services' Valkey instance.
+  test-valkey:
+    extends: {file: compose.yaml, service: valkey}
     ports: ["127.0.0.1:${AIRIM_CI_VALKEY_PORT:-18679}:6379"]
   metakv:
     security_opt:
