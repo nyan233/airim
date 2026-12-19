@@ -1,0 +1,33 @@
+{
+  "name": "airim-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "core": "node scripts/build-core.mjs",
+    "predev": "node scripts/build-core.mjs",
+    "prebuild": "node scripts/build-core.mjs",
+    "pretest": "node scripts/build-core.mjs",
+    "prebuild:offline": "node scripts/build-core.mjs --proto-only",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:offline": "vue-tsc --noEmit && vite build --mode offline --outDir dist/offline",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@lucide/vue": "^1.94.0",
+    "vue": "^3.5.25"
+  },
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vue-tsc": "^3.2.1"
+  }
+}

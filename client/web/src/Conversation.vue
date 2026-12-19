@@ -1,0 +1,443 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { workspace } from './context'
+import {
+  ArrowDown,
+  ArrowLeft,
+  BellOff,
+  Bookmark,
+  Check,
+  CheckCheck,
+  Copy,
+  Download,
+  Ellipsis,
+  Heart,
+  Reply,
+  Search,
+  Undo2,
+} from '@lucide/vue'
+import Composer from './Composer.vue'
+import AttachmentView from './AttachmentView.vue'
+import Details from './Details.vue'
+import { clockTime, content, fileSize, message, release, type Attachment, type Chat, type Message } from './chat'
+const { live, people, portrait } = workspace()
+
+const props = defineProps<{ chat: Chat; enterSends: boolean }>()
+const emit = defineEmits<{
+  back: []
+  sent: []
+  preview: [file: Attachment]
+  profile: [id: string]
+  toast: [text: string]
+}>()
+const feed = ref<HTMLElement>()
+const composer = ref<InstanceType<typeof Composer>>()
+const panel = ref<'search' | 'details'>()
+const menuId = ref<number>()
+const highlight = ref<number>()
+const drop = ref(false)
+const showBottom = ref(false)
+const online = computed(() => props.chat.members.filter((id) => people[id].online).length)
+const isGroup = computed(() => props.chat.kind === 'group')
+const hasMember = computed(() => !live && (isGroup.value || people[props.chat.id]?.online))
+const status = computed(() => {
+  if (live)
+    return isGroup.value
+      ? (props.chat.memberCount ?? props.chat.members.length) + ' 位成员'
+      : people[props.chat.id]?.friend
+        ? '好友'
+        : '私聊'
+  if (isGroup.value) return props.chat.members.length + ' 位成员 · ' + online.value + ' 人在线'
+  if (props.chat.kind === 'bot') return '机器人'
+  return hasMember.value ? '在线' : '离线'
+})
+let timer: ReturnType<typeof setTimeout>
+
+function groupStart(m: Message, i: number) {
+  const prev = props.chat.messages[i - 1]
+  return !prev || prev.from !== m.from || prev.time !== m.time || prev.recalled
+}
+function atEnd(i: number) {
+  const next = props.chat.messages[i + 1]
+  return !next || groupStart(next, i + 1)
+}
+function keepPosition() {
+  const el = feed.value
+  if (!el) return
+  showBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop > 140
+  markVisible()
+}
+function markVisible() {
+  const el = feed.value
+  if (
+    !live ||
+    !el ||
+    !document.hasFocus() ||
+    document.hidden ||
+    document.querySelector('dialog[open]') ||
+    panel.value
+  )
+    return
+  if (el.scrollHeight - el.clientHeight - el.scrollTop < 3) void live.read(props.chat)
+}
+function bottom() {
+  nextTick(() => {
+    const el = feed.value
+    if (el) {
+      el.scrollTop = el.scrollHeight
+      markVisible()
+    }
+  })
+}
+function jump(id: number) {
+  panel.value = undefined
+  nextTick(() => {
+    document.getElementById('msg-' + id)?.scrollIntoView({ block: 'center' })
+    highlight.value = id
+    clearTimeout(timer)
+    timer = setTimeout(() => (highlight.value = undefined), 1800)
+  })
+}
+function attach(files: FileList) {
+  for (const file of files) {
+    if (live) {
+      try {
+        props.chat.files.push(live.media.draft(file))
+      } catch (e) {
+        emit('toast', live.actionError(e))
+      }
+      continue
+    }
+    props.chat.files.push({
+      url: URL.createObjectURL(file),
+      image: file.type.startsWith('image/'),
+      name: file.name,
+      size: file.size,
+    })
+  }
+}
+function remove(index: number) {
+  const [file] = props.chat.files.splice(index, 1)
+  release(file)
+}
+function send() {
+  const c = props.chat
+  if (live) {
+    void live.send(c).then(bottom)
+    return
+  }
+  const time = clockTime()
+  const text = c.draft.trim()
+  if (!c.files.length && !text) return
+  for (const attachment of c.files) {
+    c.messages.push(message('me', time, '', { attachment, reply: c.reply }))
+    c.reply = undefined
+  }
+  if (text) c.messages.push(message('me', time, text, { reply: c.reply }))
+  c.draft = ''
+  c.files = []
+  c.reply = undefined
+  if (c.kind === 'bot') {
+    const result = text.includes('清单')
+      ? '徒步清单\n水和午餐、遮阳帽、外套、相机、充电宝。'
+      : '试试发「清单」，我可以帮你查看这次徒步要带的东西。'
+    c.messages.push(message('bot', time, result))
+  }
+  emit('sent')
+  bottom()
+}
+function like(m: Message) {
+  menuId.value = undefined
+  m.liked = !m.liked
+  m.hearts = (m.hearts ?? 0) + (m.liked ? 1 : -1)
+}
+function save(m: Message) {
+  m.saved = !m.saved
+  menuId.value = undefined
+  emit('toast', m.saved ? '已添加到收藏' : '已取消收藏')
+}
+function reply(m: Message) {
+  props.chat.reply = m.id
+  menuId.value = undefined
+  composer.value?.focus()
+}
+function recall(m: Message) {
+  if (live) {
+    menuId.value = undefined
+    void live.recall(props.chat, m)
+    return
+  }
+  if (m.attachment?.url.startsWith('blob:')) URL.revokeObjectURL(m.attachment.url)
+  Object.assign(m, { text: '', attachment: undefined, recalled: true, saved: false, hearts: 0 })
+  if (props.chat.reply === m.id) props.chat.reply = undefined
+  menuId.value = undefined
+}
+async function copy(m: Message) {
+  menuId.value = undefined
+  try {
+    await navigator.clipboard.writeText(m.text)
+    emit('toast', '已复制')
+  } catch {
+    emit('toast', '无法访问剪贴板，请选中文字复制')
+  }
+}
+function onDrop(e: DragEvent) {
+  drop.value = false
+  if (e.dataTransfer?.files.length) attach(e.dataTransfer.files)
+}
+function togglePanel(target: typeof panel.value) {
+  panel.value = panel.value === target ? undefined : target
+}
+function escape() {
+  if (menuId.value !== undefined) menuId.value = undefined
+  else panel.value = undefined
+}
+function showMenu(e: MouseEvent, id: number) {
+  if (window.getSelection()?.toString()) return
+  e.preventDefault()
+  menuId.value = id
+}
+function quote(id: number) {
+  const msg = props.chat.messages.find((m) => m.id === id)
+  if (!msg || msg.recalled) return '原消息已撤回'
+  return people[msg.from].name + '：' + content(msg)
+}
+defineExpose({ jump })
+watch(
+  () => props.chat.messages.at(-1)?.id,
+  () => {
+    const el = feed.value
+    if (live && el && el.scrollHeight - el.clientHeight - el.scrollTop < 30) bottom()
+    else
+      nextTick(() => {
+        if (feed.value) keepPosition()
+      })
+  },
+)
+watch(panel, () => nextTick(markVisible))
+onMounted(() => {
+  bottom()
+  window.addEventListener('focus', markVisible)
+  document.addEventListener('visibilitychange', markVisible)
+})
+onUnmounted(() => {
+  clearTimeout(timer)
+  window.removeEventListener('focus', markVisible)
+  document.removeEventListener('visibilitychange', markVisible)
+})
+</script>
+
+<template>
+  <div
+    class="conversation"
+    @keydown.esc="escape"
+    @dragover.prevent="drop = !!$event.dataTransfer?.types.includes('Files')"
+    @drop.prevent="onDrop"
+  >
+    <div v-if="drop" class="dropzone" @dragleave="drop = false">松开添加到「{{ chat.name }}」</div>
+    <header class="conversation-head">
+      <button class="icon-btn mobile" aria-label="返回会话列表" @click="emit('back')"><ArrowLeft /></button>
+      <button class="conversation-title" aria-label="查看会话信息" @click="togglePanel('details')">
+        <span class="topic">
+          <strong class="truncate">{{ chat.name }}</strong>
+          <BellOff v-if="chat.muted" :size="15" />
+        </span>
+        <span class="status">
+          <i v-if="hasMember" />
+          {{ status }}
+        </span>
+      </button>
+      <button
+        v-if="isGroup"
+        class="participants"
+        aria-label="群成员"
+        title="群成员"
+        @click="togglePanel('details')"
+      >
+        <img v-for="id in chat.members.slice(1, 4)" :key="id" class="avatar" :src="portrait(id)" alt="" />
+        <span v-if="chat.members.length > 3">+{{ chat.members.length - 3 }}</span>
+      </button>
+      <div class="head-actions">
+        <button
+          class="icon-btn"
+          :class="{ active: panel === 'search' }"
+          aria-label="查找聊天记录"
+          title="查找聊天记录"
+          @click="togglePanel('search')"
+        >
+          <Search />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ active: panel === 'details' }"
+          aria-label="聊天详情"
+          title="聊天详情"
+          @click="togglePanel('details')"
+        >
+          <Ellipsis />
+        </button>
+      </div>
+    </header>
+
+    <div ref="feed" class="feed" role="log" aria-label="聊天消息" @scroll="keepPosition">
+      <div class="history">
+        <div v-if="!chat.messages.length" class="empty">还没有消息，打个招呼吧</div>
+        <div v-else class="date-label" :class="{ today: chat.messages[0].time.includes(':') }">
+          <span>{{ chat.messages[0].time.includes(':') ? '今天' : chat.messages[0].time }}</span>
+        </div>
+        <template v-for="(m, i) in chat.messages" :key="m.id">
+          <div v-if="i && !chat.messages[i - 1].time.includes(':') && m.time.includes(':')" class="date-label">
+            <span>今天</span>
+          </div>
+          <div v-if="m.recalled" :id="'msg-' + m.id" class="notice">
+            {{ m.from === 'me' ? '你' : people[m.from].name }}撤回了一条消息
+          </div>
+          <article
+            v-else
+            :id="'msg-' + m.id"
+            class="message"
+            :class="{ mine: m.from === 'me', continuation: !groupStart(m, i), highlight: highlight === m.id }"
+            @contextmenu="showMenu($event, m.id)"
+          >
+            <button
+              v-if="groupStart(m, i)"
+              class="author"
+              :aria-label="'查看' + people[m.from].name + '的资料'"
+              @click="emit('profile', m.from)"
+            >
+              <img :src="portrait(m.from)" class="avatar" alt="" />
+            </button>
+            <div class="message-body">
+              <div v-if="m.from !== 'me' && groupStart(m, i)" class="byline">
+                <span v-if="isGroup">{{ people[m.from].name }}</span>
+                <time v-if="m.time.includes(':')">{{ m.time }}</time>
+              </div>
+              <div class="payload">
+                <div class="media-wrap">
+                  <button v-if="m.reply" class="quote truncate" @click="jump(m.reply)">{{ quote(m.reply) }}</button>
+                  <AttachmentView
+                    v-if="live && m.attachment"
+                    :row="m"
+                    :chat="chat"
+                    @preview="emit('preview', $event)"
+                    @resized="!showBottom && bottom()"
+                  />
+                  <button
+                    v-else-if="m.attachment?.image"
+                    class="photo"
+                    :class="{ sample: !m.attachment.url.startsWith('blob:') }"
+                    :aria-label="'预览 ' + m.attachment.name"
+                    @click="emit('preview', m.attachment)"
+                  >
+                    <img :src="m.attachment.url" :alt="m.attachment.name" />
+                  </button>
+                  <a
+                    v-else-if="m.attachment"
+                    class="bubble document"
+                    :href="m.attachment.url"
+                    :download="m.attachment.name"
+                  >
+                    <span v-if="m.attachment.name.toLowerCase().endsWith('.pdf')" class="pdf-icon">PDF</span>
+                    <span v-else class="doc-icon">
+                      {{ m.attachment.name.split('.').at(-1)?.slice(0, 4).toUpperCase() }}
+                    </span>
+                    <span class="file-info">
+                      <strong class="truncate">{{ m.attachment.name }}</strong>
+                      <small>{{ fileSize(m.attachment.size) }}</small>
+                    </span>
+                    <span class="download"><Download :size="17" /></span>
+                  </a>
+                  <div v-else class="bubble text-msg">{{ m.text }}</div>
+                  <button
+                    v-if="m.hearts"
+                    class="reaction"
+                    :class="{ liked: m.liked }"
+                    :aria-label="'喜欢 ' + m.hearts"
+                    :aria-pressed="m.liked"
+                    @click="like(m)"
+                  >
+                    <span>❤️</span>
+                    {{ m.hearts }}
+                  </button>
+                </div>
+                <button
+                  class="icon-btn msg-trigger"
+                  :class="{ show: menuId === m.id }"
+                  aria-label="消息操作"
+                  title="消息操作"
+                  @click="menuId = m.id"
+                >
+                  <Ellipsis :size="18" />
+                </button>
+                <template v-if="menuId === m.id">
+                  <button class="dismiss" aria-label="关闭菜单" @click="menuId = undefined" />
+                  <div class="message-menu" :class="{ above: i > 1 }">
+                    <button v-if="!live" @click="like(m)">
+                      <Heart :size="16" />
+                      {{ m.liked ? '取消喜欢' : '喜欢' }}
+                    </button>
+                    <button v-if="!live" @click="reply(m)">
+                      <Reply :size="16" />
+                      回复
+                    </button>
+                    <button v-if="m.text" @click="copy(m)">
+                      <Copy :size="16" />
+                      复制
+                    </button>
+                    <button @click="save(m)">
+                      <Bookmark :size="16" />
+                      {{ m.saved ? '取消收藏' : '收藏' }}
+                    </button>
+                    <button v-if="m.from === 'me' && (!live || m.remoteId)" @click="recall(m)">
+                      <Undo2 :size="16" />
+                      撤回
+                    </button>
+                  </div>
+                </template>
+              </div>
+              <div v-if="live && m.failure" class="send-error">
+                {{ m.failure }}
+                <button :disabled="chat.sending" @click="live.send(chat, m)">重试</button>
+              </div>
+              <div v-else-if="live && m.pending" class="delivery">
+                等待确认
+                <button @click="live.sync">重新同步</button>
+              </div>
+              <div v-else-if="m.from === 'me' && atEnd(i)" class="delivery">
+                <time v-if="m.time.includes(':')">{{ m.time }}</time>
+                <CheckCheck v-if="m.read" :size="16" aria-label="已读" />
+                <Check v-else :size="15" aria-label="已发送" />
+              </div>
+            </div>
+          </article>
+        </template>
+      </div>
+    </div>
+    <div class="compose-slot">
+      <button v-if="showBottom" class="icon-btn jump-bottom" title="回到底部" aria-label="回到底部" @click="bottom">
+        <ArrowDown :size="18" />
+      </button>
+      <Composer
+        ref="composer"
+        :chat="chat"
+        :enter-sends="enterSends"
+        @send="send"
+        @attach="attach"
+        @remove="remove"
+      />
+    </div>
+  </div>
+  <template v-if="panel">
+    <button class="panel-scrim" aria-label="收起侧边栏" @click="panel = undefined" />
+    <Details
+      :key="panel"
+      :chat="chat"
+      :mode="panel"
+      @close="panel = undefined"
+      @search="panel = 'search'"
+      @profile="emit('profile', $event)"
+      @jump="jump"
+      @preview="emit('preview', $event)"
+    />
+  </template>
+</template>

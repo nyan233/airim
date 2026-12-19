@@ -1,0 +1,106 @@
+@import './index.css';
+@import './conversation.css';
+@import './overlays.css';
+@import './compact.css';
+
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden }
+body, button, textarea, input {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  color: inherit;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { background: none; padding: 0; border: 0; outline: none }
+button, a { -webkit-tap-highlight-color: transparent; cursor: pointer; touch-action: manipulation }
+button { user-select: none }
+button:disabled { cursor: default; opacity: .5 }
+a { text-decoration: none; color: inherit }
+img, svg { display: block; flex-shrink: 0 }
+img { object-fit: cover; user-select: none }
+svg.lucide { stroke-width: 1.8 }
+h1, h2, h3, p { margin: 0 }
+h1, h2, strong { font-weight: 600 }
+h1 { font-size: 21px }
+h2 { font-size: 17px }
+h3 { font-weight: 500 }
+main {
+  --surface: #fff;
+  --rail: #f1f5f4;
+  --chat: #f5f7f7;
+  --ink: #1a2426;
+  --secondary: #59656a;
+  --muted: #7a858b;
+  --quiet: #8d989e;
+  --outline: #e8edec;
+  --soft: #f3f5f6;
+  --hover: #eef2f2;
+  --brand: #07976d;
+  --primary: #079d74;
+  --primary-hover: #008864;
+  --selected: #e0f4eb;
+  --strong-mint: #d5f0e6;
+  --outgoing: #ccf4e0;
+  --bubble: #fff;
+  --red: #f56562;
+  --ring: rgba(3,155,110,.22);
+  --card-shadow: 0 1px 2px #233b3510, 0 0 0 1px #22352c05;
+  --popup-shadow: 0 6px 30px #102e2621, 0 1px 4px #102e2607;
+  --rail-width: 76px;
+  --list-width: clamp(308px, 24vw, 360px);
+  --avatar: 38px;
+  --bar-height: 76px;
+  --space: clamp(22px, 2.25vw, 42px);
+  --row-gap: clamp(15px, 2.25vh, 28px);
+  --photo-width: clamp(310px, 39.6vh, 420px);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--surface);
+}
+main.dark {
+  color-scheme: dark;
+  --surface: #202729;
+  --rail: #182021;
+  --chat: #151c1d;
+  --ink: #ecf3f1;
+  --secondary: #b2bfbe;
+  --muted: #9baba9;
+  --quiet: #91a2a1;
+  --outline: #323d3e;
+  --soft: #2c3537;
+  --hover: #334141;
+  --brand: #5addad;
+  --selected: #21463d;
+  --strong-mint: #20483d;
+  --outgoing: #205d4c;
+  --bubble: #283235;
+  --ring: #42cea447;
+  --card-shadow: 0 2px 4px #0001;
+  --popup-shadow: 0 6px 30px #0004;
+}
+main * { scrollbar-width: thin; scrollbar-color: transparent transparent }
+main *:hover { scrollbar-color: color-mix(in srgb, var(--quiet) 32%, transparent) transparent }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px }
+input::placeholder, textarea::placeholder { color: var(--quiet) }
+.truncate { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0 }
+.avatar { display: block; width: var(--avatar); height: var(--avatar); border-radius: 50%; background: var(--soft) }
+.icon-btn, .rail-btn, .primary { display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0 }
+.icon-btn { width: 34px; height: 34px; color: var(--secondary); border-radius: 9px }
+.icon-btn:hover, .rail-btn:hover { color: var(--ink); background: var(--hover) }
+.icon-btn.active { color: var(--brand); background: var(--selected) }
+.primary { padding: 0 18px; min-height: 36px; border-radius: 9px; gap: 8px; font-weight: 500; color: #fff; background: var(--primary) }
+.primary:not(:disabled):hover { background: var(--primary-hover) }
+.primary.full { width: 100%; height: 42px }
+.empty, .hint { text-align: center; color: var(--muted); padding: 40px 12px; font-size: 13px; line-height: 1.8 }
+.section-label { color: var(--muted); font-size: 13px; padding: 14px 10px }
+.dismiss { position: fixed; inset: 0; z-index: 8; cursor: default }
+main .mobile, .nav-label { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  button, a { transition: color .12s, background-color .12s, box-shadow .12s }
+  .details, .toast, dialog[open], .tool-popover { animation: appear .16s ease-out }
+  @keyframes appear { from { opacity: .2; transform: translateY(3px) } }
+}

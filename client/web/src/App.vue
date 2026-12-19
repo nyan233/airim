@@ -1,0 +1,366 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref, provide, toRef, watch } from 'vue'
+import { liveKey, workspace } from './context'
+import type { LiveSession } from './core/session'
+import Directory from './Directory.vue'
+import { Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound } from '@lucide/vue'
+import ChatList from './ChatList.vue'
+import Conversation from './Conversation.vue'
+import Modal from './Modal.vue'
+import { asset, content, demoChats, newGroup, type Attachment, type Chat, type Message } from './chat'
+
+const props = defineProps<{ live?: LiveSession }>()
+const { live, people, portrait } = workspace(props.live)
+if (live) provide(liveKey, live)
+const chats = live ? toRef(live.state, 'chats') : ref(demoChats())
+const ordered = computed(() =>
+  [...chats.value].sort(
+    (a, b) =>
+      Number(!!b.pinned) - Number(!!a.pinned) ||
+      (b.messages.at(-1)?.sentAt ?? 0) - (a.messages.at(-1)?.sentAt ?? 0),
+  ),
+)
+const active = ref<Chat | undefined>(live ? undefined : chats.value[0])
+watch(chats, (all) => {
+  if (active.value && !all.includes(active.value)) {
+    active.value = undefined
+    mobileChat.value = false
+    dialog.value = undefined
+  }
+})
+const list = ref<InstanceType<typeof ChatList>>()
+const pane = ref<InstanceType<typeof Conversation>>()
+const mobileChat = ref(false)
+const narrowScreen = matchMedia('(max-width: 720px)')
+const narrow = ref(narrowScreen.matches)
+const showThread = computed(() => !narrow.value || mobileChat.value)
+const dark = ref(false)
+const enterSends = ref(true)
+const width = ref<number>()
+const notice = ref('')
+const titles = {
+  new: '发起聊天',
+  contacts: '添加朋友',
+  profile: '个人资料',
+  settings: '设置',
+  moments: '朋友圈',
+  saved: '我的收藏',
+  image: '',
+}
+const dialog = ref<keyof typeof titles>()
+const profileId = ref('me')
+const imageFile = ref<Attachment>()
+watch(
+  () => imageFile.value?.removed,
+  (removed) => {
+    if (removed && dialog.value === 'image') {
+      imageFile.value = undefined
+      dialog.value = undefined
+    }
+  },
+)
+const selected = ref<string[]>([])
+const groupName = ref('')
+const find = ref('')
+const grouping = ref(false)
+const creating = ref(false)
+const createError = ref('')
+const choices = computed(() =>
+  Object.keys(people).filter(
+    (id) =>
+      id !== 'me' && id !== 'bot' && (!live || people[id].friend) && people[id].name.includes(find.value.trim()),
+  ),
+)
+const saved = computed(() =>
+  chats.value.flatMap((c) => c.messages.filter((m) => m.saved).map((m) => ({ chat: c, message: m }))),
+)
+const moments = ref([
+  { author: 'xia', image: 'forest', caption: '山里已经是夏天了。', time: '12:38', liked: false },
+  { author: 'zhou', image: 'lake', caption: '上周拍的湖，水面像一块玻璃。', time: '昨天', liked: false },
+])
+let noticeTimer: ReturnType<typeof setTimeout>
+
+function toast(text: string) {
+  notice.value = text
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = ''), 1800)
+}
+function open(chat: Chat, msg?: Message) {
+  dialog.value = undefined
+  active.value = chat
+  if (live) live.opened(chat)
+  else chat.unread = 0
+  if (narrow.value && !history.state?.airim) {
+    history.pushState({ airim: chat.id }, '')
+  } else if (history.state?.airim) {
+    history.replaceState({ airim: chat.id }, '')
+  }
+  mobileChat.value = true
+  if (msg) nextTick(() => pane.value?.jump(msg.id))
+}
+function back() {
+  if (history.state?.airim) history.back()
+  else mobileChat.value = false
+}
+function pop() {
+  dialog.value = undefined
+  const chat = chats.value.find((c) => c.id === history.state?.airim)
+  mobileChat.value = !!chat
+  if (chat) active.value = chat
+}
+function viewportChanged() {
+  narrow.value = narrowScreen.matches
+}
+function latest() {
+  const chat = active.value
+  if (chat && !live) chats.value = [chat, ...chats.value.filter((c) => c.id !== chat.id)]
+}
+function show(name: keyof typeof titles, id = 'me') {
+  profileId.value = id
+  selected.value = []
+  find.value = ''
+  groupName.value = ''
+  grouping.value = false
+  createError.value = ''
+  dialog.value = name
+}
+function direct(id: string) {
+  const chat = chats.value.find((c) => c.id === id)
+  if (chat) {
+    list.value?.switchMode('聊天')
+    open(chat)
+  }
+}
+async function start() {
+  if (creating.value) return
+  if (selected.value.length === 1 && !grouping.value) return direct(selected.value[0])
+  if (!selected.value.length) return
+  const name = groupName.value.trim() || selected.value.map((id) => people[id].name).join('、') + '和我'
+  if (live) {
+    creating.value = true
+    createError.value = ''
+    try {
+      const chat = await live.createGroup(name, [...selected.value])
+      if (dialog.value === 'new') {
+        list.value?.switchMode('聊天')
+        open(chat)
+      }
+    } catch (e) {
+      createError.value = live.actionError(e)
+    } finally {
+      creating.value = false
+    }
+    return
+  }
+  const chat = newGroup('group-' + chats.value.length, name, selected.value)
+  chats.value.unshift(chat)
+  list.value?.switchMode('聊天')
+  open(chats.value[0])
+}
+function preview(file: Attachment) {
+  imageFile.value = file
+  show('image')
+}
+function keydown(e: KeyboardEvent) {
+  if (dialog.value || e.isComposing) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    mobileChat.value = false
+    list.value?.focusSearch()
+  }
+}
+function nudge(delta: number) {
+  const current = document.querySelector('.index')!.getBoundingClientRect().width
+  width.value = Math.max(260, Math.min(460, innerWidth * 0.43, current + delta))
+}
+function resize(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  let x = e.clientX
+  el.onpointermove = (e) => {
+    nudge(e.clientX - x)
+    x = e.clientX
+  }
+  el.onlostpointercapture = () => (el.onpointermove = null)
+}
+
+onMounted(() => {
+  narrowScreen.addEventListener('change', viewportChanged)
+  window.addEventListener('keydown', keydown)
+  window.addEventListener('popstate', pop)
+  pop()
+})
+onUnmounted(() => {
+  narrowScreen.removeEventListener('change', viewportChanged)
+  clearTimeout(noticeTimer)
+  window.removeEventListener('keydown', keydown)
+  window.removeEventListener('popstate', pop)
+  for (const c of chats.value) {
+    for (const file of [...c.files, ...c.messages.map((m) => m.attachment)]) {
+      if (file?.url.startsWith('blob:')) URL.revokeObjectURL(file.url)
+    }
+  }
+})
+</script>
+
+<template>
+  <main :class="{ dark, 'mobile-chat': mobileChat }" :style="width ? { '--list-width': width + 'px' } : undefined">
+    <ChatList
+      ref="list"
+      :chats="ordered"
+      :active="showThread && active ? active.id : ''"
+      :dark="dark"
+      @open="open"
+      @theme="dark = !dark"
+      @dialog="show"
+      @resize="resize"
+      @nudge="nudge"
+    />
+    <Conversation
+      v-if="showThread && active"
+      ref="pane"
+      :key="active.id"
+      :chat="active"
+      :enter-sends="enterSends"
+      @back="back"
+      @sent="latest"
+      @profile="show('profile', $event)"
+      @preview="preview"
+      @toast="toast"
+    />
+    <section v-else-if="showThread && live" class="welcome">
+      <img src="./airim.svg" alt="" />
+      <h2>{{ live.state.syncing ? '正在同步会话…' : '你好，' + people.me.name }}</h2>
+      <p>选择一个会话，或从通讯录开始聊天</p>
+      <div>
+        <button class="primary" @click="show('new')">发起聊天</button>
+        <button class="link-btn" @click="show('contacts')">添加朋友</button>
+      </div>
+    </section>
+    <Modal
+      v-if="dialog"
+      :key="dialog"
+      :title="dialog === 'image' ? imageFile!.name : titles[dialog]"
+      :lightbox="dialog === 'image'"
+      @close="dialog = undefined"
+    >
+      <template v-if="dialog === 'image' && imageFile">
+        <img class="full-image" :src="imageFile.url" :alt="imageFile.name" />
+        <a class="primary" :href="imageFile.url" :download="imageFile.name">
+          <Download :size="16" />
+          下载图片
+        </a>
+      </template>
+      <Directory v-else-if="dialog === 'contacts' && live" :live="live" @open="direct" />
+      <template v-else-if="dialog === 'profile'">
+        <div class="person-card">
+          <img class="avatar" :src="portrait(profileId)" alt="" />
+          <h2>{{ people[profileId].name }}</h2>
+          <span v-if="live">
+            {{ people[profileId].signature || (profileId === 'me' ? '我的账号' : 'AirIM 用户') }}
+          </span>
+          <span v-else>{{ people[profileId].online ? '在线' : '离线' }}</span>
+        </div>
+        <button
+          v-if="profileId !== 'me' && (!live || people[profileId].friend)"
+          class="primary full"
+          @click="direct(profileId)"
+        >
+          发消息
+        </button>
+        <button v-else-if="profileId !== 'me'" class="primary full" @click="show('contacts')">添加朋友</button>
+        <button v-else class="primary full" @click="show('settings')">打开设置</button>
+      </template>
+      <template v-else-if="dialog === 'settings'">
+        <button class="setting" @click="show('profile')">
+          <UserRound />
+          个人资料
+          <ChevronRight class="end" />
+        </button>
+        <button class="setting" role="switch" :aria-checked="dark" @click="dark = !dark">
+          <Moon />
+          深色模式
+          <i class="switch" />
+        </button>
+        <button class="setting" role="switch" :aria-checked="enterSends" @click="enterSends = !enterSends">
+          <CornerDownLeft />
+          电脑端按 Enter 发送
+          <i class="switch" />
+        </button>
+        <template v-if="live">
+          <button class="setting" @click="live.sync">
+            {{ live.state.syncing ? '正在同步…' : '同步消息和通讯录' }}
+          </button>
+          <button class="setting signout" @click="live.logout()">退出登录</button>
+        </template>
+        <p v-else class="hint">AirIM Web 界面原型 · 使用模拟数据，刷新后恢复初始状态。</p>
+      </template>
+      <template v-else-if="dialog === 'new'">
+        <div v-if="live" class="new-actions">
+          <button class="link-btn" @click="show('contacts')">添加朋友</button>
+          <button class="link-btn" :aria-pressed="grouping" @click="grouping = !grouping">
+            {{ grouping ? '取消建群' : '发起群聊' }}
+          </button>
+        </div>
+        <div class="search-box">
+          <Search :size="17" />
+          <input v-model="find" placeholder="搜索好友" aria-label="搜索好友" autofocus />
+        </div>
+        <div class="choice-list">
+          <label v-for="id in choices" :key="id" class="choice">
+            <img :src="portrait(id)" class="avatar" alt="" />
+            {{ people[id].name }}
+            <input v-model="selected" :value="id" type="checkbox" />
+            <span class="box"><Check v-if="selected.includes(id)" :size="14" /></span>
+          </label>
+          <div v-if="!choices.length" class="empty">没有找到好友</div>
+        </div>
+        <div v-if="selected.length > 1 || grouping" class="search-box group-name">
+          <input v-model="groupName" placeholder="群聊名称（选填）" aria-label="群聊名称" maxlength="32" />
+        </div>
+        <p v-if="createError" class="form-error" role="alert">{{ createError }}</p>
+        <button class="primary full" :disabled="!selected.length || creating" @click="start">
+          {{
+            creating
+              ? '正在创建…'
+              : selected.length > 1 || grouping
+                ? '创建群聊（' + selected.length + '）'
+                : '发起聊天'
+          }}
+        </button>
+      </template>
+      <template v-else-if="dialog === 'saved'">
+        <p v-if="!saved.length" class="empty">还没有收藏的消息</p>
+        <button v-for="s in saved" :key="s.message.id" class="search-hit" @click="open(s.chat, s.message)">
+          <strong>{{ s.chat.name }}</strong>
+          <span class="truncate">{{ content(s.message) }}</span>
+        </button>
+      </template>
+      <template v-else-if="dialog === 'moments'">
+        <section v-for="entry in moments" :key="entry.image" class="moment">
+          <img :src="portrait(entry.author)" class="avatar" alt="" />
+          <div>
+            <strong>{{ people[entry.author].name }}</strong>
+            <p>{{ entry.caption }}</p>
+            <img :src="asset(entry.image + '.jpg')" :alt="entry.caption" />
+            <footer>
+              {{ entry.time }}
+              <button
+                class="icon-btn"
+                :aria-pressed="entry.liked"
+                aria-label="喜欢"
+                @click="entry.liked = !entry.liked"
+              >
+                <Heart :size="17" :fill="entry.liked ? 'currentColor' : 'none'" />
+              </button>
+            </footer>
+          </div>
+        </section>
+      </template>
+    </Modal>
+    <div v-if="notice" class="toast" role="status">{{ notice }}</div>
+    <button v-if="live?.state.issue" class="toast sync-issue" role="alert" @click="live.state.issue = ''">
+      {{ live.state.issue }}　×
+    </button>
+  </main>
+</template>

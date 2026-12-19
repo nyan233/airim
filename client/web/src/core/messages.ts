@@ -1,0 +1,106 @@
+import { message, release, type Chat, type Message } from '../chat'
+import type { ConversationState, PendingSend } from '../generated/client/runtime_pb'
+import { Kind, type Entry, type ReadState } from '../generated/message/api_pb'
+
+const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+export function timeLabel(ms: number) {
+  const date = new Date(ms)
+  if (date.toDateString() === new Date().toDateString()) return clock.format(date)
+  return date.getMonth() + 1 + '月' + date.getDate() + '日'
+}
+export function body(entry: Entry | PendingSend) {
+  const payload = entry.content?.body
+  switch (payload?.case) {
+    case 'text':
+      return payload.value.text
+    case 'richText':
+      return payload.value.nodes.map((n) => n.text).join('')
+    case 'encrypted':
+      return '[私密消息，请在接收设备查看]'
+    case 'contactCard':
+      return '[个人名片] ' + payload.value.userName
+    case 'media':
+      return payload.value.caption
+    case 'link':
+      return payload.value.url
+    default:
+      return '[暂不支持的消息]'
+  }
+}
+export function attachMedia(row: Message, entry: Entry | PendingSend) {
+  const payload = entry.content?.body
+  const resourceId = !row.recalled && payload?.case === 'media' && payload.value.resourceId
+  if (row.attachment && row.attachment.resourceId !== resourceId) {
+    release(row.attachment)
+    row.attachment = undefined
+  }
+  if (resourceId && !row.attachment) {
+    const image = entry.kind === Kind.IMAGE
+    row.attachment = { resourceId, image, url: '', size: 0, name: image ? '图片' : '文件' }
+  }
+}
+function read(state: ReadState | undefined, id: bigint) {
+  return !!state && (id <= state.readThrough || state.extra.some((r) => id >= r.first && id <= r.last))
+}
+
+// Server IDs are scoped to the conversation. A local row survives its send acknowledgement.
+export function reconcile(
+  chat: Chat,
+  owner: bigint,
+  source: ConversationState | undefined,
+  pending: PendingSend[],
+) {
+  const byId = new Map<bigint, Message>()
+  const mine = new Map<string, Message>()
+  for (const row of chat.messages) {
+    if (row.remoteId) byId.set(row.remoteId, row)
+    if (row.from === 'me' && row.nonce) mine.set(row.nonce, row)
+  }
+  const rows: Message[] = []
+  const delivered = new Set<string>()
+  let unread = 0
+  for (const entry of source?.messages ?? []) {
+    const from = entry.senderId === owner ? 'me' : String(entry.senderId)
+    const row =
+      byId.get(entry.msgId) ?? (from === 'me' ? mine.get(entry.clientMsgId) : undefined) ?? message(from, '', '')
+    const recalled = !!entry.revokedAtMs || !!row.recalled
+    const sentAt = Number(entry.sentAtMs)
+    Object.assign(row, {
+      nonce: entry.clientMsgId,
+      remoteId: entry.msgId,
+      sentAt,
+      time: timeLabel(sentAt),
+      text: recalled ? '' : body(entry),
+      pending: false,
+      failure: undefined,
+      recalled,
+      read: from === 'me' && read(source?.peerRead, entry.msgId),
+    })
+    attachMedia(row, entry)
+    if (recalled) row.saved = false
+    if (from !== 'me' && !recalled && entry.msgId > (chat.localRead ?? 0n) && !read(source?.ownRead, entry.msgId))
+      unread++
+    rows.push(row)
+    if (from === 'me') {
+      mine.delete(entry.clientMsgId)
+      delivered.add(entry.clientMsgId)
+    }
+  }
+  for (const item of pending) {
+    if (delivered.has(item.clientMsgId)) continue
+    const sentAt = Date.now()
+    const row =
+      mine.get(item.clientMsgId) ??
+      message('me', timeLabel(sentAt), body(item), { sentAt, nonce: item.clientMsgId })
+    row.pending = true
+    row.failure = undefined
+    attachMedia(row, item)
+    rows.push(row)
+    mine.delete(item.clientMsgId)
+  }
+  for (const row of mine.values()) if (row.failure || row.nonce === chat.submitting) rows.push(row)
+  const kept = new Set(rows.map((r) => r.id))
+  for (const row of chat.messages) if (!kept.has(row.id)) release(row.attachment)
+  chat.messages = rows
+  chat.unread = unread
+}

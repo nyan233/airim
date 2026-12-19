@@ -1,0 +1,26 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { X } from '@lucide/vue'
+defineProps<{ title: string; lightbox?: boolean }>()
+const emit = defineEmits<{ close: [] }>()
+const modal = ref<HTMLDialogElement>()
+onMounted(() => modal.value?.showModal())
+</script>
+
+<template>
+  <dialog
+    ref="modal"
+    :aria-label="title"
+    :class="{ lightbox }"
+    @cancel.prevent="emit('close')"
+    @click.self="emit('close')"
+  >
+    <div class="modal-inner">
+      <header>
+        <h2 class="truncate">{{ title }}</h2>
+        <button class="icon-btn" aria-label="关闭" @click="emit('close')"><X :size="20" /></button>
+      </header>
+      <slot />
+    </div>
+  </dialog>
+</template>

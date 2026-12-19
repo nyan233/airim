@@ -47,4 +47,13 @@ go.work.sum
 /service/adminweb/dist/
 /service/adminweb/test-results/
 /service/adminweb/playwright-report/
+
+# Web client
+/client/web/node_modules/
+/client/web/dist/
+/client/web/test-results/
+/client/web/playwright-report/
+/client/web/src/generated/
+/client/web/public/runtime/
+
 /infra/deploy/.swarm-local.env
