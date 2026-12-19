@@ -23,13 +23,14 @@ const (
 )
 
 var (
-	ErrNoNodes = errors.New("no service node available")
-	pbClient   = sync.OnceValues(func() (*client.Client, error) { return newClient("pb") })
-	jsonClient = sync.OnceValues(func() (*client.Client, error) { return newClient("json") })
+	clientNetwork = "nbio_tcp"
+	ErrNoNodes    = errors.New("no service node available")
+	pbClient      = sync.OnceValues(func() (*client.Client, error) { return newClient("pb") })
+	jsonClient    = sync.OnceValues(func() (*client.Client, error) { return newClient("json") })
 )
 
 func newClient(scheme string) (*client.Client, error) {
-	return client.New(client.WithCodec(scheme), client.WithCustomLogger(logger.NilLogger{}),
+	return client.New(client.WithNetWork(clientNetwork), client.WithCodec(scheme), client.WithCustomLogger(logger.NilLogger{}),
 		client.WithNsStorage(discovery), client.WithNsSchemeRandom())
 }
 
