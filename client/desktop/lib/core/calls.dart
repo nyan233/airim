@@ -6,6 +6,7 @@ import 'package:protobuf/protobuf.dart';
 
 import '../generated/call/api.pb.dart';
 import 'call_media.dart';
+import 'call_settings.dart';
 import 'media_transfers.dart' show newMessageId;
 import 'native_core.dart';
 
@@ -21,7 +22,12 @@ enum CallNotice {
 }
 
 class CallController extends ChangeNotifier {
-  CallController(this.core, {this.createMedia = WebRtcMedia.new});
+  CallController(
+    this.core, {
+    this.createMedia = WebRtcMedia.new,
+    CallSettings? settings,
+  }) : settings = settings ?? CallSettings();
+  final CallSettings settings;
   final ClientCore core;
   final MediaFactory createMedia;
   Call? current;
@@ -374,7 +380,7 @@ class CallController extends ChangeNotifier {
       );
       media = m;
       try {
-        await m.open(c.video, _servers);
+        await m.open(c.video, _servers, settings);
         if (!_valid(epoch)) return;
         mediaReady = true;
         _refresh();

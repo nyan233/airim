@@ -16,6 +16,7 @@ import '../generated/group/api.pb.dart' as group;
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
+import 'call_settings.dart';
 import 'calls.dart';
 import 'failed_messages.dart';
 import 'media_transfers.dart';
@@ -152,8 +153,8 @@ class ChatModel extends ChangeNotifier {
   bool _directoryDirty = false;
   late final StreamSubscription<RuntimeEvent> _events;
   Future<void>? _refreshing;
-  ChatModel(this.core, {SecretStore? secretStore}) {
-    calls = CallController(core);
+  ChatModel(this.core, {SecretStore? secretStore, CallSettings? callSettings}) {
+    calls = CallController(core, settings: callSettings);
     var covered = false;
     calls.addListener(() {
       final wasCovered = covered;

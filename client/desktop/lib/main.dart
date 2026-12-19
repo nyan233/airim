@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/account_catalog.dart';
+import 'core/call_settings.dart';
 import 'core/chat_model.dart';
 import 'core/desktop_proxy.dart';
 import 'core/native_core.dart';
@@ -68,6 +69,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   bool active = true;
   late Directory support;
   late AccountCatalog catalog;
+  late CallSettings callSettings;
   String slot = '';
   @override
   void initState() {
@@ -123,6 +125,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           : Directory(supportOverride);
       await support.create(recursive: true);
       await excludeMobileStateFromBackup(support);
+      callSettings = CallSettings(support);
+      await callSettings.load();
       language = LanguagePreference(support);
       final saved = await language!.load();
       if (!mounted) return;
@@ -177,7 +181,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         state,
         proxyAddress: proxy?.value.address ?? '',
       );
-      final next = ChatModel(core);
+      final next = ChatModel(core, callSettings: callSettings);
       pending = next;
       await next.refresh();
       if (next.loggedIn) await next.run(() => next.refresh(directory: true));

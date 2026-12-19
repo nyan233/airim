@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../generated/call/api.pb.dart';
+import 'call_settings.dart';
 
 /// Tracks and textures never pass through the Go ABI.
 abstract interface class CallMedia {
   RTCVideoRenderer? get local;
   RTCVideoRenderer? get remote;
-  Future<void> open(bool video, List<IceServer> servers);
+  Future<void> open(bool video, List<IceServer> servers, CallSettings settings);
+  Future<List<StatsReport>> getStats();
   Future<void> offer({bool restart = false});
   Future<void> receive(Signal signal);
   void microphone(bool enabled);
@@ -43,17 +45,23 @@ class WebRtcMedia implements CallMedia {
   bool _complete = false;
 
   @override
-  Future<void> open(bool video, List<IceServer> servers) async {
+  Future<List<StatsReport>> getStats() async {
+    final pc = _pc;
+    if (_closed || pc == null) return [];
+    return pc.getStats();
+  }
+
+  @override
+  Future<void> open(
+    bool video,
+    List<IceServer> servers,
+    CallSettings settings,
+  ) async {
+    await settings.initializeWebRtc();
+    if (_closed) return;
     final stream = await navigator.mediaDevices.getUserMedia({
       'audio': true,
-      'video': video
-          ? {
-              'facingMode': 'user',
-              'width': {'ideal': 1280},
-              'height': {'ideal': 720},
-              'frameRate': {'ideal': 24},
-            }
-          : false,
+      'video': video ? settings.preset.constraints : false,
     });
     if (_closed) {
       await _stop(stream);

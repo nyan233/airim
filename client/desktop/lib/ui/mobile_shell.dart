@@ -4,6 +4,7 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
+import 'call_settings_dialog.dart';
 import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'group_invite_dialog.dart';
@@ -348,6 +349,11 @@ class _MobileHomeState extends State<_MobileHome> {
               model.online ? context.l10n.online : context.l10n.offline,
             ),
             onTap: () => model.run(model.sync),
+          ),
+          ListTile(
+            leading: const Icon(Icons.videocam_outlined),
+            title: Text(context.l10n.callVideoSettings),
+            onTap: () => showCallSettings(context, model.calls.settings),
           ),
           if (LanguageScope.of(context)?.onChanged != null)
             ListTile(
