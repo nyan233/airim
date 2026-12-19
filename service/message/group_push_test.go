@@ -58,3 +58,20 @@ func TestGroupBroadcastMergesByGroupAndKeepsOtherSender(t *testing.T) {
 		}
 	}
 }
+
+func TestSmallGroupPreservesOriginOverride(t *testing.T) {
+	n := &mp.Notification{EventId: "latest"}
+	req := &mp.PublishSubscriptionRequest{Notification: n, OverrideDeviceId: "self"}
+	for _, override := range []*mp.Notification{nil, {EventId: "previous"}} {
+		req.OverrideNotification = override
+		jobs := memberHints(req, []int64{1, 2})
+		if len(jobs) != 2 || jobs[1].UserID != 2 {
+			t.Fatal(jobs)
+		}
+		for _, job := range jobs {
+			if v, ok := job.ByDevice["self"]; !ok || v != override || job.Notification != n {
+				t.Fatal(job)
+			}
+		}
+	}
+}

@@ -3,7 +3,10 @@ package message
 import (
 	"context"
 	"errors"
+	gp "github.com/nyan233/airim/service/group/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 	"log/slog"
+	"sync"
 
 	"github.com/nyan233/airim/infra/rpc"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
@@ -92,17 +95,53 @@ func (s *Server) HandleGroupPush(ctx context.Context, req *mqpb.DeliveryBatchReq
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := rpc.Discover(ctx, "mqtt")
-	if err == nil && len(nodes) == 0 {
-		err = rpc.ErrNoNodes
+	targets := make(map[string]*gp.PushTarget, len(groups))
+	failures := make(map[string]error)
+	ids := make([]string, 0, len(groups))
+	for _, g := range groups {
+		if _, ok := targets[g.topic]; !ok {
+			ids = append(ids, g.topic)
+			targets[g.topic] = nil
+		}
 	}
+	for len(ids) > 0 {
+		n := min(len(ids), 100)
+		batch := ids[:n]
+		ids = ids[n:]
+		resp, err := s.groups.ResolvePushTargets(ctx, &gp.PushTargetsRequest{GroupIds: batch})
+		for _, id := range batch {
+			if err != nil {
+				failures[id] = err
+				continue
+			}
+			targets[id] = resp.GetGroups()[id]
+		}
+	}
+	discover := sync.OnceValues(func() ([]rpc.Node, error) {
+		nodes, err := rpc.Discover(ctx, "mqtt")
+		if err == nil && len(nodes) == 0 {
+			err = rpc.ErrNoNodes
+		}
+		return nodes, err
+	})
 	return s.deliverBroadcasts(req, groups, func(g *broadcast) error {
-		if err != nil {
+		if err := failures[g.topic]; err != nil {
 			return err
+		}
+		target := targets[g.topic]
+		if target == nil {
+			return errors.New("missing group push target")
 		}
 		r, e := g.request()
 		if e != nil {
 			return e
+		}
+		if !target.Subscription {
+			return s.publishMembers(ctx, r, target)
+		}
+		nodes, err := discover()
+		if err != nil {
+			return err
 		}
 		send := func(node rpc.Node) error {
 			result, e := mqtt.NewClient(node.Address).PublishSubscription(ctx, &mp.PublishSubscriptionRequest{
@@ -152,4 +191,49 @@ func (s *Server) deliverBroadcasts(req *mqpb.DeliveryBatchRequest, groups []*bro
 		}
 	}
 	return reply
+}
+
+// The private dispatcher filters active logins, batches by node and enqueues
+// to all affected brokers concurrently. The override is only for the origin
+// device, not the sender's other logged-in devices.
+func memberHints(r *mp.PublishSubscriptionRequest, ids []int64) []user.Hint {
+	var overrides map[string]*mp.Notification
+	if r.OverrideDeviceId != "" {
+		overrides = map[string]*mp.Notification{r.OverrideDeviceId: r.OverrideNotification}
+	}
+	hints := make([]user.Hint, len(ids))
+	for i, id := range ids {
+		hints[i] = user.Hint{UserID: id, Notification: r.Notification, ByDevice: overrides}
+	}
+	return hints
+}
+
+func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRequest, target *gp.PushTarget) error {
+	var after int64
+	for {
+		ids := target.UserIds
+		var next int64
+		if target.Paginated {
+			page, err := s.groups.ListDeliveryMembers(ctx, &gp.DeliveryRequest{GroupId: r.Topic, AfterUserId: after, Limit: 100})
+			if err != nil {
+				return err
+			}
+			ids, next = page.UserIds, page.NextUserId
+			if next != 0 && next <= after {
+				return errors.New("invalid member cursor")
+			}
+		}
+		if len(ids) > 100 {
+			return errors.New("oversized member page")
+		}
+		if len(ids) > 0 {
+			if err := errors.Join(user.PublishHints(ctx, s.mqtt, s.users, memberHints(r, ids))...); err != nil {
+				return err
+			}
+		}
+		if next == 0 {
+			return nil
+		}
+		after = next
+	}
 }
