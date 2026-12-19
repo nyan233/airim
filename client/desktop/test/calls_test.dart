@@ -17,6 +17,7 @@ import 'package:airim_desktop/ui/conversation_pane.dart';
 import 'package:airim_desktop/ui/proxy_scope.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show StatsReport;
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -66,6 +67,20 @@ class _Core implements ClientCore {
 class _Media extends WebRtcMedia {
   _Media(super.send, super.connection, super.refresh);
   bool opened = false, stopped = false;
+  int statsReads = 0;
+  @override
+  Future<List<StatsReport>> getStats() async {
+    if (++statsReads == 1) throw StateError('Stats temporarily unavailable');
+    return [
+      StatsReport('rx', 'inbound-rtp', 0, {
+        'kind': 'video',
+        'frameWidth': 1280,
+        'frameHeight': 720,
+        'decoderImplementation': 'example decoder',
+      }),
+    ];
+  }
+
   final applied = <int>[];
   @override
   Future<void> open(
@@ -100,6 +115,59 @@ class _Media extends WebRtcMedia {
 }
 
 void main() {
+  for (final size in [
+    const Size(320, 640),
+    const Size(640, 280),
+    const Size(760, 560),
+  ]) {
+    testWidgets(
+      'video stats only sample while visible and keep hangup accessible $size',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final core = _Core(), model = ChatModel(core);
+        final media = _Media((_) {}, (_) {}, () {});
+        model.calls
+          ..current = _call(Phase.CONNECTED)
+          ..media = media
+          ..mediaReady = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (_, child) => CallOverlay(model: model, child: child!),
+            home: const SizedBox(),
+          ),
+        );
+        final toggle = find.byTooltip(defaultStrings.callStats);
+        expect(media.statsReads, 0);
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(defaultStrings.callStatsUnavailable), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(media.statsReads, 2);
+        expect(find.textContaining('1280×720'), findsOneWidget);
+        expect(
+          find.byTooltip(defaultStrings.callHangup).hitTestable(),
+          findsOneWidget,
+        );
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        expect(media.statsReads, 2);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        model.dispose();
+        await core.close();
+      },
+      variant: TargetPlatformVariant.only(
+        size.width >= 760 ? TargetPlatform.windows : TargetPlatform.android,
+      ),
+    );
+  }
+
   testWidgets('call control, candidate gap, duplicates and account switch', (
     tester,
   ) async {

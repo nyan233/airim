@@ -10,6 +10,7 @@ abstract interface class CallMedia {
   RTCVideoRenderer? get local;
   RTCVideoRenderer? get remote;
   Future<void> open(bool video, List<IceServer> servers, CallSettings settings);
+  Future<List<StatsReport>> getStats();
   Future<void> offer({bool restart = false});
   Future<void> receive(Signal signal);
   void microphone(bool enabled);
@@ -42,6 +43,13 @@ class WebRtcMedia implements CallMedia {
   bool _first = true;
   bool _ready = false;
   bool _complete = false;
+
+  @override
+  Future<List<StatsReport>> getStats() async {
+    final pc = _pc;
+    if (_closed || pc == null) return [];
+    return pc.getStats();
+  }
 
   @override
   Future<void> open(

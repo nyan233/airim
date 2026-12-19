@@ -10,6 +10,7 @@ import '../core/calls.dart';
 import '../generated/call/api.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
+import 'call_stats_panel.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
@@ -109,6 +110,7 @@ class _CallView extends StatefulWidget {
 
 class _CallViewState extends State<_CallView> {
   late final Timer timer;
+  bool showStats = false;
   @override
   void initState() {
     super.initState();
@@ -131,6 +133,7 @@ class _CallViewState extends State<_CallView> {
     final name = model.title(ConversationState(peerId: peer), l);
     final local = ctl.media?.local, remote = ctl.media?.remote;
     final showRemote = remote?.srcObject != null;
+    final statsMedia = c.video && ctl.mediaReady ? ctl.media : null;
     final ringing = c.phase == Phase.RINGING;
     final mobile =
         defaultTargetPlatform == TargetPlatform.iOS ||
@@ -202,81 +205,93 @@ class _CallViewState extends State<_CallView> {
               ),
               child: Column(
                 children: [
-                  Expanded(
-                    child: Align(
-                      alignment: showRemote
-                          ? Alignment.topLeft
-                          : Alignment.center,
-                      child: SingleChildScrollView(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: local != null
-                                ? (box.maxWidth < 420 ? 90 : 134)
-                                : 0,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: showRemote
-                                ? CrossAxisAlignment.start
-                                : CrossAxisAlignment.center,
-                            children: [
-                              if (!showRemote && !compact) ...[
-                                Avatar(
-                                  name,
-                                  url: model.profiles['$peer']?.avatarUrl,
-                                  size: 84,
-                                ),
-                                const SizedBox(height: 18),
-                              ],
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                '${c.video ? l.callVideo : l.callAudio} · $status',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  color: Color(0xffe2f5ee),
-                                ),
-                              ),
-                              if (ctl.incoming &&
-                                  ProxyScope.of(
-                                        context,
-                                      )?.notifier?.value.enabled ==
-                                      true)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
-                                    0,
+                  if (showStats && statsMedia != null)
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: CallStatsPanel(
+                          key: ObjectKey(statsMedia),
+                          media: statsMedia,
+                          zeroPlayoutDelay: ctl.settings.activeZeroPlayoutDelay,
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: Align(
+                        alignment: showRemote
+                            ? Alignment.topLeft
+                            : Alignment.center,
+                        child: SingleChildScrollView(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: local != null
+                                  ? (box.maxWidth < 420 ? 90 : 134)
+                                  : 0,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: showRemote
+                                  ? CrossAxisAlignment.start
+                                  : CrossAxisAlignment.center,
+                              children: [
+                                if (!showRemote && !compact) ...[
+                                  Avatar(
+                                    name,
+                                    url: model.profiles['$peer']?.avatarUrl,
+                                    size: 84,
                                   ),
-                                  child: Text(
-                                    l.callProxyNotice,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Color(0xffffdfaa),
+                                  const SizedBox(height: 18),
+                                ],
+                                Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${c.video ? l.callVideo : l.callAudio} · $status',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: Color(0xffe2f5ee),
+                                  ),
+                                ),
+                                if (ctl.incoming &&
+                                    ProxyScope.of(
+                                          context,
+                                        )?.notifier?.value.enabled ==
+                                        true)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      12,
+                                      16,
+                                      0,
+                                    ),
+                                    child: Text(
+                                      l.callProxyNotice,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xffffdfaa),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   Wrap(
                     alignment: WrapAlignment.center,
-                    spacing: 12,
+                    spacing: box.maxWidth < 360 ? 8 : 12,
                     runSpacing: 8,
                     children: [
                       if (!ringing && ctl.mediaReady) ...[
@@ -292,6 +307,13 @@ class _CallViewState extends State<_CallView> {
                             ctl.cameraOff ? Icons.videocam_off : Icons.videocam,
                             ctl.toggleVideo,
                             selected: ctl.cameraOff,
+                          ),
+                        if (statsMedia != null)
+                          _button(
+                            l.callStats,
+                            Icons.query_stats,
+                            () => setState(() => showStats = !showStats),
+                            selected: showStats,
                           ),
                         if (c.video &&
                             mobile &&
