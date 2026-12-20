@@ -32,6 +32,7 @@ const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login AC
 /contacts    /peer USER_ID    /share CONTACT_ID    /confirm    /card MESSAGE_ID
 /remove USER_ID    /block USER_ID    /unblock USER_ID
 /name NAME    /signature [TEXT]    /remark USER_ID [TEXT]    /label USER_ID [TEXT]
+/avatar PNG_OR_GIF    /send FILE    /save MESSAGE_ID NEW_FILE
 /tl help    /tl feed    /tl inbox    /tl text TEXT
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
 /bots [SEARCH]    /mybots [group]    /bot-use USERNAME [group]
@@ -58,6 +59,7 @@ type terminal struct {
 	bot        *botpb.Installation
 	stream     func(string, string)
 	timeline   timelineCLI
+	upload     pendingFile
 	discovery  discovery
 	runtime    *core.Runtime
 	chat       conversation
@@ -174,7 +176,12 @@ func (t *terminal) loop(ctx context.Context, lines <-chan input) error {
 			if line == "/quit" {
 				return nil
 			}
-			op, cancel := context.WithTimeout(ctx, 30*time.Second)
+			limit := 30 * time.Second
+			cmd, _, _ := strings.Cut(line, " ")
+			if cmd == "/send" || cmd == "/save" || cmd == "/avatar" || cmd == "/tl" {
+				limit = 15 * time.Minute
+			}
+			op, cancel := context.WithTimeout(ctx, limit)
 			err := t.handle(op, line)
 			cancel()
 			if err != nil {
@@ -207,6 +214,8 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 	switch command {
 	case "/bots", "/mybots", "/bot-use", "/bot-add", "/bot-invite", "/bot-mode", "/bot-remove", "/at", "/stop", "/bot-menu", "/bot-run", "/bot-click":
 		return t.botCommand(ctx, command, arg)
+	case "/send", "/save", "/avatar":
+		return t.fileCommand(ctx, command, arg)
 	case "/tl":
 		return t.timelineCommand(ctx, arg)
 	case "/help":
@@ -223,6 +232,7 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		t.chat = conversation{}
 		t.discovery = discovery{}
 		t.timeline = timelineCLI{}
+		t.upload = pendingFile{}
 		t.out("Signed out.")
 	case "/view", "/name", "/signature", "/remark", "/label", "/find", "/more", "/profile", "/apply", "/qr", "/refreshqr", "/scan", "/requests", "/accept", "/decline", "/contacts", "/share", "/confirm", "/card", "/remove", "/block", "/unblock":
 		return t.contactCommand(ctx, command, arg)
@@ -289,6 +299,7 @@ func (t *terminal) authenticate(ctx context.Context, command, arg string) error 
 		t.chat = conversation{}
 		t.discovery = discovery{}
 		t.timeline = timelineCLI{}
+		t.upload = pendingFile{}
 		clear(t.sent[:])
 		t.me()
 	}
@@ -489,6 +500,9 @@ func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
 		if card.UserSign != "" {
 			content += " · " + card.UserSign
 		}
+	}
+	if entry.GetContent().GetMedia() != nil {
+		content = fmt.Sprintf("[%s] /save %d NEW_FILE", strings.TrimPrefix(entry.Kind.String(), "KIND_"), entry.MsgId)
 	}
 	if entry.GetRevokedAtMs() != 0 {
 		content = "[revoked]"

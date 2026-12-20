@@ -19,7 +19,8 @@ import (
 
 const timelineHelp = `/tl feed | mine | user USER_ID | next | get POST
 /tl text TEXT | link URL [CAPTION] | preview URL [CAPTION]
-/tl upload FILE | images IMAGE_ID[,ID...] [TEXT] | video VIDEO_ID MS COVER_ID_OR_- [CAPTION]
+/tl upload FILE | cover IMAGE | upload-video COVER_ID FILE
+/tl images IMAGE_ID[,ID...] [TEXT] | video VIDEO_ID MS COVER_ID_OR_- [CAPTION]
 /tl save POST RESOURCE FILE | revoke POST | retry | discard
 /tl like POST | unlike POST | comment POST TEXT | likes POST | comments POST
 /tl inbox [BEFORE_SEQ] | read | check POST
@@ -51,8 +52,18 @@ func (t *terminal) timelineCommand(ctx context.Context, line string) error {
 	}
 	first, rest, _ := strings.Cut(arg, " ")
 	number, parseErr := strconv.ParseInt(first, 10, 64)
-	if cmd == "upload" {
-		return t.uploadTimeline(ctx, arg)
+	if cmd == "upload" || cmd == "cover" || cmd == "upload-video" {
+		if cmd == "upload-video" {
+			if rest == "" || first == "" {
+				return errors.New("usage: /tl upload-video COVER_ID FILE")
+			}
+			return t.uploadTimeline(ctx, rest, "file", first)
+		}
+		purpose := "file"
+		if cmd == "cover" {
+			purpose = "cover"
+		}
+		return t.uploadTimeline(ctx, arg, purpose, "")
 	}
 	if cmd == "save" {
 		return t.saveTimeline(ctx, first, rest)
