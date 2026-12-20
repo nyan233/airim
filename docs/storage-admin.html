@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>对象存储 · airim 管理台交互原型</title>
+    <style>
+      :root {
+        --accent: #3267d6;
+        --ink: #243342;
+        --muted: #637383;
+        --line: #e5e9ee;
+        --canvas: #f5f6f8;
+        --surface: white;
+        --radius: 10px;
+        font: 14px/1.55 Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+        color: var(--ink);
+        background: var(--canvas);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      a {
+        cursor: pointer;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        border: 1px solid #d9e0e9;
+        border-radius: 6px;
+        padding: 7px 12px;
+        background: #fff;
+      }
+      button {
+        white-space: nowrap;
+        font-weight: 500;
+      }
+      button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #91b5fd;
+        outline-offset: 2px;
+      }
+      .primary {
+        color: white;
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .primary:hover {
+        background: #2657bd;
+        color: white;
+      }
+      .link {
+        color: #275dc9;
+        border: none;
+        background: none;
+        padding: 5px 6px;
+      }
+      .link:hover {
+        text-decoration: underline;
+      }
+      .row,
+      .heading,
+      nav,
+      .brand,
+      header,
+      .status,
+      .iconTitle,
+      footer,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .heading,
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      .heading {
+        flex-wrap: wrap;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 216px;
+        background: #18252f;
+        color: #cfdae7;
+        padding: 0 15px;
+        z-index: 4;
+      }
+      .brand {
+        height: 75px;
+        color: white;
+        font-weight: 650;
+        font-size: 19px;
+        padding: 0 9px;
+      }
+      .brand b {
+        background: #4079f4;
+        color: white;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        font-size: 27px;
+        line-height: 1;
+        padding-bottom: 5px;
+        border-radius: 10px;
+      }
+      .brand small {
+        display: block;
+        line-height: 1.1;
+        letter-spacing: 1.5px;
+        color: #a8b9c8;
+        font-size: 11px;
+        font-weight: 400;
+      }
+      nav {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 4px;
+      }
+      nav a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: inherit;
+        text-decoration: none;
+        border-radius: 6px;
+        padding: 11px 13px;
+      }
+      nav a:hover {
+        background: #263b4c;
+      }
+      nav a.selected {
+        background: #2e526e;
+        color: white;
+      }
+      .caption {
+        color: #a0b2c1;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        margin: 22px 12px 10px;
+      }
+      .note {
+        position: absolute;
+        bottom: 20px;
+        left: 23px;
+        right: 23px;
+        color: #a7bbc9;
+        font-size: 12px;
+        border-top: 1px solid #33444f;
+        padding-top: 14px;
+      }
+      main {
+        margin-left: 216px;
+      }
+      header {
+        height: 58px;
+        border-bottom: 1px solid var(--line);
+        padding: 0 28px;
+        background: white;
+      }
+      header .row {
+        gap: 14px;
+      }
+      .divider {
+        color: #b6c0ca;
+      }
+      .avatar {
+        border-radius: 50%;
+        width: 29px;
+        height: 29px;
+        display: grid;
+        place-items: center;
+        background: #e9effb;
+        color: #2954a8;
+        font-weight: 600;
+      }
+      #menu,
+      #shade {
+        display: none;
+      }
+      .wrap {
+        max-width: 1420px;
+        margin: auto;
+        padding: 22px 28px 36px;
+      }
+      h1 {
+        font-size: 23px;
+        font-weight: 650;
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      small,
+      .sub,
+      .muted {
+        color: var(--muted);
+      }
+      .sub,
+      small {
+        font-size: 12px;
+      }
+      .sub {
+        margin-top: 3px;
+      }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        margin-top: 18px;
+        scroll-margin: 15px;
+        overflow: hidden;
+      }
+      section > .heading {
+        min-height: 61px;
+        padding: 14px 20px;
+      }
+      section > .sub {
+        padding: 0 20px 14px;
+        margin-top: -5px;
+        font-size: 13px;
+      }
+      .badge,
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 5px;
+        font-size: 12px;
+        white-space: nowrap;
+        padding: 3px 9px;
+        font-weight: 500;
+        background: #eff3f7;
+        color: #536374;
+      }
+      .good {
+        color: #127054;
+        background: #e8f7f0;
+      }
+      .blue {
+        color: #275ab3;
+        background: #edf3ff;
+      }
+      .warn {
+        color: #8a5512;
+        background: #fff4df;
+      }
+      .status {
+        gap: 6px;
+        color: #16745b;
+        font-size: 13px;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      #sync.pending {
+        color: #8a5512;
+      }
+      .routes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-top: 1px solid var(--line);
+      }
+      .route {
+        padding: 18px 20px;
+      }
+      .route + .route {
+        border-left: 1px solid var(--line);
+      }
+      .route strong {
+        font-size: 15px;
+      }
+      .route .details {
+        margin-top: 16px;
+        gap: 12px;
+      }
+      .details b {
+        font-weight: 600;
+      }
+      .details div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .logo {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        background: #edf3ff;
+        color: #3662bd;
+        flex: none;
+      }
+      .logo svg {
+        height: 22px;
+        width: 22px;
+      }
+      .logo.seaweedfs {
+        background: #e6f5f1;
+        color: #18765f;
+      }
+      .logo.oss {
+        color: #a55511;
+        background: #fff0e2;
+      }
+      .logo.s3 {
+        color: #7843a4;
+        background: #f3edfd;
+      }
+      .scroll {
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      th {
+        font-weight: 500;
+        color: #526373;
+        background: #f7f9fc;
+      }
+      td,
+      th {
+        padding: 12px 18px;
+        border-top: 1px solid #ecf0f4;
+      }
+      td {
+        height: 58px;
+      }
+      td:last-child,
+      th:last-child {
+        text-align: right;
+      }
+      tr:hover td {
+        background: #fafcff;
+      }
+      td small {
+        display: block;
+      }
+      td .logo {
+        width: 31px;
+        height: 31px;
+        border-radius: 7px;
+      }
+      td .logo svg {
+        height: 18px;
+        width: 18px;
+      }
+      td strong {
+        font-weight: 600;
+      }
+      code {
+        font: 12px Consolas, monospace;
+        color: #526378;
+      }
+      .filters {
+        display: flex;
+        background: #f1f4f7;
+        padding: 3px;
+        border-radius: 7px;
+      }
+      .filters button {
+        padding: 4px 13px;
+        border: none;
+        background: transparent;
+        font-size: 13px;
+        color: #536374;
+      }
+      .filters button[aria-pressed="true"] {
+        background: white;
+        color: #275dc9;
+        box-shadow: 0 1px 4px #172c461a;
+      }
+      dialog {
+        border: 0;
+        border-radius: 12px;
+        padding: 0;
+        width: min(530px, calc(100vw - 28px));
+        color: inherit;
+        max-height: 92dvh;
+        box-shadow: 0 24px 90px #12273a52;
+      }
+      dialog::backdrop {
+        background: #10203069;
+      }
+      form > .heading,
+      footer {
+        padding: 16px 21px;
+      }
+      form > .heading {
+        border-bottom: 1px solid var(--line);
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      footer .actions {
+        margin-left: auto;
+      }
+      .fields {
+        padding: 17px 21px;
+        display: grid;
+        gap: 14px;
+      }
+      .cols {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: 1fr 1fr;
+      }
+      .cols > * {
+        min-width: 0;
+      }
+      label {
+        display: grid;
+        gap: 5px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      input,
+      textarea,
+      select {
+        min-width: 0;
+        width: 100%;
+        font-weight: 400;
+      }
+      textarea {
+        resize: vertical;
+      }
+      input:disabled,
+      select:disabled,
+      input[readonly] {
+        background: #f4f6f8;
+        color: var(--muted);
+      }
+      .hint {
+        border-radius: 7px;
+        padding: 10px 13px;
+        background: #edf3ff;
+        color: #2c5191;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+      }
+      #error {
+        font-size: 13px;
+        color: #aa3926;
+        padding: 0 21px 12px;
+      }
+      #error:empty {
+        display: none;
+      }
+      .x {
+        font-size: 22px;
+        color: #687887;
+        border: 0;
+        padding: 0 6px;
+        line-height: 1;
+      }
+      #toast {
+        position: fixed;
+        pointer-events: none;
+        bottom: 26px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 90vw;
+        width: max-content;
+        padding: 12px 20px;
+        background: #1f3447;
+        color: white;
+        border-radius: 8px;
+        box-shadow: 0 5px 24px #1a324333;
+        z-index: 5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 1050px) {
+        .routes {
+          grid-template-columns: 1fr;
+        }
+        .route + .route {
+          border-left: none;
+          border-top: 1px solid var(--line);
+        }
+        .wrap {
+          padding: 18px;
+        }
+      }
+      @media (max-width: 860px) {
+        main {
+          margin: 0;
+        }
+        aside {
+          display: none;
+        }
+        body.open aside {
+          display: block;
+        }
+        body.open #shade {
+          display: block;
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          background: #18283a66;
+          border: none;
+          z-index: 3;
+        }
+        #menu {
+          display: grid;
+          place-items: center;
+          border: none;
+          padding: 4px;
+        }
+        header {
+          padding: 0 14px;
+        }
+        header .row {
+          gap: 8px;
+        }
+      }
+      @media (max-width: 600px) {
+        .wrap {
+          padding: 16px 12px;
+        }
+        .desktop {
+          display: none;
+        }
+        h1 {
+          font-size: 20px;
+        }
+        h2 {
+          font-size: 15px;
+        }
+        section {
+          margin-top: 14px;
+        }
+        section > .heading,
+        .route {
+          padding: 14px;
+        }
+        section > .sub {
+          padding: 0 14px 12px;
+        }
+        .route .details {
+          margin-top: 10px;
+        }
+        th,
+        td {
+          padding: 10px 13px;
+        }
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        form > .heading,
+        footer,
+        .fields {
+          padding: 14px;
+        }
+        .heading > .status {
+          width: 100%;
+        }
+        .status {
+          font-size: 12px;
+        }
+        #toast {
+          top: 12px;
+          bottom: auto;
+        }
+        footer button {
+          font-size: 13px;
+        }
+        .filters button {
+          padding: 4px 10px;
+        }
+        .iconTitle {
+          gap: 7px;
+        }
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        max-height: 92dvh;
+      }
+      .fields {
+        overflow: auto;
+      }
+      .fields > *,
+      footer,
+      form > .heading {
+        flex-shrink: 0;
+      }
+      #error {
+        padding: 6px 16px 10px;
+      }
+      @media (min-width: 1051px) {
+        .wrap {
+          padding-block: 18px;
+        }
+        section {
+          margin-top: 15px;
+        }
+        section > .heading {
+          min-height: 54px;
+          padding-block: 10px;
+        }
+        .route {
+          padding-block: 15px;
+        }
+        .route .details {
+          margin-top: 11px;
+        }
+        td,
+        th {
+          padding-block: 9px;
+        }
+        td {
+          height: 54px;
+        }
+      }
+      @media (max-width: 600px) {
+        .scroll:after {
+          content: "左右滑动查看全部列";
+          display: block;
+          position: sticky;
+          left: 0;
+          color: var(--muted);
+          padding: 7px 14px;
+          font-size: 12px;
+          background: #f7f9fc;
+        }
+        .fields {
+          gap: 12px;
+        }
+        .fields .cols {
+          gap: 10px;
+        }
+        form > .heading,
+        footer {
+          padding-block: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg style="display: none" aria-hidden="true">
+      <symbol id="bucket" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="9" ry="3" />
+        <path d="M3 5l2 14c2 4 12 4 14 0l2-14M4 11c3 3 13 3 16 0" />
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 24 24">
+        <path d="M6 19a5 5 0 1 1 0-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1-1 9H6Z" />
+        <path d="M9 13l3-3 3 3m-3-3v6" />
+      </symbol>
+      <symbol id="history" viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 2 7M1 7l3 4 4-3M12 7v5l3 2" /></symbol>
+      <symbol id="switch" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4" /></symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" /></symbol>
+    </svg>
+    <button id="shade" aria-label="收起导航"></button>
+    <aside id="sidebar">
+      <div class="brand">
+        <b>a</b><span>airim<small>管理控制台</small></span>
+      </div>
+      <div class="caption">系统运维</div>
+      <nav aria-label="对象存储页面导航">
+        <a href="#top" class="selected"
+          ><svg><use href="#bucket" /></svg>对象存储</a
+        >
+        <a href="#writes"
+          ><svg><use href="#switch" /></svg>新文件写入</a
+        >
+        <a href="#targets"
+          ><svg><use href="#cloud" /></svg>存储目标</a
+        >
+        <a href="#check"
+          ><svg><use href="#history" /></svg>切换验证</a
+        >
+      </nav>
+      <div class="note">离线交互原型<br />使用示例数据，刷新后重置。</div>
+    </aside>
+    <main id="top">
+      <header>
+        <div class="row">
+          <button id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="打开导航">
+            <svg><use href="#bars" /></svg></button
+          ><span class="muted">系统运维</span><span class="divider">/</span> 对象存储
+        </div>
+        <div class="row">
+          <span class="badge warn">离线原型</span><button class="link" id="reset">重置示例</button
+          ><span class="avatar desktop">R</span><span class="desktop">root</span>
+        </div>
+      </header>
+      <div class="wrap">
+        <div class="heading">
+          <h1>对象存储</h1>
+          <button class="primary" id="add">＋ 新增存储目标</button>
+        </div>
+        <section id="writes">
+          <div class="heading">
+            <h2>新文件写入</h2>
+            <div id="sync" class="status" role="status"></div>
+          </div>
+          <p class="sub">仅影响新申请的上传。已上传的文件和进行中的任务继续使用原存储。</p>
+          <div class="routes" id="routes"></div>
+        </section>
+        <section id="targets">
+          <div class="heading">
+            <div class="iconTitle">
+              <h2>存储目标</h2>
+              <span id="count" class="tag"></span>
+            </div>
+            <div class="filters" aria-label="筛选业务">
+              <button data-filter="all">全部</button><button data-filter="im">IM</button
+              ><button data-filter="admin">管理后台</button>
+            </div>
+          </div>
+          <div class="scroll" tabindex="0" aria-label="存储目标列表">
+            <table>
+              <thead>
+                <tr>
+                  <th>存储后端</th>
+                  <th>业务</th>
+                  <th>Bucket / 地域</th>
+                  <th>凭据</th>
+                  <th>用途</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list"></tbody>
+            </table>
+          </div>
+        </section>
+        <section id="check">
+          <div class="heading">
+            <h2>切换验证</h2>
+            <button id="upload">模拟 IM 新上传</button>
+          </div>
+          <p class="sub">
+            切换 IM 存储后，点「上传后断线」模拟旧任务传完就退出。服务端会自动确认，再模拟新上传可对比存储位置。仅使用示例数据。
+          </p>
+          <div class="scroll" tabindex="0" aria-label="模拟上传记录">
+            <table>
+              <thead>
+                <tr>
+                  <th>文件</th>
+                  <th>文件 ID（file_id）</th>
+                  <th>原始目标</th>
+                  <th>配置版本</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="files"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="title">
+      <form id="form" autocomplete="off">
+        <div class="heading">
+          <h2 id="title"></h2>
+          <button type="button" class="x" aria-label="关闭" data-close>×</button>
+        </div>
+        <div id="fields" class="fields"></div>
+        <div role="alert" id="error"></div>
+        <footer>
+          <button type="button" id="probe">模拟测试连接</button>
+          <div class="actions">
+            <button type="button" data-close>取消</button><button class="primary" id="save" type="submit">保存</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const modal = $("modal"),
+        form = $("form");
+      const providers = {
+        seaweedfs: ["SeaweedFS", "us-east-1", "http://seaweedfs:8333", "Access Key ID", "Secret Access Key"],
+        oss: [
+          "阿里云 OSS",
+          "cn-hangzhou",
+          "https://s3.oss-cn-hangzhou.aliyuncs.com",
+          "AccessKey ID",
+          "AccessKey Secret",
+        ],
+        cos: ["腾讯云 COS", "ap-guangzhou", "https://cos.ap-guangzhou.myqcloud.com", "SecretId", "SecretKey"],
+        s3: ["Amazon S3", "ap-southeast-1", "", "Access Key ID", "Secret Access Key"],
+      };
+      const scopes = { im: "IM 文件", admin: "管理后台" };
+      const targets = [
+        { id: "im-local-v1", scope: "im", provider: "seaweedfs", bucket: "airim-im" },
+        { id: "im-oss-v1", scope: "im", provider: "oss", bucket: "airim-im-hz" },
+        { id: "im-cos-v1", scope: "im", provider: "cos", bucket: "airim-im-1250000000" },
+        { id: "admin-local-v1", scope: "admin", provider: "seaweedfs", bucket: "airim-admin" },
+      ];
+      for (const t of targets) {
+        t.region = providers[t.provider][1];
+        t.endpoint = providers[t.provider][2];
+      }
+      const routes = { im: "im-local-v1", admin: "admin-local-v1" };
+      const files = [
+        {
+          name: "meeting.mp4",
+          fileId: "file_v_7aa8",
+          type: "video/mp4",
+          size: 12582912,
+          duration: 18340,
+          url: "https://files.example.com/im/7aa8.file",
+          thumbnailUrl: "https://files.example.com/thumb/3ac9c29d9a4b49db9084bae44384dcc1.jpg",
+          coverFileId: "file_img_90c2",
+          id: routes.im,
+          version: 11,
+          ready: true,
+        },
+        {
+          name: "会议录音.m4a",
+          fileId: "file_a_9bb2",
+          type: "audio/mp4",
+          size: 1048576,
+          duration: 64700,
+          url: "https://files.example.com/im/9bb2.file",
+          id: routes.im,
+          version: 12,
+          ready: false,
+        },
+      ];
+      let version = 12,
+        filter = "all",
+        pending = false,
+        toastId,
+        focusReturn,
+        saveAction;
+      const esc = (value) =>
+        String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const byId = (id) => targets.find((t) => t.id === id);
+      const nameOf = (t) => providers[t.provider][0];
+      const logo = (t) =>
+        `<span class="logo ${t.provider}"><svg aria-hidden="true"><use href="#${
+          t.provider === "seaweedfs" ? "bucket" : "cloud"
+        }"/></svg></span>`;
+      const option = (value, text, checked = false) =>
+        `<option value="${esc(value)}" ${checked ? "selected" : ""}>${esc(text)}</option>`;
+      function toast(message) {
+        $("toast").textContent = message;
+        $("toast").hidden = false;
+        clearTimeout(toastId);
+        toastId = setTimeout(() => ($("toast").hidden = true), 4500);
+      }
+      function render() {
+        $("sync").classList.toggle("pending", pending);
+        $("sync").innerHTML = `<span class="dot"></span> 配置 v${version} · ${
+          pending ? "已保存，正在同步 1/3" : "已全部生效 3/3"
+        }`;
+        $("add").disabled = pending;
+        $("upload").disabled = pending;
+        $("routes").innerHTML = Object.entries(routes)
+          .map(([scope, id]) => {
+            const t = byId(id);
+            return `<div class="route">
+      <div class="heading"><div class="iconTitle"><strong>${scopes[scope]}</strong><span class="tag ${
+              scope === "im" ? "blue" : ""
+            }">${scope === "im" ? "原件加密" : "公开读取"}</span></div>
+        <button class="link" id="switch-${scope}" data-switch="${scope}" ${
+              pending ? "disabled" : ""
+            }>切换存储 →</button></div>
+      <div class="row details">${logo(t)}<div><b>${nameOf(t)}</b><div class="muted">${esc(t.bucket)} · ${esc(
+              t.region
+            )}</div></div></div>
+    </div>`;
+          })
+          .join("");
+        for (const b of document.querySelectorAll("[data-filter]"))
+          b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+        const shown = targets.filter((t) => filter === "all" || t.scope === filter);
+        $("count").textContent = shown.length;
+        $("list").innerHTML = shown
+          .map((t) => {
+            const active = routes[t.scope] === t.id,
+              history = files.some((f) => f.id === t.id);
+            return `<tr>
+      <td><div class="row">${logo(t)}<div><strong>${nameOf(t)}</strong><small>${t.id}</small></div></div></td>
+      <td>${scopes[t.scope]}</td><td>${esc(t.bucket)}<small>${esc(t.region)}</small></td><td>已配置</td>
+      <td><span class="badge ${active ? "good" : history ? "warn" : ""}">${
+              active ? "用于新上传" : history ? "仅历史引用" : "可切换"
+            }</span></td>
+      <td><button class="link" data-test="${t.id}">测试连接</button>
+      <button id="edit-${t.id}" class="link" data-edit="${t.id}" ${pending ? "disabled" : ""}>编辑</button></td></tr>`;
+          })
+          .join("");
+        renderFiles();
+      }
+      function renderFiles() {
+        $("files").innerHTML = files
+          .map(
+            (f, i) => `<tr><td>${f.name}</td>
+    <td><code>${f.fileId}</code>
+      ${f.ready ? (f.autoConfirmed ? '<small>已自动确认</small>' : '') : `<small>${f.checking ? "已写入 · 服务端校验中" : "已申请 · 等待上传"}</small>`}</td>
+    <td>${nameOf(byId(f.id))}<small>${f.id}</small></td><td>v${f.version}</td>
+    <td><button class="link" data-file="${i}" ${f.checking ? "disabled" : ""}>${f.ready ? "查看文件对象" : f.checking ? "自动确认中" : "上传后断线"}</button></td></tr>`
+          )
+          .join("");
+      }
+      function openDialog(title, fields, saveText, onSave) {
+        focusReturn = document.activeElement.id;
+        $("title").textContent = title;
+        $("fields").innerHTML = fields;
+        $("save").textContent = saveText;
+        $("save").hidden = !onSave;
+        $("probe").hidden = true;
+        $("error").textContent = "";
+        $("toast").hidden = true;
+        saveAction = onSave;
+        modal.showModal();
+      }
+      modal.onclose = () => {
+        $("fields").oninput = null;
+        $("fields").replaceChildren();
+        saveAction = null;
+        if (focusReturn) $(focusReturn)?.focus();
+      };
+      modal.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => modal.close()));
+      function publish() {
+        pending = true;
+        version++;
+        render();
+        setTimeout(() => {
+          pending = false;
+          render();
+          toast(`配置 v${version} 已在 3 个示例副本生效。`);
+          $(focusReturn)?.focus();
+        }, 1150);
+      }
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        if (!saveAction || pending) return;
+        if (!$("reason").value.trim()) {
+          $("error").textContent = "请填写变更原因";
+          $("reason").focus();
+          return;
+        }
+        if (saveAction() !== true) return;
+        modal.close();
+        publish();
+      };
+      const reason =
+        '<label>变更原因<textarea id="reason" required rows="2" maxlength="256" placeholder="说明本次调整的原因"></textarea></label>';
+      function switchStore(scope) {
+        const old = byId(routes[scope]);
+        const choices = targets.filter((t) => t.scope === scope && t.id !== old.id);
+        if (!choices.length) {
+          openDialog(
+            `切换存储 · ${scopes[scope]}`,
+            `<p>暂无其他可用目标。请先为${scopes[scope]}新增存储目标。</p><button type="button" id="addOther" class="primary">新增存储目标</button>`,
+            "",
+            null
+          );
+          $("addOther").onclick = () => {
+            modal.addEventListener("close", () => editTarget(null, scope), { once: true });
+            modal.close();
+          };
+          return;
+        }
+        openDialog(
+          `切换存储 · ${scopes[scope]}`,
+          `
+    <div><small>当前目标 · 配置 v${version}</small><p>${nameOf(old)} / ${esc(old.bucket)}</p></div>
+    <label>新上传使用<select id="destination">${choices
+      .map((t) => option(t.id, nameOf(t) + " / " + t.bucket + " · " + t.id))
+      .join("")}</select></label>
+    <p class="hint">切换后只影响${
+      scopes[scope]
+    }的新上传。旧消息中的文件 ID 保持不变，已申请的任务继续写入原目标。</p>${reason}`,
+          "确认切换",
+          () => {
+            routes[scope] = $("destination").value;
+            return true;
+          }
+        );
+      }
+      function editTarget(old, scope = "im") {
+        const t = old || { scope, provider: "oss", region: providers.oss[1], endpoint: providers.oss[2], bucket: "" };
+        let tested = false;
+        openDialog(
+          old ? "编辑存储目标 · 另存为新版本" : "新增存储目标",
+          `
+    <p class="hint">${old ? "原目标 " + t.id + " 保留供历史文件使用。" : ""}保存后需单独切换新文件写入目标。</p>
+    <div class="cols">
+     <label>业务范围<select id="scope" ${old ? "disabled" : ""}>${Object.entries(scopes)
+            .map(([id, label]) => option(id, label, id === t.scope))
+            .join("")}</select></label>
+     <label>存储后端<select id="provider">${Object.entries(providers)
+       .map(([id, p]) => option(id, p[0], id === t.provider))
+       .join("")}</select></label>
+    </div>
+    <div class="cols">
+     <label>地域<input id="region" required value="${esc(
+       t.region
+     )}" pattern="[a-z0-9.]+(-[a-z0-9.]+)*" maxlength="64"></label>
+     <label>Bucket<input id="bucketName" required value="${esc(
+       t.bucket
+     )}" placeholder="示例 airim-im-hz" minlength="3" maxlength="63"></label>
+    </div>
+    <label>Endpoint<input id="endpoint" type="url" value="${esc(t.endpoint)}"></label>
+    <div class="heading"><strong>访问凭据</strong><button id="demoKeys" type="button" class="link">填入示例凭据</button></div>
+    <div class="cols">
+      <label><span id="keyLabel"></span><input type="password" id="access" autocomplete="new-password" placeholder="${
+        old ? "已配置 · 留空保留" : "示例 ID"
+      }"></label>
+      <label><span id="secretLabel"></span><input type="password" id="secret" autocomplete="new-password" placeholder="${
+        old ? "已配置 · 留空保留" : "示例密钥"
+      }"></label>
+    </div>
+    <small>离线演示，请勿输入真实密钥。示例值仅用于表单检查，关窗即清除。</small>
+    ${reason}`,
+          old ? "保存新版本" : "保存目标",
+          () => {
+            if (!tested) {
+              $("error").textContent = "请先模拟测试连接";
+              $("probe").focus();
+              return false;
+            }
+            const dest = readTarget();
+            let n = 1,
+              id;
+            do {
+              id = dest.scope + "-" + dest.provider + "-v" + n++;
+            } while (byId(id));
+            targets.push({ ...dest, id });
+            filter = "all";
+            return true;
+          }
+        );
+        const readTarget = () => ({
+          provider: $("provider").value,
+          scope: $("scope").value,
+          region: $("region").value.trim(),
+          bucket: $("bucketName").value.trim(),
+          endpoint: $("endpoint").value.trim(),
+        });
+        function resetProbe() {
+          tested = false;
+          $("probe").textContent = "模拟测试连接";
+          $("error").textContent = "";
+        }
+        function providerInfo(reset) {
+          const p = providers[$("provider").value];
+          if (reset) {
+            $("region").value = p[1];
+            $("endpoint").value = p[2];
+            $("access").value = $("secret").value = "";
+          }
+          $("endpoint").required = $("provider").value !== "s3";
+          $("endpoint").placeholder = "留空由 AWS SDK 解析";
+          $("bucketName").placeholder = $("provider").value === "cos" ? "示例 airim-im-1250000000" : "示例 airim-im-hz";
+          $("keyLabel").textContent = p[3];
+          $("secretLabel").textContent = p[4];
+          resetProbe();
+        }
+        $("fields").oninput = (e) => {
+          if (e.target.id !== "reason") resetProbe();
+        };
+        $("provider").onchange = () => providerInfo(true);
+        $("region").onchange = () => {
+          const provider = $("provider").value,
+            region = $("region").value.trim();
+          if (provider === "oss") $("endpoint").value = "https://s3.oss-" + region + ".aliyuncs.com";
+          if (provider === "cos") $("endpoint").value = "https://cos." + region + ".myqcloud.com";
+          resetProbe();
+        };
+        providerInfo(false);
+        $("demoKeys").onclick = () => {
+          $("access").value = "demo-id";
+          $("secret").value = "demo-only";
+          resetProbe();
+        };
+        $("probe").hidden = false;
+        $("probe").onclick = () => {
+          resetProbe();
+          const dest = readTarget();
+          function fail(field, msg) {
+            $("error").textContent = msg;
+            $(field).focus();
+          }
+          if (!dest.region || !$("region").reportValidity()) return fail("region", "请检查地域");
+          if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(dest.bucket))
+            return fail("bucketName", "请输入有效的 Bucket 名称");
+          if (dest.provider === "cos" && !/-[0-9]+$/.test(dest.bucket))
+            return fail("bucketName", "腾讯云 COS 的 Bucket 名称需包含 APPID 后缀");
+          if (targets.some((x) => x.scope !== dest.scope && x.provider === dest.provider && x.bucket === dest.bucket))
+            return fail("bucketName", "IM 与管理后台不能共用物理桶");
+          if (
+            !$("endpoint").reportValidity() ||
+            (dest.endpoint && !dest.endpoint.startsWith("https://") && dest.endpoint !== "http://seaweedfs:8333")
+          )
+            return fail("endpoint", "请使用 HTTPS 或示例中的 SeaweedFS 内网端点");
+          const retain =
+            old &&
+            dest.provider === old.provider &&
+            dest.endpoint === old.endpoint &&
+            !$("access").value &&
+            !$("secret").value;
+          if (!retain && (!$("access").value || !$("secret").value)) return fail("demoKeys", "请点击「填入示例凭据」");
+          tested = true;
+          $("probe").textContent = "✓ 模拟检查通过";
+        };
+      }
+      $("add").onclick = () => editTarget(null, filter === "all" ? "im" : filter);
+      $("reset").onclick = () => location.reload();
+      $("upload").onclick = () => {
+        const target = byId(routes.im);
+        const suffix = (0xa000 + files.length).toString(16);
+        files.push({
+          name: "示例图片 " + (files.length - 1) + ".jpg",
+          fileId: "file_img_" + suffix,
+          url: "https://files.example.com/im/" + suffix + ".file",
+          type: "image/jpeg",
+          size: 524288,
+          id: target.id,
+          version,
+          ready: true,
+        });
+        renderFiles();
+        toast("新上传已写入 " + nameOf(target) + " / " + target.bucket);
+      };
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const d = b.dataset;
+        if (d.filter) {
+          filter = d.filter;
+          render();
+        }
+        if (d.switch) switchStore(d.switch);
+        if (d.edit) editTarget(byId(d.edit));
+        if (d.test) toast("模拟连接成功 · " + byId(d.test).bucket + " · 未访问真实服务");
+        if (d.file !== undefined) {
+          const f = files[Number(d.file)],
+            t = byId(f.id);
+          if (!f.ready) {
+            if (f.checking) return;
+            f.checking = true;
+            renderFiles();
+            toast("上传后客户端已退出，未调用 CompleteUpload。");
+            setTimeout(() => {
+              f.checking = false;
+              f.ready = true;
+              f.autoConfirmed = true;
+              renderFiles();
+              toast("已自动确认，文件仍在 " + nameOf(t) + " / " + t.bucket + "，未发送消息。");
+            }, 1600);
+            return;
+          }
+          openDialog(
+            "文件对象 · " + f.name,
+            `
+      <div><small>${f.autoConfirmed ? "上传时预留 · file_id" : "消息引用 · file_id"}</small><p>${f.fileId}</p>
+        ${f.autoConfirmed ? "<small>客户端上传后断线，服务端自动确认。尚未发送消息。</small>" : ""}</div>
+      <div><small>media 文件属性</small>
+        <p>${f.type} · ${f.size.toLocaleString("zh-CN")} 字节${f.duration ? " · " + f.duration / 1000 + " 秒" : ""}</p>
+      </div>
+      <div><small>media 保存的文件地址 · file_url</small><p style="overflow-wrap:anywhere">${f.url}</p></div>
+      ${f.thumbnailUrl ? `<div><small>公开缩略图 · thumbnail_url</small>
+        <p style="overflow-wrap:anywhere">${f.thumbnailUrl}</p>
+        <small>明文图片，持有链接即可查看。</small></div>` : ""}
+      ${f.coverFileId ? `<div><small>视频封面 · cover_file_id</small>
+        <p>${f.coverFileId}</p><small>封面独立加密，使用自己的固定下载头。</small></div>` : ""}
+      <div><small>申请上传时的目标 · v${f.version}</small><p>${nameOf(t)} / ${esc(t.bucket)}</p></div>
+      <div><small>当前 IM 新上传目标 · v${version}</small><p>${nameOf(byId(routes.im))} / ${esc(
+              byId(routes.im).bucket
+            )}</p></div>
+      <p class="hint">原件保存在 ${t.id}，下载与续传复用该文件的固定鉴权头，清理后失效。</p>`,
+            "",
+            null
+          );
+        }
+      });
+      function menu(open) {
+        document.body.classList.toggle("open", open);
+        $("menu").setAttribute("aria-expanded", String(open));
+        if (open) document.querySelector("nav a").focus();
+        else $("menu").focus();
+      }
+      $("menu").onclick = () => menu(true);
+      $("shade").onclick = () => menu(false);
+      document.onkeydown = (e) => {
+        if (e.key === "Escape" && document.body.classList.contains("open")) menu(false);
+      };
+      for (const a of document.querySelectorAll("nav a"))
+        a.onclick = () => {
+          if (document.body.classList.contains("open")) menu(false);
+          for (const other of document.querySelectorAll("nav a")) other.classList.toggle("selected", other === a);
+        };
+      render();
+    </script>
+  </body>
+</html>
