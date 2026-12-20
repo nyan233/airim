@@ -28,6 +28,7 @@ type User struct {
 	Account      string
 	PasswordHash string
 	Name         string
+	AvatarFileId string
 	AvatarUrl    string
 	Gender       string
 	Signature    string
@@ -43,6 +44,7 @@ var tableForUser = database.Table{
 		{Name: "account", Field: "Account", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "password_hash", Field: "PasswordHash", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "name", Field: "Name", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "avatar_file_id", Field: "AvatarFileId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "avatar_url", Field: "AvatarUrl", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "gender", Field: "Gender", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "signature", Field: "Signature", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},

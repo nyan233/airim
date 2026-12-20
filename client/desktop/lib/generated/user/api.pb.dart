@@ -34,6 +34,7 @@ class Profile extends $pb.GeneratedMessage {
     $fixnum.Int64? createdAt,
     $fixnum.Int64? updatedAt,
     $core.bool? isBot,
+    $core.String? avatarFileId,
   }) {
     final result = Profile._();
     if (id != null) result.id = id;
@@ -45,6 +46,7 @@ class Profile extends $pb.GeneratedMessage {
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (isBot != null) result.isBot = isBot;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
     return result;
   }
 
@@ -70,6 +72,7 @@ class Profile extends $pb.GeneratedMessage {
     ..aInt64(7, _omitFieldNames ? '' : 'createdAt')
     ..aInt64(8, _omitFieldNames ? '' : 'updatedAt')
     ..aOB(9, _omitFieldNames ? '' : 'isBot')
+    ..aOS(10, _omitFieldNames ? '' : 'avatarFileId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -175,6 +178,15 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasIsBot() => $_has(8);
   @$pb.TagNumber(9)
   void clearIsBot() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get avatarFileId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set avatarFileId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAvatarFileId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAvatarFileId() => $_clearField(10);
 }
 
 class RegisterRequest extends $pb.GeneratedMessage {
@@ -1033,11 +1045,13 @@ class ApplyAvatarUploadRequest extends $pb.GeneratedMessage {
     $core.String? sessionToken,
     $fixnum.Int64? size,
     $core.String? mediaType,
+    $core.String? requestId,
   }) {
     final result = ApplyAvatarUploadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (size != null) result.size = size;
     if (mediaType != null) result.mediaType = mediaType;
+    if (requestId != null) result.requestId = requestId;
     return result;
   }
 
@@ -1057,6 +1071,7 @@ class ApplyAvatarUploadRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aInt64(2, _omitFieldNames ? '' : 'size')
     ..aOS(3, _omitFieldNames ? '' : 'mediaType')
+    ..aOS(4, _omitFieldNames ? '' : 'requestId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1110,6 +1125,15 @@ class ApplyAvatarUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasMediaType() => $_has(2);
   @$pb.TagNumber(3)
   void clearMediaType() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get requestId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set requestId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRequestId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRequestId() => $_clearField(4);
 }
 
 class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
@@ -1117,11 +1141,28 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
     $core.String? uploadUrl,
     $fixnum.Int64? expiresAt,
     $0.Status? status,
+    $core.String? avatarFileId,
+    $core.String? uploadId,
+    $core.String? authorization,
+    $core.List<$core.int>? aesKey,
+    $core.List<$core.int>? noncePrefix,
+    $core.List<$core.int>? contextId,
+    $fixnum.Int64? plaintextChunkSize,
+    $fixnum.Int64? uploadDeadline,
   }) {
     final result = ApplyAvatarUploadResponse._();
     if (uploadUrl != null) result.uploadUrl = uploadUrl;
     if (expiresAt != null) result.expiresAt = expiresAt;
     if (status != null) result.status = status;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
+    if (uploadId != null) result.uploadId = uploadId;
+    if (authorization != null) result.authorization = authorization;
+    if (aesKey != null) result.aesKey = aesKey;
+    if (noncePrefix != null) result.noncePrefix = noncePrefix;
+    if (contextId != null) result.contextId = contextId;
+    if (plaintextChunkSize != null)
+      result.plaintextChunkSize = plaintextChunkSize;
+    if (uploadDeadline != null) result.uploadDeadline = uploadDeadline;
     return result;
   }
 
@@ -1142,6 +1183,17 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'expiresAt')
     ..aOM<$0.Status>(3, _omitFieldNames ? '' : 'status',
         subBuilder: $0.Status.$_createMessage)
+    ..aOS(4, _omitFieldNames ? '' : 'avatarFileId')
+    ..aOS(5, _omitFieldNames ? '' : 'uploadId')
+    ..aOS(6, _omitFieldNames ? '' : 'authorization')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'aesKey', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        8, _omitFieldNames ? '' : 'noncePrefix', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        9, _omitFieldNames ? '' : 'contextId', $pb.PbFieldType.OY)
+    ..aInt64(10, _omitFieldNames ? '' : 'plaintextChunkSize')
+    ..aInt64(11, _omitFieldNames ? '' : 'uploadDeadline')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1199,16 +1251,90 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
   void clearStatus() => $_clearField(3);
   @$pb.TagNumber(3)
   $0.Status ensureStatus() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $core.String get avatarFileId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set avatarFileId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAvatarFileId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAvatarFileId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get uploadId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set uploadId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUploadId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUploadId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get authorization => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set authorization($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAuthorization() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAuthorization() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get aesKey => $_getN(6);
+  @$pb.TagNumber(7)
+  set aesKey($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAesKey() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAesKey() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.List<$core.int> get noncePrefix => $_getN(7);
+  @$pb.TagNumber(8)
+  set noncePrefix($core.List<$core.int> value) => $_setBytes(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasNoncePrefix() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearNoncePrefix() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.List<$core.int> get contextId => $_getN(8);
+  @$pb.TagNumber(9)
+  set contextId($core.List<$core.int> value) => $_setBytes(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasContextId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearContextId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get plaintextChunkSize => $_getI64(9);
+  @$pb.TagNumber(10)
+  set plaintextChunkSize($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPlaintextChunkSize() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearPlaintextChunkSize() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get uploadDeadline => $_getI64(10);
+  @$pb.TagNumber(11)
+  set uploadDeadline($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasUploadDeadline() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearUploadDeadline() => $_clearField(11);
 }
 
 class SetAvatarRequest extends $pb.GeneratedMessage {
   factory SetAvatarRequest({
     $core.String? sessionToken,
     $core.String? avatarUrl,
+    $core.String? avatarFileId,
   }) {
     final result = SetAvatarRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
     return result;
   }
 
@@ -1227,6 +1353,7 @@ class SetAvatarRequest extends $pb.GeneratedMessage {
       createEmptyInstance: SetAvatarRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'avatarUrl')
+    ..aOS(3, _omitFieldNames ? '' : 'avatarFileId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1260,7 +1387,7 @@ class SetAvatarRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearSessionToken() => $_clearField(1);
 
-  /// avatar_url must be empty or a resource URL produced by storage.
+  /// Read-only thumbnail URL in Profile.
   @$pb.TagNumber(2)
   $core.String get avatarUrl => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -1269,6 +1396,15 @@ class SetAvatarRequest extends $pb.GeneratedMessage {
   $core.bool hasAvatarUrl() => $_has(1);
   @$pb.TagNumber(2)
   void clearAvatarUrl() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get avatarFileId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set avatarFileId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAvatarFileId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAvatarFileId() => $_clearField(3);
 }
 
 class RefreshSessionRequest extends $pb.GeneratedMessage {
@@ -1478,9 +1614,11 @@ class InspectSessionResponse extends $pb.GeneratedMessage {
 class ActiveSessionDevicesRequest extends $pb.GeneratedMessage {
   factory ActiveSessionDevicesRequest({
     $core.Iterable<$core.String>? deviceIds,
+    $core.bool? includeExpiry,
   }) {
     final result = ActiveSessionDevicesRequest._();
     if (deviceIds != null) result.deviceIds.addAll(deviceIds);
+    if (includeExpiry != null) result.includeExpiry = includeExpiry;
     return result;
   }
 
@@ -1498,6 +1636,7 @@ class ActiveSessionDevicesRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
       createEmptyInstance: ActiveSessionDevicesRequest.$_createMessage)
     ..pPS(1, _omitFieldNames ? '' : 'deviceIds')
+    ..aOB(2, _omitFieldNames ? '' : 'includeExpiry')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1530,16 +1669,27 @@ class ActiveSessionDevicesRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get deviceIds => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get includeExpiry => $_getBF(1);
+  @$pb.TagNumber(2)
+  set includeExpiry($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIncludeExpiry() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIncludeExpiry() => $_clearField(2);
 }
 
 class ActiveSessionDevicesResponse extends $pb.GeneratedMessage {
   factory ActiveSessionDevicesResponse({
     $0.Status? status,
     $core.Iterable<$core.String>? deviceIds,
+    $core.Iterable<$core.MapEntry<$core.String, $fixnum.Int64>>? expiresAt,
   }) {
     final result = ActiveSessionDevicesResponse._();
     if (status != null) result.status = status;
     if (deviceIds != null) result.deviceIds.addAll(deviceIds);
+    if (expiresAt != null) result.expiresAt.addEntries(expiresAt);
     return result;
   }
 
@@ -1559,6 +1709,11 @@ class ActiveSessionDevicesResponse extends $pb.GeneratedMessage {
     ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
         subBuilder: $0.Status.$_createMessage)
     ..pPS(2, _omitFieldNames ? '' : 'deviceIds')
+    ..m<$core.String, $fixnum.Int64>(3, _omitFieldNames ? '' : 'expiresAt',
+        entryClassName: 'ActiveSessionDevicesResponse.ExpiresAtEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.O6,
+        packageName: const $pb.PackageName('airim.user'))
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1602,6 +1757,9 @@ class ActiveSessionDevicesResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get deviceIds => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbMap<$core.String, $fixnum.Int64> get expiresAt => $_getMap(2);
 }
 
 class ConversationPreferences extends $pb.GeneratedMessage {

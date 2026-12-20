@@ -9,7 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/nyan233/airim/infra/metrics"
+	"github.com/nyan233/airim/infra/config"
+	"github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/filetransfer"
 	"github.com/nyan233/airim/infra/rpc"
 )
 
@@ -22,28 +24,51 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	dir := os.Getenv("AIRIM_DATA_DIR")
-	if dir == "" {
-		dir = "data/storage"
-	}
 	publicURL := os.Getenv("AIRIM_STORAGE_PUBLIC_URL")
 	if publicURL == "" {
 		publicURL = "http://127.0.0.1:" + strconv.Itoa(port)
 	}
-	storage, err := newServer(dir, publicURL, os.Getenv("AIRIM_STORAGE_APPLY_TOKEN"))
+	env, err := filetransfer.Envelope("AIRIM_STORAGE_KEY")
 	if err != nil {
 		return err
 	}
-	metrics.Register(ctx,
-		metrics.Gauge("storage_uploads_in_flight", "Uploads holding an upload channel.", func() float64 { return float64(storage.uploadsInFlight.Load()) }),
-		metrics.Counter("storage_upload_bytes_total", "Bytes committed as new objects.", func() float64 { return float64(storage.uploadBytes.Load()) }),
-	)
+	apply, err := filetransfer.Secret("AIRIM_STORAGE_APPLY_TOKEN")
+	if err != nil {
+		return err
+	}
+	admin, err := filetransfer.Secret("AIRIM_STORAGE_ADMIN_TOKEN")
+	if err != nil {
+		return err
+	}
+	db, err := database.Open(ctx)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	repo := postgres{db}
+	if err = repo.init(ctx); err != nil {
+		return err
+	}
+	storage, err := newServer(repo, publicURL, apply, admin, env)
+	if err != nil {
+		return err
+	}
+	cfg, err := config.NewJsonConfig[ObjectStorageConfig](ctx, ServiceName, "object_storage", config.Options[ObjectStorageConfig]{Validate: func(c ObjectStorageConfig) error { return c.validate(env) }})
+	if err != nil {
+		return err
+	}
+	storage.snapshot = cfg.Load
+	storage.registerMetrics(ctx)
+	storage.runJobs(ctx)
+	go repo.outbox(ctx, storage.stats)
+	go storage.stats.watchBacklog(ctx, repo)
 	listener, err := net.Listen("tcp", net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)))
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+
 	server := &http.Server{
 		Handler:           storage.routes(),
 		ReadHeaderTimeout: 5 * time.Second,

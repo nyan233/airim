@@ -55,6 +55,8 @@ msg.Kind mediaKind(String mime) => mime.startsWith('image/')
 
 class Attachment {
   final String resourceId, filename, mime;
+  final String thumbnailUrl;
+  final int durationMs;
   final int size;
   final msg.Kind kind;
   final MediaKey? key;
@@ -64,6 +66,8 @@ class Attachment {
     required this.mime,
     required this.size,
     required this.kind,
+    this.thumbnailUrl = '',
+    this.durationMs = 0,
     this.key,
   });
   Map<String, dynamic> toJson() => {
@@ -108,8 +112,24 @@ class Attachment {
   }
 }
 
+class _FileDigest implements Sink<Digest> {
+  late final Digest value;
+  @override
+  void add(Digest data) => value = data;
+  @override
+  void close() {}
+}
+
+typedef _Owner = (String, Int64, String);
+
 class UploadTask {
-  final String id = newMessageId();
+  String _id = newMessageId();
+  String get id => _id;
+  final String sha, purpose;
+  final _Owner _owner;
+  String _coverId = '';
+  int _deadline = 0;
+  int durationMs = 0;
   final File file;
   final int size, chunkSize;
   final String filename, mime;
@@ -118,7 +138,7 @@ class UploadTask {
   final List<String> hashes;
   Attachment? uploaded;
   bool cancelled = false;
-  UploadTask(
+  UploadTask._(
     this.file,
     this.size,
     this.chunkSize,
@@ -127,6 +147,9 @@ class UploadTask {
     this.kind,
     this.key,
     this.hashes,
+    this.sha,
+    this.purpose,
+    this._owner,
   );
 }
 
@@ -137,18 +160,27 @@ class MediaTransfers {
   final Map<String, Future<File>> _downloads = {};
   MediaTransfers(this.core, this.state, this.directory);
   static const chunkSize = 192 * 1024;
+  _Owner get _owner {
+    final s = state();
+    return (s.gatewayEndpoint, s.session.profile.id, s.session.deviceId);
+  }
+
   Future<UploadTask> prepare(
     String path, {
     required bool encrypted,
     bool asFile = false,
+    bool cover = false,
   }) async {
+    final owner = _owner;
+    if (cover && encrypted) throw ClientIssue.invalidMedia;
     final file = File(path), size = await File(path).length();
-    final chunk = encrypted ? chunkSize - 16 : chunkSize;
+    const chunk = chunkSize - 16;
     final wireSize =
         size + (encrypted ? ((size + chunk - 1) ~/ chunk) * 16 : 0);
     if (size <= 0 || wireSize > 100 * 1048576) {
       throw ClientIssue.fileSizeLimit;
     }
+    if (cover && size > 5 * 1048576) throw ClientIssue.coverSizeLimit;
     final key = encrypted
         ? MediaKey.fromBuffer(
             await core.invoke(
@@ -158,6 +190,8 @@ class MediaTransfers {
           )
         : null;
     final hashes = <String>[];
+    final digest = _FileDigest();
+    final hasher = sha256.startChunkedConversion(digest);
     final handle = await file.open();
     try {
       for (var offset = 0; offset < size; offset += chunk) {
@@ -165,13 +199,16 @@ class MediaTransfers {
         if (data.length != min(chunk, size - offset)) {
           throw ClientIssue.incompleteRead;
         }
+        hasher.add(data);
         hashes.add(sha256.convert(data).toString());
       }
     } finally {
       await handle.close();
     }
+    hasher.close();
+    if (_owner != owner) throw ClientIssue.accountSwitched;
     final mime = fileMime(path);
-    return UploadTask(
+    return UploadTask._(
       file,
       size,
       chunk,
@@ -180,92 +217,160 @@ class MediaTransfers {
       asFile ? msg.Kind.KIND_FILE : mediaKind(mime),
       key,
       hashes,
+      digest.value.toString(),
+      cover ? 'cover' : 'file',
+      owner,
     );
   }
 
   Future<Attachment> upload(
     UploadTask task,
-    void Function(double) progress,
-  ) async {
-    if (task.uploaded != null) return task.uploaded!;
+    void Function(double) progress, {
+    String coverId = '',
+  }) async {
+    void check() {
+      if (_owner != task._owner) throw ClientIssue.accountSwitched;
+      if (task.cancelled) throw ClientIssue.uploadCancelled;
+    }
+
     task.cancelled = false;
-    final wireSize =
-        task.size + (task.key != null ? task.hashes.length * 16 : 0);
-    var response = media.UploadResponse.fromBuffer(
+    check();
+    if (task.key != null && coverId.isNotEmpty) throw ClientIssue.invalidMedia;
+    // Changing the cover changes the reservation. An interrupted operation
+    // keeps its request ID so PreUpload can return durable part receipts.
+    if (coverId != task._coverId) {
+      task._coverId = coverId;
+      task._id = newMessageId();
+      task.uploaded = null;
+      task._deadline = 0;
+    }
+    if (task.uploaded != null) return task.uploaded!;
+    if (task._deadline > 0 &&
+        DateTime.now().millisecondsSinceEpoch >= task._deadline * 1000) {
+      task._id = newMessageId();
+      task._deadline = 0;
+    }
+    final private = task.key != null;
+    final wireSize = task.size + (private ? task.hashes.length * 16 : 0);
+    final mode = private
+        ? media.Mode.MODE_CLIENT_ENCRYPTED
+        : media.Mode.MODE_SERVER_ENCRYPTED;
+    final token = state().session.sessionToken;
+    final grant = media.UploadResponse.fromBuffer(
       await core.invoke(
-        'media/BeginUpload',
+        'media/PreUpload',
         media.BeginUploadRequest(
+          sessionToken: token,
           requestId: task.id,
           size: Int64(wireSize),
-          mediaType: task.key != null ? 'application/octet-stream' : task.mime,
-          filename: task.key != null ? '' : task.filename,
-          mode: task.key != null
-              ? media.Mode.MODE_CLIENT_ENCRYPTED
-              : media.Mode.MODE_SERVER_ENCRYPTED,
+          mediaType: private ? 'application/octet-stream' : task.mime,
+          filename: private ? '' : task.filename,
+          fileSha256: private ? '' : task.sha,
+          purpose: task.purpose,
+          coverFileId: coverId,
+          duration: Int64(private ? 0 : task.durationMs),
+          mode: mode,
         ),
       ),
     );
-    final id = response.asset.resourceId;
-    final handle = await task.file.open();
-    try {
-      if (await handle.length() != task.size) throw ClientIssue.fileChanged;
-      for (
-        var index = response.nextChunk.toInt();
-        index < task.hashes.length && !response.asset.ready;
-        index++
-      ) {
-        if (task.cancelled) throw ClientIssue.uploadCancelled;
-        await handle.setPosition(index * task.chunkSize);
-        List<int> data = await handle.read(
-          min(task.chunkSize, task.size - index * task.chunkSize),
-        );
-        if (sha256.convert(data).toString() != task.hashes[index]) {
-          throw ClientIssue.fileChanged;
-        }
-        if (task.key != null) {
-          data = MediaChunkResponse.fromBuffer(
+    check();
+    final id = grant.asset.fileId;
+    final next = grant.nextChunk.toInt();
+    if (id.isEmpty ||
+        grant.asset.resourceId != id ||
+        grant.uploadId.isEmpty ||
+        grant.asset.fileSize.toInt() != wireSize ||
+        grant.asset.mode != mode ||
+        grant.asset.chunkSize.toInt() !=
+            (private ? chunkSize : task.chunkSize) ||
+        next < 0 ||
+        next > task.hashes.length) {
+      throw ClientIssue.invalidMetadata;
+    }
+    task._deadline = grant.uploadDeadline.toInt();
+    var result = grant;
+    if (!grant.asset.ready) {
+      progress(next / task.hashes.length);
+      final handle = await task.file.open();
+      try {
+        if (await handle.length() != task.size) throw ClientIssue.fileChanged;
+        await handle.setPosition(next * task.chunkSize);
+        for (var index = next; index < task.hashes.length; index++) {
+          check();
+          List<int> data = await handle.read(
+            min(task.chunkSize, task.size - index * task.chunkSize),
+          );
+          if (sha256.convert(data).toString() != task.hashes[index]) {
+            throw ClientIssue.fileChanged;
+          }
+          if (private) {
+            data = MediaChunkResponse.fromBuffer(
+              await core.invoke(
+                'local/TransformMediaChunk',
+                MediaChunkRequest(
+                  key: task.key,
+                  index: index,
+                  plaintextSize: Int64(task.size),
+                  data: data,
+                ),
+              ),
+            ).data;
+          }
+          check();
+          final receipt = media.UploadResponse.fromBuffer(
             await core.invoke(
-              'local/TransformMediaChunk',
-              MediaChunkRequest(
-                key: task.key,
-                index: index,
-                plaintextSize: Int64(task.size),
+              'media/UploadChunk',
+              media.UploadChunkRequest(
+                sessionToken: token,
+                resourceId: id,
+                index: Int64(index),
                 data: data,
               ),
             ),
-          ).data;
+          );
+          check();
+          if (receipt.nextChunk.toInt() != index + 1 ||
+              receipt.asset.resourceId != id) {
+            throw ClientIssue.uploadIncomplete;
+          }
+          progress((index + 1) / task.hashes.length);
         }
-        response = media.UploadResponse.fromBuffer(
-          await core.invoke(
-            'media/UploadChunk',
-            media.UploadChunkRequest(
-              resourceId: id,
-              index: Int64(index),
-              data: data,
-            ),
-          ),
-        );
-        progress((index + 1) / task.hashes.length);
+      } finally {
+        await handle.close();
       }
-      if (task.cancelled) throw ClientIssue.uploadCancelled;
-      response = media.UploadResponse.fromBuffer(
+      check();
+      result = media.UploadResponse.fromBuffer(
         await core.invoke(
           'media/CompleteUpload',
-          media.CompleteUploadRequest(resourceId: id),
+          media.CompleteUploadRequest(
+            sessionToken: token,
+            resourceId: id,
+            uploadId: grant.uploadId,
+          ),
         ),
       );
-      if (!response.asset.ready) throw ClientIssue.uploadIncomplete;
-      return task.uploaded = Attachment(
-        resourceId: id,
-        filename: task.filename,
-        mime: task.mime,
-        size: task.size,
-        kind: task.kind,
-        key: task.key,
-      );
-    } finally {
-      await handle.close();
     }
+    check();
+    final asset = result.asset;
+    if (!asset.ready ||
+        result.uploadId != grant.uploadId ||
+        asset.fileId != id ||
+        asset.mode != mode ||
+        asset.fileSize.toInt() != wireSize ||
+        (!private && asset.fileSha256 != task.sha)) {
+      throw ClientIssue.uploadIncomplete;
+    }
+    progress(1);
+    return task.uploaded = Attachment(
+      resourceId: id,
+      filename: task.filename,
+      mime: task.mime,
+      size: task.size,
+      kind: task.kind,
+      key: task.key,
+      thumbnailUrl: asset.thumbnailUrl,
+      durationMs: asset.duration.toInt(),
+    );
   }
 
   media.DownloadRequest request(
@@ -289,14 +394,22 @@ class MediaTransfers {
         request(conversation, entry, entry.content.media.resourceId),
       ),
     ).asset;
+    if (!asset.ready ||
+        asset.fileId != entry.content.media.resourceId ||
+        asset.fileSize <= Int64.ZERO ||
+        asset.fileSize.toInt() > 100 * 1048576) {
+      throw ClientIssue.invalidMetadata;
+    }
     if (asset.mode != media.Mode.MODE_SERVER_ENCRYPTED) {
       throw ClientIssue.missingFileKey;
     }
     return Attachment(
-      resourceId: asset.resourceId,
+      resourceId: asset.fileId,
       filename: asset.filename,
-      mime: asset.mediaType,
-      size: asset.size.toInt(),
+      mime: asset.fileContentType,
+      size: asset.fileSize.toInt(),
+      thumbnailUrl: asset.thumbnailUrl,
+      durationMs: asset.duration.toInt(),
       kind: entry.kind,
     );
   }
@@ -328,18 +441,26 @@ class MediaTransfers {
     Attachment a,
     void Function(double)? progress,
   ) async {
+    final owner = _owner;
     final snapshot = state();
+    void checkOwner() {
+      if (_owner != owner) throw ClientIssue.accountSwitched;
+    }
+
     final req = request(conversation, entry, a.resourceId);
     final asset = media.AssetResponse.fromBuffer(
       await core.invoke('media/Get', req),
     ).asset;
-    final chunks =
-        (a.size + (a.key != null ? chunkSize - 16 : chunkSize) - 1) ~/
-        (a.key != null ? chunkSize - 16 : chunkSize);
+    const plainChunk = chunkSize - 16;
+    final chunks = (a.size + plainChunk - 1) ~/ plainChunk;
     final expected = a.size + (a.key != null ? chunks * 16 : 0);
+    checkOwner();
     if (!asset.ready ||
-        asset.size.toInt() != expected ||
-        asset.chunkSize.toInt() != chunkSize ||
+        !RegExp(r'^a_[a-f0-9]{32}$').hasMatch(a.resourceId) ||
+        asset.fileId != a.resourceId ||
+        asset.fileSize.toInt() != expected ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(asset.fileSha256) ||
+        asset.chunkSize.toInt() != (a.key != null ? chunkSize : plainChunk) ||
         (a.key != null) != (asset.mode == media.Mode.MODE_CLIENT_ENCRYPTED)) {
       throw ClientIssue.invalidMetadata;
     }
@@ -363,49 +484,69 @@ class MediaTransfers {
         '${a.resourceId}${a.key != null ? '-private-${newMessageId()}' : ''}$ext',
       ),
     );
-    if (a.key == null && await file.exists() && await file.length() == a.size) {
+    if (a.key == null &&
+        await file.exists() &&
+        await file.length() == a.size &&
+        (await sha256.bind(file.openRead()).single).toString() ==
+            asset.fileSha256) {
+      checkOwner();
       return file;
     }
-    final handle = await file.open(mode: FileMode.write);
+    final digest = _FileDigest();
+    final hasher = sha256.startChunkedConversion(digest);
+    final pending = File('${file.path}.${newMessageId()}.part');
+    final handle = await pending.open(mode: FileMode.write);
     try {
-      for (var index = 0; index < chunks; index++) {
-        if (state().session.profile.id != snapshot.session.profile.id ||
-            state().session.deviceId != snapshot.session.deviceId) {
-          throw ClientIssue.accountSwitched;
-        }
-        var data = media.ChunkResponse.fromBuffer(
-          await core.invoke(
-            'media/DownloadChunk',
-            media.DownloadChunkRequest(resource: req, index: Int64(index)),
-          ),
-        ).data;
-        final bytes = min(chunkSize, expected - index * chunkSize);
-        if (data.length != bytes) throw ClientIssue.downloadIncomplete;
-        if (a.key != null) {
-          data = MediaChunkResponse.fromBuffer(
+      try {
+        for (var index = 0; index < chunks; index++) {
+          checkOwner();
+          var data = media.ChunkResponse.fromBuffer(
             await core.invoke(
-              'local/TransformMediaChunk',
-              MediaChunkRequest(
-                key: a.key,
-                index: index,
-                plaintextSize: Int64(a.size),
-                data: data,
-                decrypt: true,
+              'media/DownloadChunk',
+              media.DownloadChunkRequest(
+                sessionToken: req.sessionToken,
+                resource: req,
+                index: Int64(index),
               ),
             ),
           ).data;
+          final bytes = min(
+            asset.chunkSize.toInt(),
+            expected - index * asset.chunkSize.toInt(),
+          );
+          if (data.length != bytes) throw ClientIssue.downloadIncomplete;
+          hasher.add(data);
+          if (a.key != null) {
+            data = MediaChunkResponse.fromBuffer(
+              await core.invoke(
+                'local/TransformMediaChunk',
+                MediaChunkRequest(
+                  key: a.key,
+                  index: index,
+                  plaintextSize: Int64(a.size),
+                  data: data,
+                  decrypt: true,
+                ),
+              ),
+            ).data;
+          }
+          await handle.writeFrom(data);
+          progress?.call((index + 1) / chunks);
         }
-        await handle.writeFrom(data);
-        progress?.call((index + 1) / chunks);
+        hasher.close();
+        if (digest.value.toString() != asset.fileSha256) {
+          throw ClientIssue.downloadIncomplete;
+        }
+        await handle.flush();
+      } finally {
+        await handle.close();
       }
-      await handle.flush();
-      return file;
+      checkOwner();
+      return await pending.rename(file.path);
     } catch (_) {
-      // Invalidate partial downloads; they must never appear to be complete.
-      await handle.truncate(0);
+      if (await pending.exists()) await pending.delete();
+      if (a.key != null && await folder.exists()) await folder.delete();
       rethrow;
-    } finally {
-      await handle.close();
     }
   }
 }

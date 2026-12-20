@@ -19,6 +19,7 @@
     ><rate-limits v-else-if="meta.id === 'rate-limits'" />
     <sql-console v-else-if="meta.id === 'sql'" />
     <monitoring v-else-if="meta.id === 'monitor'" />
+    <storage v-else-if="meta.id === 'storage'" />
     <operations v-else :page="meta.id" />
   </div>
 </template>
@@ -32,6 +33,7 @@ import PasswordForm from "../components/PasswordForm.vue";
 export default {
   components: {
     Dashboard, Invitations, Management, Operations, PasswordForm, RateLimits,
+    Storage: () => import("./Storage.vue"),
     SqlConsole: () => import("./SqlConsole.vue"),
     Monitoring: () => import("./Monitoring.vue"),
   },

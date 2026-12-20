@@ -31,6 +31,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) ManageStorage(ctx context.Context, req *pb.StorageRequest) (*pb.StorageResponse, error) {
+	response := new(pb.StorageResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ManageStorage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) ListBotDeliveries(ctx context.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {
 	response := new(pb.BotDeliveriesResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListBotDeliveries", req, response, c.codec); err != nil {

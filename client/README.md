@@ -27,6 +27,18 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 4. Alice 输入 `/newgroup Demo` 建群，再输入 `/invite BOB_ID`。Bob 输入 `/group GROUP_ID` 选择该群。两边都可以继续输入文字发送。
 5. `/history` 查看当前会话的历史，`/sync` 主动补拉，`/quit` 关闭客户端。使用相同状态文件重新启动时，客户端会恢复该设备的会话和本地缓存。使用 `/logout` 退出账号。
 
+### 收发附件与更新头像
+
+在 `/peer` 或 `/group` 选定会话后，使用下面的命令。路径参数可包含空格。
+
+| 命令 | 行为 |
+| --- | --- |
+| `/send D:\资料\说明.pdf` | 根据内容识别图片、音视频或普通文件，预上传时声明明文长度、文件名、类型与 SHA-256，上传确认后发送文件 ID |
+| `/save 42 D:\下载\新文件.pdf` | 按当前会话的第 42 号消息获取授权，下载并校验后写入新文件。目标已存在或消息已撤回时拒绝保存 |
+| `/avatar D:\资料\头像.png` | 上传 PNG 或 GIF，最多 5 MiB，每边不超过 1024 像素。公开资料使用 JPEG 缩略图 |
+
+聊天与动态共用 Go 核心的 `media/PreUpload`、AES 加密和分段直传。普通附件上限为 100 MiB。中断后，在同一次运行中保持会话、文件和命令参数不变，再次执行上一条上传命令即可复用请求 ID。成功后再次执行会发送新消息。终端支持普通 IM 附件，端到端加密消息请在选中的接收设备上打开。
+
 ### 联系人操作
 
 | 操作 | 终端命令 |
@@ -52,7 +64,8 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 | --- | --- |
 | 查看 | `/tl mine`、`/tl user USER_ID`、`/tl get POST`、`/tl check POST`、`/tl next` |
 | 图文与视频 | `/tl upload FILE` 返回资源 ID。用 `/tl images ID1,ID2 配文` 或 `/tl video VIDEO_ID 3000 COVER_ID 配文` 发布。时长单位为毫秒，无封面填 `-` |
-| 下载 | `/tl save POST RESOURCE FILE` 逐块鉴权，下载完整后写入新文件 |
+| 绑定视频封面 | 先 `/tl cover IMAGE` 上传不超过 5 MiB 的封面，再 `/tl upload-video COVER_ID FILE`。发布时使用同一个封面 ID |
+| 下载 | `/tl save POST RESOURCE FILE` 按动态权限获取文件对象，分段下载并校验后写入新文件 |
 | 链接 | `/tl link URL 配文` 直接分享。`/tl preview URL 配文` 主动获取预览，失败时沿用原网址 |
 | 互动 | `/tl unlike POST`、`/tl likes POST`、`/tl comments POST`、`/tl inbox BEFORE_SEQ` |
 | 隐私 | `/tl window` 查询期限和版本，`/tl window 7d VERSION` 修改。可选 `3d`、`7d`、`1m`、`6m`、`all`。用 `/tl allow USER_ID` 查询我给对方的权限与版本，`/tl allow USER_ID no VERSION` 关闭，`yes` 恢复 |

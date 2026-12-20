@@ -94,7 +94,8 @@ func socksFixture(t *testing.T, reject bool) (string, <-chan string) {
 					seen <- req.Header.Get("Sec-WebSocket-Protocol")
 					status = 503
 				case "/uploads/test":
-					body = "{\"url\":\"http://avatar.invalid/objects/test\"}"
+					status = 201
+					body = ""
 				case "/objects/test":
 					if req.Header.Get("IM_SESSION_ID") != "" {
 						status = 403
@@ -201,7 +202,8 @@ func TestProxyTargetAndMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireRoute(t, seen, "im.invalid:443")
-	url, err := uploadAvatar(t.Context(), "http://avatar.invalid/uploads/test", "image/png", []byte("fixture"), &r.network)
+	url := "http://avatar.invalid/objects/test"
+	err = r.putFilePart(t.Context(), "http://avatar.invalid/uploads/test", "Bearer test", []byte("fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}

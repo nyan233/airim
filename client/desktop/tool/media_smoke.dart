@@ -5,6 +5,7 @@ import 'package:protobuf/protobuf.dart';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/core/privacy.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
@@ -92,9 +93,42 @@ Future<void> runMediaSmoke(
           'Checking ${encrypted ? "E2EE" : "normal"} ${fixture.path}',
         );
         final task = await ma.prepare(fixture.path, encrypted: encrypted);
-        final attachment = await ma.upload(task, (_) {});
+        Attachment? cover;
+        if (!encrypted &&
+            task.mime == 'video/mp4' &&
+            await File('${args[1]}/sample.png').exists()) {
+          final picture = await ma.prepare(
+            '${args[1]}/sample.png',
+            encrypted: false,
+            cover: true,
+          );
+          cover = await ma.upload(picture, (_) {});
+        }
+        final coverId = cover?.resourceId ?? '';
+        final multipart = task.hashes.length > 32;
+        if (multipart) {
+          try {
+            await ma.upload(task, (v) {
+              if (v < 1 && (v * task.hashes.length).round() >= 32) {
+                task.cancelled = true;
+              }
+            }, coverId: coverId);
+            throw StateError('expected a cancelled transfer');
+          } on ClientIssue catch (e) {
+            if (e != ClientIssue.uploadCancelled) rethrow;
+          }
+        }
+        final points = <double>[];
+        final attachment = await ma.upload(task, points.add, coverId: coverId);
+        if (multipart) {
+          check(
+            points.first > 0 && points.last == 1,
+            'resume from storage receipt',
+          );
+        }
         check(
-          (await ma.upload(task, (_) {})).resourceId == attachment.resourceId,
+          (await ma.upload(task, (_) {}, coverId: coverId)).resourceId ==
+              attachment.resourceId,
           'upload retry same resource',
         );
         final request = encrypted
@@ -191,6 +225,27 @@ Future<void> runMediaSmoke(
           }
         } else {
           received = await mb.describe(conversation, entry);
+          if (cover != null) {
+            check(
+              received.thumbnailUrl.isNotEmpty &&
+                  received.thumbnailUrl == cover.thumbnailUrl,
+              'video thumbnail',
+            );
+            final ref = mb.request(conversation, entry, cover.resourceId)
+              ..parentFileId = received.resourceId;
+            final original = await call(
+              b,
+              'media/Get',
+              ref,
+              media.AssetResponse.fromBuffer,
+            );
+            check(
+              original.asset.purpose == 'cover' &&
+                  original.asset.fileId == cover.resourceId &&
+                  original.asset.ready,
+              'authorized video cover',
+            );
+          }
         }
         final downloaded = await mb.download(conversation, entry, received);
         check(
@@ -202,6 +257,10 @@ Future<void> runMediaSmoke(
           'PASS ${encrypted ? "E2EE" : "normal"} ${fixture.uri.pathSegments.last}',
         );
       }
+    }
+    if (args.contains('--files-only')) {
+      stdout.writeln('PASS native media transfers');
+      return;
     }
     final preview = LinkPreviewResponse.fromBuffer(
       await a.invoke(

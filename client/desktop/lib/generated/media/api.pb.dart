@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/mq/api.pb.dart' as $1;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -32,6 +33,21 @@ class Asset extends $pb.GeneratedMessage {
     Mode? mode,
     $core.bool? ready,
     $fixnum.Int64? chunkSize,
+    $core.String? fileUrl,
+    $core.String? fileSha256,
+    $core.String? thumbnailUrl,
+    $core.String? coverFileId,
+    $fixnum.Int64? duration,
+    $fixnum.Int64? width,
+    $fixnum.Int64? height,
+    $core.String? fileId,
+    $fixnum.Int64? fileSize,
+    $core.String? fileContentType,
+    DownloadAuth? downloadAuth,
+    $core.List<$core.int>? decryptKey,
+    Encryption? encryption,
+    $core.String? purpose,
+    $core.String? state,
   }) {
     final result = Asset._();
     if (resourceId != null) result.resourceId = resourceId;
@@ -41,6 +57,21 @@ class Asset extends $pb.GeneratedMessage {
     if (mode != null) result.mode = mode;
     if (ready != null) result.ready = ready;
     if (chunkSize != null) result.chunkSize = chunkSize;
+    if (fileUrl != null) result.fileUrl = fileUrl;
+    if (fileSha256 != null) result.fileSha256 = fileSha256;
+    if (thumbnailUrl != null) result.thumbnailUrl = thumbnailUrl;
+    if (coverFileId != null) result.coverFileId = coverFileId;
+    if (duration != null) result.duration = duration;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (fileId != null) result.fileId = fileId;
+    if (fileSize != null) result.fileSize = fileSize;
+    if (fileContentType != null) result.fileContentType = fileContentType;
+    if (downloadAuth != null) result.downloadAuth = downloadAuth;
+    if (decryptKey != null) result.decryptKey = decryptKey;
+    if (encryption != null) result.encryption = encryption;
+    if (purpose != null) result.purpose = purpose;
+    if (state != null) result.state = state;
     return result;
   }
 
@@ -64,6 +95,24 @@ class Asset extends $pb.GeneratedMessage {
     ..aE<Mode>(5, _omitFieldNames ? '' : 'mode', enumValues: Mode.values)
     ..aOB(6, _omitFieldNames ? '' : 'ready')
     ..aInt64(7, _omitFieldNames ? '' : 'chunkSize')
+    ..aOS(8, _omitFieldNames ? '' : 'fileUrl')
+    ..aOS(9, _omitFieldNames ? '' : 'fileSha256')
+    ..aOS(10, _omitFieldNames ? '' : 'thumbnailUrl')
+    ..aOS(11, _omitFieldNames ? '' : 'coverFileId')
+    ..aInt64(12, _omitFieldNames ? '' : 'duration')
+    ..aInt64(13, _omitFieldNames ? '' : 'width')
+    ..aInt64(14, _omitFieldNames ? '' : 'height')
+    ..aOS(15, _omitFieldNames ? '' : 'fileId')
+    ..aInt64(16, _omitFieldNames ? '' : 'fileSize')
+    ..aOS(17, _omitFieldNames ? '' : 'fileContentType')
+    ..aOM<DownloadAuth>(18, _omitFieldNames ? '' : 'downloadAuth',
+        subBuilder: DownloadAuth.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        19, _omitFieldNames ? '' : 'decryptKey', $pb.PbFieldType.OY)
+    ..aOM<Encryption>(20, _omitFieldNames ? '' : 'encryption',
+        subBuilder: Encryption.$_createMessage)
+    ..aOS(21, _omitFieldNames ? '' : 'purpose')
+    ..aOS(22, _omitFieldNames ? '' : 'state')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -148,6 +197,397 @@ class Asset extends $pb.GeneratedMessage {
   $core.bool hasChunkSize() => $_has(6);
   @$pb.TagNumber(7)
   void clearChunkSize() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get fileUrl => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set fileUrl($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasFileUrl() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearFileUrl() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get fileSha256 => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set fileSha256($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasFileSha256() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearFileSha256() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get thumbnailUrl => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set thumbnailUrl($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasThumbnailUrl() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearThumbnailUrl() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get coverFileId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set coverFileId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasCoverFileId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearCoverFileId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get duration => $_getI64(11);
+  @$pb.TagNumber(12)
+  set duration($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasDuration() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearDuration() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $fixnum.Int64 get width => $_getI64(12);
+  @$pb.TagNumber(13)
+  set width($fixnum.Int64 value) => $_setInt64(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasWidth() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearWidth() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get height => $_getI64(13);
+  @$pb.TagNumber(14)
+  set height($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasHeight() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearHeight() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get fileId => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set fileId($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasFileId() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearFileId() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $fixnum.Int64 get fileSize => $_getI64(15);
+  @$pb.TagNumber(16)
+  set fileSize($fixnum.Int64 value) => $_setInt64(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasFileSize() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearFileSize() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.String get fileContentType => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set fileContentType($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasFileContentType() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearFileContentType() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  DownloadAuth get downloadAuth => $_getN(17);
+  @$pb.TagNumber(18)
+  set downloadAuth(DownloadAuth value) => $_setField(18, value);
+  @$pb.TagNumber(18)
+  $core.bool hasDownloadAuth() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearDownloadAuth() => $_clearField(18);
+  @$pb.TagNumber(18)
+  DownloadAuth ensureDownloadAuth() => $_ensure(17);
+
+  @$pb.TagNumber(19)
+  $core.List<$core.int> get decryptKey => $_getN(18);
+  @$pb.TagNumber(19)
+  set decryptKey($core.List<$core.int> value) => $_setBytes(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasDecryptKey() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearDecryptKey() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  Encryption get encryption => $_getN(19);
+  @$pb.TagNumber(20)
+  set encryption(Encryption value) => $_setField(20, value);
+  @$pb.TagNumber(20)
+  $core.bool hasEncryption() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearEncryption() => $_clearField(20);
+  @$pb.TagNumber(20)
+  Encryption ensureEncryption() => $_ensure(19);
+
+  @$pb.TagNumber(21)
+  $core.String get purpose => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set purpose($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasPurpose() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearPurpose() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get state => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set state($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasState() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearState() => $_clearField(22);
+}
+
+class DownloadAuth extends $pb.GeneratedMessage {
+  factory DownloadAuth({
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? headers,
+  }) {
+    final result = DownloadAuth._();
+    if (headers != null) result.headers.addEntries(headers);
+    return result;
+  }
+
+  DownloadAuth._();
+
+  factory DownloadAuth.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DownloadAuth()..mergeFromBuffer(data, registry);
+  factory DownloadAuth.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DownloadAuth()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DownloadAuth',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
+      createEmptyInstance: DownloadAuth.$_createMessage)
+    ..m<$core.String, $core.String>(1, _omitFieldNames ? '' : 'headers',
+        entryClassName: 'DownloadAuth.HeadersEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('airim.media'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DownloadAuth clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DownloadAuth copyWith(void Function(DownloadAuth) updates) =>
+      super.copyWith((message) => updates(message as DownloadAuth))
+          as DownloadAuth;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DownloadAuth() / DownloadAuth.new instead')
+  static DownloadAuth create() => DownloadAuth._();
+  static $pb.GeneratedMessage $_createMessage() => DownloadAuth._();
+  @$core.override
+  DownloadAuth createEmptyInstance() => DownloadAuth._();
+  @$core.pragma('dart2js:noInline')
+  static DownloadAuth getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DownloadAuth>(
+          DownloadAuth.$_createMessage);
+  static DownloadAuth? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbMap<$core.String, $core.String> get headers => $_getMap(0);
+}
+
+class Encryption extends $pb.GeneratedMessage {
+  factory Encryption({
+    $core.List<$core.int>? noncePrefix,
+    $core.List<$core.int>? contextId,
+    $fixnum.Int64? plaintextChunkSize,
+    $core.int? version,
+  }) {
+    final result = Encryption._();
+    if (noncePrefix != null) result.noncePrefix = noncePrefix;
+    if (contextId != null) result.contextId = contextId;
+    if (plaintextChunkSize != null)
+      result.plaintextChunkSize = plaintextChunkSize;
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  Encryption._();
+
+  factory Encryption.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Encryption()..mergeFromBuffer(data, registry);
+  factory Encryption.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Encryption()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Encryption',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
+      createEmptyInstance: Encryption.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'noncePrefix', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'contextId', $pb.PbFieldType.OY)
+    ..aInt64(3, _omitFieldNames ? '' : 'plaintextChunkSize')
+    ..aI(4, _omitFieldNames ? '' : 'version')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Encryption clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Encryption copyWith(void Function(Encryption) updates) =>
+      super.copyWith((message) => updates(message as Encryption)) as Encryption;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Encryption() / Encryption.new instead')
+  static Encryption create() => Encryption._();
+  static $pb.GeneratedMessage $_createMessage() => Encryption._();
+  @$core.override
+  Encryption createEmptyInstance() => Encryption._();
+  @$core.pragma('dart2js:noInline')
+  static Encryption getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Encryption>(Encryption.$_createMessage);
+  static Encryption? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get noncePrefix => $_getN(0);
+  @$pb.TagNumber(1)
+  set noncePrefix($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoncePrefix() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoncePrefix() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get contextId => $_getN(1);
+  @$pb.TagNumber(2)
+  set contextId($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasContextId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearContextId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get plaintextChunkSize => $_getI64(2);
+  @$pb.TagNumber(3)
+  set plaintextChunkSize($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlaintextChunkSize() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlaintextChunkSize() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get version => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set version($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVersion() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVersion() => $_clearField(4);
+}
+
+class UploadPart extends $pb.GeneratedMessage {
+  factory UploadPart({
+    $core.int? number,
+    $core.String? uploadUrl,
+    $core.String? authorization,
+    $fixnum.Int64? size,
+    $core.bool? uploaded,
+  }) {
+    final result = UploadPart._();
+    if (number != null) result.number = number;
+    if (uploadUrl != null) result.uploadUrl = uploadUrl;
+    if (authorization != null) result.authorization = authorization;
+    if (size != null) result.size = size;
+    if (uploaded != null) result.uploaded = uploaded;
+    return result;
+  }
+
+  UploadPart._();
+
+  factory UploadPart.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadPart()..mergeFromBuffer(data, registry);
+  factory UploadPart.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadPart()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UploadPart',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
+      createEmptyInstance: UploadPart.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'number')
+    ..aOS(2, _omitFieldNames ? '' : 'uploadUrl')
+    ..aOS(3, _omitFieldNames ? '' : 'authorization')
+    ..aInt64(4, _omitFieldNames ? '' : 'size')
+    ..aOB(5, _omitFieldNames ? '' : 'uploaded')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadPart clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadPart copyWith(void Function(UploadPart) updates) =>
+      super.copyWith((message) => updates(message as UploadPart)) as UploadPart;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use UploadPart() / UploadPart.new instead')
+  static UploadPart create() => UploadPart._();
+  static $pb.GeneratedMessage $_createMessage() => UploadPart._();
+  @$core.override
+  UploadPart createEmptyInstance() => UploadPart._();
+  @$core.pragma('dart2js:noInline')
+  static UploadPart getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UploadPart>(UploadPart.$_createMessage);
+  static UploadPart? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get number => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set number($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNumber() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNumber() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get uploadUrl => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set uploadUrl($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUploadUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUploadUrl() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get authorization => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set authorization($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAuthorization() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAuthorization() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get size => $_getI64(3);
+  @$pb.TagNumber(4)
+  set size($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSize() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSize() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get uploaded => $_getBF(4);
+  @$pb.TagNumber(5)
+  set uploaded($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUploaded() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUploaded() => $_clearField(5);
 }
 
 class BeginUploadRequest extends $pb.GeneratedMessage {
@@ -158,6 +598,10 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     $core.String? mediaType,
     $core.String? filename,
     Mode? mode,
+    $core.String? purpose,
+    $core.String? fileSha256,
+    $core.String? coverFileId,
+    $fixnum.Int64? duration,
   }) {
     final result = BeginUploadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -166,6 +610,10 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     if (mediaType != null) result.mediaType = mediaType;
     if (filename != null) result.filename = filename;
     if (mode != null) result.mode = mode;
+    if (purpose != null) result.purpose = purpose;
+    if (fileSha256 != null) result.fileSha256 = fileSha256;
+    if (coverFileId != null) result.coverFileId = coverFileId;
+    if (duration != null) result.duration = duration;
     return result;
   }
 
@@ -188,6 +636,10 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'mediaType')
     ..aOS(5, _omitFieldNames ? '' : 'filename')
     ..aE<Mode>(6, _omitFieldNames ? '' : 'mode', enumValues: Mode.values)
+    ..aOS(7, _omitFieldNames ? '' : 'purpose')
+    ..aOS(8, _omitFieldNames ? '' : 'fileSha256')
+    ..aOS(9, _omitFieldNames ? '' : 'coverFileId')
+    ..aInt64(10, _omitFieldNames ? '' : 'duration')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -265,6 +717,42 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasMode() => $_has(5);
   @$pb.TagNumber(6)
   void clearMode() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get purpose => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set purpose($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPurpose() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPurpose() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get fileSha256 => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set fileSha256($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasFileSha256() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearFileSha256() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get coverFileId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set coverFileId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCoverFileId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCoverFileId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get duration => $_getI64(9);
+  @$pb.TagNumber(10)
+  set duration($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasDuration() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearDuration() => $_clearField(10);
 }
 
 class UploadChunkRequest extends $pb.GeneratedMessage {
@@ -365,10 +853,12 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
   factory CompleteUploadRequest({
     $core.String? sessionToken,
     $core.String? resourceId,
+    $core.String? uploadId,
   }) {
     final result = CompleteUploadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (resourceId != null) result.resourceId = resourceId;
+    if (uploadId != null) result.uploadId = uploadId;
     return result;
   }
 
@@ -387,6 +877,7 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
       createEmptyInstance: CompleteUploadRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'resourceId')
+    ..aOS(3, _omitFieldNames ? '' : 'uploadId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -430,6 +921,15 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasResourceId() => $_has(1);
   @$pb.TagNumber(2)
   void clearResourceId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get uploadId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set uploadId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUploadId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUploadId() => $_clearField(3);
 }
 
 class UploadResponse extends $pb.GeneratedMessage {
@@ -437,11 +937,23 @@ class UploadResponse extends $pb.GeneratedMessage {
     $0.Status? status,
     Asset? asset,
     $fixnum.Int64? nextChunk,
+    $core.String? uploadId,
+    $fixnum.Int64? uploadDeadline,
+    $fixnum.Int64? expiresAt,
+    $core.List<$core.int>? aesKey,
+    Encryption? encryption,
+    $core.Iterable<UploadPart>? parts,
   }) {
     final result = UploadResponse._();
     if (status != null) result.status = status;
     if (asset != null) result.asset = asset;
     if (nextChunk != null) result.nextChunk = nextChunk;
+    if (uploadId != null) result.uploadId = uploadId;
+    if (uploadDeadline != null) result.uploadDeadline = uploadDeadline;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (aesKey != null) result.aesKey = aesKey;
+    if (encryption != null) result.encryption = encryption;
+    if (parts != null) result.parts.addAll(parts);
     return result;
   }
 
@@ -463,6 +975,15 @@ class UploadResponse extends $pb.GeneratedMessage {
     ..aOM<Asset>(2, _omitFieldNames ? '' : 'asset',
         subBuilder: Asset.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextChunk')
+    ..aOS(4, _omitFieldNames ? '' : 'uploadId')
+    ..aInt64(5, _omitFieldNames ? '' : 'uploadDeadline')
+    ..aInt64(6, _omitFieldNames ? '' : 'expiresAt')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'aesKey', $pb.PbFieldType.OY)
+    ..aOM<Encryption>(8, _omitFieldNames ? '' : 'encryption',
+        subBuilder: Encryption.$_createMessage)
+    ..pPM<UploadPart>(9, _omitFieldNames ? '' : 'parts',
+        subBuilder: UploadPart.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -517,6 +1038,56 @@ class UploadResponse extends $pb.GeneratedMessage {
   $core.bool hasNextChunk() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextChunk() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get uploadId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set uploadId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUploadId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUploadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get uploadDeadline => $_getI64(4);
+  @$pb.TagNumber(5)
+  set uploadDeadline($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUploadDeadline() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUploadDeadline() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get expiresAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get aesKey => $_getN(6);
+  @$pb.TagNumber(7)
+  set aesKey($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAesKey() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAesKey() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  Encryption get encryption => $_getN(7);
+  @$pb.TagNumber(8)
+  set encryption(Encryption value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEncryption() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEncryption() => $_clearField(8);
+  @$pb.TagNumber(8)
+  Encryption ensureEncryption() => $_ensure(7);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<UploadPart> get parts => $_getList(8);
 }
 
 class BotUploadRequest extends $pb.GeneratedMessage {
@@ -629,6 +1200,8 @@ class DownloadRequest extends $pb.GeneratedMessage {
     $core.String? groupId,
     $fixnum.Int64? msgId,
     $core.String? postId,
+    $fixnum.Int64? avatarUserId,
+    $core.String? parentFileId,
   }) {
     final result = DownloadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -637,6 +1210,8 @@ class DownloadRequest extends $pb.GeneratedMessage {
     if (groupId != null) result.groupId = groupId;
     if (msgId != null) result.msgId = msgId;
     if (postId != null) result.postId = postId;
+    if (avatarUserId != null) result.avatarUserId = avatarUserId;
+    if (parentFileId != null) result.parentFileId = parentFileId;
     return result;
   }
 
@@ -659,6 +1234,8 @@ class DownloadRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'groupId')
     ..aInt64(5, _omitFieldNames ? '' : 'msgId')
     ..aOS(6, _omitFieldNames ? '' : 'postId')
+    ..aInt64(7, _omitFieldNames ? '' : 'avatarUserId')
+    ..aOS(8, _omitFieldNames ? '' : 'parentFileId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -736,6 +1313,24 @@ class DownloadRequest extends $pb.GeneratedMessage {
   $core.bool hasPostId() => $_has(5);
   @$pb.TagNumber(6)
   void clearPostId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get avatarUserId => $_getI64(6);
+  @$pb.TagNumber(7)
+  set avatarUserId($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAvatarUserId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAvatarUserId() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get parentFileId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set parentFileId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasParentFileId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearParentFileId() => $_clearField(8);
 }
 
 class DownloadChunkRequest extends $pb.GeneratedMessage {
@@ -1042,6 +1637,75 @@ class CheckAttachmentRequest extends $pb.GeneratedMessage {
   void clearUserId() => $_clearField(2);
 }
 
+class InspectFileRequest extends $pb.GeneratedMessage {
+  factory InspectFileRequest({
+    $core.String? fileId,
+    $core.String? authorization,
+  }) {
+    final result = InspectFileRequest._();
+    if (fileId != null) result.fileId = fileId;
+    if (authorization != null) result.authorization = authorization;
+    return result;
+  }
+
+  InspectFileRequest._();
+
+  factory InspectFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InspectFileRequest()..mergeFromBuffer(data, registry);
+  factory InspectFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InspectFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InspectFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
+      createEmptyInstance: InspectFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'fileId')
+    ..aOS(2, _omitFieldNames ? '' : 'authorization')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InspectFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InspectFileRequest copyWith(void Function(InspectFileRequest) updates) =>
+      super.copyWith((message) => updates(message as InspectFileRequest))
+          as InspectFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use InspectFileRequest() / InspectFileRequest.new instead')
+  static InspectFileRequest create() => InspectFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => InspectFileRequest._();
+  @$core.override
+  InspectFileRequest createEmptyInstance() => InspectFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static InspectFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<InspectFileRequest>(
+          InspectFileRequest.$_createMessage);
+  static InspectFileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get fileId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set fileId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFileId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFileId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get authorization => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set authorization($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAuthorization() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAuthorization() => $_clearField(2);
+}
+
 class mediaApi {
   final $pb.RpcClient _client;
 
@@ -1051,6 +1715,18 @@ class mediaApi {
           $pb.ClientContext? ctx, BotUploadRequest request) =>
       _client.invoke<UploadResponse>(
           ctx, 'media', 'UploadAsBot', request, UploadResponse());
+  $async.Future<UploadResponse> preUpload(
+          $pb.ClientContext? ctx, BeginUploadRequest request) =>
+      _client.invoke<UploadResponse>(
+          ctx, 'media', 'PreUpload', request, UploadResponse());
+  $async.Future<$1.DeliveryResponse> handleStorage(
+          $pb.ClientContext? ctx, $1.DeliveryRequest request) =>
+      _client.invoke<$1.DeliveryResponse>(
+          ctx, 'media', 'HandleStorage', request, $1.DeliveryResponse());
+  $async.Future<AssetResponse> inspectFile(
+          $pb.ClientContext? ctx, InspectFileRequest request) =>
+      _client.invoke<AssetResponse>(
+          ctx, 'media', 'InspectFile', request, AssetResponse());
   $async.Future<UploadResponse> beginUpload(
           $pb.ClientContext? ctx, BeginUploadRequest request) =>
       _client.invoke<UploadResponse>(

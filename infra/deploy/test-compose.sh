@@ -29,6 +29,10 @@ export AIRIM_VALKEY_PASSWORD
 AIRIM_VALKEY_PASSWORD=$(openssl rand -hex 32)
 export AIRIM_GATEWAY_TEST_VALKEY_ADDR="127.0.0.1:${AIRIM_CI_VALKEY_PORT:-18679}"
 export AIRIM_GATEWAY_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
+export AIRIM_STORAGE_KEY AIRIM_STORAGE_ADMIN_TOKEN AIRIM_MEDIA_INSPECT_TOKEN
+AIRIM_STORAGE_KEY=$(openssl rand -base64 32)
+AIRIM_STORAGE_ADMIN_TOKEN=$(openssl rand -hex 32)
+AIRIM_MEDIA_INSPECT_TOKEN=$(openssl rand -hex 32)
 export AIRIM_MEDIA_STORAGE_KEY
 AIRIM_STORAGE_APPLY_TOKEN=$(openssl rand -hex 32)
 AIRIM_MEDIA_STORAGE_KEY=$(openssl rand -base64 32)
@@ -37,6 +41,7 @@ unset AIRIM_ADMIN_BOOTSTRAP_PASSWORD
 
 docker compose version
 profile_dir=$(mktemp -d)
+export AIRIM_CI_S3_FILE="$profile_dir/s3.json"
 export AIRIM_CI_SOKV_SECCOMP_PROFILE="$profile_dir/sokv.json"
 
 cleanup() {
@@ -49,7 +54,7 @@ cleanup() {
     if ! "${compose[@]}" down --volumes --remove-orphans --rmi all --timeout 10 && (( result == 0 )); then
         result=1
     fi
-    rm -f -- "$profile_dir/default.json" "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
+    rm -f -- "$AIRIM_CI_S3_FILE" "$profile_dir/default.json" "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
     rmdir -- "$profile_dir"
     exit "$result"
 }
@@ -68,7 +73,9 @@ jq '.syscalls += [
     {names: ["io_uring_setup", "io_uring_enter", "io_uring_register"], action: "SCMP_ACT_ALLOW"}
 ]' "$profile_dir/default.json" > "$AIRIM_CI_SOKV_SECCOMP_PROFILE"
 
-"${compose[@]}" pull valkey postgres
+# Scoped to the disposable CI network. Keep credentials out of process arguments.
+(umask 077; openssl rand -hex 32 | jq -R '{identities:[{name:"ci",credentials:[{accessKey:"ci-local",secretKey:.}],actions:["Admin","Read","Write","List","Tagging"]}]}' > "$AIRIM_CI_S3_FILE")
+"${compose[@]}" pull valkey postgres seaweedfs
 "${compose[@]}" --parallel 2 build
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 180
 go -C "$root/infra" test ./database -count=1 -timeout 1m
@@ -76,6 +83,7 @@ go -C "$root/service/message" test -tags integration -run '^Test(MessageStoreMig
 export AIRIM_SESSION_TEST_VALKEY_ADDR="$AIRIM_GATEWAY_TEST_VALKEY_ADDR"
 export AIRIM_SESSION_TEST_VALKEY_PASSWORD="$AIRIM_VALKEY_PASSWORD"
 go -C "$root/infra" test ./service/gateway ./session ./service/mqtt -run '^TestValkey' -count=1 -timeout 1m -v
+go -C "$root/service/media" test . -run '^TestMediaOwnerAndDownloadScope$' -count=1 -timeout 1m
 AIRIM_SESSION_VALKEY_ADDR="$AIRIM_SESSION_TEST_VALKEY_ADDR" \
     AIRIM_SESSION_VALKEY_PASSWORD="$AIRIM_SESSION_TEST_VALKEY_PASSWORD" \
     AIRIM_MQTT_INTEGRATION=1 go -C "$root/service/message" test . -run '^TestProcessMQTTCluster$' -count=1 -timeout=210s -v
@@ -88,6 +96,13 @@ admin_session=$(curl --fail --silent --show-error --max-time 15 \
     --data '{"account":"root","password":"ci-root-replacement-password"}' \
     "$AIRIM_TEST_ADMIN_URL/api/admin/Login" | \
     jq -er 'select((.status.code // 0) == 0) | .session_token | select(length > 0)')
+# Configure the two disposable buckets through the normal admin API.
+jq 'def target($scope): {scope:$scope,provider:"seaweedfs",endpoint:"http://seaweedfs:8333",region:"us-east-1",bucket:("airim-"+$scope),access_key:.accessKey,secret_key:.secretKey};
+    .identities[0].credentials[0] |
+    {action:"save",version:0,reason:"CI storage bootstrap",json:({routes:{im:"im-local",admin:"admin-local"},targets:{"im-local":target("im"),"admin-local":target("admin")}}|tojson)}' "$AIRIM_CI_S3_FILE" |
+    curl --fail --silent --show-error --max-time 20 --header @<(printf 'ADMIN_SESSION_ID: %s\n' "$admin_session") \
+        -H 'Content-Type: application/json' --data-binary @- "$AIRIM_TEST_ADMIN_URL/api/admin/ManageStorage" |
+    jq -e '(.status.code // 0) == 0 and .version == 1' > /dev/null
 provision_invitations() {
     jq -n --arg token "$admin_session" --argjson count "$1" \
         '{count: $count, reason: "compose integration registration fixtures"}' | \

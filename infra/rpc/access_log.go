@@ -166,6 +166,24 @@ func payloadOmission(method string, args []reflect.Value) string {
 	if strings.HasPrefix(method, "call.") {
 		return "call_signaling"
 	}
+	// A grant can be nested inside a JSON string or a protobuf bytes field.
+	// Do not depend on field-name redaction for these request/response pairs.
+	if strings.HasPrefix(method, "storage.") {
+		return "file_credentials"
+	}
+	switch method {
+	case "admin.ManageStorage", "user.ApplyAvatarUpload", "media.PreUpload",
+		"media.InspectFile", "media.Get", "media.UploadChunk", "media.DownloadChunk":
+		return "file_credentials"
+	case "metakv.Get", "metakv.Put", "metakv.Watch":
+		for _, arg := range args {
+			if arg.IsValid() && arg.CanInterface() {
+				if req, ok := arg.Interface().(interface{ GetKey() string }); ok && req.GetKey() == "config/storage/object_storage" {
+					return "file_credentials"
+				}
+			}
+		}
+	}
 	if method == "admin.ExecuteSQL" {
 		return "sql"
 	}

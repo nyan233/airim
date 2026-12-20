@@ -3,18 +3,18 @@ package core
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"image/gif"
 	"image/png"
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
+	"github.com/nyan233/airim/infra/filetransfer"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -23,13 +23,9 @@ const maxAvatarBytes = 5 << 20
 const maxAvatarGIFFrames = 500
 const maxAvatarGIFPixels = 32 << 20
 
-type avatarUploadResponse struct {
-	URL string `json:"url"`
-}
-
 // UploadAvatar keeps authorization, storage transfer and profile persistence in
 // the shared core. The runtime operation lock prevents account changes halfway
-// through the upload. Avatars are public profile images, not message attachments.
+// through the upload. Only the preview URL is public.
 func (r *Runtime) UploadAvatar(ctx context.Context, request *clientpb.UploadAvatarRequest) (*userpb.ProfileResponse, error) {
 	data := request.GetData()
 	if len(data) == 0 || len(data) > maxAvatarBytes {
@@ -46,25 +42,33 @@ func (r *Runtime) UploadAvatar(ctx context.Context, request *clientpb.UploadAvat
 			return err
 		}
 		channel, err := invoke[*userpb.ApplyAvatarUploadResponse](ctx, r, "user/ApplyAvatarUpload", &userpb.ApplyAvatarUploadRequest{
-			SessionToken: token, Size: int64(len(data)), MediaType: mediaType,
+			SessionToken: token, RequestId: rand.Text(), Size: int64(len(data)), MediaType: mediaType,
 		})
 		if err != nil {
 			return err
 		}
-		if channel.GetExpiresAt() <= time.Now().Unix() {
-			return errors.New("头像上传地址已过期，请重试")
+		if channel.AvatarFileId == "" || channel.ExpiresAt <= time.Now().Unix() || channel.PlaintextChunkSize != filetransfer.PlainChunk {
+			return errors.New("头像上传参数已失效，请重试")
 		}
-		avatarURL, err := uploadAvatar(ctx, channel.GetUploadUrl(), mediaType, data, &r.network)
-		if err != nil {
+		k := filetransfer.Key{Key: channel.AesKey, Prefix: channel.NoncePrefix, Context: channel.ContextId}
+		var encrypted []byte
+		for i, start := uint32(0), 0; start < len(data); i, start = i+1, start+filetransfer.PlainChunk {
+			b, e := k.Transform(int64(len(data)), i, data[start:min(start+filetransfer.PlainChunk, len(data))], false)
+			if e != nil {
+				return e
+			}
+			encrypted = append(encrypted, b...)
+		}
+		if err := r.putFilePart(ctx, channel.UploadUrl, channel.Authorization, encrypted); err != nil {
 			return err
 		}
 		result, err = invoke[*userpb.ProfileResponse](ctx, r, "user/SetAvatar", &userpb.SetAvatarRequest{
-			SessionToken: token, AvatarUrl: avatarURL,
+			SessionToken: token, AvatarFileId: channel.AvatarFileId,
 		})
 		if err != nil {
 			return err
 		}
-		if result.GetProfile().GetId() != state.OwnerId || result.GetProfile().GetAvatarUrl() != avatarURL {
+		if result.GetProfile().GetId() != state.OwnerId || result.GetProfile().GetAvatarFileId() != channel.AvatarFileId {
 			return errors.New("保存头像返回了无效的用户资料，请刷新后重试")
 		}
 		state.Session.Profile = proto.Clone(result.Profile).(*userpb.Profile)
@@ -179,55 +183,6 @@ func avatarStorageURL(raw string) (*url.URL, error) {
 		return nil, errors.New("头像存储服务返回了无效地址")
 	}
 	return u, nil
-}
-
-func uploadAvatar(ctx context.Context, rawURL, mediaType string, data []byte, route http.RoundTripper) (string, error) {
-	endpoint, err := avatarStorageURL(rawURL)
-	if err != nil {
-		return "", err
-	}
-	uploadBase, credential, ok := strings.Cut(endpoint.Path, "/uploads/")
-	if !ok || credential == "" || strings.Contains(credential, "/") {
-		return "", errors.New("头像存储服务返回了无效上传地址")
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(data))
-	if err != nil {
-		return "", errors.New("无法创建头像上传请求")
-	}
-	// This channel authorizes only one upload. Never forward session credentials
-	// or follow a redirect carrying the avatar to a different endpoint.
-	request.Header.Set("Content-Type", mediaType)
-	client := &http.Client{Transport: route, Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
-	response, err := client.Do(request)
-	if err != nil {
-		var transport *url.Error
-		if errors.As(err, &transport) {
-			err = transport.Err // Do not expose the upload token embedded in the URL.
-		}
-		return "", fmt.Errorf("上传头像失败：%w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
-		return "", fmt.Errorf("头像上传失败（HTTP %d），请重试", response.StatusCode)
-	}
-	const maxResponseBytes = 8 << 10
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
-	if err != nil || len(body) > maxResponseBytes {
-		return "", errors.New("无法读取头像上传结果，请重试")
-	}
-	var uploaded avatarUploadResponse
-	if err := unmarshalAvatarResponse(body, &uploaded); err != nil {
-		return "", errors.New("头像上传返回了无效结果，请重试")
-	}
-	object, err := avatarStorageURL(uploaded.URL)
-	prefix := uploadBase + "/objects/"
-	if err != nil || object.Scheme != endpoint.Scheme || object.Host != endpoint.Host ||
-		!strings.HasPrefix(object.Path, prefix) || len(object.Path) == len(prefix) {
-		return "", errors.New("头像上传返回了无效资源地址")
-	}
-	return uploaded.URL, nil
 }
 
 // ProxyAvatar never falls back to a direct connection, including when an old

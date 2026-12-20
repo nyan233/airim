@@ -9,3 +9,25 @@ services:
       - "seccomp:${AIRIM_CI_SOKV_SECCOMP_PROFILE:?set by test-compose.sh}"
   postgres:
     ports: ["127.0.0.1:${AIRIM_CI_PG_PORT:-18522}:5432"]
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    entrypoint: ["/usr/bin/weed"]
+    command: ["mini", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-bucket=airim-im,airim-admin", "-filer.saveToFilerLimit=0", "-s3.config=/run/secrets/s3.json"]
+    secrets:
+      - {source: ci_s3, target: s3.json}
+  storage:
+    environment:
+      AIRIM_STORAGE_KEY: ${AIRIM_STORAGE_KEY}
+      AIRIM_STORAGE_ADMIN_TOKEN: ${AIRIM_STORAGE_ADMIN_TOKEN}
+  media:
+    environment:
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN}
+      AIRIM_STORAGE_INTERNAL_URL: http://storage:8081
+      AIRIM_MEDIA_INSPECT_TOKEN: ${AIRIM_MEDIA_INSPECT_TOKEN}
+  admin:
+    environment:
+      AIRIM_STORAGE_ADMIN_TOKEN: ${AIRIM_STORAGE_ADMIN_TOKEN}
+      AIRIM_MEDIA_INSPECT_TOKEN: ${AIRIM_MEDIA_INSPECT_TOKEN}
+secrets:
+  ci_s3:
+    file: ${AIRIM_CI_S3_FILE:?set by test-compose.sh}

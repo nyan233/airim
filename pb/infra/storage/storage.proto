@@ -3,23 +3,82 @@ syntax = "proto3";
 package airim.storage;
 
 import "options/method.proto";
+import "common/error.proto";
 
 option go_package = "github.com/nyan233/airim/infra/service/storage/client/pb;pb";
 
 service storage {
   option (airim.service_kind) = SERVICE_KIND_INFRA;
+  option (airim.map_status_errors) = true;
   rpc ApplyUpload(ApplyUploadRequest) returns (ApplyUploadResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
+  rpc ConfirmUpload(UploadRequest) returns (UploadResult) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc DeleteObject(UploadRequest) returns (UploadResult) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  rpc ManageStorage(ConfigRequest) returns (ConfigResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "targets.go";
+  }
+}
+
+enum ErrorCode {
+  STORAGE_ERROR_CODE_UNSPECIFIED = 0;
+  STORAGE_INVALID = 10000;
+  STORAGE_FORBIDDEN = 10001;
+  STORAGE_NOT_FOUND = 10002;
+  STORAGE_CONFLICT = 10003;
+  STORAGE_UNAVAILABLE = 10004;
+  STORAGE_EXPIRED = 10005;
 }
 
 message ApplyUploadRequest {
-  int64 size = 1;
+  int64 size = 1 [deprecated=true];
   string media_type = 2;
   string apply_token = 3;
+  string scope = 4;
+  string request_id = 5;
+  int64 expected_bytes = 6;
+  string purpose = 7;
+  // Compatibility with the small RPC frames of earlier clients.
+  bool small_parts = 8;
+}
+
+message Part {
+  int32 number = 1;
+  string upload_url = 2;
+  string authorization = 3;
+  int64 size = 4;
+  bool uploaded = 5;
 }
 
 message ApplyUploadResponse {
   string upload_url = 1;
-  int64 expires_at = 2; // Unix time in seconds.
+  int64 expires_at = 2;
+  airim.common.Status status = 3;
+  string upload_id = 4;
+  int64 upload_deadline = 5;
+  repeated Part parts = 6;
+  string state = 7;
 }
+
+message UploadRequest { string upload_id = 1; string apply_token = 2; string scope = 3; }
+message UploadResult {
+  airim.common.Status status = 1;
+  string state = 2;
+  string file_url = 3;
+  string download_key = 4;
+  int64 expected_bytes = 5;
+  int64 uploaded_bytes = 6;
+  int64 upload_deadline = 7;
+}
+message ConfigRequest {
+  string action = 1;
+  uint64 version = 2;
+  string json = 3;
+  string authorization = 4;
+}
+message ConfigResponse { airim.common.Status status = 1; uint64 version = 2; string json = 3; }

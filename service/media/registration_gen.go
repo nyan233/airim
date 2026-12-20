@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/media/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -39,6 +40,9 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
 			{Name: "UploadAsBot", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PreUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "HandleStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "InspectFile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "BeginUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UploadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CompleteUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -51,6 +55,21 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 
 func (m *rpcHandlers) UploadAsBot(ctx *lrpcctx.Context, req *pb.BotUploadRequest) (*pb.UploadResponse, error) {
 	response, err := m.server.UploadAsBot(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) PreUpload(ctx *lrpcctx.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
+	response, err := m.server.PreUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleStorage(ctx *lrpcctx.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response, err := m.server.HandleStorage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InspectFile(ctx *lrpcctx.Context, req *pb.InspectFileRequest) (*pb.AssetResponse, error) {
+	response, err := m.server.InspectFile(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

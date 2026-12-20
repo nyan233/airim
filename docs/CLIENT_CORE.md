@@ -2,14 +2,14 @@
 
 Go 核心库负责网关请求、连接、事件、消息同步和设备密钥协议。运行时只在内存中维护协议状态，设备数据由各客户端自行管理。Go TUI 直接导入核心库。Flutter 原生端通过 C 接口交换 PB 字节，浏览器通过 WASM 使用同一套 PB 契约。
 
-Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打包 arm64-v8a / x86_64 的 `libairim.so`；iOS 将 Go 静态库链接到应用，从进程解析相同的 C ABI，头像 JSON 使用无需 JIT 的实现。移动端以生命周期事件调用 `runtime/SetActive`，回到前台自动恢复连接和同步；尚未接入 APNs / FCM 后台推送。平台构建、系统选择器和设备连接方式见 [移动客户端说明](../client/mobile/README.md)。
+Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打包 arm64-v8a / x86_64 的 `libairim.so`；iOS 将 Go 静态库链接到应用，从进程解析相同的 C ABI。移动端以生命周期事件调用 `runtime/SetActive`，回到前台自动恢复连接和同步；尚未接入 APNs / FCM 后台推送。平台构建、系统选择器和设备连接方式见 [移动客户端说明](../client/mobile/README.md)。
 
 ## 协议边界
 
 | 功能 | 客户端与服务端的分工 |
 | --- | --- |
 | 身份与设备 | 核心库生成设备实例标识。宿主可在重启时传回该标识，沿用原设备身份。账号切换时，消息、游标和待发送记录归属于各自的账号。 |
-| 头像 | 宿主负责图片选择、静态图片裁切及 PNG 编码，GIF 保留完整原文件；核心库校验格式、申请上传通道、直传 storage、保存头像 URL 并更新本地资料。头像属于公开用户资料。 |
+| 头像 | 宿主负责图片选择、静态图片裁切及 PNG 编码，GIF 保留完整原文件；核心库校验格式并申请上传通道，在本地加密并直传 storage，按文件 ID 更新资料。公开资料只使用缩略图 URL。 |
 | 消息 | 私聊由对端用户 ID 定位，群聊由群 ID 定位。各端共用 `MessageContent` 的正文分支。历史、补拉、撤回、已读状态及附件授权沿用现有业务 PB。 |
 | 联系人和群 | 核心库提供申请、回应和联系人维护，以及群资料、成员、权限和列表等公开协议。服务端判断是否有权发起操作。 |
 | 设备密钥 | 客户端生成身份和协商密钥，发布签名公钥包，验证对端签名、指纹和版本，再执行协商。核验对方身份时，应用应通过可信渠道确认指纹。私钥与协商结果保存在设备侧。 |
@@ -109,8 +109,10 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 
 ## 媒体本地接口
 
-`runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心使用当前会话依次执行 `user/ApplyAvatarUpload`、向临时地址 POST 图片、`user/SetAvatar`，成功后更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，storage 请求不携带会话令牌、不跟随重定向；上传失败不调用 `SetAvatar`。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG；GIF 原字节上传，完整保留帧、时长、循环、透明及帧处置设置，在预览和头像位置播放动画并居中显示。预览后单独保存，不提交尚未保存的昵称等字段。头像使用现有 storage 公开 URL，不走聊天附件或 E2EE 路径。
+`runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心通过 `user/ApplyAvatarUpload` 获取 `media` 预留的头像 ID、写入凭证和加密参数，在本地加密后向 `storage` 发起 PUT。成功后调用 `user/SetAvatar` 提交 `avatar_file_id`，更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，文件请求不携带会话令牌，不跟随重定向。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG，GIF 保留全部原始帧。资料中的 `avatar_url` 指向公开的静态 JPEG 缩略图。带 `avatar_user_id` 和 `resource_id` 访问 `media/Get` 可取得当前头像原件的下载及解密参数。
 
-`local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。媒体传输仍通过核心调用已有 `media/BeginUpload`、`UploadChunk`、`CompleteUpload`、`Get`、`DownloadChunk`，不增加 Flutter 独立网络实现。嵌套的 `DownloadRequest` 需显式提供会话令牌。宿主负责文件选择、进度、播放、缓存和私密临时文件生命周期，协议说明见 [客户端 E2EE](CLIENT_E2EE.md)。
+`local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。Flutter 和 TUI 通过 `Runtime.Invoke` 调用 `media/PreUpload`，旧的 `media/BeginUpload` 入口继续兼容。Go 核心保管预上传返回的凭证和普通附件的 AES 参数，向宿主返回文件 ID、上传 ID、截止时间与续传帧号。宿主按 `next_chunk` 继续调用 `media/UploadChunk`。核心将加密帧合并成最多 6 MiB 的 PUT 段，重复预上传时跳过已持久化的段。`media/CompleteUpload` 同时提交文件 ID 和上传 ID。消息中的 `resource_id` 只引用 `file_id`。登录会话改变时清空在途传输状态。
 
-本地密码接口的私钥、文件密钥和解密结果只在宿主与 Go 核心之间传递，不应把包含这些字段的请求转发为网关 HTTP 请求或记录到日志。`key/Publish` 只发布公钥材料；`media/BeginUpload` 的私密模式只声明密文长度、通用 MIME 和空文件名。接收端的下载授权与本地解密是两个独立检查：有资源 ID 不代表有下载权限，有下载权限也不代表持有文件密钥。
+下载时先按消息、动态或头像上下文调用 `media/Get`。宿主每次请求 `media/DownloadChunk` 时，核心使用文件的固定鉴权头向文件入口发送 Range 请求。普通文件逐片解密并校验完整文件的 SHA-256，E2EE 文件保留客户端密文。服务端可在客户端断开后自动确认。详见[对象存储设计](STORAGE.md)。宿主负责文件选择、进度、播放、缓存和私密临时文件生命周期，协议说明见 [客户端 E2EE](CLIENT_E2EE.md)。
+
+本地密码接口的私钥、文件密钥和解密结果只在宿主与 Go 核心之间传递，不应把包含这些字段的请求转发为网关 HTTP 请求或记录到日志。`key/Publish` 只发布公钥材料；`media/PreUpload` 的私密模式只声明密文长度、通用 MIME 和空文件名。接收端的下载授权与本地解密是两个独立检查：有资源 ID 不代表有下载权限，有下载权限也不代表持有文件密钥。

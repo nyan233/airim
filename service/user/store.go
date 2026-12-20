@@ -156,6 +156,7 @@ var schemaStatements = []string{
 		password_hash TEXT NOT NULL,
 		name TEXT NOT NULL,
 		avatar_url TEXT NOT NULL DEFAULT '',
+		avatar_file_id TEXT NOT NULL DEFAULT '',
 		gender TEXT NOT NULL DEFAULT '',
 		signature TEXT NOT NULL DEFAULT '',
 		mood TEXT NOT NULL DEFAULT '',

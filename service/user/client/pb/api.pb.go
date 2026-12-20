@@ -109,8 +109,9 @@ type Profile struct {
 	// Unix time in seconds.
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Unix time in seconds.
-	UpdatedAt     int64 `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	IsBot         bool  `protobuf:"varint,9,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	UpdatedAt     int64  `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	IsBot         bool   `protobuf:"varint,9,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	AvatarFileId  string `protobuf:"bytes,10,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -206,6 +207,13 @@ func (x *Profile) GetIsBot() bool {
 		return x.IsBot
 	}
 	return false
+}
+
+func (x *Profile) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
 }
 
 type RegisterRequest struct {
@@ -824,6 +832,7 @@ func (x *UpdateProfileRequest) GetMood() string {
 
 type ApplyAvatarUploadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	Size          int64                  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
 	MediaType     string                 `protobuf:"bytes,3,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
@@ -861,6 +870,13 @@ func (*ApplyAvatarUploadRequest) Descriptor() ([]byte, []int) {
 	return file_user_api_proto_rawDescGZIP(), []int{11}
 }
 
+func (x *ApplyAvatarUploadRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 func (x *ApplyAvatarUploadRequest) GetSessionToken() string {
 	if x != nil {
 		return x.SessionToken
@@ -883,8 +899,16 @@ func (x *ApplyAvatarUploadRequest) GetMediaType() string {
 }
 
 type ApplyAvatarUploadResponse struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	UploadUrl string                 `protobuf:"bytes,1,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	AvatarFileId       string                 `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	UploadId           string                 `protobuf:"bytes,5,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	Authorization      string                 `protobuf:"bytes,6,opt,name=authorization,proto3" json:"authorization,omitempty"`
+	AesKey             []byte                 `protobuf:"bytes,7,opt,name=aes_key,json=aesKey,proto3" json:"aes_key,omitempty"`
+	NoncePrefix        []byte                 `protobuf:"bytes,8,opt,name=nonce_prefix,json=noncePrefix,proto3" json:"nonce_prefix,omitempty"`
+	ContextId          []byte                 `protobuf:"bytes,9,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
+	PlaintextChunkSize int64                  `protobuf:"varint,10,opt,name=plaintext_chunk_size,json=plaintextChunkSize,proto3" json:"plaintext_chunk_size,omitempty"`
+	UploadDeadline     int64                  `protobuf:"varint,11,opt,name=upload_deadline,json=uploadDeadline,proto3" json:"upload_deadline,omitempty"`
+	UploadUrl          string                 `protobuf:"bytes,1,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
 	// Unix time in seconds.
 	ExpiresAt     int64            `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	Status        *rpcerror.Status `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
@@ -922,6 +946,62 @@ func (*ApplyAvatarUploadResponse) Descriptor() ([]byte, []int) {
 	return file_user_api_proto_rawDescGZIP(), []int{12}
 }
 
+func (x *ApplyAvatarUploadResponse) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
+func (x *ApplyAvatarUploadResponse) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *ApplyAvatarUploadResponse) GetAuthorization() string {
+	if x != nil {
+		return x.Authorization
+	}
+	return ""
+}
+
+func (x *ApplyAvatarUploadResponse) GetAesKey() []byte {
+	if x != nil {
+		return x.AesKey
+	}
+	return nil
+}
+
+func (x *ApplyAvatarUploadResponse) GetNoncePrefix() []byte {
+	if x != nil {
+		return x.NoncePrefix
+	}
+	return nil
+}
+
+func (x *ApplyAvatarUploadResponse) GetContextId() []byte {
+	if x != nil {
+		return x.ContextId
+	}
+	return nil
+}
+
+func (x *ApplyAvatarUploadResponse) GetPlaintextChunkSize() int64 {
+	if x != nil {
+		return x.PlaintextChunkSize
+	}
+	return 0
+}
+
+func (x *ApplyAvatarUploadResponse) GetUploadDeadline() int64 {
+	if x != nil {
+		return x.UploadDeadline
+	}
+	return 0
+}
+
 func (x *ApplyAvatarUploadResponse) GetUploadUrl() string {
 	if x != nil {
 		return x.UploadUrl
@@ -946,7 +1026,8 @@ func (x *ApplyAvatarUploadResponse) GetStatus() *rpcerror.Status {
 type SetAvatarRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	// avatar_url must be empty or a resource URL produced by storage.
+	AvatarFileId string                 `protobuf:"bytes,3,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	// Read-only thumbnail URL in Profile.
 	AvatarUrl     string `protobuf:"bytes,2,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -985,6 +1066,13 @@ func (*SetAvatarRequest) Descriptor() ([]byte, []int) {
 func (x *SetAvatarRequest) GetSessionToken() string {
 	if x != nil {
 		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *SetAvatarRequest) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
 	}
 	return ""
 }
@@ -3059,7 +3147,7 @@ var File_user_api_proto protoreflect.FileDescriptor
 const file_user_api_proto_rawDesc = "" +
 	"\n" +
 	"\x0euser/api.proto\x12\n" +
-	"airim.user\x1a\x12common/error.proto\x1a\x14options/method.proto\"\xeb\x01\n" +
+	"airim.user\x1a\x12common/error.proto\x1a\x14options/method.proto\"\x91\x02\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -3072,7 +3160,9 @@ const file_user_api_proto_rawDesc = "" +
 	"created_at\x18\a \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\b \x01(\x03R\tupdatedAt\x12\x15\n" +
-	"\x06is_bot\x18\t \x01(\bR\x05isBot\"\xb2\x01\n" +
+	"\x06is_bot\x18\t \x01(\bR\x05isBot\x12$\n" +
+	"\x0eavatar_file_id\x18\n" +
+	" \x01(\tR\favatarFileId\"\xb2\x01\n" +
 	"\x0fRegisterRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x12\n" +
@@ -3121,20 +3211,33 @@ const file_user_api_proto_rawDesc = "" +
 	"\a_genderB\f\n" +
 	"\n" +
 	"_signatureB\a\n" +
-	"\x05_mood\"r\n" +
-	"\x18ApplyAvatarUploadRequest\x12#\n" +
+	"\x05_mood\"\x91\x01\n" +
+	"\x18ApplyAvatarUploadRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x03 \x01(\tR\tmediaType\"\x87\x01\n" +
-	"\x19ApplyAvatarUploadResponse\x12\x1d\n" +
+	"media_type\x18\x03 \x01(\tR\tmediaType\"\xa6\x03\n" +
+	"\x19ApplyAvatarUploadResponse\x12$\n" +
+	"\x0eavatar_file_id\x18\x04 \x01(\tR\favatarFileId\x12\x1b\n" +
+	"\tupload_id\x18\x05 \x01(\tR\buploadId\x12$\n" +
+	"\rauthorization\x18\x06 \x01(\tR\rauthorization\x12\x17\n" +
+	"\aaes_key\x18\a \x01(\fR\x06aesKey\x12!\n" +
+	"\fnonce_prefix\x18\b \x01(\fR\vnoncePrefix\x12\x1d\n" +
+	"\n" +
+	"context_id\x18\t \x01(\fR\tcontextId\x120\n" +
+	"\x14plaintext_chunk_size\x18\n" +
+	" \x01(\x03R\x12plaintextChunkSize\x12'\n" +
+	"\x0fupload_deadline\x18\v \x01(\x03R\x0euploadDeadline\x12\x1d\n" +
 	"\n" +
 	"upload_url\x18\x01 \x01(\tR\tuploadUrl\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
-	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\"V\n" +
+	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\"|\n" +
 	"\x10SetAvatarRequest\x12#\n" +
-	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1d\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
+	"\x0eavatar_file_id\x18\x03 \x01(\tR\favatarFileId\x12\x1d\n" +
 	"\n" +
 	"avatar_url\x18\x02 \x01(\tR\tavatarUrl\"<\n" +
 	"\x15RefreshSessionRequest\x12#\n" +

@@ -30,6 +30,14 @@ const ModelUser$json = {
       '10': 'passwordHash'
     },
     {'1': 'name', '3': 4, '4': 1, '5': 9, '8': {}, '10': 'name'},
+    {
+      '1': 'avatar_file_id',
+      '3': 40,
+      '4': 1,
+      '5': 9,
+      '8': {},
+      '10': 'avatarFileId'
+    },
     {'1': 'avatar_url', '3': 5, '4': 1, '5': 9, '8': {}, '10': 'avatarUrl'},
     {'1': 'gender', '3': 6, '4': 1, '5': 9, '8': {}, '10': 'gender'},
     {'1': 'signature', '3': 7, '4': 1, '5': 9, '8': {}, '10': 'signature'},
@@ -45,12 +53,14 @@ final $typed_data.Uint8List modelUserDescriptor = $convert.base64Decode(
     'CglNb2RlbFVzZXISGAoCaWQYASABKANCCNrzGAQYASABUgJpZBInCgdhY2NvdW50GAIgASgJQg'
     '3a8xgJCgdhY2NvdW50UgdhY2NvdW50EjgKDXBhc3N3b3JkX2hhc2gYAyABKAlCE9rzGA8KDXBh'
     'c3N3b3JkX2hhc2hSDHBhc3N3b3JkSGFzaBIeCgRuYW1lGAQgASgJQgra8xgGCgRuYW1lUgRuYW'
-    '1lEi8KCmF2YXRhcl91cmwYBSABKAlCENrzGAwKCmF2YXRhcl91cmxSCWF2YXRhclVybBIkCgZn'
-    'ZW5kZXIYBiABKAlCDNrzGAgKBmdlbmRlclIGZ2VuZGVyEi0KCXNpZ25hdHVyZRgHIAEoCUIP2v'
-    'MYCwoJc2lnbmF0dXJlUglzaWduYXR1cmUSHgoEbW9vZBgIIAEoCUIK2vMYBgoEbW9vZFIEbW9v'
-    'ZBIvCgpjcmVhdGVkX2F0GAkgASgDQhDa8xgMCgpjcmVhdGVkX2F0UgljcmVhdGVkQXQSLwoKdX'
-    'BkYXRlZF9hdBgKIAEoA0IQ2vMYDAoKdXBkYXRlZF9hdFIJdXBkYXRlZEF0Oj/S8xg7CgV1c2Vy'
-    'cxIWCgp1c2Vyc19uYW1lEgRuYW1lEgJpZBIaCg11c2Vyc19hY2NvdW50EgdhY2NvdW50GAE=');
+    '1lEjoKDmF2YXRhcl9maWxlX2lkGCggASgJQhTa8xgQCg5hdmF0YXJfZmlsZV9pZFIMYXZhdGFy'
+    'RmlsZUlkEi8KCmF2YXRhcl91cmwYBSABKAlCENrzGAwKCmF2YXRhcl91cmxSCWF2YXRhclVybB'
+    'IkCgZnZW5kZXIYBiABKAlCDNrzGAgKBmdlbmRlclIGZ2VuZGVyEi0KCXNpZ25hdHVyZRgHIAEo'
+    'CUIP2vMYCwoJc2lnbmF0dXJlUglzaWduYXR1cmUSHgoEbW9vZBgIIAEoCUIK2vMYBgoEbW9vZF'
+    'IEbW9vZBIvCgpjcmVhdGVkX2F0GAkgASgDQhDa8xgMCgpjcmVhdGVkX2F0UgljcmVhdGVkQXQS'
+    'LwoKdXBkYXRlZF9hdBgKIAEoA0IQ2vMYDAoKdXBkYXRlZF9hdFIJdXBkYXRlZEF0Oj/S8xg7Cg'
+    'V1c2VycxIWCgp1c2Vyc19uYW1lEgRuYW1lEgJpZBIaCg11c2Vyc19hY2NvdW50EgdhY2NvdW50'
+    'GAE=');
 
 @$core.Deprecated('Use modelSessionDescriptor instead')
 const ModelSession$json = {

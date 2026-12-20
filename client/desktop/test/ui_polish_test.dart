@@ -50,6 +50,9 @@ class _PolishCore extends FakeCore {
         return media.AssetResponse(
           asset: media.Asset(
             resourceId: (input as media.DownloadRequest).resourceId,
+            fileId: input.resourceId,
+            fileSize: Int64(2048),
+            fileContentType: 'text/plain',
             filename: _filename,
             mediaType: 'text/plain',
             size: Int64(2048),

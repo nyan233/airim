@@ -80,6 +80,13 @@ export const pages = [
     root: true,
   },
   {
+    id: "storage",
+    title: "对象存储",
+    icon: "el-icon-folder-opened",
+    group: "系统运维",
+    description: "配置上传目标和公开资源",
+  },
+  {
     id: "config",
     title: "服务配置",
     icon: "el-icon-setting",

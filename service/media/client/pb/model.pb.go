@@ -23,19 +23,34 @@ const (
 )
 
 type ModelAsset struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	OwnerId       int64                  `protobuf:"varint,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Size          int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
-	MediaType     string                 `protobuf:"bytes,5,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	Filename      string                 `protobuf:"bytes,6,opt,name=filename,proto3" json:"filename,omitempty"`
-	Mode          int64                  `protobuf:"varint,7,opt,name=mode,proto3" json:"mode,omitempty"`
-	NextChunk     int64                  `protobuf:"varint,8,opt,name=next_chunk,json=nextChunk,proto3" json:"next_chunk,omitempty"`
-	Ready         bool                   `protobuf:"varint,9,opt,name=ready,proto3" json:"ready,omitempty"`
-	KeyId         string                 `protobuf:"bytes,10,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OwnerId        int64                  `protobuf:"varint,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	RequestId      string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Size           int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	MediaType      string                 `protobuf:"bytes,5,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Filename       string                 `protobuf:"bytes,6,opt,name=filename,proto3" json:"filename,omitempty"`
+	Mode           int64                  `protobuf:"varint,7,opt,name=mode,proto3" json:"mode,omitempty"`
+	NextChunk      int64                  `protobuf:"varint,8,opt,name=next_chunk,json=nextChunk,proto3" json:"next_chunk,omitempty"`
+	Ready          bool                   `protobuf:"varint,9,opt,name=ready,proto3" json:"ready,omitempty"`
+	KeyId          string                 `protobuf:"bytes,10,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	UploadId       string                 `protobuf:"bytes,11,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	Purpose        string                 `protobuf:"bytes,12,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	State          string                 `protobuf:"bytes,13,opt,name=state,proto3" json:"state,omitempty"`
+	SealedKey      string                 `protobuf:"bytes,14,opt,name=sealed_key,json=sealedKey,proto3" json:"sealed_key,omitempty"`
+	SealedAuth     string                 `protobuf:"bytes,15,opt,name=sealed_auth,json=sealedAuth,proto3" json:"sealed_auth,omitempty"`
+	FileUrl        string                 `protobuf:"bytes,16,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
+	FileSha256     string                 `protobuf:"bytes,17,opt,name=file_sha256,json=fileSha256,proto3" json:"file_sha256,omitempty"`
+	CoverFileId    string                 `protobuf:"bytes,18,opt,name=cover_file_id,json=coverFileId,proto3" json:"cover_file_id,omitempty"`
+	ThumbnailUrl   string                 `protobuf:"bytes,19,opt,name=thumbnail_url,json=thumbnailUrl,proto3" json:"thumbnail_url,omitempty"`
+	Duration       int64                  `protobuf:"varint,20,opt,name=duration,proto3" json:"duration,omitempty"`
+	Width          int64                  `protobuf:"varint,21,opt,name=width,proto3" json:"width,omitempty"`
+	Height         int64                  `protobuf:"varint,22,opt,name=height,proto3" json:"height,omitempty"`
+	NextCheckAt    int64                  `protobuf:"varint,23,opt,name=next_check_at,json=nextCheckAt,proto3" json:"next_check_at,omitempty"`
+	Direct         bool                   `protobuf:"varint,24,opt,name=direct,proto3" json:"direct,omitempty"`
+	UploadDeadline int64                  `protobuf:"varint,25,opt,name=upload_deadline,json=uploadDeadline,proto3" json:"upload_deadline,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ModelAsset) Reset() {
@@ -138,63 +153,116 @@ func (x *ModelAsset) GetKeyId() string {
 	return ""
 }
 
-type ModelChunk struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelChunk) Reset() {
-	*x = ModelChunk{}
-	mi := &file_media_model_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelChunk) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelChunk) ProtoMessage() {}
-
-func (x *ModelChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_media_model_proto_msgTypes[1]
+func (x *ModelAsset) GetUploadId() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelChunk.ProtoReflect.Descriptor instead.
-func (*ModelChunk) Descriptor() ([]byte, []int) {
-	return file_media_model_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ModelChunk) GetKey() string {
-	if x != nil {
-		return x.Key
+		return x.UploadId
 	}
 	return ""
 }
 
-func (x *ModelChunk) GetData() []byte {
+func (x *ModelAsset) GetPurpose() string {
 	if x != nil {
-		return x.Data
+		return x.Purpose
 	}
-	return nil
+	return ""
+}
+
+func (x *ModelAsset) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetSealedKey() string {
+	if x != nil {
+		return x.SealedKey
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetSealedAuth() string {
+	if x != nil {
+		return x.SealedAuth
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetFileUrl() string {
+	if x != nil {
+		return x.FileUrl
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetFileSha256() string {
+	if x != nil {
+		return x.FileSha256
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetCoverFileId() string {
+	if x != nil {
+		return x.CoverFileId
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetThumbnailUrl() string {
+	if x != nil {
+		return x.ThumbnailUrl
+	}
+	return ""
+}
+
+func (x *ModelAsset) GetDuration() int64 {
+	if x != nil {
+		return x.Duration
+	}
+	return 0
+}
+
+func (x *ModelAsset) GetWidth() int64 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *ModelAsset) GetHeight() int64 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *ModelAsset) GetNextCheckAt() int64 {
+	if x != nil {
+		return x.NextCheckAt
+	}
+	return 0
+}
+
+func (x *ModelAsset) GetDirect() bool {
+	if x != nil {
+		return x.Direct
+	}
+	return false
+}
+
+func (x *ModelAsset) GetUploadDeadline() int64 {
+	if x != nil {
+		return x.UploadDeadline
+	}
+	return 0
 }
 
 var File_media_model_proto protoreflect.FileDescriptor
 
 const file_media_model_proto_rawDesc = "" +
 	"\n" +
-	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xe0\x03\n" +
+	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xa4\t\n" +
 	"\n" +
 	"ModelAsset\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
@@ -228,19 +296,46 @@ const file_media_model_proto_rawDesc = "" +
 	"\x05readyR\x05ready\x12#\n" +
 	"\x06key_id\x18\n" +
 	" \x01(\tB\f\xda\xf3\x18\b\n" +
-	"\x06key_idR\x05keyId:D\xd2\xf3\x18@\n" +
-	"\fmedia_assets\x120\n" +
+	"\x06key_idR\x05keyId\x12,\n" +
+	"\tupload_id\x18\v \x01(\tB\x0f\xda\xf3\x18\v\n" +
+	"\tupload_idR\buploadId\x12'\n" +
+	"\apurpose\x18\f \x01(\tB\r\xda\xf3\x18\t\n" +
+	"\apurposeR\apurpose\x12!\n" +
+	"\x05state\x18\r \x01(\tB\v\xda\xf3\x18\a\n" +
+	"\x05stateR\x05state\x12/\n" +
+	"\n" +
+	"sealed_key\x18\x0e \x01(\tB\x10\xda\xf3\x18\f\n" +
+	"\n" +
+	"sealed_keyR\tsealedKey\x122\n" +
+	"\vsealed_auth\x18\x0f \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\vsealed_authR\n" +
+	"sealedAuth\x12)\n" +
+	"\bfile_url\x18\x10 \x01(\tB\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bfile_urlR\afileUrl\x122\n" +
+	"\vfile_sha256\x18\x11 \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\vfile_sha256R\n" +
+	"fileSha256\x127\n" +
+	"\rcover_file_id\x18\x12 \x01(\tB\x13\xda\xf3\x18\x0f\n" +
+	"\rcover_file_idR\vcoverFileId\x128\n" +
+	"\rthumbnail_url\x18\x13 \x01(\tB\x13\xda\xf3\x18\x0f\n" +
+	"\rthumbnail_urlR\fthumbnailUrl\x12*\n" +
+	"\bduration\x18\x14 \x01(\x03B\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bdurationR\bduration\x12!\n" +
+	"\x05width\x18\x15 \x01(\x03B\v\xda\xf3\x18\a\n" +
+	"\x05widthR\x05width\x12$\n" +
+	"\x06height\x18\x16 \x01(\x03B\f\xda\xf3\x18\b\n" +
+	"\x06heightR\x06height\x127\n" +
+	"\rnext_check_at\x18\x17 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rnext_check_atR\vnextCheckAt\x12$\n" +
+	"\x06direct\x18\x18 \x01(\bB\f\xda\xf3\x18\b\n" +
+	"\x06directR\x06direct\x12>\n" +
+	"\x0fupload_deadline\x18\x19 \x01(\x03B\x15\xda\xf3\x18\x11\n" +
+	"\x0fupload_deadlineR\x0euploadDeadline:C\xd2\xf3\x18?\n" +
+	"\vmedia_files\x120\n" +
 	"\x16media_upload_operation\x12\bowner_id\x12\n" +
-	"request_id\x18\x01\"f\n" +
-	"\n" +
-	"ModelChunk\x12$\n" +
-	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
-	"\n" +
-	"record_key\x18\x01R\x03key\x12\x1e\n" +
-	"\x04data\x18\x02 \x01(\fB\n" +
-	"\xda\xf3\x18\x06\n" +
-	"\x04dataR\x04data:\x12\xd2\xf3\x18\x0e\n" +
-	"\fmedia_chunksB5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
+	"request_id\x18\x01B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
 
 var (
 	file_media_model_proto_rawDescOnce sync.Once
@@ -254,10 +349,9 @@ func file_media_model_proto_rawDescGZIP() []byte {
 	return file_media_model_proto_rawDescData
 }
 
-var file_media_model_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_media_model_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_media_model_proto_goTypes = []any{
 	(*ModelAsset)(nil), // 0: airim.media.ModelAsset
-	(*ModelChunk)(nil), // 1: airim.media.ModelChunk
 }
 var file_media_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -278,7 +372,7 @@ func file_media_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_model_proto_rawDesc), len(file_media_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   1,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -15,6 +15,10 @@ option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
 service admin {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc ManageStorage(StorageRequest) returns (StorageResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "storage.go";
+  }
   rpc ListBotDeliveries(MerchantRequest) returns (BotDeliveriesResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "bots.go";
@@ -328,3 +332,17 @@ message MonitorIdentityResponse {
   string login = 2;
   string role = 3;
 }
+
+message StorageRequest {
+  string session_token = 1;
+  string action = 2;
+  string json = 3;
+  optional uint64 version = 4;
+  string reason = 5;
+  string request_id = 6;
+  int64 size = 7;
+  string media_type = 8;
+  string upload_id = 9;
+  string file_id = 10;
+}
+message StorageResponse { airim.common.Status status = 1; uint64 version = 2; string json = 3; }

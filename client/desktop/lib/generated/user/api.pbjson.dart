@@ -62,6 +62,7 @@ const Profile$json = {
     {'1': 'created_at', '3': 7, '4': 1, '5': 3, '10': 'createdAt'},
     {'1': 'updated_at', '3': 8, '4': 1, '5': 3, '10': 'updatedAt'},
     {'1': 'is_bot', '3': 9, '4': 1, '5': 8, '10': 'isBot'},
+    {'1': 'avatar_file_id', '3': 10, '4': 1, '5': 9, '10': 'avatarFileId'},
   ],
 };
 
@@ -71,7 +72,7 @@ final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
     '91cmwYAyABKAlSCWF2YXRhclVybBIWCgZnZW5kZXIYBCABKAlSBmdlbmRlchIcCglzaWduYXR1'
     'cmUYBSABKAlSCXNpZ25hdHVyZRISCgRtb29kGAYgASgJUgRtb29kEh0KCmNyZWF0ZWRfYXQYBy'
     'ABKANSCWNyZWF0ZWRBdBIdCgp1cGRhdGVkX2F0GAggASgDUgl1cGRhdGVkQXQSFQoGaXNfYm90'
-    'GAkgASgIUgVpc0JvdA==');
+    'GAkgASgIUgVpc0JvdBIkCg5hdmF0YXJfZmlsZV9pZBgKIAEoCVIMYXZhdGFyRmlsZUlk');
 
 @$core.Deprecated('Use registerRequestDescriptor instead')
 const RegisterRequest$json = {
@@ -311,6 +312,7 @@ final $typed_data.Uint8List updateProfileRequestDescriptor = $convert.base64Deco
 const ApplyAvatarUploadRequest$json = {
   '1': 'ApplyAvatarUploadRequest',
   '2': [
+    {'1': 'request_id', '3': 4, '4': 1, '5': 9, '10': 'requestId'},
     {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
     {'1': 'size', '3': 2, '4': 1, '5': 3, '10': 'size'},
     {'1': 'media_type', '3': 3, '4': 1, '5': 9, '10': 'mediaType'},
@@ -319,14 +321,28 @@ const ApplyAvatarUploadRequest$json = {
 
 /// Descriptor for `ApplyAvatarUploadRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List applyAvatarUploadRequestDescriptor = $convert.base64Decode(
-    'ChhBcHBseUF2YXRhclVwbG9hZFJlcXVlc3QSIwoNc2Vzc2lvbl90b2tlbhgBIAEoCVIMc2Vzc2'
-    'lvblRva2VuEhIKBHNpemUYAiABKANSBHNpemUSHQoKbWVkaWFfdHlwZRgDIAEoCVIJbWVkaWFU'
-    'eXBl');
+    'ChhBcHBseUF2YXRhclVwbG9hZFJlcXVlc3QSHQoKcmVxdWVzdF9pZBgEIAEoCVIJcmVxdWVzdE'
+    'lkEiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbhISCgRzaXplGAIgASgDUgRz'
+    'aXplEh0KCm1lZGlhX3R5cGUYAyABKAlSCW1lZGlhVHlwZQ==');
 
 @$core.Deprecated('Use applyAvatarUploadResponseDescriptor instead')
 const ApplyAvatarUploadResponse$json = {
   '1': 'ApplyAvatarUploadResponse',
   '2': [
+    {'1': 'avatar_file_id', '3': 4, '4': 1, '5': 9, '10': 'avatarFileId'},
+    {'1': 'upload_id', '3': 5, '4': 1, '5': 9, '10': 'uploadId'},
+    {'1': 'authorization', '3': 6, '4': 1, '5': 9, '10': 'authorization'},
+    {'1': 'aes_key', '3': 7, '4': 1, '5': 12, '10': 'aesKey'},
+    {'1': 'nonce_prefix', '3': 8, '4': 1, '5': 12, '10': 'noncePrefix'},
+    {'1': 'context_id', '3': 9, '4': 1, '5': 12, '10': 'contextId'},
+    {
+      '1': 'plaintext_chunk_size',
+      '3': 10,
+      '4': 1,
+      '5': 3,
+      '10': 'plaintextChunkSize'
+    },
+    {'1': 'upload_deadline', '3': 11, '4': 1, '5': 3, '10': 'uploadDeadline'},
     {'1': 'upload_url', '3': 1, '4': 1, '5': 9, '10': 'uploadUrl'},
     {'1': 'expires_at', '3': 2, '4': 1, '5': 3, '10': 'expiresAt'},
     {
@@ -342,15 +358,21 @@ const ApplyAvatarUploadResponse$json = {
 
 /// Descriptor for `ApplyAvatarUploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List applyAvatarUploadResponseDescriptor = $convert.base64Decode(
-    'ChlBcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEh0KCnVwbG9hZF91cmwYASABKAlSCXVwbG9hZF'
-    'VybBIdCgpleHBpcmVzX2F0GAIgASgDUglleHBpcmVzQXQSLAoGc3RhdHVzGAMgASgLMhQuYWly'
-    'aW0uY29tbW9uLlN0YXR1c1IGc3RhdHVz');
+    'ChlBcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEiQKDmF2YXRhcl9maWxlX2lkGAQgASgJUgxhdm'
+    'F0YXJGaWxlSWQSGwoJdXBsb2FkX2lkGAUgASgJUgh1cGxvYWRJZBIkCg1hdXRob3JpemF0aW9u'
+    'GAYgASgJUg1hdXRob3JpemF0aW9uEhcKB2Flc19rZXkYByABKAxSBmFlc0tleRIhCgxub25jZV'
+    '9wcmVmaXgYCCABKAxSC25vbmNlUHJlZml4Eh0KCmNvbnRleHRfaWQYCSABKAxSCWNvbnRleHRJ'
+    'ZBIwChRwbGFpbnRleHRfY2h1bmtfc2l6ZRgKIAEoA1IScGxhaW50ZXh0Q2h1bmtTaXplEicKD3'
+    'VwbG9hZF9kZWFkbGluZRgLIAEoA1IOdXBsb2FkRGVhZGxpbmUSHQoKdXBsb2FkX3VybBgBIAEo'
+    'CVIJdXBsb2FkVXJsEh0KCmV4cGlyZXNfYXQYAiABKANSCWV4cGlyZXNBdBIsCgZzdGF0dXMYAy'
+    'ABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUgZzdGF0dXM=');
 
 @$core.Deprecated('Use setAvatarRequestDescriptor instead')
 const SetAvatarRequest$json = {
   '1': 'SetAvatarRequest',
   '2': [
     {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
+    {'1': 'avatar_file_id', '3': 3, '4': 1, '5': 9, '10': 'avatarFileId'},
     {'1': 'avatar_url', '3': 2, '4': 1, '5': 9, '10': 'avatarUrl'},
   ],
 };
@@ -358,7 +380,8 @@ const SetAvatarRequest$json = {
 /// Descriptor for `SetAvatarRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List setAvatarRequestDescriptor = $convert.base64Decode(
     'ChBTZXRBdmF0YXJSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbh'
-    'IdCgphdmF0YXJfdXJsGAIgASgJUglhdmF0YXJVcmw=');
+    'IkCg5hdmF0YXJfZmlsZV9pZBgDIAEoCVIMYXZhdGFyRmlsZUlkEh0KCmF2YXRhcl91cmwYAiAB'
+    'KAlSCWF2YXRhclVybA==');
 
 @$core.Deprecated('Use refreshSessionRequestDescriptor instead')
 const RefreshSessionRequest$json = {
@@ -414,6 +437,7 @@ const ActiveSessionDevicesRequest$json = {
   '1': 'ActiveSessionDevicesRequest',
   '2': [
     {'1': 'device_ids', '3': 1, '4': 3, '5': 9, '10': 'deviceIds'},
+    {'1': 'include_expiry', '3': 2, '4': 1, '5': 8, '10': 'includeExpiry'},
   ],
 };
 
@@ -421,7 +445,7 @@ const ActiveSessionDevicesRequest$json = {
 final $typed_data.Uint8List activeSessionDevicesRequestDescriptor =
     $convert.base64Decode(
         'ChtBY3RpdmVTZXNzaW9uRGV2aWNlc1JlcXVlc3QSHQoKZGV2aWNlX2lkcxgBIAMoCVIJZGV2aW'
-        'NlSWRz');
+        'NlSWRzEiUKDmluY2x1ZGVfZXhwaXJ5GAIgASgIUg1pbmNsdWRlRXhwaXJ5');
 
 @$core.Deprecated('Use activeSessionDevicesResponseDescriptor instead')
 const ActiveSessionDevicesResponse$json = {
@@ -436,14 +460,35 @@ const ActiveSessionDevicesResponse$json = {
       '10': 'status'
     },
     {'1': 'device_ids', '3': 2, '4': 3, '5': 9, '10': 'deviceIds'},
+    {
+      '1': 'expires_at',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry',
+      '10': 'expiresAt'
+    },
   ],
+  '3': [ActiveSessionDevicesResponse_ExpiresAtEntry$json],
+};
+
+@$core.Deprecated('Use activeSessionDevicesResponseDescriptor instead')
+const ActiveSessionDevicesResponse_ExpiresAtEntry$json = {
+  '1': 'ExpiresAtEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 3, '10': 'value'},
+  ],
+  '7': {'7': true},
 };
 
 /// Descriptor for `ActiveSessionDevicesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List activeSessionDevicesResponseDescriptor =
-    $convert.base64Decode(
-        'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLm'
-        'NvbW1vbi5TdGF0dXNSBnN0YXR1cxIdCgpkZXZpY2VfaWRzGAIgAygJUglkZXZpY2VJZHM=');
+final $typed_data.Uint8List activeSessionDevicesResponseDescriptor = $convert.base64Decode(
+    'ChxBY3RpdmVTZXNzaW9uRGV2aWNlc1Jlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLm'
+    'NvbW1vbi5TdGF0dXNSBnN0YXR1cxIdCgpkZXZpY2VfaWRzGAIgAygJUglkZXZpY2VJZHMSVgoK'
+    'ZXhwaXJlc19hdBgDIAMoCzI3LmFpcmltLnVzZXIuQWN0aXZlU2Vzc2lvbkRldmljZXNSZXNwb2'
+    '5zZS5FeHBpcmVzQXRFbnRyeVIJZXhwaXJlc0F0GjwKDkV4cGlyZXNBdEVudHJ5EhAKA2tleRgB'
+    'IAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE=');
 
 @$core.Deprecated('Use conversationPreferencesDescriptor instead')
 const ConversationPreferences$json = {
@@ -1308,6 +1353,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.InspectSessionResponse': InspectSessionResponse$json,
   '.airim.user.ActiveSessionDevicesRequest': ActiveSessionDevicesRequest$json,
   '.airim.user.ActiveSessionDevicesResponse': ActiveSessionDevicesResponse$json,
+  '.airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry':
+      ActiveSessionDevicesResponse_ExpiresAtEntry$json,
   '.airim.user.RefreshSessionRequest': RefreshSessionRequest$json,
   '.airim.user.GetConversationPreferencesRequest':
       GetConversationPreferencesRequest$json,

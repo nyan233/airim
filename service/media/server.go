@@ -2,18 +2,17 @@ package media
 
 import (
 	"context"
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/sha256"
-	"encoding/base64"
-	"fmt"
-	"net/http"
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/filetransfer"
 	"github.com/nyan233/airim/infra/rpc"
+	storage "github.com/nyan233/airim/infra/service/storage/client"
+	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
 	message "github.com/nyan233/airim/service/message/client"
@@ -21,21 +20,29 @@ import (
 	timeline "github.com/nyan233/airim/service/timeline/client"
 	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
-const chunkSize = 192 << 10
-const maxSize = 100 << 20
+const chunkSize = filetransfer.CipherChunk
+const maxSize = filetransfer.MaxSize
 
 var resourceID = regexp.MustCompile("^a_[a-f0-9]{32}$")
 var uploadID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
-	db       *db.ORM
-	users    *user.Client
-	messages *message.Client
-	timeline *timeline.Client
-	cipher   cipher.AEAD
-	keyID    string
+	db                       *db.ORM
+	users                    *user.Client
+	messages                 *message.Client
+	timeline                 *timeline.Client
+	cipher                   cipher.AEAD
+	storage                  storeClient
+	applyToken, inspectToken string
+}
+
+type storeClient interface {
+	ApplyUpload(context.Context, *sp.ApplyUploadRequest) (*sp.ApplyUploadResponse, error)
+	ConfirmUpload(context.Context, *sp.UploadRequest) (*sp.UploadResult, error)
+	DeleteObject(context.Context, *sp.UploadRequest) (*sp.UploadResult, error)
 }
 
 func NewFromEnv(ctx context.Context) (_ *Server, err error) {
@@ -54,28 +61,30 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		timeline: timeline.NewClient(os.Getenv("AIRIM_TIMELINE_ADDR")),
 		messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
 	}
-	if raw := os.Getenv("AIRIM_MEDIA_STORAGE_KEY"); raw != "" {
-		key, err := base64.StdEncoding.DecodeString(raw)
-		if err != nil || len(key) != 32 {
-			return nil, fmt.Errorf("AIRIM_MEDIA_STORAGE_KEY must contain 32 base64-encoded bytes")
-		}
-		block, err := aes.NewCipher(key)
-		if err != nil {
+	s.storage = storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
+	if s.applyToken, err = filetransfer.Secret("AIRIM_STORAGE_APPLY_TOKEN"); err != nil {
+		return nil, err
+	}
+	if s.inspectToken, err = filetransfer.Secret("AIRIM_MEDIA_INSPECT_TOKEN"); err != nil {
+		return nil, err
+	}
+	if os.Getenv("AIRIM_MEDIA_STORAGE_KEY") != "" || os.Getenv("AIRIM_MEDIA_STORAGE_KEY_FILE") != "" {
+		if s.cipher, err = filetransfer.Envelope("AIRIM_MEDIA_STORAGE_KEY"); err != nil {
 			return nil, err
 		}
-		s.cipher, err = cipher.NewGCMWithRandomNonce(block)
-		if err != nil {
-			return nil, err
-		}
-		s.keyID = fmt.Sprintf("%x", sha256.Sum256(key))
 	}
 	err = s.db.Migrate(ctx,
-		`CREATE TABLE IF NOT EXISTS media_assets (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
-			request_id TEXT NOT NULL, size INTEGER NOT NULL, media_type TEXT NOT NULL, filename TEXT NOT NULL,
-			mode INTEGER NOT NULL, next_chunk INTEGER NOT NULL, ready BOOLEAN NOT NULL, key_id TEXT NOT NULL)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS media_upload_operation ON media_assets(owner_id, request_id)`,
-		`CREATE TABLE IF NOT EXISTS media_chunks (record_key TEXT PRIMARY KEY, data BLOB NOT NULL)`,
-	)
+		`CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
+ request_id TEXT NOT NULL, size INTEGER NOT NULL, media_type TEXT NOT NULL, filename TEXT NOT NULL,
+ mode INTEGER NOT NULL, next_chunk INTEGER NOT NULL, ready BOOLEAN NOT NULL,key_id TEXT NOT NULL,
+ upload_id TEXT NOT NULL,purpose TEXT NOT NULL,state TEXT NOT NULL,sealed_key TEXT NOT NULL,sealed_auth TEXT NOT NULL,
+ file_url TEXT NOT NULL,file_sha256 TEXT NOT NULL,cover_file_id TEXT NOT NULL,thumbnail_url TEXT NOT NULL,
+ duration INTEGER NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,next_check_at INTEGER NOT NULL,
+ direct BOOLEAN NOT NULL, upload_deadline INTEGER NOT NULL)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_operation ON media_files(owner_id,request_id)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_upload ON media_files(upload_id) WHERE upload_id<>''`,
+		`CREATE INDEX IF NOT EXISTS media_pending ON media_files(next_check_at) WHERE next_check_at>0`,
+		`CREATE TABLE IF NOT EXISTS media_part_hashes (file_id TEXT NOT NULL,part INTEGER NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(file_id,part))`)
 	if err != nil {
 		return nil, err
 	}
@@ -89,8 +98,13 @@ func eq(column string, value any) db.Where {
 }
 
 func assetView(row *model.Asset) *pb.Asset {
-	return &pb.Asset{ResourceId: row.Id, Size: row.Size, MediaType: row.MediaType, Filename: row.Filename,
-		Mode: pb.Mode(row.Mode), Ready: row.Ready, ChunkSize: chunkSize}
+	size := int64(chunkSize)
+	if row.Mode == int64(pb.Mode_MODE_SERVER_ENCRYPTED) {
+		size = filetransfer.PlainChunk
+	}
+	return &pb.Asset{ResourceId: row.Id, FileId: row.Id, Size: row.Size, FileSize: row.Size, MediaType: row.MediaType, FileContentType: row.MediaType,
+		Filename: row.Filename, Mode: pb.Mode(row.Mode), Ready: row.Ready, ChunkSize: size, FileSha256: row.FileSha256, FileUrl: row.FileUrl,
+		ThumbnailUrl: row.ThumbnailUrl, CoverFileId: row.CoverFileId, Duration: row.Duration, Width: row.Width, Height: row.Height, Purpose: row.Purpose, State: row.State}
 }
 
 func (s *Server) user(ctx context.Context, token string) (int64, error) {
@@ -114,8 +128,43 @@ func (s *Server) readable(ctx context.Context, req *pb.DownloadRequest) (*model.
 	if err != nil {
 		return nil, err
 	}
-	if req.GetPostId() != "" {
-		if req.PeerId != 0 || req.GroupId != "" || req.MsgId != 0 {
+	if !resourceID.MatchString(req.GetResourceId()) {
+		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid resource_id")
+	}
+	// A scoped read must always satisfy its source's current policy, even
+	// when the viewer originally uploaded the asset.
+	hasMessage := req.PeerId != 0 || req.GroupId != "" || req.MsgId != 0
+	if req.ParentFileId != "" {
+		parent, err := s.readable(ctx, &pb.DownloadRequest{SessionToken: req.SessionToken, ResourceId: req.ParentFileId, PostId: req.PostId, PeerId: req.PeerId, GroupId: req.GroupId, MsgId: req.MsgId})
+		if err != nil {
+			return nil, err
+		}
+		if parent.CoverFileId != req.ResourceId || req.AvatarUserId != 0 {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "invalid cover reference")
+		}
+		cover, err := findAsset(ctx, s.db, req.ResourceId)
+		if err != nil {
+			return nil, err
+		}
+		if !cover.Ready || cover.Purpose != "cover" || cover.OwnerId != parent.OwnerId {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "unavailable cover")
+		}
+		return cover, nil
+	}
+	switch {
+	case req.AvatarUserId != 0:
+		if hasMessage || req.PostId != "" || req.AvatarUserId < 0 {
+			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "mixed avatar context")
+		}
+		profile, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: req.AvatarUserId})
+		if err != nil {
+			return nil, err
+		}
+		if profile.GetProfile().GetAvatarFileId() != req.ResourceId {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "avatar changed")
+		}
+	case req.PostId != "":
+		if hasMessage {
 			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "mixed media context")
 		}
 		res, err := s.timeline.AuthorizeMedia(ctx, &timelinepb.AuthorizeMediaRequest{ViewerId: user, PostId: req.PostId, ResourceId: req.ResourceId})
@@ -125,24 +174,31 @@ func (s *Server) readable(ctx context.Context, req *pb.DownloadRequest) (*model.
 		if !res.GetAllowed() {
 			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "media access denied")
 		}
-	}
-	row, err := findAsset(ctx, s.db, req.GetResourceId())
-	if err != nil {
-		return nil, err
-	}
-	if req.GetPostId() == "" && user != row.OwnerId {
+	case hasMessage:
+		private := req.PeerId > 0 && req.GroupId == ""
+		group := req.PeerId == 0 && req.GroupId != ""
+		if req.MsgId <= 0 || (!private && !group) {
+			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "message ID and exactly one conversation required")
+		}
 		res, err := s.messages.AuthorizeMedia(ctx, &messagepb.AuthorizeMediaRequest{
-			SessionToken: req.GetSessionToken(), PeerId: req.GetPeerId(), GroupId: req.GetGroupId(), MsgId: req.GetMsgId(), ResourceId: row.Id,
+			SessionToken: req.SessionToken, PeerId: req.PeerId, GroupId: req.GroupId, MsgId: req.MsgId, ResourceId: req.ResourceId,
 		})
 		if err != nil {
 			return nil, err
 		}
-		if !res.Allowed {
+		if !res.GetAllowed() {
 			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "media access denied")
 		}
 	}
+	row, err := findAsset(ctx, s.db, req.ResourceId)
+	if err != nil {
+		return nil, err
+	}
+	if req.AvatarUserId == 0 && !hasMessage && req.PostId == "" && row.OwnerId != user {
+		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "media access denied")
+	}
 	if !row.Ready {
-		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "upload not complete")
+		return s.verify(ctx, row)
 	}
 	return row, nil
 }
@@ -152,7 +208,7 @@ func (s *Server) Get(ctx context.Context, req *pb.DownloadRequest) (*pb.AssetRes
 	if err != nil {
 		return nil, err
 	}
-	return &pb.AssetResponse{Asset: assetView(row)}, nil
+	return s.privateView(row)
 }
 
 func (s *Server) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest) (*pb.ChunkResponse, error) {
@@ -162,7 +218,7 @@ func (s *Server) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest
 	_, authenticated := rpc.IdentityFromContext(ctx)
 	if resource != nil && (authenticated || rpc.HeadersFromContext(ctx).FromService == "gateway" || resource.PostId != "" || req.GetSessionToken() != "") {
 		resource = &pb.DownloadRequest{SessionToken: req.GetSessionToken(), ResourceId: resource.ResourceId, PostId: resource.PostId,
-			PeerId: resource.PeerId, GroupId: resource.GroupId, MsgId: resource.MsgId}
+			PeerId: resource.PeerId, GroupId: resource.GroupId, MsgId: resource.MsgId, AvatarUserId: resource.AvatarUserId, ParentFileId: resource.ParentFileId}
 	}
 	row, err := s.readable(ctx, resource)
 	if err != nil {
@@ -172,21 +228,13 @@ func (s *Server) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest
 	if index < 0 || index >= row.NextChunk {
 		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid chunk index")
 	}
-	id := chunkKey(row.Id, index)
-	stored, err := db.First[model.Chunk](ctx, s.db, eq("record_key", id))
-	if err != nil {
-		return nil, err
-	}
-	if stored == nil {
-		return nil, fmt.Errorf("missing completed media chunk %s", id)
-	}
-	data, err := s.open(row, stored)
+	data, err := s.readChunk(ctx, row, index)
 	return &pb.ChunkResponse{Data: data}, err
 }
 
 func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentRequest) (*pb.AssetResponse, error) {
 	caller := rpc.HeadersFromContext(ctx).FromService
-	if caller != "message" && caller != "timeline" {
+	if caller != "message" && caller != "timeline" && caller != "user" {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "internal method")
 	}
 	row, err := findAsset(ctx, s.db, req.GetResourceId())
@@ -196,40 +244,31 @@ func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentReq
 	if row.OwnerId != req.GetUserId() {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "attachment owner required")
 	}
-	if !row.Ready {
-		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "upload not complete")
+	if (caller == "user" && row.Purpose != "avatar") || (caller != "user" && row.Purpose != "file") {
+		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "file purpose mismatch")
 	}
-	if caller == "timeline" {
-		if pb.Mode(row.Mode) != pb.Mode_MODE_SERVER_ENCRYPTED {
-			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "timeline requires server-encrypted media")
-		}
-		chunk, err := db.First[model.Chunk](ctx, s.db, eq("record_key", chunkKey(row.Id, 0)))
+	if !row.Ready {
+		row, err = s.verify(ctx, row)
 		if err != nil {
 			return nil, err
 		}
-		if chunk == nil {
-			return nil, reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "missing attachment data")
-		}
-		data, err := s.open(row, chunk)
-		if err != nil {
-			return nil, err
-		}
-		actual := http.DetectContentType(data)
-		if actual != row.MediaType || !(strings.HasPrefix(actual, "image/") || strings.HasPrefix(actual, "video/")) {
-			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "attachment type mismatch")
-		}
+	}
+	if caller == "timeline" && (pb.Mode(row.Mode) != pb.Mode_MODE_SERVER_ENCRYPTED || !(strings.HasPrefix(row.MediaType, "image/") || strings.HasPrefix(row.MediaType, "video/"))) {
+		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "timeline requires a verified image or video")
 	}
 	return &pb.AssetResponse{Asset: assetView(row)}, nil
 }
 
-func chunkKey(asset string, index int64) string { return fmt.Sprintf("%s:%d", asset, index) }
-
-func (s *Server) open(row *model.Asset, chunk *model.Chunk) ([]byte, error) {
-	if pb.Mode(row.Mode) == pb.Mode_MODE_CLIENT_ENCRYPTED {
-		return chunk.Data, nil
+func (s *Server) InspectFile(ctx context.Context, r *pb.InspectFileRequest) (*pb.AssetResponse, error) {
+	if !storage.Authorized(s.inspectToken, "inspect", 0, r.GetFileId(), time.Now().Unix()/60, r.GetAuthorization()) {
+		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "admin authorization required")
 	}
-	if s.cipher == nil || row.KeyId != s.keyID {
-		return nil, reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "storage key unavailable")
+	row, err := findAsset(ctx, s.db, r.FileId)
+	if err != nil {
+		return nil, err
 	}
-	return s.cipher.Open(nil, nil, chunk.Data, []byte(chunk.Key))
+	if !row.Ready {
+		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "file not ready")
+	}
+	return s.privateView(row)
 }

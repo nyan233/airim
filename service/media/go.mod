@@ -10,6 +10,7 @@ require (
 	github.com/nyan233/airim/service/timeline v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
+	golang.org/x/image v0.30.0
 	google.golang.org/protobuf v1.36.8
 )
 

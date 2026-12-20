@@ -40,7 +40,7 @@ try {
     }
   }
   if (prometheus) {
-    for (const query of ['up{job="airim-rpc"}', 'airim_gateway_requests_total{job="airim-rpc"}',
+    for (const query of ['count(airim_storage_config_version{job="airim-rpc",service="storage"})', 'up{job="airim-rpc"}', 'airim_gateway_requests_total{job="airim-rpc"}',
       'pg_up{job="postgres"}', 'container_memory_working_set_bytes{job="containers"}']) {
       const url = new URL("/api/v1/query", prometheus);
       url.searchParams.set("query", query + " > 0");

@@ -1,6 +1,6 @@
 # Swarm 部署与扩容
 
-正式部署使用 [stack.yaml](stack.yaml)，包含所有业务服务和基础设施，以及 Grafana、Prometheus、cAdvisor、PostgreSQL exporter、Vector 和 VictoriaLogs。`compose.yaml` 用于本地开发和单机联调。首次部署和旧栈升级前，先准备 [监控数据库、密钥与入口](MONITORING.md)。
+本地联调和正式部署统一使用 Docker Swarm。[stack.yaml](stack.yaml) 包含业务服务和基础设施，以及 Grafana、Prometheus、cAdvisor、PostgreSQL exporter、Vector 和 VictoriaLogs。单节点联调叠加 [stack.local.yaml](stack.local.yaml)，启动命令见[本地开发启动](../../README.md#本地开发启动)。首次部署和旧栈升级前，先准备 [监控数据库、密钥与入口](MONITORING.md)。
 
 ## 发布与启动
 
@@ -12,6 +12,10 @@ export AIRIM_IMAGE_PREFIX=registry.example.com/airim/
 export AIRIM_VERSION=your-release-tag
 export AIRIM_DATA_NODE=your-swarm-node-id
 export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
+export AIRIM_STORAGE_ORIGINS=https://admin.example.com
+# 由运维系统提供以下文件的绝对路径。内容不写入仓库。
+export AIRIM_STORAGE_KEY_FILE AIRIM_STORAGE_APPLY_TOKEN_FILE AIRIM_STORAGE_ADMIN_TOKEN_FILE
+export AIRIM_MEDIA_STORAGE_KEY_FILE AIRIM_MEDIA_INSPECT_TOKEN_FILE
 export AIRIM_CONFIG_REVISION=1
 export PGHOST=pg.example.com PGUSER=airim PGPASSFILE=/secure/path/to/pgpass
 export AIRIM_GRAFANA_PUBLIC_URL=https://admin.example.com/grafana/
@@ -38,13 +42,13 @@ docker buildx build --platform linux/amd64 --push \
   -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
 
 # 在 Swarm manager 使用同一套变量和仓库版本执行。
-docker stack config -c infra/deploy/stack.yaml
+docker stack config -c infra/deploy/stack.yaml > /dev/null
 docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml "$AIRIM_STACK_NAME"
 docker stack services "$AIRIM_STACK_NAME"
 docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 ```
 
-用 `docker node ls` 获取数据节点 ID。清单将 metakv、MQ、storage、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
+用 `docker node ls` 获取数据节点 ID。当前清单将 metakv、MQ、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
 
 基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
@@ -66,7 +70,7 @@ PB 元数据决定 HTTP 路由，不再维护默认业务方法白名单。只�
 
 所有 gateway 实例通过内部 RPC 8083 接收服务目录注册，服务每 10 秒续期。`services.json` 新增了该端口，升级时需递增 `AIRIM_CONFIG_REVISION`，并重新生成和部署各服务；尚未上报元数据的旧节点不能接收 HTTP 转发。目录与限流覆盖保存在 metakv，不能通过公共 HTTP 调用 gateway 的配置 RPC。
 
-Compose / Swarm 增加固定版本的官方 Valkey 镜像，只供内部网络访问，不发布 6379。默认内存上限 256 MiB，使用 noeviction，限流计数不做持久化；管理员配置不存 Valkey。Swarm 必须配置 `AIRIM_VALKEY_PASSWORD`，本地 `.swarm-local.env` 也应增加该变量。Compose 的开发密码仅供本地使用，可通过同名变量替换。
+Swarm 使用固定版本的官方 Valkey 镜像，只供内部网络访问，不发布 6379。默认内存上限 256 MiB，使用 noeviction，限流计数不做持久化。管理员配置不存 Valkey。所有部署都要配置 `AIRIM_VALKEY_PASSWORD`，使用本地脚本时在 `.swarm-local.env` 设置该变量。
 
 网关通过 `AIRIM_GATEWAY_VALKEY_ADDR`（默认 `valkey:6379`）连接共享实例，密码通过 `AIRIM_GATEWAY_VALKEY_PASSWORD` 传入。`AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS` 默认空；只有明确可信的代理来源才允许解析转发 IP。Swarm ingress 或反向代理可能改变来源 IP，应按实际入口拓扑配置，不能信任任意客户端传入的 X-Forwarded-For。
 
@@ -74,7 +78,7 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 
 ### 会话升级与签名密钥
 
-1. 为每个环境生成独立的 `AIRIM_RPC_IDENTITY_KEY`，至少 32 字节。首次部署可用上面的 OpenSSL 命令，后续从密钥管理系统加载相同值。Compose 和 Swarm 的所有网关及业务副本必须使用同一值。缺少有效密钥时网关拒绝启动，业务服务无法验证身份。测试脚本为隔离环境单独生成。
+1. 为每个环境生成独立的 `AIRIM_RPC_IDENTITY_KEY`，至少 32 字节。首次部署可用上面的 OpenSSL 命令，后续从密钥管理系统加载相同值。同一环境的所有网关及业务副本必须使用同一值。缺少有效密钥时网关拒绝启动，业务服务无法验证身份。测试脚本为隔离环境单独生成。
 2. 暂停外部流量，部署新版业务服务及网关并核对服务注册。旧版网关转发令牌，新版转发签名身份，不能混用。旧节点退出后等待目录更新，租约最长 45 秒。核对登录可以匿名调用，未登录访问 `user/GetMyProfile` 返回 401，登录后返回 200，再恢复流量。
 3. 新版只读取 `airim:session:v2:`。v1 限流记录可能包含已注销的会话，不可直接复制。IM 用户、管理员和商户需要重新登录，商户需要轮换机器人程序令牌。v1 的短期记录自然到期，长期令牌的旧键可在确认不回滚后另行清理。
 
@@ -86,7 +90,7 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 
 业务服务、permission 和 MQTT 直接访问 PG。Swarm 使用外部 PostgreSQL，提前创建 `database` 和 `message` 并授予普通应用账号建表、建索引、序列和读写权限。设置 `PGHOST`、`PGUSER`、`PGPASSFILE`，可选 `PGPORT`（5432）、`PGSSLMODE`（verify-full）。pgpass 文件需同时匹配两个库，Swarm 将其挂载为 secret。更新凭据时使用新的 secret 版本。按[连接预算](../database/README.md)设置 `AIRIM_PG_MAX_OPEN`，扩容时注意所有副本的连接数之和。
 
-本地 Compose 使用 postgres:17-bookworm。首次启动生成并安全保存 `AIRIM_PG_PASSWORD`，后续使用同一值。初始脚本只在空的 `postgres-data` 卷执行，创建普通账号 `airim` 和两个库。PG 端口仅在 CI 绑定宿主回环地址。
+单节点 Swarm 也连接外部 PostgreSQL。[CI 集成测试](test-compose.sh)单独创建隔离的 PostgreSQL 容器和测试库，测试端口仅绑定宿主回环地址。
 
 切换前备份原库。旧 PG 已按相同规则分表时直接沿用，主库有未迁移的旧表时按 [Message 迁移步骤](../../service/message/README.md#存量消息迁移) 处理。sokv 数据卷需另行导入 PG。保留旧卷和回滚镜像，停止旧写入，更新所有调用方、注册表和配置版本，验收后移除旧 database 任务。仅重新部署 stack 时注意旧任务可能仍在运行。
 
@@ -119,9 +123,51 @@ Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<ser
 | metakv | 固定一个副本 | 自有 sokv 数据，当前没有复制或共识能力 |
 | mq | 固定一个副本 | 单节点持久化日志及运行所有权；不能将独立副本作为一个逻辑队列扩容 |
 | mqtt | Swarm 支持多副本，`AIRIM_MQTT_REPLICAS` 默认 1 | 各副本使用独立槽位 ID 和可直达的任务地址，共用 PostgreSQL、Valkey 和 metakv，保持主机时钟同步 |
-| storage | 当前固定一个副本 | 文件及上传通道在本地磁盘，另有进程内上传互斥；扩容前需明确共享存储或对象归属、跨实例上传并发和清理规则 |
+| storage | 默认一个副本 | 通过 `AIRIM_STORAGE_REPLICAS` 设置数量。多节点使用 ingress，任务条件更新和确认由 PostgreSQL 协调 |
 
 Swarm 维持副本数不等于数据复制。有本地持久化数据的服务使用独立数据卷，并固定到拥有该卷的节点。默认 local volume 不会自动迁移数据；不能让持久化服务在另一台机器上创建同名空卷后被当作恢复成功。每个存储服务的放置标签只绑定一个数据节点。数据节点故障时服务等待恢复，或经过备份恢复/数据迁移后再变更放置约束。[Swarm 服务的数据卷](https://docs.docker.com/engine/swarm/services/#data-volumes)
+
+### SeaweedFS 与 S3 部署
+
+`storage` 是无本地文件卷的 HTTP 与 RPC 入口。`AIRIM_STORAGE_PUBLIC_URL` 必须从客户端可达，反向代理须保留 Host 和 Authorization。`AIRIM_STORAGE_ORIGINS` 是允许跨域访问的管理台和浏览器客户端源，多个源用逗号分隔。`media` 在 overlay 内经 `http://storage:8081` 访问文件入口，使用原始 Host。对外只发布文件入口。
+
+#### 共享密钥
+
+在 Swarm manager 上设置下列变量，值为受保护文件的路径。所有文件分别生成，切勿放入 Git、镜像或日志。对同一用途的所有副本挂载同一个 Swarm secret。
+
+| 路径变量 | 读取方 | 文件内容 |
+| --- | --- | --- |
+| `AIRIM_STORAGE_KEY_FILE` | storage | 32 随机字节的标准 Base64，封装对象存储凭据和固定下载凭据 |
+| `AIRIM_MEDIA_STORAGE_KEY_FILE` | media | 另外 32 随机字节的标准 Base64，封装每个文件的密钥和下载凭据 |
+| `AIRIM_STORAGE_APPLY_TOKEN_FILE` | storage、media | IM 桶内网授权，独立随机令牌 |
+| `AIRIM_STORAGE_ADMIN_TOKEN_FILE` | storage、admin | 管理配置与后台桶内网授权，独立随机令牌 |
+| `AIRIM_MEDIA_INSPECT_TOKEN_FILE` | media、admin | 授权审计读取 IM 文件，独立随机令牌 |
+
+封装密钥应随历史数据备份。替换厂商密钥时在管理页创建新的存储目标，保留仍有引用的凭据。在未完成旧数据重新封装前，不能替换已有的封装密钥。
+
+#### 单机与多节点
+
+单机叠加 [stack.local.yaml](stack.local.yaml)，运行一个 `weed server -s3`。只有 `storage` 和 SeaweedFS 接入专用网络。单机和多节点的 `AIRIM_VOLUME_MAX` 默认均为每个卷服务 32 个卷。为元数据、各桶和副本预留可写卷与磁盘空间。新增目标的连接测试失败时，检查 Master 和 Volume Server 日志中是否有 `failed to find writable volumes`，确认容量后再切换。
+
+单机和多节点都要提供以下两个 secret 文件。
+
+- `AIRIM_SEAWEED_FILER_FILE` 指向 `filer.toml`。用当前镜像的 `weed scaffold -config=filer` 模板，仅启用 `[postgres2]`，保留建表模板。指向已有 PostgreSQL 的独立库 `seaweedfs_filer` 和登录角色 `seaweedfs_filer_rw`，只授予该库所需权限。Filer 使用 `saveToFilerLimit=0`，文件内容保存在 Volume Server。[Valkey 临时库](../../docs/STORAGE.md#复用-postgresql-与-valkey)按需启用。
+- `AIRIM_SEAWEED_S3_FILE` 指向 [S3 身份配置](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)。预建 IM 和后台两个私有桶，各配置独立的读、写、列举和分段操作凭据。关闭匿名访问，业务身份不使用集群管理权限。配置文件仅挂载到 S3 网关或单机合并任务。
+
+多节点自建时使用独立 [SeaweedFS stack](stack.seaweedfs.yaml)。模板按同机架三台主机设计，复制策略为 `002`。把三台主机的 `airim.seaweed` 标签分别设为 `1`、`2`、`3`，至少两台主机设置 `airim.infra=true`。首次部署创建专用 overlay，之后复用。若使用自定义网络名，统一设置 `AIRIM_ORIGIN_NETWORK`。
+
+```sh
+docker network create --driver overlay airim-file-origin
+docker stack deploy -c infra/deploy/stack.seaweedfs.yaml airim-files
+docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml -c infra/deploy/stack.origin.yaml "$AIRIM_STACK_NAME"
+```
+
+#### 配置与验收
+
+1. 云上只需要 [stack.yaml](stack.yaml)，在 COS、OSS 或 Amazon S3 预建不同的私有桶。自建的默认端点是 `http://seaweedfs:8333`，其他端点须列入 `AIRIM_STORAGE_ENDPOINTS`。自建 S3 端口不对外发布。
+2. 进入「系统运维 → 对象存储」，创建 IM 和后台目标，填写访问凭据、区域和桶，测试连接，填写原因后保存。服务通过 `config.NewJsonConfig` 订阅 `config/storage/object_storage`。观察各副本加载的版本，未配置时新上传不可用。
+3. 上传一张头像和一个超过 6 MiB 的附件，检查旧链接和新上传的目标。模拟上传后客户端退出、MQ 暂时不可用和源站回执丢失。核对[自动确认](../../docs/STORAGE.md#自动确认与失败恢复)和[超时清理](../../docs/STORAGE.md#上传超时与清理)。
+4. 首次切换开发环境按[首次部署流程](../../docs/STORAGE.md#开发环境首次部署对象存储版本)重建业务库。服务启动不会清空数据。保留 Filer、Grafana 和其他应用的库。
 
 ## 镜像、配置与启动
 
@@ -133,7 +179,7 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 
 ### MQTT 扩容与升级
 
-客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。Compose 和使用 host 端口的 `stack.local.yaml` 保持单副本。
+客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。使用 host 端口的 `stack.local.yaml` 保持单副本。
 
 从旧版上下线事件方案升级时，先停止旧的 MQTT 发布者，等已有事件处理完，再一起切换 MQTT、user 及使用推送客户端的 message、contact、timeline 等服务。使用 `stop-first`，避免同一槽位有两个活跃实例。旧版投递端依赖已移除的 user 路由接口。确认旧实例退出后可停用旧订阅 `user.mqtt-presence.v1`。升级沿用原设备凭据和 `mqtt_devices`，旧表保留供回退。详见[设备缓存与升级](../service/mqtt/README.md#设备缓存与升级)。
 
@@ -152,7 +198,7 @@ docker service logs --tail 100 -f airim_gateway
 docker service rollback airim_gateway
 ```
 
-发布验收检查任务收敛、应用健康、任务 DNS、监控目标及实际请求。滚动更新时验证排空、旧 IP 移除及新任务接收请求。备份分别覆盖 PostgreSQL、metakv、MQ 和 storage 的数据，以及配套镜像和配置版本。
+发布验收检查任务收敛、应用健康、任务 DNS、监控目标及实际请求。滚动更新时验证排空、旧 IP 移除及新任务接收请求。备份分别覆盖 PostgreSQL、metakv、MQ、SeaweedFS 文件卷和封装密钥，以及配套镜像和配置版本。
 
 ## 迁移顺序与验收
 
@@ -177,16 +223,16 @@ docker service logs --since 10m "${AIRIM_STACK_NAME}_vector"
 
 本地四个入口使用 Swarm 的 `mode: host` 发布端口，避免 Colima 自动将 ingress 的 IPv6 监听转发到不可用的 IPv6 路由；服务之间仍走 overlay 网络。该覆盖配置面向单节点、单副本测试。storage URL 在本地覆盖文件中直接插值，避免当前 `docker stack` 对带连字符的必填变量说明解析错误。
 
-安装工具时关闭 Homebrew 的安装后自动清理：
+本机脚本的 `build` 子命令用 `docker build` 逐个构建镜像，`up` 子命令通过 `docker stack deploy` 部署到 Swarm。安装工具时关闭 Homebrew 的安装后自动清理。
 
 ```sh
-HOMEBREW_NO_INSTALL_CLEANUP=1 brew install colima docker docker-buildx docker-compose
+HOMEBREW_NO_INSTALL_CLEANUP=1 brew install colima docker docker-buildx
 colima start airim --cpu 6 --memory 8 --disk 40 --vm-type vz --runtime docker --mount none --ssh-config=false
 ```
 
 Docker CLI 在 `~/.docker/config.json` 的 `cliPluginsExtraDirs` 中加入 `/opt/homebrew/lib/docker/cli-plugins`，保留文件中其他设置。首次部署前，在专用引擎初始化 Swarm，并配置支持 `io_uring` 的 seccomp 默认规则。当前机器的 `/etc/docker/airim-seccomp.json` 使用与 `test-compose.sh` 相同的固定 Moby profile，只追加 `io_uring_setup`、`io_uring_enter` 和 `io_uring_register`。Colima profile 的 `docker.seccomp-profile` 指向该文件；该设置只影响专用 VM 中的 Docker 引擎。
 
-`infra/deploy/.swarm-local.env` 保存本地镜像版本、访问地址、storage 申请凭证及媒体加密密钥，权限为 0600，并已加入 Git 忽略。需要保留此文件和数据卷一起使用，不能每次部署重新生成媒体密钥。首次初始化的 root 管理员默认密码为 `123456`，登录后必须改密。
+`infra/deploy/.swarm-local.env` 保存本地镜像版本、访问地址、Swarm secret 的文件路径，权限为 0600，并已加入 Git 忽略。需要保留此文件和数据卷一起使用，不能每次部署重新生成媒体密钥。首次使用 root 管理员登录后立即修改初始密码。
 
 本机通过 `AIRIM_BUILD_PROXY=http://192.168.5.2:7897` 将宿主机代理传给构建步骤，解决容器无法直连 Go 模块源的问题。此值只保存在本地 env 文件中；代理端口变化时同步修改，不需要代理时可去掉此设置。本地 Prometheus 固定为支持 ARM64 的 `v3.5.0`，指标和日志分别限制为 512 MB 和 1 GB，并保留 3 天。
 
