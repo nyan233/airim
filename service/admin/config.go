@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Server) configPath(service, name string) (string, error) {
+	if service == "storage" && name == "object_storage" {
+		return "", reject(pb.ErrorCode_ADMIN_FORBIDDEN, "use the dedicated storage page")
+	}
 	for _, item := range s.registry {
 		if item.Service == service {
 			path, err := config.JSONConfigPath(service, name)

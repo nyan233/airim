@@ -38,6 +38,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "admin",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "ManageStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListBotDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RetryBotDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CreateMerchant", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -81,6 +82,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ExecuteSQL", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) ManageStorage(ctx *lrpcctx.Context, req *pb.StorageRequest) (*pb.StorageResponse, error) {
+	response, err := m.server.ManageStorage(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) ListBotDeliveries(ctx *lrpcctx.Context, req *pb.MerchantRequest) (*pb.BotDeliveriesResponse, error) {

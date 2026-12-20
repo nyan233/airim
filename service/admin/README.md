@@ -47,3 +47,16 @@ IM 用户注册需要管理员生成的一次性邀请码。管理台可以单�
 写入或修改表结构须显式提交 `write=true` 和非空的 `reason`（最多 512 字节）。成功后记录管理员 ID、库名和原因。SQL 和结果集不写入 RPC 快照。不要将敏感数据填入审计原因。
 
 网关响应保留源服务、错误码和说明。Go 调用方可用 `errors.As` 取出 `*rpc.RemoteError`。接口字段见 [admin PB](../../pb/admin/api.proto)。
+
+## 对象存储
+
+工作台的「系统运维 → 对象存储」通过 `admin.ManageStorage` 访问内部 RPC。`storage/object_storage` 不允许通过通用服务配置读写。首次配置与启动密钥见[部署说明](../../infra/deploy/README.md#seaweedfs-与-s3-部署)。
+
+| 权限 | 操作 |
+| --- | --- |
+| `admin.storage.read` | 读取脱敏配置和副本版本 |
+| `admin.storage.write` | 测试连接、保存新目标与业务路由。保存需要当前版本和原因 |
+| `admin.storage.upload` | 申请、确认后台公开文件，不经过 media |
+| `admin.media.read` | 凭文件 ID 和访问原因审计读取 IM 文件，不返回 E2EE 明文密钥 |
+
+配置写入只影响新上传。保留旧凭据以支持历史下载。IM 审计读取使用独立授权，浏览器验证普通文件的 AES-GCM 标签和 SHA-256 后才交付文件。

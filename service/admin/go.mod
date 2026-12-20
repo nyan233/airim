@@ -7,6 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/bot v0.0.0
+	github.com/nyan233/airim/service/media v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
@@ -27,7 +28,6 @@ require (
 	github.com/lesismal/nbio v1.7.2 // indirect
 	github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/nyan233/airim/service/media v0.0.0 // indirect
 	github.com/nyan233/airim/service/message v0.0.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.3.1 // indirect
 	github.com/prometheus/client_golang v1.23.2 // indirect
