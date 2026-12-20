@@ -3,8 +3,8 @@ package core
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
+	"github.com/nyan233/airim/infra/filetransfer"
 	"image"
 	"image/color"
 	"image/gif"
@@ -78,24 +78,23 @@ func TestUploadAvatarPersistsProfileWithoutChangingCredentials(t *testing.T) {
 
 func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 	t.Helper()
-	var storageURL string
+	k := filetransfer.NewKey()
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != "POST" || req.URL.Path != "/base/uploads/credential" || req.Header.Get("Content-Type") != mediaType {
+		if req.Method != "PUT" || req.URL.Path != "/base/uploads/credential" || req.Header.Get("Content-Type") != "application/octet-stream" {
 			t.Errorf("unexpected upload request: %s %s", req.Method, req.URL.Path)
 		}
-		if req.Header.Get("Authorization") != "" || req.Header.Get("Cookie") != "" {
+		if req.Header.Get("Authorization") != "Bearer grant" || req.Header.Get("Cookie") != "" {
 			t.Error("credentials leaked to storage")
 		}
 		body, err := io.ReadAll(req.Body)
-		if err != nil || !bytes.Equal(body, data) || req.ContentLength != int64(len(data)) {
-			t.Error("uploaded bytes differ from selected avatar")
+		plain, e := k.Transform(int64(len(data)), 0, body, true)
+		if err != nil || e != nil || !bytes.Equal(plain, data) || bytes.Equal(body, data) {
+			t.Error("invalid encrypted avatar")
 		}
-		body, _ = json.Marshal(map[string]string{"url": storageURL + "/base/objects/avatar"})
 		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write(body)
 	}))
 	defer storage.Close()
-	storageURL = storage.URL
+
 	store := NewMemoryStore()
 	var routes []string
 	r := avatarRuntime(t, store, func(_ context.Context, req proto.Message, route string) (proto.Message, error) {
@@ -106,13 +105,13 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 			if apply.SessionToken != "session" || apply.MediaType != mediaType || apply.Size != int64(len(data)) {
 				t.Fatalf("invalid upload authorization: %v", apply)
 			}
-			return &userpb.ApplyAvatarUploadResponse{UploadUrl: storage.URL + "/base/uploads/credential", ExpiresAt: time.Now().Add(time.Minute).Unix()}, nil
+			return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, Authorization: "Bearer grant", UploadUrl: storage.URL + "/base/uploads/credential", ExpiresAt: time.Now().Add(time.Minute).Unix()}, nil
 		case "user/SetAvatar":
 			set := req.(*userpb.SetAvatarRequest)
-			if set.SessionToken != "session" || set.AvatarUrl != storage.URL+"/base/objects/avatar" {
+			if set.SessionToken != "session" || set.AvatarFileId != "test-id" || set.AvatarUrl != "" {
 				t.Fatal("avatar update used the wrong identity or URL")
 			}
-			return &userpb.ProfileResponse{Profile: &userpb.Profile{Id: 100, Name: "unchanged name", AvatarUrl: set.AvatarUrl}}, nil
+			return &userpb.ProfileResponse{Profile: &userpb.Profile{Id: 100, Name: "unchanged name", AvatarFileId: set.AvatarFileId, AvatarUrl: storage.URL + "/thumb/preview.file"}}, nil
 		default:
 			t.Fatalf("unexpected route %s", route)
 			return nil, nil
@@ -146,7 +145,7 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 	data := avatarPNG(t, 8, 8)
 	for _, mode := range []string{"http", "redirect", "malformed", "oversized", "foreign-url", "expired", "save", "wrong-account"} {
 		t.Run(mode, func(t *testing.T) {
-			var storageURL string
+			k := filetransfer.NewKey()
 			var uploadCalls, saveCalls int
 			storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				uploadCalls++
@@ -162,12 +161,11 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 				case "foreign-url":
 					_, _ = w.Write([]byte(`{"url":"https://evil.invalid/objects/a"}`))
 				default:
-					body, _ := json.Marshal(map[string]string{"url": storageURL + "/objects/avatar"})
-					_, _ = w.Write(body)
+					w.WriteHeader(http.StatusCreated)
 				}
 			}))
 			defer storage.Close()
-			storageURL = storage.URL
+
 			serviceErr := errors.New("save rejected")
 			store := NewMemoryStore()
 			r := avatarRuntime(t, store, func(_ context.Context, request proto.Message, route string) (proto.Message, error) {
@@ -176,7 +174,7 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 					if mode == "expired" {
 						expires = 1
 					}
-					return &userpb.ApplyAvatarUploadResponse{UploadUrl: storage.URL + "/uploads/secret-token", ExpiresAt: expires}, nil
+					return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, Authorization: "Bearer grant", UploadUrl: storage.URL + "/uploads/secret-token", ExpiresAt: expires}, nil
 				}
 				saveCalls++
 				if mode == "save" {
