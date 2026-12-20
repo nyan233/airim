@@ -7,20 +7,35 @@ import (
 )
 
 type Asset struct {
-	Id        string
-	OwnerId   int64
-	RequestId string
-	Size      int64
-	MediaType string
-	Filename  string
-	Mode      int64
-	NextChunk int64
-	Ready     bool
-	KeyId     string
+	Id             string
+	OwnerId        int64
+	RequestId      string
+	Size           int64
+	MediaType      string
+	Filename       string
+	Mode           int64
+	NextChunk      int64
+	Ready          bool
+	KeyId          string
+	UploadId       string
+	Purpose        string
+	State          string
+	SealedKey      string
+	SealedAuth     string
+	FileUrl        string
+	FileSha256     string
+	CoverFileId    string
+	ThumbnailUrl   string
+	Duration       int64
+	Width          int64
+	Height         int64
+	NextCheckAt    int64
+	Direct         bool
+	UploadDeadline int64
 }
 
 var tableForAsset = database.Table{
-	Name: "media_assets",
+	Name: "media_files",
 	Columns: []database.Column{
 		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
 		{Name: "owner_id", Field: "OwnerId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
@@ -32,6 +47,21 @@ var tableForAsset = database.Table{
 		{Name: "next_chunk", Field: "NextChunk", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "ready", Field: "Ready", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "key_id", Field: "KeyId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "upload_id", Field: "UploadId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "purpose", Field: "Purpose", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "state", Field: "State", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "sealed_key", Field: "SealedKey", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "sealed_auth", Field: "SealedAuth", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "file_url", Field: "FileUrl", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "file_sha256", Field: "FileSha256", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "cover_file_id", Field: "CoverFileId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "thumbnail_url", Field: "ThumbnailUrl", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "duration", Field: "Duration", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "width", Field: "Width", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "height", Field: "Height", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "next_check_at", Field: "NextCheckAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "direct", Field: "Direct", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "upload_deadline", Field: "UploadDeadline", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "media_upload_operation", Columns: []string{"owner_id", "request_id"}, Unique: true},
@@ -39,18 +69,3 @@ var tableForAsset = database.Table{
 }
 
 func (Asset) DatabaseTable() *database.Table { return &tableForAsset }
-
-type Chunk struct {
-	Key  string
-	Data []byte
-}
-
-var tableForChunk = database.Table{
-	Name: "media_chunks",
-	Columns: []database.Column{
-		{Name: "record_key", Field: "Key", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "data", Field: "Data", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (Chunk) DatabaseTable() *database.Table { return &tableForChunk }
