@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package airim.media;
 import "common/error.proto";
+import "infra/mq/api.proto";
 import "options/method.proto";
 option go_package = "github.com/nyan233/airim/service/media/client/pb;pb";
 
@@ -11,6 +12,17 @@ service media {
   rpc UploadAsBot(BotUploadRequest) returns (UploadResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "bot.go";
+  }
+  rpc PreUpload(BeginUploadRequest) returns (UploadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "upload.go";
+  }
+  rpc HandleStorage(airim.mq.DeliveryRequest) returns (airim.mq.DeliveryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "worker.go";
+  }
+  rpc InspectFile(InspectFileRequest) returns (AssetResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
   rpc BeginUpload(BeginUploadRequest) returns (UploadResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
@@ -41,6 +53,8 @@ enum ErrorCode {
   MEDIA_NOT_FOUND = 10002;
   MEDIA_CONFLICT = 10003;
   MEDIA_UNAVAILABLE = 10004;
+  MEDIA_EXPIRED = 10005;
+  MEDIA_REJECTED = 10006;
 }
 
 enum Mode { MODE_UNSPECIFIED = 0; MODE_SERVER_ENCRYPTED = 1; MODE_CLIENT_ENCRYPTED = 2; }
@@ -52,6 +66,26 @@ message Asset {
   Mode mode = 5;
   bool ready = 6;
   int64 chunk_size = 7;
+  string file_url = 8;
+  string file_sha256 = 9;
+  string thumbnail_url = 10;
+  string cover_file_id = 11;
+  int64 duration = 12;
+  int64 width = 13;
+  int64 height = 14;
+  string file_id = 15;
+  int64 file_size = 16;
+  string file_content_type = 17;
+  DownloadAuth download_auth = 18;
+  bytes decrypt_key = 19;
+  Encryption encryption = 20;
+  string purpose = 21;
+  string state = 22;
+}
+message DownloadAuth { map<string,string> headers = 1; }
+message Encryption { bytes nonce_prefix = 1; bytes context_id = 2; int64 plaintext_chunk_size = 3; int32 version = 4; }
+message UploadPart {
+  int32 number = 1; string upload_url = 2; string authorization = 3; int64 size = 4; bool uploaded = 5;
 }
 message BeginUploadRequest {
   string session_token = 1;
@@ -60,10 +94,17 @@ message BeginUploadRequest {
   string media_type = 4;
   string filename = 5;
   Mode mode = 6;
+  string purpose = 7;
+  string file_sha256 = 8;
+  string cover_file_id = 9;
+  int64 duration = 10;
 }
 message UploadChunkRequest { string session_token = 1; string resource_id = 2; int64 index = 3; bytes data = 4; }
-message CompleteUploadRequest { string session_token = 1; string resource_id = 2; }
-message UploadResponse { airim.common.Status status = 1; Asset asset = 2; int64 next_chunk = 3; }
+message CompleteUploadRequest { string session_token = 1; string resource_id = 2; string upload_id = 3; }
+message UploadResponse { airim.common.Status status = 1; Asset asset = 2; int64 next_chunk = 3;
+  string upload_id = 4; int64 upload_deadline = 5; int64 expires_at = 6;
+  bytes aes_key = 7; Encryption encryption = 8; repeated UploadPart parts = 9;
+}
 message BotUploadRequest {
   int64 bot_user_id = 1;
   BeginUploadRequest begin = 2;
@@ -73,9 +114,10 @@ message BotUploadRequest {
 message DownloadRequest {
   string session_token = 1; string resource_id = 2;
   int64 peer_id = 3; string group_id = 4; int64 msg_id = 5;
-  string post_id = 6;
+  string post_id = 6; int64 avatar_user_id = 7; string parent_file_id = 8;
 }
 message DownloadChunkRequest { DownloadRequest resource = 1; int64 index = 2; string session_token = 3; }
 message AssetResponse { airim.common.Status status = 1; Asset asset = 2; }
 message ChunkResponse { airim.common.Status status = 1; bytes data = 2; }
 message CheckAttachmentRequest { string resource_id = 1; int64 user_id = 2; }
+message InspectFileRequest { string file_id = 1; string authorization = 2; }

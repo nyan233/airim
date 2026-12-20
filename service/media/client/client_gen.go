@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/media/client/pb"
 )
 
@@ -34,6 +35,30 @@ func NewClient(addr string, options ...Option) *Client {
 func (c *Client) UploadAsBot(ctx context.Context, req *pb.BotUploadRequest) (*pb.UploadResponse, error) {
 	response := new(pb.UploadResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "media", "UploadAsBot", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) PreUpload(ctx context.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
+	response := new(pb.UploadResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "media", "PreUpload", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) HandleStorage(ctx context.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response := new(pb2.DeliveryResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "media", "HandleStorage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) InspectFile(ctx context.Context, req *pb.InspectFileRequest) (*pb.AssetResponse, error) {
+	response := new(pb.AssetResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "media", "InspectFile", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil
