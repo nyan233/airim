@@ -38,3 +38,27 @@ func (c *Client) ApplyUpload(ctx context.Context, req *pb.ApplyUploadRequest) (*
 	}
 	return response, nil
 }
+
+func (c *Client) ConfirmUpload(ctx context.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
+	response := new(pb.UploadResult)
+	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "ConfirmUpload", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) DeleteObject(ctx context.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
+	response := new(pb.UploadResult)
+	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "DeleteObject", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ManageStorage(ctx context.Context, req *pb.ConfigRequest) (*pb.ConfigResponse, error) {
+	response := new(pb.ConfigResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "ManageStorage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
