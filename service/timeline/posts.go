@@ -68,18 +68,31 @@ func references(content *pb.PostContent) ([]model.Reference, error) {
 	return refs, nil
 }
 
-func (q *query) checkAsset(ref model.Reference) error {
-	res, err := q.media.CheckAttachment(q.ctx, &mediapb.CheckAttachmentRequest{ResourceId: ref.ResourceId, UserId: q.viewer})
-	if err != nil {
-		return err
-	}
-	a := res.GetAsset()
-	prefix := "image/"
-	if ref.Purpose == "video" {
-		prefix = "video/"
-	}
-	if !a.GetReady() || a.ResourceId != ref.ResourceId || a.Mode != mediapb.Mode_MODE_SERVER_ENCRYPTED || !strings.HasPrefix(a.MediaType, prefix) || a.Size <= 0 || a.Size > 100<<20 {
-		return invalid("invalid timeline attachment")
+// CheckAttachment verifies the video owner and readiness. media records a
+// cover only after verifying its owner, purpose and readiness at reservation.
+// Older videos without a linked cover may still refer to a standalone image.
+func (q *query) checkAssets(refs []model.Reference, coverID string) error {
+	var verifiedCover string
+	for _, ref := range refs {
+		if ref.Purpose == "cover" && verifiedCover != "" && ref.ResourceId == verifiedCover {
+			continue
+		}
+		res, err := q.media.CheckAttachment(q.ctx, &mediapb.CheckAttachmentRequest{ResourceId: ref.ResourceId, UserId: q.viewer})
+		if err != nil {
+			return err
+		}
+		a := res.GetAsset()
+		prefix := "image/"
+		if ref.Purpose == "video" {
+			prefix = "video/"
+			verifiedCover = a.GetCoverFileId()
+			if verifiedCover != "" && verifiedCover != coverID {
+				return invalid("video cover mismatch")
+			}
+		}
+		if !a.GetReady() || a.ResourceId != ref.ResourceId || a.Mode != mediapb.Mode_MODE_SERVER_ENCRYPTED || !strings.HasPrefix(a.MediaType, prefix) || a.Size <= 0 || a.Size > 100<<20 {
+			return invalid("invalid timeline attachment")
+		}
 	}
 	return nil
 }
@@ -92,10 +105,8 @@ func (s *Server) PublishPost(ctx context.Context, req *pb.PublishPostRequest) (*
 		if err != nil {
 			return err
 		}
-		for _, ref := range refs {
-			if err = q.checkAsset(ref); err != nil {
-				return err
-			}
+		if err = q.checkAssets(refs, req.Content.GetVideo().GetCoverId()); err != nil {
+			return err
 		}
 		id, err := randomID()
 		if err != nil {
