@@ -35,6 +35,7 @@ extension ErrorMessages on AppLocalizations {
       return switch (error) {
         ClientIssue.badPrivateAttachment => badPrivateAttachment,
         ClientIssue.fileSizeLimit => fileSizeLimit,
+        ClientIssue.coverSizeLimit => coverSizeLimit,
         ClientIssue.incompleteRead => incompleteRead,
         ClientIssue.fileChanged => fileChanged,
         ClientIssue.uploadCancelled => uploadCancelled,
@@ -144,6 +145,8 @@ extension ErrorMessages on AppLocalizations {
         media.ErrorCode.MEDIA_NOT_FOUND => mediaMissing,
         media.ErrorCode.MEDIA_CONFLICT => conflict,
         media.ErrorCode.MEDIA_UNAVAILABLE => mediaUnavailable,
+        media.ErrorCode.MEDIA_EXPIRED => mediaExpired,
+        media.ErrorCode.MEDIA_REJECTED => mediaRejected,
         _ => unknown,
       },
       'key' => switch (keys.ErrorCode.valueOf(error.code)) {

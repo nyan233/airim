@@ -2,6 +2,7 @@
 enum ClientIssue implements Exception {
   badPrivateAttachment,
   fileSizeLimit,
+  coverSizeLimit,
   incompleteRead,
   fileChanged,
   uploadCancelled,

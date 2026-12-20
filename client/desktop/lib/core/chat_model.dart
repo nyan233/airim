@@ -669,10 +669,7 @@ class ChatModel extends ChangeNotifier {
             clientMsgId: id,
             kind: attachment.kind,
             content: msg.MessageContent(
-              media: msg.MediaContent(
-                resourceId: attachment.resourceId,
-                caption: attachment.filename,
-              ),
+              media: msg.MediaContent(resourceId: attachment.resourceId),
             ),
           )
         : await privacy.seal(
