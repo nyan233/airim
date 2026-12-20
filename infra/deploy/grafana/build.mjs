@@ -171,6 +171,36 @@ board("postgres", "PostgreSQL", [
   ["数据库大小", "bytes", [["{{datname}}", series("pg_database_size_bytes",pg)]]],
 ]);
 
+const storage = selected(service("storage"));
+const storeRate = (name, by, filter) => throughput("airim_storage_" + name + "_total", storage, by, filter);
+const originErrors = 'status=~"transport|[45]..",status!="404"';
+const storeIdle = expr => idle(expr, storage);
+const backlog = queue => "max(" + series("airim_storage_backlog", storage, 'queue="' + queue + '"') + ")";
+board("storage", "文件存储", [instance(service("storage"))], [
+  ["正在上传的分段", "short", gauge("storage_uploads_in_flight", storage)],
+  ["上传吞吐", "Bps", countRate("storage_upload_bytes", storage), "按已入库的分段回执计数，包含后来超时的上传。"],
+  ["下载吞吐", "Bps", countRate("storage_download_bytes", storage), "实际写出的文件数据，包含 Range 续传。"],
+  ["S3 异常请求", "reqps", storeIdle(storeRate("origin_requests", "", originErrors)), "包括传输错误、4xx 和 5xx。合并前可能正常返回 404，在下方按状态查看。"],
+], [
+  ["文件入口 · 请求和状态", "reqps", [["{{operation}} · {{status}}", storeRate("http_requests", "operation,status")]]],
+  ["文件入口 · P95 耗时", "s", [["{{operation}}", quantile("storage_http", storage, .95, "operation")]], "包含请求和响应数据传输。"],
+  ["上传结果与清理 · 按业务", "ops", [["{{scope}} · {{event}}", storeRate("tasks", "scope,event")]], "确认、超时、删除和清理分别计数。一次任务可以先超时再清理。"],
+  ["文件访问异常", "reqps", [
+    ["鉴权拒绝", storeIdle(storeRate("http_requests", "", 'status="403"'))],
+    ["上传冲突", storeIdle(storeRate("http_requests", "", 'status="409"'))],
+    ["入口 5xx", storeIdle(storeRate("http_requests", "", httpErrors))],
+    ["下载流中断", countRate("storage_download_interruptions", storage)],
+  ]],
+  ["S3 请求 · 按后端和状态", "reqps", [["{{provider}} · {{operation}} · {{status}}", storeRate("origin_requests", "provider,operation,status")]], "按实际 HTTP 请求计数，包含 SDK 重试和配置探测。"],
+  ["S3 响应头 · P95 耗时", "s", [["{{provider}} · {{operation}}", quantile("storage_origin", storage, .95, "provider,operation")]]],
+  ["待处理任务与事件", "short", [["到期未收齐", backlog("expired")], ["到期复查与清理", backlog("due")], ["待发 MQ 通知", backlog("outbox")]], "共享库每分钟采样，跨实例取最大值。任务可能同时满足两项条件。过期扫描每 6 小时执行。"],
+  ["后台任务失败", "ops", [["{{job}}", storeRate("job_errors", "job")]], "expire 和 repair 为扫描失败，advance 为单条推进失败，outbox 为投递失败，sample 为积压采样失败。"],
+  ["距上次成功运行", "s", [["{{instance}} · {{job}}", "time() - " + series("airim_storage_last_success_timestamp_seconds", storage)]], "扫描每 6 小时一次，复查每 10 秒一次，通知每秒检查，采样每分钟更新。"],
+  ["实例配置版本", "short", [["{{instance}}", series("airim_storage_config_version", storage)]], "与管理后台存储配置的发布版本核对。"],
+  ["并发传输", "short", [["上传",gauge("storage_uploads_in_flight", storage)],["下载与 HEAD",gauge("storage_downloads_in_flight", storage)]]],
+  ["文件与媒体 RPC", "reqps", [["{{method}}", calls(storage, "method")], ["{{method}}", calls(service("media"), "method", 'method=~"media[.](PreUpload|CompleteUpload|Get|HandleStorage)"')]], "media 请求为全服务汇总，storage 请求跟随实例筛选。"],
+]);
+
 const m = selected(mq);
 board("mq", "MQ 队列", [instance(mq)], [
   ["就绪实例", "short", gauge("mq_ready",m)],

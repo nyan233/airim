@@ -132,16 +132,16 @@ test("monitor links use scoped sessions and preserve node filters on desktop and
   });
   await login(page);
   await page.getByText("监控中心", {exact: true}).click();
-  await expect(page.locator(".board")).toHaveCount(11);
+  await expect(page.locator(".board")).toHaveCount(12);
   await page.screenshot({path: "test-results/monitor.png", fullPage: true});
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height: width === 390 ? 844 : 1000});
     await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    const link = page.getByRole("button", {name:"PostgreSQL"});
+    const link = page.getByRole("button", {name: width === 390 ? "文件存储" : "PostgreSQL"});
     const target = page.context().waitForEvent("page");
     await link.click();
     const tab = await target;
-    await tab.waitForURL("**/grafana/d/airim-postgres/**");
+    await tab.waitForURL(width === 390 ? "**/grafana/d/airim-storage/**" : "**/grafana/d/airim-postgres/**");
     expect(await tab.evaluate(() => sessionStorage.getItem("airim.admin.session"))).toBeNull();
     await tab.close();
   }

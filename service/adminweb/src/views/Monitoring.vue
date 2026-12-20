@@ -25,6 +25,7 @@ export default {
         ["containers", "容器资源", "CPU、内存、网络与磁盘读写", "box"],
         ["rpc", "RPC 服务", "调用量、错误、分位耗时与运行时", "connection"],
         ["gateway", "Gateway 网关", "路由流量、HTTP 状态与限流", "guide"],
+        ["storage", "文件存储", "上传下载、S3 回源、超时清理与通知积压", "folder-opened"],
         ["mq", "MQ 队列", "投递、游标积压与阻塞分区", "s-operation"],
         ["postgres", "PostgreSQL", "连接、事务、缓存命中与死锁", "coin"],
       ] },
