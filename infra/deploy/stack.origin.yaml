@@ -1,0 +1,9 @@
+# Apply to the application stack only when using a separate SeaweedFS stack.
+version: "3.8"
+services:
+  storage:
+    networks: [default, file-origin]
+networks:
+  file-origin:
+    external: true
+    name: ${AIRIM_ORIGIN_NETWORK:-airim-file-origin}

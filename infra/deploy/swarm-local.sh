@@ -24,7 +24,11 @@ case "${1:-status}" in
     if [[ -n "${AIRIM_BUILD_PROXY:-}" ]]; then
       proxy_args=(--build-arg "HTTP_PROXY=$AIRIM_BUILD_PROXY" --build-arg "HTTPS_PROXY=$AIRIM_BUILD_PROXY")
     fi
-    docker compose -f infra/deploy/compose.yaml --parallel 2 build "${proxy_args[@]}"
+    for service in metakv mq mqtt permission storage user contact timeline group media key message bot admin gateway; do
+      docker build "${proxy_args[@]}" --build-arg SERVICE="$service" -f infra/deploy/Dockerfile \
+        -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" .
+    done
+    docker build "${proxy_args[@]}" -f service/adminweb/Dockerfile -t "${AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION}" .
     docker build "${proxy_args[@]}" -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
     docker build "${proxy_args[@]}" --build-arg SERVICE=rpc-metrics -f infra/deploy/Dockerfile \
       -t "${AIRIM_IMAGE_PREFIX}rpc-metrics:${AIRIM_VERSION}" .

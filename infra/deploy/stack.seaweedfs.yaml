@@ -1,0 +1,111 @@
+# Three independent hosts in one rack. Use node labels airim.seaweed=1, 2, 3.
+version: "3.8"
+x-weed: &weed
+  image: ${AIRIM_SEAWEED_IMAGE:-chrislusf/seaweedfs:4.58}
+  networks: [backend]
+  stop_grace_period: 1m
+services:
+  master-1:
+    <<: *weed
+    command: ["master", "-ip=master-1", "-ip.bind=0.0.0.0", "-mdir=/data", "-peers=master-1:9333,master-2:9333,master-3:9333", "-defaultReplication=002"]
+    volumes: [master-1:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 1"]
+
+  volume-1:
+    <<: *weed
+    command: ["volume", "-ip=volume-1", "-ip.bind=0.0.0.0", "-dir=/data", "-master=master-1:9333,master-2:9333,master-3:9333", "-max=${AIRIM_VOLUME_MAX:-32}", "-dataCenter=dc1", "-rack=rack1"]
+    volumes: [volume-1:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 1"]
+
+  master-2:
+    <<: *weed
+    command: ["master", "-ip=master-2", "-ip.bind=0.0.0.0", "-mdir=/data", "-peers=master-1:9333,master-2:9333,master-3:9333", "-defaultReplication=002"]
+    volumes: [master-2:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 2"]
+
+  volume-2:
+    <<: *weed
+    command: ["volume", "-ip=volume-2", "-ip.bind=0.0.0.0", "-dir=/data", "-master=master-1:9333,master-2:9333,master-3:9333", "-max=${AIRIM_VOLUME_MAX:-32}", "-dataCenter=dc1", "-rack=rack1"]
+    volumes: [volume-2:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 2"]
+
+  master-3:
+    <<: *weed
+    command: ["master", "-ip=master-3", "-ip.bind=0.0.0.0", "-mdir=/data", "-peers=master-1:9333,master-2:9333,master-3:9333", "-defaultReplication=002"]
+    volumes: [master-3:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 3"]
+
+  volume-3:
+    <<: *weed
+    command: ["volume", "-ip=volume-3", "-ip.bind=0.0.0.0", "-dir=/data", "-master=master-1:9333,master-2:9333,master-3:9333", "-max=${AIRIM_VOLUME_MAX:-32}", "-dataCenter=dc1", "-rack=rack1"]
+    volumes: [volume-3:/data]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 3"]
+
+  filer-1:
+    <<: *weed
+    command: ["filer", "-ip=filer-1", "-ip.bind=0.0.0.0", "-master=master-1:9333,master-2:9333,master-3:9333", "-saveToFilerLimit=0", "-defaultReplicaPlacement=002"]
+    secrets:
+      - {source: seaweed_filer, target: /etc/seaweedfs/filer.toml}
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 1"]
+
+  filer-2:
+    <<: *weed
+    command: ["filer", "-ip=filer-2", "-ip.bind=0.0.0.0", "-master=master-1:9333,master-2:9333,master-3:9333", "-saveToFilerLimit=0", "-defaultReplicaPlacement=002"]
+    secrets:
+      - {source: seaweed_filer, target: /etc/seaweedfs/filer.toml}
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.labels.airim.seaweed == 2"]
+
+  seaweedfs:
+    <<: *weed
+    command: ["s3", "-ip.bind=0.0.0.0", "-filer=filer-1:8888,filer-2:8888", "-config=/run/secrets/s3.json"]
+    networks: [backend, file-origin]
+    secrets:
+      - {source: seaweed_s3, target: s3.json}
+    deploy:
+      replicas: 2
+      placement:
+        constraints: ["node.labels.airim.infra == true"]
+        max_replicas_per_node: 1
+
+networks:
+  backend:
+    driver: overlay
+  file-origin:
+    external: true
+    name: ${AIRIM_ORIGIN_NETWORK:-airim-file-origin}
+volumes:
+  master-1: {}
+  volume-1: {}
+  master-2: {}
+  volume-2: {}
+  master-3: {}
+  volume-3: {}
+secrets:
+  seaweed_filer:
+    file: ${AIRIM_SEAWEED_FILER_FILE:?set AIRIM_SEAWEED_FILER_FILE}
+  seaweed_s3:
+    file: ${AIRIM_SEAWEED_S3_FILE:?set AIRIM_SEAWEED_S3_FILE}
