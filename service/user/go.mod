@@ -7,6 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/group v0.0.0
+	github.com/nyan233/airim/service/media v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
@@ -52,3 +53,5 @@ require (
 replace github.com/nyan233/airim/infra => ../../infra
 
 replace github.com/nyan233/airim/service/group => ../group
+
+replace github.com/nyan233/airim/service/media => ../media

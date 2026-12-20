@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,8 +11,8 @@ import (
 
 	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
-	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/infra/session"
+	mp "github.com/nyan233/airim/service/media/client/pb"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -114,6 +113,8 @@ func (s *fakeStore) UpdateUser(_ context.Context, id int64, set database.Set) er
 			user.Signature = value.(string)
 		case "mood":
 			user.Mood = value.(string)
+		case "avatar_file_id":
+			user.AvatarFileId = value.(string)
 		case "avatar_url":
 			user.AvatarUrl = value.(string)
 		case "updated_at":
@@ -158,12 +159,12 @@ func (s *fakeStore) DeleteExpiredSessions(_ context.Context, userID, before int6
 }
 
 type fakeUploader struct {
-	request  *storagepb.ApplyUploadRequest
-	response *storagepb.ApplyUploadResponse
+	request  *mp.BeginUploadRequest
+	response *mp.UploadResponse
 	err      error
 }
 
-func (f *fakeUploader) ApplyUpload(_ context.Context, request *storagepb.ApplyUploadRequest) (*storagepb.ApplyUploadResponse, error) {
+func (f *fakeUploader) PreUpload(_ context.Context, request *mp.BeginUploadRequest) (*mp.UploadResponse, error) {
 	f.request = request
 	if f.err != nil {
 		return nil, f.err
@@ -171,23 +172,18 @@ func (f *fakeUploader) ApplyUpload(_ context.Context, request *storagepb.ApplyUp
 	return f.response, nil
 }
 
+func (f *fakeUploader) CheckAttachment(ctx context.Context, r *mp.CheckAttachmentRequest) (*mp.AssetResponse, error) {
+	if r.UserId != 1 || r.ResourceId != "avatar-file" {
+		return nil, ErrInvalidArgument
+	}
+	return &mp.AssetResponse{Asset: &mp.Asset{ResourceId: r.ResourceId, Purpose: "avatar", Ready: true, ThumbnailUrl: "http://storage.test:8081/thumb/abcdef.file"}}, nil
+}
+
 func newTestServer(t *testing.T) (*Server, *fakeStore, *fakeUploader) {
 	t.Helper()
-	base, err := url.Parse("http://storage.test:8081")
-	if err != nil {
-		t.Fatal(err)
-	}
 	store := newFakeStore()
-	uploader := &fakeUploader{response: &storagepb.ApplyUploadResponse{
-		UploadUrl: "http://storage.test:8081/uploads/channel-token",
-		ExpiresAt: testNow + 900,
-	}}
-	server := newServer(store, uploader, serverConfig{
-		sessionTTL:        testSessionTTL,
-		storageApplyToken: "apply-secret",
-		avatarBase:        base,
-		maxAvatarBytes:    1 << 20,
-	})
+	uploader := &fakeUploader{response: &mp.UploadResponse{Asset: &mp.Asset{ResourceId: "avatar-file"}, Parts: []*mp.UploadPart{{UploadUrl: "http://storage.test:8081/uploads/file/1"}}, Encryption: &mp.Encryption{}, ExpiresAt: testNow + 900}}
+	server := newServer(store, uploader, serverConfig{sessionTTL: testSessionTTL, maxAvatarBytes: 1 << 20})
 	server.setSession = new(testSessions).Set
 	server.revokeSession = func(context.Context, string) error { return nil }
 	server.now = func() time.Time { return time.Unix(testNow, 0) }
@@ -428,7 +424,7 @@ func TestApplyAvatarUpload(t *testing.T) {
 	if response.GetUploadUrl() == "" || response.GetExpiresAt() != testNow+900 {
 		t.Fatalf("response = %v", response)
 	}
-	if uploader.request == nil || uploader.request.GetApplyToken() != "apply-secret" ||
+	if uploader.request == nil || uploader.request.GetPurpose() != "avatar" ||
 		uploader.request.GetSize() != 1024 || uploader.request.GetMediaType() != "image/png" {
 		t.Fatalf("upload request = %v", uploader.request)
 	}
@@ -445,10 +441,10 @@ func TestApplyAvatarUpload(t *testing.T) {
 	}
 }
 
-func TestApplyAvatarUploadWithoutToken(t *testing.T) {
+func TestApplyAvatarUploadWithoutMedia(t *testing.T) {
 	server, _, uploader := newTestServer(t)
 	auth := register(t, server)
-	server.config.storageApplyToken = ""
+	server.uploader = nil
 	_, err := server.ApplyAvatarUpload(context.Background(), &pb.ApplyAvatarUploadRequest{
 		SessionToken: auth.GetSessionToken(),
 		Size:         1024,
@@ -462,15 +458,15 @@ func TestApplyAvatarUploadWithoutToken(t *testing.T) {
 func TestSetAvatar(t *testing.T) {
 	server, store, _ := newTestServer(t)
 	auth := register(t, server)
-	valid := "http://storage.test:8081/objects/abcdef"
+	valid := "http://storage.test:8081/thumb/abcdef.file"
 	response, err := server.SetAvatar(context.Background(), &pb.SetAvatarRequest{
 		SessionToken: auth.GetSessionToken(),
-		AvatarUrl:    valid,
+		AvatarFileId: "avatar-file",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.GetProfile().GetAvatarUrl() != valid || store.byID[1].AvatarUrl != valid {
+	if response.GetProfile().GetAvatarUrl() != valid || store.byID[1].AvatarUrl != valid || store.byID[1].AvatarFileId != "avatar-file" {
 		t.Fatalf("avatar not stored: %v", response.GetProfile())
 	}
 

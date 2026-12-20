@@ -32,8 +32,8 @@ service/user/
 | `user.GetProfile` | 无 | 按用户 ID 查询公开资料 |
 | `user.GetMyProfile` | 会话令牌 | 查询自己的资料和账号 |
 | `user.UpdateProfile` | 会话令牌 | 局部更新昵称/性别/签名/心情 |
-| `user.ApplyAvatarUpload` | 会话令牌 | 由服务端代申请 storage 上传通道 |
-| `user.SetAvatar` | 会话令牌 | 把已上传的 storage URL 设置为头像；空串清除 |
+| `user.ApplyAvatarUpload` | 会话令牌 | 由 user 通过 media 申请加密上传参数 |
+| `user.SetAvatar` | 会话令牌 | 检查并保存头像文件 ID，空串清除 |
 | `user.RefreshSession` | 会话令牌 | 原子轮换令牌，保留原会话的设备绑定 |
 | `user.GetConversationPreferences` | 会话令牌 | 读取本人对指定私聊或群聊的会话设置 |
 | `user.SetConversationPreferences` | 会话令牌 | 局部更新置顶、免打扰、隐藏，以及私聊的拉黑和已读公开设置 |
@@ -187,6 +187,7 @@ CREATE TABLE users (
   password_hash TEXT NOT NULL,
   name TEXT NOT NULL,
   avatar_url TEXT NOT NULL DEFAULT '',
+  avatar_file_id TEXT NOT NULL DEFAULT '',
   gender TEXT NOT NULL DEFAULT '',
   signature TEXT NOT NULL DEFAULT '',
   mood TEXT NOT NULL DEFAULT '',
@@ -212,17 +213,10 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 
 ## 头像上传流程
 
-1. 客户端登录，拿到 `session_token`。
-2. 调用 `user.ApplyAvatarUpload(session_token, size, media_type)`，user 服务用自己持有的 `AIRIM_STORAGE_APPLY_TOKEN` 调 storage 的 `ApplyUpload`，返回临时 `upload_url`。
-3. 客户端向 `upload_url` POST 图片字节。
-4. storage 返回资源 URL，例如 `http://localhost:8081/objects/<id>`。
-5. 客户端调用 `user.SetAvatar(session_token, avatar_url)` 保存头像。
-
-Flutter 个人资料页已接入上述流程：选择图片并预览，通过共享 Go 核心的 `runtime/UploadAvatar` 完成步骤 2–5，保存后更新本地会话资料。JPG/PNG/WebP 裁成 512×512 PNG；GIF 原样上传，保留完整动画，并以 `image/gif` 保存和读取，不会同时提交尚未保存的其他资料字段。宿主与核心的 GIF 大小、尺寸和帧预算见 [客户端核心库](../../docs/CLIENT_CORE.md)。头像是公开资料，不使用聊天媒体的 E2EE 通道。
-
-`SetAvatar` 只接受 `AIRIM_STORAGE_PUBLIC_URL` 下 `/objects/...` 的 URL（空串表示清除），避免把资料指向任意外部地址。当前实现不校验对象是否真实存在。
-
-storage 仅在内网可达：Compose 对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，外部客户端不能直接调用 `storage.ApplyUpload`，头像等上传由 user 服务代申请通道。
+1. `user.ApplyAvatarUpload` 校验会话、图片类型和 5 MiB 大小上限，调用 `media.PreUpload`，用途为 `avatar`。申请时建议传入稳定的 `request_id`。
+2. 共享 Go 核心在 `runtime/UploadAvatar` 中按返回的 AES 参数加密 PNG 或 GIF。用 `Authorization` 上传头将密文 PUT 到 `upload_url`。
+3. `user.SetAvatar` 接收 `avatar_file_id`，调用 `media.CheckAttachment` 核对所有权、用途和就绪状态。提交空 ID 清除头像。禁止提交任意 `avatar_url`。
+4. `Profile.avatar_url` 仅为无需鉴权的 JPEG 缩略图，动图预览显示首帧。普通原件保留在私有桶。通过 `media.Get` 传入 `avatar_user_id` 和 `resource_id` 获取当前头像的下载信息。服务端核对当前资料引用。
 
 ## Gateway 调用示例
 
@@ -255,9 +249,7 @@ gateway 默认方法白名单见 [compose.yaml 的 `AIRIM_GATEWAY_METHODS`](../.
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `PGHOST`、`PGUSER`、`PGPASSFILE` | 见 pgx | [PostgreSQL 直连配置](../../infra/database/README.md) |
-| `AIRIM_STORAGE_ADDR` | 空（服务发现） | storage RPC 地址 |
-| `AIRIM_STORAGE_PUBLIC_URL` | `http://localhost:8081` | 头像 URL 的允许基址，与 storage 配置一致 |
-| `AIRIM_STORAGE_APPLY_TOKEN` | 空 | 代用户申请上传通道的凭证；为空时禁用头像上传 |
+| `AIRIM_MEDIA_ADDR` | 空（服务发现） | media RPC 地址 |
 | `AIRIM_SESSION_TTL` | `720h` | 会话有效期 |
 | `AIRIM_MQTT_PUBLIC_URL` | 空 | 设备登录使用的客户端可访问地址，正式部署使用 `wss://`。Compose 默认使用 `ws://localhost:17748/mqtt` |
 | `AIRIM_LOG_LEVEL` | `info` | 日志级别（由 `rpc.Main` 读取） |

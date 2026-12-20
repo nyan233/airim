@@ -15,17 +15,16 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
-	storage "github.com/nyan233/airim/infra/service/storage/client"
-	storagepb "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/infra/session"
 	group "github.com/nyan233/airim/service/group/client"
+	media "github.com/nyan233/airim/service/media/client"
+	mp "github.com/nyan233/airim/service/media/client/pb"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
 const (
 	defaultSessionTTL = 30 * 24 * time.Hour
-	defaultStorageURL = "http://localhost:8081"
 	maxAvatarBytes    = 5 << 20
 	maxAvatarURLBytes = 2048
 )
@@ -42,14 +41,13 @@ var (
 )
 
 type avatarUploader interface {
-	ApplyUpload(context.Context, *storagepb.ApplyUploadRequest) (*storagepb.ApplyUploadResponse, error)
+	PreUpload(context.Context, *mp.BeginUploadRequest) (*mp.UploadResponse, error)
+	CheckAttachment(context.Context, *mp.CheckAttachmentRequest) (*mp.AssetResponse, error)
 }
 
 type serverConfig struct {
-	sessionTTL        time.Duration
-	storageApplyToken string
-	avatarBase        *url.URL
-	maxAvatarBytes    int64
+	sessionTTL     time.Duration
+	maxAvatarBytes int64
 }
 
 // Server implements the user RPC methods. Create it with NewFromEnv or the
@@ -86,16 +84,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	if err != nil {
 		return nil, err
 	}
-	avatarBase, err := storageBaseURL(os.Getenv("AIRIM_STORAGE_PUBLIC_URL"))
-	if err != nil {
-		return nil, err
-	}
-	config := serverConfig{
-		sessionTTL:        sessionTTL,
-		storageApplyToken: os.Getenv("AIRIM_STORAGE_APPLY_TOKEN"),
-		avatarBase:        avatarBase,
-		maxAvatarBytes:    maxAvatarBytes,
-	}
+	config := serverConfig{sessionTTL: sessionTTL, maxAvatarBytes: maxAvatarBytes}
 	orm, err := database.Open(ctx)
 	if err != nil {
 		return nil, err
@@ -118,7 +107,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	}
 	store := &databaseStore{orm: orm}
 	// An empty address uses on-demand service discovery.
-	uploader := storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
+	uploader := media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR"))
 	server := newServer(store, uploader, config)
 	server.orm = orm
 	// Minimal installations without a permission service use the IM default.
@@ -166,32 +155,12 @@ func sessionTTLFromEnv() (time.Duration, error) {
 	return ttl, nil
 }
 
-func storageBaseURL(raw string) (*url.URL, error) {
-	if raw == "" {
-		raw = defaultStorageURL
-	}
-	base, err := url.Parse(raw)
-	if err != nil || base.Hostname() == "" || (base.Scheme != "http" && base.Scheme != "https") ||
-		base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" {
-		return nil, fmt.Errorf("AIRIM_STORAGE_PUBLIC_URL must be an HTTP or HTTPS base URL")
-	}
-	base.Path = trimTrailingSlash(base.Path)
-	return base, nil
-}
-
-func trimTrailingSlash(value string) string {
-	for len(value) > 0 && value[len(value)-1] == '/' {
-		value = value[:len(value)-1]
-	}
-	return value
-}
-
 func (s *Server) toProfile(user *model.User) *pb.Profile {
 	return &pb.Profile{
 		Id:        user.Id,
 		IsBot:     strings.HasPrefix(user.Account, "bot:"),
 		Name:      user.Name,
-		AvatarUrl: user.AvatarUrl,
+		AvatarUrl: user.AvatarUrl, AvatarFileId: user.AvatarFileId,
 		Gender:    user.Gender,
 		Signature: user.Signature,
 		Mood:      user.Mood,
