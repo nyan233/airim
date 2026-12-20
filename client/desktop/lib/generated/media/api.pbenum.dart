@@ -27,6 +27,10 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10003, _omitEnumNames ? '' : 'MEDIA_CONFLICT');
   static const ErrorCode MEDIA_UNAVAILABLE =
       ErrorCode._(10004, _omitEnumNames ? '' : 'MEDIA_UNAVAILABLE');
+  static const ErrorCode MEDIA_EXPIRED =
+      ErrorCode._(10005, _omitEnumNames ? '' : 'MEDIA_EXPIRED');
+  static const ErrorCode MEDIA_REJECTED =
+      ErrorCode._(10006, _omitEnumNames ? '' : 'MEDIA_REJECTED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     MEDIA_ERROR_CODE_UNSPECIFIED,
@@ -35,6 +39,8 @@ class ErrorCode extends $pb.ProtobufEnum {
     MEDIA_NOT_FOUND,
     MEDIA_CONFLICT,
     MEDIA_UNAVAILABLE,
+    MEDIA_EXPIRED,
+    MEDIA_REJECTED,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

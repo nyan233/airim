@@ -30,6 +30,7 @@ class ModelUser extends $pb.GeneratedMessage {
     $core.String? mood,
     $fixnum.Int64? createdAt,
     $fixnum.Int64? updatedAt,
+    $core.String? avatarFileId,
   }) {
     final result = ModelUser._();
     if (id != null) result.id = id;
@@ -42,6 +43,7 @@ class ModelUser extends $pb.GeneratedMessage {
     if (mood != null) result.mood = mood;
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
     return result;
   }
 
@@ -68,6 +70,7 @@ class ModelUser extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'mood')
     ..aInt64(9, _omitFieldNames ? '' : 'createdAt')
     ..aInt64(10, _omitFieldNames ? '' : 'updatedAt')
+    ..aOS(40, _omitFieldNames ? '' : 'avatarFileId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -179,6 +182,15 @@ class ModelUser extends $pb.GeneratedMessage {
   $core.bool hasUpdatedAt() => $_has(9);
   @$pb.TagNumber(10)
   void clearUpdatedAt() => $_clearField(10);
+
+  @$pb.TagNumber(40)
+  $core.String get avatarFileId => $_getSZ(10);
+  @$pb.TagNumber(40)
+  set avatarFileId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(40)
+  $core.bool hasAvatarFileId() => $_has(10);
+  @$pb.TagNumber(40)
+  void clearAvatarFileId() => $_clearField(40);
 }
 
 /// ModelSession 在 PostgreSQL 中记录用户会话，token_hash 只保存令牌的 SHA-256 十六进制摘要。
