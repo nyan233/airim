@@ -14,6 +14,7 @@ func main() {
 			return err
 		}
 		defer server.Close()
+		server.Start(ctx)
 		return service.Serve(ctx, server)
 	})
 }
