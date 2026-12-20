@@ -113,6 +113,7 @@ message Profile {
   // Unix time in seconds.
   int64 updated_at = 8;
   bool is_bot = 9;
+  string avatar_file_id = 10;
 }
 
 message RegisterRequest {
@@ -181,12 +182,21 @@ message UpdateProfileRequest {
 }
 
 message ApplyAvatarUploadRequest {
+  string request_id = 4;
   string session_token = 1;
   int64 size = 2;
   string media_type = 3;
 }
 
 message ApplyAvatarUploadResponse {
+  string avatar_file_id = 4;
+  string upload_id = 5;
+  string authorization = 6;
+  bytes aes_key = 7;
+  bytes nonce_prefix = 8;
+  bytes context_id = 9;
+  int64 plaintext_chunk_size = 10;
+  int64 upload_deadline = 11;
   string upload_url = 1;
   // Unix time in seconds.
   int64 expires_at = 2;
@@ -195,7 +205,8 @@ message ApplyAvatarUploadResponse {
 
 message SetAvatarRequest {
   string session_token = 1;
-  // avatar_url must be empty or a resource URL produced by storage.
+  string avatar_file_id = 3;
+  // Read-only thumbnail URL in Profile.
   string avatar_url = 2;
 }
 

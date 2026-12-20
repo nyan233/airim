@@ -29,6 +29,7 @@ type ModelUser struct {
 	Account       string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
 	PasswordHash  string                 `protobuf:"bytes,3,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"`
 	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	AvatarFileId  string                 `protobuf:"bytes,40,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	AvatarUrl     string                 `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
 	Gender        string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
 	Signature     string                 `protobuf:"bytes,7,opt,name=signature,proto3" json:"signature,omitempty"`
@@ -93,6 +94,13 @@ func (x *ModelUser) GetPasswordHash() string {
 func (x *ModelUser) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *ModelUser) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
 	}
 	return ""
 }
@@ -434,7 +442,7 @@ var File_user_model_proto protoreflect.FileDescriptor
 const file_user_model_proto_rawDesc = "" +
 	"\n" +
 	"\x10user/model.proto\x12\n" +
-	"airim.user\x1a\x11orm/options.proto\"\xf1\x03\n" +
+	"airim.user\x1a\x11orm/options.proto\"\xad\x04\n" +
 	"\tModelUser\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\x03B\b\xda\xf3\x18\x04\x18\x01 \x01R\x02id\x12'\n" +
 	"\aaccount\x18\x02 \x01(\tB\r\xda\xf3\x18\t\n" +
@@ -443,7 +451,9 @@ const file_user_model_proto_rawDesc = "" +
 	"\rpassword_hashR\fpasswordHash\x12\x1e\n" +
 	"\x04name\x18\x04 \x01(\tB\n" +
 	"\xda\xf3\x18\x06\n" +
-	"\x04nameR\x04name\x12/\n" +
+	"\x04nameR\x04name\x12:\n" +
+	"\x0eavatar_file_id\x18( \x01(\tB\x14\xda\xf3\x18\x10\n" +
+	"\x0eavatar_file_idR\favatarFileId\x12/\n" +
 	"\n" +
 	"avatar_url\x18\x05 \x01(\tB\x10\xda\xf3\x18\f\n" +
 	"\n" +
