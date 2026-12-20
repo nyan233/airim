@@ -106,8 +106,8 @@ class TimelineApi {
     return remaining;
   }
 
-  // No shared chat cache or resource-only lookup. Every block is bound to
-  // the post and is reauthorized by media, including the author's own media.
+  // Authorize in the post context, even for the author. The core uses the
+  // returned file header for ranges. Cancel on account or post changes.
   Future<Uint8List> download(
     String postId,
     String resourceId,
@@ -121,15 +121,21 @@ class TimelineApi {
     }
 
     check();
-    final ref = media.DownloadRequest(postId: postId, resourceId: resourceId);
+    final ref = media.DownloadRequest(
+      sessionToken: _token,
+      postId: postId,
+      resourceId: resourceId,
+    );
     final asset = (await model.call(
       'media/Get',
       ref,
       media.AssetResponse.fromBuffer,
     )).asset;
     check();
-    final size = asset.size.toInt(), block = asset.chunkSize.toInt();
-    if (asset.resourceId != resourceId ||
+    final size = asset.fileSize.toInt(), block = asset.chunkSize.toInt();
+    if (!asset.ready ||
+        asset.mode != media.Mode.MODE_SERVER_ENCRYPTED ||
+        asset.fileId != resourceId ||
         size < 1 ||
         size > 100 * 1024 * 1024 ||
         block <= 0) {
@@ -140,6 +146,7 @@ class TimelineApi {
       final chunk = await model.call(
         'media/DownloadChunk',
         media.DownloadChunkRequest(
+          sessionToken: _token,
           resource: ref,
           index: Int64(offset ~/ block),
         ),

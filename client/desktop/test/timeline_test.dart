@@ -158,6 +158,10 @@ class _Core extends FakeCore {
         return media.AssetResponse(
           asset: media.Asset(
             resourceId: 'image',
+            fileId: 'image',
+            ready: true,
+            mode: media.Mode.MODE_SERVER_ENCRYPTED,
+            fileSize: Int64(4),
             size: Int64(4),
             chunkSize: Int64(2),
           ),

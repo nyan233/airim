@@ -134,7 +134,7 @@ class AttachmentComposer extends StatefulWidget {
 }
 
 class _AttachmentComposerState extends State<AttachmentComposer> {
-  UploadTask? task;
+  UploadTask? task, cover;
   bool preparing = true, busy = false;
   double progress = 0;
   String? error;
@@ -159,8 +159,60 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
     }
   }
 
-  Future<void> send() async {
+  @override
+  void dispose() {
+    task?.cancelled = true;
+    cover?.cancelled = true;
+    super.dispose();
+  }
+
+  Future<void> chooseCover() async {
+    final strings = context.l10n;
+    if (busy || preparing) return;
     setState(() {
+      preparing = true;
+      error = null;
+    });
+    try {
+      final image = await openFile(
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: strings.image,
+            extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+            mimeTypes: ['image/*'],
+          ),
+        ],
+      );
+      if (!mounted || image == null || widget.model.disposed) return;
+      if (!fileMime(image.path).startsWith('image/')) {
+        throw ClientIssue.invalidMedia;
+      }
+      final selected = await widget.model.media.prepare(
+        image.path,
+        encrypted: false,
+        cover: true,
+      );
+      if (mounted) setState(() => cover = selected);
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => error = strings.errorText(
+            e,
+            fallback: pickerErrorMessage(e, strings),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => preparing = false);
+    }
+  }
+
+  Future<void> send() async {
+    if (busy) return;
+    task?.cancelled = false;
+    cover?.cancelled = false;
+    setState(() {
+      progress = 0;
       busy = true;
       error = null;
     });
@@ -182,9 +234,32 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
           throw ClientIssue.checkDevice;
         }
       }
+      if (!mounted || widget.model.disposed) return;
+      final selected = cover;
+      final total = task!.size + (selected?.size ?? 0);
+      final preview = selected == null
+          ? null
+          : await widget.model.media.upload(selected, (v) {
+              if (mounted) setState(() => progress = v * selected.size / total);
+            });
+      if (!mounted || widget.model.disposed) return;
+      if (task!.cancelled) throw ClientIssue.uploadCancelled;
       final attachment = await widget.model.media.upload(task!, (v) {
-        if (mounted) setState(() => progress = v);
-      });
+        if (mounted) {
+          setState(
+            () => progress = ((selected?.size ?? 0) + v * task!.size) / total,
+          );
+        }
+      }, coverId: preview?.resourceId ?? '');
+      if (!mounted ||
+          widget.model.disposed ||
+          widget.model.selected !=
+              conversationKey(
+                widget.conversation.peerId,
+                widget.conversation.groupId,
+              )) {
+        throw ClientIssue.chatClosed;
+      }
       await widget.model.sendAttachment(
         widget.conversation,
         attachment,
@@ -250,6 +325,42 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                   fileSize(task!.size),
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
+                if (widget.devices == null && task!.kind == msg.Kind.KIND_VIDEO)
+                  Row(
+                    children: [
+                      if (cover != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Image.file(
+                            cover!.file,
+                            width: 52,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            cacheWidth: 128,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.broken_image_outlined),
+                          ),
+                        ),
+                      Flexible(
+                        child: TextButton.icon(
+                          onPressed: busy || preparing ? null : chooseCover,
+                          icon: const Icon(Icons.image_outlined),
+                          label: Text(
+                            cover?.filename ?? context.l10n.optionalCover,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      if (cover != null)
+                        IconButton(
+                          tooltip: context.l10n.removeImage,
+                          onPressed: busy || preparing
+                              ? null
+                              : () => setState(() => cover = null),
+                          icon: const Icon(Icons.close),
+                        ),
+                    ],
+                  ),
                 if (widget.devices != null)
                   Padding(
                     padding: EdgeInsets.only(top: 12),
@@ -287,7 +398,12 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
           onPressed: preparing
               ? null
               : busy
-              ? (progress < 1 ? () => task?.cancelled = true : null)
+              ? (progress < 1
+                    ? () {
+                        task?.cancelled = true;
+                        cover?.cancelled = true;
+                      }
+                    : null)
               : () => Navigator.pop(context),
           child: Text(busy ? context.l10n.cancelUpload : context.l10n.cancel),
         ),

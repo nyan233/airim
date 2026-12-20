@@ -135,7 +135,11 @@ class _TimelineComposerState extends State<TimelineComposer> {
           );
         }
         if (!movie && images.any((i) => i.file.path == f.path)) continue;
-        final task = await api.model.media.prepare(f.path, encrypted: false);
+        final task = await api.model.media.prepare(
+          f.path,
+          encrypted: false,
+          cover: clip && !movie,
+        );
         if (!valid) return;
         if (movie) {
           final length = await videoDuration(task.file);
@@ -143,6 +147,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
           if (length.inMilliseconds < 1) {
             throw ValidationError(strings.videoDurationFailed);
           }
+          task.durationMs = length.inMilliseconds;
           video = task;
           duration = length;
         } else {
@@ -224,7 +229,10 @@ class _TimelineComposerState extends State<TimelineComposer> {
       });
       final result = await api.model.media.upload(task, (v) {
         if (valid) setState(() => progress = v);
-      });
+      }, coverId: task == video && ids.isNotEmpty ? ids.first : '');
+      if (task == video && result.durationMs > 0) {
+        duration = Duration(milliseconds: result.durationMs);
+      }
       ids.add(result.resourceId);
     }
     if (clip) {

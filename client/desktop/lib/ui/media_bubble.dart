@@ -19,6 +19,7 @@ import '../l10n/strings.dart';
 import 'contact_profile.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
+import 'proxy_scope.dart';
 import 'theme.dart';
 
 class RichMessage extends StatelessWidget {
@@ -306,8 +307,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           await widget.model.media.describe(widget.conversation, widget.entry);
       if (!mounted) return;
       setState(() => attachment = value);
-      // Larger images remain on-demand to avoid eager downloads exhausting memory.
-      if (value.kind == msg.Kind.KIND_IMAGE && value.size <= 20 * 1048576) {
+      // New public previews never require the original's download header.
+      if (value.thumbnailUrl.isEmpty &&
+          value.kind == msg.Kind.KIND_IMAGE &&
+          value.size <= 20 * 1048576) {
         final downloaded = await download();
         if (!mounted) {
           await cleanPrivate(downloaded);
@@ -327,7 +330,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Future<File> download() async {
-    if (file != null && await file!.exists()) return file!;
+    if (widget.privateAttachment != null &&
+        file != null &&
+        await file!.exists()) {
+      return file!;
+    }
     final value = await widget.model.media.download(
       widget.conversation,
       widget.entry,
@@ -432,6 +439,52 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     }
   }
 
+  Widget thumbnail(Attachment a) {
+    final uri = Uri.tryParse(a.thumbnailUrl);
+    final proxy = ProxyScope.of(context);
+    final address = proxy?.notifier?.value.address ?? '';
+    const fallback = Icon(Icons.broken_image_outlined);
+    if (uri == null ||
+        !['https', 'http'].contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (address.isNotEmpty && proxy?.core == null)) {
+      return fallback;
+    }
+    final ImageProvider provider = address.isEmpty
+        ? NetworkImage(a.thumbnailUrl)
+        : ProxyAvatarImage(proxy!.core!, address, a.thumbnailUrl);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: busy ? null : () => open(),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image(
+                image: provider,
+                width: 280,
+                height: 168,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+              if (a.kind == msg.Kind.KIND_VIDEO)
+                const CircleAvatar(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: Colors.white,
+                  child: Icon(Icons.play_arrow),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = attachment;
@@ -449,7 +502,12 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
               ),
             ),
           if (a != null) ...[
-            if (a.kind == msg.Kind.KIND_IMAGE &&
+            if (a.thumbnailUrl.isNotEmpty &&
+                a.key == null &&
+                (a.kind == msg.Kind.KIND_IMAGE ||
+                    a.kind == msg.Kind.KIND_VIDEO))
+              thumbnail(a)
+            else if (a.kind == msg.Kind.KIND_IMAGE &&
                 (image != null || file != null))
               Material(
                 type: MaterialType.transparency,
@@ -507,7 +565,12 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
               ),
             const SizedBox(height: 8),
             Text(
-              '${fileSize(a.size)}${a.key != null ? ' · ${context.l10n.encrypted}' : ''}',
+              [
+                fileSize(a.size),
+                if (a.durationMs > 0)
+                  '${a.durationMs ~/ 60000}:${((a.durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}',
+                if (a.key != null) context.l10n.encrypted,
+              ].join(' · '),
               style: const TextStyle(fontSize: 12, color: muted),
             ),
             if (busy)
