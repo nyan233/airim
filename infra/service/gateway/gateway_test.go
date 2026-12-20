@@ -81,6 +81,9 @@ func TestGatewayForwardsOneRawJSONArgument(t *testing.T) {
 		if response.Header().Get("Content-Type") != "application/json" {
 			t.Fatalf("response content-type: %q", response.Header().Get("Content-Type"))
 		}
+		if response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("RPC response may be cached")
+		}
 	}
 	if calls != 1 {
 		t.Fatalf("upstream called %d times", calls)

@@ -64,6 +64,8 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	responder := &statusWriter{ResponseWriter: w}
 	requestID := requestID(r)
 	responder.Header().Set("X-Request-ID", requestID)
+	// RPC responses can contain session tokens, file grants and decryption keys.
+	responder.Header().Set("Cache-Control", "no-store")
 	ctx, err := rpc.StartRootCall(r.Context(), ServiceName, requestID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "start gateway trace", "req_id", requestID, "error", err)

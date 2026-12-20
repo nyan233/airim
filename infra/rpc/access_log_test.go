@@ -238,3 +238,28 @@ func TestTruncateUTF8KeepsValidBoundaries(t *testing.T) {
 		}
 	}
 }
+
+type logKey string
+
+func (k logKey) GetKey() string { return string(k) }
+
+func TestRPCFilePayloadsAreNeverLogged(t *testing.T) {
+	for _, method := range []string{"storage.ManageStorage", "storage.ApplyUpload", "storage.ConfirmUpload", "admin.ManageStorage", "media.PreUpload", "media.InspectFile", "media.Get", "media.UploadChunk", "media.DownloadChunk", "user.ApplyAvatarUpload", "metakv.Get", "metakv.Put", "metakv.Watch"} {
+		t.Run(method, func(t *testing.T) {
+			buf := captureLogs(t)
+			ctx := lrpcctx.NewContext(t.Context())
+			ctx.ServiceName = method
+			logger := &accessLog{}
+			req := wrapperspb.String("sensitive-object")
+			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(logKey("config/storage/object_storage")), reflect.ValueOf(req)}, nil)
+			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(req)}, nil)
+			record := findRPCRecord(t, buf.Bytes(), method)
+			if record["payload_omitted"] != "file_credentials" || record["req"] != nil || record["rsp"] != nil || strings.Contains(buf.String(), "sensitive-object") {
+				t.Fatal("file payload exposed")
+			}
+		})
+	}
+	if payloadOmission("metakv.Get", []reflect.Value{reflect.ValueOf(logKey("config/other/general"))}) != "" {
+		t.Fatal("unrelated settings omitted")
+	}
+}
