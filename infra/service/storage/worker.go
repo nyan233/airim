@@ -40,6 +40,7 @@ func (s *Server) sweep(ctx context.Context, expired bool) error {
 			e = s.advance(attempt, m)
 			cancel()
 			if e != nil && !errors.Is(e, errChanged) {
+				s.stats.failures.WithLabelValues("advance").Inc()
 				slog.WarnContext(ctx, "storage operation will retry", "upload_id", id)
 			}
 		}
@@ -54,7 +55,12 @@ func (s *Server) runJobs(ctx context.Context) {
 	for _, expired := range []bool{true, false} {
 		go func() {
 			for ctx.Err() == nil {
+				job := "repair"
+				if expired {
+					job = "expire"
+				}
 				err := s.sweep(ctx, expired)
+				s.stats.job(job, err)
 				if err != nil && ctx.Err() == nil {
 					slog.WarnContext(ctx, "storage job failed", "expiration", expired)
 				}
@@ -90,11 +96,12 @@ func (p postgres) publish(ctx context.Context, bus *mq.Client) error {
 	}
 	return nil
 }
-func (p postgres) outbox(ctx context.Context) {
+func (p postgres) outbox(ctx context.Context, stats *storageMetrics) {
 	bus := mq.NewClient(os.Getenv("AIRIM_MQ_ADDR"))
 	for ctx.Err() == nil {
 		delay := time.Second
 		err := p.publish(ctx, bus)
+		stats.job("outbox", err)
 		if err != nil {
 			delay = 10 * time.Second
 			slog.WarnContext(ctx, "storage event delivery deferred")

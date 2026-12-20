@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/infra/config"
@@ -39,6 +40,9 @@ type Server struct {
 	snapshot                 func() config.Snapshot[ObjectStorageConfig]
 	connections              sync.Map
 	now                      func() time.Time
+	stats                    *storageMetrics
+	uploadsInFlight          atomic.Int64
+	uploadBytes              atomic.Uint64
 }
 
 func rpcResult[T any, P interface {
@@ -70,7 +74,7 @@ func newServer(repo repository, base, apply, admin string, env cipher.AEAD) (*Se
 	if env == nil || apply == "" || admin == "" || apply == admin {
 		return nil, errors.New("separate storage application and admin secrets required")
 	}
-	return &Server{repo: repo, publicURL: u, envelope: env, applySecret: apply, adminSecret: admin, now: time.Now}, nil
+	return &Server{repo: repo, publicURL: u, envelope: env, applySecret: apply, adminSecret: admin, now: time.Now, stats: newStorageMetrics()}, nil
 }
 func (s *Server) allowed(scope, credential string) bool {
 	switch scope {
@@ -258,6 +262,7 @@ func (s *Server) DeleteObject(ctx context.Context, r *pb.UploadRequest) (*pb.Upl
 		if e = s.repo.save(ctx, m, ""); e != nil {
 			return nil, e
 		}
+		s.stats.transitions.WithLabelValues(m.Scope, "deleted").Inc()
 	}
 	return &pb.UploadResult{State: m.State}, nil
 }

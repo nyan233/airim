@@ -45,7 +45,7 @@ func (s *Server) connect(id string, t target) (origin, error) {
 		UsePathStyle:               t.Provider == "seaweedfs",
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
-		HTTPClient:                 &http.Client{Timeout: 60 * time.Second, CheckRedirect: denyRedirect},
+		HTTPClient:                 &http.Client{Transport: originTransport{next: http.DefaultTransport, provider: t.Provider, stats: s.stats}, Timeout: 60 * time.Second, CheckRedirect: denyRedirect},
 	}
 	if t.Endpoint != "" {
 		opt.BaseEndpoint = aws.String(t.Endpoint)

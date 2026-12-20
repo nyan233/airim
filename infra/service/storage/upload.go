@@ -75,6 +75,7 @@ func (s *Server) accept(ctx context.Context, m *manifest) error {
 	if err := s.repo.save(ctx, m, ""); err != nil {
 		return err
 	}
+	s.uploadBytes.Add(uint64(p.Size))
 	if m.State == "assembling" {
 		return s.advance(ctx, m)
 	}
@@ -236,7 +237,7 @@ func (s *Server) advance(ctx context.Context, m *manifest) error {
 		m.Cleanup = true
 		m.NextCheck = s.now().Unix()
 	}
-	return s.repo.save(ctx, m, "storage.uploaded")
+	return s.recordTransition(ctx, m, "storage.uploaded", "confirmed")
 }
 func (s *Server) expire(ctx context.Context, m *manifest) error {
 	if m.State != "uploading" || m.Pending != nil || m.Uploaded >= m.Expected || m.Deadline > s.now().Unix() {
@@ -249,7 +250,7 @@ func (s *Server) expire(ctx context.Context, m *manifest) error {
 	if m.Cleanup {
 		m.NextCheck = s.now().Unix()
 	}
-	return s.repo.save(ctx, m, "storage.upload_expired")
+	return s.recordTransition(ctx, m, "storage.upload_expired", "expired")
 }
 func (s *Server) cleanup(ctx context.Context, m *manifest, o origin) error {
 	if m.State == "expired" || m.State == "deleted" {
@@ -279,5 +280,13 @@ func (s *Server) cleanup(ctx context.Context, m *manifest, o origin) error {
 	}
 	m.Cleanup = false
 	m.NextCheck = 0
-	return s.repo.save(ctx, m, "")
+	return s.recordTransition(ctx, m, "", "cleaned")
+}
+
+func (s *Server) recordTransition(ctx context.Context, m *manifest, notification, event string) error {
+	if err := s.repo.save(ctx, m, notification); err != nil {
+		return err
+	}
+	s.stats.transitions.WithLabelValues(m.Scope, event).Inc()
+	return nil
 }

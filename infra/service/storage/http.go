@@ -18,7 +18,7 @@ func (s *Server) routes() http.Handler {
 	base := s.publicURL.EscapedPath()
 	mux.HandleFunc("PUT "+base+"/uploads/{id}/{part}", s.upload)
 	mux.HandleFunc("GET "+base+"/{prefix}/{name}", s.download)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.stats.observeHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.EqualFold(r.Host, s.publicURL.Host) || r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.RawPath != "" || r.Header.Get("Cookie") != "" {
 			http.NotFound(w, r)
 			return
@@ -40,7 +40,7 @@ func (s *Server) routes() http.Handler {
 			}
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}))
 }
 func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -74,6 +74,8 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid size", 400)
 		return
 	}
+	s.uploadsInFlight.Add(1)
+	defer s.uploadsInFlight.Add(-1)
 	_ = http.NewResponseController(w).SetReadDeadline(time.Unix(min(m.Deadline, until), 0))
 	data, e := io.ReadAll(io.LimitReader(r.Body, size+1))
 	received := s.now().Unix()
@@ -132,6 +134,8 @@ func byteRange(v string, size int64) (int64, int64, error) {
 	return first, last, nil
 }
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
+	s.stats.downloads.Inc()
+	defer s.stats.downloads.Dec()
 	id, ok := strings.CutSuffix(r.PathValue("name"), ".file")
 	if !ok {
 		http.NotFound(w, r)
@@ -202,6 +206,10 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	if body != nil {
-		_, _ = io.CopyN(w, body, last-first+1)
+		n, err := io.CopyN(w, body, last-first+1)
+		s.stats.downloadBytes.Add(float64(n))
+		if err != nil {
+			s.stats.interrupted.Inc()
+		}
 	}
 }
