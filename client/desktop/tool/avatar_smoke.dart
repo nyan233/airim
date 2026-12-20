@@ -1,6 +1,8 @@
 // Opt-in: creates one isolated account and retains its state and uploaded avatar.
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:airim_desktop/generated/media/api.pb.dart' as media;
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
@@ -79,17 +81,53 @@ Future<void> runAvatarSmoke(
       )).close();
       check(response.statusCode == 200, 'public avatar is readable');
       check(
-        response.headers.contentType?.mimeType ==
-            (isGif ? 'image/gif' : 'image/png'),
-        'avatar MIME',
+        response.headers.contentType?.mimeType == 'image/jpeg',
+        'public thumbnail MIME',
       );
       final downloaded = await response.fold<List<int>>(
         [],
         (all, b) => all..addAll(b),
       );
       check(
-        sha256.convert(downloaded) == sha256.convert(bytes),
-        'avatar bytes',
+        downloaded.isNotEmpty && downloaded.length <= 1 << 20,
+        'public thumbnail size',
+      );
+      final ref = media.DownloadRequest(
+        avatarUserId: uploaded.profile.id,
+        resourceId: uploaded.profile.avatarFileId,
+      );
+      final original = (await call(
+        core,
+        'media/Get',
+        ref,
+        media.AssetResponse.fromBuffer,
+      )).asset;
+      check(
+        original.fileContentType == (isGif ? 'image/gif' : 'image/png') &&
+            original.fileSize.toInt() == bytes.length &&
+            original.fileSha256 == sha256.convert(bytes).toString() &&
+            original.fileUrl != uploaded.profile.avatarUrl,
+        'private original metadata',
+      );
+      final anonymous = await (await http.getUrl(
+        Uri.parse(original.fileUrl),
+      )).close();
+      check(anonymous.statusCode == 403, 'original access requires header');
+      await anonymous.drain<void>();
+      final plain = <int>[];
+      for (var i = 0; plain.length < bytes.length; i++) {
+        final chunk = await call(
+          core,
+          'media/DownloadChunk',
+          media.DownloadChunkRequest(resource: ref, index: Int64(i)),
+          media.ChunkResponse.fromBuffer,
+        );
+        check(chunk.data.isNotEmpty, 'original frame');
+        plain.addAll(chunk.data);
+      }
+      check(
+        sha256.convert(plain) == sha256.convert(bytes),
+        'decrypted avatar bytes',
       );
     } finally {
       http.close(force: true);
