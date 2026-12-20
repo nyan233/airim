@@ -1,0 +1,672 @@
+<template>
+  <div class="storage" v-loading="loading">
+    <el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <el-card shadow="never">
+      <div slot="header" class="card-heading">
+        <h3>新上传的存储位置</h3>
+        <span class="subtle">版本 {{ version }}</span>
+        <el-tooltip v-if="version" :content="syncDetail" placement="bottom">
+          <el-tag :type="syncText === '全部生效' ? 'success' : 'info'">{{
+            syncText
+          }}</el-tag>
+        </el-tooltip>
+        <el-button icon="el-icon-refresh" :disabled="!!busy" @click="load"
+          >重新加载</el-button
+        >
+      </div>
+      <p class="subtle">
+        切换只影响新申请的上传。已有文件、续传和下载仍使用原来的存储目标。请保留原目标的云端凭据，停用后会影响旧文件访问。
+      </p>
+      <div class="routes">
+        <section v-for="(label, scope) in scopes" :key="scope">
+          <h4>{{ label }}</h4>
+          <el-select
+            v-model="routes[scope]"
+            :aria-label="label"
+            placeholder="请选择存储目标"
+            :disabled="!!busy"
+          >
+            <el-option
+              v-for="row in all.filter((t) => t.scope === scope)"
+              :key="row.id"
+              :value="row.id"
+              :label="row.id"
+            />
+          </el-select>
+          <div class="subtle selection">{{ summary(routes[scope]) }}</div>
+        </section>
+      </div>
+      <div class="card-heading">
+        <h3>存储目标</h3>
+        <el-button
+          type="primary"
+          plain
+          icon="el-icon-plus"
+          :disabled="!!busy"
+          @click="edit()"
+          >新增目标</el-button
+        >
+      </div>
+      <el-table
+        :data="all"
+        empty-text="请先为 IM 和后台公开资源各添加一个独立的桶"
+      >
+        <el-table-column prop="id" label="目标 ID" min-width="155" />
+        <el-table-column label="业务" min-width="125"
+          ><template slot-scope="{ row }">{{
+            scopes[row.scope]
+          }}</template></el-table-column
+        >
+        <el-table-column label="服务商 / 区域" min-width="180">
+          <template slot-scope="{ row }"
+            >{{ providers[row.provider] }}<br /><span class="subtle">{{
+              row.region
+            }}</span></template
+          >
+        </el-table-column>
+        <el-table-column prop="bucket" label="Bucket" min-width="155" />
+        <el-table-column label="凭据" min-width="100">
+          <template slot-scope="{ row }">{{
+            draft[row.id] ? "待保存" : "已配置"
+          }}</template>
+        </el-table-column>
+        <el-table-column label="用途" min-width="115">
+          <template slot-scope="{ row }"
+            ><el-tag
+              :type="routes[row.scope] === row.id ? 'success' : 'info'"
+              >{{
+                routes[row.scope] === row.id ? "用于新上传" : "保留目标"
+              }}</el-tag
+            ></template
+          >
+        </el-table-column>
+        <el-table-column label="操作" min-width="118">
+          <template slot-scope="{ row }">
+            <el-button
+              v-if="draft[row.id]"
+              type="text"
+              :disabled="!!busy"
+              @click="discard(row)"
+              >移除草稿</el-button
+            >
+            <el-button v-else type="text" :disabled="!!busy" @click="edit(row)"
+              >新建版本</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-form label-position="top" @submit.native.prevent="send('save')">
+        <el-form-item label="变更原因" for="storage-reason">
+          <el-input
+            id="storage-reason"
+            v-model.trim="reason"
+            :disabled="!!busy"
+            maxlength="200"
+            placeholder="请说明切换原因或关联工单"
+          />
+        </el-form-item>
+        <div class="actions">
+          <el-button
+            :loading="busy === 'test'"
+            :disabled="!!busy || !configured"
+            @click="send('test')"
+            >测试连接</el-button
+          >
+          <el-button
+            type="primary"
+            native-type="submit"
+            :loading="busy === 'save'"
+            :disabled="!!busy || !configured || !reason"
+            >保存配置</el-button
+          >
+        </div>
+      </el-form>
+    </el-card>
+    <el-card shadow="never">
+      <div slot="header"><h3>后台公开文件</h3></div>
+      <p class="subtle">
+        直接上传到后台专用桶。任何获得链接的人都能读取，请勿上传私密文件。
+      </p>
+      <input
+        ref="picker"
+        type="file"
+        aria-label="选择公开文件"
+        :disabled="!!busy"
+        @change="upload"
+      />
+      <el-progress v-if="busy === 'upload'" :percentage="progress" />
+      <el-input
+        v-if="publicUrl"
+        readonly
+        aria-label="公开链接"
+        :value="publicUrl"
+        @focus="$event.target.select()"
+      />
+    </el-card>
+    <el-card shadow="never">
+      <div slot="header"><h3>IM 文件审计</h3></div>
+      <p class="subtle">
+        每次读取都会登记操作者、文件 ID
+        和访问原因。端到端加密文件仅可查看密文属性。
+      </p>
+      <el-form label-position="top" @submit.native.prevent="inspect">
+        <el-form-item label="文件 ID" for="audit-id"
+          ><el-input
+            id="audit-id"
+            v-model.trim="fileId"
+            :disabled="!!busy"
+            @input="inspected = null"
+        /></el-form-item>
+        <el-form-item label="访问原因" for="audit-reason"
+          ><el-input
+            id="audit-reason"
+            v-model.trim="accessReason"
+            maxlength="200"
+            :disabled="!!busy"
+        /></el-form-item>
+        <el-button
+          native-type="submit"
+          :loading="busy === 'inspect'"
+          :disabled="!!busy || !fileId || !accessReason"
+          >授权查看</el-button
+        >
+      </el-form>
+      <div v-if="inspected" class="selection">
+        <p>
+          {{ inspected.filename || inspected.file_id }} ·
+          {{ inspected.file_content_type }} · {{ inspected.file_size }} 字节
+        </p>
+        <p>SHA-256　{{ inspected.file_sha256 }}</p>
+        <el-button
+          v-if="inspected.decrypt_key"
+          :loading="busy === 'download'"
+          :disabled="!!busy"
+          @click="download"
+          >下载并校验</el-button
+        >
+      </div>
+    </el-card>
+    <el-dialog
+      :visible.sync="open"
+      title="新增存储目标"
+      width="560px"
+      :close-on-click-modal="false"
+      @closed="form = {}"
+    >
+      <el-form label-position="top" @submit.native.prevent="add">
+        <el-form-item label="业务">
+          <el-radio-group v-model="form.scope"
+            ><el-radio
+              v-for="(label, scope) in scopes"
+              :key="scope"
+              :label="scope"
+              >{{ label }}</el-radio
+            ></el-radio-group
+          >
+        </el-form-item>
+        <el-form-item label="服务商">
+          <el-select v-model="form.provider" @change="changeProvider">
+            <el-option
+              v-for="(name, id) in providers"
+              :key="id"
+              :label="name"
+              :value="id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-for="field in fields"
+          :key="field.key"
+          :label="field.label"
+          :for="'target-' + field.key"
+        >
+          <el-input
+            :id="'target-' + field.key"
+            v-model.trim="form[field.key]"
+            :type="field.secret ? 'password' : 'text'"
+            autocomplete="new-password"
+          />
+        </el-form-item>
+        <el-alert v-if="issue" :title="issue" type="error" :closable="false" />
+        <div class="actions">
+          <el-button @click="open = false">取消</el-button>
+          <el-button native-type="submit" type="primary">加入草稿</el-button>
+        </div>
+      </el-form>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import { api } from "../api";
+export default {
+  data: () => ({
+    scopes: { im: "IM 文件", admin: "后台公开资源" },
+    providers: {
+      seaweedfs: "SeaweedFS",
+      cos: "腾讯云 COS",
+      oss: "阿里云 OSS",
+      s3: "Amazon S3",
+    },
+    version: 0,
+    versions: {},
+    syncTimer: null,
+    syncEpoch: 0,
+    loaded: false,
+    targets: {},
+    draft: {},
+    routes: { im: "", admin: "" },
+    error: "",
+    issue: "",
+    loading: false,
+    busy: "",
+    open: false,
+    form: {},
+    fileId: "",
+    accessReason: "",
+    inspected: null,
+    reason: "",
+    progress: 0,
+    publicUrl: "",
+  }),
+  computed: {
+    syncText() {
+      const versions = Object.values(this.versions);
+      if (!versions.length || versions.some((n) => n < 0))
+        return "副本状态未知";
+      if (versions.some((n) => n > this.version))
+        return "已有新版本，请重新加载";
+      return versions.every((n) => n === this.version) ? "全部生效" : "同步中";
+    },
+    syncDetail() {
+      return (
+        Object.entries(this.versions)
+          .map(
+            ([node, version]) =>
+              node + " · " + (version < 0 ? "不可达" : "v" + version)
+          )
+          .join("，") || "未取得副本状态"
+      );
+    },
+    all() {
+      const targets = { ...this.targets, ...this.draft };
+      return Object.keys(targets).map((id) => {
+        const { scope, bucket, region, provider, endpoint } = targets[id];
+        return { id, scope, bucket, region, provider, endpoint };
+      });
+    },
+    fields() {
+      const cos = this.form.provider === "cos";
+      const list = [
+        { key: "id", label: "目标 ID" },
+        { key: "region", label: "区域" },
+        { key: "bucket", label: "Bucket" },
+      ];
+      if (this.form.provider === "seaweedfs")
+        list.push({ key: "endpoint", label: "S3 端点" });
+      return [
+        ...list,
+        {
+          key: "access_key",
+          label: cos ? "SecretId" : "Access Key ID",
+          secret: true,
+        },
+        {
+          key: "secret_key",
+          label: cos ? "SecretKey" : "Secret Access Key",
+          secret: true,
+        },
+      ];
+    },
+    configured() {
+      return this.loaded && Boolean(this.routes.im && this.routes.admin);
+    },
+  },
+  created() {
+    this.load();
+  },
+  beforeDestroy() {
+    this.syncEpoch++;
+    clearTimeout(this.syncTimer);
+  },
+  methods: {
+    async checkVersions(epoch, remaining = 6) {
+      if (!this.version || epoch !== this.syncEpoch) return;
+      try {
+        const r = await api("ManageStorage", { action: "versions" });
+        if (epoch !== this.syncEpoch) return;
+        const versions = JSON.parse(r.json);
+        if (versions && Object.values(versions).every(Number.isInteger))
+          this.versions = versions;
+      } catch {
+        if (epoch === this.syncEpoch) this.versions = {};
+      }
+      if (
+        epoch === this.syncEpoch &&
+        remaining > 0 &&
+        this.syncText === "同步中"
+      )
+        this.syncTimer = setTimeout(
+          () => this.checkVersions(epoch, remaining - 1),
+          2000
+        );
+    },
+    summary(id) {
+      const t = this.targets[id] || this.draft[id];
+      return t
+        ? [this.providers[t.provider], t.region, t.bucket].join(" · ")
+        : "尚未选择";
+    },
+    apply(result) {
+      const config = JSON.parse(result.json);
+      this.version = result.version || 0;
+      this.loaded = true;
+      this.versions = {};
+      clearTimeout(this.syncTimer);
+      this.checkVersions(++this.syncEpoch);
+      this.routes = config.routes || { im: "", admin: "" };
+      this.targets = config.targets || {};
+      this.draft = {};
+      this.reason = "";
+    },
+    async load() {
+      if (this.busy) return;
+      if (Object.keys(this.draft).length || this.reason) {
+        try {
+          await this.$confirm(
+            "重新加载将丢弃本页未保存的修改。",
+            "重新加载配置"
+          );
+        } catch {
+          return;
+        }
+      }
+      this.loading = true;
+      this.loaded = false;
+      this.error = "";
+      try {
+        this.apply(await api("ManageStorage", { action: "get" }));
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+    edit(t) {
+      this.form = {
+        scope: t?.scope || (this.routes.im ? "admin" : "im"),
+        provider: t?.provider || "seaweedfs",
+        id: "",
+        bucket: t?.bucket || "",
+        region: t?.region || "us-east-1",
+        endpoint: t?.endpoint || "http://seaweedfs:8333",
+        access_key: "",
+        secret_key: "",
+      };
+      this.issue = "";
+      this.open = true;
+    },
+    changeProvider(provider) {
+      this.form.endpoint =
+        provider === "seaweedfs" ? "http://seaweedfs:8333" : "";
+      this.form.region =
+        { cos: "ap-guangzhou", oss: "cn-hangzhou" }[provider] || "us-east-1";
+      this.form.access_key = this.form.secret_key = "";
+    },
+    add() {
+      const { id, ...target } = this.form;
+      if (this.fields.some((f) => !this.form[f.key])) {
+        this.issue = "请填写所有字段";
+        return;
+      }
+      if (
+        !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(id) ||
+        this.targets[id] ||
+        this.draft[id]
+      ) {
+        this.issue =
+          "请输入未使用的目标 ID，使用 3 至 63 位小写字母、数字或中划线";
+        return;
+      }
+      if (
+        this.all.some(
+          (t) =>
+            t.bucket === target.bucket &&
+            t.provider === target.provider &&
+            t.scope !== target.scope
+        )
+      ) {
+        this.issue = "IM 和后台公开资源必须使用不同的桶";
+        return;
+      }
+      if (target.provider !== "seaweedfs") delete target.endpoint;
+      this.$set(this.draft, id, target);
+      this.routes[target.scope] = id;
+      this.open = false;
+    },
+    discard(row) {
+      if (this.routes[row.scope] === row.id) this.routes[row.scope] = "";
+      this.$delete(this.draft, row.id);
+    },
+    async send(action) {
+      if (this.busy || !this.configured || (action === "save" && !this.reason))
+        return;
+      this.busy = action;
+      this.error = "";
+      try {
+        const result = await api("ManageStorage", {
+          action,
+          version: this.version,
+          reason: this.reason,
+          json: JSON.stringify({ routes: this.routes, targets: this.draft }),
+        });
+        if (action === "save") {
+          this.apply(result);
+          this.$message.success("配置已保存，请查看副本同步状态");
+        } else this.$message.success("连接测试通过");
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = "";
+      }
+    },
+    async inspect() {
+      if (this.busy || !this.fileId || !this.accessReason) return;
+      this.busy = "inspect";
+      this.error = "";
+      this.inspected = null;
+      try {
+        const response = await api("ManageStorage", {
+          action: "inspect",
+          file_id: this.fileId,
+          reason: this.accessReason,
+        });
+        this.inspected = JSON.parse(response.json).asset;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = "";
+      }
+    },
+    async download() {
+      const file = this.inspected;
+      if (this.busy || !file?.decrypt_key) return;
+      this.busy = "download";
+      this.error = "";
+      try {
+        if (!crypto.subtle) throw new Error("请使用 HTTPS 打开管理后台");
+        const raw = (value) =>
+          Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+        const enc = file.encryption;
+        const size = Number(file.file_size);
+        const block = Number(enc.plaintext_chunk_size);
+        if (
+          enc.version !== 1 ||
+          block !== 196592 ||
+          size <= 0 ||
+          size > 100 * 1024 * 1024
+        )
+          throw new Error("不支持的文件格式");
+        const response = await fetch(file.file_url, {
+          headers: file.download_auth.headers,
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("文件下载失败");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length !== size + Math.ceil(size / block) * 16)
+          throw new Error("文件长度不符");
+        const key = await crypto.subtle.importKey(
+          "raw",
+          raw(file.decrypt_key),
+          "AES-GCM",
+          false,
+          ["decrypt"]
+        );
+        const domain = new TextEncoder().encode("airim-media-aesgcm-v1\0");
+        const aad = new Uint8Array(domain.length + 28);
+        aad.set(domain);
+        aad.set(raw(enc.context_id), domain.length);
+        const fields = new DataView(aad.buffer);
+        fields.setBigUint64(domain.length + 16, BigInt(size));
+        const nonce = new Uint8Array(12);
+        nonce.set(raw(enc.nonce_prefix));
+        const plain = new Uint8Array(size);
+        for (
+          let i = 0, start = 0;
+          start < bytes.length;
+          i++, start += block + 16
+        ) {
+          new DataView(nonce.buffer).setUint32(8, i);
+          fields.setUint32(domain.length + 24, i);
+          const b = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: nonce, additionalData: aad },
+            key,
+            bytes.subarray(start, start + block + 16)
+          );
+          plain.set(new Uint8Array(b), i * block);
+        }
+        const digest = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", plain)),
+          (b) => b.toString(16).padStart(2, "0")
+        ).join("");
+        if (digest !== file.file_sha256) throw new Error("文件摘要不匹配");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([plain], { type: "application/octet-stream" })
+        );
+        link.download = file.filename || file.file_id;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      } catch (e) {
+        this.error = e.message || "文件校验失败";
+      } finally {
+        this.inspected = null;
+        this.busy = "";
+      }
+    },
+    async upload(event) {
+      const file = event.target.files[0];
+      if (!file || this.busy) return;
+      this.publicUrl = this.error = "";
+      this.busy = "upload";
+      this.progress = 0;
+      try {
+        if (!file.size || file.size > 100 * 1024 * 1024)
+          throw new Error("文件大小须在 1 字节到 100 MiB 之间");
+        const grant = JSON.parse(
+          (
+            await api("ManageStorage", {
+              action: "apply",
+              request_id: Array.from(
+                crypto.getRandomValues(new Uint8Array(16)),
+                (b) => b.toString(16).padStart(2, "0")
+              ).join(""),
+              size: file.size,
+              media_type: file.type || "application/octet-stream",
+            })
+          ).json
+        );
+        let start = 0;
+        for (const part of grant.parts) {
+          const response = await fetch(part.upload_url, {
+            method: "PUT",
+            headers: { Authorization: part.authorization },
+            body: file.slice(start, start + part.size),
+            credentials: "omit",
+            redirect: "error",
+          });
+          if (!response.ok) throw new Error("上传中断，请重新选择文件");
+          start += part.size;
+          this.progress = Math.floor((100 * start) / file.size);
+        }
+        const out = JSON.parse(
+          (
+            await api("ManageStorage", {
+              action: "confirm",
+              upload_id: grant.upload_id,
+            })
+          ).json
+        );
+        if (!out.file_url) throw new Error("文件仍在确认中");
+        this.publicUrl = out.file_url;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = "";
+        this.$refs.picker.value = "";
+      }
+    },
+  },
+};
+</script>
+<style scoped>
+.storage {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.storage h3,
+.storage h4 {
+  margin: 0;
+}
+.storage .el-select {
+  width: 100%;
+}
+.routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 20px;
+  margin: 20px 0 28px;
+}
+.routes h4 {
+  margin-bottom: 10px;
+}
+.selection {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.storage .el-form {
+  margin-top: 16px;
+}
+.storage input[type="file"] {
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+.storage ::v-deep .el-dialog {
+  max-width: calc(100vw - 36px);
+}
+</style>

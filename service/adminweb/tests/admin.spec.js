@@ -877,3 +877,38 @@ test("gateway throttling and temporary errors preserve the admin session", async
   ).toBe("test-session");
   expect(requests.filter(({ method }) => method === "Login")).toHaveLength(1);
 });
+
+test("object storage switches new uploads without disclosing credentials", async ({ page }) => {
+  const config = {
+    routes: { im: "im-local", admin: "admin-local" },
+    targets: {
+      "im-local": { scope: "im", provider: "seaweedfs", bucket: "airim-im", region: "us-east-1" },
+      "admin-local": { scope: "admin", provider: "seaweedfs", bucket: "airim-admin", region: "us-east-1" },
+      "im-cloud": { scope: "im", provider: "oss", bucket: "im-files", region: "cn-hangzhou" },
+    },
+  };
+  const calls = await mock(page, { override(method, body, response) {
+    if (method !== "ManageStorage") return response;
+    if (body.action === "versions") return { json: JSON.stringify({"storage-1":config.routes.im==="im-cloud"?3:2}) };
+    if (body.action === "save") config.routes = JSON.parse(body.json).routes;
+    return { version: body.action === "save" ? 3 : 2, json: JSON.stringify(config) };
+  }});
+  await login(page);
+  await page.goto("/admin/#/storage");
+  await expect(page.getByText("版本 2")).toBeVisible();
+  await page.locator(".routes .el-select").first().click();
+  await page.locator(".el-select-dropdown:visible").getByText("im-cloud").click();
+  await page.getByLabel("变更原因").fill("切换 IM 写入桶");
+  await page.getByRole("button", { name: "测试连接" }).click();
+  await expect(page.getByText("连接测试通过")).toBeVisible();
+  await page.getByRole("button", { name: "保存配置" }).click();
+  await expect(page.getByText("版本 3")).toBeVisible();
+  await expect(page.getByText("全部生效")).toBeVisible();
+  const saved = calls.find(r => r.method === "ManageStorage" && r.body.action === "save");
+  expect(saved.body.version).toBe(2);
+  expect(JSON.parse(saved.body.json)).toEqual({routes:{im:"im-cloud",admin:"admin-local"},targets:{}});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button", { name: /新增目标/ }).click();
+  await expect(page.locator("#target-secret_key")).toHaveAttribute("type","password");
+  expect(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBeTruthy();
+});

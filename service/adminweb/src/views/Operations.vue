@@ -212,8 +212,9 @@
         }}</pre>
       </el-card></template
     >
-    <template v-if="page === 'config'"
-      ><el-card shadow="never" class="filter-card"
+    <template v-if="page === 'config'">
+      <p>对象存储的桶、凭据和上传目标请在 <router-link to="/storage">对象存储</router-link> 中维护。</p>
+      <el-card shadow="never" class="filter-card"
         ><el-form inline @submit.native.prevent="readConfig"
           ><el-form-item label="服务名"
             ><el-input
