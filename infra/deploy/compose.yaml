@@ -150,21 +150,23 @@ services:
     restart: unless-stopped
 
   storage:
-    <<: *service
+    <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}storage:${AIRIM_VERSION:-dev}
     build:
       <<: *build
       args: {SERVICE: storage}
     depends_on:
+      postgres: {condition: service_healthy}
       metakv: {condition: service_healthy}
     environment:
-      <<: *env
+      <<: [*env, *pg-env]
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
       AIRIM_ADVERTISE_HOST: storage
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_RPC_DENY_FROM_SERVICE: gateway
     ports: ["${AIRIM_STORAGE_HTTP_BIND:-127.0.0.1:8081}:8081"]
-    volumes: [storage-data:/var/lib/airim]
     healthcheck:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
@@ -185,7 +187,6 @@ services:
       <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: user
       AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
-      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
       AIRIM_MQTT_PUBLIC_URL: ${AIRIM_MQTT_PUBLIC_URL:-ws://localhost:${AIRIM_MQTT_WS_PORT:-17748}/mqtt}
     healthcheck:
@@ -426,7 +427,7 @@ volumes:
   mq-data: {}
   postgres-data: {}
   metakv-data: {}
-  storage-data: {}
+
 
 secrets:
   airim_pgpassword:
