@@ -1,18 +1,29 @@
 # media 媒体服务
 
-媒体使用不可预测的 `resource_id`。资源元数据与分块保存在 PostgreSQL 主库中，各业务接口返回 PB 定义的状态。通过网关提交 JSON 时，`data` 使用 Base64 编码。
+[对象存储设计](../../docs/STORAGE.md)覆盖聊天、动态、头像、独立封面和机器人附件。`media_files` 保存文件元数据、封装后的密钥及上传状态。`media_part_hashes` 只记录旧分块接口的幂等摘要。所有文件内容经 `storage` 写入 S3。
 
-1. 通过 `media/BeginUpload` 声明长度、类型、加密模式及 `request_id`，保存返回的 `resource_id` 和 `chunk_size`。
-2. 按顺序调用 `media/UploadChunk`，从索引 0 开始。服务每次返回 `next_chunk`，相同索引和字节可重复提交。当前块上限 192 KiB，资源上限 100 MiB。
-3. 完成所有分块后调用 `media/CompleteUpload`，再在消息中引用资源。
-4. 接收者调用 `media/Get` 和 `media/DownloadChunk`，带上会话目标、`msg_id` 及 `resource_id`。每次请求均检查消息可见性、撤回状态及实际引用。密文资源还要求请求设备在该消息的接收设备中。所有者可访问自己的已完成上传。
+1. `media/PreUpload` 接收 `size`、`media_type`、`request_id`、`mode` 和可选用途。当前 PB 在 `Asset` 中同时返回 `resource_id` 与 `file_id`，值相同。`parts` 按顺序给出 PUT URL、Authorization、字节数和已上传标记。
+2. 普通文件按返回的 `aes_key` 与 `encryption` 参数加密。E2EE 文件直接上传客户端密文。重复申请使用同一 `request_id`，可领取新写入凭证和已有进度。24 小时未传齐则用新 ID 重新开始。
+3. 上传完成后 `storage` 自动确认，发送 `storage.uploaded`。`media.HandleStorage` 登记待核验任务，校验成功后即可引用。`CompleteUpload` 可以立即触发同一流程。文件传齐后不会自动发送消息。
+4. `media/Get` 按下表返回 `Asset`。原件和完整封面用 `download_auth.headers.Authorization` 直接 GET 或 Range 下载，普通文件用 `decrypt_key` 解密，公开缩略图只使用 `thumbnail_url`。
+5. 共享 Go 核心保留宿主的逐块回调并组合成 6 MiB 上传段。对旧客户端和机器人保留 `BeginUpload / UploadChunk / DownloadChunk`。旧接口的临时小分块在 S3 中合并，普通文件按服务端返回的 `chunk_size` 切片。
+
+| 读取场景 | 资源及上下文 | 授权规则 |
+| --- | --- | --- |
+| 自己的上传 | 仅 `resource_id` | 仅上传者可访问已完成的资源。撤回消息不会删除独立上传。 |
+| 消息附件 | `resource_id`、正数 `msg_id`，以及 `peer_id`、`group_id` 二选一 | message 核对消息可见性、撤回状态和实际引用。密文还要求设备在接收范围内。上传者通过消息读取时也遵守这些规则。 |
+| 动态附件 | `resource_id` 和 `post_id` | timeline 核对查看权限和实际引用，不可混入消息字段。 |
+| 头像 | `resource_id` 和 `avatar_user_id` | 核对用户当前头像引用 |
+| 完整封面 | `resource_id`、`parent_file_id` 和原件上下文 | 核对原件授权、封面引用与所有者 |
+
+## 加密模式
 
 | 模式 | 约定 |
 | --- | --- |
-| `MODE_SERVER_ENCRYPTED`（1） | 服务使用 AES-256-GCM 加密分块，资源和分块索引用作认证数据。配置 `AIRIM_MEDIA_STORAGE_KEY` 为 32 字节密钥的标准 Base64 表示。部署间保留该密钥以继续读取已存资源。 |
+| `MODE_SERVER_ENCRYPTED`（1） | 普通文件每个文件独立生成 AES-256-GCM 密钥，客户端直传前加密，旧接口由 media 加密。配置 `AIRIM_MEDIA_STORAGE_KEY` 为 32 字节密钥的标准 Base64 表示。部署间保留该密钥以继续读取已存资源。 |
 | `MODE_CLIENT_ENCRYPTED`（2） | 客户端加密后上传密文，使用 `application/octet-stream` 并省略文件名。独立文件密钥及原文件名、真实 MIME 等信息放入 E2EE 消息的加密正文，不以明文发送给服务端。 |
 
-启用普通媒体上传前，给 Compose 或 Swarm 的 `AIRIM_MEDIA_STORAGE_KEY` 设置独立随机密钥。
+Swarm 通过 `AIRIM_MEDIA_STORAGE_KEY_FILE` 与 `AIRIM_STORAGE_APPLY_TOKEN_FILE` 分别挂载封装密钥和 IM 上传凭据。详见[部署说明](../../infra/deploy/README.md#seaweedfs-与-s3-部署)。
 
 ## 当前桌面 E2EE 文件格式
 
@@ -20,8 +31,8 @@
 
 文件密钥放在 `airim-sealed-media-v1` 消息的 sealed box 内，按接收设备公钥封装并签名；当前实现不复用预先执行 `Exchange` 得到的设备对密钥。`EncryptedContent.resource_ids` 只承载资源授权引用，不能用于解密。`media` 不解析加密描述，也不做 E2EE 文件的预览或转码。服务端仍可看到资源归属、资源 ID、分片和密文长度；由固定标签开销可推算原文件大小。
 
-客户端先上传密文，再提交包含资源引用的消息。下载授权和解密能力相互独立：合法会话/设备请求通过授权后才能取得密文，还需本机私钥解开消息中的文件密钥。客户端须核对加密正文中的资源 ID 与外层引用一致，并认证各个分片后再使用文件。普通资源由服务器解密后返回，不属于端到端加密。
+客户端先上传密文，再提交包含资源引用的消息。下载授权和解密能力相互独立：合法会话/设备请求通过授权后才能取得密文，还需本机私钥解开消息中的文件密钥。客户端须核对加密正文中的资源 ID 与外层引用一致，并认证各个分片后再使用文件。普通资源由服务端校验，直传客户端在本地解密。
 
-同一上传重试保持 `request_id` 和密文字节不变；原文件改变时须创建新任务和密钥。撤回和权限变化阻止后续未授权下载，但无法清除接收端已导出的明文。桌面端临时明文文件及缓存生命周期见上述协议说明。
+同一上传重试保持 `request_id` 和密文字节不变；原文件改变时须创建新任务和密钥。撤回和权限变化阻止再次获取文件对象。已发出的下载头在文件清理前有效。桌面端临时明文文件及缓存生命周期见上述协议说明。
 
 [媒体 PB](../../pb/media/api.proto)

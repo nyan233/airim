@@ -50,8 +50,9 @@ infra/
     orm-model-gen/             从 PB 表模型生成 Go 代码
     service-gen/               从服务 proto 生成或补齐 Go 服务骨架
   deploy/
-    README.md                  Swarm 正式部署目标、扩容边界与迁移验收
-    compose.yaml               本地开发和单机联调入口，覆盖 infra 与业务服务
+    README.md                  Swarm 部署、扩容边界与迁移验收
+    stack.yaml                 基础设施和业务服务的 Swarm 清单
+    stack.local.yaml           单节点联调的覆盖清单
 ```
 
 ## 公共资源
@@ -83,7 +84,7 @@ infra/
 
 `from_service` 由 RPC 客户端自动填为当前进程的服务名（由 `rpc.Main(service, ...)` 配置），因此下游看到的是直接调用方，而不是最初入口。`req_id` 由入口服务生成并沿调用链继续传播，用来关联一次外部请求。调用下游不需要手工修改 `from_service`；如果确实需要覆盖，可在调用前自行 `WithHeaders`，但当前实现总是以本进程服务名发送。
 
-服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Compose 默认对 metakv、storage 拒绝来自 gateway 的请求。metakv 允许 gateway 读写 `gateway/route-catalog/v1`。`from_service` 用于内网边界和误配置防护，不能阻止内网调用方伪造头。
+服务可以设置 `AIRIM_RPC_DENY_FROM_SERVICE`（逗号分隔）拒绝指定调用方。Swarm 清单默认对 metakv、storage 拒绝来自 gateway 的请求。metakv 允许 gateway 读写 `gateway/route-catalog/v1`。`from_service` 用于内网边界和误配置防护，不能阻止内网调用方伪造头。
 
 ```go
 // from_service 由客户端自动附带；调用方只需要提供入口生成的 req_id。
@@ -149,41 +150,30 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 
 ## Docker Swarm 部署与运维
 
-基础设施和业务服务统一通过 [Swarm stack](deploy/stack.yaml) 正式部署，清单包含 Prometheus、Vector 和 VictoriaLogs。Compose 用于本地开发和单机联调。发布、扩容边界和迁移验收见 [Swarm 部署说明](deploy/README.md)。
+本地联调和正式部署统一使用 [Swarm stack](deploy/stack.yaml)，清单包含 Prometheus、Vector 和 VictoriaLogs。发布、扩容边界和迁移验收见 [Swarm 部署说明](deploy/README.md)。
 
 ### 本地开发与单机联调
 
-在 `infra/deploy/` 执行以下命令，核对服务后拉取已发布镜像并启动。本地源码构建可用 `docker compose build` 代替拉取；镜像名由 `AIRIM_IMAGE_PREFIX`、服务名和 `AIRIM_VERSION` 组成。[Compose 镜像拉取](https://docs.docker.com/reference/cli/docker/compose/pull/) · [Compose 启动命令](https://docs.docker.com/reference/cli/docker/compose/up/)
-
-```sh
-# 首次部署时生成并安全保存，之后沿用同一密钥
-export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
-docker compose config --services
-docker compose pull
-docker compose up -d --wait
-docker compose ps
-```
-
-本地 Compose 挂载同一版本的 `services.json`，通过 `healthcheck` 和 `depends_on.condition: service_healthy` 表达启动依赖。本地使用 Compose 服务名，Swarm 使用任务 DNS。Swarm 不沿用此启动依赖机制，需通过重试和重启策略恢复，内部引导地址与具体实例地址分开维护。[Compose 启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)
+单节点 Swarm 叠加 [stack.local.yaml](deploy/stack.local.yaml)，使用固定的宿主机端口。按[本地开发启动](../README.md#本地开发启动)准备部署变量并发布。各服务通过任务 DNS 发现副本，依赖暂不可用时通过重试和重启策略恢复。
 
 ### 正式部署与扩容约定
 
 - 镜像预先构建并推送至所有节点可访问的仓库；Swarm 清单使用版本化 config 挂载 `services.json`，敏感文件使用 secrets。Swarm 不负责构建镜像。
 - gateway 和无状态业务服务优先开放多副本。扩缩容时检查任务 DNS、网关元数据租约和按副本统计的请求量。
-- metakv、mq 和 storage 保持一个副本。MQTT 支持多副本，设备路由直接由 MQTT 维护，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
+- metakv 和 mq 保持单副本。storage 通过共享上传任务协调多副本，见 [SeaweedFS 与 S3 部署](deploy/README.md#seaweedfs-与-s3-部署)。MQTT 支持多副本，设备路由直接由 MQTT 维护，业务通知按节点定向投递。Swarm 的任务副本不会替代服务自己的状态协调与数据复制。
 - 持久化服务使用独立数据卷并固定数据节点，默认 local volume 不会随任务跨节点迁移。更新采用 `stop-first`；存储格式变更前正常停机并备份，恢复时使用与备份格式兼容的镜像。
 
 正式运维使用 `docker stack services`、`docker stack ps`、`docker service logs`、`docker service scale` 和 `docker service rollback`；清单、镜像及配置版本保持一致。具体命令与迁移验收见 [Swarm 部署设计](deploy/README.md)。
 
 | 配置 | 用途 |
 | --- | --- |
-| `AIRIM_STORAGE_APPLY_TOKEN` | 可信调用方申请上传通道时在 `apply_token` 字段提供此凭证。终端上传文件只需要业务后端转交的临时上传地址。 |
-| `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。Compose 本地默认值为 `http://localhost:8081`，对外部署时指向 HTTPS 入口。 |
+| `AIRIM_STORAGE_APPLY_TOKEN` | `media` 申请 IM 桶上传的内网凭据。Swarm 使用对应的 `_FILE` 变量挂载，后台桶另用 `AIRIM_STORAGE_ADMIN_TOKEN_FILE`。 |
+| `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。单机联调可设为 `http://localhost:8081`，对外部署时指向 HTTPS 文件入口。 |
 | `AIRIM_GATEWAY_METHODS` | 逗号分隔的 `服务/方法` 列表。默认空，按已注册的 biz/external 路由转发。设置后只能进一步收窄范围。 |
-| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Compose 对 metakv、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
+| `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Swarm 清单对 metakv、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
 | `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
 
-源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Compose 会挂载该文件，并为每个有状态服务挂载独立数据卷。开发者在本机直接启动多个进程时，按实际依赖把 `PGHOST`、`AIRIM_MQ_HOST`、`AIRIM_METAKV_HOST` 等设为 `127.0.0.1`。
+源码运行时，`AIRIM_SERVICES_FILE` 可显式指向端口文件。Swarm 通过 config 挂载该文件。开发者在本机直接启动多个进程时，按实际依赖把 `PGHOST`、`AIRIM_MQ_HOST`、`AIRIM_METAKV_HOST` 等设为 `127.0.0.1`。
 
 ## PostgreSQL
 
@@ -223,7 +213,7 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 [RPC 的 DNS 存储](rpc/discovery.go) 实现 littlerpc `ns.Storage`。`services.json` 定义端口，Swarm 的 `tasks.<服务名>` 提供副本 IP。显式地址始终直连。
 
-1. Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`。本地和 Compose 默认直接解析服务名。`AIRIM_<SERVICE>_HOST` 覆盖主机名，Swarm 模式会在它前面加 `tasks.`。本地多进程可用 `AIRIM_<SERVICE>_RPC_ADDRS` 提供逗号分隔的 `host:port` 列表，按节点身份探测结果筛选。
+1. Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，单机联调也使用任务 DNS。`AIRIM_<SERVICE>_HOST` 覆盖主机名，Swarm 模式会在它前面加 `tasks.`。直接从源码启动时默认解析服务名，也可用 `AIRIM_<SERVICE>_RPC_ADDRS` 提供逗号分隔的 `host:port` 列表，按节点身份探测结果筛选。
 2. 首次访问一个服务时才发起查询。并发请求共用结果，每个请求可按自己的截止时间退出等待。后续读取内存快照，每 3 秒刷新，单次查询上限 2 秒。记录去重和排序后再比较。空记录或 NXDOMAIN 返回 `rpc.ErrNoNodes`，临时解析故障最多保留上次成功结果 30 秒。
 3. PB 和 JSON 客户端均使用 `WithNsSchemeRandom`。当前 littlerpc 的 `SyncMap118.Store` 使用 `LoadOrStore`，更新回调无法替换已缓存的服务。地址集合变化后，AirIM 从新快照等概率随机选一个地址传给同一个客户端，复用连接池。刷新期间仍可能命中刚退出的任务，RPC 层不自动重放请求。
 4. [rpc.Discover](rpc/node.go) 按需向各任务的内部 `airimNode.Identity` 校验服务名并取得 `AIRIM_NODE_ID`，后台更新，供 MQTT 定向投递、网关目录租约校验及逐节点监控使用。身份探测复用 RPC 端口，沿用调用方限制，不进入 HTTP 接口目录。
@@ -231,21 +221,21 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 ## storage
 
-storage 为消息附件、头像和业务产生的二进制数据提供上传服务。客户端先通过 littlerpc 申请上传通道，再向通道发送内容，上传成功后取得可用于引用该文件或数据的资源 URL。RPC 定义放在 `pb/infra/storage/`，服务骨架和类型化客户端由 `service-gen` 生成。
+[对象存储设计](../docs/STORAGE.md)确定本地开发和自建集群使用 **SeaweedFS**，统一通过 [Docker Swarm](../docs/STORAGE.md#docker-swarm-部署架构) 部署。云上也可接腾讯云 COS、阿里云 OSS 和 Amazon S3。`storage` 通过 S3 API 访问配置的后端，负责单文件上传授权、结果确认和下载凭证。`media` 统一管理头像、附件和服务端生成的 IM 文件，关联 `file_id` 与 `file_url`。admin 的公开资源直接使用 `storage`。
 
-建议首版使用 HTTPS 上传通道。以发送一张图片为例，调用过程如下。
+方案按[文件用途](../docs/STORAGE.md#业务分桶与文件引用)隔离 IM 与后台公开资源。消息中的附件只引用 `file_id`。`media` 保存[文件对象](../docs/STORAGE.md#media-文件对象)，包括稳定 URL、MIME 类型、大小、SHA-256 和音视频时长等信息，领取文件对象时返回该文件固定的下载头和允许返回的解密参数。下载与续传无需重新申请，清理后失效。[缩略图](../docs/STORAGE.md#缩略图和视频封面)只保存公开 URL，完整封面保留独立 ID 和加密保护。
 
-1. **申请通道。** 调用方提交内容长度和媒体类型，调用 `storage.ApplyUpload`。storage 仅在内网可达，外部客户端不直接调用；业务服务（例如 user 的头像上传）在自己的 RPC 中用服务端持有 `AIRIM_STORAGE_APPLY_TOKEN` 代申请，再把临时上传地址交给客户端。storage 校验上传权限和大小限制，返回临时上传地址 `upload_url` 和到期时间 `expires_at`。
-2. **直传内容。** 客户端对 `upload_url` 发起 `POST`，请求体为原始字节。上传地址携带仅对本次上传有效的凭据。storage 验证凭据，流式写入并核对实际字节数。文件和任意二进制数据使用同一流程。
-3. **取得资源 URL。** 内容完整写入并持久化后，上传响应以 JSON 返回 `url`。例如，消息服务在附件字段中保存这个 URL。上传中断时，未完成的内容不可读取；通道过期后可重新申请。若内容已提交但成功响应丢失，建议在通道有效期内重试时返回同一个资源 URL，避免重复创建文件。
+[上传自动确认](../docs/STORAGE.md#客户端未调用-completeupload)由服务端负责。文件传齐后，`storage` 发布持久化事件，`media` 校验后将文件置为就绪。客户端 `CompleteUpload` 可选。`storage` 按预期字节数跟踪进度，创建后 24 小时仍未传齐的任务到期失败，[每 6 小时批量清理](../docs/STORAGE.md#上传超时与清理)残留数据。
 
-**部署。** storage 与其他服务一并通过 Docker Compose 拉取和启动。内网 RPC 和上传 HTTP 监听端口分别登记在 `services.json`。首版使用专用命名卷保存文件和上传通道元数据，支持单实例运行。通道有效期为 15 分钟，每次申请最多 100 MiB。上传成功后，持有资源 URL 的调用方可以读取该文件，资源 URL 不随上传通道过期。部署配置为客户端提供可达的外部基址。
+管理员通过 `admin → storage` 维护 [metakv 中的 JSON 配置](../docs/STORAGE.md#storage-后端配置与文件定位)，各副本用 `config.NewJsonConfig` 订阅。更换写入目标只影响新申请的上传，已有文件和在途任务保留原位置。
 
-Compose 默认对 storage 设置 `AIRIM_RPC_DENY_FROM_SERVICE=gateway`，因此不能经网关直接申请上传通道；头像等外部上传流程由业务服务代理（见 [user 服务文档](../service/user/README.md)）。本地若需要直接联调 storage，应使用受信内网中的 Go RPC 客户端；HTTP 网关不能通过配置开放 infra 方法。上传地址本身仍然是客户端可访问的 HTTP URL。
+[Swarm 部署](deploy/README.md#seaweedfs-与-s3-部署)中，`storage` 不持有本地文件卷。每个副本从 PostgreSQL 的 `storage_uploads` 读取任务，使用版本号条件更新并在确认或超时时提交事件。`storage_upload_outbox` 持久化待发送事件。业务令牌和文件授权头分别使用，客户端不能直接调用基础设施 RPC。
+
+[头像上传](../service/user/README.md#头像上传流程)由 `user` 调用 `media.PreUpload`。普通文件用服务端生成的文件密钥在客户端加密，PUT 到指定 URL。写入授权最长 15 分钟，重新申请不改变 24 小时的截止时间。GET、HEAD 和单段 Range 使用固定的 `Authorization` 下载头。缩略图与后台公开文件只需 URL。
 
 ## MQTT
 
-MQTT 服务基于 fib 提供 WebSocket 接入，由内置 Broker 管理设备连接和通知，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 PostgreSQL 持久化。设备状态和路由统一存入 `mqtt_devices`，按账号缓存到 Valkey 90 秒。目标实例投递时修正失效连接。内部 RPC 接入 DNS 发现和公共 perm，Compose 开放 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
+MQTT 服务基于 fib 提供 WebSocket 接入，由内置 Broker 管理设备连接和通知，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 PostgreSQL 持久化。设备状态和路由统一存入 `mqtt_devices`，按账号缓存到 Valkey 90 秒。目标实例投递时修正失效连接。内部 RPC 接入 DNS 发现和公共 perm，Swarm 发布 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
 
 ## MQ
 
@@ -285,8 +275,8 @@ RPC 服务在现有监听器注册 `prometheus.Metrics`，集中采集器按 `rp
 
 ## 日志
 
-基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、Compose 集成、查询示例与保留策略见[日志基础设施设计](logging.md)。
+基础设施服务和业务服务统一向 stdout 输出单行 JSON 日志，由 Vector 采集并写入 VictoriaLogs，替代标准库与 littlerpc 默认的文本日志。日志字段、RPC 公共头的关联方式、查询示例与保留策略见[日志基础设施设计](logging.md)。
 
-Swarm stack 默认部署 Vector 和 VictoriaLogs。本地联调可以用 [日志 Compose 清单](deploy/compose.logs.yaml) 启用。综合管理平台后端使用 `infra/logquery` 按 `req_id` 查询请求，再通过 `call_from_id` 连接各跳调用。
+Swarm stack 默认部署 Vector 和 VictoriaLogs。[单机联调清单](deploy/stack.local.yaml) 缩短日志保留时间。综合管理平台后端使用 `infra/logquery` 按 `req_id` 查询请求，再通过 `call_from_id` 连接各跳调用。
 
 网关的 PB 可见性、启动注册、共享限流与管理员覆盖配置见 [网关路由与限流](../docs/GATEWAY.md)。
