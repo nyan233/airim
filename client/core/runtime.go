@@ -14,7 +14,6 @@ import (
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -34,10 +33,11 @@ type rpcInvoker interface {
 
 // Runtime owns a single local device, one active session, and its message cache.
 type Runtime struct {
-	gateway  rpcInvoker
-	endpoint string
-	network  networkRoute
-	onState  func(*clientpb.StateChange) error
+	transfers fileTransfers
+	gateway   rpcInvoker
+	endpoint  string
+	network   networkRoute
+	onState   func(*clientpb.StateChange) error
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -250,6 +250,7 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
+		r.transfers = fileTransfers{}
 		r.clearEventsLocked()
 		r.timelineGeneration++
 		r.timelineReady = false
@@ -480,13 +481,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
 			// A queued request from an old account must not override the runtime session.
-			scoped := strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream"
-			switch req := request.(type) {
-			case *mediapb.DownloadRequest:
-				scoped = req.GetPostId() != ""
-			case *mediapb.DownloadChunkRequest:
-				scoped = req.GetResource().GetPostId() != ""
-			}
+			scoped := strings.HasPrefix(route, "media/") || strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream"
 			if scoped && tokenField != nil {
 				supplied := request.ProtoReflect().Get(tokenField).String()
 				if supplied != "" && supplied != state.GetSession().GetSessionToken() {
@@ -503,7 +498,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			}
 		}
 		var err error
-		response, err = r.gateway.Invoke(ctx, request, route)
+		response, err = r.invokeTransfer(ctx, request, route, state.OwnerId)
 		if err != nil {
 			return err
 		}
