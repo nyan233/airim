@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awscredentials "github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -32,6 +35,67 @@ type bucket struct {
 	name   *string
 }
 
+func (s *Server) connect(id string, t target) (origin, error) {
+	k, v, err := t.key(id, s.envelope)
+	if err != nil {
+		return nil, err
+	}
+	opt := s3.Options{
+		Region: t.Region, Credentials: awscredentials.NewStaticCredentialsProvider(k, v, ""),
+		UsePathStyle:               t.Provider == "seaweedfs",
+		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
+		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
+		HTTPClient:                 &http.Client{Timeout: 60 * time.Second, CheckRedirect: denyRedirect},
+	}
+	if t.Endpoint != "" {
+		opt.BaseEndpoint = aws.String(t.Endpoint)
+	}
+	return bucket{s3.New(opt), aws.String(t.Bucket)}, nil
+}
+func denyRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+func (s *Server) backend(m *manifest) (origin, error) {
+	t, ok := s.snapshot().Value.Targets[m.Target]
+	if !ok || t.Bucket != m.Bucket || t.Scope != m.Scope {
+		return nil, invalidConfig
+	}
+	if cached, ok := s.connections.Load(m.Target); ok {
+		return cached.(origin), nil
+	}
+	o, e := s.connect(m.Target, t)
+	if e != nil {
+		return nil, e
+	}
+	cached, _ := s.connections.LoadOrStore(m.Target, o)
+	return cached.(origin), nil
+}
+func (s *Server) probe(ctx context.Context, id string, t target) error {
+	o, e := s.connect(id, t)
+	if e != nil {
+		return e
+	}
+	k := "probe/" + randomID()
+	payload := []byte("airim")
+	if e = o.put(ctx, k, payload, "text/plain"); e != nil {
+		return e
+	}
+	n, e := o.head(ctx, k)
+	if e == nil && n == int64(len(payload)) {
+		var r io.ReadCloser
+		r, e = o.get(ctx, k, "bytes=0-4")
+		if e == nil {
+			b, err := io.ReadAll(io.LimitReader(r, 6))
+			r.Close()
+			if err != nil || !bytes.Equal(b, payload) {
+				e = invalidConfig
+			}
+		}
+	} else {
+		e = invalidConfig
+	}
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	return errors.Join(e, o.remove(cleanup, k))
+}
 func objectError(err error) error {
 	var api smithy.APIError
 	if errors.As(err, &api) {

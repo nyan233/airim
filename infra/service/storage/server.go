@@ -2,364 +2,262 @@ package main
 
 import (
 	"context"
+	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"mime"
-	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
-	"runtime"
+	"regexp"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
+	"github.com/nyan233/airim/infra/config"
+	"github.com/nyan233/airim/infra/filetransfer"
+	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/storage/client/pb"
-	json "github.com/nyan233/jjs-go"
 )
 
 const (
-	maxUploadSize  = 100 << 20
 	uploadLifetime = 15 * time.Minute
+	taskLifetime   = 24 * time.Hour
+	sweepInterval  = 6 * time.Hour
+	partSize       = 6 << 20
+	smallSize      = 192 << 10
 )
 
 type Server struct {
-	channels        string
-	objects         string
-	publicURL       *url.URL
-	applyToken      *[sha256.Size]byte
-	active          sync.Map
-	uploadsInFlight atomic.Int64
-	uploadBytes     atomic.Uint64
+	repo                     repository
+	publicURL                *url.URL
+	envelope                 cipher.AEAD
+	applySecret, adminSecret string
+	snapshot                 func() config.Snapshot[ObjectStorageConfig]
+	connections              sync.Map
+	now                      func() time.Time
 }
 
-type uploadChannel struct {
-	Size      int64  `json:"size"`
-	MediaType string `json:"media_type"`
-	ExpiresAt int64  `json:"expires_at"`
-	URL       string `json:"url"`
+func rpcResult[T any, P interface {
+	*T
+	SetStatus(*pb.Status)
+}](ctx context.Context, r P, err error) (P, error) {
+	if err == nil {
+		return r, nil
+	}
+	if errors.Is(err, errChanged) {
+		err = reject(pb.ErrorCode_STORAGE_CONFLICT, "upload changed, retry")
+	}
+	r = new(T)
+	r.SetStatus(rpc.PublicError(ctx, ServiceName, err).Status())
+	return r, nil
 }
-
-func newServer(dir, publicURL string, applyToken string) (*Server, error) {
-	base, err := url.Parse(publicURL)
-	if err != nil || base.Hostname() == "" || (base.Scheme != "https" && base.Scheme != "http") || base.User != nil || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" {
-		return nil, errors.New("AIRIM_STORAGE_PUBLIC_URL must be an HTTP or HTTPS base URL")
-	}
-	base.Path = strings.TrimRight(base.Path, "/")
-	s := &Server{channels: filepath.Join(dir, "channels"), objects: filepath.Join(dir, "objects"), publicURL: base}
-	if applyToken != "" {
-		hash := sha256.Sum256([]byte(applyToken))
-		s.applyToken = &hash
-	}
-	for _, path := range []string{s.channels, s.objects} {
-		if err := os.MkdirAll(path, 0700); err != nil {
-			return nil, err
-		}
-		entries, err := os.ReadDir(path)
-		if err != nil {
-			return nil, err
-		}
-		for _, entry := range entries {
-			if !entry.IsDir() && strings.HasPrefix(entry.Name(), ".upload-") {
-				if err := os.Remove(filepath.Join(path, entry.Name())); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	if err := syncDir(dir); err != nil {
-		return nil, err
-	}
-	if err := s.expireUnused(time.Now()); err != nil {
-		return nil, err
-	}
-	return s, nil
+func reject(code pb.ErrorCode, reason string) error {
+	return &rpc.RemoteError{Source: ServiceName, Code: int32(code), Message: reason}
 }
+func randomID() string       { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
+func digest(b []byte) string { d := sha256.Sum256(b); return hex.EncodeToString(d[:]) }
 
-func (s *Server) expireUnused(now time.Time) error {
-	entries, err := os.ReadDir(s.channels)
-	if err != nil {
-		return err
+func newServer(repo repository, base, apply, admin string, env cipher.AEAD) (*Server, error) {
+	u, e := url.Parse(base)
+	if e != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" {
+		return nil, errors.New("invalid AIRIM_STORAGE_PUBLIC_URL")
 	}
-	removed := false
-	for _, entry := range entries {
-		id, ok := strings.CutSuffix(entry.Name(), ".json")
-		if !entry.Type().IsRegular() || !ok || !validObjectID(id) {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(s.objects, id)); err == nil {
-			continue
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		channel, err := s.channel(id)
-		if err != nil {
-			return err
-		}
-		if channel.ExpiresAt <= now.Unix() {
-			if err := os.Remove(filepath.Join(s.channels, entry.Name())); err != nil {
-				return err
-			}
-			removed = true
-		}
+	u.Path = strings.TrimRight(u.Path, "/")
+	if env == nil || apply == "" || admin == "" || apply == admin {
+		return nil, errors.New("separate storage application and admin secrets required")
 	}
-	if removed {
-		return syncDir(s.channels)
-	}
-	return nil
+	return &Server{repo: repo, publicURL: u, envelope: env, applySecret: apply, adminSecret: admin, now: time.Now}, nil
 }
-
-func (s *Server) ApplyUpload(ctx context.Context, req *pb.ApplyUploadRequest) (*pb.ApplyUploadResponse, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	credential := sha256.Sum256([]byte(req.GetApplyToken()))
-	if s.applyToken == nil || subtle.ConstantTimeCompare(s.applyToken[:], credential[:]) != 1 {
-		return nil, errors.New("upload channel permission denied")
-	}
-	if req == nil || req.GetSize() < 0 || req.GetSize() > maxUploadSize {
-		return nil, fmt.Errorf("upload size must be between 0 and %d bytes", maxUploadSize)
-	}
-	if len(req.GetMediaType()) > 256 {
-		return nil, errors.New("media_type exceeds 256 bytes")
-	}
-	mediaType, _, err := mime.ParseMediaType(req.GetMediaType())
-	if err != nil {
-		return nil, fmt.Errorf("invalid media_type: %w", err)
-	}
-	var token [32]byte
-	if _, err := rand.Read(token[:]); err != nil {
-		return nil, err
-	}
-	id := objectID(token[:])
-	channel := uploadChannel{
-		Size:      req.GetSize(),
-		MediaType: mediaType,
-		ExpiresAt: time.Now().Add(uploadLifetime).Unix(),
-		URL:       s.publicURL.JoinPath("objects", id).String(),
-	}
-	data, err := json.Marshal(channel)
-	if err != nil {
-		return nil, err
-	}
-	if err := commitFile(s.channels, id+".json", func(file *os.File) error {
-		_, err := file.Write(data)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	return &pb.ApplyUploadResponse{
-		UploadUrl: s.publicURL.JoinPath("uploads", hex.EncodeToString(token[:])).String(),
-		ExpiresAt: channel.ExpiresAt,
-	}, nil
-}
-
-func (s *Server) routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+s.publicURL.EscapedPath()+"/uploads/{token}", s.upload)
-	mux.HandleFunc("GET "+s.publicURL.EscapedPath()+"/objects/{id}", s.readObject)
-	return mux
-}
-
-func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
-	credential := r.PathValue("token")
-	if len(credential) != 2*sha256.Size {
-		http.NotFound(w, r)
-		return
-	}
-	token, err := hex.DecodeString(credential)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	id := objectID(token)
-	channel, err := s.channel(id)
-	if !checkRead(w, r, err) {
-		return
-	}
-	if time.Now().Unix() >= channel.ExpiresAt {
-		http.Error(w, "upload channel expired", http.StatusGone)
-		return
-	}
-	if _, busy := s.active.LoadOrStore(id, struct{}{}); busy {
-		http.Error(w, "upload already in progress", http.StatusConflict)
-		return
-	}
-	defer s.active.Delete(id)
-	s.uploadsInFlight.Add(1)
-	defer s.uploadsInFlight.Add(-1)
-	response := struct {
-		URL string `json:"url"`
-	}{URL: channel.URL}
-	if _, err := os.Stat(filepath.Join(s.objects, id)); err == nil {
-		if !checkRead(w, r, syncDir(s.objects)) {
-			return
-		}
-		writeJSON(w, http.StatusOK, response)
-		return
-	} else if !errors.Is(err, os.ErrNotExist) {
-		checkRead(w, r, err)
-		return
-	}
-	if r.ContentLength >= 0 && r.ContentLength != channel.Size {
-		http.Error(w, "content length differs from declared size", http.StatusBadRequest)
-		return
-	}
-	err = commitFile(s.objects, id, func(file *os.File) error {
-		return copyUpload(r, file, channel)
-	})
-	var failure *uploadError
-	if errors.As(err, &failure) {
-		http.Error(w, failure.message, failure.status)
-		return
-	}
-	if checkRead(w, r, err) {
-		s.uploadBytes.Add(uint64(channel.Size))
-		writeJSON(w, http.StatusCreated, response)
-	}
-}
-
-type uploadError struct {
-	status  int
-	message string
-}
-
-func (e *uploadError) Error() string { return e.message }
-
-func copyUpload(r *http.Request, file *os.File, channel uploadChannel) error {
-	// Read up to the announced length, then probe for an extra byte without writing it.
-	written, err := io.Copy(file, io.LimitReader(r.Body, channel.Size))
-	if err != nil {
-		var fileErr *os.PathError
-		if errors.As(err, &fileErr) {
-			return err
-		}
-		return &uploadError{http.StatusBadRequest, "upload interrupted"}
-	}
-	if written != channel.Size {
-		return &uploadError{http.StatusBadRequest, "received fewer bytes than declared"}
-	}
-	var extra [1]byte
-	if remaining, err := io.ReadFull(r.Body, extra[:]); remaining > 0 {
-		return &uploadError{http.StatusRequestEntityTooLarge, "received more bytes than declared"}
-	} else if !errors.Is(err, io.EOF) || r.Context().Err() != nil {
-		return &uploadError{http.StatusBadRequest, "upload interrupted"}
-	}
-	if time.Now().Unix() >= channel.ExpiresAt {
-		return &uploadError{http.StatusGone, "upload channel expired"}
-	}
-	return nil
-}
-
-func (s *Server) readObject(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !validObjectID(id) {
-		http.NotFound(w, r)
-		return
-	}
-	file, err := os.Open(filepath.Join(s.objects, id))
-	if !checkRead(w, r, err) {
-		return
-	}
-	defer file.Close()
-	channel, err := s.channel(id)
-	if !checkRead(w, r, err) {
-		return
-	}
-	info, err := file.Stat()
-	if !checkRead(w, r, err) {
-		return
-	}
-	w.Header().Set("Content-Type", channel.MediaType)
-	w.Header().Set("Content-Disposition", "attachment")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, id, info.ModTime(), file)
-}
-
-func (s *Server) channel(id string) (uploadChannel, error) {
-	data, err := os.ReadFile(filepath.Join(s.channels, id+".json"))
-	if err != nil {
-		return uploadChannel{}, err
-	}
-	var channel uploadChannel
-	if err := json.Unmarshal(data, &channel); err != nil {
-		return uploadChannel{}, err
-	}
-	return channel, nil
-}
-
-func objectID(token []byte) string {
-	hash := sha256.Sum256(token)
-	return hex.EncodeToString(hash[:])
-}
-
-func validObjectID(id string) bool {
-	if len(id) != 2*sha256.Size || id != strings.ToLower(id) {
-		return false
-	}
-	_, err := hex.DecodeString(id)
-	return err == nil
-}
-
-func commitFile(dir, name string, write func(*os.File) error) error {
-	file, err := os.CreateTemp(dir, ".upload-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	if err := write(file); err != nil {
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		return err
-	}
-	if err := file.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(file.Name(), filepath.Join(dir, name)); err != nil {
-		return err
-	}
-	return syncDir(dir)
-}
-
-func syncDir(path string) error {
-	if runtime.GOOS == "windows" {
-		return nil // Windows cannot flush directory handles through os.File.Sync.
-	}
-	dir, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	return dir.Sync()
-}
-
-func checkRead(w http.ResponseWriter, r *http.Request, err error) bool {
-	switch {
-	case err == nil:
-		return true
-	case errors.Is(err, os.ErrNotExist):
-		http.NotFound(w, r)
-	default:
-		http.Error(w, "storage unavailable", http.StatusInternalServerError)
+func (s *Server) allowed(scope, credential string) bool {
+	switch scope {
+	case "im":
+		return hmac.Equal([]byte(credential), []byte(s.applySecret))
+	case "admin":
+		return hmac.Equal([]byte(credential), []byte(s.adminSecret))
 	}
 	return false
 }
 
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		http.Error(w, "cannot encode response", http.StatusInternalServerError)
-		return
+var operation = regexp.MustCompile("^[a-zA-Z0-9._-]{8,150}$")
+
+func (s *Server) ApplyUpload(ctx context.Context, r *pb.ApplyUploadRequest) (*pb.ApplyUploadResponse, error) {
+	if !s.allowed(r.GetScope(), r.GetApplyToken()) {
+		return nil, reject(pb.ErrorCode_STORAGE_FORBIDDEN, "invalid upload scope")
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = w.Write(data)
+	mimeType, _, e := mime.ParseMediaType(r.MediaType)
+	if e != nil || len(mimeType) > 128 || !operation.MatchString(r.RequestId) || r.ExpectedBytes <= 0 || r.ExpectedBytes > filetransfer.CipherSize(filetransfer.MaxSize) {
+		return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid upload parameters")
+	}
+	switch r.Scope + "/" + r.Purpose {
+	case "im/file", "im/avatar", "im/cover":
+		if mimeType != "application/octet-stream" {
+			return nil, reject(pb.ErrorCode_STORAGE_INVALID, "encrypted file required")
+		}
+	case "im/thumbnail":
+		if mimeType != "image/jpeg" || r.ExpectedBytes > 1<<20 {
+			return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid thumbnail")
+		}
+	case "admin/public":
+	default:
+		return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid purpose")
+	}
+	size := int64(partSize)
+	if r.SmallParts {
+		size = smallSize
+	}
+	op := r.Scope + "/" + r.RequestId
+	m, e := s.repo.find(ctx, "", op)
+	if e != nil {
+		return nil, e
+	}
+	if m == nil {
+		snap := s.snapshot()
+		id := snap.Value.Routes[r.Scope]
+		t, ok := snap.Value.Targets[id]
+		if !ok || t.Scope != r.Scope {
+			return nil, reject(pb.ErrorCode_STORAGE_UNAVAILABLE, "configure the storage route first")
+		}
+		now := s.now()
+		m = &manifest{ID: randomID(), Request: r.RequestId, Scope: r.Scope, Purpose: r.Purpose, Target: id, Bucket: t.Bucket, Version: snap.Version,
+			Key: r.Scope + "/" + randomID(), MediaType: mimeType, Expected: r.ExpectedBytes, PartSize: size, Created: now.Unix(), Deadline: now.Add(taskLifetime).Unix(), State: "uploading"}
+		if e = s.repo.create(ctx, m); e != nil {
+			return nil, e
+		}
+		m, e = s.repo.find(ctx, "", op)
+		if e != nil {
+			return nil, e
+		}
+		if m == nil {
+			return nil, errChanged
+		}
+	}
+	if m.Expected != r.ExpectedBytes || m.MediaType != mimeType || m.Purpose != r.Purpose || m.PartSize != size {
+		return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "upload metadata changed")
+	}
+	if m.State == "deleted" || m.State == "expired" || m.State == "uploading" && s.now().Unix() >= m.Deadline && m.Pending == nil {
+		return nil, reject(pb.ErrorCode_STORAGE_EXPIRED, "upload expired")
+	}
+	result := &pb.ApplyUploadResponse{UploadId: m.ID, State: m.State, UploadDeadline: m.Deadline, ExpiresAt: min(s.now().Add(uploadLifetime).Unix(), m.Deadline)}
+	if m.State != "uploading" || s.now().Unix() >= m.Deadline {
+		return result, nil
+	}
+	for i := int32(1); i <= m.count(); i++ {
+		u := s.publicURL.JoinPath("uploads", m.ID, fmt.Sprint(i))
+		p := &pb.Part{Number: i, UploadUrl: u.String(), Size: m.length(i), Uploaded: m.receipt(i) != nil}
+		if !p.Uploaded {
+			p.Authorization = s.header(m, i, result.ExpiresAt)
+		}
+		result.Parts = append(result.Parts, p)
+	}
+	result.UploadUrl = result.Parts[0].UploadUrl
+	return result, nil
+}
+func (s *Server) header(m *manifest, no int32, exp int64) string {
+	secret := s.applySecret
+	if m.Scope == "admin" {
+		secret = s.adminSecret
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	fmt.Fprintf(mac, "airim/upload/PUT/%s/%s/%s/%d/%d", m.Scope, m.ID, m.Key, no, exp)
+	return fmt.Sprintf("Bearer %d.%s", exp, base64.RawURLEncoding.EncodeToString(mac.Sum(nil)))
+}
+func (m *manifest) private() bool { return m.Scope == "im" && m.Purpose != "thumbnail" }
+func (m *manifest) prefix() string {
+	if m.Purpose == "thumbnail" {
+		return "thumb"
+	}
+	return m.Scope
+}
+func (m *manifest) count() int32 { return int32((m.Expected + m.PartSize - 1) / m.PartSize) }
+func (m *manifest) length(n int32) int64 {
+	if n < 1 || n > m.count() {
+		return -1
+	}
+	return min(m.PartSize, m.Expected-int64(n-1)*m.PartSize)
+}
+func (m *manifest) receipt(n int32) *receipt {
+	for i := range m.Parts {
+		if m.Parts[i].Number == n {
+			return &m.Parts[i]
+		}
+	}
+	return nil
+}
+func (m *manifest) staged() bool { return m.PartSize == smallSize && m.count() > 1 }
+func (m *manifest) partKey(n int32) string {
+	if m.staged() {
+		return fmt.Sprintf("%s/stage-%d", m.Key, n)
+	}
+	return m.Key
+}
+func (s *Server) lookup(ctx context.Context, r *pb.UploadRequest) (*manifest, error) {
+	if !s.allowed(r.GetScope(), r.GetApplyToken()) {
+		return nil, reject(pb.ErrorCode_STORAGE_FORBIDDEN, "invalid scope")
+	}
+	m, e := s.repo.find(ctx, r.UploadId, "")
+	if e != nil {
+		return nil, e
+	}
+	if m == nil || m.Scope != r.Scope {
+		return nil, reject(pb.ErrorCode_STORAGE_NOT_FOUND, "unknown upload")
+	}
+	return m, nil
+}
+func (s *Server) ConfirmUpload(ctx context.Context, r *pb.UploadRequest) (*pb.UploadResult, error) {
+	m, e := s.lookup(ctx, r)
+	if e != nil {
+		return nil, e
+	}
+	if m.State == "assembling" || m.Pending != nil && m.NextCheck <= s.now().Unix() {
+		if e = s.advance(ctx, m); e != nil && !errors.Is(e, errChanged) {
+			return nil, e
+		}
+		m, e = s.lookup(ctx, r)
+		if e != nil {
+			return nil, e
+		}
+	}
+	res := &pb.UploadResult{State: m.State, ExpectedBytes: m.Expected, UploadedBytes: m.Uploaded, UploadDeadline: m.Deadline}
+	if m.State == "uploading" && s.now().Unix() >= m.Deadline {
+		if m.Pending == nil {
+			res.State = "expired"
+		} else {
+			res.State = "checking"
+		}
+	}
+	if m.State == "confirmed" {
+		res.FileUrl = s.publicURL.JoinPath(m.prefix(), m.ID+".file").String()
+		if m.private() {
+			key, err := filetransfer.Open(s.envelope, "download/"+m.ID, m.Download)
+			if err != nil {
+				return nil, err
+			}
+			res.DownloadKey = string(key)
+		}
+	}
+	return res, nil
+}
+func (s *Server) DeleteObject(ctx context.Context, r *pb.UploadRequest) (*pb.UploadResult, error) {
+	m, e := s.lookup(ctx, r)
+	if e != nil {
+		return nil, e
+	}
+	if m.State != "deleted" && m.State != "expired" {
+		if m.State != "confirmed" {
+			return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "upload pending")
+		}
+		m.State = "deleted"
+		m.Download = ""
+		m.Digest = ""
+		m.NextCheck = s.now().Unix()
+		m.Cleanup = true
+		if e = s.repo.save(ctx, m, ""); e != nil {
+			return nil, e
+		}
+	}
+	return &pb.UploadResult{State: m.State}, nil
 }

@@ -39,10 +39,29 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Kind:    options.ServiceKind_SERVICE_KIND_INFRA,
 		Methods: []*options.MethodMetadata{
 			{Name: "ApplyUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ConfirmUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "DeleteObject", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ManageStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
 
 func (m *rpcHandlers) ApplyUpload(ctx *lrpcctx.Context, req *pb.ApplyUploadRequest) (*pb.ApplyUploadResponse, error) {
-	return m.server.ApplyUpload(ctx, req)
+	response, err := m.server.ApplyUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ConfirmUpload(ctx *lrpcctx.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
+	response, err := m.server.ConfirmUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) DeleteObject(ctx *lrpcctx.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
+	response, err := m.server.DeleteObject(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ManageStorage(ctx *lrpcctx.Context, req *pb.ConfigRequest) (*pb.ConfigResponse, error) {
+	response, err := m.server.ManageStorage(ctx, req)
+	return rpcResult(ctx, response, err)
 }

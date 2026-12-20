@@ -2,14 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/cipher"
 	"errors"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
+	"github.com/nyan233/airim/infra/config"
 	"github.com/nyan233/airim/infra/filetransfer"
+	metakv "github.com/nyan233/airim/infra/service/metakv/client"
+	kv "github.com/nyan233/airim/infra/service/metakv/client/pb"
+	storage "github.com/nyan233/airim/infra/service/storage/client"
+	"github.com/nyan233/airim/infra/service/storage/client/pb"
 	json "github.com/nyan233/jjs-go"
 )
 
@@ -147,4 +154,55 @@ func (c ObjectStorageConfig) prepare(previous ObjectStorageConfig, a cipher.AEAD
 		c.Targets[id] = t
 	}
 	return c.validate(a)
+}
+
+func (s *Server) ManageStorage(ctx context.Context, r *pb.ConfigRequest) (*pb.ConfigResponse, error) {
+	if r == nil || !storage.Authorized(s.adminSecret, r.Action, r.Version, r.Json, time.Now().Unix()/60, r.Authorization) {
+		return nil, reject(pb.ErrorCode_STORAGE_FORBIDDEN, "management authorization required")
+	}
+	snap := s.snapshot()
+	c := snap.Value
+	version := snap.Version
+	switch r.Action {
+	case "version":
+		return &pb.ConfigResponse{Version: version}, nil
+	case "get":
+	case "save", "test":
+		if version != r.Version {
+			return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "reload the current configuration")
+		}
+		var next ObjectStorageConfig
+		b := []byte(r.Json)
+		if config.ValidateJSON(b) != nil || json.Unmarshal(b, &next) != nil || next.prepare(c, s.envelope) != nil {
+			return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid target, route or credentials")
+		}
+		for id, t := range next.Targets {
+			if _, exists := c.Targets[id]; exists && !(next.Routes[t.Scope] == id && (r.Action == "test" || c.Routes[t.Scope] != id)) {
+				continue
+			}
+			if err := s.probe(ctx, id, t); err != nil {
+				return nil, reject(pb.ErrorCode_STORAGE_UNAVAILABLE, "storage probe failed")
+			}
+		}
+		c = next
+		if r.Action == "save" {
+			b, err := json.Marshal(c)
+			if err != nil || config.ValidateJSON(b) != nil {
+				return nil, invalidConfig
+			}
+			version++
+			out, err := metakv.NewClient("").Put(ctx, &kv.PutRequest{Key: "config/storage/object_storage", Value: b, Version: &version})
+			if err != nil {
+				return nil, err
+			}
+			if out.Conflict {
+				return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "configuration version changed")
+			}
+			version = out.Version
+		}
+	default:
+		return nil, reject(pb.ErrorCode_STORAGE_INVALID, "unknown action")
+	}
+	safe, err := c.public()
+	return &pb.ConfigResponse{Version: version, Json: safe}, err
 }
