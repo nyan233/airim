@@ -216,12 +216,10 @@ func (o operations) destination(t *Table, insert, update []assignment, where []W
 	return pool, table, err
 }
 
-// Insert includes every field unless a column list is supplied. Omitting
-// generated columns allows PostgreSQL to supply identity/default values.
-func (o operations) Insert(ctx context.Context, model Model, columns ...string) (Result, error) {
+func (o operations) appendInsert(q *statement, model Model, columns []string) (string, *Table, error) {
 	t, v, err := tableFor(model)
 	if err != nil {
-		return Result{}, err
+		return "", nil, err
 	}
 	selected := t.Columns
 	if columns != nil {
@@ -230,10 +228,10 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 		for _, name := range columns {
 			c, err := t.column(name)
 			if err != nil {
-				return Result{}, err
+				return "", nil, err
 			}
 			if seen[name] {
-				return Result{}, fmt.Errorf("duplicate assignment to %s", name)
+				return "", nil, fmt.Errorf("duplicate assignment to %s", name)
 			}
 			seen[name] = true
 			selected = append(selected, c)
@@ -243,11 +241,11 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 	for _, c := range selected {
 		field := v.FieldByName(c.Field)
 		if !field.IsValid() || !field.CanInterface() {
-			return Result{}, fmt.Errorf("invalid model field for column %s", c.Name)
+			return "", nil, fmt.Errorf("invalid model field for column %s", c.Name)
 		}
 		x, err := driver.DefaultParameterConverter.ConvertValue(field.Interface())
 		if err != nil {
-			return Result{}, fmt.Errorf("column %s: %w", c.Name, err)
+			return "", nil, fmt.Errorf("column %s: %w", c.Name, err)
 		}
 		if blob, ok := x.([]byte); ok && blob == nil && !c.Nullable {
 			x = []byte{}
@@ -256,9 +254,8 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 	}
 	pool, table, err := o.destination(t, fields, nil, nil)
 	if err != nil {
-		return Result{}, err
+		return "", nil, err
 	}
-	var q statement
 	q.WriteString("INSERT INTO " + table)
 	if len(fields) == 0 {
 		q.WriteString(" DEFAULT VALUES")
@@ -267,7 +264,7 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 		for i, f := range fields {
 			name, err := quoted(f.name)
 			if err != nil {
-				return Result{}, err
+				return "", nil, err
 			}
 			if i > 0 {
 				q.WriteString(", ")
@@ -288,6 +285,17 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 	if o.tx != nil {
 		q.WriteString(" ON CONFLICT DO NOTHING")
 	}
+	return pool, t, nil
+}
+
+// Insert includes every field unless a column list is supplied. Omitting
+// generated columns allows PostgreSQL to supply identity/default values.
+func (o operations) Insert(ctx context.Context, model Model, columns ...string) (Result, error) {
+	var q statement
+	pool, t, err := o.appendInsert(&q, model, columns)
+	if err != nil {
+		return Result{}, err
+	}
 	returning := false
 	for _, c := range t.Columns {
 		if c.AutoIncrement && c.PrimaryKey {
@@ -301,6 +309,46 @@ func (o operations) Insert(ctx context.Context, model Model, columns ...string) 
 		}
 	}
 	return o.mutate(ctx, pool, q.String(), q.args, returning, o.tx != nil)
+}
+
+// InsertBatch inserts independent, fully specified rows in one PG statement.
+// All rows must be in the same database. The CTEs share the same snapshot
+// and cannot depend on insertion order or on each other's generated IDs.
+func (tx *Tx) InsertBatch(ctx context.Context, models ...Model) error {
+	if len(models) == 0 {
+		return errors.New("empty insert batch")
+	}
+	var q statement
+	var pool string
+	names := make([]string, len(models))
+	q.WriteString("WITH ")
+	for i, model := range models {
+		if i > 0 {
+			q.WriteString(", ")
+		}
+		names[i] = "ins" + strconv.Itoa(i)
+		q.WriteString(names[i] + " AS (")
+		dest, _, err := tx.appendInsert(&q, model, nil)
+		if err != nil {
+			return err
+		}
+		if i > 0 && pool != dest {
+			return errors.New("insert batch spans multiple databases")
+		}
+		pool = dest
+		q.WriteString(" RETURNING 1)")
+	}
+	// A visible conflict produces no row. Report it inside run so the entire
+	// transaction is rolled back even if the caller ignores the error.
+	q.WriteString(" SELECT 1 FROM " + strings.Join(names, ", "))
+	return tx.run(ctx, pool, func(db executor) error {
+		var one int
+		err := db.QueryRowContext(ctx, q.String(), q.args...).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("duplicate key violates a unique constraint")
+		}
+		return err
+	})
 }
 
 func (o operations) Update(ctx context.Context, model Model, set Set, where ...Where) (Result, error) {
