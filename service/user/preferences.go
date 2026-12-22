@@ -123,6 +123,21 @@ func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 	return publicPreference(prefs), err
 }
 
+// A single statement gives all five lookups the same snapshot. Only the peer
+// must have a users row. Absent controls and preferences use their Go defaults.
+const chatPolicySQL = `SELECT
+	peer.account,
+	coalesce(sender.disabled, false) OR coalesce(recipient.disabled, false),
+	coalesce(a.blocked, false) OR coalesce(b.blocked, false),
+	coalesce(a.block_version, 0) + coalesce(b.block_version, 0),
+	coalesce(a.share_read_receipts, false) AND coalesce(b.share_read_receipts, false)
+FROM users peer
+LEFT JOIN user_account_controls sender ON sender.user_id = $1
+LEFT JOIN user_account_controls recipient ON recipient.user_id = peer.id
+LEFT JOIN user_conversation_preferences a ON a.record_key = $3
+LEFT JOIN user_conversation_preferences b ON b.record_key = $4
+WHERE peer.id = $2`
+
 func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (*pb.ChatPolicyResponse, error) {
 	if rpc.HeadersFromContext(ctx).FromService == "gateway" {
 		return nil, reject(pb.ErrorCode_USER_FORBIDDEN, "internal method")
@@ -131,32 +146,25 @@ func (s *Server) GetChatPolicy(ctx context.Context, req *pb.ChatPolicyRequest) (
 	if first <= 0 || second <= 0 || first == second {
 		return nil, ErrInvalidArgument
 	}
-	if _, err := s.store.UserByID(ctx, second); err != nil {
+	res := &pb.ChatPolicyResponse{}
+	var peerAccount string
+	var disabled bool
+	found, err := s.orm.ScanRow(ctx, chatPolicySQL,
+		[]any{first, second, fmt.Sprintf("%d:%d", first, second), fmt.Sprintf("%d:%d", second, first)},
+		&peerAccount, &disabled, &res.Blocked, &res.BlockVersion, &res.ShareReadReceipts)
+	if err != nil {
 		return nil, err
 	}
-	res := &pb.ChatPolicyResponse{}
-	err := s.orm.Transact(ctx, true, func(tx *db.Tx) error {
-		// The sender's identity no longer entails a session-table read.
-		if err := requireActiveAccount(ctx, tx, first); err != nil {
-			return err
-		}
-		if err := requireActiveAccount(ctx, tx, second); err != nil {
-			return err
-		}
-		a, _, err := loadPreference(ctx, tx, first, second, "")
-		if err != nil {
-			return err
-		}
-		b, _, err := loadPreference(ctx, tx, second, first, "")
-		if err != nil {
-			return err
-		}
-		res.BlockVersion = a.BlockVersion + b.BlockVersion
-		res.Blocked = a.Blocked || b.Blocked
-		res.ShareReadReceipts = a.ShareReadReceipts && b.ShareReadReceipts && !res.Blocked
-		return nil
-	})
-	return res, err
+	if !found {
+		return nil, fmt.Errorf("%w: user", ErrNotFound)
+	}
+	if disabled {
+		return nil, ErrAccountDisabled
+	}
+	peerIsBot := isBotAccount(peerAccount)
+	res.PeerIsBot = &peerIsBot
+	res.ShareReadReceipts = res.ShareReadReceipts && !res.Blocked
+	return res, nil
 }
 
 // ListBlockedUsers lists the caller's entire blacklist, independently of contacts.

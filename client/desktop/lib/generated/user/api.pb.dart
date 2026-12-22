@@ -2256,12 +2256,14 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     $core.bool? blocked,
     $core.bool? shareReadReceipts,
     $fixnum.Int64? blockVersion,
+    $core.bool? peerIsBot,
   }) {
     final result = ChatPolicyResponse._();
     if (status != null) result.status = status;
     if (blocked != null) result.blocked = blocked;
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
     if (blockVersion != null) result.blockVersion = blockVersion;
+    if (peerIsBot != null) result.peerIsBot = peerIsBot;
     return result;
   }
 
@@ -2283,6 +2285,7 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'blocked')
     ..aOB(3, _omitFieldNames ? '' : 'shareReadReceipts')
     ..aInt64(4, _omitFieldNames ? '' : 'blockVersion')
+    ..aOB(5, _omitFieldNames ? '' : 'peerIsBot')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2344,6 +2347,16 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
   $core.bool hasBlockVersion() => $_has(3);
   @$pb.TagNumber(4)
   void clearBlockVersion() => $_clearField(4);
+
+  /// Older User replicas omit this field. An absent value means unknown.
+  @$pb.TagNumber(5)
+  $core.bool get peerIsBot => $_getBF(4);
+  @$pb.TagNumber(5)
+  set peerIsBot($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPeerIsBot() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPeerIsBot() => $_clearField(5);
 }
 
 class ManagedUser extends $pb.GeneratedMessage {

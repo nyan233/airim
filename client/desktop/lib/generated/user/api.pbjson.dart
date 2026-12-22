@@ -644,6 +644,18 @@ const ChatPolicyResponse$json = {
       '10': 'shareReadReceipts'
     },
     {'1': 'block_version', '3': 4, '4': 1, '5': 3, '10': 'blockVersion'},
+    {
+      '1': 'peer_is_bot',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 0,
+      '10': 'peerIsBot',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_peer_is_bot'},
   ],
 };
 
@@ -652,7 +664,8 @@ final $typed_data.Uint8List chatPolicyResponseDescriptor = $convert.base64Decode
     'ChJDaGF0UG9saWN5UmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
     'R1c1IGc3RhdHVzEhgKB2Jsb2NrZWQYAiABKAhSB2Jsb2NrZWQSLgoTc2hhcmVfcmVhZF9yZWNl'
     'aXB0cxgDIAEoCFIRc2hhcmVSZWFkUmVjZWlwdHMSIwoNYmxvY2tfdmVyc2lvbhgEIAEoA1IMYm'
-    'xvY2tWZXJzaW9u');
+    'xvY2tWZXJzaW9uEiMKC3BlZXJfaXNfYm90GAUgASgISABSCXBlZXJJc0JvdIgBAUIOCgxfcGVl'
+    'cl9pc19ib3Q=');
 
 @$core.Deprecated('Use managedUserDescriptor instead')
 const ManagedUser$json = {

@@ -259,7 +259,14 @@ message SetConversationPreferencesRequest {
 }
 message PreferencesResponse { airim.common.Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
-message ChatPolicyResponse { airim.common.Status status = 1; bool blocked = 2; bool share_read_receipts = 3; int64 block_version = 4; }
+message ChatPolicyResponse {
+  airim.common.Status status = 1;
+  bool blocked = 2;
+  bool share_read_receipts = 3;
+  int64 block_version = 4;
+  // Older User replicas omit this field. An absent value means unknown.
+  optional bool peer_is_bot = 5;
+}
 
 message ManagedUser { string account = 1; Profile profile = 2; bool disabled = 3; }
 message AdminGetUserRequest { int64 user_id = 1; }

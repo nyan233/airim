@@ -155,10 +155,14 @@ func sessionTTLFromEnv() (time.Duration, error) {
 	return ttl, nil
 }
 
+func isBotAccount(account string) bool {
+	return strings.HasPrefix(account, "bot:")
+}
+
 func (s *Server) toProfile(user *model.User) *pb.Profile {
 	return &pb.Profile{
 		Id:        user.Id,
-		IsBot:     strings.HasPrefix(user.Account, "bot:"),
+		IsBot:     isBotAccount(user.Account),
 		Name:      user.Name,
 		AvatarUrl: user.AvatarUrl, AvatarFileId: user.AvatarFileId,
 		Gender:    user.Gender,

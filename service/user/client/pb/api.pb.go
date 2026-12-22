@@ -1690,8 +1690,10 @@ type ChatPolicyResponse struct {
 	Blocked           bool                   `protobuf:"varint,2,opt,name=blocked,proto3" json:"blocked,omitempty"`
 	ShareReadReceipts bool                   `protobuf:"varint,3,opt,name=share_read_receipts,json=shareReadReceipts,proto3" json:"share_read_receipts,omitempty"`
 	BlockVersion      int64                  `protobuf:"varint,4,opt,name=block_version,json=blockVersion,proto3" json:"block_version,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Older User replicas omit this field. An absent value means unknown.
+	PeerIsBot     *bool `protobuf:"varint,5,opt,name=peer_is_bot,json=peerIsBot,proto3,oneof" json:"peer_is_bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChatPolicyResponse) Reset() {
@@ -1750,6 +1752,13 @@ func (x *ChatPolicyResponse) GetBlockVersion() int64 {
 		return x.BlockVersion
 	}
 	return 0
+}
+
+func (x *ChatPolicyResponse) GetPeerIsBot() bool {
+	if x != nil && x.PeerIsBot != nil {
+		return *x.PeerIsBot
+	}
+	return false
 }
 
 type ManagedUser struct {
@@ -3291,12 +3300,14 @@ const file_user_api_proto_rawDesc = "" +
 	"\vpreferences\x18\x02 \x01(\v2#.airim.user.ConversationPreferencesR\vpreferences\"E\n" +
 	"\x11ChatPolicyRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x17\n" +
-	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\"\xb1\x01\n" +
+	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\"\xe6\x01\n" +
 	"\x12ChatPolicyResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x18\n" +
 	"\ablocked\x18\x02 \x01(\bR\ablocked\x12.\n" +
 	"\x13share_read_receipts\x18\x03 \x01(\bR\x11shareReadReceipts\x12#\n" +
-	"\rblock_version\x18\x04 \x01(\x03R\fblockVersion\"r\n" +
+	"\rblock_version\x18\x04 \x01(\x03R\fblockVersion\x12#\n" +
+	"\vpeer_is_bot\x18\x05 \x01(\bH\x00R\tpeerIsBot\x88\x01\x01B\x0e\n" +
+	"\f_peer_is_bot\"r\n" +
 	"\vManagedUser\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12-\n" +
 	"\aprofile\x18\x02 \x01(\v2\x13.airim.user.ProfileR\aprofile\x12\x1a\n" +
@@ -3607,6 +3618,7 @@ func file_user_api_proto_init() {
 	}
 	file_user_api_proto_msgTypes[10].OneofWrappers = []any{}
 	file_user_api_proto_msgTypes[21].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[24].OneofWrappers = []any{}
 	file_user_api_proto_msgTypes[28].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
