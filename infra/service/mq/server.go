@@ -23,6 +23,8 @@ import (
 
 const maxMessageBytes = 1 << 20
 
+const maxSubscriptionTimeoutMS = uint32(time.Hour / time.Millisecond)
+
 var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 var validService = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,62}$`)
 var validMethod = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]{0,127}$`)
@@ -269,7 +271,7 @@ func validateTopic(t *pb.Topic) error {
 	return nil
 }
 func validateSubscription(sub *pb.Subscription, topic *pb.Topic) error {
-	if sub == nil || topic == nil || !validName.MatchString(sub.Id) || sub.Topic != topic.Name || !validService.MatchString(sub.TargetService) || !validMethod.MatchString(sub.TargetMethod) || sub.TargetService == "mq" || sub.TimeoutMs == 0 || sub.TimeoutMs > 60000 || sub.RetryIntervalMs < 10 || sub.RetryIntervalMs > 3600000 {
+	if sub == nil || topic == nil || !validName.MatchString(sub.Id) || sub.Topic != topic.Name || !validService.MatchString(sub.TargetService) || !validMethod.MatchString(sub.TargetMethod) || sub.TargetService == "mq" || sub.TimeoutMs == 0 || sub.TimeoutMs > maxSubscriptionTimeoutMS || sub.RetryIntervalMs < 10 || sub.RetryIntervalMs > 3600000 {
 		return errors.New("invalid subscription, target, timeout or retry interval")
 	}
 	if sub.BatchSize > 500 {

@@ -77,7 +77,18 @@ func (s *Server) PublishBatch(ctx context.Context, req *pb.PublishBatchRequest) 
 	// Submit the complete request before waiting for any physical writer.
 	receipts := make([]receipt, len(req.GetMessages()))
 	for i, msg := range req.GetMessages() {
-		receipts[i] = s.enqueue(ctx, msg)
+		// A transactional outbox may batch events from unrelated requests.
+		// Restore each snapshot separately, filtering identities and deadlines.
+		origin := ctx
+		if len(msg.GetHeaders()) != 0 {
+			var err error
+			origin, err = restore(ctx, msg.Headers)
+			if err != nil {
+				receipts[i] = rejected(pb.ErrorCode_MQ_INVALID_ARGUMENT, "invalid message headers")
+				continue
+			}
+		}
+		receipts[i] = s.enqueue(origin, msg)
 	}
 	out := &pb.PublishBatchResponse{Results: make([]*pb.PublishResponse, len(receipts))}
 	for i, r := range receipts {

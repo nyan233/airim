@@ -6,9 +6,59 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 )
+
+func TestSubscriptionTimeoutBounds(t *testing.T) {
+	store := fixture(pb.DeliveryMode_ORDERED)
+	sub := store.catalog.Subscriptions[0]
+	for _, tc := range []struct {
+		ms    uint32
+		valid bool
+	}{{0, false}, {1, true}, {3_600_000, true}, {3_600_001, false}} {
+		sub.TimeoutMs = tc.ms
+		if err := validateSubscription(sub, store.catalog.Topics[0]); (err == nil) != tc.valid {
+			t.Errorf("timeout_ms=%d: want valid=%t, got err=%v", tc.ms, tc.valid, err)
+		}
+	}
+}
+
+func TestBatchOutboxHeadersAndOrderedCallbackBudget(t *testing.T) {
+	store := fixture(pb.DeliveryMode_ORDERED)
+	store.catalog.Subscriptions[0].TimeoutMs = 3_600_000
+	s := openTest(t, t.TempDir(), store)
+	req := &pb.PublishBatchRequest{Messages: []*pb.Message{
+		{Topic: "events", EventId: "a", Headers: []*pb.HeaderKeyValue{{Key: "req_id", Value: "request-a"}, {Key: "airim-deadline", Value: "1"}}},
+		{Topic: "events", EventId: "bad", Headers: []*pb.HeaderKeyValue{{Key: "req_id"}, {Key: "req_id"}}},
+		{Topic: "events", EventId: "b", Headers: []*pb.HeaderKeyValue{{Key: "req_id", Value: "request-b"}}},
+		{Topic: "events", EventId: "c"},
+	}}
+	res, err := s.PublishBatch(adminCtx(t), req)
+	if err != nil || len(res.GetResults()) != 4 || res.Results[1].GetStatus().GetCode() != int32(pb.ErrorCode_MQ_INVALID_ARGUMENT) {
+		t.Fatalf("bad per-item response: %v %v", res, err)
+	}
+	earliest := time.Now().Add(time.Hour)
+	s.deliver = func(ctx context.Context, _, _ string, r *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
+		if deadline, ok := ctx.Deadline(); !ok || deadline.Before(earliest) || deadline.After(time.Now().Add(time.Hour)) {
+			t.Errorf("expected a one-hour callback deadline, got %v", deadline)
+		}
+		want := map[string]string{"a": "request-a", "b": "request-b", "c": "original-request"}
+		if id := r.Message.EventId; want[id] == "" || rpc.HeadersFromContext(ctx).ReqID != want[id] {
+			t.Errorf("wrong context on %s", id)
+		}
+		for _, h := range r.Message.Headers {
+			if h.Key == "airim-deadline" {
+				t.Error("persisted expired deadline")
+			}
+		}
+		return &pb.DeliveryResponse{Status: &pb.Status{}}, nil
+	}
+	runScheduler(t, s)
+	waitFor(t, func() bool { return stateIs(s, 2, pb.DeliveryState_COMPLETED) })
+}
 
 func ackBatch(req *pb.DeliveryBatchRequest) *pb.DeliveryBatchResponse {
 	reply := &pb.DeliveryBatchResponse{Status: &pb.Status{Source: "consumer"}}
