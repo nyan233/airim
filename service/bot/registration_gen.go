@@ -80,7 +80,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "InvokeCommand", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
 			{Name: "InvokeCallback", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
 			{Name: "ListDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "merchant"},
-			{Name: "HandleMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PublishMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "HandleWebhook", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -285,8 +286,13 @@ func (m *rpcHandlers) ListDeliveries(ctx *lrpcctx.Context, req *pb.ManageRequest
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcHandlers) HandleMessage(ctx *lrpcctx.Context, req *pb3.DeliveryRequest) (*pb3.DeliveryResponse, error) {
-	response, err := m.server.HandleMessage(ctx, req)
+func (m *rpcHandlers) PublishMessage(ctx *lrpcctx.Context, req *pb.PublishMessageRequest) (*pb.PublishMessageResponse, error) {
+	response, err := m.server.PublishMessage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleWebhook(ctx *lrpcctx.Context, req *pb3.DeliveryRequest) (*pb3.DeliveryResponse, error) {
+	response, err := m.server.HandleWebhook(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

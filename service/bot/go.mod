@@ -13,6 +13,8 @@ require (
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1
+	github.com/prometheus/client_golang v1.23.2
+	github.com/spaolacci/murmur3 v1.1.0
 	github.com/valkey-io/valkey-go v1.0.69
 	golang.org/x/crypto v0.41.0
 	google.golang.org/protobuf v1.36.8
@@ -31,7 +33,6 @@ require (
 	github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/pelletier/go-toml/v2 v2.3.1 // indirect
-	github.com/prometheus/client_golang v1.23.2 // indirect
 	github.com/prometheus/client_model v0.6.2 // indirect
 	github.com/prometheus/common v0.66.1 // indirect
 	github.com/prometheus/procfs v0.16.1 // indirect

@@ -126,6 +126,8 @@ type eventData struct {
 	ConversationID   string              `json:"conversation_id,omitempty"`
 	GroupID          string              `json:"group_id,omitempty"`
 	MessageID        string              `json:"message_id,omitempty"`
+	ReplyToken       string              `json:"reply_token,omitempty"`
+	ReplyExpiresAtMs int64               `json:"reply_expires_at_ms,omitempty"`
 	Sender           *sender             `json:"sender,omitempty"`
 	Kind             msg.Kind            `json:"kind,omitempty"`
 	Content          *msg.MessageContent `json:"content,omitempty"`
@@ -144,7 +146,7 @@ type event struct {
 	Data      eventData `json:"data"`
 }
 
-func (s *Server) payload(d destination, v *model.Delivery, entry *msg.Entry) ([]byte, error) {
+func (s *Server) payload(d destination, v *model.Delivery, entry *msg.Entry, replyToken string, expires int64) ([]byte, error) {
 	i := d.install
 	data := eventData{InstallationID: i.Id}
 	if v.EventType != "installation.removed" {
@@ -172,6 +174,10 @@ func (s *Server) payload(d destination, v *model.Delivery, entry *msg.Entry) ([]
 			data.Arguments = action.Arguments
 		}
 		if entry != nil {
+			if replyToken != "" {
+				data.ReplyToken = replyToken
+				data.ReplyExpiresAtMs = expires
+			}
 			data.Kind = entry.Kind
 			data.Content = proto.Clone(entry.Content).(*msg.MessageContent)
 			if rich := data.Content.GetRichText(); rich != nil {
@@ -202,15 +208,29 @@ func (s *Server) webhook(ctx context.Context, d destination, v *model.Delivery, 
 		return "skipped", nil
 	}
 	if err := s.checkURL(d.bot.WebhookUrl); err != nil {
-		return "pending", err
+		return "dropped", err
 	}
-	raw, err := s.payload(d, v, entry)
+	var token string
+	var expires int64
+	if entry != nil {
+		candidate := s.replyToken(d.bot, v.ActorId, v.EventId)
+		a, err := s.accessStream(candidate, "", d.bot.TokenHash, d.bot.Id)
+		if err != nil {
+			return "dropped", err
+		}
+		if err = s.acquire(ctx, a); err == nil {
+			token, expires = candidate, a.route.ExpiresAtMs
+		} else if !denied(err) {
+			return "dropped", err
+		}
+	}
+	raw, err := s.payload(d, v, entry, token, expires)
 	if err != nil {
-		return "failed", err
+		return "dropped", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.bot.WebhookUrl, bytes.NewReader(raw))
 	if err != nil {
-		return "failed", err
+		return "dropped", err
 	}
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	nonce := random("")
@@ -219,44 +239,68 @@ func (s *Server) webhook(ctx context.Context, d destination, v *model.Delivery, 
 	req.Header.Set("X-AirIM-Timestamp", ts)
 	req.Header.Set("X-AirIM-Nonce", nonce)
 	req.Header.Set("X-AirIM-Signature", signature(s.signingKey(d.bot), ts, nonce, raw))
+	start := time.Now()
+	httpCode, code, result := 0, "none", "transport_error"
+	defer func() { s.webhooks.observe(d, httpCode, code, result, start) }()
 	res, err := s.http.Do(req)
 	if err != nil {
-		return "pending", err
+		if errors.Is(err, context.DeadlineExceeded) {
+			result = "timeout"
+		}
+		return "dropped", err
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusTooManyRequests || res.StatusCode >= 500 {
-		return "pending", errors.New("webhook unavailable")
+	httpCode = res.StatusCode
+	code, err = webhookCode(res)
+	if httpCode < 200 || httpCode >= 300 {
+		result = "http_error"
+		return "dropped", fmt.Errorf("webhook returned HTTP %d", res.StatusCode)
 	}
-	if res.StatusCode == 204 || res.StatusCode == 202 {
-		return "sent", nil
-	}
-	if res.StatusCode != 200 {
-		return "failed", errors.New("webhook rejected")
-	}
-	if entry == nil && !strings.HasPrefix(v.EventType, "interaction.") {
-		return "sent", nil
-	}
-	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
-	switch media {
-	case "application/json":
-		body, err := io.ReadAll(io.LimitReader(res.Body, 65537))
-		if err != nil || len(body) > 65536 {
-			return "failed", errors.New("invalid webhook response")
+	if err != nil {
+		result = "invalid_response"
+		if errors.Is(err, context.DeadlineExceeded) {
+			result = "timeout"
 		}
-		reply, err := decodeBlock(body)
-		if err != nil {
-			return "failed", err
-		}
-		_, err = s.post(ctx, d, "reply/"+v.EventId, reply.Kind, reply.Content, false, v.ActorId)
-		if err != nil {
-			return "pending", err
-		}
-	case "text/event-stream":
-		if err = s.streamReply(ctx, d, v, res.Body); err != nil {
-			return "failed", err
-		}
-	default:
-		return "failed", errors.New("unknown webhook response type")
+		return "dropped", err
 	}
+	if code != "none" && code != "0" {
+		result = "data_error"
+		return "dropped", errors.New("nonzero webhook acknowledgement code")
+	}
+	result = "ok"
 	return "sent", nil
+}
+
+// The response is an acknowledgement only. Never wait for an SSE stream,
+// interpret arbitrary response content as a message, or log the response.
+func webhookCode(res *http.Response) (string, error) {
+	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
+	if media == "text/event-stream" || res.StatusCode == http.StatusNoContent {
+		return "none", nil
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 65537))
+	if err != nil {
+		return "invalid", err
+	}
+	if len(body) > 65536 {
+		return "invalid", errors.New("webhook acknowledgement too large")
+	}
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 || (media != "application/json" && body[0] != '{') {
+		return "none", nil
+	}
+	var ack struct {
+		Code     *int32 `json:"code"`
+		DataCode *int32 `json:"data_code"`
+	}
+	if json.Unmarshal(body, &ack) != nil {
+		return "invalid", errors.New("invalid webhook acknowledgement")
+	}
+	if ack.Code == nil {
+		ack.Code = ack.DataCode
+	}
+	if ack.Code == nil {
+		return "none", nil
+	}
+	return strconv.FormatInt(int64(*ack.Code), 10), nil
 }

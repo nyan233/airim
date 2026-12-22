@@ -3,6 +3,9 @@ package bot
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"time"
+
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
@@ -33,17 +36,6 @@ func (d destination) matches(bot, merchant, permission int64) bool {
 	return d.bot.Epoch == bot && d.merchant.Epoch == merchant && d.install.Epoch == permission
 }
 
-func (s *Server) current(ctx context.Context, d destination) error {
-	next, err := s.destination(ctx, d.install.Id)
-	if err != nil {
-		return err
-	}
-	if !next.matches(d.bot.Epoch, d.merchant.Epoch, d.install.Epoch) {
-		return unavailable()
-	}
-	return nil
-}
-
 func (d destination) ref(id int64) *msg.StreamRef {
 	i := d.install
 	return &msg.StreamRef{BotUserId: d.bot.UserId, PeerId: i.TargetId, GroupId: i.GroupId, MsgId: id, InstallationId: i.Id}
@@ -59,9 +51,6 @@ func (s *Server) messageID(d destination, id int64) string {
 
 func (s *Server) post(ctx context.Context, d destination, key string, k msg.Kind, content *msg.MessageContent, multi bool, actor int64) (*msg.Entry, error) {
 	i := d.install
-	if err := s.current(ctx, d); err != nil {
-		return nil, err
-	}
 	content, err := s.resolveContent(ctx, d.bot, content)
 	if err != nil {
 		return nil, err
@@ -81,10 +70,7 @@ func (s *Server) post(ctx context.Context, d destination, key string, k msg.Kind
 }
 
 func (s *Server) appendBlock(ctx context.Context, d destination, id, last int64, key string, k msg.Kind, c *msg.MessageContent) (int64, error) {
-	if err := s.current(ctx, d); err != nil {
-		return 0, err
-	}
-	c, err := s.resolveContent(ctx, d.bot, c)
+	c, err := s.streamContent(ctx, d.bot, c)
 	if err != nil {
 		return 0, err
 	}
@@ -106,102 +92,125 @@ func (s *Server) StartStream(ctx context.Context, r *pb.SendRequest) (*pb.SentRe
 }
 
 func (s *Server) activeSend(ctx context.Context, r *pb.SendRequest, stream bool) (*pb.SentResponse, error) {
-	b, m, err := s.program(ctx, r.SessionToken)
-	if err != nil {
-		return nil, err
-	}
 	if r.ClientMsgId == "" || len(r.ClientMsgId) > 128 {
 		return nil, invalid("client_msg_id required")
 	}
-	i, err := db.First[model.Installation](ctx, s.db, eq("bot_id", b.Id), eq("conversation_id", r.ConversationId))
-	if err != nil {
-		return nil, err
-	}
-	if i == nil || !i.Active || !b.CanSendMessage || !i.CanSendMessage {
-		return nil, forbidden()
-	}
-	d := destination{b, m, i}
-	entry, err := s.post(ctx, d, "active/"+r.ClientMsgId, r.Kind, r.Content, stream, 0)
-	if err != nil {
-		return nil, err
-	}
-	res := &pb.SentResponse{MessageId: s.messageID(d, entry.MsgId)}
-	if !stream {
-		return res, nil
-	}
-	res.StreamId = s.scoped("st_", b.MerchantId, i.Id+"/"+res.MessageId)
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
-		old, err := db.First[model.Stream](ctx, tx, eq("id", res.StreamId))
-		if err != nil || old != nil {
-			return err
+	var d destination
+	var a *streamAccess
+	var err error
+	key := "active/" + r.ClientMsgId
+	var actor int64
+	if r.ReplyToken != "" {
+		if r.ConversationId != "" {
+			return nil, invalid("choose reply_token or conversation_id")
 		}
-		_, err = tx.Insert(ctx, &model.Stream{
-			Id:              res.StreamId,
-			BotId:           b.Id,
-			InstallationId:  i.Id,
-			MsgId:           entry.MsgId,
-			PermissionEpoch: i.Epoch,
-			BotEpoch:        b.Epoch,
-			MerchantEpoch:   m.Epoch,
-		})
-		return err
-	})
-	return res, err
-}
-
-func (s *Server) stream(ctx context.Context, session, id string) (destination, *model.Stream, error) {
-	b, _, err := s.program(ctx, session)
+		hash, bot, err := programIdentity(ctx, r.SessionToken)
+		if err != nil {
+			return nil, err
+		}
+		a, err = s.accessStream(r.ReplyToken, "", hash, bot)
+		if err != nil {
+			return nil, err
+		}
+		if err = s.acquire(ctx, a); err != nil {
+			return nil, err
+		}
+		d = routeDestination(a.route)
+		actor = a.route.ActorId
+		key = "reply/" + a.route.EventId + "/" + r.ClientMsgId
+	} else {
+		b, m, err := s.program(ctx, r.SessionToken)
+		if err != nil {
+			return nil, err
+		}
+		i, err := db.First[model.Installation](ctx, s.db, eq("bot_id", b.Id), eq("conversation_id", r.ConversationId))
+		if err != nil {
+			return nil, err
+		}
+		if i == nil || !i.Active || !b.CanSendMessage || !i.CanSendMessage {
+			return nil, forbidden()
+		}
+		d = destination{b, m, i}
+	}
+	entry, err := s.post(ctx, d, key, r.Kind, r.Content, stream, actor)
 	if err != nil {
-		return destination{}, nil, err
+		return nil, err
 	}
-	st, err := db.First[model.Stream](ctx, s.db, eq("id", id), eq("bot_id", b.Id))
-	if err != nil {
-		return destination{}, nil, err
+	out := &pb.SentResponse{MessageId: s.messageID(d, entry.MsgId)}
+	if !stream {
+		return out, nil
 	}
-	if st == nil {
-		return destination{}, nil, notFound()
+	out.StreamId = s.streamID(d.bot.UserId, d.install.TargetId, d.install.GroupId, entry.MsgId)
+	if a == nil {
+		a, err = s.accessStream("", out.StreamId, d.bot.TokenHash, d.bot.Id)
+		if err != nil {
+			return nil, err
+		}
+		start := entry.SentAtMs
+		if start <= 0 {
+			start = nowMS()
+		}
+		a.route = newRoute(d, 0, "", 0, start+replyTTL.Milliseconds())
+		if err = s.installRoute(ctx, d, a.route, "", out.StreamId, "active"); err != nil {
+			return nil, err
+		}
+	} else {
+		a.id = out.StreamId
 	}
-	d, err := s.destination(ctx, st.InstallationId)
-	if err != nil {
-		return destination{}, nil, err
+	if err = s.attach(ctx, a, d, entry.MsgId); err != nil {
+		// Rotation can race the initial Message RPC. Close only on a definite
+		// denial. An uncertain Valkey result must remain idempotently retryable.
+		if denied(err) {
+			closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			_ = s.finish(closeCtx, d, entry.MsgId, false)
+		}
+		return nil, err
 	}
-	if !d.matches(st.BotEpoch, st.MerchantEpoch, st.PermissionEpoch) || !d.install.CanSendMessage || b.Epoch != st.BotEpoch {
-		return destination{}, nil, forbidden()
-	}
-	return d, st, nil
+	return out, nil
 }
 
 func (s *Server) AppendStream(ctx context.Context, r *pb.AppendRequest) (*pb.SentResponse, error) {
-	d, st, err := s.stream(ctx, r.SessionToken, r.StreamId)
-	if err != nil {
-		return nil, err
-	}
-	if st.Ended {
-		return nil, conflict()
-	}
 	if r.ClientBlockId == "" || len(r.ClientBlockId) > 128 {
 		return nil, invalid("client_block_id required")
 	}
-	n, err := s.appendBlock(ctx, d, st.MsgId, st.LastBlockId, r.ClientBlockId, r.Kind, r.Content)
+	a, err := s.writer(ctx, r.SessionToken, r.ReplyToken, r.StreamId)
 	if err != nil {
 		return nil, err
 	}
-	if n > st.LastBlockId {
-		_, err = s.db.Update(ctx, st, db.Set{"last_block_id": n}, eq("id", st.Id), db.Where{Column: "last_block_id", Comparison: db.Less, Value: n})
+	if a.ended {
+		return nil, conflict()
 	}
-	return &pb.SentResponse{MessageId: s.messageID(d, st.MsgId), StreamId: st.Id}, err
+	d := routeDestination(a.route)
+	call, cancel := context.WithTimeout(ctx, streamRPCBudget)
+	defer cancel()
+	n, err := s.appendBlock(call, d, a.msgID, a.last, r.ClientBlockId, r.Kind, r.Content)
+	if err != nil {
+		_ = s.releaseWriter(ctx, a, "")
+		return nil, err
+	}
+	if err = s.releaseWriter(ctx, a, strconv.FormatInt(n, 10)); err != nil {
+		return nil, err
+	}
+	return &pb.SentResponse{MessageId: s.messageID(d, a.msgID), StreamId: a.id}, nil
 }
 
 func (s *Server) FinishStream(ctx context.Context, r *pb.FinishRequest) (*pb.SentResponse, error) {
-	d, st, err := s.stream(ctx, r.SessionToken, r.StreamId)
+	a, err := s.writer(ctx, r.SessionToken, r.ReplyToken, r.StreamId)
 	if err != nil {
 		return nil, err
 	}
-	if !st.Ended {
-		if err = s.finish(ctx, d, st.MsgId, true); err != nil {
+	d := routeDestination(a.route)
+	if !a.ended {
+		call, cancel := context.WithTimeout(ctx, streamRPCBudget)
+		defer cancel()
+		if err = s.finish(call, d, a.msgID, true); err != nil {
+			_ = s.releaseWriter(ctx, a, "")
 			return nil, err
 		}
-		_, err = s.db.Update(ctx, st, db.Set{"ended": true}, eq("id", st.Id))
+		if err = s.releaseWriter(ctx, a, "end"); err != nil {
+			return nil, err
+		}
 	}
-	return &pb.SentResponse{MessageId: s.messageID(d, st.MsgId), StreamId: st.Id}, err
+	return &pb.SentResponse{MessageId: s.messageID(d, a.msgID), StreamId: a.id}, nil
 }

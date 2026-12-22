@@ -223,35 +223,6 @@ var tableForDelivery = database.Table{
 
 func (Delivery) DatabaseTable() *database.Table { return &tableForDelivery }
 
-type Stream struct {
-	Id              string
-	BotId           string
-	InstallationId  string
-	MsgId           int64
-	LastBlockId     int64
-	Ended           bool
-	PermissionEpoch int64
-	BotEpoch        int64
-	MerchantEpoch   int64
-}
-
-var tableForStream = database.Table{
-	Name: "bot_streams",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "bot_id", Field: "BotId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "installation_id", Field: "InstallationId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "last_block_id", Field: "LastBlockId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "ended", Field: "Ended", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "permission_epoch", Field: "PermissionEpoch", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "bot_epoch", Field: "BotEpoch", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "merchant_epoch", Field: "MerchantEpoch", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-}
-
-func (Stream) DatabaseTable() *database.Table { return &tableForStream }
-
 type Resource struct {
 	Id         string
 	BotId      string

@@ -114,21 +114,22 @@ message ModelDelivery {
   int64 attempts = 14 [(airim.orm.column) = { name: "attempts" }];
   int64 due_at_ms = 15 [(airim.orm.column) = { name: "due_at_ms" }];
   string stream_key = 16 [(airim.orm.column) = { name: "stream_key" }];
+  reserved 17;
 }
 
-message ModelStream {
-  option (airim.orm.table) = {
-    name: "bot_streams"
-  };
-  string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
-  string bot_id = 2 [(airim.orm.column) = { name: "bot_id" }];
-  string installation_id = 3 [(airim.orm.column) = { name: "installation_id" }];
-  int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
-  int64 last_block_id = 5 [(airim.orm.column) = { name: "last_block_id" }];
-  bool ended = 6 [(airim.orm.column) = { name: "ended" }];
-  int64 permission_epoch = 7 [(airim.orm.column) = { name: "permission_epoch" }];
-  int64 bot_epoch = 8 [(airim.orm.column) = { name: "bot_epoch" }];
-  int64 merchant_epoch = 9 [(airim.orm.column) = { name: "merchant_epoch" }];
+// Temporary delivery target. Kept only in Valkey, never in a database table.
+message ReplyRoute {
+  int64 merchant_id = 1;
+  string bot_id = 2;
+  int64 bot_user_id = 3;
+  string installation_id = 4;
+  string conversation_id = 5;
+  int64 peer_id = 6;
+  string group_id = 7;
+  int64 actor_id = 8;
+  string event_id = 9;
+  int64 source_msg_id = 10;
+  int64 expires_at_ms = 11;
 }
 
 message ModelResource {

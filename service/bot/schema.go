@@ -85,14 +85,4 @@ var schema = []string{
 	`CREATE INDEX IF NOT EXISTS bot_reply ON bot_deliveries(stream_key)`,
 	`CREATE INDEX IF NOT EXISTS bot_due ON bot_deliveries(state, due_at_ms)`,
 	`CREATE INDEX IF NOT EXISTS bot_audit ON bot_deliveries(bot_id, event_time)`,
-	`CREATE TABLE IF NOT EXISTS bot_streams (
-  id TEXT PRIMARY KEY,
-  bot_id TEXT NOT NULL,
-  installation_id TEXT NOT NULL,
-  msg_id INTEGER NOT NULL,
-  last_block_id INTEGER NOT NULL,
-  ended BOOLEAN NOT NULL,
-  permission_epoch INTEGER NOT NULL,
-  bot_epoch INTEGER NOT NULL,
-  merchant_epoch INTEGER NOT NULL)`,
 }

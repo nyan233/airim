@@ -205,9 +205,13 @@ service bot {
     option (airim.credential) = "merchant";
     option (airim.impl_file) = "delivery.go";
   }
-  rpc HandleMessage(airim.mq.DeliveryRequest) returns (airim.mq.DeliveryResponse) {
+  rpc PublishMessage(PublishMessageRequest) returns (PublishMessageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "delivery.go";
+  }
+  rpc HandleWebhook(airim.mq.DeliveryRequest) returns (airim.mq.DeliveryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "webhook_queue.go";
   }
 }
 
@@ -272,12 +276,15 @@ message UploadResponse { airim.common.Status status = 1; airim.media.Asset asset
 message SendRequest {
   string session_token = 1; string conversation_id = 2; string client_msg_id = 3;
   airim.message.Kind kind = 4; airim.message.MessageContent content = 5;
+  // For a user reply, supply this instead of conversation_id.
+  string reply_token = 6;
 }
 message AppendRequest {
   string session_token = 1; string stream_id = 2; string client_block_id = 3;
   airim.message.Kind kind = 4; airim.message.MessageContent content = 5;
+  string reply_token = 6;
 }
-message FinishRequest { string session_token = 1; string stream_id = 2; }
+message FinishRequest { string session_token = 1; string stream_id = 2; string reply_token = 3; }
 message SentResponse { airim.common.Status status = 1; string message_id = 2; string stream_id = 3; }
 message Command { string name = 1; string description = 2; }
 message Button { string title = 1; string value = 2; }
@@ -290,3 +297,17 @@ message MenuResponse { airim.common.Status status = 1; repeated Command commands
 message InteractionResponse { airim.common.Status status = 1; string event_id = 2; }
 message Delivery { string event_id = 1; string event_type = 2; string state = 3; int64 attempts = 4; int64 event_time_ms = 5; }
 message DeliveriesResponse { airim.common.Status status = 1; repeated Delivery deliveries = 2; }
+
+// Message sends only a committed reference and routing metadata, never the body.
+message PublishMessageRequest {
+  enum Kind {
+    UNSPECIFIED = 0;
+    NEW = 1;
+    REVOKED = 2;
+    STREAM_CANCELLED = 3;
+  }
+  Kind kind = 1;
+  airim.message.BotEvent event = 2;
+  repeated int64 mentioned_user_ids = 3;
+}
+message PublishMessageResponse { airim.common.Status status = 1; }

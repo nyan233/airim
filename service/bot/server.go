@@ -15,6 +15,7 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	meta "github.com/nyan233/airim/infra/service/metakv/client"
 	metapb "github.com/nyan233/airim/infra/service/metakv/client/pb"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/infra/session"
 	"github.com/nyan233/airim/service/bot/client/model"
@@ -23,18 +24,31 @@ import (
 	group "github.com/nyan233/airim/service/group/client"
 	media "github.com/nyan233/airim/service/media/client"
 	message "github.com/nyan233/airim/service/message/client"
+	msg "github.com/nyan233/airim/service/message/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
 	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 )
 
+type messageClient interface {
+	SendAsBot(context.Context, *msg.BotSendRequest) (*msg.MessageResponse, error)
+	AppendBlock(context.Context, *msg.AppendBlockRequest) (*msg.BlockResponse, error)
+	FinishStream(context.Context, *msg.FinishStreamRequest) (*msg.BlockResponse, error)
+	GetBotVisibleMessage(context.Context, *msg.BotEvent) (*msg.MessageResponse, error)
+	GetConversationBoundary(context.Context, *msg.BotEvent) (*msg.BoundaryResponse, error)
+}
+
 type Server struct {
+	statePrefix  string
+	webhooks     *webhookMetrics
+	bus          botBus
+	webhookWake  mq.OutboxWake
 	sessions     valkey.Client
 	db           *db.ORM
 	users        *user.Client
 	groups       *group.Client
 	contacts     *contact.Client
-	messages     *message.Client
+	messages     messageClient
 	media        *media.Client
 	master       []byte
 	http         *http.Client
@@ -52,6 +66,8 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		}
 	}()
 	s := &Server{
+		bus:          mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")),
+		webhookWake:  make(mq.OutboxWake, 1),
 		media:        media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")),
 		db:           orm,
 		users:        user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
@@ -73,6 +89,11 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = s.indexExistingResources(ctx); err != nil {
+		s.sessions.Close()
+		return nil, err
+	}
+	s.webhooks = newWebhookMetrics(ctx)
 	return s, nil
 }
 

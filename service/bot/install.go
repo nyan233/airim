@@ -286,7 +286,7 @@ func (s *Server) InstallBot(ctx context.Context, r *pb.InstallRequest) (*pb.Inst
 		}
 		i.Epoch = 1
 		i.Active = true
-		err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		err = s.deliveryTx(ctx, func(tx *db.Tx) error {
 			res, e := tx.Update(ctx, i, db.Set{"active": true, "boundary": i.Boundary, "epoch": i.Epoch}, eq("id", i.Id), eq("epoch", int64(0)))
 			if e != nil {
 				return e
@@ -359,7 +359,7 @@ func (s *Server) UpdatePermissions(ctx context.Context, r *pb.InstallRequest) (*
 		i.Mode = int64(r.ReceiveMode)
 		i.CanSendMessage = r.CanSendMessage
 		i.Epoch++
-		err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		err = s.deliveryTx(ctx, func(tx *db.Tx) error {
 			res, e := tx.Update(ctx, i, db.Set{"mode": i.Mode, "can_send_message": i.CanSendMessage, "boundary": i.Boundary, "epoch": i.Epoch}, eq("id", i.Id), eq("epoch", i.Epoch-1))
 			if e != nil {
 				return e
@@ -367,7 +367,10 @@ func (s *Server) UpdatePermissions(ctx context.Context, r *pb.InstallRequest) (*
 			if res.RowsAffected != 1 {
 				return conflict()
 			}
-			return s.lifecycle(ctx, tx, b, m, i, "installation.updated")
+			if e = s.lifecycle(ctx, tx, b, m, i, "installation.updated"); e != nil {
+				return e
+			}
+			return s.invalidate(ctx, s.installGuard(i.Id), i.Epoch)
 		})
 		if err != nil {
 			return nil, err
@@ -386,7 +389,7 @@ func (s *Server) RemoveBot(ctx context.Context, r *pb.InstallRequest) (*pb.Insta
 		return nil, err
 	}
 	if i.Active {
-		err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		err = s.deliveryTx(ctx, func(tx *db.Tx) error {
 			res, e := tx.Update(ctx, i, db.Set{"active": false, "epoch": i.Epoch + 1}, eq("id", i.Id), eq("epoch", i.Epoch))
 			if e != nil {
 				return e
@@ -394,15 +397,19 @@ func (s *Server) RemoveBot(ctx context.Context, r *pb.InstallRequest) (*pb.Insta
 			if res.RowsAffected != 1 {
 				return conflict()
 			}
-			i.Epoch++
 			m, e := activeMerchant(ctx, tx, b.MerchantId)
 			if denied(e) || b.Banned || b.Disabled {
-				return nil
+				return s.invalidate(ctx, s.installGuard(i.Id), i.Epoch+1)
 			}
 			if e != nil {
 				return e
 			}
-			return s.lifecycle(ctx, tx, b, m, i, "installation.removed")
+			removed := *i
+			removed.Epoch++
+			if e = s.lifecycle(ctx, tx, b, m, &removed, "installation.removed"); e != nil {
+				return e
+			}
+			return s.invalidate(ctx, s.installGuard(i.Id), removed.Epoch)
 		})
 		if err != nil {
 			return nil, err

@@ -67,7 +67,10 @@ func (s *Server) AdminSetMerchantStatus(ctx context.Context, r *pb.AdminRequest)
 			return nil
 		}
 		_, err = tx.Update(ctx, m, db.Set{"disabled": r.Disabled, "epoch": m.Epoch + 1}, eq("id", m.Id))
-		return err
+		if err != nil {
+			return err
+		}
+		return s.invalidate(ctx, s.merchantGuard(m.Id), m.Epoch+1)
 	})
 	return &pb.AdminResponse{MerchantId: r.MerchantId}, err
 }
@@ -87,7 +90,10 @@ func (s *Server) AdminBanBot(ctx context.Context, r *pb.AdminRequest) (*pb.Admin
 			return nil
 		}
 		_, err = tx.Update(ctx, b, db.Set{"banned": r.Disabled, "epoch": b.Epoch + 1}, eq("id", b.Id))
-		return err
+		if err != nil {
+			return err
+		}
+		return s.invalidate(ctx, s.botGuard(b.Id), b.Epoch+1)
 	})
 	return out, err
 }
@@ -186,25 +192,30 @@ func (s *Server) owned(ctx context.Context, tok, id string) (*model.Bot, *model.
 	return b, m, nil
 }
 
-func (s *Server) program(ctx context.Context, tok string) (*model.Bot, *model.Merchant, error) {
+func programIdentity(ctx context.Context, tok string) (string, string, error) {
 	actor, ok := rpc.IdentityFromContext(ctx)
-	var hash string
 	if ok {
-		if actor.Type != "bot" || actor.SessionHash == "" {
-			return nil, nil, unauthorized()
+		if actor.Type != "bot" || actor.Key == "" || actor.SessionHash == "" {
+			return "", "", unauthorized()
 		}
-		hash = actor.SessionHash
-	} else {
-		if isCaller(ctx, "gateway") || !strings.HasPrefix(tok, "bt_") {
-			return nil, nil, unauthorized()
-		}
-		hash = digest(strings.TrimPrefix(tok, "bt_"))
+		return actor.SessionHash, actor.Key, nil
+	}
+	if isCaller(ctx, "gateway") || !strings.HasPrefix(tok, "bt_") {
+		return "", "", unauthorized()
+	}
+	return digest(strings.TrimPrefix(tok, "bt_")), "", nil
+}
+
+func (s *Server) program(ctx context.Context, tok string) (*model.Bot, *model.Merchant, error) {
+	hash, id, err := programIdentity(ctx, tok)
+	if err != nil {
+		return nil, nil, err
 	}
 	b, err := db.First[model.Bot](ctx, s.db, eq("token_hash", hash))
 	if err != nil {
 		return nil, nil, err
 	}
-	if b == nil || b.Disabled || b.Banned || (ok && b.Id != actor.Key) {
+	if b == nil || b.Disabled || b.Banned || (id != "" && b.Id != id) {
 		return nil, nil, unauthorized()
 	}
 	m, err := activeMerchant(ctx, s.db, b.MerchantId)
@@ -295,6 +306,22 @@ func (s *Server) CreateBot(ctx context.Context, r *pb.CreateBotRequest) (*pb.Bot
 	return &pb.BotResponse{Bot: info(b, m), Token: tok, WebhookSecret: s.signingKey(b)}, nil
 }
 
+func (s *Server) updateBotAccess(ctx context.Context, b *model.Bot, set db.Set) error {
+	return s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		updated, err := tx.Update(ctx, b, set, eq("id", b.Id), eq("epoch", b.Epoch))
+		if err != nil {
+			return err
+		}
+		if updated.RowsAffected != 1 {
+			return conflict()
+		}
+		if _, changed := set["epoch"]; changed {
+			return s.invalidate(ctx, s.botGuard(b.Id), b.Epoch+1)
+		}
+		return nil
+	})
+}
+
 func (s *Server) SetListing(ctx context.Context, r *pb.ListingRequest) (*pb.BotResponse, error) {
 	b, m, err := s.owned(ctx, r.SessionToken, r.BotId)
 	if err != nil {
@@ -310,12 +337,8 @@ func (s *Server) SetListing(ctx context.Context, r *pb.ListingRequest) (*pb.BotR
 	if r.WebhookUrl != nil || b.Disabled != r.Disabled {
 		set["epoch"] = b.Epoch + 1
 	}
-	updated, err := s.db.Update(ctx, b, set, eq("id", b.Id), eq("epoch", b.Epoch))
-	if err != nil {
+	if err = s.updateBotAccess(ctx, b, set); err != nil {
 		return nil, err
-	}
-	if updated.RowsAffected != 1 {
-		return nil, conflict()
 	}
 	b.Listed = r.Listed
 	b.Disabled = r.Disabled
@@ -345,13 +368,10 @@ func (s *Server) RotateToken(ctx context.Context, r *pb.ManageRequest) (*pb.BotR
 	}
 	oldHash := b.TokenHash
 	b.TokenHash = digest(strings.TrimPrefix(tok, "bt_"))
-	updated, err := s.db.Update(ctx, b, db.Set{"token_hash": b.TokenHash, "epoch": b.Epoch + 1}, eq("id", b.Id), eq("epoch", b.Epoch))
+	err = s.updateBotAccess(ctx, b, db.Set{"token_hash": b.TokenHash, "epoch": b.Epoch + 1})
 	if err != nil {
-		return nil, err
-	}
-	if updated.RowsAffected != 1 {
 		_ = session.RevokeHash(context.WithoutCancel(ctx), s.sessions, b.TokenHash)
-		return nil, conflict()
+		return nil, err
 	}
 	// The live digest comparison in program() already rejects the old token.
 	// Cleanup failure must not hide the only copy of the replacement.

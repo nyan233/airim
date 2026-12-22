@@ -353,9 +353,17 @@ func (c *Client) ListDeliveries(ctx context.Context, req *pb.ManageRequest) (*pb
 	return response, nil
 }
 
-func (c *Client) HandleMessage(ctx context.Context, req *pb3.DeliveryRequest) (*pb3.DeliveryResponse, error) {
+func (c *Client) PublishMessage(ctx context.Context, req *pb.PublishMessageRequest) (*pb.PublishMessageResponse, error) {
+	response := new(pb.PublishMessageResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "bot", "PublishMessage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) HandleWebhook(ctx context.Context, req *pb3.DeliveryRequest) (*pb3.DeliveryResponse, error) {
 	response := new(pb3.DeliveryResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "bot", "HandleMessage", req, response, c.codec); err != nil {
+	if err := rpc.CallWithCodec(ctx, c.addr, "bot", "HandleWebhook", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

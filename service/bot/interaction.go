@@ -181,9 +181,11 @@ func (s *Server) invoke(ctx context.Context, r *pb.InteractionRequest, kind stri
 		return nil, err
 	}
 	out := &pb.InteractionResponse{}
-	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
-		var e error
-		out.EventId, e = enqueue(ctx, tx, d, &model.Delivery{RecordKey: fmt.Sprintf("%s/%d/%s", kind, actor, r.RequestId), EventType: kind, ActorId: actor, Payload: raw})
+	err = s.deliveryTx(ctx, func(tx *db.Tx) error {
+		v, _, e := enqueue(ctx, tx, d, model.Delivery{RecordKey: fmt.Sprintf("%s/%d/%s", kind, actor, r.RequestId), EventType: kind, ActorId: actor, Payload: raw})
+		if e == nil && v != nil {
+			out.EventId = v.EventId
+		}
 		return e
 	})
 	return out, err

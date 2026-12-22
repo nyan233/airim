@@ -8,6 +8,7 @@ import (
 	"github.com/nyan233/airim/service/bot/client/pb"
 	media "github.com/nyan233/airim/service/media/client/pb"
 	msg "github.com/nyan233/airim/service/message/client/pb"
+	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -36,6 +37,9 @@ func (s *Server) BeginUpload(ctx context.Context, r *media.BeginUploadRequest) (
 		_, err = tx.Insert(ctx, &model.Resource{Id: id, BotId: b.Id, ResourceId: a.ResourceId})
 		return err
 	})
+	if err == nil {
+		err = s.indexResource(ctx, b.Id, id, a.ResourceId)
+	}
 	a.ResourceId = id
 	return &pb.UploadResponse{Asset: a, NextChunk: out.NextChunk}, err
 }
@@ -48,7 +52,60 @@ func (s *Server) resource(ctx context.Context, b *model.Bot, id string) (string,
 	if row == nil {
 		return "", notFound()
 	}
-	return row.ResourceId, nil
+	return row.ResourceId, s.indexResource(ctx, b.Id, id, row.ResourceId)
+}
+
+// Resource aliases are immutable and scoped to their uploading bot. Mirror
+// only the identifiers so a media block needs no Bot database connection.
+func (s *Server) indexResource(ctx context.Context, bot, id, resource string) error {
+	return s.sessions.Do(ctx, s.sessions.B().Hset().Key(s.stateKey("media:"+bot)).FieldValue().FieldValue(id, resource).Build()).Error()
+}
+
+// Backfill existing aliases once on upgrade or after losing the Valkey
+// index. This does not restore any reply token, stream or permission.
+func (s *Server) indexExistingResources(ctx context.Context) error {
+	done := s.stateKey("media-index-ready")
+	if n, err := s.sessions.Do(ctx, s.sessions.B().Exists().Key(done).Build()).ToInt64(); err != nil || n != 0 {
+		return err
+	}
+	var after string
+	limit := uint32(256)
+	for {
+		var batch []model.Resource
+		if err := s.db.Select(ctx, &batch, db.Query{Where: []db.Where{{Column: "id", Comparison: db.Greater, Value: after}}, Order: []db.Order{{Column: "id"}}, Limit: &limit}); err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			break
+		}
+		cmds := make([]valkey.Completed, 0, len(batch))
+		for _, v := range batch {
+			cmds = append(cmds, s.sessions.B().Hset().Key(s.stateKey("media:"+v.BotId)).FieldValue().FieldValue(v.Id, v.ResourceId).Build())
+			after = v.Id
+		}
+		for _, r := range s.sessions.DoMulti(ctx, cmds...) {
+			if err := r.Error(); err != nil {
+				return err
+			}
+		}
+	}
+	return s.sessions.Do(ctx, s.sessions.B().Set().Key(done).Value("1").Build()).Error()
+}
+
+func (s *Server) streamContent(ctx context.Context, b *model.Bot, c *msg.MessageContent) (*msg.MessageContent, error) {
+	if c.GetMedia() == nil {
+		return c, nil
+	}
+	id, err := s.sessions.Do(ctx, s.sessions.B().Hget().Key(s.stateKey("media:"+b.Id)).Field(c.GetMedia().ResourceId).Build()).ToString()
+	if valkey.IsValkeyNil(err) {
+		return nil, notFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	resolved := proto.CloneOf(c)
+	resolved.GetMedia().ResourceId = id
+	return resolved, nil
 }
 
 func (s *Server) UploadChunk(ctx context.Context, r *media.UploadChunkRequest) (*pb.UploadResponse, error) {

@@ -6,7 +6,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"fmt"
-	"io"
 	"net/netip"
 	"strings"
 	"testing"
@@ -16,48 +15,6 @@ import (
 	msg "github.com/nyan233/airim/service/message/client/pb"
 	json "github.com/nyan233/jjs-go"
 )
-
-const textFrame = "id: 1\r\nevent: block\r\ndata: {\"kind\":1,\"content\":{\"text\":{\"text\":\"A\\n\"}}}\r\n\r\n"
-const endFrame = "event: done\ndata: {}\n\n"
-
-func TestSSEOrdinaryMessagesAndReplay(t *testing.T) {
-	input := ": heartbeat\r\n\r\nevent: start\ndata: {}\n\n" + textFrame + textFrame +
-		"event: status\ndata: {}\n\nid: 2\nevent: block\ndata: {\"kind\":3,\ndata: \"content\":{\"media\":{\"resource_id\":\"or_example\"}}}\n\n" + endFrame
-	var blocks []*msg.SendRequest
-	err := readSSE(strings.NewReader(input), func(id int, b *msg.SendRequest) error {
-		if id != len(blocks)+1 {
-			t.Fatalf("out-of-order SSE id %d", id)
-		}
-		blocks = append(blocks, b)
-		return nil
-	})
-	if err != nil || len(blocks) != 2 || blocks[0].Content.GetText().Text != "A\n" || blocks[1].Kind != msg.Kind_KIND_IMAGE || blocks[1].Content.GetMedia().ResourceId != "or_example" {
-		t.Fatalf("unexpected SSE result: %v %v", blocks, err)
-	}
-}
-
-func TestSSERejectsIncompleteConflictingOrInvalidEvents(t *testing.T) {
-	for _, v := range []string{
-		textFrame,
-		textFrame + "event: error\ndata: {}\n\n",
-		textFrame + strings.Replace(textFrame, "A", "B", 1) + endFrame,
-		strings.Replace(textFrame, "id: 1", "id: 2", 1) + endFrame,
-		strings.Replace(textFrame, "\"kind\":1", "\"peer_id\":7,\"kind\":1", 1) + endFrame,
-		"event: block\nid: 1\ndata: {\"text\":\"legacy\"}\n\n" + endFrame,
-		"event: block\nid: 1\ndata: " + strings.Repeat("a", 70000) + "\n\n" + endFrame,
-	} {
-		if err := readSSE(strings.NewReader(v), func(int, *msg.SendRequest) error { return nil }); err == nil {
-			t.Errorf("accepted %.80q", v)
-		}
-	}
-	fail := func(int, *msg.SendRequest) error { t.Fatal("start created an empty message"); return nil }
-	if err := readSSE(strings.NewReader("event: start\ndata: {}\n\n"+endFrame), fail); err != nil {
-		t.Fatal(err)
-	}
-	if err := readSSE(strings.NewReader(textFrame+endFrame), func(int, *msg.SendRequest) error { return io.ErrClosedPipe }); err != io.ErrClosedPipe {
-		t.Fatalf("append error lost: %v", err)
-	}
-}
 
 func sampleDestination() destination {
 	return destination{&model.Bot{
@@ -92,7 +49,7 @@ func TestReceiveModeAndMerchantIsolation(t *testing.T) {
 	d.install.Mode = int64(pb.ReceiveMode_ALL)
 	check("message.mentioned")
 	v := &model.Delivery{EventType: "message.mentioned", ActorId: entry.SenderId, MsgId: entry.MsgId}
-	body, err := s.payload(d, v, entry)
+	body, err := s.payload(d, v, entry, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
