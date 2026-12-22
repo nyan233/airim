@@ -2017,6 +2017,7 @@ class SendRequest extends $pb.GeneratedMessage {
     $core.String? clientMsgId,
     $2.Kind? kind,
     $2.MessageContent? content,
+    $core.String? replyToken,
   }) {
     final result = SendRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -2024,6 +2025,7 @@ class SendRequest extends $pb.GeneratedMessage {
     if (clientMsgId != null) result.clientMsgId = clientMsgId;
     if (kind != null) result.kind = kind;
     if (content != null) result.content = content;
+    if (replyToken != null) result.replyToken = replyToken;
     return result;
   }
 
@@ -2046,6 +2048,7 @@ class SendRequest extends $pb.GeneratedMessage {
     ..aE<$2.Kind>(4, _omitFieldNames ? '' : 'kind', enumValues: $2.Kind.values)
     ..aOM<$2.MessageContent>(5, _omitFieldNames ? '' : 'content',
         subBuilder: $2.MessageContent.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'replyToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2116,6 +2119,16 @@ class SendRequest extends $pb.GeneratedMessage {
   void clearContent() => $_clearField(5);
   @$pb.TagNumber(5)
   $2.MessageContent ensureContent() => $_ensure(4);
+
+  /// For a user reply, supply this instead of conversation_id.
+  @$pb.TagNumber(6)
+  $core.String get replyToken => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set replyToken($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReplyToken() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReplyToken() => $_clearField(6);
 }
 
 class AppendRequest extends $pb.GeneratedMessage {
@@ -2125,6 +2138,7 @@ class AppendRequest extends $pb.GeneratedMessage {
     $core.String? clientBlockId,
     $2.Kind? kind,
     $2.MessageContent? content,
+    $core.String? replyToken,
   }) {
     final result = AppendRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -2132,6 +2146,7 @@ class AppendRequest extends $pb.GeneratedMessage {
     if (clientBlockId != null) result.clientBlockId = clientBlockId;
     if (kind != null) result.kind = kind;
     if (content != null) result.content = content;
+    if (replyToken != null) result.replyToken = replyToken;
     return result;
   }
 
@@ -2154,6 +2169,7 @@ class AppendRequest extends $pb.GeneratedMessage {
     ..aE<$2.Kind>(4, _omitFieldNames ? '' : 'kind', enumValues: $2.Kind.values)
     ..aOM<$2.MessageContent>(5, _omitFieldNames ? '' : 'content',
         subBuilder: $2.MessageContent.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'replyToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2224,16 +2240,27 @@ class AppendRequest extends $pb.GeneratedMessage {
   void clearContent() => $_clearField(5);
   @$pb.TagNumber(5)
   $2.MessageContent ensureContent() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $core.String get replyToken => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set replyToken($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReplyToken() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReplyToken() => $_clearField(6);
 }
 
 class FinishRequest extends $pb.GeneratedMessage {
   factory FinishRequest({
     $core.String? sessionToken,
     $core.String? streamId,
+    $core.String? replyToken,
   }) {
     final result = FinishRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (streamId != null) result.streamId = streamId;
+    if (replyToken != null) result.replyToken = replyToken;
     return result;
   }
 
@@ -2252,6 +2279,7 @@ class FinishRequest extends $pb.GeneratedMessage {
       createEmptyInstance: FinishRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'streamId')
+    ..aOS(3, _omitFieldNames ? '' : 'replyToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2293,6 +2321,15 @@ class FinishRequest extends $pb.GeneratedMessage {
   $core.bool hasStreamId() => $_has(1);
   @$pb.TagNumber(2)
   void clearStreamId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get replyToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set replyToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasReplyToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearReplyToken() => $_clearField(3);
 }
 
 class SentResponse extends $pb.GeneratedMessage {
@@ -3006,6 +3043,152 @@ class DeliveriesResponse extends $pb.GeneratedMessage {
   $pb.PbList<Delivery> get deliveries => $_getList(1);
 }
 
+/// Message sends only a committed reference and routing metadata, never the body.
+class PublishMessageRequest extends $pb.GeneratedMessage {
+  factory PublishMessageRequest({
+    PublishMessageRequest_Kind? kind,
+    $2.BotEvent? event,
+    $core.Iterable<$fixnum.Int64>? mentionedUserIds,
+  }) {
+    final result = PublishMessageRequest._();
+    if (kind != null) result.kind = kind;
+    if (event != null) result.event = event;
+    if (mentionedUserIds != null)
+      result.mentionedUserIds.addAll(mentionedUserIds);
+    return result;
+  }
+
+  PublishMessageRequest._();
+
+  factory PublishMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishMessageRequest()..mergeFromBuffer(data, registry);
+  factory PublishMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PublishMessageRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.bot'),
+      createEmptyInstance: PublishMessageRequest.$_createMessage)
+    ..aE<PublishMessageRequest_Kind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: PublishMessageRequest_Kind.values)
+    ..aOM<$2.BotEvent>(2, _omitFieldNames ? '' : 'event',
+        subBuilder: $2.BotEvent.$_createMessage)
+    ..p<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'mentionedUserIds', $pb.PbFieldType.K6)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishMessageRequest copyWith(
+          void Function(PublishMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as PublishMessageRequest))
+          as PublishMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PublishMessageRequest() / PublishMessageRequest.new instead')
+  static PublishMessageRequest create() => PublishMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PublishMessageRequest._();
+  @$core.override
+  PublishMessageRequest createEmptyInstance() => PublishMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PublishMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PublishMessageRequest>(
+          PublishMessageRequest.$_createMessage);
+  static PublishMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  PublishMessageRequest_Kind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(PublishMessageRequest_Kind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $2.BotEvent get event => $_getN(1);
+  @$pb.TagNumber(2)
+  set event($2.BotEvent value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEvent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEvent() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $2.BotEvent ensureEvent() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$fixnum.Int64> get mentionedUserIds => $_getList(2);
+}
+
+class PublishMessageResponse extends $pb.GeneratedMessage {
+  factory PublishMessageResponse({
+    $0.Status? status,
+  }) {
+    final result = PublishMessageResponse._();
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  PublishMessageResponse._();
+
+  factory PublishMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishMessageResponse()..mergeFromBuffer(data, registry);
+  factory PublishMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PublishMessageResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.bot'),
+      createEmptyInstance: PublishMessageResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishMessageResponse copyWith(
+          void Function(PublishMessageResponse) updates) =>
+      super.copyWith((message) => updates(message as PublishMessageResponse))
+          as PublishMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PublishMessageResponse() / PublishMessageResponse.new instead')
+  static PublishMessageResponse create() => PublishMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PublishMessageResponse._();
+  @$core.override
+  PublishMessageResponse createEmptyInstance() => PublishMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PublishMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PublishMessageResponse>(
+          PublishMessageResponse.$_createMessage);
+  static PublishMessageResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+}
+
 class botApi {
   final $pb.RpcClient _client;
 
@@ -3170,10 +3353,14 @@ class botApi {
           $pb.ClientContext? ctx, ManageRequest request) =>
       _client.invoke<DeliveriesResponse>(
           ctx, 'bot', 'ListDeliveries', request, DeliveriesResponse());
-  $async.Future<$3.DeliveryResponse> handleMessage(
+  $async.Future<PublishMessageResponse> publishMessage(
+          $pb.ClientContext? ctx, PublishMessageRequest request) =>
+      _client.invoke<PublishMessageResponse>(
+          ctx, 'bot', 'PublishMessage', request, PublishMessageResponse());
+  $async.Future<$3.DeliveryResponse> handleWebhook(
           $pb.ClientContext? ctx, $3.DeliveryRequest request) =>
       _client.invoke<$3.DeliveryResponse>(
-          ctx, 'bot', 'HandleMessage', request, $3.DeliveryResponse());
+          ctx, 'bot', 'HandleWebhook', request, $3.DeliveryResponse());
 }
 
 const $core.bool _omitFieldNames =

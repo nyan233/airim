@@ -550,6 +550,7 @@ const SendRequest$json = {
       '6': '.airim.message.MessageContent',
       '10': 'content'
     },
+    {'1': 'reply_token', '3': 6, '4': 1, '5': 9, '10': 'replyToken'},
   ],
 };
 
@@ -559,7 +560,7 @@ final $typed_data.Uint8List sendRequestDescriptor = $convert.base64Decode(
     '9udmVyc2F0aW9uX2lkGAIgASgJUg5jb252ZXJzYXRpb25JZBIiCg1jbGllbnRfbXNnX2lkGAMg'
     'ASgJUgtjbGllbnRNc2dJZBInCgRraW5kGAQgASgOMhMuYWlyaW0ubWVzc2FnZS5LaW5kUgRraW'
     '5kEjcKB2NvbnRlbnQYBSABKAsyHS5haXJpbS5tZXNzYWdlLk1lc3NhZ2VDb250ZW50Ugdjb250'
-    'ZW50');
+    'ZW50Eh8KC3JlcGx5X3Rva2VuGAYgASgJUgpyZXBseVRva2Vu');
 
 @$core.Deprecated('Use appendRequestDescriptor instead')
 const AppendRequest$json = {
@@ -584,6 +585,7 @@ const AppendRequest$json = {
       '6': '.airim.message.MessageContent',
       '10': 'content'
     },
+    {'1': 'reply_token', '3': 6, '4': 1, '5': 9, '10': 'replyToken'},
   ],
 };
 
@@ -592,7 +594,8 @@ final $typed_data.Uint8List appendRequestDescriptor = $convert.base64Decode(
     'Cg1BcHBlbmRSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbhIbCg'
     'lzdHJlYW1faWQYAiABKAlSCHN0cmVhbUlkEiYKD2NsaWVudF9ibG9ja19pZBgDIAEoCVINY2xp'
     'ZW50QmxvY2tJZBInCgRraW5kGAQgASgOMhMuYWlyaW0ubWVzc2FnZS5LaW5kUgRraW5kEjcKB2'
-    'NvbnRlbnQYBSABKAsyHS5haXJpbS5tZXNzYWdlLk1lc3NhZ2VDb250ZW50Ugdjb250ZW50');
+    'NvbnRlbnQYBSABKAsyHS5haXJpbS5tZXNzYWdlLk1lc3NhZ2VDb250ZW50Ugdjb250ZW50Eh8K'
+    'C3JlcGx5X3Rva2VuGAYgASgJUgpyZXBseVRva2Vu');
 
 @$core.Deprecated('Use finishRequestDescriptor instead')
 const FinishRequest$json = {
@@ -600,13 +603,15 @@ const FinishRequest$json = {
   '2': [
     {'1': 'session_token', '3': 1, '4': 1, '5': 9, '10': 'sessionToken'},
     {'1': 'stream_id', '3': 2, '4': 1, '5': 9, '10': 'streamId'},
+    {'1': 'reply_token', '3': 3, '4': 1, '5': 9, '10': 'replyToken'},
   ],
 };
 
 /// Descriptor for `FinishRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List finishRequestDescriptor = $convert.base64Decode(
     'Cg1GaW5pc2hSZXF1ZXN0EiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbhIbCg'
-    'lzdHJlYW1faWQYAiABKAlSCHN0cmVhbUlk');
+    'lzdHJlYW1faWQYAiABKAlSCHN0cmVhbUlkEh8KC3JlcGx5X3Rva2VuGAMgASgJUgpyZXBseVRv'
+    'a2Vu');
 
 @$core.Deprecated('Use sentResponseDescriptor instead')
 const SentResponse$json = {
@@ -811,6 +816,77 @@ final $typed_data.Uint8List deliveriesResponseDescriptor = $convert.base64Decode
     'ChJEZWxpdmVyaWVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhQuYWlyaW0uY29tbW9uLlN0YX'
     'R1c1IGc3RhdHVzEjMKCmRlbGl2ZXJpZXMYAiADKAsyEy5haXJpbS5ib3QuRGVsaXZlcnlSCmRl'
     'bGl2ZXJpZXM=');
+
+@$core.Deprecated('Use publishMessageRequestDescriptor instead')
+const PublishMessageRequest$json = {
+  '1': 'PublishMessageRequest',
+  '2': [
+    {
+      '1': 'kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.airim.bot.PublishMessageRequest.Kind',
+      '10': 'kind'
+    },
+    {
+      '1': 'event',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.message.BotEvent',
+      '10': 'event'
+    },
+    {
+      '1': 'mentioned_user_ids',
+      '3': 3,
+      '4': 3,
+      '5': 3,
+      '10': 'mentionedUserIds'
+    },
+  ],
+  '4': [PublishMessageRequest_Kind$json],
+};
+
+@$core.Deprecated('Use publishMessageRequestDescriptor instead')
+const PublishMessageRequest_Kind$json = {
+  '1': 'Kind',
+  '2': [
+    {'1': 'UNSPECIFIED', '2': 0},
+    {'1': 'NEW', '2': 1},
+    {'1': 'REVOKED', '2': 2},
+    {'1': 'STREAM_CANCELLED', '2': 3},
+  ],
+};
+
+/// Descriptor for `PublishMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List publishMessageRequestDescriptor = $convert.base64Decode(
+    'ChVQdWJsaXNoTWVzc2FnZVJlcXVlc3QSOQoEa2luZBgBIAEoDjIlLmFpcmltLmJvdC5QdWJsaX'
+    'NoTWVzc2FnZVJlcXVlc3QuS2luZFIEa2luZBItCgVldmVudBgCIAEoCzIXLmFpcmltLm1lc3Nh'
+    'Z2UuQm90RXZlbnRSBWV2ZW50EiwKEm1lbnRpb25lZF91c2VyX2lkcxgDIAMoA1IQbWVudGlvbm'
+    'VkVXNlcklkcyJDCgRLaW5kEg8KC1VOU1BFQ0lGSUVEEAASBwoDTkVXEAESCwoHUkVWT0tFRBAC'
+    'EhQKEFNUUkVBTV9DQU5DRUxMRUQQAw==');
+
+@$core.Deprecated('Use publishMessageResponseDescriptor instead')
+const PublishMessageResponse$json = {
+  '1': 'PublishMessageResponse',
+  '2': [
+    {
+      '1': 'status',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.airim.common.Status',
+      '10': 'status'
+    },
+  ],
+};
+
+/// Descriptor for `PublishMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List publishMessageResponseDescriptor =
+    $convert.base64Decode(
+        'ChZQdWJsaXNoTWVzc2FnZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIULmFpcmltLmNvbW1vbi'
+        '5TdGF0dXNSBnN0YXR1cw==');
 
 const $core.Map<$core.String, $core.dynamic> botServiceBase$json = {
   '1': 'bot',
@@ -1056,7 +1132,13 @@ const $core.Map<$core.String, $core.dynamic> botServiceBase$json = {
       '4': {}
     },
     {
-      '1': 'HandleMessage',
+      '1': 'PublishMessage',
+      '2': '.airim.bot.PublishMessageRequest',
+      '3': '.airim.bot.PublishMessageResponse',
+      '4': {}
+    },
+    {
+      '1': 'HandleWebhook',
       '2': '.airim.mq.DeliveryRequest',
       '3': '.airim.mq.DeliveryResponse',
       '4': {}
@@ -1093,6 +1175,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.media.BeginUploadRequest': $1.BeginUploadRequest$json,
   '.airim.bot.UploadResponse': UploadResponse$json,
   '.airim.media.Asset': $1.Asset$json,
+  '.airim.media.DownloadAuth': $1.DownloadAuth$json,
+  '.airim.media.DownloadAuth.HeadersEntry': $1.DownloadAuth_HeadersEntry$json,
+  '.airim.media.Encryption': $1.Encryption$json,
   '.airim.media.UploadChunkRequest': $1.UploadChunkRequest$json,
   '.airim.media.CompleteUploadRequest': $1.CompleteUploadRequest$json,
   '.airim.bot.SendRequest': SendRequest$json,
@@ -1114,6 +1199,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.bot.MenuResponse': MenuResponse$json,
   '.airim.bot.InteractionRequest': InteractionRequest$json,
   '.airim.bot.InteractionResponse': InteractionResponse$json,
+  '.airim.bot.PublishMessageRequest': PublishMessageRequest$json,
+  '.airim.message.BotEvent': $2.BotEvent$json,
+  '.airim.bot.PublishMessageResponse': PublishMessageResponse$json,
   '.airim.mq.DeliveryRequest': $3.DeliveryRequest$json,
   '.airim.mq.Message': $3.Message$json,
   '.airim.mq.HeaderKeyValue': $3.HeaderKeyValue$json,
@@ -1194,5 +1282,8 @@ final $typed_data.Uint8List botServiceDescriptor = $convert.base64Decode(
     'Vlc3QaHi5haXJpbS5ib3QuSW50ZXJhY3Rpb25SZXNwb25zZSIcyvMYDmludGVyYWN0aW9uLmdv'
     '0PMYAoL0GAJpbRJqCg5MaXN0RGVsaXZlcmllcxIYLmFpcmltLmJvdC5NYW5hZ2VSZXF1ZXN0Gh'
     '0uYWlyaW0uYm90LkRlbGl2ZXJpZXNSZXNwb25zZSIfyvMYC2RlbGl2ZXJ5Lmdv0PMYAoL0GAht'
-    'ZXJjaGFudBJbCg1IYW5kbGVNZXNzYWdlEhkuYWlyaW0ubXEuRGVsaXZlcnlSZXF1ZXN0GhouYW'
-    'lyaW0ubXEuRGVsaXZlcnlSZXNwb25zZSITyvMYC2RlbGl2ZXJ5Lmdv0PMYARoI4PMYAejzGAI=');
+    'ZXJjaGFudBJqCg5QdWJsaXNoTWVzc2FnZRIgLmFpcmltLmJvdC5QdWJsaXNoTWVzc2FnZVJlcX'
+    'Vlc3QaIS5haXJpbS5ib3QuUHVibGlzaE1lc3NhZ2VSZXNwb25zZSITyvMYC2RlbGl2ZXJ5Lmdv'
+    '0PMYARJgCg1IYW5kbGVXZWJob29rEhkuYWlyaW0ubXEuRGVsaXZlcnlSZXF1ZXN0GhouYWlyaW'
+    '0ubXEuRGVsaXZlcnlSZXNwb25zZSIYyvMYEHdlYmhvb2tfcXVldWUuZ2/Q8xgBGgjg8xgB6PMY'
+    'Ag==');

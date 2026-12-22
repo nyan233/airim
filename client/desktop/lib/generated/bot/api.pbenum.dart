@@ -74,5 +74,31 @@ class ReceiveMode extends $pb.ProtobufEnum {
   const ReceiveMode._(super.value, super.name);
 }
 
+class PublishMessageRequest_Kind extends $pb.ProtobufEnum {
+  static const PublishMessageRequest_Kind UNSPECIFIED =
+      PublishMessageRequest_Kind._(0, _omitEnumNames ? '' : 'UNSPECIFIED');
+  static const PublishMessageRequest_Kind NEW =
+      PublishMessageRequest_Kind._(1, _omitEnumNames ? '' : 'NEW');
+  static const PublishMessageRequest_Kind REVOKED =
+      PublishMessageRequest_Kind._(2, _omitEnumNames ? '' : 'REVOKED');
+  static const PublishMessageRequest_Kind STREAM_CANCELLED =
+      PublishMessageRequest_Kind._(3, _omitEnumNames ? '' : 'STREAM_CANCELLED');
+
+  static const $core.List<PublishMessageRequest_Kind> values =
+      <PublishMessageRequest_Kind>[
+    UNSPECIFIED,
+    NEW,
+    REVOKED,
+    STREAM_CANCELLED,
+  ];
+
+  static final $core.List<PublishMessageRequest_Kind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static PublishMessageRequest_Kind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PublishMessageRequest_Kind._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

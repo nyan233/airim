@@ -261,6 +261,9 @@ const ModelDelivery$json = {
     {'1': 'stream_key', '3': 16, '4': 1, '5': 9, '8': {}, '10': 'streamKey'},
   ],
   '7': {},
+  '9': [
+    {'1': 17, '2': 18},
+  ],
 };
 
 /// Descriptor for `ModelDelivery`. Decode as a `google.protobuf.DescriptorProto`.
@@ -280,64 +283,36 @@ final $typed_data.Uint8List modelDeliveryDescriptor = $convert.base64Decode(
     'dGVtcHRzUghhdHRlbXB0cxIrCglkdWVfYXRfbXMYDyABKANCD9rzGAsKCWR1ZV9hdF9tc1IHZH'
     'VlQXRNcxIvCgpzdHJlYW1fa2V5GBAgASgJQhDa8xgMCgpzdHJlYW1fa2V5UglzdHJlYW1LZXk6'
     'a9LzGGcKDmJvdF9kZWxpdmVyaWVzEhsKB2JvdF9kdWUSBXN0YXRlEglkdWVfYXRfbXMSFwoJYm'
-    '90X3JlcGx5EgpzdHJlYW1fa2V5Eh8KCWJvdF9hdWRpdBIGYm90X2lkEgpldmVudF90aW1l');
+    '90X3JlcGx5EgpzdHJlYW1fa2V5Eh8KCWJvdF9hdWRpdBIGYm90X2lkEgpldmVudF90aW1lSgQI'
+    'ERAS');
 
-@$core.Deprecated('Use modelStreamDescriptor instead')
-const ModelStream$json = {
-  '1': 'ModelStream',
+@$core.Deprecated('Use replyRouteDescriptor instead')
+const ReplyRoute$json = {
+  '1': 'ReplyRoute',
   '2': [
-    {'1': 'id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'id'},
-    {'1': 'bot_id', '3': 2, '4': 1, '5': 9, '8': {}, '10': 'botId'},
-    {
-      '1': 'installation_id',
-      '3': 3,
-      '4': 1,
-      '5': 9,
-      '8': {},
-      '10': 'installationId'
-    },
-    {'1': 'msg_id', '3': 4, '4': 1, '5': 3, '8': {}, '10': 'msgId'},
-    {
-      '1': 'last_block_id',
-      '3': 5,
-      '4': 1,
-      '5': 3,
-      '8': {},
-      '10': 'lastBlockId'
-    },
-    {'1': 'ended', '3': 6, '4': 1, '5': 8, '8': {}, '10': 'ended'},
-    {
-      '1': 'permission_epoch',
-      '3': 7,
-      '4': 1,
-      '5': 3,
-      '8': {},
-      '10': 'permissionEpoch'
-    },
-    {'1': 'bot_epoch', '3': 8, '4': 1, '5': 3, '8': {}, '10': 'botEpoch'},
-    {
-      '1': 'merchant_epoch',
-      '3': 9,
-      '4': 1,
-      '5': 3,
-      '8': {},
-      '10': 'merchantEpoch'
-    },
+    {'1': 'merchant_id', '3': 1, '4': 1, '5': 3, '10': 'merchantId'},
+    {'1': 'bot_id', '3': 2, '4': 1, '5': 9, '10': 'botId'},
+    {'1': 'bot_user_id', '3': 3, '4': 1, '5': 3, '10': 'botUserId'},
+    {'1': 'installation_id', '3': 4, '4': 1, '5': 9, '10': 'installationId'},
+    {'1': 'conversation_id', '3': 5, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'peer_id', '3': 6, '4': 1, '5': 3, '10': 'peerId'},
+    {'1': 'group_id', '3': 7, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'actor_id', '3': 8, '4': 1, '5': 3, '10': 'actorId'},
+    {'1': 'event_id', '3': 9, '4': 1, '5': 9, '10': 'eventId'},
+    {'1': 'source_msg_id', '3': 10, '4': 1, '5': 3, '10': 'sourceMsgId'},
+    {'1': 'expires_at_ms', '3': 11, '4': 1, '5': 3, '10': 'expiresAtMs'},
   ],
-  '7': {},
 };
 
-/// Descriptor for `ModelStream`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List modelStreamDescriptor = $convert.base64Decode(
-    'CgtNb2RlbFN0cmVhbRIaCgJpZBgBIAEoCUIK2vMYBgoCaWQYAVICaWQSIwoGYm90X2lkGAIgAS'
-    'gJQgza8xgICgZib3RfaWRSBWJvdElkEj4KD2luc3RhbGxhdGlvbl9pZBgDIAEoCUIV2vMYEQoP'
-    'aW5zdGFsbGF0aW9uX2lkUg5pbnN0YWxsYXRpb25JZBIjCgZtc2dfaWQYBCABKANCDNrzGAgKBm'
-    '1zZ19pZFIFbXNnSWQSNwoNbGFzdF9ibG9ja19pZBgFIAEoA0IT2vMYDwoNbGFzdF9ibG9ja19p'
-    'ZFILbGFzdEJsb2NrSWQSIQoFZW5kZWQYBiABKAhCC9rzGAcKBWVuZGVkUgVlbmRlZBJBChBwZX'
-    'JtaXNzaW9uX2Vwb2NoGAcgASgDQhba8xgSChBwZXJtaXNzaW9uX2Vwb2NoUg9wZXJtaXNzaW9u'
-    'RXBvY2gSLAoJYm90X2Vwb2NoGAggASgDQg/a8xgLCglib3RfZXBvY2hSCGJvdEVwb2NoEjsKDm'
-    '1lcmNoYW50X2Vwb2NoGAkgASgDQhTa8xgQCg5tZXJjaGFudF9lcG9jaFINbWVyY2hhbnRFcG9j'
-    'aDoR0vMYDQoLYm90X3N0cmVhbXM=');
+/// Descriptor for `ReplyRoute`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List replyRouteDescriptor = $convert.base64Decode(
+    'CgpSZXBseVJvdXRlEh8KC21lcmNoYW50X2lkGAEgASgDUgptZXJjaGFudElkEhUKBmJvdF9pZB'
+    'gCIAEoCVIFYm90SWQSHgoLYm90X3VzZXJfaWQYAyABKANSCWJvdFVzZXJJZBInCg9pbnN0YWxs'
+    'YXRpb25faWQYBCABKAlSDmluc3RhbGxhdGlvbklkEicKD2NvbnZlcnNhdGlvbl9pZBgFIAEoCV'
+    'IOY29udmVyc2F0aW9uSWQSFwoHcGVlcl9pZBgGIAEoA1IGcGVlcklkEhkKCGdyb3VwX2lkGAcg'
+    'ASgJUgdncm91cElkEhkKCGFjdG9yX2lkGAggASgDUgdhY3RvcklkEhkKCGV2ZW50X2lkGAkgAS'
+    'gJUgdldmVudElkEiIKDXNvdXJjZV9tc2dfaWQYCiABKANSC3NvdXJjZU1zZ0lkEiIKDWV4cGly'
+    'ZXNfYXRfbXMYCyABKANSC2V4cGlyZXNBdE1z');
 
 @$core.Deprecated('Use modelResourceDescriptor instead')
 const ModelResource$json = {

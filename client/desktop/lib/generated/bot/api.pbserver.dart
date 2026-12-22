@@ -103,7 +103,9 @@ abstract class botServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.InteractionRequest request);
   $async.Future<$4.DeliveriesResponse> listDeliveries(
       $pb.ServerContext ctx, $4.ManageRequest request);
-  $async.Future<$3.DeliveryResponse> handleMessage(
+  $async.Future<$4.PublishMessageResponse> publishMessage(
+      $pb.ServerContext ctx, $4.PublishMessageRequest request);
+  $async.Future<$3.DeliveryResponse> handleWebhook(
       $pb.ServerContext ctx, $3.DeliveryRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
@@ -188,7 +190,9 @@ abstract class botServiceBase extends $pb.GeneratedService {
         return $4.InteractionRequest();
       case 'ListDeliveries':
         return $4.ManageRequest();
-      case 'HandleMessage':
+      case 'PublishMessage':
+        return $4.PublishMessageRequest();
+      case 'HandleWebhook':
         return $3.DeliveryRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
@@ -278,8 +282,10 @@ abstract class botServiceBase extends $pb.GeneratedService {
         return invokeCallback(ctx, request as $4.InteractionRequest);
       case 'ListDeliveries':
         return listDeliveries(ctx, request as $4.ManageRequest);
-      case 'HandleMessage':
-        return handleMessage(ctx, request as $3.DeliveryRequest);
+      case 'PublishMessage':
+        return publishMessage(ctx, request as $4.PublishMessageRequest);
+      case 'HandleWebhook':
+        return handleWebhook(ctx, request as $3.DeliveryRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

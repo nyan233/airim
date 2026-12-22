@@ -1080,85 +1080,90 @@ class ModelDelivery extends $pb.GeneratedMessage {
   void clearStreamKey() => $_clearField(16);
 }
 
-class ModelStream extends $pb.GeneratedMessage {
-  factory ModelStream({
-    $core.String? id,
+/// Temporary delivery target. Kept only in Valkey, never in a database table.
+class ReplyRoute extends $pb.GeneratedMessage {
+  factory ReplyRoute({
+    $fixnum.Int64? merchantId,
     $core.String? botId,
+    $fixnum.Int64? botUserId,
     $core.String? installationId,
-    $fixnum.Int64? msgId,
-    $fixnum.Int64? lastBlockId,
-    $core.bool? ended,
-    $fixnum.Int64? permissionEpoch,
-    $fixnum.Int64? botEpoch,
-    $fixnum.Int64? merchantEpoch,
+    $core.String? conversationId,
+    $fixnum.Int64? peerId,
+    $core.String? groupId,
+    $fixnum.Int64? actorId,
+    $core.String? eventId,
+    $fixnum.Int64? sourceMsgId,
+    $fixnum.Int64? expiresAtMs,
   }) {
-    final result = ModelStream._();
-    if (id != null) result.id = id;
+    final result = ReplyRoute._();
+    if (merchantId != null) result.merchantId = merchantId;
     if (botId != null) result.botId = botId;
+    if (botUserId != null) result.botUserId = botUserId;
     if (installationId != null) result.installationId = installationId;
-    if (msgId != null) result.msgId = msgId;
-    if (lastBlockId != null) result.lastBlockId = lastBlockId;
-    if (ended != null) result.ended = ended;
-    if (permissionEpoch != null) result.permissionEpoch = permissionEpoch;
-    if (botEpoch != null) result.botEpoch = botEpoch;
-    if (merchantEpoch != null) result.merchantEpoch = merchantEpoch;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (peerId != null) result.peerId = peerId;
+    if (groupId != null) result.groupId = groupId;
+    if (actorId != null) result.actorId = actorId;
+    if (eventId != null) result.eventId = eventId;
+    if (sourceMsgId != null) result.sourceMsgId = sourceMsgId;
+    if (expiresAtMs != null) result.expiresAtMs = expiresAtMs;
     return result;
   }
 
-  ModelStream._();
+  ReplyRoute._();
 
-  factory ModelStream.fromBuffer($core.List<$core.int> data,
+  factory ReplyRoute.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ModelStream()..mergeFromBuffer(data, registry);
-  factory ModelStream.fromJson($core.String json,
+      ReplyRoute()..mergeFromBuffer(data, registry);
+  factory ReplyRoute.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ModelStream()..mergeFromJson(json, registry);
+      ReplyRoute()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ModelStream',
+      _omitMessageNames ? '' : 'ReplyRoute',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.bot'),
-      createEmptyInstance: ModelStream.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'id')
+      createEmptyInstance: ReplyRoute.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'merchantId')
     ..aOS(2, _omitFieldNames ? '' : 'botId')
-    ..aOS(3, _omitFieldNames ? '' : 'installationId')
-    ..aInt64(4, _omitFieldNames ? '' : 'msgId')
-    ..aInt64(5, _omitFieldNames ? '' : 'lastBlockId')
-    ..aOB(6, _omitFieldNames ? '' : 'ended')
-    ..aInt64(7, _omitFieldNames ? '' : 'permissionEpoch')
-    ..aInt64(8, _omitFieldNames ? '' : 'botEpoch')
-    ..aInt64(9, _omitFieldNames ? '' : 'merchantEpoch')
+    ..aInt64(3, _omitFieldNames ? '' : 'botUserId')
+    ..aOS(4, _omitFieldNames ? '' : 'installationId')
+    ..aOS(5, _omitFieldNames ? '' : 'conversationId')
+    ..aInt64(6, _omitFieldNames ? '' : 'peerId')
+    ..aOS(7, _omitFieldNames ? '' : 'groupId')
+    ..aInt64(8, _omitFieldNames ? '' : 'actorId')
+    ..aOS(9, _omitFieldNames ? '' : 'eventId')
+    ..aInt64(10, _omitFieldNames ? '' : 'sourceMsgId')
+    ..aInt64(11, _omitFieldNames ? '' : 'expiresAtMs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ModelStream clone() => deepCopy();
+  ReplyRoute clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ModelStream copyWith(void Function(ModelStream) updates) =>
-      super.copyWith((message) => updates(message as ModelStream))
-          as ModelStream;
+  ReplyRoute copyWith(void Function(ReplyRoute) updates) =>
+      super.copyWith((message) => updates(message as ReplyRoute)) as ReplyRoute;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ModelStream() / ModelStream.new instead')
-  static ModelStream create() => ModelStream._();
-  static $pb.GeneratedMessage $_createMessage() => ModelStream._();
+  @$core.Deprecated('Use ReplyRoute() / ReplyRoute.new instead')
+  static ReplyRoute create() => ReplyRoute._();
+  static $pb.GeneratedMessage $_createMessage() => ReplyRoute._();
   @$core.override
-  ModelStream createEmptyInstance() => ModelStream._();
+  ReplyRoute createEmptyInstance() => ReplyRoute._();
   @$core.pragma('dart2js:noInline')
-  static ModelStream getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ModelStream>(
-          ModelStream.$_createMessage);
-  static ModelStream? _defaultInstance;
+  static ReplyRoute getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReplyRoute>(ReplyRoute.$_createMessage);
+  static ReplyRoute? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.String get id => $_getSZ(0);
+  $fixnum.Int64 get merchantId => $_getI64(0);
   @$pb.TagNumber(1)
-  set id($core.String value) => $_setString(0, value);
+  set merchantId($fixnum.Int64 value) => $_setInt64(0, value);
   @$pb.TagNumber(1)
-  $core.bool hasId() => $_has(0);
+  $core.bool hasMerchantId() => $_has(0);
   @$pb.TagNumber(1)
-  void clearId() => $_clearField(1);
+  void clearMerchantId() => $_clearField(1);
 
   @$pb.TagNumber(2)
   $core.String get botId => $_getSZ(1);
@@ -1170,67 +1175,85 @@ class ModelStream extends $pb.GeneratedMessage {
   void clearBotId() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.String get installationId => $_getSZ(2);
+  $fixnum.Int64 get botUserId => $_getI64(2);
   @$pb.TagNumber(3)
-  set installationId($core.String value) => $_setString(2, value);
+  set botUserId($fixnum.Int64 value) => $_setInt64(2, value);
   @$pb.TagNumber(3)
-  $core.bool hasInstallationId() => $_has(2);
+  $core.bool hasBotUserId() => $_has(2);
   @$pb.TagNumber(3)
-  void clearInstallationId() => $_clearField(3);
+  void clearBotUserId() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $fixnum.Int64 get msgId => $_getI64(3);
+  $core.String get installationId => $_getSZ(3);
   @$pb.TagNumber(4)
-  set msgId($fixnum.Int64 value) => $_setInt64(3, value);
+  set installationId($core.String value) => $_setString(3, value);
   @$pb.TagNumber(4)
-  $core.bool hasMsgId() => $_has(3);
+  $core.bool hasInstallationId() => $_has(3);
   @$pb.TagNumber(4)
-  void clearMsgId() => $_clearField(4);
+  void clearInstallationId() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $fixnum.Int64 get lastBlockId => $_getI64(4);
+  $core.String get conversationId => $_getSZ(4);
   @$pb.TagNumber(5)
-  set lastBlockId($fixnum.Int64 value) => $_setInt64(4, value);
+  set conversationId($core.String value) => $_setString(4, value);
   @$pb.TagNumber(5)
-  $core.bool hasLastBlockId() => $_has(4);
+  $core.bool hasConversationId() => $_has(4);
   @$pb.TagNumber(5)
-  void clearLastBlockId() => $_clearField(5);
+  void clearConversationId() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $core.bool get ended => $_getBF(5);
+  $fixnum.Int64 get peerId => $_getI64(5);
   @$pb.TagNumber(6)
-  set ended($core.bool value) => $_setBool(5, value);
+  set peerId($fixnum.Int64 value) => $_setInt64(5, value);
   @$pb.TagNumber(6)
-  $core.bool hasEnded() => $_has(5);
+  $core.bool hasPeerId() => $_has(5);
   @$pb.TagNumber(6)
-  void clearEnded() => $_clearField(6);
+  void clearPeerId() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $fixnum.Int64 get permissionEpoch => $_getI64(6);
+  $core.String get groupId => $_getSZ(6);
   @$pb.TagNumber(7)
-  set permissionEpoch($fixnum.Int64 value) => $_setInt64(6, value);
+  set groupId($core.String value) => $_setString(6, value);
   @$pb.TagNumber(7)
-  $core.bool hasPermissionEpoch() => $_has(6);
+  $core.bool hasGroupId() => $_has(6);
   @$pb.TagNumber(7)
-  void clearPermissionEpoch() => $_clearField(7);
+  void clearGroupId() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $fixnum.Int64 get botEpoch => $_getI64(7);
+  $fixnum.Int64 get actorId => $_getI64(7);
   @$pb.TagNumber(8)
-  set botEpoch($fixnum.Int64 value) => $_setInt64(7, value);
+  set actorId($fixnum.Int64 value) => $_setInt64(7, value);
   @$pb.TagNumber(8)
-  $core.bool hasBotEpoch() => $_has(7);
+  $core.bool hasActorId() => $_has(7);
   @$pb.TagNumber(8)
-  void clearBotEpoch() => $_clearField(8);
+  void clearActorId() => $_clearField(8);
 
   @$pb.TagNumber(9)
-  $fixnum.Int64 get merchantEpoch => $_getI64(8);
+  $core.String get eventId => $_getSZ(8);
   @$pb.TagNumber(9)
-  set merchantEpoch($fixnum.Int64 value) => $_setInt64(8, value);
+  set eventId($core.String value) => $_setString(8, value);
   @$pb.TagNumber(9)
-  $core.bool hasMerchantEpoch() => $_has(8);
+  $core.bool hasEventId() => $_has(8);
   @$pb.TagNumber(9)
-  void clearMerchantEpoch() => $_clearField(9);
+  void clearEventId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get sourceMsgId => $_getI64(9);
+  @$pb.TagNumber(10)
+  set sourceMsgId($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSourceMsgId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSourceMsgId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get expiresAtMs => $_getI64(10);
+  @$pb.TagNumber(11)
+  set expiresAtMs($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasExpiresAtMs() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearExpiresAtMs() => $_clearField(11);
 }
 
 class ModelResource extends $pb.GeneratedMessage {
