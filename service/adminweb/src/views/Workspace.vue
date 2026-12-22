@@ -17,6 +17,7 @@
       shadow="never"
       ><password-form @done="$router.push('/overview')" /></el-card
     ><rate-limits v-else-if="meta.id === 'rate-limits'" />
+    <cron-jobs v-else-if="meta.id === 'cronjobs'" />
     <sql-console v-else-if="meta.id === 'sql'" />
     <monitoring v-else-if="meta.id === 'monitor'" />
     <storage v-else-if="meta.id === 'storage'" />
@@ -33,6 +34,7 @@ import PasswordForm from "../components/PasswordForm.vue";
 export default {
   components: {
     Dashboard, Invitations, Management, Operations, PasswordForm, RateLimits,
+    CronJobs: () => import("./CronJobs.vue"),
     Storage: () => import("./Storage.vue"),
     SqlConsole: () => import("./SqlConsole.vue"),
     Monitoring: () => import("./Monitoring.vue"),

@@ -21,6 +21,7 @@ require (
 	github.com/pelletier/go-toml/v2 v2.3.1
 	github.com/prometheus/client_golang v1.23.2
 	github.com/prometheus/common v0.66.1
+	github.com/robfig/cron/v3 v3.0.1
 	github.com/valkey-io/valkey-go v1.0.69
 	golang.org/x/sync v0.16.0
 	google.golang.org/protobuf v1.36.8

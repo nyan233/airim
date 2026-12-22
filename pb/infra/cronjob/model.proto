@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package airim.infra.cronjob;
+import "orm/options.proto";
+option go_package = "github.com/nyan233/airim/infra/service/cronjob/client/pb;pb";
+
+// One write barrier orders leadership changes and short metadata transactions.
+message ModelSchedulerState {
+  option (airim.orm.table) = { name: "cronjob_scheduler_state" };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  int64 term = 2;
+  int64 revision = 3;
+}
+
+message ModelJob {
+  option (airim.orm.table) = { name: "cronjob_jobs"
+    indexes: { name: "cronjob_due" columns: ["next_run_at_ms", "job_key"] }
+  };
+  string job_key = 1 [(airim.orm.column) = { primary_key: true }];
+  string job_type = 2;
+  bool enabled = 3;
+  bool archived = 4;
+  int64 next_run_at_ms = 5;
+  bytes config = 6;
+  string active_run_id = 7;
+  string last_run_id = 8;
+}
+
+message ModelRun {
+  option (airim.orm.table) = { name: "cronjob_runs"
+    indexes: { name: "cronjob_trigger" columns: ["trigger_key"] unique: true }
+    indexes: { name: "cronjob_history" columns: ["job_key", "run_id"] }
+  };
+  string run_id = 1 [(airim.orm.column) = { primary_key: true }];
+  string trigger_key = 2;
+  string job_key = 3;
+  string trigger_kind = 4;
+  int64 created_at_ms = 5;
+  string state = 6;
+  bytes detail = 7;
+}
+
+message ModelShard {
+  option (airim.orm.table) = { name: "cronjob_run_shards"
+    indexes: { name: "cronjob_pending" columns: ["next_at_ms", "id"] }
+    indexes: { name: "cronjob_shards" columns: ["run_id", "executor_index"] unique: true }
+  };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  string run_id = 2;
+  int64 executor_index = 3;
+  int64 attempt = 4;
+  string state = 5;
+  int64 next_at_ms = 6;
+}
+
+message ModelAttempt {
+  option (airim.orm.table) = { name: "cronjob_run_attempts"
+    indexes: { name: "cronjob_attempts" columns: ["run_id", "id"] }
+  };
+  string id = 1 [(airim.orm.column) = { primary_key: true }];
+  string run_id = 2;
+  bytes detail = 3;
+}

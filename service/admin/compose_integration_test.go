@@ -299,13 +299,14 @@ func TestComposeAdminManagement(t *testing.T) {
 	rejected(t, admin, "admin/ListInvitationCodes", listInvitations, &pb.InvitationCodesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 
 	role := &pb.PutRoleRequest{SessionToken: rootToken, Reason: "integration test role",
-		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read"}},
+		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read", "admin.cronjob.read"}},
 	}
 	ok(t, admin, "admin/PutRole", role, &pb.RoleResponse{})
 	rejected(t, admin, "admin/PutRole", role, &pb.RoleResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_VERSION_CONFLICT))
 	rejected(t, admin, "admin/PutRole", &pb.PutRoleRequest{SessionToken: staffToken, Role: role.Role, Reason: role.Reason}, &pb.RoleResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
 	binding := &pb.AccountRoleResponse{}
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID, RoleId: role.Role.RoleId, Reason: "allow queries"}, binding)
+	checkCronJobs(t, admin, root, staffToken)
 	users := &pb.UsersResponse{}
 	ok(t, admin, "admin/ListUsers", listUsers, users)
 	rejected(t, admin, "admin/ExecuteSQL", &pb.ExecuteSQLRequest{SessionToken: staffToken, Sql: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))

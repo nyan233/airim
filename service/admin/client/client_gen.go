@@ -366,3 +366,11 @@ func (c *Client) ExecuteSQL(ctx context.Context, req *pb.ExecuteSQLRequest) (*pb
 	}
 	return response, nil
 }
+
+func (c *Client) ManageCronJobs(ctx context.Context, req *pb.CronJobRequest) (*pb.CronJobResponse, error) {
+	response := new(pb.CronJobResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ManageCronJobs", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

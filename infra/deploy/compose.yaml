@@ -193,6 +193,25 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, user, rpc]
 
+  cronjob:
+    <<: *pg-service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}cronjob:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: cronjob}
+    depends_on:
+      metakv: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    environment:
+      <<: [*env, *pg-env]
+      AIRIM_ADVERTISE_HOST: cronjob
+      AIRIM_RPC_DENY_FROM_SERVICE: gateway
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, cronjob, rpc]
+
   permission:
     <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}permission:${AIRIM_VERSION:-dev}

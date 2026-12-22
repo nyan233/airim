@@ -9,6 +9,7 @@ import "infra/permission/api.proto";
 import "infra/mq/api.proto";
 import "infra/mqtt/api.proto";
 import "infra/gateway/api.proto";
+import "infra/cronjob/api.proto";
 
 option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
 
@@ -150,6 +151,10 @@ service admin {
   rpc ExecuteSQL(ExecuteSQLRequest) returns (ExecuteSQLResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "sql.go";
+  }
+  rpc ManageCronJobs(CronJobRequest) returns (CronJobResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "cronjob.go";
   }
 }
 
@@ -346,3 +351,14 @@ message StorageRequest {
   string file_id = 10;
 }
 message StorageResponse { airim.common.Status status = 1; uint64 version = 2; string json = 3; }
+
+message CronJobRequest {
+  string session_token = 1;
+  airim.infra.cronjob.Request request = 2;
+}
+message CronJobResponse {
+  airim.common.Status status = 1;
+  airim.infra.cronjob.Response result = 2;
+  bool can_write = 3;
+  bool can_run = 4;
+}
