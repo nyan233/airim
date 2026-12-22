@@ -60,6 +60,13 @@ export const pages = [
     description: "查看消息队列积压与 MQTT 设备连接",
   },
   {
+    id: "cronjobs",
+    title: "定时任务",
+    icon: "el-icon-alarm-clock",
+    group: "系统运维",
+    description: "维护分钟级计划、手动运行并查看执行记录",
+  },
+  {
     id: "logs",
     title: "请求日志",
     icon: "el-icon-document",
