@@ -24,7 +24,7 @@ case "${1:-status}" in
     if [[ -n "${AIRIM_BUILD_PROXY:-}" ]]; then
       proxy_args=(--build-arg "HTTP_PROXY=$AIRIM_BUILD_PROXY" --build-arg "HTTPS_PROXY=$AIRIM_BUILD_PROXY")
     fi
-    for service in metakv mq mqtt permission storage user contact timeline group media key message bot admin gateway; do
+    for service in metakv mq mqtt permission cronjob storage user contact timeline group media key message bot admin gateway; do
       docker build "${proxy_args[@]}" --build-arg SERVICE="$service" -f infra/deploy/Dockerfile \
         -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" .
     done
