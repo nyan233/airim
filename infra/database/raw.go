@@ -17,6 +17,28 @@ const (
 	maxRawBytes = 1 << 20
 )
 
+// ErrInvalidSQL marks a local input error. PostgreSQL execution failures are
+// returned separately as OperationError.
+var ErrInvalidSQL = errors.New("SQL must be non-empty UTF-8 text without NUL")
+
+func rawParameters(query string, args []any) ([]any, error) {
+	if !validText(query) || strings.TrimSpace(query) == "" {
+		return nil, ErrInvalidSQL
+	}
+	if len(args) == 0 {
+		return nil, nil
+	}
+	values := make([]any, len(args))
+	for i, arg := range args {
+		v, err := parameter(arg)
+		if err != nil {
+			return nil, fmt.Errorf("parameter %d: %w", i+1, err)
+		}
+		values[i] = v
+	}
+	return values, nil
+}
+
 // Raw runs trusted maintenance statements. Only model CREATE forms expand
 // shards. Ad hoc SQL uses the selected database and physical table names.
 func (o *ORM) Raw(ctx context.Context, query string, args ...any) (Result, error) {
