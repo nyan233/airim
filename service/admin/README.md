@@ -21,6 +21,7 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 角色查询 | `GetRole`、`ListRoles`、`GetAccountRole` | `admin.roles.read` |
 | 角色与绑定变更 | `PutRole`、`DeleteRole`、`SetAccountRole` | root |
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
+| 定时任务 | `ManageCronJobs` | 按操作分别检查 `admin.cronjob.read`、`admin.cronjob.write`、`admin.cronjob.run` |
 | [Grafana 访问](../../infra/deploy/MONITORING.md) | `GetMonitorAccess` | 基础权限 `admin.infra.read`，可叠加 `admin.monitor.edit` 或 `admin.monitor.admin` |
 | 请求日志 | `QueryRequestLogs` | `admin.infra.logs.read` |
 | JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
@@ -60,3 +61,15 @@ IM 用户注册需要管理员生成的一次性邀请码。管理台可以单�
 | `admin.media.read` | 凭文件 ID 和访问原因审计读取 IM 文件，不返回 E2EE 明文密钥 |
 
 配置写入只影响新上传。保留旧凭据以支持历史下载。IM 审计读取使用独立授权，浏览器验证普通文件的 AES-GCM 标签和 SHA-256 后才交付文件。
+
+## 定时任务
+
+「系统运维 → 定时任务」通过 `ManageCronJobs` 访问 [cronjob](../../infra/service/cronjob/README.md)。admin 用当前会话覆盖 `request.actor_id`，检查权限后调用内部 RPC。默认通过服务发现访问，可用 `AIRIM_CRONJOB_ADDR` 指定调试地址。
+
+| `request.action` | 权限 | 行为 |
+| --- | --- | --- |
+| `list`、`preview`、`runs`、`detail` | `admin.cronjob.read` | 查询配置、预览下五次计划、查询历史或详情 |
+| `save` | `admin.cronjob.write` | 创建、修改、启停、归档，携带 `expected_version` |
+| `run`、`resolve` | `admin.cronjob.run` | 手动运行或登记未知结果的核对结论 |
+
+后台用户需要查看权限才能打开列表。写入、运行与核对都要填写原因，成功后写入管理员审计日志。详见[运行语义和字段](../../infra/cronjob.md#admin-管理)。

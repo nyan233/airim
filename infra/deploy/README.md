@@ -31,7 +31,7 @@ docker node update --label-add airim.infra=true <infra-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
-for service in metakv mq mqtt storage permission user contact timeline group media key message bot admin gateway rpc-metrics; do
+for service in metakv mq mqtt storage permission cronjob user contact timeline group media key message bot admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
@@ -84,7 +84,7 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 
 ### PostgreSQL
 
-业务服务、permission 和 MQTT 直接访问 PG。Swarm 使用外部 PostgreSQL，提前创建 `database` 和 `message` 并授予普通应用账号建表、建索引、序列和读写权限。设置 `PGHOST`、`PGUSER`、`PGPASSFILE`，可选 `PGPORT`（5432）、`PGSSLMODE`（verify-full）。pgpass 文件需同时匹配两个库，Swarm 将其挂载为 secret。更新凭据时使用新的 secret 版本。按[连接预算](../database/README.md)设置 `AIRIM_PG_MAX_OPEN`，扩容时注意所有副本的连接数之和。
+业务服务、permission、cronjob 和 MQTT 直接访问 PG。Swarm 使用外部 PostgreSQL，提前创建 `database` 和 `message` 并授予普通应用账号建表、建索引、序列和读写权限。设置 `PGHOST`、`PGUSER`、`PGPASSFILE`，可选 `PGPORT`（5432）、`PGSSLMODE`（verify-full）。pgpass 文件需同时匹配两个库，Swarm 将其挂载为 secret。更新凭据时使用新的 secret 版本。按[连接预算](../database/README.md)设置 `AIRIM_PG_MAX_OPEN`，扩容时注意所有副本的连接数之和。
 
 单节点 Swarm 也连接外部 PostgreSQL。[CI 集成测试](test-compose.sh)单独创建隔离的 PostgreSQL 容器和测试库，测试端口仅绑定宿主回环地址。
 
@@ -108,11 +108,14 @@ Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<ser
 
 ## 各服务的扩容边界
 
+启用 [cronjob](../service/cronjob/README.md) 时同步发布含 `cronjob/rpc` 端口 `5167` 的 `services.json`，Swarm 需递增 `AIRIM_CONFIG_REVISION`。先确认 PostgreSQL 和 metakv 可用，再启动 cronjob 并发布 admin 与 adminweb。保留 metakv 租约版本和数据库中的调度任期。首次启动只创建空表，管理员可用 `cronjob.probe` 验证分片与接管。
+
 所有服务迁移首版先运行一个副本，逐项验收后再开放扩容。
 
 | 服务 | 副本策略 | 扩容前提 |
 | --- | --- | --- |
 | gateway | 首批支持多副本 | 无本地业务数据；统一入口分流、停机排空及失败处理验收通过 |
+| [cronjob](../service/cronjob/README.md) | `AIRIM_CRONJOB_REPLICAS` 默认 2 | 共用 metakv 和 PostgreSQL，一个副本调度，全部副本接受管理请求和探针执行 |
 | user 及其他无状态业务服务 | 支持按需扩容 | 共享 PostgreSQL；实例地址、异常节点清理、并发初始化及业务幂等验收通过 |
 | permission | 可按无状态服务扩容 | 角色与主体绑定共享 PostgreSQL；无本地授权缓存，需完成实例发现及异常节点清理适配 |
 | PostgreSQL | 外部实例 | 连接、备份与高可用由 PG 独立管理 |

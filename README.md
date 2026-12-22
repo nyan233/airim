@@ -4,6 +4,8 @@ airim 是使用 Go 和 littlerpc 的即时通讯项目。当前业务服务包�
 
 [IM 业务架构](docs/IM_ARCHITECTURE.md) · [SeaweedFS 与 S3 存储设计](docs/STORAGE.md) · [Timeline 朋友圈](docs/TIMELINE.md) · [机器人接入](service/bot/README.md) · [机器人框架设计](docs/BOT_PLATFORM.md)
 
+[cronjob 定时任务](infra/cronjob.md) · [master 多副本选主](infra/master.md)
+
 [10 万设备在线私聊压测](docs/IM_DM_100K_35.md) · [直连 PostgreSQL 复测](docs/IM_DIRECT_PG_35.md) · [历史压测](docs/IM_LOAD_TEST.md)
 
 ## 本地开发启动

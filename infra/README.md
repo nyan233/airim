@@ -23,8 +23,10 @@ infra/
   mqtt.md                      MQTT 设备接入与事件通知设计
   mq.md                        MQ 投递模式、管理与运维 RPC 设计
   session/                     直接读写 Valkey 的共享 Go 会话包
+  master/                      基于 metakv 的多副本选主与任期管理
   database/                    直连 PostgreSQL 的 Go ORM、连接池与分表规则
   service/
+    cronjob/                   分钟级定时调度、执行记录和执行器接入
     metakv/
       client/                  Go KV 客户端
       main.go                  metakv 进程入口
@@ -208,6 +210,14 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 **等待与唤醒。** 服务端先取得该 key 当前的进程内唤醒信号，再用新的读快照查询事件。若没有新事件，结束读事务后等待该信号。写事务提交成功后，在同一把通知锁下广播并换用下一轮信号，例如关闭旧的 Go channel 并创建新 channel。这样，即使写入发生在「查完」和「开始等待」之间，旧信号也已就绪。等待者醒来后重新读取已提交的事件。RPC 取消或等待期限到达时释放等待资源，并为写请求预留处理能力，避免等待中的 Watch 占满服务端。
 
 **客户端与 CLI。** Go 客户端封装上述循环，`metakvctl watch` 复用它。RPC deadline 应长于本轮服务端等待上限；临时断线后退避重试，沿用最后处理成功的版本。重复收到的事件可按 key 和版本识别。取消 context 或退出 CLI 即停止续发请求，服务端等待最迟在本轮上限到达时结束。
+
+## cronjob 与 master
+
+[cronjob 定时任务服务](cronjob.md)面向分钟级及更低频率的任务。多个副本通过 metakv 选出一个主调度器。任务所属服务执行具体工作，管理员可维护五段 crontab 表达式和执行器数量、手动运行并查看每次执行的参数、时间和结果。
+
+首版内置 `cronjob.probe` 连通性检查。如何试跑、接入业务执行器及验证主节点切换，见 [cronjob 接入说明](service/cronjob/README.md)。
+
+[master 选主包](master.md)独立提供任期管理和租约失效通知。需要单主执行的秒级或毫秒级任务可在任期内使用进程内定时器。现有任务仅作[现状盘点](cronjob.md#现有任务盘点)，是否保留及如何调度待逐项评估。
 
 ## 服务发现
 
