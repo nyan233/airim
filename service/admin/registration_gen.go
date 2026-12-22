@@ -80,6 +80,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "UpdateGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ResetGatewayRateLimit", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ExecuteSQL", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ManageCronJobs", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -291,6 +292,11 @@ func (m *rpcHandlers) ResetGatewayRateLimit(ctx *lrpcctx.Context, req *pb.ResetG
 
 func (m *rpcHandlers) ExecuteSQL(ctx *lrpcctx.Context, req *pb.ExecuteSQLRequest) (*pb.ExecuteSQLResponse, error) {
 	response, err := m.server.ExecuteSQL(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ManageCronJobs(ctx *lrpcctx.Context, req *pb.CronJobRequest) (*pb.CronJobResponse, error) {
+	response, err := m.server.ManageCronJobs(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
