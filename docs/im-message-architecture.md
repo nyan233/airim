@@ -84,7 +84,7 @@
 | MQTT 分发 | 查询在线设备和有效登录，按节点调用 `BatchPublish` | 小群复用私聊批量投递，订阅就绪的大群按节点调用 `PublishSubscription` |
 | 设备接收 | 设备专属 Topic | 同一设备专属 Topic，群订阅键仅在服务端使用 |
 
-1. **提交。** 群会话序号、消息头和正文或内容块在同一 PG 事务中写入。复用[私聊提交逻辑](../service/message/direct.go)，只收集本次事务尝试的提示。重试前清空上次结果，回滚或命中幂等记录时不重复发布。面向后端 Bot 的 `message_bot_outbox` 继续独立工作。
+1. **提交。** 群会话序号、消息头和正文或内容块在同一 PG 事务中写入。复用[私聊提交逻辑](../service/message/direct.go)，只收集本次事务尝试的提示。重试前清空上次结果，回滚或命中幂等记录时不重复发布。提交后直接调用 [bot.PublishMessage](BOT_PLATFORM.md#被动消息) 通知 Bot，由 Bot 调度商户回调。
 2. **发布。** 提交成功后调用 MQ `PublishBatch`。群事件的 `partition_key` 为 `group_id`，`hash` 取其 MurmurHash3 64 位值。稳定的 `event_id` 区分群、消息、事件类型和可选块号。事件只携带同步引用和必要的发送设备信息，不为每名成员生成事件。发送接口等待 MQ 接收结果，无需等待消费或设备确认。
 3. **聚合。** 复用[并发批量消费](../infra/service/mq/README.md#预取与批量投递)，建议初始参数沿用私聊的一条物理日志、最多 16 批在途、每批最多 500 条，无需等满。只将同批同群的 `message.new` 合并成最新可拉取的 `msg_id`。撤回和 `message.block.written` 逐事件保留，包括首块和结束块。批次可以乱序，按原输入位置逐项回复 MQ。
 4. **选择目标。** Message 对批次内的群 ID 去重，每次最多将 100 个群交给 `group.ResolvePushTargets`。Group 从同一快照返回小群的成员 ID 或大群的订阅状态。

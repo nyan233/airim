@@ -2,7 +2,7 @@
 
 **实现进度**　[服务与 TUI 使用指南](../service/bot/README.md) 列出了已开放的接口和本地演示方法。当前已实现商户管理、机器人市场、邀请安装、授权、消息回调、主动发送、多块消息、命令和回调菜单。后文保留完整设计目标，具体接口和字段以 [bot PB](../pb/bot/api.proto) 和 [message PB](../pb/message/api.proto) 为准。
 
-当前版本采用带类型前缀的商户级 HMAC 标识。主动发送按机器人和已授权的会话标识查找安装记录。用户附件下载和历史查询暂未授权给商户。取消事件经 MQ 同步给 bot，客户端只拉取结束块。[Flutter 客户端](../client/desktop/README.md#机器人) 已接入市场、邀请码预览、私聊与群聊授权、结构化提及、命令、回调按钮、分块渲染和停止生成。
+当前版本采用带类型前缀的商户级 HMAC 标识。主动发送按机器人和已授权的会话标识查找安装记录。用户附件下载和历史查询暂未授权给商户。取消事件由 Message 直接通知 Bot，客户端只拉取结束块。[Flutter 客户端](../client/desktop/README.md#机器人) 已接入市场、邀请码预览、私聊与群聊授权、结构化提及、命令、回调按钮、分块渲染和停止生成。
 
 | 要解决的问题 | 阅读顺序 |
 | --- | --- |
@@ -16,13 +16,13 @@
 - `bot` 负责机器人和市场。平台管理员在后台手动开通商户，商户只能在后台发布自己的机器人。公开机器人可从市场添加，未公开的机器人必须凭邀请码添加。
 - 每个商户看到独立的用户、群等标识。同一商户内可识别同一对象，跨商户无法直接按 ID 关联。
 - 按机器人在具体会话中的授权决定消息回调。允许读取会话时回调新消息，未允许时只有明确 @ 该机器人才触发消息回调。机器人主动发消息必须调用平台 API。
-- 机器人可通过 Webhook 返回 SSE。只有 `bot` 服务能发送和追加正文。消息主表保留整条消息，`message_multi_block` 存放各内容块和最后的 `type=end` 结束块。每写入一块，平台通过 MQTT 提醒接收设备拉取。
-- 自首块发送起满 24 小时停止接受写入。`message` 每天凌晨为到期且未结束的消息补写结束块。是否正常结束只在主表记录，客户端统一按 `type=end` 停止生成。
+- Webhook 仅通知事件。商户读取自己的 SSE 数据源，携带 `reply_token` 分块调用 Bot API。只有 `bot` 服务能发送和追加正文。消息主表保留整条消息，`message_multi_block` 存放各内容块和最后的 `type=end` 结束块。每写入一块，平台通过 MQTT 提醒接收设备拉取。
+- 用户回复的写入期限最多为原消息发出后 24 小时，主动流从首块发出时计时。`message` 每天凌晨为到期且未结束的消息补写结束块。是否正常结束只在主表记录，客户端统一按 `type=end` 停止生成。
 - 机器人可在自己的会话中动态注册菜单、命令和消息按钮。
 
 ### 贯穿示例
 
-商户「星河」在后台创建 `@astra_bot`。群管理员通过邀请码把它加进研发群，保留默认的「仅 @」。甲发「明早开会」，机器人收不到。乙发「@Astra 帮我解释这段代码」，平台只投递乙这条消息。商户直接在 HTTP 响应中持续输出文本。甲、乙看到同一个逐步更新的气泡，各自设备独立同步。
+商户「星河」在后台创建 `@astra_bot`。群管理员通过邀请码把它加进研发群，保留默认的「仅 @」。甲发「明早开会」，机器人收不到。乙发「@Astra 帮我解释这段代码」，平台只投递乙这条消息。商户确认回调后，携带回复 token 分块发送文本。甲、乙看到同一个逐步更新的气泡，各自设备独立同步。
 
 乙再点「总结群聊」时，机器人只能收到这次命令和显式参数。历史读取未授权时，平台拒绝读取之前的对话。即使后来打开「读取全部新消息」，之前的「明早开会」也不会补发。
 
@@ -44,16 +44,17 @@ flowchart LR
     G --> MSG[message]
     B -->|发送与流式写入| MSG
     B -->|账号与关系| U[user / contact / group]
-    MSG -->|事务 outbox| Q[MQ]
-    Q -->|事件引用| B
+    MSG -->|提交后 PublishMessage| B
+    B -->|发布投递引用| Q[MQ]
+    Q -->|HandleWebhook| B
     B -->|Webhook 请求| W
-    W -.->|同一响应内返回 JSON 或 SSE| B
+    W -->|凭 BOT_TOKEN 和 reply_token 调用回复接口| G
     MSG -->|MQTT 提示| C
 ```
 
 | 归属 | 负责的事实和操作 |
 | --- | --- |
-| `bot` | 商户及其操作员、机器人凭证、市场、邀请码、安装与权限、商户标识映射、命令菜单、Webhook 投递和流式响应解析。首版商户管理放在本服务 |
+| `bot` | 商户及其操作员、机器人凭证、市场、邀请码、安装与权限、商户标识映射、命令菜单、Webhook 投递、回执监控与回复凭证。首版商户管理放在本服务 |
 | `user`、`contact`、`group` | 分配机器人的内部 `user_id` 和 BOT 账号类型，维护头像昵称、私聊联系人、黑名单、群成员和禁言。BOT 账号禁用普通密码登录、设备会话和直接注册 |
 | `message`、`media` | 唯一的消息写入与排序入口，负责消息幂等、历史、撤回、多块存储、逐块通知、同步和附件授权。普通聊天的状态与权限规则继续生效 |
 | `admin`、`permission` | 管理员开通商户、设置配额、下架、封禁、审计和受控重投。沿用 `adminweb → gateway → admin → bot 内部 RPC` |
@@ -146,7 +147,7 @@ flowchart LR
 
 | 单独开关 | 建议默认 | 约束 |
 | --- | --- | --- |
-| `can_send_message` | 关闭，通知型可申请 | 允许调用主动发送接口。对当前事件的一次直接回复使用绑定原会话的回复资格，仍须有发言权限 |
+| `can_send_message` | 关闭，通知型可申请 | 允许调用主动发送接口。回复用户使用绑定原会话的 `reply_token`，仍须有发言权限 |
 | `can_read_history` | 关闭 | 开启后也只能查询在该次安装期间、当时和当前均获准的消息。`NONE` 不可读，`MENTION` 仅限合规提及 |
 | `can_download_media` | 关闭 | 消息可见、附件仍被该消息引用、未撤回，且当前安装仍有效 |
 | `can_list_members`、`can_manage_members` | 关闭 | 独立申请，后续开放时继续校验群角色和具体目标 |
@@ -180,7 +181,7 @@ flowchart LR
 
 ### 被动消息
 
-`message` 已有 [消息事务](../service/message/send.go) 和 [面向设备的通知](../service/message/delivery.go)。增加面向后端的业务 outbox，复用 [MQ](../infra/service/mq/README.md) 的订阅机制。商户故障不得阻塞用户发消息。
+`message` 在[消息事务](../service/message/send.go)提交后直接[通知 Bot](../service/message/bot_events.go)。Bot 自行发布和消费[商户回调队列](../service/bot/webhook_queue.go)。用户发消息时无需等待商户 HTTP 响应。
 
 ```mermaid
 sequenceDiagram
@@ -190,23 +191,28 @@ sequenceDiagram
     participant B as bot
     participant W as 商户
     U->>M: 群聊中明确 @Astra
-    M->>M: 事务提交消息、设备提示和事件引用
+    M->>M: 事务提交消息
+    M->>B: PublishMessage，传消息引用和提及用户 ID
+    B->>B: 检查安装和权限，按安装和消息去重
+    B->>Q: 发布 bot.webhooks.v1，按商户和机器人计算 hash
+    B-->>M: 发布结果
     M-->>U: 发送成功
-    M->>Q: 提交后发布，按会话分片
-    Q->>B: 投递有序事件
-    B->>B: 事务去重，记录待投递任务
-    B-->>Q: 确认接收
-    B->>B: 复核授权、取可见内容、转换 OpenID
+    Q->>B: 同一 hash 一次调用一个 HandleWebhook
+    B->>M: GetBotVisibleMessage 取可见内容
+    B->>B: 复核授权、转换 OpenID
     B->>W: POST Webhook
-    W-->>B: 204 或 JSON 或 SSE
-    B->>M: 有回复时按原事件幂等写入
+    W-->>B: HTTP 回执和可选业务码
+    B->>B: 记录 HTTP 状态、业务码和耗时
+    B-->>Q: 确认消费，放行下一条
+    W->>B: 通过 gateway 使用回复 token 发送消息或分块
+    B->>M: 按原会话和用户写入
 ```
 
-1. 消息写入和撤回均在原事务内写稳定事件 ID、会话、消息 ID、类型与必要追踪信息。事件优先保存引用，避免复制完整聊天正文。按会话顺序发布，失败保留 outbox。MQTT 离线或机器人没有在线设备都不影响此链路。
-2. `bot` 消费者按 `(subscription_id, source_event_id)` 去重，为符合条件的安装创建独立投递记录和随机的对外 `event_id`。本地事务完成才确认 MQ。MQ 确认不等待外部 HTTP 请求。商户无法接触 MQ 或内部事件标识。
-3. Worker 按 `(installation_id, conversation)` 顺序发起投递，按机器人和商户限制并发与积压。每次向外发送前复查事件可见性和撤回状态。SSE 确认接收并创建流后释放该队列位置，后续生成独立处理。
-4. 成功处理普通响应，或记录已接受的 SSE 流后，完成投递。连接中断、超时、429 和 5xx 在尚未确认时以相同 `event_id` 退避重试，每次签名使用新时间戳与 nonce。永久错误或超过上限进入死信，记录原因并允许后续消息推进。后台重投走同一套授权与幂等检查，标记为重投，不承诺恢复原顺序。
-5. 机器人收到的事件是**至少一次**语义，商户先按 `event_id` 持久化去重再执行副作用。平台也按事件绑定唯一回复，重复响应不再创建消息。记录尝试次数、响应码、延时、请求 ID 和脱敏错误，避免记录原文、商户密钥或完整 URL 参数。
+1. 消息发送或撤回时，确认对端为普通用户的私聊跳过 Bot RPC。回滚和幂等命中不通知。提交成功后，Message 调用 `bot.PublishMessage`，最多等待 2 秒。RPC 失败只记日志，消息结果不变。Message 不保留待办，若进程在提交后退出或 Bot 未收到请求，此次通知可能丢失。
+2. Bot 为符合条件的安装创建独立投递记录和稳定的对外 `event_id`，在本次调用内直接发布到 MQ。投递记录保存消息引用，MQ 只携带投递记录的键。正文由 Bot 在回调前向 Message 获取。用户停止流式回复直接更新流状态，无需等待该机器人的回调队列。
+3. `bot` 自行发布并订阅 `bot.webhooks.v1`。分组键为十进制商户 ID、斜线、机器人 ID 拼成的字符串，以 MurmurHash64 计算 hash。MQ 对同一 hash 按入队顺序逐条调用 `bot.HandleWebhook`，不同 hash 可并行。安装、消息和交互事件共用这个顺序。调用前复查权限和消息可见性，HTTP 回执或请求失败后放行下一条。
+4. **每条事件最多发起一次 HTTP 请求。** 成功、跳过、连接中断、超时、429、5xx 或响应格式错误都会结束本次消费。失败记为 `dropped` 并确认 MQ，不补发，也不允许后台重投。MQ 发布未确认时可用原事件 ID 补交。消费端通过条件更新阻止重复 HTTP 请求。
+5. 商户仍可按 `event_id` 对业务副作用去重。商户用稳定的 `client_msg_id` 和 `client_block_id` 重试写入。标记发送后进程退出可能丢失该次回调，商户处理后网络中断也可能让平台记录失败。
 
 撤回先使排队中的原文失效。若商户已接收或可能已接收原消息，且安装仍有效，发送仅含已公开消息标识的 `message.revoked` 通知，商户移除对应内容。若原消息尚未出站则不暴露它的存在。对设备的撤回处理仍遵循 [消息撤回约定](im-message-architecture.md)。
 
@@ -225,7 +231,7 @@ sequenceDiagram
 
 `bot` 验证主动发送权限、状态和配额，反查目标后调用 `message/SendAsBot` 内部 RPC。`message` 核对可信的服务调用与机器人身份，复用 [发送权限和幂等检查](../service/message/send.go)。发件人由平台确定，商户不能传入其他发送者或普通 IM 会话。私聊检查联系人与黑名单，群聊检查成员和发言权。
 
-同一机器人、会话、`client_msg_id` 和相同内容的重试返回同一 `om_`，不同内容返回幂等冲突。主动发送、回调回复、流式创建使用不同的内部幂等前缀。机器人产生的消息默认不触发机器人回调，防止互相回复。
+同一机器人、会话、`client_msg_id` 和相同内容的重试返回同一 `om_`，不同内容返回幂等冲突。主动发送与回复使用不同的幂等前缀，回复还包含来源事件 ID。机器人产生的消息默认不触发机器人回调，防止互相回复。
 
 ## 商户协议
 
@@ -245,29 +251,32 @@ sequenceDiagram
     "conversation_id": "oc_fb21",
     "group_id": "og_729a",
     "message_id": "om_b0f7",
-    "sender": {"user_id": "ou_a81f", "nickname": "小乙"},
+    "reply_token": "<仅本次回复使用的凭证>",
+    "reply_expires_at_ms": 1797321600000,
+    "sender": {"user_id": "ou_a81f"},
     "kind": 1,
     "content": {"text": {"text": "@Astra 帮我解释这段代码"}}
   }
 }
 ```
 
-示例是平台已验证提及节点后发给商户的文本视图。私聊省略 `group_id`。按 `event_type` 区分安装、消息、撤回、命令、按钮和流取消。`schema_version` 管理载荷兼容性。事件时间保持不变，签名时间按每次投递生成。本文示例中的 `_ms` 为 Unix 毫秒。
+示例是平台已验证提及节点后发给商户的文本视图。私聊省略 `group_id`。按 `event_type` 区分安装、消息、撤回、命令和按钮。`schema_version` 管理载荷兼容性。事件时间保持不变，签名时间按每次投递生成。本文示例中的 `_ms` 为 Unix 毫秒。
 
 ### 回调验证
 
 - 每个机器人独立回调密钥。请求携带 `X-AirIM-Key-Id`、`X-AirIM-Timestamp`（Unix 秒）、`X-AirIM-Nonce` 和 `X-AirIM-Signature`。建议签名为 `hex(HMAC-SHA256(secret, timestamp + "\n" + nonce + "\n" + raw_body))`，按原始字节验签，使用恒定时间比较。商户验证时间窗和签名后原子登记 nonce，再按事件 ID 去重。轮换期间按密钥版本验签。可参考 [Webhook 验签实践](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)。
 - 配置时和每次建连时验证回调地址、协议、证书和实际连接 IP。禁止重定向及访问环回、内网、链路本地和云元数据地址。限制响应大小、连接数和超时。出站请求只发送自定义回调头，不转发调用方凭据。参见 [OWASP 出站请求防护](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)。
 
-### 回应一次事件
+### 回调回执
 
-| HTTP 响应 | 平台行为 |
-| --- | --- |
-| `204 No Content` | 已接收，无直接回复。后续主动通知必须另走授权的 Bot API |
-| `200 application/json` | 校验 `{"kind":1,"content":{"text":{"text":"收到"}}}`，以原事件为幂等键在原会话回复一次 |
-| `200 text/event-stream` | 在本次 Webhook 响应中读取 SSE，绑定同一事件，首个内容块写入时创建一条多块消息 |
+商户验签后立即返回 `204` 或带整数业务码的 JSON，例如 `{"code":0}`。也支持 `data_code` 字段。平台只处理回执，HTTP 成功和业务码缺省或为 0 表示接收成功。每次请求最多等待 10 秒，JSON 正文上限为 64 KiB。即使返回旧版消息 JSON 或 SSE，平台也不会据此写入消息。HTTP 状态码、业务码、结果和耗时见 [Bot 监控](../service/bot/README.md#回执与监控)。
 
-只有准许回复的消息或交互事件允许携带正文，安装、撤回和取消通知只需确认。商户不能在回复中改写目标。平台先持久化已接收的结果或流创建意图，再异步提交给 `message`。下游短暂失败时重试内部写入，无需重新要求商户执行任务。
+### 回复资格
+
+- 长期 `BOT_TOKEN` 认证机器人。最新一条有权接收的用户消息通过 Webhook 的 `data.reply_token` 指定回复对象。命令、按钮、安装和撤回通知不产生回复资格。
+- 每个商户、机器人、发送用户组合同时只接受一个 token。新消息在 Bot 登记时就取代上条消息，私聊和群聊共用该范围。较早的通知仍可投递，但没有回复 token。撤回、停止生成、权限变更和超过 `reply_expires_at_ms` 均不可继续写入。新凭证不能接管旧流。
+- Bot 在签发时把会话、发起人和授权版本写入 Valkey。凭证在用户消息发出 24 小时后到期。普通回复调用 `SendMessage`，传 `reply_token`、`client_msg_id`、`kind` 和 `content`。指定回复时不传 `conversation_id`。主动发送仍单独校验 `can_send_message` 和 `conversation_id`。
+- Bot 通过 Valkey 串行处理同一条流的追加与结束，不在这两个接口中读写 PostgreSQL。Message 负责块幂等和持久化。Valkey 中的凭证或流丢失时拒绝写入，详见[回复状态与并发](../service/bot/README.md#回复状态与并发)。
 
 ## 流式回复
 
@@ -284,49 +293,29 @@ sequenceDiagram
 
 ### 商户输出
 
-SSE 只用于商户返回给 `bot` 的 Webhook 响应。商户按 [SSE 事件格式](https://html.spec.whatwg.org/multipage/server-sent-events.html) 写入 UTF-8 文本，每个事件用空行结束并及时 flush。下面这次回复包含两段文字、一张图片和一个文件。
+商户在自己的程序中消费上游 SSE，把增量输出合并成完整内容块，再通过 gateway 短请求依次写入。每次请求在 `BOT_TOKEN` 头中提供机器人凭证，在 JSON 中提供同一个 `reply_token`。下列请求分别对应创建、追加和结束。
 
-```text
-event: start
-data: {}
-
-id: 1
-event: block
-data: {"kind":1,"content":{"text":{"text":"构建"}}}
-
-id: 2
-event: block
-data: {"kind":1,"content":{"text":{"text":"成功。\n以下是测试结果。"}}}
-
-id: 3
-event: block
-data: {"kind":3,"content":{"media":{"resource_id":"or_chart"}}}
-
-id: 4
-event: block
-data: {"kind":6,"content":{"media":{"resource_id":"or_report","caption":"测试报告.pdf"}}}
-
-event: done
-data: {}
-
+```json
+{"reply_token":"<回调中的值>","client_msg_id":"build-42","kind":1,"content":{"text":{"text":"构建成功。"}}}
 ```
 
-前两个块显示为「构建成功。」和下一行「以下是测试结果。」。**相邻文本直接拼接，块边界不插入空格或换行。** 需要换行时在 JSON 的 `text` 中写 `\n`，解码后保留实际换行符。SSE 事件之间的空行只用于分隔事件。
+`POST /api/bot/StartStream` 返回 `stream_id` 和 `message_id`。收到首块再创建流。后续使用 `POST /api/bot/AppendStream`，文本直接拼接，换行写在正文内。
 
-| 事件 | 处理方式 |
-| --- | --- |
-| `start` | 绑定原事件、会话和机器人。此时不分配 `msg_id`，也不产生空白气泡 |
-| `status` | 可选的临时进度，例如「正在查询订单」。进度和注释心跳均不占块号，不触发新消息提醒 |
-| `block` | 一个事件携带普通消息的 `kind` 和完整的 `content`，按顺序写入。商户可先积累多个 Token，再输出一个完整文本块 |
-| `done`、`error` | 等待先前的写入确定结果后，`bot` 调用 `FinishStream`，由 `message` 写入 `type=end`。首块前结束则不创建消息。没有终止事件就断开按中断处理 |
+```json
+{"reply_token":"<回调中的值>","stream_id":"<创建时返回的值>","client_block_id":"part-2","kind":1,"content":{"text":{"text":"\\n以下是测试结果。"}}}
+```
 
-`block` 事件的 SSE `id` 从 1 连续递增，供 `bot` 排序和去重。相同 ID 与内容重放时返回原结果，冲突或缺号时停止该流。上例的 SSE `id = 1…4` 对应内容块 0 至 3，`done` 使服务端追加结束块 4。商户不能指定内部消息号、块号或发送者。
+上游生成完成后调用 `POST /api/bot/FinishStream`。
 
-主动发送沿用 `bot/StartStream → AppendStream → FinishStream`，要求 `can_send_message`。`StartStream` 携带 `conversation_id`、`client_msg_id` 和首块的 `kind + content`，返回商户可见的 `stream_id` 和消息 OpenID。`AppendStream` 每次提交 `stream_id`、稳定的 `client_block_id` 和本块的 `kind + content`。各次调用都是短请求，和 Webhook 共用下述写入流程。
+```json
+{"reply_token":"<回调中的值>","stream_id":"<创建时返回的值>"}
+```
+
+同一块重试使用原写入键。收到 `BOT_FORBIDDEN` 时停止生成，旧块不能转投新凭证。主动流仍在创建时提供 `conversation_id`，后续提交 `stream_id` 和对应参数，全程不携带回复 token。
 
 ### 一次生成只占一个消息位置
 
-下图按[群消息订阅推送](im-message-architecture.md#6-群消息订阅推送)展示设备提示的成功路径。私聊和群聊都由 `message` 提交后发布 MQ，再由 `message` 消费并调度 MQTT。发往商户 Webhook 的后端业务事件仍使用独立的事务 outbox。
+下图按[群消息订阅推送](im-message-architecture.md#6-群消息订阅推送)展示设备提示的成功路径。私聊和群聊都由 `message` 提交后发布 MQ，再由 `message` 消费并调度 MQTT。机器人写入的块不会触发新的 Webhook。
 
 ```mermaid
 sequenceDiagram
@@ -401,8 +390,8 @@ sequenceDiagram
 | `client_block_id`、`fingerprint` | `(conversation_id, msg_id, client_block_id)` 唯一。首块和结束块各有服务端保留键，调用方不得占用。内容指纹覆盖块类型和规范编码后的正文 |
 | `resource_id`、`created_at_ms` | 媒体块从正文提取资源引用，按会话、消息和资源建立查询索引。写入时间取服务端时钟 |
 
-- **首块幂等。** 回调回复从原事件派生 `client_msg_id`，主动发送沿用调用方的稳定键。指纹包含发送模式、首块的 `kind` 和 `content`。重试返回原 `msg_id` 和块 0，不重复分配消息或发出新提示。
-- **追加幂等。** `bot` 按流串行提交，从 SSE `id` 派生写入键或沿用主动追加的键。`message` 在校验归属后先查同键记录。同键同内容返回原块号，换内容返回 `MESSAGE_IDEMPOTENCY_CONFLICT`。新块按预期末尾、未结束、未撤回和未到期条件更新主表，检查受影响行数。并发冲突或回滚时整次写入不生效，不跳号。结果未知时用原键重试。
+- **首块幂等。** 回复从来源事件 ID 和商户 `client_msg_id` 派生写入键，主动发送沿用调用方的稳定键。指纹包含发送模式、首块的 `kind` 和 `content`。重试返回原 `msg_id` 和块 0，不重复分配消息或发出新提示。
+- **追加幂等。** 商户按流串行提交，使用稳定的 `client_block_id`。`message` 在校验归属后先查同键记录。同键同内容返回原块号，换内容返回 `MESSAGE_IDEMPOTENCY_CONFLICT`。新块按预期末尾、未结束、未撤回和未到期条件更新主表，检查受影响行数。并发冲突或回滚时整次写入不生效，不跳号。结果未知时用原键重试。
 - **块内容。** 同一条回复允许图文和其他媒体混排。逐块沿用[类型、大小和附件检查](../service/message/content.go)，禁止嵌套多块消息、密文信封、半份 PB 和原始文件分片。文本块允许单独的换行、空格和缩进，保留原文，空字符串无效。该例外仅用于多块文本，普通文字校验不变。
 - **附件。** 商户先通过 `bot` 上传附件，平台按机器人身份存入 `media`，上传完成后返回资源 OpenID。写块时 `bot` 解析该标识，`message` 核对资源归属和类型。下载时 [`AuthorizeMedia`](../service/message/targets.go) 先核对当前会话权限及撤回状态，再确认该资源确实被这条消息的某个块引用。附件字节仍走 `media` 的下载分块协议。
 
@@ -410,7 +399,7 @@ sequenceDiagram
 
 **客户端只需要知道消息已结束。** 正常完成、取消、失败、超时和凌晨自动结束都生成同样的 `type=end`。结束块、MQTT、`ListBlocks`、`Sync` 和 `History` 均不携带结束原因或是否正常结束的标记。
 
-服务端在 `message_meta` 中用 `is_finished` 判断能否继续写入。仅在已结束时读取 `finished_normally`。商户明确完成回复（SSE `done` 或主动正常结束）记为 `true`，取消、失败、超时和凌晨自动结束均记为 `false`。主表无需另存具体原因。
+服务端在 `message_meta` 中用 `is_finished` 判断能否继续写入。仅在已结束时读取 `finished_normally`。商户调用 `FinishStream` 正常完成回复记为 `true`，取消、失败、超时和凌晨自动结束均记为 `false`。主表无需另存具体原因。
 
 1. 按会话和 `msg_id` 读取主表并校验结束路径。已结束时直接返回最终块号，保留原标记。对未结束的消息，按 `is_finished=false`、未撤回、原 `last_block_id` 及相应的时间条件更新，检查实际受影响行数。
 2. 取原末尾加一作为结束块号，在同一事务中写入唯一的 `type=end`，同步设置主表的 `is_finished=true`、`last_block_id` 和 `finished_normally`。事务成功提交后发布该块的 `message.block.written` 事件。
@@ -424,7 +413,7 @@ sequenceDiagram
 
 ### 写入期限与凌晨自动结束
 
-**自首块成功发送起满 24 小时，立即禁止新增写入。** 截止时间只取决于主表的 `sent_at_ms`。追加、重试、心跳及服务重启均不延长。按服务端时间计算经过的 24 小时，凌晨任务只负责将遗留的未结束消息标记为已结束。
+**用户回复同时受回复 token 和消息自身的期限约束。** Bot 从用户消息发出时计算 24 小时，Message 从首块写入时计算 24 小时。任一到期即拒绝继续写入。主动流仅受后者限制。追加、重试和服务重启均不延长。以下为 Message 自身的判断。
 
 ```text
 deadline_ms = sent_at_ms + 86_400_000
@@ -453,10 +442,10 @@ can_append = kind == KIND_MULTI_BLOCK && !is_finished
 
 ### 取消、中断与资源
 
-- 发起人可在写入期限内通过 `message/CancelStream` 停止生成，群内其他普通成员无权代为停止。服务端核验成员、消息、发起人和当前状态，执行结束事务并通知 `bot` 关闭上游连接，必要时向商户另发 `stream.cancelled`。取消操作不能写入正文。
-- 设备离线不取消生成。写入期限内商户断连、写入者失效或上游超时，保留已提交的块并执行结束事务。若进程崩溃导致未能结束，由凌晨任务处理到期的记录。已经接收的 SSE 不自动重放整个 Webhook。「重新生成」创建新的请求和消息，从块 0 重新开始。
+- 发起人可在写入期限内通过 `message/CancelStream` 停止生成，群内其他普通成员无权代为停止。服务端核验成员、消息、发起人和当前状态，执行结束事务并通知 `bot` 吊销对应回复 token。商户应在下一次写入被拒时停止自己的上游生成。取消操作不能写入正文。
+- 设备离线不影响商户分块提交。Bot 定期为失效 token 关联的未结束流补写结束块，保留已提交内容。商户停止推送且未主动结束时，消息服务的到期任务兜底。
 - 撤回按首块的发送时间执行[普通撤回规则](im-message-architecture.md)，追加不会延长期限。撤回与追加竞争同一条消息元数据。撤回成功后停止写入和拉取，历史只返回占位，附件拒绝下载，客户端清除整条消息缓存的块与按钮。
-- 单块文本上限 8 KiB，序列化 `MessageContent` 上限 12 KiB。建议 Webhook 首个内容块等待 30 秒、连接空闲超时 60 秒、累计正文 1 MiB，另限内容块数和写入速率。结束块不占正文配额。大群按每块的实际通知量及设备补拉次数压测。
+- 单块文本上限 8 KiB，序列化 `MessageContent` 上限 12 KiB。结束块不占正文配额。大群按每块的实际通知量及设备补拉次数压测。
 
 ## 命令与菜单
 
@@ -521,7 +510,7 @@ DEFAULT              机器人默认配置
 
 - 输入 `/` 按机器人分组展示匹配的命令与说明。私聊 `/help` 直接定位会话机器人。多人群中 `/help@astra_bot` 或点选命令定位唯一目标。裸命令有多个匹配时先选择，不能广播。以结构化目标和服务端的命令记录分发，昵称文字不作为授权依据。
 - 支持按参数声明生成原生表单。`/translate en 你好` 和点菜单填写表单走同一 `InvokeCommand`。缺少必填参数先补齐，取消不发消息。服务端复核参数类型、长度、枚举、角色、版本及执行权限。展示范围不能代替执行鉴权。
-- 命令由 `bot` 产生 `interaction.command` 事件。显式命令独立路由，不再重复转发为普通消息。无效或过期操作提示刷新，保留用户输入。命令也能返回 JSON 或 SSE。示例为 Webhook 的 `data` 部分。
+- 命令由 `bot` 产生 `interaction.command` 事件。显式命令独立路由，不再重复转发为普通消息。无效或过期操作提示刷新，保留用户输入。命令回调只接收回执，不签发回复 token。示例为 Webhook 的 `data` 部分。
 
 ```json
 {
@@ -571,6 +560,8 @@ DEFAULT              机器人默认配置
 | --- | --- | --- | --- |
 | 平台管理员 | `admin` | external | `CreateMerchant`、`SetMerchantStatus`、`BanBot`、`ListBotDeliveries`、`RetryBotDelivery` |
 | `admin` | `bot` | internal | `AdminCreateMerchant`、`AdminSetMerchantStatus`、`AdminBanBot`、`AdminListDeliveries`、`AdminRetryDelivery` |
+| `message` | `bot` | internal | `PublishMessage` 通知新消息、撤回和用户停止流式回复 |
+| `mq` | `bot` | internal | `HandleWebhook` 处理单次商户回调 |
 | 商户操作员 | `bot` | external | `MerchantLogin`、`MerchantLogout`、`CreateBot`、`UpdateBot`、`SetListing`、`RotateToken`、`CreateInvitation`、`DisableInvitation`、`ListDeliveries` |
 | IM 用户 | `bot` | external | `ListMarket`、`GetBot`、`PreviewInvitation`、`InstallBot`、`ListInstallations`、`UpdatePermissions`、`RemoveBot` |
 | IM 用户 | `bot` | external | `GetInteractions`、`InvokeCommand`、`InvokeCallback` |
@@ -589,22 +580,22 @@ DEFAULT              机器人默认配置
 | `bot` | Merchant、MerchantOperator、Bot、BotCredential | 商户状态、账号归属、全局机器人用户名与内部用户一一对应、凭证版本和吊销时间 |
 | `bot` | BotInvitation、BotInstallation、PermissionVersion | 邀请码摘要唯一，条件核销。安装按机器人和目标查重，按会话查有效安装。权限版本含生效边界 |
 | `bot` | OpenIdentity | `(merchant, type, lookup_digest)` 与 `(merchant, open_id)` 分别唯一 |
-| `bot` | EventInbox、BotDelivery、BotReply | 消费去重、安装与来源事件唯一、对外事件 ID 唯一、投递状态与下次尝试时间、每次事件至多一个直接回复 |
+| `bot` | BotDelivery | 投递去重和状态、未确认的 MQ 发布恢复。每个事件至多一次 HTTP 请求 |
+| `bot` | Valkey | 当前回复凭证摘要、路由、授权版本、流进度、写入锁、到期收尾索引和附件 ID 映射 |
 | `bot` | CommandSet、Menu、Interaction | `(bot, scope, target)` 的配置版本，操作归属、失效时间、调用 ID 和已执行结果 |
-| `message` | BotEventOutbox | 发给后端消费者的 MQ 事件和原消息同事务，机器人写入的块不触发新的 Webhook |
 | `message` | `message_meta` | 消息主体、发送时间、末尾块号及服务端的 `is_finished` 和 `finished_normally`。按类型、结束标识和发送时间扫描到期消息 |
 | `message` | [`message_multi_block`](#多块消息存储) | 全部 SSE 正文和唯一的结束块，按 `(conversation_id, msg_id, block_id)` 唯一，按写入键去重 |
 | `message` | `message_push_retry` | 私聊和群聊共用的设备提示补发表，仅保存 MQ 未确认的事件 |
 
-管理操作记录操作者、作用对象、版本、变更原因与结果。后台按商户及机器人查看投递成功率、延迟、积压、超时、死信、活跃流和生成耗时。日志与指标限制可识别信息，平台重投需单独授权和审计。
+管理操作记录操作者、作用对象、版本、变更原因与结果。后台可查询事件的投递状态。旧版 `failed` 事件的人工重投仍需授权与审计，新版 `dropped` 是终态。
 
 ## 交付与验收
 
 ### 建议顺序
 
 1. **身份和安装。** 先扩展 PB 元数据、服务注册与 gateway，再加入 `bot`、BOT 账号类型和管理员、商户后台。跑通公开市场、邀请码安装、权限切换和移除。验证普通好友及群成员入口无法绕过安装校验后开放市场。
-2. **消息闭环。** 接入事务 outbox、MQ、商户映射、Webhook、普通回复和主动发送。提供商户本地测试程序，覆盖签名校验、去重和故障恢复。媒体与历史能力在各自鉴权测试通过后单独开启。
-3. **流式消息。** 新建 `message_multi_block`，迁移主表的结束字段和扫描索引，旧消息保持原类型和正文。先上线读写 RPC、提交后 MQ 提示、凌晨自动结束任务和 Go 核心补拉机制，再接 Webhook SSE、主动流及 Flutter 渲染。旧客户端显示可读的占位或完成摘要，无法安全降级时按客户端能力控制启用。
+2. **消息闭环。** 接入 `PublishMessage`、MQ、商户映射、Webhook、普通回复和主动发送。提供商户本地测试程序，覆盖签名校验、去重和故障恢复。媒体与历史能力在各自鉴权测试通过后单独开启。
+3. **流式消息。** 新建 `message_multi_block`，迁移主表的结束字段和扫描索引，旧消息保持原类型和正文。先上线读写 RPC、提交后 MQ 提示、凌晨自动结束任务和 Go 核心补拉机制，再接 商户逐块回复、主动流及 Flutter 渲染。旧客户端显示可读的占位或完成摘要，无法安全降级时按客户端能力控制启用。
 4. **交互。** 上线命令、菜单、内联按钮和参数表单。更新 [核心库路由](../client/core/protocol.go)、[Flutter PB 生成入口](../client/desktop/tool/generate.sh) 和桌面、移动端测试。商户 Go SDK 可在 `client/bot/` 封装验签、事件分发、流式写入与取消。
 
 新增机制分阶段启用，优先部署可读取新数据的版本。保留旧消息字段编号，迁移存量普通账号和旧路由的默认行为。回滚时关闭新增安装和流创建，终止或排空在途任务，保留已经提交的正文与审计记录。
@@ -621,12 +612,13 @@ DEFAULT              机器人默认配置
 | 同一用户向三个机器人发消息，跨商户复用 OpenID，跨机器人复用授权 | 同商户同 ID，异商户不同 ID，两种越权均拒绝。检查嵌套 @、引用和附件地址 |
 | 在 `MENTION` 群发普通消息、纯文字 @、真实 @、定向命令 | 只有真实 @ 产生消息回调，命令仅到指定机器人一次，摘要和历史查询不泄漏未授权内容 |
 | `ALL` 降为 `MENTION` 后重投积压消息，再提高权限 | 未授权旧消息不会外发。已撤回正文、无权限附件和 E2EE 内容不可见 |
-| 商户超时、重复投递、回复落库时断线、同一发送键换正文 | 用户发送不被阻塞，事件可追踪，最终至多一条直接回复，键冲突返回可识别错误 |
+| 商户超时、重复投递、回复落库时断线、同一发送键换正文 | 用户发送不被阻塞，事件可追踪，同一回复幂等键至多创建一条消息，键冲突返回可识别错误 |
 | 机器人只认识群内某用户或在群内被禁言 | 不可主动私聊该用户，禁言期间禁止普通和流式发言 |
 | 通知群安装设为 `NONE` 并授予主动发送权限，模拟安装通知丢失 | 仅通过安装列表即可发送首条告警，群里普通消息、@ 和命令均不回调 |
 | 仅发 `start` 后断开，再用新事件发送上例四个内容块并结束 | 首次没有空白消息。第二次主表只有一行，块表有内容块 0 至 3 和结束块 4，`message_payloads` 无副本。一次新消息提醒、五个块写入事件，未读只增加一条 |
 | 正常结束后重复调用结束接口，再尝试追加 | 主表标记已正常结束。重试只返回原结束块号，追加失败，结束块不可覆盖 |
-| 距首块发送满 24 小时前 1 毫秒、恰好满 24 小时及扫描前分别提交新块 | 前者允许写入且不续期，后两者拒绝，未增加块号和通知。读请求仍能获取已提交的块 |
+| 同一用户连续发消息、旧回调迟到、跨用户复用、回复满 24 小时 | 最新消息之前的 token 全部失效，其他用户不受影响。新 token 不得写旧流。到期拒绝追加且不能续期 |
+| 主动流距首块发送满 24 小时前 1 毫秒、恰好满 24 小时及扫描前分别提交新块 | 前者允许写入且不续期，后两者拒绝，未增加块号和通知。读请求仍能获取已提交的块 |
 | 凌晨任务跨页扫描，两个实例并发执行，重启后补扫 | 只处理已到期、未撤回、未结束的多块消息。每条补写一个结束块，主表标记已结束且 `finished_normally=false`。已结束、未到期及普通消息保持原状 |
 | 结束事务中途失败或结束块的 MQTT 通知丢失 | 事务失败时主表和块表一起回滚，不发布提示。提交后通知丢失时，设备重连补齐结束块，气泡停止生成 |
 | 对相同文字、图片、视频、文件分别走普通消息和多块消息，使用同一资源引用 | 两条路径使用相同的 `Kind` 和 `MessageContent`，同一个解码器可以读取两者。相邻文字直接拼接，保留单独的 `\n` 和缩进 |

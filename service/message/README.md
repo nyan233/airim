@@ -25,12 +25,15 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 | `message_payloads` | `message_payloads_000` 至 `message_payloads_255` | 普通正文 |
 | `message_multi_block` | `message_multi_block_000` 至 `message_multi_block_255` | 流式内容和结束块 |
 | 会话目录、群聊目录、设备游标、已读状态 | 各一张表 | 定位会话、分页和同步进度 |
-| `message_bot_outbox` | 消息库单表 | 面向后端 Bot 的业务事件，保留事务投递 |
 | `message_push_retry` | 消息库单表 | 仅保存 MQ 未确认的私聊和群聊设备提示 |
 
 [分片键](../../infra/database/routing.go)为会话内部 ID。私聊双方按较小、较大用户 ID 定位同一会话。群聊使用群流 ID 的相反数。[哈希函数](../../infra/database/shard.go)取有符号 ID 的补码，按小端序编码为 8 字节，计算 CRC32-IEEE 后对 256 取余。例如 `42` 落在 `247`，`-42` 落在 `097`。变更算法、编码或分表数都需要迁移数据。
 
-同一会话的消息头、正文和内容块使用同一编号。发送、重试、同步、历史、撤回、状态检查和媒体授权都只查目标分片。会话序号、消息和需要转发给 Bot 的业务事件在同一事务中提交。设备提示的提交边界见下文。后台任务通过有过滤条件和条数上限的跨分片查询清理过期流。单个热点群仍落在一个分片。
+同一会话的消息头、正文和内容块使用同一编号。发送、重试、同步、历史、撤回、状态检查和媒体授权都只查目标分片。会话序号和消息在同一事务中提交。设备提示的提交边界见下文。后台任务通过有过滤条件和条数上限的跨分片查询清理过期流。单个热点群仍落在一个分片。
+
+[通知 Bot](bot_events.go)只在消息事务成功提交后执行。确认对端是普通用户的私聊跳过通知。候选消息、撤回和用户停止流式回复直接调用 `bot.PublishMessage`，只传消息引用和路由所需的提及用户 ID。回滚和幂等命中不会触发通知。`AIRIM_BOT_EVENTS=off` 可关闭此调用。
+
+Message 最多等待 Bot RPC 2 秒，不等待商户 HTTP。调用失败只记日志，客户端仍收到已提交的结果。若提交后进程退出或 Bot 未收到请求，此次通知可能丢失，Message 不补发。MQ 发布和商户回调由 [Bot 服务](../bot/README.md#消息与回调)负责。升级不会再建、读取、迁移或删除旧的 `message_bot_outbox`。
 
 ## 私聊推送
 
@@ -67,7 +70,7 @@ Message 通过 `ForTable(ctx, "message_schema")` 发现目标库。默认[路由
 
 1. 停止所有旧版 Message 副本及投递任务，备份数据库卷。确认附加库名单包含 `message`。
 2. 在能直连该 PG 的环境中运行新版 Message 二进制并加 `-migrate`。容器中为 `/usr/local/bin/airim -migrate`，从源码运行可用 `go -C service/message run ./cmd -migrate`。使用和 Message 相同的 PG 环境变量和路由。
-3. [迁移程序](migration.go)按原主键每批读取 32 行，保留会话 ID、序号、幂等键、已读状态、群通知和 Bot 业务待办。每批在目标库中事务提交。中断后保持旧库停写，重跑同一命令。重跑会核对已存在的行，遇到内容差异会报错。只有全部完成后才写入 `message_schema` 的版本 1。
+3. [迁移程序](migration.go)按原主键每批读取 32 行，保留会话 ID、序号、幂等键和已读状态。每批在目标库中事务提交。中断后保持旧库停写，重跑同一命令。重跑会核对已存在的行，遇到内容差异会报错。只有全部完成后才写入 `message_schema` 的版本 1。
 4. 迁移进程成功退出后启动新版 Message。核对私聊双方与群聊历史、发送去重及待投递数量。原库保留旧数据。新库开始写入后回退旧版前需同步新增数据，避免丢失切换后的消息。
 
 在仓库根目录执行 `go -C service/message test -tags integration -run 'TestMessageStoreMigration|TestStreamExpiryDatabase' -count=1 .` 验证临时数据库。提前配置专用 PG 并设置 `AIRIM_TEST_POSTGRES=1`，测试自动创建、清理独立 schema。

@@ -24,7 +24,7 @@
 {"account":"example_shop","name":"演示商户","password":"<独立商户密码>","reason":"本地流式消息测试"}
 ```
 
-3. 将测试商户账号和密码分别放入 `AIRIM_DEMO_MERCHANT`、`AIRIM_DEMO_PASSWORD`。下面的命令会创建并公开上架一个演示机器人，注册 `help` 命令和测试按钮，并在回环端口上验签、输出 SSE。每次新建都要使用尚未占用的用户名。如果已有机器人，可只设置它的 `AIRIM_DEMO_SECRET` 为创建时的 `webhook_secret`，此时程序只启动回调监听。
+3. 将测试商户账号和密码分别放入 `AIRIM_DEMO_MERCHANT`、`AIRIM_DEMO_PASSWORD`。下面的命令会创建并上架一个演示机器人，注册 `help` 命令和测试按钮。程序验签后立即返回 `204`，再用 `reply_token` 分块发送消息。每次新建使用尚未占用的用户名。已有机器人需同时设置 `AIRIM_DEMO_SECRET` 和 `AIRIM_DEMO_BOT_TOKEN`，分别提供回调签名密钥和机器人程序凭证。
 
 ```sh
 go -C service/bot run ./cmd/demo -gateway http://127.0.0.1:8080 -username echo_test
@@ -54,12 +54,20 @@ go -C client run ./cmd/airim-tui -gateway http://127.0.0.1:8080
 - `/bot-invite <code>` 仅预览，`/bot-invite <code> all` 确认安装。`/mybots` 查询私聊安装，`/bot-use <username>` 选中。`/bot-mode mention` 切换权限，`/bot-remove` 卸载。
 - 群主或管理员先进入群，再执行 `/bot-add <bot_id> mention group` 或 `/bot-invite <code> mention group`。群内用 `/mybots group` 列出安装，`/bot-use <username> group` 选中，`/at 你好` 生成真正的富文本提及。单纯输入 `@昵称` 不算提及。
 - 显式选择 `none`、`mention`、`all`。`none` 禁止消息、命令和按钮回调，仍可收到安装状态变化。`mention` 只给出结构化 @ 以及用户主动选择的命令和按钮。`all` 额外允许新消息，需机器人创建时声明 `can_read_all`。历史不补发。
-- `send` 单独授权主动发送。例如 `/bot-mode none send` 允许通知机器人主动发言，前提是机器人声明了 `can_send_message`。每次修改都完整替换这两项授权。直接响应当前事件无需主动发送权限。消息服务仍校验好友关系、黑名单或群内发言权限。
+- `send` 单独授权主动发送。例如 `/bot-mode none send` 允许通知机器人主动发言，前提是机器人声明了 `can_send_message`。每次修改都完整替换这两项授权。使用有效的 `reply_token` 回复用户无需主动发送权限。消息服务仍校验好友关系、黑名单或群内发言权限。
 - 只有 `bot` 内部调用才能创建机器人关系、以机器人身份上传和写入多块消息。商户拿到的是按商户和对象类型分域的 HMAC 标识。`ListMyInstallations` 只返回当前机器人的授权目标，不能直接用 IM 用户 ID 或群 ID 发送。
 
 ## 消息与回调
 
-`message` 在写消息的事务内记录待发布事件，随后发布到 `bot.messages`。`bot` 启动时注册订阅，按安装、事件和权限版本去重。实际调用前再次检查源消息。机器人自己的消息、E2EE 密文和含原始联系人 ID 的名片不会转给商户。富文本提及先校验目标，再转换为纯文字。安装变化通过 `installation.created`、`installation.updated` 和 `installation.removed` 下发。
+私聊发送通过 `user.GetChatPolicy` 返回的 `peer_is_bot` 判断收件人类型。撤回在写事务前通过 `user.GetProfile` 判断，不要求双方仍是好友。确认对端为普通用户时，两种操作都跳过 Bot RPC。旧版 User 省略字段或撤回时资料查询失败，仍由 Bot 服务核验。
+
+`message` 提交后直接调用 `bot.PublishMessage`。Bot 根据消息引用、提及用户和安装权限筛选接收方，去重后直接发布到 MQ。Message 不保存待办，若请求未到 Bot，该通知可能丢失。用户停止流式回复时直接更新正在运行的流，以免取消请求排在该流之后。
+
+回调前，Bot 通过 `message.GetBotVisibleMessage` 读取当前可见的正文。已撤回内容、机器人自己的消息、E2EE 密文和含原始联系人 ID 的名片不会转给商户。富文本提及先校验目标，再转换为纯文字。安装变化通过 `installation.created`、`installation.updated` 和 `installation.removed` 下发。
+
+商户回调使用独立的 [有序订阅](webhook_queue.go)。`bot` 既是 `bot.webhooks.v1` 的发布者，也是订阅者。消息、安装变化、命令和按钮共用 `MurmurHash64(十进制 merchant_id + "/" + bot_id)`。同一机器人的所有会话按 MQ 入队顺序逐条处理，其他机器人可以并行。MQ 只携带投递记录引用。调用前重新检查来源和权限，使用当前商户配置签名。收到 HTTP 回执或请求失败即可处理下一条，商户生成回复的耗时不占用队列。
+
+`bot_deliveries` 保存去重、投递结果和流式取消状态。消息回调只记录消息引用，不保存正文。`PublishMessage` 在 RPC 内直接提交 MQ，每批最多 100 条。安装和交互事件在事务提交后唤醒发布器。MQ 尚未确认的记录保留为 `publishing`，由 Bot 使用原事件 ID 补交。已确认的记录为 `queued`。HTTP 由 MQ 回调触发，发送前以条件更新进入 `sending`。同一事件在 MQ 重投或服务重启时不会再次 POST。进程在标记发送后崩溃可能导致该次通知丢失。
 
 生产环境只接受公网 HTTPS 的 443 端口，禁止重定向。验签使用创建或轮换时一次性返回的 `webhook_secret`。`X-AirIM-Timestamp` 为 Unix 秒，`X-AirIM-Nonce` 每次尝试重新生成，`X-AirIM-Signature` 为以下结果。
 
@@ -67,33 +75,51 @@ go -C client run ./cmd/airim-tui -gateway http://127.0.0.1:8080
 hex(HMAC-SHA256(webhook_secret, timestamp + "\n" + nonce + "\n" + raw_request_body))
 ```
 
-先验签、验时间窗，再按 nonce 和 `event_id` 去重。连接失败、429 和服务端错误会退避重试，最多自动尝试六次。`admin/ListBotDeliveries` 和 `admin/RetryBotDelivery` 分别需要 `admin.bots.read` 与 `admin.bots.retry`。管理员重试需指定 `bot_id`、`event_id` 和 `reason`，只允许重试失败且尚未接收 SSE 的事件。
+先验签、验时间窗，再按 nonce 和 `event_id` 去重。每个事件最多尝试一次 HTTP。连接失败、超时、429、5xx 和无效响应记为 `dropped`，权限或可见性已失效记为 `skipped`。这些结果与成功一样确认 MQ，放行同一 hash 的下一条。`admin/ListBotDeliveries` 可查看结果。`admin/RetryBotDelivery` 只兼容旧版未接收 SSE 的 `failed` 记录，不能重投 `dropped`。
 
-- `204` 或 `202` 确认收到。普通回复返回 `200 application/json`，正文为 `{"kind":1,"content":{"text":{"text":"收到"}}}`。
-- `200 text/event-stream` 启动流式回复。`block` 的 SSE id 从 1 连续递增，写入消息表时转为从 0 开始的块号。同号同内容去重，冲突或跳号中断。每段都要 flush，换行由文本里的 `\n` 控制。
-- 主动发送使用 `SendMessage`，或者 `StartStream` 携带 `conversation_id`、`client_msg_id` 和首块，随后调用 `AppendStream` 携带 `stream_id`、`client_block_id` 和下一块，最后调用 `FinishStream`。重试保持请求标识不变。
-- 图片、音频、视频、文件先通过 `bot/BeginUpload`、`UploadChunk`、`CompleteUpload` 上传。返回的 `or_` 资源 ID 填入普通的 `content.media.resource_id`。只能引用该机器人上传的资源。服务端使用与普通附件相同的分片、存储加密和下载鉴权。
+### 回执与监控
 
-```text
-event: start
-data: {}
+商户可直接返回 `204`，或返回 `2xx` 和 JSON `{"code":0}`。也支持整数 `data_code`。非零业务码、非 2xx、超时或无效 JSON 均记录失败，HTTP 不重试。回执正文最多 64 KiB。旧版 JSON 消息和 SSE 响应均不会写入会话。HTTP 回调最多等待 10 秒。
 
-id: 1
-event: block
-data: {"kind":1,"content":{"text":{"text":"第一句。"}}}
+[Prometheus](../../infra/metrics/README.md) 按 `merchant_id`、`bot_id` 汇总回调。计数器 `airim_bot_webhook_requests_total` 还记录 `http_code`、`data_code` 和 `result`。未收到 HTTP 响应记为 `http_code="0"`，未提供业务码记为 `none`，回执解析失败记为 `invalid`。每个 Bot 最多单列 64 种非零业务码，超出部分归入 `other`。直方图 `airim_bot_webhook_duration_seconds` 记录 HTTP 耗时。
 
-id: 2
-event: block
-data: {"kind":1,"content":{"text":{"text":"\n第二句。"}}}
+### 回复用户
 
-event: done
-data: {}
+请求始终使用 `BOT_TOKEN` 认证机器人。最新且可回复的 `message.received` 和 `message.mentioned` 回调在 `data` 中提供 `reply_token` 和 `reply_expires_at_ms`。安装、撤回、命令及按钮事件不签发回复凭证。回调可能因排队而被更新的消息取代，此时仍会通知商户，但省略这两个字段。
 
+同一商户、Bot、发送用户在私聊与群聊之间共用一个回复资格。Bot 接到该用户下一条符合接收权限的消息时，旧 token 立即失效。撤回原消息、发起人停止生成、授权版本变化也会使其失效。有效期从原消息发送时起最多 24 小时。追加、重试、重新连接均不续期。遇到 `BOT_FORBIDDEN` 时停止对应的上游生成，不要把旧内容转发到新 token。
+
+普通回复调用 `POST /api/bot/SendMessage`，例如
+
+```json
+{"reply_token":"<回调中的值>","client_msg_id":"answer-1","kind":1,"content":{"text":{"text":"收到"}}}
 ```
 
-`start` 不创建空消息。应用收到 `done` 时正常结束，断流、协议异常、主动停止按异常结束。客户端只看到 `type=end`。首块后满 24 小时停止接受写入，消息服务启动时和每天本地时间零点补扫。
+流式回复由商户读取上游 SSE，按顺序发送短请求。同一条流的每一步都带同一个 `reply_token`。
+
+| 接口 | 除 `reply_token` 外的请求字段 |
+| --- | --- |
+| `StartStream` | `client_msg_id`、首块 `kind` 和 `content`。返回 `stream_id`、`message_id` |
+| `AppendStream` | `stream_id`、稳定的 `client_block_id`、本块 `kind` 和 `content` |
+| `FinishStream` | `stream_id` |
+
+商户收到第一块再建流，文本直接拼接。相同请求重试使用原幂等键。用户停止生成或 token 失效后禁止继续写入。Bot 会为失效的未结束回复补写结束块，保留已提交内容。
+
+主动发送仍需 `can_send_message`。用 `conversation_id` 代替 `reply_token`，后续追加和结束只使用主动流的 `stream_id` 及对应业务参数。两条路径不能混用。附件继续使用 `BeginUpload`、`UploadChunk`、`CompleteUpload` 获得本 Bot 的资源 ID。
+
+## 回复状态与并发
+
+所有 Bot 副本通过 `AIRIM_SESSION_VALKEY_ADDR` 连接同一个 Valkey。Bot 在 `airim:bot:v2:` 下保存当前凭证摘要、回复目标、授权版本、各条流的消息编号和最后确认的块号。回复的有效期从用户发出消息时起算，最长 24 小时。新消息原子替换同一商户、机器人和用户的旧凭证。撤回或停止生成后保留排序标记到原到期时间，防止迟到的事件恢复旧凭证。
+
+同一条流的 `AppendStream` 和 `FinishStream` 共用 Valkey 写入锁，其他流可并行。Bot 拿到锁后调用 Message 写入，返回时再核对凭证、授权版本和锁的归属。已被 Message 接收的块可能在吊销后才返回，这种返回不能推进新流。商户需要保证文本顺序时应顺序发送，超时重试沿用原 `client_block_id`。
+
+Bot 在追加和结束时不访问 PostgreSQL。附件的资源 ID 在上传时写入 Valkey，首次升级时从 Bot 资源表分页补齐。消息正文、块幂等检查和最终落库仍由 Message 负责。Valkey 丢失回复状态后原凭证和流失效，投递历史不会恢复它们。升级前先结束旧流，新版不读取旧的 `bot_streams`。
+
+用隔离的测试实例设置 `AIRIM_SESSION_TEST_VALKEY_ADDR` 后，在本目录运行 `go test -run TestStreamState -count=1 .` 可验证双副本并发、幂等、吊销和权限变更。联测 Webhook 时还需按 `dbtest.Isolate` 准备临时 PostgreSQL 并设置 `AIRIM_TEST_POSTGRES=1`。
 
 ## 运维边界
+
+升级时暂停新写入。如需保留旧通知，先让旧版 Message 和 Bot 排空 `message_bot_outbox` 及 `bot.messages` 的旧订阅，停掉旧版投递 worker。新版不会消费旧表和旧订阅。依次更新 MQ、Bot、Message，再恢复写入。保留原 MQ 订阅的 140 秒配置。商户需同步迁移到独立的回复接口。旧版未尝试过的 `pending` 记录会转入新队列，已经尝试过的待重试记录到期后丢弃。
 
 所有副本共享一把稳定的 32 字节主密钥，可通过 `AIRIM_BOT_MASTER_KEY` 提供 64 位十六进制字符串。未指定时在 metakv 初始化并复用。更换该密钥会改变商户侧标识和回调签名，需与数据一同备份。`AIRIM_BOT_DEV_WEBHOOK` 只用于本地测试。独立部署 message 且暂不运行 bot 时可设置 `AIRIM_BOT_EVENTS=off`，此时不会积压待发事件，也不会补发期间的消息。
 
