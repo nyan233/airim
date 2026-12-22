@@ -912,3 +912,169 @@ test("object storage switches new uploads without disclosing credentials", async
   await expect(page.locator("#target-secret_key")).toHaveAttribute("type","password");
   expect(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
+
+test("cronjob preview, paused manual run, lost response and execution record", async ({
+  page,
+}, testInfo) => {
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const types = [
+    {
+      job_type: "cronjob.probe",
+      description: "执行器连通性检查",
+      max_executors: 16,
+      example_params: "{}",
+    },
+  ];
+  let job, run;
+  const calls = await mock(page, {
+    override(method, body, fallback) {
+      if (method !== "ManageCronJobs") return fallback;
+      const q = body.request;
+      let result;
+      switch (q.action) {
+        case "list":
+          result = { types, jobs: job ? [job] : [] };
+          break;
+        case "preview":
+          if (q.job.cron_expr.split(" ").length !== 5) {
+            return {
+              status: {
+                source: "cronjob",
+                code: 10000,
+                message: "请输入五段 crontab 表达式",
+              },
+            };
+          }
+          result = {
+            preview_ms: [0, 1, 2, 3, 4].map((i) =>
+              Date.UTC(2026, 11, 24, 0, i),
+            ),
+          };
+          break;
+        case "save":
+          job = { ...q.job, version: 1 };
+          result = { job };
+          break;
+        case "run":
+          run = {
+            job,
+            run_id: "run-1",
+            operation_id: q.operation_id,
+            params: q.params,
+            reason: q.reason,
+            created_at_ms: Date.UTC(2026, 11, 23),
+            state: "SUCCEEDED",
+            succeeded: 1,
+            trigger: "manual",
+            actor_id: 1,
+            attempts: [
+              {
+                state: "SUCCEEDED",
+                attempt: 1,
+                service: "cronjob",
+                node_id: "worker-1",
+                term: 42,
+                request_id: "run-1/0000/0001",
+                result: "探针执行成功",
+              },
+            ],
+          };
+          return {
+            status: { source: "admin", code: -1, message: "response lost" },
+          };
+        case "detail":
+          result = { run };
+          break;
+        case "runs":
+          result = { runs: [run] };
+          break;
+        default:
+          throw new Error(q.action);
+      }
+      return { result, can_write: true, can_run: true };
+    },
+  });
+  await login(page);
+  await page.getByText("定时任务", { exact: true }).click();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("button", { name: /新建任务/ }).click();
+  await page.locator("#job-key").fill("daily-check");
+  await page.locator("#job-expr").fill("0 * * * * *");
+  await expect(page.getByText(/请输入五段/)).toBeVisible();
+  await expect(button("创建任务")).toBeDisabled();
+  await page.locator("#job-expr").fill("* * * * *");
+  await page.locator("#job-reason").fill("创建探针");
+  await expect(page.locator(".cron-preview time")).toHaveCount(5);
+  await page.screenshot({ path: testInfo.outputPath("editor.png") });
+  await button("创建任务").click();
+  await expect(
+    page.locator("tbody").getByText("已暂停", { exact: true }),
+  ).toBeVisible();
+  await button("运行一次").click();
+  await expect(page.getByText(/本次运行结束后仍保持暂停/)).toBeVisible();
+  await page.locator("#job-params").fill('{"label":"once"}');
+  await page.locator("#job-reason").fill("手动测试");
+  await button("确认运行").click();
+  await button("核对并重试").click();
+  await expect(page.getByText("探针执行成功")).toBeVisible();
+  await expect(page.locator(".run pre")).toHaveText('{"label":"once"}');
+  expect(job.params).toBe("{}");
+  expect(job.enabled).toBe(false);
+  const requests = calls
+    .filter((r) => r.method === "ManageCronJobs")
+    .map((r) => r.body.request);
+  expect(requests.filter((r) => r.action === "run")).toHaveLength(1);
+  expect(
+    requests.find((r) => r.action === "detail" && r.operation_id)?.operation_id,
+  ).toBe(run.operation_id);
+  expect(run.operation_id).toMatch(/^[a-f0-9]{32}$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(0);
+  await page.screenshot({ path: testInfo.outputPath("detail-mobile.png") });
+  await page.locator(".el-dialog__footer").getByText("关闭").click();
+  await button("记录").click();
+  await expect(page.getByText("run-1", { exact: true })).toBeVisible();
+  expect(
+    calls.find((r) => r.body.request?.action === "runs").body.request.job_key,
+  ).toBe(job.job_key);
+  expect(errors).toEqual([]);
+});
+
+test("cronjob read-only operators can see history but cannot modify or run", async ({
+  page,
+}) => {
+  await mock(page, {
+    override(method, body, fallback) {
+      if (method !== "ManageCronJobs") return fallback;
+      return {
+        result: {
+          jobs: [
+            {
+              job_key: "daily-check",
+              job_type: "cronjob.probe",
+              params: "{}",
+              executor_count: 1,
+              cron_expr: "0 0 * * *",
+              time_zone: "UTC",
+              timeout_seconds: 60,
+              version: 1,
+            },
+          ],
+        },
+      };
+    },
+  });
+  await login(page);
+  await page.goto("/admin/#/cronjobs");
+  await expect(
+    page.getByRole("button", { name: "查看", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /运行一次|归档|编辑|新建任务/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "记录", exact: true }).click();
+  await expect(page.getByText("暂无数据")).toBeVisible();
+});
