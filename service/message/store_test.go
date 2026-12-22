@@ -27,7 +27,8 @@ func TestMessageLayout(t *testing.T) {
 			names[name] = true
 		}
 	}
-	if tables != 8 || !names["message_sequence"] || !names["message_blocks_retry"] || !names["message_payloads"] || names["message_group_outbox"] || names["message_outbox"] {
+	if tables != 7 || !names["message_sequence"] || !names["message_blocks_retry"] || !names["message_payloads"] ||
+		names["message_group_outbox"] || names["message_outbox"] || names["message_bot_outbox"] {
 		t.Fatalf("unexpected logical schema with %d tables", tables)
 	}
 }

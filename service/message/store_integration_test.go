@@ -56,11 +56,13 @@ func TestMessageStoreMigration(t *testing.T) {
 	insert(model.Block{RecordKey: keyBlock(key(-42, 1), 0), ConversationId: -42, MsgId: 1, ClientBlockId: "first", Content: data})
 	insert(model.Cursor{Key: "cursor", SyncedThrough: 3})
 	insert(model.Read{Key: "read", State: []byte{1}})
-	// Upgrading never drops or consumes either retired device outbox.
-	if err := defaultDB.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_outbox (id) VALUES ('old')", "CREATE TABLE IF NOT EXISTS message_group_outbox (id TEXT PRIMARY KEY)", "INSERT INTO message_group_outbox (id) VALUES ('old-group')"); err != nil {
-		t.Fatal(err)
+	// Leave retired outboxes alone, including unconsumed legacy events.
+	retired := []string{"message_outbox", "message_group_outbox", "message_bot_outbox"}
+	for _, table := range retired {
+		if err := defaultDB.Migrate(ctx, "CREATE TABLE IF NOT EXISTS "+table+" (id TEXT PRIMARY KEY)", "INSERT INTO "+table+" (id) VALUES ('old')"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	insert(model.BotEvent{RecordKey: "bot", Payload: []byte{2}})
 	if _, err := NewFromEnv(ctx); err == nil || !strings.Contains(err.Error(), "-migrate") {
 		t.Fatalf("did not block unsafe cutover: %v", err)
 	}
@@ -88,17 +90,13 @@ func TestMessageStoreMigration(t *testing.T) {
 	}
 	defer server.Close()
 	store := server.db
-	if _, err := store.QueryRaw(ctx, "SELECT id FROM message_group_outbox LIMIT 1"); err == nil {
-		t.Fatal("legacy group outbox migrated into the message database")
-	}
-	if old, err := defaultDB.QueryRaw(ctx, "SELECT id FROM message_group_outbox"); err != nil || len(old.Rows) != 1 {
-		t.Fatalf("legacy group outbox modified: %v", err)
-	}
-	if _, err := store.QueryRaw(ctx, "SELECT id FROM message_outbox LIMIT 1"); err == nil {
-		t.Fatal("legacy private outbox migrated into the message database")
-	}
-	if old, err := defaultDB.QueryRaw(ctx, "SELECT id FROM message_outbox"); err != nil || len(old.Rows) != 1 {
-		t.Fatalf("legacy private outbox modified: %v", err)
+	for _, table := range retired {
+		if _, err := store.QueryRaw(ctx, "SELECT * FROM "+table+" LIMIT 1"); err == nil {
+			t.Fatalf("retired table %s created in message database", table)
+		}
+		if old, err := defaultDB.QueryRaw(ctx, "SELECT id FROM "+table); err != nil || len(old.Rows) != 1 {
+			t.Fatalf("retired table %s modified: %v", table, err)
+		}
 	}
 	bus := new(recordingBus)
 	server.direct.bus = bus

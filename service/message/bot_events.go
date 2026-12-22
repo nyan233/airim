@@ -2,98 +2,59 @@ package message
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
-	mq "github.com/nyan233/airim/infra/service/mq/client"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
-	"google.golang.org/protobuf/proto"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
-// Keep content out of the queue. Delivery resolves the reference against
-// the current message and permissions, including revocation.
-func enqueueBotEvent(ctx context.Context, tx *db.Tx, t conversationTarget, row *model.Meta, event string) error {
+// Revocation does not require current send permission. Resolve the peer
+// before opening the write transaction and keep the event on lookup failure.
+func (s *Server) revokeMayReachBot(ctx context.Context, t conversationTarget) bool {
 	if os.Getenv("AIRIM_BOT_EVENTS") == "off" {
-		return nil
+		return false
 	}
-	raw, err := proto.Marshal(&pb.BotEvent{BotUserId: row.SenderId, SenderId: t.owner, PeerId: t.peer, GroupId: t.group, MsgId: row.MsgId, SentAtMs: row.SentAtMs})
-	if err != nil {
-		return err
+	if t.group != "" {
+		return true
 	}
-	id := fmt.Sprintf("m%d-%d-%s", row.ConversationId, row.MsgId, event)
-	msg := &mqpb.Message{
-		Topic:         "bot.messages",
-		EventType:     event,
-		EventId:       id,
-		PartitionKey:  fmt.Sprint(row.ConversationId),
-		Hash:          uint64(row.ConversationId), // ordered independently for each conversation
-		Payload:       raw,
-		SchemaVersion: 1,
-		Headers:       mq.CaptureHeaders(ctx),
-	}
-	body, err := proto.Marshal(msg)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Insert(ctx, &model.BotEvent{RecordKey: id, EventType: event, Payload: body, DueAtMs: time.Now().UnixMilli()})
-	return err
+	lookup, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancel()
+	res, err := s.users.GetProfile(lookup, &userpb.GetProfileRequest{UserId: t.peer})
+	return err != nil || res.GetProfile().GetId() != t.peer || res.GetProfile().GetIsBot()
 }
 
-func (s *Server) publishBotEvents(ctx context.Context) {
-	if os.Getenv("AIRIM_BOT_EVENTS") == "off" {
+type botPublisher interface {
+	PublishMessage(context.Context, *botpb.PublishMessageRequest) (*botpb.PublishMessageResponse, error)
+}
+
+func botReference(t conversationTarget, row *model.Meta) *pb.BotEvent {
+	return &pb.BotEvent{SenderId: t.owner, PeerId: t.peer,
+		GroupId: t.group, MsgId: row.MsgId, SentAtMs: row.SentAtMs}
+}
+
+// The IM write has committed. A failed handoff cannot roll it back, and a
+// client retry must not trigger the same event again.
+func (s *Server) publishBot(ctx context.Context, kind botpb.PublishMessageRequest_Kind, event *pb.BotEvent, content *pb.MessageContent) {
+	if event == nil || os.Getenv("AIRIM_BOT_EVENTS") == "off" {
 		return
 	}
-	bus := mq.NewClient(os.Getenv("AIRIM_MQ_ADDR"))
-	delay := 200 * time.Millisecond
-	for ctx.Err() == nil {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(delay):
-		}
-		err := s.publishBatch(ctx, bus)
-		if err != nil {
-			if delay < 5*time.Second {
-				slog.WarnContext(ctx, "publish bot events", "error", err)
-			}
-			delay = 5 * time.Second
-		} else {
-			delay = 200 * time.Millisecond
+	req := &botpb.PublishMessageRequest{Kind: kind, Event: event}
+	for _, node := range content.GetRichText().GetNodes() {
+		if id := node.GetMentionUserId(); id > 0 {
+			req.MentionedUserIds = append(req.MentionedUserIds, id)
 		}
 	}
-}
-
-func (s *Server) publishBatch(ctx context.Context, bus *mq.Client) error {
-	var rows []model.BotEvent
-	n := uint32(64)
-	if err := s.db.Select(ctx, &rows, db.Query{Order: []db.Order{{Column: "due_at_ms"}, {Column: "record_key"}}, Limit: &n}); err != nil {
-		return err
+	call, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	if _, err := s.bots.PublishMessage(call, req); err != nil {
+		slog.WarnContext(ctx, "bot handoff failed after message commit", "kind", kind,
+			"sender_id", event.SenderId, "peer_id", event.PeerId, "group_id", event.GroupId, "msg_id", event.MsgId, "error", err)
 	}
-	for _, r := range rows {
-		m := &mqpb.Message{}
-		if err := proto.Unmarshal(r.Payload, m); err != nil {
-			return err
-		}
-		origin, err := mq.RestoreMessageContext(ctx, m)
-		if err != nil {
-			return err
-		}
-		attempt, cancel := context.WithTimeout(origin, 5*time.Second)
-		_, err = bus.Publish(attempt, &mqpb.PublishRequest{Message: m})
-		cancel()
-		if err != nil {
-			return err
-		}
-		if _, err = s.db.Delete(ctx, &r, eq("record_key", r.RecordKey)); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *Server) GetConversationBoundary(ctx context.Context, req *pb.BotEvent) (*pb.BoundaryResponse, error) {
@@ -122,7 +83,7 @@ func (s *Server) GetBotVisibleMessage(ctx context.Context, req *pb.BotEvent) (*p
 		return nil, err
 	}
 	if peer != 0 {
-		if err = s.sendAllowed(ctx, t); err != nil {
+		if _, err = s.checkSendAccess(ctx, t); err != nil {
 			return nil, err
 		}
 	}

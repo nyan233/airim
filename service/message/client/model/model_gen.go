@@ -179,28 +179,6 @@ var tableForBlock = database.Table{
 
 func (Block) DatabaseTable() *database.Table { return &tableForBlock }
 
-type BotEvent struct {
-	RecordKey string
-	EventType string
-	Payload   []byte
-	DueAtMs   int64
-}
-
-var tableForBotEvent = database.Table{
-	Name: "message_bot_outbox",
-	Columns: []database.Column{
-		{Name: "record_key", Field: "RecordKey", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "event_type", Field: "EventType", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "payload", Field: "Payload", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "due_at_ms", Field: "DueAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-	Indexes: []database.Index{
-		{Name: "message_bot_due", Columns: []string{"due_at_ms"}, Unique: false},
-	},
-}
-
-func (BotEvent) DatabaseTable() *database.Table { return &tableForBotEvent }
-
 type PushRetry struct {
 	Id      string
 	Payload []byte

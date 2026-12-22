@@ -70,13 +70,48 @@ func (t conversationTarget) find(ctx context.Context, from db.Selector) (*stream
 
 func (t conversationTarget) create(ctx context.Context, tx *db.Tx) (*stream, error) {
 	if t.group == "" {
-		row := &model.Conversation{LowId: min(t.owner, t.peer), HighId: max(t.owner, t.peer)}
-		inserted, err := tx.Insert(ctx, row, "low_id", "high_id", "latest_msg_id")
-		return &stream{id: inserted.LastInsertID}, err
+		return t.createPrivate(ctx, tx, 0)
 	}
 	row := &model.GroupStream{GroupId: t.group}
 	inserted, err := tx.Insert(ctx, row, "group_id", "latest_msg_id")
 	return &stream{id: -inserted.LastInsertID}, err
+}
+
+func (t conversationTarget) createPrivate(ctx context.Context, tx *db.Tx, latest int64) (*stream, error) {
+	row := &model.Conversation{LowId: min(t.owner, t.peer), HighId: max(t.owner, t.peer), LatestMsgId: latest}
+	inserted, err := tx.Insert(ctx, row, "low_id", "high_id", "latest_msg_id")
+	return &stream{id: inserted.LastInsertID, latest: latest}, err
+}
+
+// Every private append advances latest_msg_id in the same transaction as
+// inserting the message. An unchanged sequence therefore validates the
+// earlier retry-key miss. On a stale sequence, recheck the key under the
+// current snapshot. Keep checked immutable across serialization retries.
+func advanceCheckedPrivate(ctx context.Context, tx *db.Tx, checked *stream) (*stream, error) {
+	if checked == nil {
+		return nil, nil
+	}
+	next := checked.latest + 1
+	result, err := tx.Update(ctx, &model.Conversation{}, db.Set{"latest_msg_id": next},
+		eq("id", checked.id), eq("latest_msg_id", checked.latest))
+	if err != nil || result.RowsAffected == 0 {
+		return nil, err
+	}
+	return &stream{id: checked.id, latest: next}, nil
+}
+
+func (t conversationTarget) nextMessage(ctx context.Context, tx *db.Tx, c *stream) (*stream, error) {
+	if c == nil {
+		if t.group == "" {
+			return t.createPrivate(ctx, tx, 1)
+		}
+		var err error
+		c, err = t.create(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return c, c.advance(ctx, tx)
 }
 
 func (c *stream) advance(ctx context.Context, tx *db.Tx) error {

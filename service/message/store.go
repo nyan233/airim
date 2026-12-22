@@ -22,7 +22,6 @@ var schema = []tableSpec{
 	table(func(r model.GroupStream) any { return r.Id }, nil),
 	table(func(r model.Cursor) any { return r.Key }, nil),
 	table(func(r model.Read) any { return r.Key }, nil),
-	table(func(r model.BotEvent) any { return r.RecordKey }, nil),
 	table(func(r model.Meta) any { return r.Key }, func(r model.Meta) (int64, error) { return r.ConversationId, nil }),
 	table(func(r model.Payload) any { return r.Key }, payloadStream),
 	table(func(r model.Block) any { return r.RecordKey }, func(r model.Block) (int64, error) { return r.ConversationId, nil }),

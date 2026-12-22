@@ -94,17 +94,6 @@ message ModelBlock {
   int64 created_at_ms = 11 [(airim.orm.column) = { name: "created_at_ms" }];
 }
 
-message ModelBotEvent {
-  option (airim.orm.table) = {
-    name: "message_bot_outbox"
-    indexes: { name: "message_bot_due" columns: ["due_at_ms"] }
-  };
-  string record_key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
-  string event_type = 2 [(airim.orm.column) = { name: "event_type" }];
-  bytes payload = 3 [(airim.orm.column) = { name: "payload" }];
-  int64 due_at_ms = 4 [(airim.orm.column) = { name: "due_at_ms" }];
-}
-
 // Failed handoffs only. Successful publications never write to this table.
 message ModelPushRetry {
   option (airim.orm.table) = { name: "message_push_retry" };

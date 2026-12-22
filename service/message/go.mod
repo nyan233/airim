@@ -7,6 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/eclipse/paho.mqtt.golang v1.4.3
 	github.com/nyan233/airim/infra v0.0.0
+	github.com/nyan233/airim/service/bot v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/group v0.0.0
 	github.com/nyan233/airim/service/key v0.0.0
@@ -48,6 +49,8 @@ require (
 )
 
 replace github.com/nyan233/airim/infra => ../../infra
+
+replace github.com/nyan233/airim/service/bot => ../bot
 
 replace github.com/nyan233/airim/service/user => ../user
 

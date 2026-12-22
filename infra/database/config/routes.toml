@@ -2,8 +2,8 @@
 # CRC32-IEEE of the signed conversation ID in little-endian representation.
 [[pool]]
 name = "message"
-# Retain both legacy device outbox names for the persisted routing fingerprint.
-# Message no longer creates, writes or polls either table.
+# Retain retired outbox names for the persisted routing fingerprint.
+# Message no longer creates, writes or polls these tables.
 tables = [
   "message_schema", "message_conversations", "message_group_streams",
   "message_device_cursors", "message_read_state", "message_outbox",

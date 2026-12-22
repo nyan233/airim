@@ -9,6 +9,7 @@ import (
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/rpc"
+	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
@@ -161,7 +162,7 @@ func (s *Server) AppendBlock(ctx context.Context, req *pb.AppendBlockRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	if err = s.sendAllowed(ctx, t); err != nil {
+	if _, err = s.checkSendAccess(ctx, t); err != nil {
 		return nil, err
 	}
 	if err = s.validateDeliveryContent(ctx, t, input); err != nil {
@@ -227,7 +228,9 @@ func (s *Server) CancelStream(ctx context.Context, req *pb.MessageRequest) (*pb.
 
 func (s *Server) finish(ctx context.Context, t conversationTarget, id int64, ref *pb.StreamRef, normal, automatic bool) (*pb.BlockResponse, error) {
 	res := &pb.BlockResponse{}
+	var event *pb.BotEvent
 	err := s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
+		event = nil
 		row, err := blockMeta(ctx, tx, t, id)
 		if err != nil {
 			return err
@@ -251,13 +254,15 @@ func (s *Server) finish(ctx context.Context, t conversationTarget, id int64, ref
 			return err
 		}
 		if ref == nil && !automatic {
-			if err := enqueueBotEvent(ctx, tx, t, row, "stream.cancelled"); err != nil {
-				return err
-			}
+			event = botReference(t, row)
+			event.BotUserId = row.SenderId
 		}
 		res.BlockId++
 		return insertBlock(ctx, tx, hints, t, row, res.BlockId, "#end", "", 0, []byte{}, nil, true, now)
 	})
+	if err == nil && event != nil {
+		s.publishBot(ctx, botpb.PublishMessageRequest_STREAM_CANCELLED, event, nil)
+	}
 	return res, err
 }
 

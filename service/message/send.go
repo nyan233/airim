@@ -8,6 +8,7 @@ import (
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
@@ -17,35 +18,41 @@ import (
 
 const revokeWindow = 5 * time.Minute
 
-func (s *Server) sendAllowed(ctx context.Context, t conversationTarget) error {
+// checkSendAccess returns the peer policy for private sends. Group access
+// was resolved by target and has no individual recipient policy.
+func (s *Server) checkSendAccess(ctx context.Context, t conversationTarget) (*userpb.ChatPolicyResponse, error) {
 	if t.group != "" {
 		if !t.canSend {
-			return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "group speaking permission required")
+			return nil, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "group speaking permission required")
 		}
-		return nil
+		return nil, nil
 	}
 	allowed, err := s.contacts.CheckRelationship(ctx, &contactpb.RelationshipRequest{UserId: t.owner, PeerId: t.peer})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !allowed.Accepted {
-		return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "only contacts may exchange new messages")
+		return nil, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "only contacts may exchange new messages")
 	}
 	policy, err := s.users.GetChatPolicy(ctx, &userpb.ChatPolicyRequest{UserId: t.owner, PeerId: t.peer})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if policy.Blocked {
-		return reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "sending to this user is not allowed")
+		return nil, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "sending to this user is not allowed")
 	}
-	return nil
+	return policy, nil
+}
+
+func retryKey(conversationID, sender int64, clientID string) []db.Where {
+	return []db.Where{eq("conversation_id", conversationID), eq("sender_id", sender), eq("client_msg_id", clientID)}
 }
 
 func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversationTarget, clientID, fingerprint string) (*pb.Entry, error) {
 	if conversation == nil {
 		return nil, nil
 	}
-	row, err := db.First[model.Meta](ctx, tx, eq("conversation_id", conversation.id), eq("sender_id", t.owner), eq("client_msg_id", clientID))
+	row, err := db.First[model.Meta](ctx, tx, retryKey(conversation.id, t.owner, clientID)...)
 	if row == nil || err != nil {
 		return nil, err
 	}
@@ -53,6 +60,29 @@ func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversat
 		return nil, reject(pb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT, "client_msg_id was used for different content")
 	}
 	return getEntry(ctx, tx, t.owner, t.device, row)
+}
+
+// A new client ID needs only an index lookup. A replay must read metadata
+// and content together, even if the sender has since lost permission.
+func (s *Server) checkPrivateRetry(ctx context.Context, t conversationTarget, clientID, fingerprint string) (*stream, *pb.Entry, error) {
+	c, err := t.find(ctx, s.db)
+	if err != nil || c == nil {
+		return nil, nil, err
+	}
+	var matches []model.Meta
+	err = s.db.Select(ctx, &matches, db.Query{
+		Columns: []string{"conversation_id"}, Where: retryKey(c.id, t.owner, clientID),
+	})
+	if err != nil || len(matches) == 0 {
+		return c, nil, err
+	}
+	var entry *pb.Entry
+	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
+		var readErr error
+		entry, readErr = priorSend(ctx, tx, c, t, clientID, fingerprint)
+		return readErr
+	})
+	return nil, entry, err
 }
 
 func cardContent(card *pb.ContactCardContent) *pb.MessageContent {
@@ -78,6 +108,7 @@ func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendReq
 
 func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb.SendRequest, bot *pb.BotSendRequest, data []byte) (*pb.MessageResponse, error) {
 	multi := bot.GetMultiBlock()
+	var err error
 	digest := sha256.Sum256(append([]byte{byte(req.Kind)}, data...))
 	fingerprint := hex.EncodeToString(digest[:])
 	if bot != nil {
@@ -92,18 +123,28 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		response.Message, err = priorSend(ctx, tx, c, t, req.ClientMsgId, fingerprint)
 		return c, err
 	}
-	err := s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		_, err := findPrior(tx)
-		return err
-	})
+	var checked *stream
+	if t.group == "" {
+		checked, response.Message, err = s.checkPrivateRetry(ctx, t, req.ClientMsgId, fingerprint)
+	} else {
+		err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
+			_, err := findPrior(tx)
+			return err
+		})
+	}
 	if err != nil || response.Message != nil {
 		return response, err
 	}
+	var policy *userpb.ChatPolicyResponse
 	if req.Kind != pb.Kind_KIND_CALL {
-		if err := s.sendAllowed(ctx, t); err != nil {
+		policy, err = s.checkSendAccess(ctx, t)
+		if err != nil {
 			return nil, err
 		}
 	}
+	// Keep group events and handle old User replicas that omit peer_is_bot.
+	notifyBot := (policy == nil || policy.PeerIsBot == nil || policy.GetPeerIsBot()) &&
+		bot == nil && req.Kind != pb.Kind_KIND_ENCRYPTED && req.Kind != pb.Kind_KIND_CONTACT_CARD && req.Kind != pb.Kind_KIND_CALL
 	if err := s.validateDeliveryContent(ctx, t, req); err != nil {
 		return nil, err
 	}
@@ -112,7 +153,7 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		if card.ContactId == t.owner {
 			return nil, invalidContent("cannot recommend yourself")
 		}
-		if err := s.sendAllowed(ctx, conversationTarget{owner: t.owner, peer: card.ContactId}); err != nil {
+		if _, err := s.checkSendAccess(ctx, conversationTarget{owner: t.owner, peer: card.ContactId}); err != nil {
 			return nil, err
 		}
 		res, err := s.users.GetProfile(ctx, &userpb.GetProfileRequest{UserId: card.ContactId})
@@ -126,19 +167,22 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 			return nil, err
 		}
 	}
+	var event *pb.BotEvent
 	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
-		c, err := findPrior(tx)
-		if err != nil || response.Message != nil {
+		event = nil
+		c, err := advanceCheckedPrivate(ctx, tx, checked)
+		if err != nil {
 			return err
 		}
 		if c == nil {
-			c, err = t.create(ctx, tx)
+			c, err = findPrior(tx)
+			if err != nil || response.Message != nil {
+				return err
+			}
+			c, err = t.nextMessage(ctx, tx, c)
 			if err != nil {
 				return err
 			}
-		}
-		if err := c.advance(ctx, tx); err != nil {
-			return err
 		}
 		row := &model.Meta{Key: key(c.id, c.latest), ConversationId: c.id, MsgId: c.latest, SenderId: t.owner, ClientMsgId: req.ClientMsgId,
 			Kind: int64(req.Kind), Fingerprint: fingerprint, SentAtMs: time.Now().UnixMilli()}
@@ -150,21 +194,24 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 			row.Kind = int64(pb.Kind_KIND_MULTI_BLOCK)
 			row.TotalBytes = int64(len(data))
 		}
-		if _, err := tx.Insert(ctx, row); err != nil {
-			return err
-		}
-		if multi {
-			err = insertBlock(ctx, tx, hints, t, row, 0, "#first", fingerprint, req.Kind, data, content, false, row.SentAtMs)
+		payload := &model.Payload{Key: row.Key, Data: data}
+		if t.group == "" && !multi {
+			err = tx.InsertBatch(ctx, row, payload)
 		} else {
-			_, err = tx.Insert(ctx, &model.Payload{Key: row.Key, Data: data})
+			if _, err := tx.Insert(ctx, row); err != nil {
+				return err
+			}
+			if multi {
+				err = insertBlock(ctx, tx, hints, t, row, 0, "#first", fingerprint, req.Kind, data, content, false, row.SentAtMs)
+			} else {
+				_, err = tx.Insert(ctx, payload)
+			}
 		}
 		if err != nil {
 			return err
 		}
-		if bot == nil && req.Kind != pb.Kind_KIND_ENCRYPTED && req.Kind != pb.Kind_KIND_CONTACT_CARD && req.Kind != pb.Kind_KIND_CALL {
-			if err = enqueueBotEvent(ctx, tx, t, row, "message.new"); err != nil {
-				return err
-			}
+		if notifyBot {
+			event = botReference(t, row)
 		}
 		t.notifyMessage(hints, c, row.MsgId, "message.new")
 		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
@@ -175,6 +222,9 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		}
 		return nil
 	})
+	if err == nil && event != nil {
+		s.publishBot(ctx, botpb.PublishMessageRequest_NEW, event, content)
+	}
 	return response, err
 }
 
@@ -186,8 +236,11 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 	if req.GetMsgId() <= 0 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid msg_id")
 	}
+	notifyBot := s.revokeMayReachBot(ctx, t)
+	var event *pb.BotEvent
 	result := &pb.MessageResponse{}
 	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
+		event = nil
 		c, err := t.find(ctx, tx)
 		if err != nil {
 			return err
@@ -214,10 +267,8 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			if _, err := tx.Update(ctx, row, db.Set{"revoked_at_ms": now}, eq("record_key", row.Key)); err != nil {
 				return err
 			}
-			if row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD && pb.Kind(row.Kind) != pb.Kind_KIND_CALL {
-				if err = enqueueBotEvent(ctx, tx, t, row, "message.revoked"); err != nil {
-					return err
-				}
+			if notifyBot && row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD && pb.Kind(row.Kind) != pb.Kind_KIND_CALL {
+				event = botReference(t, row)
 			}
 			if _, err := tx.Delete(ctx, &model.Payload{}, eq("record_key", row.Key)); err != nil {
 				return err
@@ -227,5 +278,8 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 		result.Message, err = getEntry(ctx, tx, t.owner, t.device, row)
 		return err
 	})
+	if err == nil && event != nil {
+		s.publishBot(ctx, botpb.PublishMessageRequest_REVOKED, event, nil)
+	}
 	return result, err
 }
