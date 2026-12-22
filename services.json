@@ -147,6 +147,15 @@
     ]
   },
   {
+    "service": "cronjob",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 5167
+      }
+    ]
+  },
+  {
     "service": "bot",
     "ports": [
       {

@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package airim.infra.cronjob;
+
+import "common/error.proto";
+import "options/method.proto";
+
+option go_package = "github.com/nyan233/airim/infra/service/cronjob/client/pb;pb";
+
+service cronjob {
+  option (airim.service_kind) = SERVICE_KIND_INFRA;
+  option (airim.map_status_errors) = true;
+  rpc Manage(Request) returns (Response) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  // Other services can implement this same internal RPC with these wire types.
+  rpc ExecuteCronJob(ExecuteRequest) returns (ExecuteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "executor.go";
+  }
+}
+
+enum ErrorCode {
+  CRONJOB_ERROR_CODE_UNSPECIFIED = 0;
+  CRONJOB_INVALID_ARGUMENT = 10000;
+  CRONJOB_NOT_FOUND = 10001;
+  CRONJOB_VERSION_CONFLICT = 10002;
+  CRONJOB_BUSY = 10003;
+  CRONJOB_OPERATION_CONFLICT = 10004;
+  CRONJOB_FORBIDDEN = 10005;
+}
+
+message JobType {
+  string job_type = 1;
+  string service = 2;
+  string description = 3;
+  int32 max_executors = 4;
+  string example_params = 5;
+  bool retry_safe = 6;
+}
+
+message Job {
+  string job_key = 1;
+  string job_type = 2;
+  string cron_expr = 3;
+  int32 executor_count = 4;
+  string params = 5;
+  string time_zone = 6;
+  int32 timeout_seconds = 7;
+  bool enabled = 8;
+  bool archived = 9;
+  int64 version = 10;
+  int64 next_run_at_ms = 11;
+  string last_run_id = 12;
+  string active_run_id = 13;
+  int64 updated_by = 14;
+  int64 updated_at_ms = 15;
+  string last_run_state = 16; // Populated on list.
+}
+
+message Attempt {
+  int32 executor_index = 1;
+  int32 attempt = 2;
+  string state = 3;
+  string service = 4;
+  string node_id = 5;
+  int64 term = 6;
+  int64 dispatched_at_ms = 7;
+  int64 started_at_ms = 8;
+  int64 finished_at_ms = 9;
+  int64 duration_ms = 10;
+  string result = 11;
+  airim.common.Status error = 12;
+  string request_id = 13;
+}
+
+message Run {
+  string run_id = 1;
+  Job job = 2;
+  string trigger = 3;
+  int64 scheduled_at_ms = 4;
+  int64 created_at_ms = 5;
+  int64 started_at_ms = 6;
+  int64 finished_at_ms = 7;
+  int64 duration_ms = 8;
+  string state = 9;
+  string params = 10;
+  int64 actor_id = 11;
+  string operation_id = 12;
+  string reason = 13;
+  string request_id = 14;
+  int32 succeeded = 15;
+  string summary = 16;
+  int64 missed_from_ms = 17;
+  int64 missed_count = 18;
+  repeated Attempt attempts = 19;
+  int64 resolved_by = 20;
+  string resolution = 21;
+  int64 resolved_at_ms = 22;
+}
+
+// The admin service supplies actor_id from the authenticated session.
+message Request {
+  string action = 1; // list, preview, save, run, runs, detail, resolve
+  int64 actor_id = 2;
+  Job job = 3;
+  int64 expected_version = 4;
+  string reason = 5;
+  string job_key = 6;
+  string params = 7;
+  string operation_id = 8;
+  string run_id = 9;
+  string cursor = 10;
+  uint32 limit = 11;
+  string job_type = 12;
+  string state = 13;
+  string trigger = 14;
+  int64 from_ms = 15;
+  int64 to_ms = 16;
+}
+
+message Response {
+  airim.common.Status status = 1;
+  repeated JobType types = 2;
+  repeated Job jobs = 3;
+  repeated int64 preview_ms = 4;
+  repeated Run runs = 5;
+  Run run = 6;
+  string next_cursor = 7;
+  Job job = 8;
+}
+
+message ExecuteRequest {
+  string job_key = 1;
+  string job_type = 2;
+  string run_id = 3;
+  int64 scheduled_at_ms = 4;
+  string params = 5;
+  int32 executor_index = 6;
+  int32 executor_count = 7;
+  int32 attempt = 8;
+  int64 deadline_ms = 9;
+}
+
+message ExecuteResponse {
+  airim.common.Status status = 1;
+  string result = 2;
+  int64 started_at_ms = 3;
+  int64 finished_at_ms = 4;
+}
