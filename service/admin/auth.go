@@ -21,7 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const sessionTTL = 8 * time.Hour
+const sessionTTL = 24 * time.Hour
 const tokenPrefix = "adm_"
 
 func (s *Server) bootstrap(ctx context.Context) error {
@@ -62,7 +62,7 @@ func unauthenticated() error {
 	return reject(pb.ErrorCode_ADMIN_UNAUTHENTICATED, "invalid administrator credentials or session")
 }
 
-func (s *Server) newToken(ctx context.Context, account *model.Account, version int64) (string, error) {
+func (s *Server) newToken(ctx context.Context, account *model.Account, version, expires int64) (string, error) {
 	accountID := account.Id
 	role := permission.RoleSuperadmin
 	if account.Account != rootAccount {
@@ -76,9 +76,9 @@ func (s *Server) newToken(ctx context.Context, account *model.Account, version i
 	if err != nil {
 		return "", err
 	}
-	id, err := session.Set(ctx, s.sessions, &session.Session{
+	id, err := session.SetUntil(ctx, s.sessions, &session.Session{
 		Type: "admin", Key: strconv.FormatInt(accountID, 10), RbacKey: subjectKey(accountID), Role: role, AccountVersion: version, Data: data,
-	}, sessionTTL)
+	}, expires)
 	if err != nil {
 		return "", err
 	}
@@ -94,40 +94,55 @@ func tokenHash(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func activeAccount(ctx context.Context, tx *db.Tx, token string, now int64) (*model.Account, error) {
-	var accountID, version int64
-	if actor, ok := rpc.IdentityFromContext(ctx); ok {
-		id, err := strconv.ParseInt(actor.Key, 10, 64)
-		if err != nil || id <= 0 || actor.Type != "admin" || actor.RBACKey != subjectKey(id) || actor.AccountVersion <= 0 {
+// A gateway assertion and a direct token must resolve to the same durable
+// session. A logout can have committed since the gateway checked Valkey.
+func adminSession(ctx context.Context, from db.Selector, token string) (*model.Session, error) {
+	actor, signed := rpc.IdentityFromContext(ctx)
+	var hash string
+	if signed {
+		if actor.Type != "admin" || actor.AccountVersion <= 0 || !session.ValidHash(actor.SessionHash) {
 			return nil, unauthenticated()
 		}
-		accountID, version = id, actor.AccountVersion
+		hash = actor.SessionHash
 	} else {
-		hash := tokenHash(token)
-		if hash == "" || rpc.HeadersFromContext(ctx).FromService == "gateway" {
+		if rpc.HeadersFromContext(ctx).FromService == "gateway" {
 			return nil, unauthenticated()
 		}
-		session, err := db.First[model.Session](ctx, tx, eq("token_hash", hash))
-		if err != nil {
-			return nil, err
+		hash = tokenHash(token)
+		if hash == "" {
+			return nil, nil
 		}
-		if session == nil || session.ExpiresAt <= now {
-			return nil, unauthenticated()
-		}
-		accountID, version = session.AccountId, session.AccountVersion
 	}
-	account, err := db.First[model.Account](ctx, tx, eq("id", accountID))
+	record, err := db.First[model.Session](ctx, from, eq("token_hash", hash))
+	if err != nil || record == nil {
+		return nil, err
+	}
+	if signed && (actor.Key != strconv.FormatInt(record.AccountId, 10) ||
+		actor.RBACKey != subjectKey(record.AccountId) || actor.AccountVersion != record.AccountVersion) {
+		return nil, unauthenticated()
+	}
+	return record, nil
+}
+
+func activeAccount(ctx context.Context, tx *db.Tx, token string, now int64) (*model.Account, error) {
+	record, err := adminSession(ctx, tx, token)
 	if err != nil {
 		return nil, err
 	}
-	if account == nil || account.Disabled || account.AuthVersion != version {
+	if record == nil || record.AccountId <= 0 || record.AccountVersion <= 0 || record.ExpiresAt <= now {
+		return nil, unauthenticated()
+	}
+	account, err := db.First[model.Account](ctx, tx, eq("id", record.AccountId))
+	if err != nil {
+		return nil, err
+	}
+	if account == nil || account.Disabled || account.AuthVersion != record.AccountVersion {
 		return nil, unauthenticated()
 	}
 	return account, nil
 }
 
-func issueSession(ctx context.Context, tx *db.Tx, account *model.Account, token string, now time.Time) (*pb.SessionResponse, error) {
-	expires := now.Add(sessionTTL).Unix()
+func issueSession(ctx context.Context, tx *db.Tx, account *model.Account, token string, expires int64) (*pb.SessionResponse, error) {
 	_, err := tx.Insert(ctx, &model.Session{TokenHash: tokenHash(token), AccountId: account.Id, ExpiresAt: expires, AccountVersion: account.AuthVersion})
 	if err != nil {
 		return nil, err
@@ -162,7 +177,8 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 	if account == nil || account.Disabled || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(password)) != nil {
 		return nil, unauthenticated()
 	}
-	token, err := s.newToken(ctx, account, account.AuthVersion)
+	expires := time.Now().Add(sessionTTL).Unix()
+	token, err := s.newToken(ctx, account, account.AuthVersion, expires)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +196,7 @@ func (s *Server) Login(ctx context.Context, req *pb.LoginRequest) (*pb.SessionRe
 			db.Where{Column: "expires_at", Comparison: db.LessOrEqual, Value: now.Unix()}); err != nil {
 			return err
 		}
-		out, err = issueSession(ctx, tx, current, token, now)
+		out, err = issueSession(ctx, tx, current, token, expires)
 		return err
 	})
 	if err != nil {
@@ -206,7 +222,8 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.newToken(ctx, account, account.AuthVersion+1)
+	expires := time.Now().Add(sessionTTL).Unix()
+	token, err := s.newToken(ctx, account, account.AuthVersion+1, expires)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +246,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 		if err := s.revokeSessions(ctx, tx, current.Id); err != nil {
 			return err
 		}
-		out, err = issueSession(ctx, tx, current, token, now)
+		out, err = issueSession(ctx, tx, current, token, expires)
 		return err
 	})
 	if err != nil {
@@ -240,20 +257,15 @@ func (s *Server) ChangePassword(ctx context.Context, req *pb.ChangePasswordReque
 }
 
 func (s *Server) Logout(ctx context.Context, req *pb.SessionRequest) (*pb.EmptyResponse, error) {
-	hash := tokenHash(req.GetSessionToken())
-	if actor, ok := rpc.IdentityFromContext(ctx); ok {
-		if actor.Type != "admin" || actor.SessionHash == "" {
-			return nil, unauthenticated()
-		}
-		hash = actor.SessionHash
-	} else if rpc.HeadersFromContext(ctx).FromService == "gateway" {
-		return nil, unauthenticated()
+	record, err := adminSession(ctx, s.db, req.GetSessionToken())
+	if err != nil {
+		return nil, err
 	}
-	if hash != "" {
-		if err := session.RevokeHash(ctx, s.sessions, hash); err != nil {
+	if record != nil {
+		if err := session.RevokeHash(ctx, s.sessions, record.TokenHash); err != nil {
 			return nil, err
 		}
-		if _, err := s.db.Delete(ctx, &model.Session{}, eq("token_hash", hash)); err != nil {
+		if _, err := s.db.Delete(ctx, &model.Session{}, eq("token_hash", record.TokenHash), eq("account_id", record.AccountId)); err != nil {
 			return nil, err
 		}
 	}
@@ -281,14 +293,22 @@ func (s *Server) authenticate(ctx context.Context, token string) (*model.Account
 	return account, err
 }
 
-// Grant checks use the authenticated account ID, never a caller-supplied subject.
-func (s *Server) authorize(ctx context.Context, token, grant string) (*model.Account, error) {
+func (s *Server) operator(ctx context.Context, token string) (*model.Account, error) {
 	account, err := s.authenticate(ctx, token)
 	if err != nil {
 		return nil, err
 	}
 	if account.MustChangePassword {
 		return nil, reject(pb.ErrorCode_ADMIN_PASSWORD_CHANGE_REQUIRED, "change the temporary password")
+	}
+	return account, nil
+}
+
+// Grant checks use the authenticated account ID, never a caller-supplied subject.
+func (s *Server) authorize(ctx context.Context, token, grant string) (*model.Account, error) {
+	account, err := s.operator(ctx, token)
+	if err != nil {
+		return nil, err
 	}
 	if account.Account == rootAccount {
 		return account, nil

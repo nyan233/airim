@@ -6,7 +6,7 @@
 
 首次启动创建 `root`，默认密码为 `123456`。使用 `Login` 取得会话后，先调用 `ChangePassword` 设置 12–72 字节的新密码。改密返回新会话并使此前的会话失效。可通过 `AIRIM_ADMIN_BOOTSTRAP_PASSWORD` 为新环境指定初始密码，重启沿用数据库中的账号。
 
-Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_ADMIN_HTTP_PORT` 配置。Swarm 的 `adminweb:8080` 提供页面 HTTP 服务，其 API 请求统一转发到 `gateway:8080`。各网关均通过 `/api/admin/` 提供管理 API，并通过 `ADMIN_SESSION_ID` Header 使用独立的管理员账号和会话鉴权；IM 使用 `IM_SESSION_ID`。[前端发布说明](../adminweb/README.md)
+管理台由 [web](../../infra/cmd/webserver/) 提供，路径为 `/static/adminweb/`。Traefik 将同域 `/api/admin/` 交给 gateway。管理员通过 `ADMIN_SESSION_ID` 传递会话。登录和改密签发的会话均为 24 小时。同源管理台还会收到同一截止时间的监控 Cookie，仅发往 `/grafana/`。详见[完整流程](../../docs/WEB_INGRESS.md#grafana-鉴权)和[前端说明](../adminweb/README.md)。
 
 ## 可用功能
 
@@ -22,7 +22,7 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 角色与绑定变更 | `PutRole`、`DeleteRole`、`SetAccountRole` | root |
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
 | 定时任务 | `ManageCronJobs` | 按操作分别检查 `admin.cronjob.read`、`admin.cronjob.write`、`admin.cronjob.run` |
-| [Grafana 访问](../../infra/deploy/MONITORING.md) | `GetMonitorAccess` | 基础权限 `admin.infra.read`，可叠加 `admin.monitor.edit` 或 `admin.monitor.admin` |
+| [Grafana 访问](../../infra/deploy/MONITORING.md) | `GrafanaAuth` | 基础权限 `admin.infra.read`，可叠加 `admin.monitor.edit` 或 `admin.monitor.admin` |
 | 链路追踪 | `ListRequestTraces`、`QueryRequestTrace` | `admin.infra.traces.read` |
 | 日志检索 | `QueryLogs`、旧版 `QueryRequestLogs` | `admin.infra.logs.read` |
 | JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
@@ -30,7 +30,9 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 网关接口和限流查询 | `ListGatewayRoutes`、`GetGatewayRateLimit` | `admin.gateway.read` |
 | 修改或恢复限流 | `UpdateGatewayRateLimit`、`ResetGatewayRateLimit` | `admin.gateway.write` |
 
-除登录外，HTTP 请求通过 `ADMIN_SESSION_ID` 传递会话。网关验证后传递管理员身份，admin 仍检查账号状态、账号版本和实时权限。root 在改密后拥有全部管理权限，root 账号和角色绑定受保护。其他管理员的身份映射为 `admin:<id>`，由 permission 检查精确权限。新建管理员首次登录后须改密，授权变更在下一次权限检查时生效。角色写入、删除和授权绑定使用 permission 的版本校验。撤销绑定时传入空 `role_id` 并携带当前版本。
+除登录外，HTTP 请求通过 `ADMIN_SESSION_ID` 传递会话。网关验证后传递管理员身份，admin 按摘要核对数据库会话的归属、有效期和账号版本，并检查账号状态。root 在改密后拥有全部管理权限，root 账号和角色绑定受保护。其他管理员的身份映射为 `admin:<id>`，由 permission 检查精确权限。
+
+新建管理员首次登录后须改密，授权变更在下一次权限检查时生效。监控访问在同一次查询中检查 `admin.infra.read` 和监控附加权限，仅持有附加权限无法访问监控。角色写入、删除和授权绑定使用 permission 的版本校验。撤销绑定时传入空 `role_id` 并携带当前版本。
 
 IM 用户管理可以按账号或游标查询、改昵称、禁用与恢复、撤销现有会话。禁用时 `user` 撤销 Valkey 会话，并在数据库事务中删除会话和设备通知绑定。恢复后用户重新登录。控制的是账号及业务会话，MQTT 的连接和设备凭证由 MQTT 服务管理。
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rawhttp"
 	"github.com/nyan233/airim/service/admin/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -48,7 +49,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ChangePassword", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Logout", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Me", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "GetMonitorAccess", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "GrafanaAuth", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500, RawHttp: true},
 			{Name: "CreateAccount", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListAccounts", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "SetAccountDisabled", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -138,8 +139,8 @@ func (m *rpcHandlers) Me(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.Acco
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcHandlers) GetMonitorAccess(ctx *lrpcctx.Context, req *pb.SessionRequest) (*pb.MonitorIdentityResponse, error) {
-	response, err := m.server.GetMonitorAccess(ctx, req)
+func (m *rpcHandlers) GrafanaAuth(ctx *lrpcctx.Context, req *rawhttp.RawReq) (*rawhttp.RawRsp, error) {
+	response, err := m.server.GrafanaAuth(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

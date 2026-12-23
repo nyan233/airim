@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package airim.admin;
 import "common/error.proto";
+import "common/http.proto";
 import "options/method.proto";
 import "user/api.proto";
 import "bot/api.proto";
@@ -53,7 +54,8 @@ service admin {
   rpc Me(SessionRequest) returns (AccountResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
-  rpc GetMonitorAccess(SessionRequest) returns (MonitorIdentityResponse) {
+  rpc GrafanaAuth(airim.common.RawReq) returns (airim.common.RawRsp) {
+    option (airim.raw_http) = true;
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.rate_per_second) = 500;
     option (airim.impl_file) = "monitor.go";
@@ -344,12 +346,6 @@ message ExecuteSQLResponse {
   string last_insert_id = 7;
 }
 
-message MonitorIdentityResponse {
-  airim.common.Status status = 1;
-  string login = 2;
-  string role = 3;
-}
-
 message StorageRequest {
   string session_token = 1;
   string action = 2;
@@ -361,6 +357,7 @@ message StorageRequest {
   string media_type = 8;
   string upload_id = 9;
   string file_id = 10;
+  repeated string etags = 11;
 }
 message StorageResponse { airim.common.Status status = 1; uint64 version = 2; string json = 3; }
 

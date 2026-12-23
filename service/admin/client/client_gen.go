@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	"github.com/nyan233/airim/infra/rpc/rawhttp"
 	"github.com/nyan233/airim/service/admin/client/pb"
 )
 
@@ -111,9 +112,9 @@ func (c *Client) Me(ctx context.Context, req *pb.SessionRequest) (*pb.AccountRes
 	return response, nil
 }
 
-func (c *Client) GetMonitorAccess(ctx context.Context, req *pb.SessionRequest) (*pb.MonitorIdentityResponse, error) {
-	response := new(pb.MonitorIdentityResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetMonitorAccess", req, response, c.codec); err != nil {
+func (c *Client) GrafanaAuth(ctx context.Context, req *rawhttp.RawReq) (*rawhttp.RawRsp, error) {
+	response := new(rawhttp.RawRsp)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GrafanaAuth", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

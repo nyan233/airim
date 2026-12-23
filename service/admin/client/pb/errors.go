@@ -10,9 +10,6 @@ func (r *CronJobResponse) SetStatus(s *Status) { r.Status = s }
 func (r *StorageResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *StorageResponse) SetStatus(s *Status) { r.Status = s }
 
-func (r *MonitorIdentityResponse) RPCError() error     { return r.GetStatus().RPCError() }
-func (r *MonitorIdentityResponse) SetStatus(s *Status) { r.Status = s }
-
 func (r *ServiceConfigResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *ServiceConfigResponse) SetStatus(s *Status) { r.Status = s }
 
