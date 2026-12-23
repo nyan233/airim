@@ -4,6 +4,7 @@ package airim.storage;
 
 import "options/method.proto";
 import "common/error.proto";
+import "infra/cronjob/api.proto";
 
 option go_package = "github.com/nyan233/airim/infra/service/storage/client/pb;pb";
 
@@ -22,6 +23,10 @@ service storage {
   rpc ManageStorage(ConfigRequest) returns (ConfigResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "targets.go";
+  }
+  rpc ExecuteCronJob(airim.infra.cronjob.ExecuteRequest) returns (airim.infra.cronjob.ExecuteResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "maintenance.go";
   }
 }
 

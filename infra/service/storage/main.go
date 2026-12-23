@@ -62,7 +62,7 @@ func run(ctx context.Context) error {
 	}
 	storage.snapshot = cfg.Load
 	storage.registerMetrics(ctx)
-	storage.runJobs(ctx)
+	go storage.repairUploads(ctx)
 	go repo.outbox(ctx, storage.stats)
 	go storage.stats.watchBacklog(ctx, repo)
 	listener, err := net.Listen("tcp", net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)))

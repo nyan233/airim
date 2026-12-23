@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	"github.com/nyan233/airim/infra/service/storage/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -42,6 +43,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ConfirmUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "DeleteObject", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ManageStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ExecuteCronJob", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -63,5 +65,10 @@ func (m *rpcHandlers) DeleteObject(ctx *lrpcctx.Context, req *pb.UploadRequest) 
 
 func (m *rpcHandlers) ManageStorage(ctx *lrpcctx.Context, req *pb.ConfigRequest) (*pb.ConfigResponse, error) {
 	response, err := m.server.ManageStorage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ExecuteCronJob(ctx *lrpcctx.Context, req *pb2.ExecuteRequest) (*pb2.ExecuteResponse, error) {
+	response, err := m.server.ExecuteCronJob(ctx, req)
 	return rpcResult(ctx, response, err)
 }

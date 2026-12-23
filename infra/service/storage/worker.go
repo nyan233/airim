@@ -47,29 +47,17 @@ func (s *Server) sweep(ctx context.Context, expired bool) error {
 	return ctx.Err()
 }
 
-func (s *Server) runJobs(ctx context.Context) {
-	for _, expired := range []bool{true, false} {
-		go func() {
-			for ctx.Err() == nil {
-				job := "repair"
-				if expired {
-					job = "expire"
-				}
-				err := s.sweep(ctx, expired)
-				s.stats.job(job, err)
-				if err != nil && ctx.Err() == nil {
-					slog.WarnContext(ctx, "storage job failed", "expiration", expired)
-				}
-				delay := 10 * time.Second
-				if expired {
-					delay = time.Until(time.Now().UTC().Truncate(sweepInterval).Add(sweepInterval))
-				}
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(delay):
-				}
-			}
-		}()
+func (s *Server) repairUploads(ctx context.Context) {
+	for ctx.Err() == nil {
+		err := s.sweep(ctx, false)
+		s.stats.job("repair", err)
+		if err != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "storage repair failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
 	}
 }

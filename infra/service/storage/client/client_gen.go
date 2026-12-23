@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	"github.com/nyan233/airim/infra/service/storage/client/pb"
 )
 
@@ -58,6 +59,14 @@ func (c *Client) DeleteObject(ctx context.Context, req *pb.UploadRequest) (*pb.U
 func (c *Client) ManageStorage(ctx context.Context, req *pb.ConfigRequest) (*pb.ConfigResponse, error) {
 	response := new(pb.ConfigResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "ManageStorage", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ExecuteCronJob(ctx context.Context, req *pb2.ExecuteRequest) (*pb2.ExecuteResponse, error) {
+	response := new(pb2.ExecuteResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "ExecuteCronJob", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil
