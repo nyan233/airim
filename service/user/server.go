@@ -13,6 +13,7 @@ import (
 	database "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	permission "github.com/nyan233/airim/infra/service/permission/client"
 	"github.com/nyan233/airim/infra/session"
@@ -62,6 +63,7 @@ type Server struct {
 	qrTTL          time.Duration
 	store          Store
 	orm            *database.ORM
+	notifications  *mq.Notifications[model.PolicyOutbox]
 	mqtt           *mqtt.Client
 	groups         *group.Client
 	mqttURL        string
@@ -129,6 +131,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	}
 	server.closeSessions = sessions.Close
 	server.mqttURL = mqttURL
+	server.notifications = mq.NewNotifications(mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), ServiceName, policyEvent)
 	server.mqtt = mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))
 	server.groups = group.NewClient(os.Getenv("AIRIM_GROUP_ADDR"))
 	metrics.Register(ctx,

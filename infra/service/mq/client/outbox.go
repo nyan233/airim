@@ -20,28 +20,48 @@ func (w OutboxWake) Notify() {
 	}
 }
 
+// Run drains on startup, then only on a commit or after a failed attempt.
 func (w OutboxWake) Run(ctx context.Context, name string, flush func(context.Context) (bool, error)) {
-	tick := time.NewTicker(5 * time.Second)
-	defer tick.Stop()
-	for ctx.Err() == nil {
+	w.RunAt(ctx, name, func(ctx context.Context) (time.Time, error) {
 		more, err := flush(ctx)
+		if more {
+			return time.Now(), err
+		}
+		return time.Time{}, err
+	})
+}
+
+// RunAt drains once at startup, then waits for a commit, a known due record or
+// a failed attempt. A zero deadline leaves no timer running while idle.
+func (w OutboxWake) RunAt(ctx context.Context, name string, flush func(context.Context) (time.Time, error)) {
+	for ctx.Err() == nil {
+		next, err := flush(ctx)
 		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			slog.WarnContext(ctx, "publish outbox", "name", name, "error", err)
+			next = time.Now().Add(2 * time.Second)
+		}
+		if next.IsZero() {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(time.Second):
+			case <-w:
 			}
 			continue
 		}
-		if more {
+		if !time.Now().Before(next) {
 			continue
 		}
+		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
 		case <-w:
-		case <-tick.C:
+			timer.Stop()
+		case <-timer.C:
 		}
 	}
 }

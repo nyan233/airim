@@ -9,7 +9,7 @@
 | 各副本刷新本机状态、监听连接或处理本地文件 | 各实例独立执行 |
 | 已经由事件触发或按记录并发领取的工作 | 先评估周期扫描是否仍有必要，保留业务现有的幂等和并发控制 |
 
-现有后台任务仅作[现状盘点](#现有任务盘点)，本方案不预置任务，也不改变现有执行周期。
+默认启用消息流收尾和上传过期两条[维护计划](#现有任务盘点)。两项都是单执行器，时间和启停状态可以在管理台修改。
 
 ## 服务与数据归属
 
@@ -147,18 +147,33 @@ flowchart LR
 
 ## 现有任务盘点
 
-下表按当前后端手写代码整理，仅记录现状。**各服务是否仍需要这些任务，待逐项梳理后再决定。** 表中任务不会自动注册到 cronjob。已有的短周期扫描也不应为了接入而直接改成每分钟运行。
+### 已接入的维护计划
 
-| 服务 | 当前周期性工作 | 评估时需保留的上下文 |
+[启动初始化](service/cronjob/maintenance.go)按 `job_key` 创建缺失的计划。三个默认计划的 `job_key` 和 `job_type` 相同，时区为 UTC，执行器数量固定为 1，参数为 `{}`，超时为 3600 秒。重启、扩容、换主均保留管理员已编辑、暂停或归档的记录。归档不再使用该键，仍可用相同类型另建计划。
+
+| 任务 | 默认表达式 | 执行方式 |
 | --- | --- | --- |
-| [group](../service/group/subscriptions.go) | 启动时及每 30 秒扫描待刷新订阅 | 群成员变更也会唤醒本地处理，需单独评估崩溃后的补偿需求 |
-| [bot](../service/bot/delivery.go) | 每分钟清理过期流式投递，每 200 ms 领取 Webhook | Webhook 已按记录抢占，[SSE 连接检查](../service/bot/sse.go)跟随本地连接 |
-| [message](../service/message/blocks.go) | 启动时及本地零点关闭超时消息流，失败后 1 分钟重试 | [Bot 事件投递](../service/message/bot_events.go)正常间隔 200 ms，失败后 5 秒重试。[推送补发](../service/message/direct.go)依赖启动和事件唤醒 |
-| [storage](service/storage/worker.go) | 启动及 UTC 每 6 小时清理过期上传，修复间隔 10 秒，事件投递间隔 1 秒 | 修复已有记录租约。投递失败后间隔 10 秒。[积压指标](service/storage/metrics.go)每分钟本地采样 |
-| [contact](../service/contact/delivery.go) | 每 500 ms 扫描好友通知 Outbox | 多副本可能读取同一批待投递记录 |
-| [timeline](../service/timeline/delivery.go) | 每 500 ms 扫描朋友圈事件 Outbox | 存在按好友分页推送的耗时操作 |
-| [user](../service/user/policy_delivery.go) | 每秒扫描关系策略通知 | 提交后发送失效提示，失败后延后重试 |
-| [media](../service/media/worker.go) | 每秒扫描待验证和恢复的文件 | 通过条件更新按记录领取，支持并发处理 |
+| [message.expire_streams](../service/message/maintenance.go) | `0 0 * * *` | 每天零点为首块写入已满 24 小时且未撤回、未结束的消息流补写结束块。写入窗口独立校验，扫描延迟不延长写权限 |
+| [storage.expire_uploads](service/storage/maintenance.go) | `0 */6 * * *` | 每 6 小时扫描已到期且尚未传齐的上传，更新状态并安排清理。后续对象清理沿用记录级租约 |
+| [media.recover_uploads](../service/media/maintenance.go) | `*/5 * * * *` | 每 5 分钟由一个 Media 副本分批复核到期的上传，接管租约过期的验证并重试清理拒绝的文件 |
+
+主调度器派发内部 `ExecuteCronJob`，数据仍由各自服务处理。Message 在事务中复核消息状态，Storage 用记录版本和租约避免重复处理。首次创建从下一个计划点开始，升级后如需立即补扫可在管理台运行一次。持久化的计划有漏跑时仍按最近一个计划点补偿。
+
+### 事件触发与失败恢复
+
+- [User](../service/user/policy_delivery.go)、[Contact](../service/contact/delivery.go) 和 [Timeline](../service/timeline/delivery.go) 在事务成功后把提示批量发布给 MQ，由各自的内部订阅回调投递 MQTT。沿用事件 ID，只有未确认的提示进入本服务的补发表。启动时处理旧记录，失败后唤醒重试，空闲时不查表。业务提交与 MQ 交接之间若进程退出，实时提示可能丢失，客户端通过关系和收件箱同步恢复。
+- User 仅在拉黑状态变化时发送两条无正文的 `timeline.invalidated`，供双方刷新可见性。置顶、免打扰、隐藏等变更不触发。
+- [Storage](service/storage/events.go) 在确认或过期状态提交后向 `storage.uploads` 发布事件，启动和失败时补发未确认记录。[Media](../service/media/worker.go) 通过 `media-uploads` 订阅按上传 ID 唤醒验证。每 5 分钟的恢复计划负责漏发、异常中断和清理重试。
+- [Bot](../service/bot/webhook_queue.go) 直接发布消息事件，其余变更提交后唤醒发布。启动、失败或已知租约到期触发恢复。授权被替换或撤销时直接收尾，授权自然过期后由 Message 处理未结束的流。
+- [Message](../service/message/bot_events.go) 在提交后直接通知 Bot。[推送补偿](../service/message/direct.go) 在启动和发布失败时唤醒。
+
+### 其他周期性工作
+
+| 服务 | 当前工作 | 触发原因 |
+| --- | --- | --- |
+| [group](../service/group/subscriptions.go) | 启动、成员变更和 30 秒补扫 | 刷新待处理的群订阅、通知成员并完成投递模式切换 |
+| [call](../service/call/delivery.go) | 每 500 ms 处理到期通话 | 邀请重试、通话超时、通话记录补写 |
+| [storage](service/storage/worker.go) | 每轮修复后等 10 秒 | 修复中断写入、清理对象。[积压指标](service/storage/metrics.go)每分钟采样 |
 | [gateway](service/gateway/main.go) | 每 2 秒刷新路由目录 | 各副本使用本地快照 |
 | [mq](service/mq/delivery.go) | 每 100 ms 异步刷盘，每 5 秒维护日志 | 依赖节点本地日志、确认位置和持久化状态 |
 

@@ -9,6 +9,7 @@ package pb
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
 	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
+	pb "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -639,7 +640,7 @@ var File_infra_storage_storage_proto protoreflect.FileDescriptor
 
 const file_infra_storage_storage_proto_rawDesc = "" +
 	"\n" +
-	"\x1binfra/storage/storage.proto\x12\rairim.storage\x1a\x14options/method.proto\x1a\x12common/error.proto\"\x83\x02\n" +
+	"\x1binfra/storage/storage.proto\x12\rairim.storage\x1a\x14options/method.proto\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\"\x83\x02\n" +
 	"\x12ApplyUploadRequest\x12\x16\n" +
 	"\x04size\x18\x01 \x01(\x03B\x02\x18\x01R\x04size\x12\x1d\n" +
 	"\n" +
@@ -699,13 +700,14 @@ const file_infra_storage_storage_proto_rawDesc = "" +
 	"\x11STORAGE_NOT_FOUND\x10\x92N\x12\x15\n" +
 	"\x10STORAGE_CONFLICT\x10\x93N\x12\x18\n" +
 	"\x13STORAGE_UNAVAILABLE\x10\x94N\x12\x14\n" +
-	"\x0fSTORAGE_EXPIRED\x10\x95N2\xf4\x02\n" +
+	"\x0fSTORAGE_EXPIRED\x10\x95N2\xe9\x03\n" +
 	"\astorage\x12Z\n" +
 	"\vApplyUpload\x12!.airim.storage.ApplyUploadRequest\x1a\".airim.storage.ApplyUploadResponse\"\x04\xd0\xf3\x18\x01\x12P\n" +
 	"\rConfirmUpload\x12\x1c.airim.storage.UploadRequest\x1a\x1b.airim.storage.UploadResult\"\x04\xd0\xf3\x18\x01\x12O\n" +
 	"\fDeleteObject\x12\x1c.airim.storage.UploadRequest\x1a\x1b.airim.storage.UploadResult\"\x04\xd0\xf3\x18\x01\x12`\n" +
 	"\rManageStorage\x12\x1c.airim.storage.ConfigRequest\x1a\x1d.airim.storage.ConfigResponse\"\x12\xca\xf3\x18\n" +
-	"targets.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x01B=Z;github.com/nyan233/airim/infra/service/storage/client/pb;pbb\x06proto3"
+	"targets.go\xd0\xf3\x18\x01\x12s\n" +
+	"\x0eExecuteCronJob\x12#.airim.infra.cronjob.ExecuteRequest\x1a$.airim.infra.cronjob.ExecuteResponse\"\x16\xca\xf3\x18\x0emaintenance.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x01B=Z;github.com/nyan233/airim/infra/service/storage/client/pb;pbb\x06proto3"
 
 var (
 	file_infra_storage_storage_proto_rawDescOnce sync.Once
@@ -731,25 +733,29 @@ var file_infra_storage_storage_proto_goTypes = []any{
 	(*ConfigRequest)(nil),       // 6: airim.storage.ConfigRequest
 	(*ConfigResponse)(nil),      // 7: airim.storage.ConfigResponse
 	(*rpcerror.Status)(nil),     // 8: airim.common.Status
+	(*pb.ExecuteRequest)(nil),   // 9: airim.infra.cronjob.ExecuteRequest
+	(*pb.ExecuteResponse)(nil),  // 10: airim.infra.cronjob.ExecuteResponse
 }
 var file_infra_storage_storage_proto_depIdxs = []int32{
-	8, // 0: airim.storage.ApplyUploadResponse.status:type_name -> airim.common.Status
-	2, // 1: airim.storage.ApplyUploadResponse.parts:type_name -> airim.storage.Part
-	8, // 2: airim.storage.UploadResult.status:type_name -> airim.common.Status
-	8, // 3: airim.storage.ConfigResponse.status:type_name -> airim.common.Status
-	1, // 4: airim.storage.storage.ApplyUpload:input_type -> airim.storage.ApplyUploadRequest
-	4, // 5: airim.storage.storage.ConfirmUpload:input_type -> airim.storage.UploadRequest
-	4, // 6: airim.storage.storage.DeleteObject:input_type -> airim.storage.UploadRequest
-	6, // 7: airim.storage.storage.ManageStorage:input_type -> airim.storage.ConfigRequest
-	3, // 8: airim.storage.storage.ApplyUpload:output_type -> airim.storage.ApplyUploadResponse
-	5, // 9: airim.storage.storage.ConfirmUpload:output_type -> airim.storage.UploadResult
-	5, // 10: airim.storage.storage.DeleteObject:output_type -> airim.storage.UploadResult
-	7, // 11: airim.storage.storage.ManageStorage:output_type -> airim.storage.ConfigResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8,  // 0: airim.storage.ApplyUploadResponse.status:type_name -> airim.common.Status
+	2,  // 1: airim.storage.ApplyUploadResponse.parts:type_name -> airim.storage.Part
+	8,  // 2: airim.storage.UploadResult.status:type_name -> airim.common.Status
+	8,  // 3: airim.storage.ConfigResponse.status:type_name -> airim.common.Status
+	1,  // 4: airim.storage.storage.ApplyUpload:input_type -> airim.storage.ApplyUploadRequest
+	4,  // 5: airim.storage.storage.ConfirmUpload:input_type -> airim.storage.UploadRequest
+	4,  // 6: airim.storage.storage.DeleteObject:input_type -> airim.storage.UploadRequest
+	6,  // 7: airim.storage.storage.ManageStorage:input_type -> airim.storage.ConfigRequest
+	9,  // 8: airim.storage.storage.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
+	3,  // 9: airim.storage.storage.ApplyUpload:output_type -> airim.storage.ApplyUploadResponse
+	5,  // 10: airim.storage.storage.ConfirmUpload:output_type -> airim.storage.UploadResult
+	5,  // 11: airim.storage.storage.DeleteObject:output_type -> airim.storage.UploadResult
+	7,  // 12: airim.storage.storage.ManageStorage:output_type -> airim.storage.ConfigResponse
+	10, // 13: airim.storage.storage.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
+	9,  // [9:14] is the sub-list for method output_type
+	4,  // [4:9] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_infra_storage_storage_proto_init() }

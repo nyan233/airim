@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb3 "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/media/client/pb"
 )
@@ -107,6 +108,14 @@ func (c *Client) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest
 func (c *Client) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentRequest) (*pb.AssetResponse, error) {
 	response := new(pb.AssetResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "media", "CheckAttachment", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ExecuteCronJob(ctx context.Context, req *pb3.ExecuteRequest) (*pb3.ExecuteResponse, error) {
+	response := new(pb3.ExecuteResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "media", "ExecuteCronJob", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

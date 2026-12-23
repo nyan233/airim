@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/mq/api.pb.dart' as $1;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -4394,6 +4395,10 @@ class userApi {
           $pb.ClientContext? ctx, AdminDisableInvitationCodeRequest request) =>
       _client.invoke<InvitationCodeResponse>(ctx, 'user',
           'AdminDisableInvitationCode', request, InvitationCodeResponse());
+  $async.Future<$1.DeliveryResponse> handleNotification(
+          $pb.ClientContext? ctx, $1.DeliveryRequest request) =>
+      _client.invoke<$1.DeliveryResponse>(
+          ctx, 'user', 'HandleNotification', request, $1.DeliveryResponse());
 }
 
 const $core.bool _omitFieldNames =

@@ -9,6 +9,7 @@ package pb
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
 	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
+	pb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -37,6 +38,7 @@ const (
 	ErrorCode_USER_INVITATION_CODE_USED     ErrorCode = 10007
 	ErrorCode_USER_INVITATION_CODE_DISABLED ErrorCode = 10008
 	ErrorCode_USER_PRESENCE_BUSY            ErrorCode = 10009
+	ErrorCode_USER_PUSH_RETRY               ErrorCode = 10010
 )
 
 // Enum value maps for ErrorCode.
@@ -53,6 +55,7 @@ var (
 		10007: "USER_INVITATION_CODE_USED",
 		10008: "USER_INVITATION_CODE_DISABLED",
 		10009: "USER_PRESENCE_BUSY",
+		10010: "USER_PUSH_RETRY",
 	}
 	ErrorCode_value = map[string]int32{
 		"USER_ERROR_CODE_UNSPECIFIED":   0,
@@ -66,6 +69,7 @@ var (
 		"USER_INVITATION_CODE_USED":     10007,
 		"USER_INVITATION_CODE_DISABLED": 10008,
 		"USER_PRESENCE_BUSY":            10009,
+		"USER_PUSH_RETRY":               10010,
 	}
 )
 
@@ -3156,7 +3160,7 @@ var File_user_api_proto protoreflect.FileDescriptor
 const file_user_api_proto_rawDesc = "" +
 	"\n" +
 	"\x0euser/api.proto\x12\n" +
-	"airim.user\x1a\x12common/error.proto\x1a\x14options/method.proto\"\x91\x02\n" +
+	"airim.user\x1a\x12common/error.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\x91\x02\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -3411,7 +3415,7 @@ const file_user_api_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\x04 \x01(\tR\tavatarUrl*\xf0\x02\n" +
+	"avatar_url\x18\x04 \x01(\tR\tavatarUrl*\x86\x03\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bUSER_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15USER_INVALID_ARGUMENT\x10\x90N\x12\x19\n" +
@@ -3423,7 +3427,8 @@ const file_user_api_proto_rawDesc = "" +
 	"\x1cUSER_INVITATION_CODE_INVALID\x10\x96N\x12\x1e\n" +
 	"\x19USER_INVITATION_CODE_USED\x10\x97N\x12\"\n" +
 	"\x1dUSER_INVITATION_CODE_DISABLED\x10\x98N\x12\x17\n" +
-	"\x12USER_PRESENCE_BUSY\x10\x99N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\fUSER_SUCCESS*\vUSER_SYSTEM2\xf5\x13\n" +
+	"\x12USER_PRESENCE_BUSY\x10\x99N\x12\x14\n" +
+	"\x0fUSER_PUSH_RETRY\x10\x9aN\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\fUSER_SUCCESS*\vUSER_SYSTEM2\xde\x14\n" +
 	"\x04user\x12d\n" +
 	"\x10CreateBotAccount\x12#.airim.user.CreateBotAccountRequest\x1a\x1b.airim.user.ProfileResponse\"\x0e\xca\xf3\x18\x06bot.go\xd0\xf3\x18\x01\x12K\n" +
 	"\bRegister\x12\x1b.airim.user.RegisterRequest\x1a\x18.airim.user.AuthResponse\"\b\xd0\xf3\x18\x02\x88\xf4\x18\x01\x12E\n" +
@@ -3452,7 +3457,8 @@ const file_user_api_proto_rawDesc = "" +
 	"\x0fAdminUpdateUser\x12\".airim.user.AdminUpdateUserRequest\x1a\x1d.airim.user.AdminUserResponse\"\x04\xd0\xf3\x18\x01\x12z\n" +
 	"\x1cAdminGenerateInvitationCodes\x12/.airim.user.AdminGenerateInvitationCodesRequest\x1a#.airim.user.InvitationCodesResponse\"\x04\xd0\xf3\x18\x01\x12r\n" +
 	"\x18AdminListInvitationCodes\x12+.airim.user.AdminListInvitationCodesRequest\x1a#.airim.user.InvitationCodesResponse\"\x04\xd0\xf3\x18\x01\x12u\n" +
-	"\x1aAdminDisableInvitationCode\x12-.airim.user.AdminDisableInvitationCodeRequest\x1a\".airim.user.InvitationCodeResponse\"\x04\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
+	"\x1aAdminDisableInvitationCode\x12-.airim.user.AdminDisableInvitationCodeRequest\x1a\".airim.user.InvitationCodeResponse\"\x04\xd0\xf3\x18\x01\x12g\n" +
+	"\x12HandleNotification\x12\x19.airim.mq.DeliveryRequest\x1a\x1a.airim.mq.DeliveryResponse\"\x1a\xca\xf3\x18\x12policy_delivery.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
 
 var (
 	file_user_api_proto_rawDescOnce sync.Once
@@ -3520,6 +3526,8 @@ var file_user_api_proto_goTypes = []any{
 	(*CreateBotAccountRequest)(nil),             // 48: airim.user.CreateBotAccountRequest
 	nil,                                         // 49: airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
 	(*rpcerror.Status)(nil),                     // 50: airim.common.Status
+	(*pb.DeliveryRequest)(nil),                  // 51: airim.mq.DeliveryRequest
+	(*pb.DeliveryResponse)(nil),                 // 52: airim.mq.DeliveryResponse
 }
 var file_user_api_proto_depIdxs = []int32{
 	1,  // 0: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
@@ -3578,34 +3586,36 @@ var file_user_api_proto_depIdxs = []int32{
 	35, // 53: airim.user.user.AdminGenerateInvitationCodes:input_type -> airim.user.AdminGenerateInvitationCodesRequest
 	36, // 54: airim.user.user.AdminListInvitationCodes:input_type -> airim.user.AdminListInvitationCodesRequest
 	37, // 55: airim.user.user.AdminDisableInvitationCode:input_type -> airim.user.AdminDisableInvitationCodeRequest
-	8,  // 56: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
-	4,  // 57: airim.user.user.Register:output_type -> airim.user.AuthResponse
-	4,  // 58: airim.user.user.Login:output_type -> airim.user.AuthResponse
-	6,  // 59: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
-	41, // 60: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
-	44, // 61: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
-	8,  // 62: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
-	47, // 63: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
-	8,  // 64: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
-	10, // 65: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
-	8,  // 66: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
-	13, // 67: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
-	8,  // 68: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
-	17, // 69: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
-	19, // 70: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
-	4,  // 71: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
-	23, // 72: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	23, // 73: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	33, // 74: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
-	25, // 75: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
-	30, // 76: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
-	31, // 77: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
-	30, // 78: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
-	38, // 79: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	38, // 80: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	39, // 81: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
-	56, // [56:82] is the sub-list for method output_type
-	30, // [30:56] is the sub-list for method input_type
+	51, // 56: airim.user.user.HandleNotification:input_type -> airim.mq.DeliveryRequest
+	8,  // 57: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
+	4,  // 58: airim.user.user.Register:output_type -> airim.user.AuthResponse
+	4,  // 59: airim.user.user.Login:output_type -> airim.user.AuthResponse
+	6,  // 60: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
+	41, // 61: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
+	44, // 62: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
+	8,  // 63: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
+	47, // 64: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
+	8,  // 65: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
+	10, // 66: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
+	8,  // 67: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
+	13, // 68: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
+	8,  // 69: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
+	17, // 70: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
+	19, // 71: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
+	4,  // 72: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
+	23, // 73: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	23, // 74: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	33, // 75: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
+	25, // 76: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
+	30, // 77: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
+	31, // 78: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
+	30, // 79: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
+	38, // 80: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	38, // 81: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	39, // 82: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
+	52, // 83: airim.user.user.HandleNotification:output_type -> airim.mq.DeliveryResponse
+	57, // [57:84] is the sub-list for method output_type
+	30, // [30:57] is the sub-list for method input_type
 	30, // [30:30] is the sub-list for extension type_name
 	30, // [30:30] is the sub-list for extension extendee
 	0,  // [0:30] is the sub-list for field type_name

@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/mq/api.pb.dart' as $1;
 import 'api.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -3193,6 +3194,10 @@ class timelineApi {
           $pb.ClientContext? ctx, AuthorizeMediaRequest request) =>
       _client.invoke<AuthorizeMediaResponse>(
           ctx, 'timeline', 'AuthorizeMedia', request, AuthorizeMediaResponse());
+  $async.Future<$1.DeliveryResponse> handleNotification(
+          $pb.ClientContext? ctx, $1.DeliveryRequest request) =>
+      _client.invoke<$1.DeliveryResponse>(ctx, 'timeline', 'HandleNotification',
+          request, $1.DeliveryResponse());
 }
 
 const $core.bool _omitFieldNames =

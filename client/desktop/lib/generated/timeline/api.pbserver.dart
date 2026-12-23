@@ -15,83 +15,88 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $1;
+import '../infra/mq/api.pb.dart' as $1;
+import 'api.pb.dart' as $2;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class timelineServiceBase extends $pb.GeneratedService {
-  $async.Future<$1.SettingsResponse> getSettings(
-      $pb.ServerContext ctx, $1.SettingsRequest request);
-  $async.Future<$1.SettingsResponse> setSettings(
-      $pb.ServerContext ctx, $1.SetSettingsRequest request);
-  $async.Future<$1.PermissionResponse> getPeerPermission(
-      $pb.ServerContext ctx, $1.PeerPermissionRequest request);
-  $async.Future<$1.PermissionResponse> setPeerPermission(
-      $pb.ServerContext ctx, $1.SetPeerPermissionRequest request);
-  $async.Future<$1.PostResponse> publishPost(
-      $pb.ServerContext ctx, $1.PublishPostRequest request);
-  $async.Future<$1.PostResponse> revokePost(
-      $pb.ServerContext ctx, $1.RevokePostRequest request);
-  $async.Future<$1.PostResponse> getPost(
-      $pb.ServerContext ctx, $1.GetPostRequest request);
-  $async.Future<$1.FeedResponse> listFeed(
-      $pb.ServerContext ctx, $1.ListFeedRequest request);
-  $async.Future<$1.FeedResponse> listUserPosts(
-      $pb.ServerContext ctx, $1.ListUserPostsRequest request);
-  $async.Future<$1.InteractionsResponse> listLikes(
-      $pb.ServerContext ctx, $1.ListInteractionsRequest request);
-  $async.Future<$1.InteractionsResponse> listComments(
-      $pb.ServerContext ctx, $1.ListInteractionsRequest request);
-  $async.Future<$1.InteractionResponse> setLike(
-      $pb.ServerContext ctx, $1.SetLikeRequest request);
-  $async.Future<$1.InteractionResponse> addComment(
-      $pb.ServerContext ctx, $1.AddCommentRequest request);
-  $async.Future<$1.NotificationsResponse> listNotifications(
-      $pb.ServerContext ctx, $1.ListNotificationsRequest request);
-  $async.Future<$1.NotificationsResponse> markNotificationsRead(
-      $pb.ServerContext ctx, $1.MarkNotificationsReadRequest request);
-  $async.Future<$1.VisibilityResponse> checkVisibility(
-      $pb.ServerContext ctx, $1.CheckVisibilityRequest request);
-  $async.Future<$1.AuthorizeMediaResponse> authorizeMedia(
-      $pb.ServerContext ctx, $1.AuthorizeMediaRequest request);
+  $async.Future<$2.SettingsResponse> getSettings(
+      $pb.ServerContext ctx, $2.SettingsRequest request);
+  $async.Future<$2.SettingsResponse> setSettings(
+      $pb.ServerContext ctx, $2.SetSettingsRequest request);
+  $async.Future<$2.PermissionResponse> getPeerPermission(
+      $pb.ServerContext ctx, $2.PeerPermissionRequest request);
+  $async.Future<$2.PermissionResponse> setPeerPermission(
+      $pb.ServerContext ctx, $2.SetPeerPermissionRequest request);
+  $async.Future<$2.PostResponse> publishPost(
+      $pb.ServerContext ctx, $2.PublishPostRequest request);
+  $async.Future<$2.PostResponse> revokePost(
+      $pb.ServerContext ctx, $2.RevokePostRequest request);
+  $async.Future<$2.PostResponse> getPost(
+      $pb.ServerContext ctx, $2.GetPostRequest request);
+  $async.Future<$2.FeedResponse> listFeed(
+      $pb.ServerContext ctx, $2.ListFeedRequest request);
+  $async.Future<$2.FeedResponse> listUserPosts(
+      $pb.ServerContext ctx, $2.ListUserPostsRequest request);
+  $async.Future<$2.InteractionsResponse> listLikes(
+      $pb.ServerContext ctx, $2.ListInteractionsRequest request);
+  $async.Future<$2.InteractionsResponse> listComments(
+      $pb.ServerContext ctx, $2.ListInteractionsRequest request);
+  $async.Future<$2.InteractionResponse> setLike(
+      $pb.ServerContext ctx, $2.SetLikeRequest request);
+  $async.Future<$2.InteractionResponse> addComment(
+      $pb.ServerContext ctx, $2.AddCommentRequest request);
+  $async.Future<$2.NotificationsResponse> listNotifications(
+      $pb.ServerContext ctx, $2.ListNotificationsRequest request);
+  $async.Future<$2.NotificationsResponse> markNotificationsRead(
+      $pb.ServerContext ctx, $2.MarkNotificationsReadRequest request);
+  $async.Future<$2.VisibilityResponse> checkVisibility(
+      $pb.ServerContext ctx, $2.CheckVisibilityRequest request);
+  $async.Future<$2.AuthorizeMediaResponse> authorizeMedia(
+      $pb.ServerContext ctx, $2.AuthorizeMediaRequest request);
+  $async.Future<$1.DeliveryResponse> handleNotification(
+      $pb.ServerContext ctx, $1.DeliveryRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'GetSettings':
-        return $1.SettingsRequest();
+        return $2.SettingsRequest();
       case 'SetSettings':
-        return $1.SetSettingsRequest();
+        return $2.SetSettingsRequest();
       case 'GetPeerPermission':
-        return $1.PeerPermissionRequest();
+        return $2.PeerPermissionRequest();
       case 'SetPeerPermission':
-        return $1.SetPeerPermissionRequest();
+        return $2.SetPeerPermissionRequest();
       case 'PublishPost':
-        return $1.PublishPostRequest();
+        return $2.PublishPostRequest();
       case 'RevokePost':
-        return $1.RevokePostRequest();
+        return $2.RevokePostRequest();
       case 'GetPost':
-        return $1.GetPostRequest();
+        return $2.GetPostRequest();
       case 'ListFeed':
-        return $1.ListFeedRequest();
+        return $2.ListFeedRequest();
       case 'ListUserPosts':
-        return $1.ListUserPostsRequest();
+        return $2.ListUserPostsRequest();
       case 'ListLikes':
-        return $1.ListInteractionsRequest();
+        return $2.ListInteractionsRequest();
       case 'ListComments':
-        return $1.ListInteractionsRequest();
+        return $2.ListInteractionsRequest();
       case 'SetLike':
-        return $1.SetLikeRequest();
+        return $2.SetLikeRequest();
       case 'AddComment':
-        return $1.AddCommentRequest();
+        return $2.AddCommentRequest();
       case 'ListNotifications':
-        return $1.ListNotificationsRequest();
+        return $2.ListNotificationsRequest();
       case 'MarkNotificationsRead':
-        return $1.MarkNotificationsReadRequest();
+        return $2.MarkNotificationsReadRequest();
       case 'CheckVisibility':
-        return $1.CheckVisibilityRequest();
+        return $2.CheckVisibilityRequest();
       case 'AuthorizeMedia':
-        return $1.AuthorizeMediaRequest();
+        return $2.AuthorizeMediaRequest();
+      case 'HandleNotification':
+        return $1.DeliveryRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -101,40 +106,42 @@ abstract class timelineServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'GetSettings':
-        return getSettings(ctx, request as $1.SettingsRequest);
+        return getSettings(ctx, request as $2.SettingsRequest);
       case 'SetSettings':
-        return setSettings(ctx, request as $1.SetSettingsRequest);
+        return setSettings(ctx, request as $2.SetSettingsRequest);
       case 'GetPeerPermission':
-        return getPeerPermission(ctx, request as $1.PeerPermissionRequest);
+        return getPeerPermission(ctx, request as $2.PeerPermissionRequest);
       case 'SetPeerPermission':
-        return setPeerPermission(ctx, request as $1.SetPeerPermissionRequest);
+        return setPeerPermission(ctx, request as $2.SetPeerPermissionRequest);
       case 'PublishPost':
-        return publishPost(ctx, request as $1.PublishPostRequest);
+        return publishPost(ctx, request as $2.PublishPostRequest);
       case 'RevokePost':
-        return revokePost(ctx, request as $1.RevokePostRequest);
+        return revokePost(ctx, request as $2.RevokePostRequest);
       case 'GetPost':
-        return getPost(ctx, request as $1.GetPostRequest);
+        return getPost(ctx, request as $2.GetPostRequest);
       case 'ListFeed':
-        return listFeed(ctx, request as $1.ListFeedRequest);
+        return listFeed(ctx, request as $2.ListFeedRequest);
       case 'ListUserPosts':
-        return listUserPosts(ctx, request as $1.ListUserPostsRequest);
+        return listUserPosts(ctx, request as $2.ListUserPostsRequest);
       case 'ListLikes':
-        return listLikes(ctx, request as $1.ListInteractionsRequest);
+        return listLikes(ctx, request as $2.ListInteractionsRequest);
       case 'ListComments':
-        return listComments(ctx, request as $1.ListInteractionsRequest);
+        return listComments(ctx, request as $2.ListInteractionsRequest);
       case 'SetLike':
-        return setLike(ctx, request as $1.SetLikeRequest);
+        return setLike(ctx, request as $2.SetLikeRequest);
       case 'AddComment':
-        return addComment(ctx, request as $1.AddCommentRequest);
+        return addComment(ctx, request as $2.AddCommentRequest);
       case 'ListNotifications':
-        return listNotifications(ctx, request as $1.ListNotificationsRequest);
+        return listNotifications(ctx, request as $2.ListNotificationsRequest);
       case 'MarkNotificationsRead':
         return markNotificationsRead(
-            ctx, request as $1.MarkNotificationsReadRequest);
+            ctx, request as $2.MarkNotificationsReadRequest);
       case 'CheckVisibility':
-        return checkVisibility(ctx, request as $1.CheckVisibilityRequest);
+        return checkVisibility(ctx, request as $2.CheckVisibilityRequest);
       case 'AuthorizeMedia':
-        return authorizeMedia(ctx, request as $1.AuthorizeMediaRequest);
+        return authorizeMedia(ctx, request as $2.AuthorizeMediaRequest);
+      case 'HandleNotification':
+        return handleNotification(ctx, request as $1.DeliveryRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

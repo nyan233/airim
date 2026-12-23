@@ -2,10 +2,10 @@ package timeline
 
 import (
 	"context"
-	"log/slog"
-	"time"
+	"strconv"
 
 	db "github.com/nyan233/airim/infra/database"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
 	"github.com/nyan233/airim/service/timeline/client/model"
@@ -14,55 +14,82 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func (s *Server) deferHint(ctx context.Context, row *model.Outbox) error {
+	_, err := s.db.Insert(ctx, row)
+	return err
+}
+
+func (s *Server) StartDelivery(ctx context.Context) {
+	go s.notifications.Run(ctx, func(ctx context.Context) ([]model.Outbox, error) {
+		var rows []model.Outbox
+		limit := uint32(64)
+		err := s.db.Select(ctx, &rows, db.Query{Order: []db.Order{{Column: "due_at_ms"}, {Column: "event_id"}}, Limit: &limit})
+		return rows, err
+	}, func(ctx context.Context, row *model.Outbox) error {
+		_, err := s.db.Delete(ctx, row, eq("event_id", row.EventId))
+		return err
+	})
+}
+
 func (q *query) queue(kind string, recipient, author int64, post, notification string) error {
 	id, err := randomID()
 	if err != nil {
 		return err
 	}
-	_, err = q.tx.Insert(q.ctx, &model.Outbox{EventId: id, EventType: kind, RecipientId: recipient, AuthorId: author, PostId: post, NotificationId: notification, DueAtMs: q.at})
-	return err
+	q.hints = append(q.hints, model.Outbox{EventId: id, EventType: kind, RecipientId: recipient, AuthorId: author, PostId: post, NotificationId: notification, DueAtMs: q.at})
+	return nil
 }
 
-func (s *Server) StartDelivery(ctx context.Context) {
-	go func() {
-		ticker := time.NewTicker(500 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				s.deliverBatch(ctx)
-			}
-		}
-	}()
-}
-
-func (s *Server) deliverBatch(ctx context.Context) {
-	size := uint32(32)
-	var rows []model.Outbox
-	err := s.db.Select(ctx, &rows, db.Query{Where: []db.Where{{Column: "due_at_ms", Comparison: db.LessOrEqual, Value: s.now().UnixMilli()}}, Order: []db.Order{{Column: "due_at_ms"}}, Limit: &size})
+// The broker receives references only. Resolve the audience and recheck
+// visibility at delivery time, including after a retry.
+func notificationEvent(row model.Outbox) (*mqpb.Message, error) {
+	data, err := proto.Marshal(&pb.ModelOutbox{RecipientId: row.RecipientId, AuthorId: row.AuthorId, PostId: row.PostId, NotificationId: row.NotificationId})
 	if err != nil {
-		slog.WarnContext(ctx, "load timeline events", "error", err)
-		return
+		return nil, err
 	}
-	for _, row := range rows {
-		if ctx.Err() != nil {
-			return
-		}
-		attempt, cancel := context.WithTimeout(ctx, 30*time.Second)
-		err = s.deliver(attempt, row)
-		cancel()
-		if err != nil {
-			slog.WarnContext(ctx, "deliver timeline event", "error", err)
-			_, err = s.db.Update(ctx, &row, db.Set{"due_at_ms": s.now().Add(5 * time.Second).UnixMilli()}, eq("event_id", row.EventId))
-		} else {
-			_, err = s.db.Delete(ctx, &row, eq("event_id", row.EventId))
-		}
-		if err != nil {
-			slog.WarnContext(ctx, "update timeline outbox", "error", err)
-		}
+	return &mqpb.Message{EventId: row.EventId, EventType: row.EventType, PartitionKey: strconv.FormatInt(row.AuthorId, 10), Payload: data}, nil
+}
+
+func (s *Server) HandleNotification(ctx context.Context, req *mqpb.DeliveryRequest) (*mqpb.DeliveryResponse, error) {
+	m, err := s.notifications.Message(ctx, req)
+	if err != nil {
+		return nil, err
 	}
+	row, err := decodeNotification(m)
+	if err != nil {
+		return nil, err
+	}
+	err = s.deliver(ctx, *row)
+
+	out := &mqpb.DeliveryResponse{Status: &pb.Status{Source: ServiceName}}
+	if err != nil {
+		out.Retryable = true
+		out.Status.Code = int32(pb.ErrorCode_TIMELINE_PUSH_RETRY)
+		out.Status.Message = "notification could not be scheduled"
+	}
+	return out, nil
+}
+
+func decodeNotification(m *mqpb.Message) (*model.Outbox, error) {
+	var ref pb.ModelOutbox
+	if proto.Unmarshal(m.Payload, &ref) != nil || ref.AuthorId <= 0 || ref.RecipientId < 0 || m.PartitionKey != strconv.FormatInt(ref.AuthorId, 10) {
+		return nil, invalid("invalid timeline notification")
+	}
+	var valid bool
+	switch m.EventType {
+	case "timeline.feed.changed":
+		valid = ref.PostId != "" && ref.RecipientId == 0 && ref.NotificationId == ""
+	case "timeline.invalidated":
+		valid = ref.NotificationId == ""
+	case "timeline.settings.changed", "timeline.notifications.changed":
+		valid = ref.RecipientId == ref.AuthorId && ref.NotificationId == ""
+	case like, comment:
+		valid = ref.RecipientId == ref.AuthorId && ref.NotificationId != ""
+	}
+	if !valid {
+		return nil, invalid("invalid timeline event type or references")
+	}
+	return &model.Outbox{EventId: m.EventId, EventType: m.EventType, AuthorId: ref.AuthorId, RecipientId: ref.RecipientId, PostId: ref.PostId, NotificationId: ref.NotificationId}, nil
 }
 
 func (s *Server) deliver(ctx context.Context, row model.Outbox) error {

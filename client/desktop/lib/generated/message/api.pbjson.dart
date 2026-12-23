@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/cronjob/api.pbjson.dart' as $2;
 import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
@@ -1415,6 +1416,12 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
       '4': {}
     },
     {
+      '1': 'HandleGroupPush',
+      '2': '.airim.mq.DeliveryBatchRequest',
+      '3': '.airim.mq.DeliveryBatchResponse',
+      '4': {}
+    },
+    {
       '1': 'History',
       '2': '.airim.message.HistoryRequest',
       '3': '.airim.message.PageResponse',
@@ -1460,6 +1467,12 @@ const $core.Map<$core.String, $core.dynamic> messageServiceBase$json = {
       '1': 'AuthorizeMedia',
       '2': '.airim.message.AuthorizeMediaRequest',
       '3': '.airim.message.AuthorizeMediaResponse',
+      '4': {}
+    },
+    {
+      '1': 'ExecuteCronJob',
+      '2': '.airim.infra.cronjob.ExecuteRequest',
+      '3': '.airim.infra.cronjob.ExecuteResponse',
       '4': {}
     },
   ],
@@ -1527,6 +1540,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       ListGroupConversationsResponse$json,
   '.airim.message.AuthorizeMediaRequest': AuthorizeMediaRequest$json,
   '.airim.message.AuthorizeMediaResponse': AuthorizeMediaResponse$json,
+  '.airim.infra.cronjob.ExecuteRequest': $2.ExecuteRequest$json,
+  '.airim.infra.cronjob.ExecuteResponse': $2.ExecuteResponse$json,
 };
 
 /// Descriptor for `message`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1553,17 +1568,21 @@ final $typed_data.Uint8List messageServiceDescriptor = $convert.base64Decode(
     'F0Y2hTeW5jUmVxdWVzdBogLmFpcmltLm1lc3NhZ2UuQmF0Y2hTeW5jUmVzcG9uc2UiD8rzGAdz'
     'eW5jLmdv0PMYAhJnChFIYW5kbGVQcml2YXRlUHVzaBIeLmFpcmltLm1xLkRlbGl2ZXJ5QmF0Y2'
     'hSZXF1ZXN0Gh8uYWlyaW0ubXEuRGVsaXZlcnlCYXRjaFJlc3BvbnNlIhHK8xgJZGlyZWN0Lmdv'
-    '0PMYARJLCgdIaXN0b3J5Eh0uYWlyaW0ubWVzc2FnZS5IaXN0b3J5UmVxdWVzdBobLmFpcmltLm'
-    '1lc3NhZ2UuUGFnZVJlc3BvbnNlIgTQ8xgCElUKC0NvbmZpcm1TeW5jEiEuYWlyaW0ubWVzc2Fn'
-    'ZS5Db25maXJtU3luY1JlcXVlc3QaHS5haXJpbS5tZXNzYWdlLkN1cnNvclJlc3BvbnNlIgTQ8x'
-    'gCElUKC0NoZWNrU3RhdHVzEiEuYWlyaW0ubWVzc2FnZS5DaGVja1N0YXR1c1JlcXVlc3QaHS5h'
-    'aXJpbS5tZXNzYWdlLlN0YXR1c1Jlc3BvbnNlIgTQ8xgCEk0KCE1hcmtSZWFkEh4uYWlyaW0ubW'
-    'Vzc2FnZS5NYXJrUmVhZFJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLlJlYWRSZXNwb25zZSIE0PMY'
-    'AhJVCgxHZXRSZWFkU3RhdGUSIi5haXJpbS5tZXNzYWdlLkNvbnZlcnNhdGlvblJlcXVlc3QaGy'
-    '5haXJpbS5tZXNzYWdlLlJlYWRSZXNwb25zZSIE0PMYAhJSChFMaXN0Q29udmVyc2F0aW9ucxIa'
-    'LmFpcmltLm1lc3NhZ2UuTGlzdFJlcXVlc3QaGy5haXJpbS5tZXNzYWdlLkxpc3RSZXNwb25zZS'
-    'IE0PMYAhJ7ChZMaXN0R3JvdXBDb252ZXJzYXRpb25zEiwuYWlyaW0ubWVzc2FnZS5MaXN0R3Jv'
-    'dXBDb252ZXJzYXRpb25zUmVxdWVzdBotLmFpcmltLm1lc3NhZ2UuTGlzdEdyb3VwQ29udmVyc2'
-    'F0aW9uc1Jlc3BvbnNlIgTQ8xgCEmMKDkF1dGhvcml6ZU1lZGlhEiQuYWlyaW0ubWVzc2FnZS5B'
-    'dXRob3JpemVNZWRpYVJlcXVlc3QaJS5haXJpbS5tZXNzYWdlLkF1dGhvcml6ZU1lZGlhUmVzcG'
-    '9uc2UiBNDzGAEaDeDzGAHo8xgC8PMY9AM=');
+    '0PMYARJpCg9IYW5kbGVHcm91cFB1c2gSHi5haXJpbS5tcS5EZWxpdmVyeUJhdGNoUmVxdWVzdB'
+    'ofLmFpcmltLm1xLkRlbGl2ZXJ5QmF0Y2hSZXNwb25zZSIVyvMYDWdyb3VwX3B1c2guZ2/Q8xgB'
+    'EksKB0hpc3RvcnkSHS5haXJpbS5tZXNzYWdlLkhpc3RvcnlSZXF1ZXN0GhsuYWlyaW0ubWVzc2'
+    'FnZS5QYWdlUmVzcG9uc2UiBNDzGAISVQoLQ29uZmlybVN5bmMSIS5haXJpbS5tZXNzYWdlLkNv'
+    'bmZpcm1TeW5jUmVxdWVzdBodLmFpcmltLm1lc3NhZ2UuQ3Vyc29yUmVzcG9uc2UiBNDzGAISVQ'
+    'oLQ2hlY2tTdGF0dXMSIS5haXJpbS5tZXNzYWdlLkNoZWNrU3RhdHVzUmVxdWVzdBodLmFpcmlt'
+    'Lm1lc3NhZ2UuU3RhdHVzUmVzcG9uc2UiBNDzGAISTQoITWFya1JlYWQSHi5haXJpbS5tZXNzYW'
+    'dlLk1hcmtSZWFkUmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuUmVhZFJlc3BvbnNlIgTQ8xgCElUK'
+    'DEdldFJlYWRTdGF0ZRIiLmFpcmltLm1lc3NhZ2UuQ29udmVyc2F0aW9uUmVxdWVzdBobLmFpcm'
+    'ltLm1lc3NhZ2UuUmVhZFJlc3BvbnNlIgTQ8xgCElIKEUxpc3RDb252ZXJzYXRpb25zEhouYWly'
+    'aW0ubWVzc2FnZS5MaXN0UmVxdWVzdBobLmFpcmltLm1lc3NhZ2UuTGlzdFJlc3BvbnNlIgTQ8x'
+    'gCEnsKFkxpc3RHcm91cENvbnZlcnNhdGlvbnMSLC5haXJpbS5tZXNzYWdlLkxpc3RHcm91cENv'
+    'bnZlcnNhdGlvbnNSZXF1ZXN0Gi0uYWlyaW0ubWVzc2FnZS5MaXN0R3JvdXBDb252ZXJzYXRpb2'
+    '5zUmVzcG9uc2UiBNDzGAISYwoOQXV0aG9yaXplTWVkaWESJC5haXJpbS5tZXNzYWdlLkF1dGhv'
+    'cml6ZU1lZGlhUmVxdWVzdBolLmFpcmltLm1lc3NhZ2UuQXV0aG9yaXplTWVkaWFSZXNwb25zZS'
+    'IE0PMYARJzCg5FeGVjdXRlQ3JvbkpvYhIjLmFpcmltLmluZnJhLmNyb25qb2IuRXhlY3V0ZVJl'
+    'cXVlc3QaJC5haXJpbS5pbmZyYS5jcm9uam9iLkV4ZWN1dGVSZXNwb25zZSIWyvMYDm1haW50ZW'
+    '5hbmNlLmdv0PMYARoN4PMYAejzGALw8xj0Aw==');

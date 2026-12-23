@@ -1,6 +1,6 @@
 # cronjob 使用与接入
 
-`cronjob` 为多副本服务提供分钟级调度。管理员创建计划后，每次运行都有独立编号、参数快照和分片明细。**首次启动不会创建任何计划，也不会接管已有定时器。** 调度规则和现有任务盘点见 [cronjob 设计](../../cronjob.md)。
+`cronjob` 为多副本服务提供分钟级调度。管理员创建计划后，每次运行都有独立编号、参数快照和分片明细。**默认启用三个维护计划**，均按 UTC 调度。`message.expire_streams` 每天零点执行，`storage.expire_uploads` 每 6 小时执行，`media.recover_uploads` 每 5 分钟执行。重启保留管理员修改和归档状态。调度规则和现有任务盘点见 [cronjob 设计](../../cronjob.md)。
 
 ## 用探针试跑
 

@@ -71,8 +71,10 @@ func (s *Server) allowApplication(ctx context.Context, a, b int64) error {
 func (s *Server) change(ctx context.Context, owner, peer int64, requestID string, mutate func(*model.Pair, int64) (db.Set, error)) (*pb.ContactResponse, error) {
 	response := &pb.ContactResponse{}
 	var transition int64
+	var hints []model.Outbox
 	err := s.db.Transact(ctx, false, func(tx *db.Tx) error {
 		transition = 0
+		hints = nil
 		// Look up the operation before checking today's policy or relationship.
 		var request *model.ApplicationRequest
 		if requestID != "" {
@@ -132,10 +134,12 @@ func (s *Server) change(ctx context.Context, owner, peer int64, requestID string
 		if previous != row.State || version != row.ApplicationVersion {
 			transition = row.State
 		}
-		return enqueueChange(ctx, tx, row, previous, s.now().UnixMilli())
+		hints, err = changeHints(row, previous, s.now().UnixMilli())
+		return err
 	})
 	// Replayed requests, no-op mutations and failed attempts do not count.
 	if err == nil {
+		s.notifications.Send(ctx, hints, s.deferHint)
 		switch transition {
 		case pending:
 			s.applications.Add(1)
@@ -150,17 +154,18 @@ func (s *Server) change(ctx context.Context, owner, peer int64, requestID string
 	return response, err
 }
 
-func enqueueChange(ctx context.Context, tx *db.Tx, row *model.Pair, previous, now int64) error {
+func changeHints(row *model.Pair, previous, now int64) ([]model.Outbox, error) {
+	var hints []model.Outbox
 	if row.State == declined {
-		return nil
+		return nil, nil
 	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
-		return err
+		return nil, err
 	}
 	for _, target := range []int64{row.LowId, row.HighId} {
 		peer := view(row, target).PeerId
-		hint := &model.Outbox{
+		hint := model.Outbox{
 			Id: fmt.Sprintf("contact-%s-%d", hex.EncodeToString(nonce[:]), target), UserId: target, PeerId: peer,
 			DueAtMs: now, EventType: "contact.changed", ApplicationVersion: row.ApplicationVersion,
 		}
@@ -169,11 +174,9 @@ func enqueueChange(ctx context.Context, tx *db.Tx, row *model.Pair, previous, no
 			hint.AcceptedAtMs = row.AcceptedAtMs
 			hint.Id = fmt.Sprintf("contact.accepted-%d-%d-%d", target, peer, row.ApplicationVersion)
 		}
-		if _, err := tx.Insert(ctx, hint); err != nil {
-			return err
-		}
+		hints = append(hints, hint)
 	}
-	return nil
+	return hints, nil
 }
 
 func apply(row *model.Pair, owner, now int64) db.Set {

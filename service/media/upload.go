@@ -128,7 +128,7 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 	if row.UploadId == "" {
 		row.UploadId = grant.UploadId
 		row.UploadDeadline = grant.UploadDeadline
-		_, e = s.db.Update(ctx, row, db.Set{"upload_id": row.UploadId, "upload_deadline": row.UploadDeadline, "next_check_at": time.Now().Add(6 * time.Hour).Unix()},
+		_, e = s.db.Update(ctx, row, db.Set{"upload_id": row.UploadId, "upload_deadline": row.UploadDeadline, "next_check_at": time.Now().Unix()},
 			eq("id", row.Id), eq("owner_id", user), eq("upload_id", ""))
 		if e != nil {
 			return nil, e

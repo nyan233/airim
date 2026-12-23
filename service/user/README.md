@@ -56,6 +56,8 @@ service/user/
 
 私聊偏好按本人及对方的 `peer_id` 保存，群聊偏好按本人及 `group_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与私聊消息发送。私聊公开已读需双方均开启。
 
+仅当 `blocked` 实际变化时，User 在事务提交后向 `user.notifications.v1` 发布双方各一条 `timeline.invalidated`。内部订阅 `user-notifications-v1` 通过 `HandleNotification` 将提示投递到各自的在线设备。提示不含正文、对方 ID 或拉黑方向。只有未获 MQ 确认的事件进入 `user_policy_outbox`，启动时处理旧记录，失败后重试。提交到发布之间发生进程中断可能丢失实时提示，读取时仍会核对当前拉黑关系。
+
 `InspectSession`、`ListActiveSessionDevices` 和 `GetChatPolicy` 供服务间调用。
 
 ## 添加联系人与用户资料

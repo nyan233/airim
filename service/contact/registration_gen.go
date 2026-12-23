@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -47,6 +48,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "List", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListFriends", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckRelationship", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "HandleNotification", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -93,6 +95,11 @@ func (m *rpcHandlers) ListFriends(ctx *lrpcctx.Context, req *pb.FriendsRequest) 
 
 func (m *rpcHandlers) CheckRelationship(ctx *lrpcctx.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
 	response, err := m.server.CheckRelationship(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleNotification(ctx *lrpcctx.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response, err := m.server.HandleNotification(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

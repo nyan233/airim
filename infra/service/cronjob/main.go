@@ -22,6 +22,9 @@ func run(ctx context.Context) error {
 	if err = s.migrate(ctx); err != nil {
 		return err
 	}
+	if err = s.ensureMaintenance(ctx); err != nil {
+		return err
+	}
 	jobs, stop := context.WithCancel(ctx)
 	defer stop()
 	var done chan error

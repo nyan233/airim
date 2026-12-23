@@ -18,6 +18,7 @@ type pair struct{ owner, peer int64 }
 type access struct{ friendship, block, permission int64 }
 type query struct {
 	*Server
+	hints         []model.Outbox
 	ctx           context.Context
 	tx            *db.Tx
 	viewer, at    int64

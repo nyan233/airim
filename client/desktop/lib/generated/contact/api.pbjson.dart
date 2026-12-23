@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -26,6 +27,7 @@ const ErrorCode$json = {
     {'1': 'CONTACT_NOT_FOUND', '2': 10001},
     {'1': 'CONTACT_CONFLICT', '2': 10002},
     {'1': 'CONTACT_FORBIDDEN', '2': 10003},
+    {'1': 'CONTACT_PUSH_RETRY', '2': 10004},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -37,8 +39,9 @@ const ErrorCode$json = {
 final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'CglFcnJvckNvZGUSIgoeQ09OVEFDVF9FUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASHQoYQ09OVE'
     'FDVF9JTlZBTElEX0FSR1VNRU5UEJBOEhYKEUNPTlRBQ1RfTk9UX0ZPVU5EEJFOEhUKEENPTlRB'
-    'Q1RfQ09ORkxJQ1QQkk4SFgoRQ09OVEFDVF9GT1JCSURERU4Qk04iFgj///////////8BEP////'
-    '///////wEqD0NPTlRBQ1RfU1VDQ0VTUyoOQ09OVEFDVF9TWVNURU0=');
+    'Q1RfQ09ORkxJQ1QQkk4SFgoRQ09OVEFDVF9GT1JCSURERU4Qk04SFwoSQ09OVEFDVF9QVVNIX1'
+    'JFVFJZEJROIhYI////////////ARD///////////8BKg9DT05UQUNUX1NVQ0NFU1MqDkNPTlRB'
+    'Q1RfU1lTVEVN');
 
 @$core.Deprecated('Use stateDescriptor instead')
 const State$json = {
@@ -452,6 +455,12 @@ const $core.Map<$core.String, $core.dynamic> contactServiceBase$json = {
       '3': '.airim.contact.RelationshipResponse',
       '4': {}
     },
+    {
+      '1': 'HandleNotification',
+      '2': '.airim.mq.DeliveryRequest',
+      '3': '.airim.mq.DeliveryResponse',
+      '4': {}
+    },
   ],
   '3': {},
 };
@@ -473,6 +482,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.contact.Friend': Friend$json,
   '.airim.contact.RelationshipRequest': RelationshipRequest$json,
   '.airim.contact.RelationshipResponse': RelationshipResponse$json,
+  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
+  '.airim.mq.Message': $1.Message$json,
+  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
+  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
 };
 
 /// Descriptor for `contact`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -490,4 +503,6 @@ final $typed_data.Uint8List contactServiceDescriptor = $convert.base64Decode(
     'ZXNwb25zZSIE0PMYAhJgCgtMaXN0RnJpZW5kcxIdLmFpcmltLmNvbnRhY3QuRnJpZW5kc1JlcX'
     'Vlc3QaHi5haXJpbS5jb250YWN0LkZyaWVuZHNSZXNwb25zZSISyvMYCmZyaWVuZHMuZ2/Q8xgB'
     'EmIKEUNoZWNrUmVsYXRpb25zaGlwEiIuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXF1ZX'
-    'N0GiMuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');
+    'N0GiMuYWlyaW0uY29udGFjdC5SZWxhdGlvbnNoaXBSZXNwb25zZSIE0PMYARJgChJIYW5kbGVO'
+    'b3RpZmljYXRpb24SGS5haXJpbS5tcS5EZWxpdmVyeVJlcXVlc3QaGi5haXJpbS5tcS5EZWxpdm'
+    'VyeVJlc3BvbnNlIhPK8xgLZGVsaXZlcnkuZ2/Q8xgBGgjg8xgB6PMYAg==');

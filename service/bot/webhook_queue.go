@@ -26,7 +26,7 @@ const (
 	callbackTimeout = 140 * time.Second
 )
 
-func subscribeWebhooks(ctx context.Context, bus botBus) error {
+func subscribeWebhooks(ctx context.Context, bus mq.NotificationBus) error {
 	_, err := bus.CreateTopic(ctx, &mqpb.AdminRequest{
 		TopicConfig: &mqpb.Topic{Name: webhookTopic, Partitions: 1, Mode: mqpb.DeliveryMode_ORDERED, MaxInflightPerPartition: 1, MaxBytes: 256 << 20},
 		OperationId: "bot.webhooks.topic.v1", Reason: "ordered merchant webhooks per bot",
@@ -65,6 +65,41 @@ const claimWebhooks = `WITH picked AS (
 	RETURNING d.record_key, d.event_id, d.event_type, d.bot_id, p.merchant_id, p.due_at_ms AS original_due
 )
 SELECT record_key, event_id, event_type, bot_id, merchant_id FROM claimed ORDER BY original_due, record_key`
+
+// Only startup, a committed change, or a known lease deadline wakes recovery.
+// Never send another merchant POST for a previously attempted delivery.
+func (s *Server) recoverWebhooks(ctx context.Context) (time.Time, error) {
+	more, err := s.publishWebhooks(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if more {
+		return time.Now(), nil
+	}
+	// A direct publisher can exit between reserving and publishing a batch.
+	// An interrupted delivery may also be waiting for its original deadline.
+	rows, err := s.db.QueryRaw(ctx, `SELECT d.due_at_ms,d.state FROM bot_deliveries d
+        JOIN bot_accounts b ON b.id=d.bot_id
+        WHERE d.state IN ('publishing','pending','sending','streaming')
+        ORDER BY d.due_at_ms LIMIT 1`)
+	if err != nil || len(rows.Rows) == 0 {
+		return time.Time{}, err
+	}
+	v := rows.Rows[0].Values
+	next := time.UnixMilli(v[0].GetIntegerValue())
+	if time.Now().Before(next) {
+		return next, nil
+	}
+	if v[1].GetTextValue() == "publishing" {
+		// Another publisher may hold a row lock (SKIP LOCKED).
+		return time.Now().Add(time.Second), nil
+	}
+	_, err = s.db.Raw(ctx, `UPDATE bot_deliveries
+        SET state=CASE WHEN state='pending' AND attempts=0 THEN 'publishing' ELSE 'dropped' END,
+            due_at_ms=0
+        WHERE state IN ('pending','sending','streaming') AND due_at_ms <= ?`, nowMS())
+	return time.Now(), err
+}
 
 func (s *Server) publishWebhooks(ctx context.Context) (bool, error) {
 	now := time.Now()
@@ -128,7 +163,8 @@ func (s *Server) HandleWebhook(ctx context.Context, r *mqpb.DeliveryRequest) (*m
 		if v.DueAtMs > nowMS() {
 			return nil, errors.New("webhook still in progress")
 		}
-		return ack, nil
+		_, err = s.db.Update(ctx, v, db.Set{"state": "dropped", "due_at_ms": int64(0)}, eq("record_key", v.RecordKey), eq("state", v.State), eq("due_at_ms", v.DueAtMs))
+		return ack, err
 	default:
 		return ack, nil
 	}
@@ -158,6 +194,7 @@ func (s *Server) HandleWebhook(ctx context.Context, r *mqpb.DeliveryRequest) (*m
 	_, err = s.db.Update(finish, v, db.Set{"state": state, "due_at_ms": int64(0)},
 		eq("record_key", v.RecordKey), eq("state", v.State), eq("attempts", v.Attempts))
 	if err != nil {
+		s.webhookWake.Notify()
 		slog.ErrorContext(ctx, "record bot webhook result", "event_id", v.EventId, "state", state, "error", err)
 	}
 	return ack, nil

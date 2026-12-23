@@ -10,6 +10,8 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
+	cron "github.com/nyan233/airim/infra/service/cronjob/client"
+	jobs "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -39,7 +41,7 @@ func TestStreamExpiryDatabase(t *testing.T) {
 		for n := int64(1); n <= 67; n++ {
 			row := &model.Meta{Key: key(c.id, n), ConversationId: c.id, MsgId: n, SenderId: target.owner, ClientMsgId: fmt.Sprint(n), Kind: int64(pb.Kind_KIND_MULTI_BLOCK), SentAtMs: now.Add(-streamTTL).UnixMilli(), InstallationId: "test", LastBlockId: 2}
 			if n == 66 {
-				row.SentAtMs++
+				row.SentAtMs = now.UnixMilli()
 			}
 			if n == 67 {
 				row.RevokedAtMs = now.UnixMilli()
@@ -53,9 +55,11 @@ func TestStreamExpiryDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
-		if err = s.expireStreams(ctx, now); err != nil {
-			t.Fatal(err)
+	executor := rpc.WithHeaders(ctx, rpc.Headers{FromService: "cronjob"})
+	for attempt := range 2 {
+		out, e := s.ExecuteCronJob(executor, &jobs.ExecuteRequest{RunId: "sweep", JobKey: "streams", JobType: cron.ExpireStreams, ExecutorCount: 1, Attempt: int32(attempt + 1), DeadlineMs: time.Now().Add(time.Minute).UnixMilli(), Params: "{}"})
+		if e != nil || out.RPCError() != nil {
+			t.Fatal(out, e)
 		}
 	}
 	if len(bus.messages) != 65 {

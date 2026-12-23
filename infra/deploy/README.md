@@ -112,7 +112,9 @@ Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<ser
 
 ## 各服务的扩容边界
 
-启用 [cronjob](../service/cronjob/README.md) 时同步发布含 `cronjob/rpc` 端口 `5167` 的 `services.json`，Swarm 需递增 `AIRIM_CONFIG_REVISION`。先确认 PostgreSQL 和 metakv 可用，再启动 cronjob 并发布 admin 与 adminweb。保留 metakv 租约版本和数据库中的调度任期。首次启动只创建空表，管理员可用 `cronjob.probe` 验证分片与接管。
+启用 [cronjob](../service/cronjob/README.md) 时同步发布含 `cronjob/rpc` 端口 `5167` 的 `services.json`，Swarm 需递增 `AIRIM_CONFIG_REVISION`。先确认 PostgreSQL、metakv 和 MQ 可用。先升级 Message、Media、Storage 的执行器，再发布 cronjob、admin 和 adminweb。保留 metakv 租约版本和数据库中的调度任期。首次创建的 `message.expire_streams`、`storage.expire_uploads` 和 `media.recover_uploads` 从下一个计划点开始执行。核对管理台里的时区与下次运行时间，原本按非 UTC 零点执行的环境需调整消息流计划时区。管理员可用 `cronjob.probe` 验证分片与接管。
+
+User、Contact、Timeline 启动时分别为 `user.notifications.v1`、`contact.notifications.v1`、`timeline.notifications.v1` 注册 MQ 订阅。Storage 和 Media 沿用 `storage.uploads`，Media 负责注册 `media-uploads` 订阅。切换时避免让旧实例和新实例同时消费补发表，确认新订阅已生效并检查积压。
 
 所有服务迁移首版先运行一个副本，逐项验收后再开放扩容。
 

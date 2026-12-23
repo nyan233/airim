@@ -27,7 +27,6 @@ import (
 const (
 	uploadLifetime = 15 * time.Minute
 	taskLifetime   = 24 * time.Hour
-	sweepInterval  = 6 * time.Hour
 	partSize       = 6 << 20
 	smallSize      = 192 << 10
 )

@@ -17,7 +17,6 @@ import (
 	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/filetransfer"
 	"github.com/nyan233/airim/infra/rpc"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
@@ -129,18 +128,22 @@ func TestAutomaticConfirmation(t *testing.T) {
 	if e := putPart(ctx, &sp.Part{Size: p.Size, UploadUrl: p.UploadUrl, Authorization: p.Authorization}, b); e != nil {
 		t.Fatal(e)
 	}
-	event := &mqpb.DeliveryRequest{Message: &mqpb.Message{EventType: "storage.uploaded", Topic: uploads, Payload: []byte(testUploadID)}, SubscriptionId: "media-uploads"}
+	s.startVerifiers(t.Context())
 	for range 2 {
-		if _, err = s.HandleStorage(ctx, event); err != nil {
-			t.Fatal(err)
-		}
-		if err = s.recover(ctx); err != nil {
-			t.Fatal(err)
+		ack, err := s.HandleStorage(rpc.WithHeaders(ctx, rpc.Headers{FromService: "mq"}), storageDelivery(testUploadID, "storage.uploaded"))
+		if err != nil || ack.GetStatus() == nil || ack.Status.Code != 0 {
+			t.Fatal("failed notification", ack, err)
 		}
 	}
-	row, e := findAsset(ctx, s.db, grant.Asset.ResourceId)
+	row, e := s.awaitVerification(ctx, grant.Asset.ResourceId)
 	if e != nil || !row.Ready || row.SealedAuth == "read" || row.FileSha256 != fmt.Sprintf("%x", sha256.Sum256(data)) {
 		t.Fatal("file not auto-confirmed", e)
+	}
+	o.mu.Lock()
+	reads := o.reads
+	o.mu.Unlock()
+	if reads != 1 {
+		t.Fatalf("duplicate events triggered %d downloads", reads)
 	}
 	r, e := s.Get(ctx, &pb.DownloadRequest{ResourceId: row.Id})
 	if e != nil || r.Asset.DownloadAuth.Headers["Authorization"] != "Bearer read" || !bytes.Equal(r.Asset.DecryptKey, key.Key) {

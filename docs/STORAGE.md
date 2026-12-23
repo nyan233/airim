@@ -143,7 +143,7 @@ IM 与 admin 使用不同的物理桶，源站均为私有。文件用途由服�
 
 - `media_files` 持久化文件属性、所有者、幂等标识、用途、原文件 ID、`upload_id`、加密模式、状态、`thumbnail_url` 和 `cover_file_id`。确认前 `file_url` 为空。普通文件的 AES 密钥和固定下载凭证分别封装保存。缩略图不建立单独的 `media_files` 行。
 - `storage_uploads` 保存 `scope`、用途、幂等标识、`upload_id`、路径、`config_version`、不可变的 `target_id`、物理桶、对象键、校验结果和状态。任务进度包括 `created_at`、`upload_deadline`、`expected_bytes` 和 `uploaded_bytes`。私有对象保存下载凭证的校验摘要和用于幂等确认的封装值。缩略图只需内部对象记录和原件关联。
-- `storage` 在发起 S3 请求前持久化本次尝试的对象键，记录完整请求体的接收时间。分段上传另记源站上传 ID、分段计划和各段的编号、长度、接收时间、ETag 及校验信息。`storage_upload_outbox` 保存与任务状态同时提交的待发送事件。
+- `storage` 在发起 S3 请求前持久化本次尝试的对象键，记录完整请求体的接收时间。分段上传另记源站上传 ID、分段计划和各段的编号、长度、接收时间、ETag 及校验信息。`storage_upload_outbox` 仅暂存未获 MQ 确认的上传事件。
 - 每个文件最终对应一个完整对象。PostgreSQL 只保存元数据和任务状态，不保存文件分块内容、明文 AES 密钥或可直接使用的文件凭证。服务间通过内部 RPC 和事件通信。
 
 ## 上传与发送
@@ -167,10 +167,10 @@ sequenceDiagram
     C->>C: 在本地加密文件
     C->>S: PUT 密文或分段至文件入口
     S->>O: 写入原目标，分段齐全时完成合并
-    S->>S: 核实完整对象，事务提交 confirmed 与待发事件
-    S-->>C: 返回写入结果，断线不影响后续处理
+    S->>S: 核实完整对象，提交 confirmed
     S->>Q: storage.uploaded
-    Q-->>M: 按 upload_id 唤醒待确认任务
+    S-->>C: 返回写入结果，断线不影响后续处理
+    Q-->>M: 按 upload_id 唤醒验证
     opt 客户端主动确认，可与事件并发
         C->>M: CompleteUpload(file_id, upload_id)
     end
@@ -206,10 +206,10 @@ sequenceDiagram
 ### 自动确认与失败恢复
 
 1. **确认对象。** 文件入口、`storage.ConfirmUpload` 和后台恢复任务共用一套确认逻辑。`storage` 按 `upload_id` 和尝试 ID 条件更新，只有一个完整对象可成为结果。确认时校验目标、长度和支持的[对象校验和](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html)。分段合并以 SDK 的完整结果为准，ETag 只作为分段标识。
-2. **通知业务。** 首次确认私有对象时生成一次独立的 32 字节随机 `download_key`。在同一事务内保存确认结果、封装后的凭证和 `storage.uploaded` 待发事件，提交后投递到[现有 MQ](../infra/service/mq/README.md)。事件用 `upload_id` 构造稳定的 `event_id`，只携带任务标识和业务类型，不带下载头、密钥或文件内容。重复确认返回相同路径和凭证。
-3. **完成文件。** `media` 按 `upload_id` 查自己的预留记录，消费事件时去重并持久化待校验状态后再确认消费。客户端主动调用时先核对上传者、`file_id` 与 `upload_id`。两条路径都调用同一幂等处理逻辑，经 `storage.ConfirmUpload` 读取可信结果。普通文件由 `media` 流式解密，校验认证标签、实际类型、明文大小及可选预报摘要，计算 `file_sha256`、提取时长和尺寸。E2EE 只核验密文和可见属性，明文由接收端验证。
+2. **通知业务。** 首次确认私有对象时生成一次独立的 32 字节随机 `download_key`。保存确认结果和封装后的凭证，提交成功后直接向 [MQ](../infra/service/mq/README.md) 的 `storage.uploads` 发布 `storage.uploaded`。未收到确认时落库补发，启动时同时处理旧版本留下的记录。事件用 `upload_id` 构造稳定的 `event_id`，只携带任务标识和业务类型，不带下载头、密钥或文件内容。重复确认返回相同路径和凭证。
+3. **完成文件。** `media` 按 `upload_id` 查自己的预留记录，先登记恢复时间并交给本机验证队列，再确认消费。队列满时请求 MQ 重投。验证线程按上传 ID 直接处理，不等待周期扫描。客户端主动调用时先核对上传者、`file_id` 与 `upload_id`。两条路径都调用同一幂等处理逻辑，经 `storage.ConfirmUpload` 读取可信结果。普通文件由 `media` 流式解密，校验认证标签、实际类型、明文大小及可选预报摘要，计算 `file_sha256`、提取时长和尺寸。E2EE 只核验密文和可见属性，明文由接收端验证。
 4. **发布文件。** `media` 用一次条件提交写入文件属性、稳定 URL 和封装的下载凭证，将状态从 `verifying` 改为 `ready`。重复事件、补偿和迟到的客户端确认均返回原结果。确定校验失败时标为 `rejected`，禁止引用并安排清理。后端暂不可用时保留待处理状态。
-5. **故障恢复。** `storage` 和 `media` 按 `next_check_at` 索引分批领取需要重试的任务，使用有期限的处理租约和退避重试。`storage` 核对未决写入并重发未投递事件，`media` 在消费中断或确认失败时按原任务补查。正常等待上传的任务不参与高频重试。S3、MQ 和跨服务 RPC 均放在[可重放事务](../infra/database/transaction.go)之外。
+5. **故障恢复。** `storage` 和 `media` 按 `next_check_at` 索引分批领取需要重试的任务，使用有期限的处理租约和退避重试。`storage` 核对未决写入。`media` 在关联上传 ID 时就记录恢复时间，即使 Storage 在提交后、发布前退出，仍可补查。`cronjob` 按 `*/5 * * * *` 派发 `media.recover_uploads`，一个 Media 副本分批复核到期上传、接管租约已失效的验证并清理被拒绝的文件。S3、MQ 和跨服务 RPC 均放在[可重放事务](../infra/database/transaction.go)之外。
 
 ### 上传超时与清理
 
@@ -217,9 +217,9 @@ sequenceDiagram
 
 - **进度统计。** `uploaded_bytes` 从 0 开始，只计当前尝试中已核实写入源站的字节。单次 PUT 成功后一次记账。分段按 `(upload_id, attempt_id, part_no)` 去重，在同一事务内保存分段结果并更新总数。超出授权长度立即拒绝。分段齐全、逐段长度正确且总数等于 `expected_bytes` 时，同一事务将任务转入待合并状态，由 `storage` 立即推进确认。
 - **到期判定。** 以 `storage` 收齐最后一个请求体的时间为准。到达 `upload_deadline` 即停止接收新数据，中止尚未收齐的请求。已确定缺字节的任务立即对外返回 `expired`，重新上传需使用新的 `request_id`。截止前收齐的内容允许在截止后完成源站写入确认、合并和业务校验。写入结果不明时先返回处理中，按原任务核实。
-- **批量扫描。** `storage` 每 6 小时扫描一次 `storage_uploads`，条件为 `status = 'uploading' AND upload_deadline <= now() AND uploaded_bytes < expected_bytes`，包括从未开始上传的任务。为未传齐的上传任务建立 `(upload_deadline, upload_id)` 部分索引，各副本通过租约分批领取，无需列举桶内对象。正常调度下，到期后最多再等 6 小时进入清理批次，期间不能补传。
+- **批量扫描。** `cronjob` 默认按 UTC 每 6 小时派发一次 `storage.expire_uploads`，由一个 `storage` 副本扫描 `storage_uploads`，条件为 `status = 'uploading' AND upload_deadline <= now() AND uploaded_bytes < expected_bytes`，包括从未开始上传的任务。为未传齐的上传任务建立 `(upload_deadline, upload_id)` 部分索引，执行器使用记录级租约推进状态，后续清理由修复线程完成，无需列举桶内对象。正常调度下，到期后最多再等 6 小时进入清理批次，期间不能补传。
 - **复核结果。** 清理前复查当前尝试和在途请求。若源站回执丢失，按原目标用 HEAD 或列举分段核对接收记录。已按时传齐的任务补记进度并继续确认。结果不明时保留对象并重试。
-- **回收残留。** 确定未传完后，按尝试 ID、状态和进度做条件更新，将任务置为 `expired`，同一事务登记 `storage.upload_expired` 事件和清理任务。`media` 收到事件或通过 `ConfirmUpload` 查到过期后，将预留文件标为上传失败。`storage` 仅对该次尝试[中止分段上传](https://docs.aws.amazon.com/AmazonS3/latest/API/API_AbortMultipartUpload.html)、删除临时对象并复查迟到写入。清理失败可幂等重试。
+- **回收残留。** 确定未传完后，按尝试 ID、状态和进度做条件更新，将任务置为 `expired` 并登记清理任务，提交后发布 `storage.upload_expired` 事件。`media` 收到事件或通过 `ConfirmUpload` 查到过期后，将预留文件标为上传失败。`storage` 仅对该次尝试[中止分段上传](https://docs.aws.amazon.com/AmazonS3/latest/API/API_AbortMultipartUpload.html)、删除临时对象并复查迟到写入。清理失败可幂等重试。
 
 例如周一 10:20 创建的任务，周二 10:20 仍差 1 字节就已失败。若按每天 00:00、06:00、12:00、18:00 扫描，周二 12:00 才处理残留数据。若周二 10:19 已传齐，即使 10:25 才合并完成，也按正常流程确认。
 

@@ -60,7 +60,7 @@ expires_at_ms = applied_at_ms + 15 × 24 × 60 × 60 × 1000
 
 ### 并发、幂等与过期处理
 
-- **关系和方向。** 复用 [`contact_pairs`](../../pb/contact/model.proto) 的无序用户对唯一键和 `requested_by`。申请方是 `requested_by`，目标是该对中的另一人。在同一[关系事务](contacts.go)内检查状态和期限，条件更新版本、时间及 outbox。并发同向请求只创建一条申请，双方同时申请仍由先提交的一方发起。
+- **关系和方向。** 复用 [`contact_pairs`](../../pb/contact/model.proto) 的无序用户对唯一键和 `requested_by`。申请方是 `requested_by`，目标是该对中的另一人。在同一[关系事务](contacts.go)内检查状态和期限，条件更新版本和时间，事务提交后发布通知。并发同向请求只创建一条申请，双方同时申请仍由先提交的一方发起。
 - **重试和重发。** 按 `(my_user_id, request_id)` 记录请求目标和处理结果。同一请求换目标返回冲突。重复请求只返回原操作结果，不重新激活旧版本。即使拒绝、到期或删除后旧请求迟到，也不能生成新申请。用户点击「重新申请」才生成新 `request_id`。客户端根据最新关系版本展示状态。
 - **接受与拒绝。** `Respond` 只处理发给当前用户、仍在有效期内且 `application_version` 相符的申请。首次处理时检查状态和期限，接受前复查黑名单。重复确认同一已完成结果保持幂等，旧版本不得操作新申请。拒绝在写入 `STATE_DECLINED` 的同一事务中释放活跃名额。
 - **列表与角标。** `List`、资料页和申请角标按相同的服务端时间规则过滤过期项。到期不必等待后台清理。客户端按返回的截止时间刷新，收到 `contact.changed`、重连或切回前台时重新拉取，防止旧通知重新点亮角标。
@@ -84,7 +84,7 @@ message ContactAcceptedHint {
 }
 ```
 
-1. **按状态变化写事件。** [关系事务](contacts.go) 按状态变化选择事件类型和收件人，[投递器](delivery.go) 按保存的事件类型投递。接受时在同一事务中写入关系、`accepted_at_ms` 和申请方事件。拒绝分支跳过双方的 outbox，避免经通用提示间接通知申请方。
+1. **提交后发布。** [关系事务](contacts.go) 按状态变化选择事件类型和收件人，提交成功后批量发布到 `contact.notifications.v1`。MQ 通过内部 [HandleNotification](delivery.go) 回调 Contact，再投递 MQTT。接受时申请方收到通过事件，拒绝时双方都不发送提示。
 2. **同一申请只通知一次。** 以申请人、通过人、`application_version` 和事件类型标识一次逻辑事件，重投沿用相同 `event_id`。重复同意、过期或版本不匹配、事务回滚均不得新增通过事件。删除后重新申请并通过使用新版本。
 3. **离线恢复。** 在关系记录和 `Contact` 响应中补充 `accepted_at_ms`，只有本轮通过后才有值。申请方重连、恢复前台或丢失事件时，通过 `List` 中的已接受关系、`requested_by`、版本和通过时间恢复[首页问候入口](../../docs/CLIENT_CORE.md#好友通过后的首页问候)。旧好友无通过时间时不批量提示。
 4. **以当前关系为准。** `contact` 根据申请人、当前关系、通过时间和双向黑名单计算响应字段 `can_greet`，仅允许申请方在关系有效且双方未拉黑时展示问候。客户端核对版本，旧事件不能恢复已删除、已拉黑或已被新申请替代的关系。拒绝后立即释放活跃名额。
@@ -92,6 +92,8 @@ message ContactAcceptedHint {
 ### 接口与数据迁移
 
 先升级 `user`，再升级 `contact` 和 `message`，最后升级 Go 核心及 TUI。迁移时停掉旧版 contact 写入实例。`ApplyRequest` 保留字段 1 和 2，目标 JSON 字段名改为 `contact_id`，必须提供非空 `request_id`（最多 128 字节）。直接 HTTP 调用方需同步升级。新版 Go Runtime 仍能将旧绑定传入的 `PeerRequest` 转为新请求。`Respond`、`Remove` 和关系响应继续使用 `peer_id`。
+
+未获 MQ 确认的提示写入 `contact_outbox`，提交后直接唤醒补发，启动时也恢复积压，空闲时不轮询。进程若在业务提交与提示交接之间退出，依赖客户端重新同步关系。
 
 启动时给旧关系与 outbox 补列，旧待处理记录以首次迁移时间开始计时。已有好友的通过时间保留为零，旧 outbox 按 `contact.changed` 处理。申请结果永久保存在 `contact_application_requests`，按申请人及请求 ID 回放。`can_greet` 由 `Get` 和 `List` 根据当前关系与用户策略计算。
 

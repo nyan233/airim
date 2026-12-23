@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	db "github.com/nyan233/airim/infra/database"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	json "github.com/nyan233/jjs-go"
 )
 
@@ -42,7 +43,15 @@ type repository interface {
 	due(context.Context, bool, int64, position) ([]position, error)
 }
 
-type postgres struct{ db *db.ORM }
+type postgres struct {
+	db   *db.ORM
+	bus  mq.TopicPublisher
+	wake mq.OutboxWake
+}
+
+func newPostgres(orm *db.ORM, bus mq.TopicPublisher) postgres {
+	return postgres{db: orm, bus: bus, wake: make(mq.OutboxWake, 1)}
+}
 
 func (p postgres) init(ctx context.Context) error {
 	return p.db.Migrate(ctx,
@@ -91,12 +100,7 @@ func (p postgres) save(ctx context.Context, m *manifest, event string) error {
 		return e
 	}
 	q := `UPDATE storage_uploads SET revision=revision+1,status=?,uploaded_bytes=?,next_check_at=?,manifest=? WHERE upload_id=? AND revision=?`
-	args := []any{m.State, m.Uploaded, m.NextCheck, string(b), m.ID, m.Revision}
-	if event != "" && m.Scope == "im" && m.Purpose != "thumbnail" {
-		q = `WITH changed AS (` + q + ` RETURNING upload_id) INSERT INTO storage_upload_outbox(event_id,upload_id,kind,created_at) SELECT ?,upload_id,?,? FROM changed`
-		args = append(args, event+"-"+m.ID, event, m.Created)
-	}
-	r, e := p.db.Raw(ctx, q, args...)
+	r, e := p.db.Raw(ctx, q, m.State, m.Uploaded, m.NextCheck, string(b), m.ID, m.Revision)
 	if e != nil {
 		return e
 	}
@@ -104,6 +108,9 @@ func (p postgres) save(ctx context.Context, m *manifest, event string) error {
 		return errChanged
 	}
 	m.Revision = next.Revision
+	if event != "" && m.Scope == "im" && m.Purpose != "thumbnail" {
+		p.sendUpload(ctx, uploadEvent(event+"-"+m.ID, m.ID, event, m.Created))
+	}
 	return nil
 }
 func (p postgres) due(ctx context.Context, expired bool, now int64, cursor position) ([]position, error) {

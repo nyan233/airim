@@ -37,6 +37,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10008, _omitEnumNames ? '' : 'USER_INVITATION_CODE_DISABLED');
   static const ErrorCode USER_PRESENCE_BUSY =
       ErrorCode._(10009, _omitEnumNames ? '' : 'USER_PRESENCE_BUSY');
+  static const ErrorCode USER_PUSH_RETRY =
+      ErrorCode._(10010, _omitEnumNames ? '' : 'USER_PUSH_RETRY');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     USER_ERROR_CODE_UNSPECIFIED,
@@ -50,6 +52,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     USER_INVITATION_CODE_USED,
     USER_INVITATION_CODE_DISABLED,
     USER_PRESENCE_BUSY,
+    USER_PUSH_RETRY,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

@@ -41,7 +41,7 @@ type messageClient interface {
 type Server struct {
 	statePrefix  string
 	webhooks     *webhookMetrics
-	bus          botBus
+	bus          mq.NotificationBus
 	webhookWake  mq.OutboxWake
 	sessions     valkey.Client
 	db           *db.ORM

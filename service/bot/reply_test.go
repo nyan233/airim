@@ -203,7 +203,6 @@ func TestReplyTokenRotationAndScope(t *testing.T) {
 	if late := deliver(publish(12, 18, when)); late.ReplyToken != "" {
 		t.Fatal("a delayed event replaced a newer grant")
 	}
-	s.finishStaleReplies(ctx)
 	if len(messages.ends) != 1 || messages.ends[0].Normal || messages.ends[0].Stream.MsgId != 101 || len(messages.blocks) != 1 {
 		t.Fatal("missing terminal block or accepted stale block")
 	}
