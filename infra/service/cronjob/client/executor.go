@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
@@ -38,4 +39,25 @@ func Execute(ctx context.Context, service string, req *pb.ExecuteRequest, handle
 		out.Result = result
 	}
 	return out, nil
+}
+
+const (
+	ExpireStreams = "message.expire_streams"
+	ExpireUploads = "storage.expire_uploads"
+	RecoverMedia  = "media.recover_uploads"
+)
+
+// Maintenance jobs own the full scan. They take no parameters or shards.
+func EmptyParams(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	return len(raw) >= 2 && raw[0] == '{' && raw[len(raw)-1] == '}' && strings.TrimSpace(raw[1:len(raw)-1]) == ""
+}
+
+func ExecuteMaintenance(ctx context.Context, service string, req *pb.ExecuteRequest, kind string, run func(context.Context) (string, error)) (*pb.ExecuteResponse, error) {
+	return Execute(ctx, service, req, func(ctx context.Context, r *pb.ExecuteRequest) (string, error) {
+		if r.JobType != kind || r.ExecutorCount != 1 || !EmptyParams(r.Params) {
+			return "", &rpc.RemoteError{Source: "cronjob", Code: int32(pb.ErrorCode_CRONJOB_INVALID_ARGUMENT), Message: "维护任务类型、参数或执行器数量无效"}
+		}
+		return run(ctx)
+	})
 }

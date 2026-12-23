@@ -20,7 +20,22 @@ type jobType struct {
 
 const probe = "cronjob.probe"
 
+func maintenance(kind, service, description string) jobType {
+	return jobType{
+		spec: &pb.JobType{JobType: kind, Service: service, Description: description, MaxExecutors: 1, ExampleParams: "{}", RetrySafe: true},
+		validate: func(params string) error {
+			if !cronjob.EmptyParams(params) {
+				return invalid("该任务不接受执行参数")
+			}
+			return nil
+		},
+	}
+}
+
 var catalog = map[string]jobType{
+	cronjob.ExpireStreams: maintenance(cronjob.ExpireStreams, "message", "关闭超过 24 小时的未结束消息流"),
+	cronjob.ExpireUploads: maintenance(cronjob.ExpireUploads, "storage", "标记过期上传并安排清理"),
+	cronjob.RecoverMedia:  maintenance(cronjob.RecoverMedia, "media", "恢复遗漏或中断的上传验证，清理被拒绝的文件"),
 	probe: {
 		spec: &pb.JobType{JobType: probe, Service: "cronjob", Description: "执行器连通性检查", MaxExecutors: 16, ExampleParams: `{"label":"daily"}`, RetrySafe: true},
 		validate: func(raw string) error {
