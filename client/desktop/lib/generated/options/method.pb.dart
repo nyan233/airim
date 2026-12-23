@@ -105,6 +105,7 @@ class MethodMetadata extends $pb.GeneratedMessage {
     $core.int? burst,
     $core.String? credential,
     $core.bool? allowAnonymous,
+    $core.bool? rawHttp,
   }) {
     final result = MethodMetadata._();
     if (name != null) result.name = name;
@@ -113,6 +114,7 @@ class MethodMetadata extends $pb.GeneratedMessage {
     if (burst != null) result.burst = burst;
     if (credential != null) result.credential = credential;
     if (allowAnonymous != null) result.allowAnonymous = allowAnonymous;
+    if (rawHttp != null) result.rawHttp = rawHttp;
     return result;
   }
 
@@ -137,6 +139,7 @@ class MethodMetadata extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'burst', fieldType: $pb.PbFieldType.OU3)
     ..aOS(5, _omitFieldNames ? '' : 'credential')
     ..aOB(6, _omitFieldNames ? '' : 'allowAnonymous')
+    ..aOB(7, _omitFieldNames ? '' : 'rawHttp')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -214,6 +217,15 @@ class MethodMetadata extends $pb.GeneratedMessage {
   $core.bool hasAllowAnonymous() => $_has(5);
   @$pb.TagNumber(6)
   void clearAllowAnonymous() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get rawHttp => $_getBF(6);
+  @$pb.TagNumber(7)
+  set rawHttp($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRawHttp() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRawHttp() => $_clearField(7);
 }
 
 class Method {
@@ -231,6 +243,11 @@ class Method {
       _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
       _omitFieldNames ? '' : 'allowAnonymous',
       51009,
+      $pb.PbFieldType.OB);
+  static final rawHttp = $pb.Extension<$core.bool>(
+      _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
+      _omitFieldNames ? '' : 'rawHttp',
+      51010,
       $pb.PbFieldType.OB);
   static final visibility = $pb.Extension<MethodVisibility>(
       _omitMessageNames ? '' : 'google.protobuf.MethodOptions',
@@ -272,6 +289,7 @@ class Method {
     registry.add(implFile);
     registry.add(credential);
     registry.add(allowAnonymous);
+    registry.add(rawHttp);
     registry.add(visibility);
     registry.add(ratePerSecond);
     registry.add(burst);

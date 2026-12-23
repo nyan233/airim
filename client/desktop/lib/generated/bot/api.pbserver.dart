@@ -71,8 +71,6 @@ abstract class botServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.SessionRequest request);
   $async.Future<$4.UploadResponse> beginUpload(
       $pb.ServerContext ctx, $1.BeginUploadRequest request);
-  $async.Future<$4.UploadResponse> uploadChunk(
-      $pb.ServerContext ctx, $1.UploadChunkRequest request);
   $async.Future<$4.UploadResponse> completeUpload(
       $pb.ServerContext ctx, $1.CompleteUploadRequest request);
   $async.Future<$4.SentResponse> sendMessage(
@@ -158,8 +156,6 @@ abstract class botServiceBase extends $pb.GeneratedService {
         return $4.SessionRequest();
       case 'BeginUpload':
         return $1.BeginUploadRequest();
-      case 'UploadChunk':
-        return $1.UploadChunkRequest();
       case 'CompleteUpload':
         return $1.CompleteUploadRequest();
       case 'SendMessage':
@@ -250,8 +246,6 @@ abstract class botServiceBase extends $pb.GeneratedService {
         return listMyInstallations(ctx, request as $4.SessionRequest);
       case 'BeginUpload':
         return beginUpload(ctx, request as $1.BeginUploadRequest);
-      case 'UploadChunk':
-        return uploadChunk(ctx, request as $1.UploadChunkRequest);
       case 'CompleteUpload':
         return completeUpload(ctx, request as $1.CompleteUploadRequest);
       case 'SendMessage':

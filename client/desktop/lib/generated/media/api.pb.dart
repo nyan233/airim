@@ -44,7 +44,7 @@ class Asset extends $pb.GeneratedMessage {
     $core.String? fileId,
     $fixnum.Int64? fileSize,
     $core.String? fileContentType,
-    DownloadAuth? downloadAuth,
+    $fixnum.Int64? expiresAt,
     $core.List<$core.int>? decryptKey,
     Encryption? encryption,
     $core.String? purpose,
@@ -68,7 +68,7 @@ class Asset extends $pb.GeneratedMessage {
     if (fileId != null) result.fileId = fileId;
     if (fileSize != null) result.fileSize = fileSize;
     if (fileContentType != null) result.fileContentType = fileContentType;
-    if (downloadAuth != null) result.downloadAuth = downloadAuth;
+    if (expiresAt != null) result.expiresAt = expiresAt;
     if (decryptKey != null) result.decryptKey = decryptKey;
     if (encryption != null) result.encryption = encryption;
     if (purpose != null) result.purpose = purpose;
@@ -106,8 +106,7 @@ class Asset extends $pb.GeneratedMessage {
     ..aOS(15, _omitFieldNames ? '' : 'fileId')
     ..aInt64(16, _omitFieldNames ? '' : 'fileSize')
     ..aOS(17, _omitFieldNames ? '' : 'fileContentType')
-    ..aOM<DownloadAuth>(18, _omitFieldNames ? '' : 'downloadAuth',
-        subBuilder: DownloadAuth.$_createMessage)
+    ..aInt64(18, _omitFieldNames ? '' : 'expiresAt')
     ..a<$core.List<$core.int>>(
         19, _omitFieldNames ? '' : 'decryptKey', $pb.PbFieldType.OY)
     ..aOM<Encryption>(20, _omitFieldNames ? '' : 'encryption',
@@ -290,15 +289,13 @@ class Asset extends $pb.GeneratedMessage {
   void clearFileContentType() => $_clearField(17);
 
   @$pb.TagNumber(18)
-  DownloadAuth get downloadAuth => $_getN(17);
+  $fixnum.Int64 get expiresAt => $_getI64(17);
   @$pb.TagNumber(18)
-  set downloadAuth(DownloadAuth value) => $_setField(18, value);
+  set expiresAt($fixnum.Int64 value) => $_setInt64(17, value);
   @$pb.TagNumber(18)
-  $core.bool hasDownloadAuth() => $_has(17);
+  $core.bool hasExpiresAt() => $_has(17);
   @$pb.TagNumber(18)
-  void clearDownloadAuth() => $_clearField(18);
-  @$pb.TagNumber(18)
-  DownloadAuth ensureDownloadAuth() => $_ensure(17);
+  void clearExpiresAt() => $_clearField(18);
 
   @$pb.TagNumber(19)
   $core.List<$core.int> get decryptKey => $_getN(18);
@@ -337,61 +334,6 @@ class Asset extends $pb.GeneratedMessage {
   $core.bool hasState() => $_has(21);
   @$pb.TagNumber(22)
   void clearState() => $_clearField(22);
-}
-
-class DownloadAuth extends $pb.GeneratedMessage {
-  factory DownloadAuth({
-    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? headers,
-  }) {
-    final result = DownloadAuth._();
-    if (headers != null) result.headers.addEntries(headers);
-    return result;
-  }
-
-  DownloadAuth._();
-
-  factory DownloadAuth.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DownloadAuth()..mergeFromBuffer(data, registry);
-  factory DownloadAuth.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DownloadAuth()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'DownloadAuth',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.media'),
-      createEmptyInstance: DownloadAuth.$_createMessage)
-    ..m<$core.String, $core.String>(1, _omitFieldNames ? '' : 'headers',
-        entryClassName: 'DownloadAuth.HeadersEntry',
-        keyFieldType: $pb.PbFieldType.OS,
-        valueFieldType: $pb.PbFieldType.OS,
-        packageName: const $pb.PackageName('airim.media'))
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  DownloadAuth clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  DownloadAuth copyWith(void Function(DownloadAuth) updates) =>
-      super.copyWith((message) => updates(message as DownloadAuth))
-          as DownloadAuth;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DownloadAuth() / DownloadAuth.new instead')
-  static DownloadAuth create() => DownloadAuth._();
-  static $pb.GeneratedMessage $_createMessage() => DownloadAuth._();
-  @$core.override
-  DownloadAuth createEmptyInstance() => DownloadAuth._();
-  @$core.pragma('dart2js:noInline')
-  static DownloadAuth getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DownloadAuth>(
-          DownloadAuth.$_createMessage);
-  static DownloadAuth? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $pb.PbMap<$core.String, $core.String> get headers => $_getMap(0);
 }
 
 class Encryption extends $pb.GeneratedMessage {
@@ -492,14 +434,14 @@ class UploadPart extends $pb.GeneratedMessage {
   factory UploadPart({
     $core.int? number,
     $core.String? uploadUrl,
-    $core.String? authorization,
+    $core.String? etag,
     $fixnum.Int64? size,
     $core.bool? uploaded,
   }) {
     final result = UploadPart._();
     if (number != null) result.number = number;
     if (uploadUrl != null) result.uploadUrl = uploadUrl;
-    if (authorization != null) result.authorization = authorization;
+    if (etag != null) result.etag = etag;
     if (size != null) result.size = size;
     if (uploaded != null) result.uploaded = uploaded;
     return result;
@@ -520,7 +462,7 @@ class UploadPart extends $pb.GeneratedMessage {
       createEmptyInstance: UploadPart.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'number')
     ..aOS(2, _omitFieldNames ? '' : 'uploadUrl')
-    ..aOS(3, _omitFieldNames ? '' : 'authorization')
+    ..aOS(3, _omitFieldNames ? '' : 'etag')
     ..aInt64(4, _omitFieldNames ? '' : 'size')
     ..aOB(5, _omitFieldNames ? '' : 'uploaded')
     ..hasRequiredFields = false;
@@ -564,13 +506,13 @@ class UploadPart extends $pb.GeneratedMessage {
   void clearUploadUrl() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.String get authorization => $_getSZ(2);
+  $core.String get etag => $_getSZ(2);
   @$pb.TagNumber(3)
-  set authorization($core.String value) => $_setString(2, value);
+  set etag($core.String value) => $_setString(2, value);
   @$pb.TagNumber(3)
-  $core.bool hasAuthorization() => $_has(2);
+  $core.bool hasEtag() => $_has(2);
   @$pb.TagNumber(3)
-  void clearAuthorization() => $_clearField(3);
+  void clearEtag() => $_clearField(3);
 
   @$pb.TagNumber(4)
   $fixnum.Int64 get size => $_getI64(3);
@@ -756,6 +698,7 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
   void clearDuration() => $_clearField(10);
 }
 
+/// Client core frame operations stay local. Only grants and confirmation use RPC.
 class UploadChunkRequest extends $pb.GeneratedMessage {
   factory UploadChunkRequest({
     $core.String? sessionToken,
@@ -855,11 +798,13 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
     $core.String? sessionToken,
     $core.String? resourceId,
     $core.String? uploadId,
+    $core.Iterable<$core.String>? etags,
   }) {
     final result = CompleteUploadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (resourceId != null) result.resourceId = resourceId;
     if (uploadId != null) result.uploadId = uploadId;
+    if (etags != null) result.etags.addAll(etags);
     return result;
   }
 
@@ -879,6 +824,7 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'resourceId')
     ..aOS(3, _omitFieldNames ? '' : 'uploadId')
+    ..pPS(4, _omitFieldNames ? '' : 'etags')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -931,6 +877,9 @@ class CompleteUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasUploadId() => $_has(2);
   @$pb.TagNumber(3)
   void clearUploadId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get etags => $_getList(3);
 }
 
 class UploadResponse extends $pb.GeneratedMessage {
@@ -1095,13 +1044,11 @@ class BotUploadRequest extends $pb.GeneratedMessage {
   factory BotUploadRequest({
     $fixnum.Int64? botUserId,
     BeginUploadRequest? begin,
-    UploadChunkRequest? chunk,
     CompleteUploadRequest? complete,
   }) {
     final result = BotUploadRequest._();
     if (botUserId != null) result.botUserId = botUserId;
     if (begin != null) result.begin = begin;
-    if (chunk != null) result.chunk = chunk;
     if (complete != null) result.complete = complete;
     return result;
   }
@@ -1122,8 +1069,6 @@ class BotUploadRequest extends $pb.GeneratedMessage {
     ..aInt64(1, _omitFieldNames ? '' : 'botUserId')
     ..aOM<BeginUploadRequest>(2, _omitFieldNames ? '' : 'begin',
         subBuilder: BeginUploadRequest.$_createMessage)
-    ..aOM<UploadChunkRequest>(3, _omitFieldNames ? '' : 'chunk',
-        subBuilder: UploadChunkRequest.$_createMessage)
     ..aOM<CompleteUploadRequest>(4, _omitFieldNames ? '' : 'complete',
         subBuilder: CompleteUploadRequest.$_createMessage)
     ..hasRequiredFields = false;
@@ -1170,27 +1115,16 @@ class BotUploadRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   BeginUploadRequest ensureBegin() => $_ensure(1);
 
-  @$pb.TagNumber(3)
-  UploadChunkRequest get chunk => $_getN(2);
-  @$pb.TagNumber(3)
-  set chunk(UploadChunkRequest value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasChunk() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearChunk() => $_clearField(3);
-  @$pb.TagNumber(3)
-  UploadChunkRequest ensureChunk() => $_ensure(2);
-
   @$pb.TagNumber(4)
-  CompleteUploadRequest get complete => $_getN(3);
+  CompleteUploadRequest get complete => $_getN(2);
   @$pb.TagNumber(4)
   set complete(CompleteUploadRequest value) => $_setField(4, value);
   @$pb.TagNumber(4)
-  $core.bool hasComplete() => $_has(3);
+  $core.bool hasComplete() => $_has(2);
   @$pb.TagNumber(4)
   void clearComplete() => $_clearField(4);
   @$pb.TagNumber(4)
-  CompleteUploadRequest ensureComplete() => $_ensure(3);
+  CompleteUploadRequest ensureComplete() => $_ensure(2);
 }
 
 class DownloadRequest extends $pb.GeneratedMessage {
@@ -1728,14 +1662,6 @@ class mediaApi {
           $pb.ClientContext? ctx, InspectFileRequest request) =>
       _client.invoke<AssetResponse>(
           ctx, 'media', 'InspectFile', request, AssetResponse());
-  $async.Future<UploadResponse> beginUpload(
-          $pb.ClientContext? ctx, BeginUploadRequest request) =>
-      _client.invoke<UploadResponse>(
-          ctx, 'media', 'BeginUpload', request, UploadResponse());
-  $async.Future<UploadResponse> uploadChunk(
-          $pb.ClientContext? ctx, UploadChunkRequest request) =>
-      _client.invoke<UploadResponse>(
-          ctx, 'media', 'UploadChunk', request, UploadResponse());
   $async.Future<UploadResponse> completeUpload(
           $pb.ClientContext? ctx, CompleteUploadRequest request) =>
       _client.invoke<UploadResponse>(
@@ -1744,10 +1670,6 @@ class mediaApi {
           $pb.ClientContext? ctx, DownloadRequest request) =>
       _client.invoke<AssetResponse>(
           ctx, 'media', 'Get', request, AssetResponse());
-  $async.Future<ChunkResponse> downloadChunk(
-          $pb.ClientContext? ctx, DownloadChunkRequest request) =>
-      _client.invoke<ChunkResponse>(
-          ctx, 'media', 'DownloadChunk', request, ChunkResponse());
   $async.Future<AssetResponse> checkAttachment(
           $pb.ClientContext? ctx, CheckAttachmentRequest request) =>
       _client.invoke<AssetResponse>(

@@ -334,7 +334,6 @@ const ApplyAvatarUploadResponse$json = {
   '2': [
     {'1': 'avatar_file_id', '3': 4, '4': 1, '5': 9, '10': 'avatarFileId'},
     {'1': 'upload_id', '3': 5, '4': 1, '5': 9, '10': 'uploadId'},
-    {'1': 'authorization', '3': 6, '4': 1, '5': 9, '10': 'authorization'},
     {'1': 'aes_key', '3': 7, '4': 1, '5': 12, '10': 'aesKey'},
     {'1': 'nonce_prefix', '3': 8, '4': 1, '5': 12, '10': 'noncePrefix'},
     {'1': 'context_id', '3': 9, '4': 1, '5': 12, '10': 'contextId'},
@@ -357,18 +356,21 @@ const ApplyAvatarUploadResponse$json = {
       '10': 'status'
     },
   ],
+  '9': [
+    {'1': 6, '2': 7},
+  ],
 };
 
 /// Descriptor for `ApplyAvatarUploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List applyAvatarUploadResponseDescriptor = $convert.base64Decode(
     'ChlBcHBseUF2YXRhclVwbG9hZFJlc3BvbnNlEiQKDmF2YXRhcl9maWxlX2lkGAQgASgJUgxhdm'
-    'F0YXJGaWxlSWQSGwoJdXBsb2FkX2lkGAUgASgJUgh1cGxvYWRJZBIkCg1hdXRob3JpemF0aW9u'
-    'GAYgASgJUg1hdXRob3JpemF0aW9uEhcKB2Flc19rZXkYByABKAxSBmFlc0tleRIhCgxub25jZV'
-    '9wcmVmaXgYCCABKAxSC25vbmNlUHJlZml4Eh0KCmNvbnRleHRfaWQYCSABKAxSCWNvbnRleHRJ'
-    'ZBIwChRwbGFpbnRleHRfY2h1bmtfc2l6ZRgKIAEoA1IScGxhaW50ZXh0Q2h1bmtTaXplEicKD3'
-    'VwbG9hZF9kZWFkbGluZRgLIAEoA1IOdXBsb2FkRGVhZGxpbmUSHQoKdXBsb2FkX3VybBgBIAEo'
-    'CVIJdXBsb2FkVXJsEh0KCmV4cGlyZXNfYXQYAiABKANSCWV4cGlyZXNBdBIsCgZzdGF0dXMYAy'
-    'ABKAsyFC5haXJpbS5jb21tb24uU3RhdHVzUgZzdGF0dXM=');
+    'F0YXJGaWxlSWQSGwoJdXBsb2FkX2lkGAUgASgJUgh1cGxvYWRJZBIXCgdhZXNfa2V5GAcgASgM'
+    'UgZhZXNLZXkSIQoMbm9uY2VfcHJlZml4GAggASgMUgtub25jZVByZWZpeBIdCgpjb250ZXh0X2'
+    'lkGAkgASgMUgljb250ZXh0SWQSMAoUcGxhaW50ZXh0X2NodW5rX3NpemUYCiABKANSEnBsYWlu'
+    'dGV4dENodW5rU2l6ZRInCg91cGxvYWRfZGVhZGxpbmUYCyABKANSDnVwbG9hZERlYWRsaW5lEh'
+    '0KCnVwbG9hZF91cmwYASABKAlSCXVwbG9hZFVybBIdCgpleHBpcmVzX2F0GAIgASgDUglleHBp'
+    'cmVzQXQSLAoGc3RhdHVzGAMgASgLMhQuYWlyaW0uY29tbW9uLlN0YXR1c1IGc3RhdHVzSgQIBh'
+    'AH');
 
 @$core.Deprecated('Use setAvatarRequestDescriptor instead')
 const SetAvatarRequest$json = {

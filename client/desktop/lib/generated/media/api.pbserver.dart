@@ -31,16 +31,10 @@ abstract class mediaServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.DeliveryRequest request);
   $async.Future<$3.AssetResponse> inspectFile(
       $pb.ServerContext ctx, $3.InspectFileRequest request);
-  $async.Future<$3.UploadResponse> beginUpload(
-      $pb.ServerContext ctx, $3.BeginUploadRequest request);
-  $async.Future<$3.UploadResponse> uploadChunk(
-      $pb.ServerContext ctx, $3.UploadChunkRequest request);
   $async.Future<$3.UploadResponse> completeUpload(
       $pb.ServerContext ctx, $3.CompleteUploadRequest request);
   $async.Future<$3.AssetResponse> get(
       $pb.ServerContext ctx, $3.DownloadRequest request);
-  $async.Future<$3.ChunkResponse> downloadChunk(
-      $pb.ServerContext ctx, $3.DownloadChunkRequest request);
   $async.Future<$3.AssetResponse> checkAttachment(
       $pb.ServerContext ctx, $3.CheckAttachmentRequest request);
   $async.Future<$2.ExecuteResponse> executeCronJob(
@@ -56,16 +50,10 @@ abstract class mediaServiceBase extends $pb.GeneratedService {
         return $1.DeliveryRequest();
       case 'InspectFile':
         return $3.InspectFileRequest();
-      case 'BeginUpload':
-        return $3.BeginUploadRequest();
-      case 'UploadChunk':
-        return $3.UploadChunkRequest();
       case 'CompleteUpload':
         return $3.CompleteUploadRequest();
       case 'Get':
         return $3.DownloadRequest();
-      case 'DownloadChunk':
-        return $3.DownloadChunkRequest();
       case 'CheckAttachment':
         return $3.CheckAttachmentRequest();
       case 'ExecuteCronJob':
@@ -86,16 +74,10 @@ abstract class mediaServiceBase extends $pb.GeneratedService {
         return handleStorage(ctx, request as $1.DeliveryRequest);
       case 'InspectFile':
         return inspectFile(ctx, request as $3.InspectFileRequest);
-      case 'BeginUpload':
-        return beginUpload(ctx, request as $3.BeginUploadRequest);
-      case 'UploadChunk':
-        return uploadChunk(ctx, request as $3.UploadChunkRequest);
       case 'CompleteUpload':
         return completeUpload(ctx, request as $3.CompleteUploadRequest);
       case 'Get':
         return get(ctx, request as $3.DownloadRequest);
-      case 'DownloadChunk':
-        return downloadChunk(ctx, request as $3.DownloadChunkRequest);
       case 'CheckAttachment':
         return checkAttachment(ctx, request as $3.CheckAttachmentRequest);
       case 'ExecuteCronJob':

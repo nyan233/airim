@@ -1144,7 +1144,6 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
     $0.Status? status,
     $core.String? avatarFileId,
     $core.String? uploadId,
-    $core.String? authorization,
     $core.List<$core.int>? aesKey,
     $core.List<$core.int>? noncePrefix,
     $core.List<$core.int>? contextId,
@@ -1157,7 +1156,6 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
     if (status != null) result.status = status;
     if (avatarFileId != null) result.avatarFileId = avatarFileId;
     if (uploadId != null) result.uploadId = uploadId;
-    if (authorization != null) result.authorization = authorization;
     if (aesKey != null) result.aesKey = aesKey;
     if (noncePrefix != null) result.noncePrefix = noncePrefix;
     if (contextId != null) result.contextId = contextId;
@@ -1186,7 +1184,6 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Status.$_createMessage)
     ..aOS(4, _omitFieldNames ? '' : 'avatarFileId')
     ..aOS(5, _omitFieldNames ? '' : 'uploadId')
-    ..aOS(6, _omitFieldNames ? '' : 'authorization')
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'aesKey', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -1271,57 +1268,48 @@ class ApplyAvatarUploadResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearUploadId() => $_clearField(5);
 
-  @$pb.TagNumber(6)
-  $core.String get authorization => $_getSZ(5);
-  @$pb.TagNumber(6)
-  set authorization($core.String value) => $_setString(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasAuthorization() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearAuthorization() => $_clearField(6);
-
   @$pb.TagNumber(7)
-  $core.List<$core.int> get aesKey => $_getN(6);
+  $core.List<$core.int> get aesKey => $_getN(5);
   @$pb.TagNumber(7)
-  set aesKey($core.List<$core.int> value) => $_setBytes(6, value);
+  set aesKey($core.List<$core.int> value) => $_setBytes(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasAesKey() => $_has(6);
+  $core.bool hasAesKey() => $_has(5);
   @$pb.TagNumber(7)
   void clearAesKey() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $core.List<$core.int> get noncePrefix => $_getN(7);
+  $core.List<$core.int> get noncePrefix => $_getN(6);
   @$pb.TagNumber(8)
-  set noncePrefix($core.List<$core.int> value) => $_setBytes(7, value);
+  set noncePrefix($core.List<$core.int> value) => $_setBytes(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasNoncePrefix() => $_has(7);
+  $core.bool hasNoncePrefix() => $_has(6);
   @$pb.TagNumber(8)
   void clearNoncePrefix() => $_clearField(8);
 
   @$pb.TagNumber(9)
-  $core.List<$core.int> get contextId => $_getN(8);
+  $core.List<$core.int> get contextId => $_getN(7);
   @$pb.TagNumber(9)
-  set contextId($core.List<$core.int> value) => $_setBytes(8, value);
+  set contextId($core.List<$core.int> value) => $_setBytes(7, value);
   @$pb.TagNumber(9)
-  $core.bool hasContextId() => $_has(8);
+  $core.bool hasContextId() => $_has(7);
   @$pb.TagNumber(9)
   void clearContextId() => $_clearField(9);
 
   @$pb.TagNumber(10)
-  $fixnum.Int64 get plaintextChunkSize => $_getI64(9);
+  $fixnum.Int64 get plaintextChunkSize => $_getI64(8);
   @$pb.TagNumber(10)
-  set plaintextChunkSize($fixnum.Int64 value) => $_setInt64(9, value);
+  set plaintextChunkSize($fixnum.Int64 value) => $_setInt64(8, value);
   @$pb.TagNumber(10)
-  $core.bool hasPlaintextChunkSize() => $_has(9);
+  $core.bool hasPlaintextChunkSize() => $_has(8);
   @$pb.TagNumber(10)
   void clearPlaintextChunkSize() => $_clearField(10);
 
   @$pb.TagNumber(11)
-  $fixnum.Int64 get uploadDeadline => $_getI64(10);
+  $fixnum.Int64 get uploadDeadline => $_getI64(9);
   @$pb.TagNumber(11)
-  set uploadDeadline($fixnum.Int64 value) => $_setInt64(10, value);
+  set uploadDeadline($fixnum.Int64 value) => $_setInt64(9, value);
   @$pb.TagNumber(11)
-  $core.bool hasUploadDeadline() => $_has(10);
+  $core.bool hasUploadDeadline() => $_has(9);
   @$pb.TagNumber(11)
   void clearUploadDeadline() => $_clearField(11);
 }

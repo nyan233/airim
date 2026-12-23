@@ -1928,11 +1928,23 @@ class UploadResponse extends $pb.GeneratedMessage {
     $0.Status? status,
     $1.Asset? asset,
     $fixnum.Int64? nextChunk,
+    $core.String? uploadId,
+    $fixnum.Int64? uploadDeadline,
+    $fixnum.Int64? expiresAt,
+    $core.List<$core.int>? aesKey,
+    $1.Encryption? encryption,
+    $core.Iterable<$1.UploadPart>? parts,
   }) {
     final result = UploadResponse._();
     if (status != null) result.status = status;
     if (asset != null) result.asset = asset;
     if (nextChunk != null) result.nextChunk = nextChunk;
+    if (uploadId != null) result.uploadId = uploadId;
+    if (uploadDeadline != null) result.uploadDeadline = uploadDeadline;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (aesKey != null) result.aesKey = aesKey;
+    if (encryption != null) result.encryption = encryption;
+    if (parts != null) result.parts.addAll(parts);
     return result;
   }
 
@@ -1954,6 +1966,15 @@ class UploadResponse extends $pb.GeneratedMessage {
     ..aOM<$1.Asset>(2, _omitFieldNames ? '' : 'asset',
         subBuilder: $1.Asset.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextChunk')
+    ..aOS(4, _omitFieldNames ? '' : 'uploadId')
+    ..aInt64(5, _omitFieldNames ? '' : 'uploadDeadline')
+    ..aInt64(6, _omitFieldNames ? '' : 'expiresAt')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'aesKey', $pb.PbFieldType.OY)
+    ..aOM<$1.Encryption>(8, _omitFieldNames ? '' : 'encryption',
+        subBuilder: $1.Encryption.$_createMessage)
+    ..pPM<$1.UploadPart>(9, _omitFieldNames ? '' : 'parts',
+        subBuilder: $1.UploadPart.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2008,6 +2029,56 @@ class UploadResponse extends $pb.GeneratedMessage {
   $core.bool hasNextChunk() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextChunk() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get uploadId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set uploadId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUploadId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUploadId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get uploadDeadline => $_getI64(4);
+  @$pb.TagNumber(5)
+  set uploadDeadline($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUploadDeadline() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUploadDeadline() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get expiresAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set expiresAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get aesKey => $_getN(6);
+  @$pb.TagNumber(7)
+  set aesKey($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAesKey() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAesKey() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $1.Encryption get encryption => $_getN(7);
+  @$pb.TagNumber(8)
+  set encryption($1.Encryption value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEncryption() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEncryption() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $1.Encryption ensureEncryption() => $_ensure(7);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<$1.UploadPart> get parts => $_getList(8);
 }
 
 class SendRequest extends $pb.GeneratedMessage {
@@ -3289,10 +3360,6 @@ class botApi {
           $pb.ClientContext? ctx, $1.BeginUploadRequest request) =>
       _client.invoke<UploadResponse>(
           ctx, 'bot', 'BeginUpload', request, UploadResponse());
-  $async.Future<UploadResponse> uploadChunk(
-          $pb.ClientContext? ctx, $1.UploadChunkRequest request) =>
-      _client.invoke<UploadResponse>(
-          ctx, 'bot', 'UploadChunk', request, UploadResponse());
   $async.Future<UploadResponse> completeUpload(
           $pb.ClientContext? ctx, $1.CompleteUploadRequest request) =>
       _client.invoke<UploadResponse>(

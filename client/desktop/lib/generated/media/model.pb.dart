@@ -33,8 +33,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     $core.String? purpose,
     $core.String? state,
     $core.String? sealedKey,
-    $core.String? sealedAuth,
-    $core.String? fileUrl,
     $core.String? fileSha256,
     $core.String? coverFileId,
     $core.String? thumbnailUrl,
@@ -42,7 +40,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     $fixnum.Int64? width,
     $fixnum.Int64? height,
     $fixnum.Int64? nextCheckAt,
-    $core.bool? direct,
     $fixnum.Int64? uploadDeadline,
   }) {
     final result = ModelAsset._();
@@ -60,8 +57,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     if (purpose != null) result.purpose = purpose;
     if (state != null) result.state = state;
     if (sealedKey != null) result.sealedKey = sealedKey;
-    if (sealedAuth != null) result.sealedAuth = sealedAuth;
-    if (fileUrl != null) result.fileUrl = fileUrl;
     if (fileSha256 != null) result.fileSha256 = fileSha256;
     if (coverFileId != null) result.coverFileId = coverFileId;
     if (thumbnailUrl != null) result.thumbnailUrl = thumbnailUrl;
@@ -69,7 +64,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     if (width != null) result.width = width;
     if (height != null) result.height = height;
     if (nextCheckAt != null) result.nextCheckAt = nextCheckAt;
-    if (direct != null) result.direct = direct;
     if (uploadDeadline != null) result.uploadDeadline = uploadDeadline;
     return result;
   }
@@ -101,8 +95,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     ..aOS(12, _omitFieldNames ? '' : 'purpose')
     ..aOS(13, _omitFieldNames ? '' : 'state')
     ..aOS(14, _omitFieldNames ? '' : 'sealedKey')
-    ..aOS(15, _omitFieldNames ? '' : 'sealedAuth')
-    ..aOS(16, _omitFieldNames ? '' : 'fileUrl')
     ..aOS(17, _omitFieldNames ? '' : 'fileSha256')
     ..aOS(18, _omitFieldNames ? '' : 'coverFileId')
     ..aOS(19, _omitFieldNames ? '' : 'thumbnailUrl')
@@ -110,7 +102,6 @@ class ModelAsset extends $pb.GeneratedMessage {
     ..aInt64(21, _omitFieldNames ? '' : 'width')
     ..aInt64(22, _omitFieldNames ? '' : 'height')
     ..aInt64(23, _omitFieldNames ? '' : 'nextCheckAt')
-    ..aOB(24, _omitFieldNames ? '' : 'direct')
     ..aInt64(25, _omitFieldNames ? '' : 'uploadDeadline')
     ..hasRequiredFields = false;
 
@@ -260,102 +251,75 @@ class ModelAsset extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   void clearSealedKey() => $_clearField(14);
 
-  @$pb.TagNumber(15)
-  $core.String get sealedAuth => $_getSZ(14);
-  @$pb.TagNumber(15)
-  set sealedAuth($core.String value) => $_setString(14, value);
-  @$pb.TagNumber(15)
-  $core.bool hasSealedAuth() => $_has(14);
-  @$pb.TagNumber(15)
-  void clearSealedAuth() => $_clearField(15);
-
-  @$pb.TagNumber(16)
-  $core.String get fileUrl => $_getSZ(15);
-  @$pb.TagNumber(16)
-  set fileUrl($core.String value) => $_setString(15, value);
-  @$pb.TagNumber(16)
-  $core.bool hasFileUrl() => $_has(15);
-  @$pb.TagNumber(16)
-  void clearFileUrl() => $_clearField(16);
-
   @$pb.TagNumber(17)
-  $core.String get fileSha256 => $_getSZ(16);
+  $core.String get fileSha256 => $_getSZ(14);
   @$pb.TagNumber(17)
-  set fileSha256($core.String value) => $_setString(16, value);
+  set fileSha256($core.String value) => $_setString(14, value);
   @$pb.TagNumber(17)
-  $core.bool hasFileSha256() => $_has(16);
+  $core.bool hasFileSha256() => $_has(14);
   @$pb.TagNumber(17)
   void clearFileSha256() => $_clearField(17);
 
   @$pb.TagNumber(18)
-  $core.String get coverFileId => $_getSZ(17);
+  $core.String get coverFileId => $_getSZ(15);
   @$pb.TagNumber(18)
-  set coverFileId($core.String value) => $_setString(17, value);
+  set coverFileId($core.String value) => $_setString(15, value);
   @$pb.TagNumber(18)
-  $core.bool hasCoverFileId() => $_has(17);
+  $core.bool hasCoverFileId() => $_has(15);
   @$pb.TagNumber(18)
   void clearCoverFileId() => $_clearField(18);
 
   @$pb.TagNumber(19)
-  $core.String get thumbnailUrl => $_getSZ(18);
+  $core.String get thumbnailUrl => $_getSZ(16);
   @$pb.TagNumber(19)
-  set thumbnailUrl($core.String value) => $_setString(18, value);
+  set thumbnailUrl($core.String value) => $_setString(16, value);
   @$pb.TagNumber(19)
-  $core.bool hasThumbnailUrl() => $_has(18);
+  $core.bool hasThumbnailUrl() => $_has(16);
   @$pb.TagNumber(19)
   void clearThumbnailUrl() => $_clearField(19);
 
   @$pb.TagNumber(20)
-  $fixnum.Int64 get duration => $_getI64(19);
+  $fixnum.Int64 get duration => $_getI64(17);
   @$pb.TagNumber(20)
-  set duration($fixnum.Int64 value) => $_setInt64(19, value);
+  set duration($fixnum.Int64 value) => $_setInt64(17, value);
   @$pb.TagNumber(20)
-  $core.bool hasDuration() => $_has(19);
+  $core.bool hasDuration() => $_has(17);
   @$pb.TagNumber(20)
   void clearDuration() => $_clearField(20);
 
   @$pb.TagNumber(21)
-  $fixnum.Int64 get width => $_getI64(20);
+  $fixnum.Int64 get width => $_getI64(18);
   @$pb.TagNumber(21)
-  set width($fixnum.Int64 value) => $_setInt64(20, value);
+  set width($fixnum.Int64 value) => $_setInt64(18, value);
   @$pb.TagNumber(21)
-  $core.bool hasWidth() => $_has(20);
+  $core.bool hasWidth() => $_has(18);
   @$pb.TagNumber(21)
   void clearWidth() => $_clearField(21);
 
   @$pb.TagNumber(22)
-  $fixnum.Int64 get height => $_getI64(21);
+  $fixnum.Int64 get height => $_getI64(19);
   @$pb.TagNumber(22)
-  set height($fixnum.Int64 value) => $_setInt64(21, value);
+  set height($fixnum.Int64 value) => $_setInt64(19, value);
   @$pb.TagNumber(22)
-  $core.bool hasHeight() => $_has(21);
+  $core.bool hasHeight() => $_has(19);
   @$pb.TagNumber(22)
   void clearHeight() => $_clearField(22);
 
   @$pb.TagNumber(23)
-  $fixnum.Int64 get nextCheckAt => $_getI64(22);
+  $fixnum.Int64 get nextCheckAt => $_getI64(20);
   @$pb.TagNumber(23)
-  set nextCheckAt($fixnum.Int64 value) => $_setInt64(22, value);
+  set nextCheckAt($fixnum.Int64 value) => $_setInt64(20, value);
   @$pb.TagNumber(23)
-  $core.bool hasNextCheckAt() => $_has(22);
+  $core.bool hasNextCheckAt() => $_has(20);
   @$pb.TagNumber(23)
   void clearNextCheckAt() => $_clearField(23);
 
-  @$pb.TagNumber(24)
-  $core.bool get direct => $_getBF(23);
-  @$pb.TagNumber(24)
-  set direct($core.bool value) => $_setBool(23, value);
-  @$pb.TagNumber(24)
-  $core.bool hasDirect() => $_has(23);
-  @$pb.TagNumber(24)
-  void clearDirect() => $_clearField(24);
-
   @$pb.TagNumber(25)
-  $fixnum.Int64 get uploadDeadline => $_getI64(24);
+  $fixnum.Int64 get uploadDeadline => $_getI64(21);
   @$pb.TagNumber(25)
-  set uploadDeadline($fixnum.Int64 value) => $_setInt64(24, value);
+  set uploadDeadline($fixnum.Int64 value) => $_setInt64(21, value);
   @$pb.TagNumber(25)
-  $core.bool hasUploadDeadline() => $_has(24);
+  $core.bool hasUploadDeadline() => $_has(21);
   @$pb.TagNumber(25)
   void clearUploadDeadline() => $_clearField(25);
 }

@@ -33,8 +33,6 @@ const ModelAsset$json = {
     {'1': 'purpose', '3': 12, '4': 1, '5': 9, '8': {}, '10': 'purpose'},
     {'1': 'state', '3': 13, '4': 1, '5': 9, '8': {}, '10': 'state'},
     {'1': 'sealed_key', '3': 14, '4': 1, '5': 9, '8': {}, '10': 'sealedKey'},
-    {'1': 'sealed_auth', '3': 15, '4': 1, '5': 9, '8': {}, '10': 'sealedAuth'},
-    {'1': 'file_url', '3': 16, '4': 1, '5': 9, '8': {}, '10': 'fileUrl'},
     {'1': 'file_sha256', '3': 17, '4': 1, '5': 9, '8': {}, '10': 'fileSha256'},
     {
       '1': 'cover_file_id',
@@ -63,7 +61,6 @@ const ModelAsset$json = {
       '8': {},
       '10': 'nextCheckAt'
     },
-    {'1': 'direct', '3': 24, '4': 1, '5': 8, '8': {}, '10': 'direct'},
     {
       '1': 'upload_deadline',
       '3': 25,
@@ -74,6 +71,11 @@ const ModelAsset$json = {
     },
   ],
   '7': {},
+  '9': [
+    {'1': 15, '2': 16},
+    {'1': 16, '2': 17},
+    {'1': 24, '2': 25},
+  ],
 };
 
 /// Descriptor for `ModelAsset`. Decode as a `google.protobuf.DescriptorProto`.
@@ -88,15 +90,13 @@ final $typed_data.Uint8List modelAssetDescriptor = $convert.base64Decode(
     'lCDNrzGAgKBmtleV9pZFIFa2V5SWQSLAoJdXBsb2FkX2lkGAsgASgJQg/a8xgLCgl1cGxvYWRf'
     'aWRSCHVwbG9hZElkEicKB3B1cnBvc2UYDCABKAlCDdrzGAkKB3B1cnBvc2VSB3B1cnBvc2USIQ'
     'oFc3RhdGUYDSABKAlCC9rzGAcKBXN0YXRlUgVzdGF0ZRIvCgpzZWFsZWRfa2V5GA4gASgJQhDa'
-    '8xgMCgpzZWFsZWRfa2V5UglzZWFsZWRLZXkSMgoLc2VhbGVkX2F1dGgYDyABKAlCEdrzGA0KC3'
-    'NlYWxlZF9hdXRoUgpzZWFsZWRBdXRoEikKCGZpbGVfdXJsGBAgASgJQg7a8xgKCghmaWxlX3Vy'
-    'bFIHZmlsZVVybBIyCgtmaWxlX3NoYTI1NhgRIAEoCUIR2vMYDQoLZmlsZV9zaGEyNTZSCmZpbG'
-    'VTaGEyNTYSNwoNY292ZXJfZmlsZV9pZBgSIAEoCUIT2vMYDwoNY292ZXJfZmlsZV9pZFILY292'
-    'ZXJGaWxlSWQSOAoNdGh1bWJuYWlsX3VybBgTIAEoCUIT2vMYDwoNdGh1bWJuYWlsX3VybFIMdG'
-    'h1bWJuYWlsVXJsEioKCGR1cmF0aW9uGBQgASgDQg7a8xgKCghkdXJhdGlvblIIZHVyYXRpb24S'
-    'IQoFd2lkdGgYFSABKANCC9rzGAcKBXdpZHRoUgV3aWR0aBIkCgZoZWlnaHQYFiABKANCDNrzGA'
-    'gKBmhlaWdodFIGaGVpZ2h0EjcKDW5leHRfY2hlY2tfYXQYFyABKANCE9rzGA8KDW5leHRfY2hl'
-    'Y2tfYXRSC25leHRDaGVja0F0EiQKBmRpcmVjdBgYIAEoCEIM2vMYCAoGZGlyZWN0UgZkaXJlY3'
-    'QSPgoPdXBsb2FkX2RlYWRsaW5lGBkgASgDQhXa8xgRCg91cGxvYWRfZGVhZGxpbmVSDnVwbG9h'
-    'ZERlYWRsaW5lOkPS8xg/CgttZWRpYV9maWxlcxIwChZtZWRpYV91cGxvYWRfb3BlcmF0aW9uEg'
-    'hvd25lcl9pZBIKcmVxdWVzdF9pZBgB');
+    '8xgMCgpzZWFsZWRfa2V5UglzZWFsZWRLZXkSMgoLZmlsZV9zaGEyNTYYESABKAlCEdrzGA0KC2'
+    'ZpbGVfc2hhMjU2UgpmaWxlU2hhMjU2EjcKDWNvdmVyX2ZpbGVfaWQYEiABKAlCE9rzGA8KDWNv'
+    'dmVyX2ZpbGVfaWRSC2NvdmVyRmlsZUlkEjgKDXRodW1ibmFpbF91cmwYEyABKAlCE9rzGA8KDX'
+    'RodW1ibmFpbF91cmxSDHRodW1ibmFpbFVybBIqCghkdXJhdGlvbhgUIAEoA0IO2vMYCgoIZHVy'
+    'YXRpb25SCGR1cmF0aW9uEiEKBXdpZHRoGBUgASgDQgva8xgHCgV3aWR0aFIFd2lkdGgSJAoGaG'
+    'VpZ2h0GBYgASgDQgza8xgICgZoZWlnaHRSBmhlaWdodBI3Cg1uZXh0X2NoZWNrX2F0GBcgASgD'
+    'QhPa8xgPCg1uZXh0X2NoZWNrX2F0UgtuZXh0Q2hlY2tBdBI+Cg91cGxvYWRfZGVhZGxpbmUYGS'
+    'ABKANCFdrzGBEKD3VwbG9hZF9kZWFkbGluZVIOdXBsb2FkRGVhZGxpbmU6Q9LzGD8KC21lZGlh'
+    'X2ZpbGVzEjAKFm1lZGlhX3VwbG9hZF9vcGVyYXRpb24SCG93bmVyX2lkEgpyZXF1ZXN0X2lkGA'
+    'FKBAgPEBBKBAgQEBFKBAgYEBk=');
