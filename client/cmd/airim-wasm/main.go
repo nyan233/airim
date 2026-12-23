@@ -184,6 +184,9 @@ func browserOptions(host js.Value) (opts *core.RuntimeOptions, err error) {
 			return nil
 		}
 	case js.TypeObject:
+		if origin := host.Get("objectOrigin"); origin.Type() == js.TypeString {
+			opts.ObjectOrigin = origin.String()
+		}
 		if raw := host.Get("initialState"); !raw.IsUndefined() && !raw.IsNull() {
 			if !raw.InstanceOf(js.Global().Get("Uint8Array")) {
 				return nil, errors.New("initialState must be a Uint8Array")

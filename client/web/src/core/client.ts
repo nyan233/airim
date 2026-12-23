@@ -70,7 +70,8 @@ export class Client {
       else call?.resolve(data.result)
     }
     this.worker.onerror = () => this.stop(true)
-    this.worker.postMessage({ sessionId, initialState })
+    const objectOrigin = document.querySelector<HTMLMetaElement>('meta[name="airim-objects"]')?.content
+    this.worker.postMessage({ sessionId, initialState, objectOrigin })
   }
   private request(bytes?: Uint8Array) {
     return new Promise<Uint8Array>((resolve, reject) => {

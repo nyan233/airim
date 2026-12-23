@@ -65,7 +65,7 @@ test('Go WASM 双端登录、好友申请、私聊与群聊实时收发、断线
   const transfer = async (sender: Page, receiver: Page, scope: string) => {
     const image = await sender.locator('.brand').screenshot()
     const png = scope + '图片.png'
-    const file = randomBytes(2 * 192 * 1024 + 37)
+    const file = randomBytes((6 << 20) + 37)
     const name = scope + '附件.bin'
     await sender
       .locator('input[type=file][accept]')
@@ -76,9 +76,11 @@ test('Go WASM 双端登录、好友申请、私聊与群聊实时收发、断线
     await checkDownload(receiver, receiver.getByRole('link', { name: '下载图片' }), png, image)
     await button(receiver, '关闭').click()
     const chunks: number[] = []
+    const signedPart = (url: URL) => url.searchParams.has('uploadId') && url.searchParams.has('partNumber')
     if (scope === '私聊') {
-      await receiver.context().route('**/api/media/UploadChunk', async (route) => {
-        const index = Number(route.request().postDataJSON().index ?? 0)
+      await receiver.context().route(signedPart, async (route) => {
+        if (route.request().method() !== 'PUT') return route.continue()
+        const index = Number(new URL(route.request().url()).searchParams.get('partNumber'))
         chunks.push(index)
         if (chunks.length === 2) await route.abort('failed')
         else await route.continue()
@@ -94,8 +96,8 @@ test('Go WASM 双端登录、好友申请、私聊与群聊实时收发、断线
     }
     await checkDownload(sender, button(sender, '下载 ' + name), name, file)
     if (scope === '私聊') {
-      await receiver.context().unroute('**/api/media/UploadChunk')
-      expect(chunks).toEqual([0, 1, 1, 2])
+      await receiver.context().unroute(signedPart)
+      expect(chunks).toEqual([1, 2, 2])
       await button(receiver, '预览 ' + png).click()
       await button(sender, '预览 ' + png).click({ button: 'right' })
       await button(sender, '撤回').click()

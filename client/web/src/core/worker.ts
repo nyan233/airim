@@ -2,7 +2,7 @@ import { persist } from './vault'
 
 // Only this worker owns the Go runtime and its MQTT connection.
 interface AirIM {
-  open(url: string, options: { initialState?: Uint8Array; onState: ReturnType<typeof persist> }): Promise<number>
+  open(url: string, options: { objectOrigin?: string; initialState?: Uint8Array; onState: ReturnType<typeof persist> }): Promise<number>
   call(handle: number, bytes: Uint8Array): Promise<Uint8Array>
   nextEvent(handle: number, timeout: number): Promise<Uint8Array | null>
   close(handle: number): Promise<void>
@@ -24,21 +24,22 @@ async function events(handle: number) {
     if (event && !stopped) self.postMessage({ event }, { transfer: [event.buffer] })
   }
 }
-async function start(sessionId: string, initialState?: Uint8Array) {
-  const base = new URL(import.meta.env.BASE_URL + 'runtime/', self.location.origin)
+async function start(sessionId: string, initialState?: Uint8Array, objectOrigin?: string) {
+  const version = import.meta.env.VITE_RUNTIME_VERSION
+  const base = new URL(import.meta.env.BASE_URL + 'runtime/' + (version ? version + '/' : ''), self.location.origin)
   const js = new URL('wasm_exec.js', base).href
   await import(/* @vite-ignore */ js)
   const go = new Go()
   const { instance } = await WebAssembly.instantiateStreaming(fetch(new URL('airim.wasm', base)), go.importObject)
   void go.run(instance).then(fail, fail)
-  const handle = await airim.open(self.location.origin, { initialState, onState: persist(sessionId, initialState) })
+  const handle = await airim.open(self.location.origin, { objectOrigin, initialState, onState: persist(sessionId, initialState) })
   void events(handle).catch(fail)
   return handle
 }
 let ready: Promise<number>
 self.onmessage = async ({ data }) => {
   if (data.sessionId) {
-    ready = start(data.sessionId, data.initialState)
+    ready = start(data.sessionId, data.initialState, data.objectOrigin)
     void ready.catch(fail)
     return
   }

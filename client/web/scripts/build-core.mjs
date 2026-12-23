@@ -28,7 +28,9 @@ execFileSync(
 )
 
 if (!process.argv.includes('--proto-only')) {
-  const runtime = resolve('public/runtime')
+  const version = process.env.VITE_RUNTIME_VERSION || ''
+  if (version && !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(version)) throw new Error('Invalid runtime version')
+  const runtime = resolve('public/runtime', version)
   mkdirSync(runtime, { recursive: true })
   const opts = { cwd: '..', env: { ...process.env, GOOS: 'js', GOARCH: 'wasm' } }
   const goRoot = execFileSync('go', ['env', 'GOROOT'], opts).toString().trim()

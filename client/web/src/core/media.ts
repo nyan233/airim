@@ -58,7 +58,7 @@ export class MediaTransfer {
     item.error = undefined
     try {
       const { asset, nextChunk } = await this.core.call(
-        'media/BeginUpload',
+        'media/PreUpload',
         media.BeginUploadRequestSchema,
         {
           requestId: item.requestId,

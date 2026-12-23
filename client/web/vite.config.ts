@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => ({
   publicDir: mode === 'offline' ? false : 'public',
   server: {
     proxy: {
-      '^/api/(user|message|contact|group|timeline|key|media|bot)/': {
+      '^/api/(?!admin/)': {
         target: loadEnv(mode, '../../env/web', 'AIRIM_WEB_').AIRIM_WEB_GATEWAY || 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
