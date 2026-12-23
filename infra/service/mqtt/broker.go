@@ -229,18 +229,23 @@ func validConnect(p *packets.Connect) bool {
 func (s *Server) connect(w *wsConn, p *packets.Connect) bool {
 	w.version = p.Version
 	ack := &packets.Connack{Version: p.Version}
-	deny := func() bool {
+	deny := func(err error) bool {
 		s.authRejected.Add(1)
-		ack.Code = codes.V3NotAuthorized
+		var v3, v5 codes.Code = codes.V3NotAuthorized, codes.NotAuthorized
+		var f *fault
+		if errors.As(err, &f) && f.code == pb.ErrorCode_MQTT_BUSY {
+			v3, v5 = codes.V3ServerUnavaliable, codes.ServerUnavailable
+		}
+		ack.Code = v3
 		if p.Version == packets.Version5 {
-			ack.Code = codes.NotAuthorized
+			ack.Code = v5
 		}
 		_ = w.send(ack)
 		return false
 	}
 	var credentials mqttclient.ConnectCredentials
 	if !validConnect(p) || jjs.Unmarshal(p.Password, &credentials) != nil {
-		return deny()
+		return deny(nil)
 	}
 	id := string(p.ClientID)
 	var previous *pb.ConnectionRef
@@ -248,24 +253,24 @@ func (s *Server) connect(w *wsConn, p *packets.Connect) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.ready.Load() || w.closed.Load() || len(s.active) >= maxDevices && s.active[id] == nil {
-		return deny()
+		return deny(nil)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	d, err := s.store.authenticate(ctx, id, credentials, time.Now())
 	if err != nil {
 		s.failLocked(err)
-		return deny()
+		return deny(err)
 	}
 	conn, err := randomHex("c_")
 	if err != nil {
 		s.failLocked(err)
-		return deny()
+		return deny(err)
 	}
 	previous, err = s.store.online(ctx, id, d.KeyVersion, conn)
 	if err != nil {
 		s.failLocked(err)
-		return deny()
+		return deny(err)
 	}
 	if old := s.active[id]; old != nil {
 		s.dropLocked(old)

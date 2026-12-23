@@ -74,7 +74,7 @@ Swarm 使用固定版本的官方 Valkey 镜像，只供内部网络访问，不
 
 网关通过 `AIRIM_GATEWAY_VALKEY_ADDR`（默认 `valkey:6379`）连接共享实例，密码通过 `AIRIM_GATEWAY_VALKEY_PASSWORD` 传入。`AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS` 默认空；只有明确可信的代理来源才允许解析转发 IP。Swarm ingress 或反向代理可能改变来源 IP，应按实际入口拓扑配置，不能信任任意客户端传入的 X-Forwarded-For。
 
-Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.md) 直接读写 Valkey。部署清单给这四个服务设置 `AIRIM_SESSION_VALKEY_ADDR`（默认 `valkey:6379`）和 `AIRIM_SESSION_VALKEY_PASSWORD`（取自 `AIRIM_VALKEY_PASSWORD`）。会话与限流的地址、密码相同时，Gateway 复用限流连接。无需为 Session 部署进程或分配端口。
+Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.md) 直接读写 Valkey。MQTT 复用同一连接配置保存防重放记录和设备缓存。部署清单为这些服务设置 `AIRIM_SESSION_VALKEY_ADDR`（默认 `valkey:6379`）和 `AIRIM_SESSION_VALKEY_PASSWORD`（取自 `AIRIM_VALKEY_PASSWORD`）。会话与限流的地址、密码相同时，Gateway 复用限流连接。无需为 Session 部署进程或分配端口。
 
 ### 会话升级与签名密钥
 
@@ -82,7 +82,7 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 2. 暂停外部流量，部署新版业务服务及网关并核对服务注册。旧版网关转发令牌，新版转发签名身份，不能混用。旧节点退出后等待目录更新，租约最长 45 秒。核对登录可以匿名调用，未登录访问 `user/GetMyProfile` 返回 401，登录后返回 200，再恢复流量。
 3. 新版只读取 `airim:session:v2:`。v1 限流记录可能包含已注销的会话，不可直接复制。IM 用户、管理员和商户需要重新登录，商户需要轮换机器人程序令牌。v1 的短期记录自然到期，长期令牌的旧键可在确认不回滚后另行清理。
 
-当前清单的 Valkey 为单实例，未开启持久化。重启可能丢失全部会话映射和短期额度。上线前应评估持久化、容量和恢复策略。运行中监测会话及限流桶总内存，noeviction 下写入失败会导致签发或限流失败。限流协议详情见[网关设计](../../docs/GATEWAY.md)。
+当前清单的 Valkey 为单实例，未开启持久化。重启会丢失会话映射、短期额度、MQTT 设备缓存和防重放记录。上线前应评估持久化、容量和恢复策略。运行中监测 Valkey 总内存，noeviction 下写入失败会导致会话签发、限流或 MQTT 新连接失败。限流协议详情见[网关设计](../../docs/GATEWAY.md)。
 
 ## Message 分库升级
 
@@ -183,6 +183,10 @@ docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml -c infra/dep
 ### MQTT 扩容与升级
 
 客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。使用 host 端口的 `stack.local.yaml` 保持单副本。
+
+所有 MQTT 副本必须连接同一个 Valkey，并与其保持时钟同步。首次从 PostgreSQL 防重放切换到 Valkey 时，新旧版本没有共享已用凭据。为避免窗口内重放，暂停新 CONNECT，停止旧副本，等最后一次成功验签的凭据全部过期后再开放新版入口。客户端时钟最多快 300 秒，签名再有效 300 秒，预留 601 秒即可。回滚或 Valkey 丢失记录时也应覆盖这段窗口。
+
+新版本只迁移 `mqtt_devices`。在全部旧副本下线且不再需要回退后，可在主库执行 `DROP TABLE IF EXISTS mqtt_nonces;` 一并移除旧表和索引。服务启动时不会自动删表。
 
 从旧版上下线事件方案升级时，先停止旧的 MQTT 发布者，等已有事件处理完，再一起切换 MQTT、user 及使用推送客户端的 message、contact、timeline 等服务。使用 `stop-first`，避免同一槽位有两个活跃实例。旧版投递端依赖已移除的 user 路由接口。确认旧实例退出后可停用旧订阅 `user.mqtt-presence.v1`。升级沿用原设备凭据和 `mqtt_devices`，旧表保留供回退。详见[设备缓存与升级](../service/mqtt/README.md#设备缓存与升级)。
 

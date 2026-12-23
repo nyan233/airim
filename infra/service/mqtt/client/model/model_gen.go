@@ -48,21 +48,3 @@ var tableForDevice = database.Table{
 }
 
 func (Device) DatabaseTable() *database.Table { return &tableForDevice }
-
-type Nonce struct {
-	Id        string
-	ExpiresAt int64
-}
-
-var tableForNonce = database.Table{
-	Name: "mqtt_nonces",
-	Columns: []database.Column{
-		{Name: "id", Field: "Id", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
-		{Name: "expires_at", Field: "ExpiresAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-	},
-	Indexes: []database.Index{
-		{Name: "mqtt_nonce_expiry", Columns: []string{"expires_at"}, Unique: false},
-	},
-}
-
-func (Nonce) DatabaseTable() *database.Table { return &tableForNonce }

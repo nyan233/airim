@@ -162,58 +162,6 @@ func (x *ModelDevice) GetLastSeenAtMs() int64 {
 	return 0
 }
 
-type ModelNonce struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ModelNonce) Reset() {
-	*x = ModelNonce{}
-	mi := &file_infra_mqtt_model_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ModelNonce) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ModelNonce) ProtoMessage() {}
-
-func (x *ModelNonce) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_mqtt_model_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ModelNonce.ProtoReflect.Descriptor instead.
-func (*ModelNonce) Descriptor() ([]byte, []int) {
-	return file_infra_mqtt_model_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ModelNonce) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ModelNonce) GetExpiresAt() int64 {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return 0
-}
-
 var File_infra_mqtt_model_proto protoreflect.FileDescriptor
 
 const file_infra_mqtt_model_proto_rawDesc = "" +
@@ -240,15 +188,7 @@ const file_infra_mqtt_model_proto_rawDesc = "" +
 	"\x18mqtt_device_registration\x12\auser_id\x12\x0fregistration_id\x18\x01\x12\x1b\n" +
 	"\x10mqtt_device_user\x12\auser_id\x12\x1c\n" +
 	"\x12mqtt_device_online\x12\x06online\x12.\n" +
-	"\x10mqtt_device_node\x12\anode_id\x12\x06online\x12\tdevice_id\"w\n" +
-	"\n" +
-	"ModelNonce\x12\x16\n" +
-	"\x02id\x18\x01 \x01(\tB\x06\xda\xf3\x18\x02\x18\x01R\x02id\x12\x1d\n" +
-	"\n" +
-	"expires_at\x18\x02 \x01(\x03R\texpiresAt:2\xd2\xf3\x18.\n" +
-	"\vmqtt_nonces\x12\x1f\n" +
-	"\x11mqtt_nonce_expiry\x12\n" +
-	"expires_atB:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
+	"\x10mqtt_device_node\x12\anode_id\x12\x06online\x12\tdevice_idB:Z8github.com/nyan233/airim/infra/service/mqtt/client/pb;pbb\x06proto3"
 
 var (
 	file_infra_mqtt_model_proto_rawDescOnce sync.Once
@@ -262,10 +202,9 @@ func file_infra_mqtt_model_proto_rawDescGZIP() []byte {
 	return file_infra_mqtt_model_proto_rawDescData
 }
 
-var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_infra_mqtt_model_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_infra_mqtt_model_proto_goTypes = []any{
 	(*ModelDevice)(nil), // 0: airim.infra.mqtt.ModelDevice
-	(*ModelNonce)(nil),  // 1: airim.infra.mqtt.ModelNonce
 }
 var file_infra_mqtt_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -286,7 +225,7 @@ func file_infra_mqtt_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_mqtt_model_proto_rawDesc), len(file_infra_mqtt_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   1,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

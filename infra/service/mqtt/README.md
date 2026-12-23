@@ -1,6 +1,6 @@
 # MQTT 服务
 
-本服务内置面向设备通知的 [MQTT Broker](broker.go)。[fib](https://github.com/lesismal/fib/tree/v1.13.0) 负责 WS 和 WSS，[gmqtt 的 packets 包](https://github.com/DrmagicE/gmqtt/tree/v0.5.0/pkg/packets) 负责编解码。内部设备管理和业务通知使用 littlerpc。`mqtt_devices` 统一保存设备凭证、状态和路由，`mqtt_nonces` 用于防重放。各实例在内存中管理自己的连接。完整协议见 [PB](../../../pb/infra/mqtt/api.proto)，设计背景见 [MQTT 设计](../../mqtt.md)。
+本服务内置面向设备通知的 [MQTT Broker](broker.go)。[fib](https://github.com/lesismal/fib/tree/v1.13.0) 负责 WS 和 WSS，[gmqtt 的 packets 包](https://github.com/DrmagicE/gmqtt/tree/v0.5.0/pkg/packets) 负责编解码。内部设备管理和业务通知使用 littlerpc。`mqtt_devices` 统一保存设备凭证、状态和路由，Valkey 保存短期防重放记录和设备缓存。各实例在内存中管理自己的连接。完整协议见 [PB](../../../pb/infra/mqtt/api.proto)，设计背景见 [MQTT 设计](../../mqtt.md)。
 
 ## 连接与资源边界
 
@@ -21,7 +21,7 @@ docker compose -f infra/deploy/compose.yaml up -d --build postgres valkey mqtt
 
 Compose 会同时启动 PostgreSQL、Valkey 及其依赖。默认外部入口为 `ws://host:17748/mqtt`，宿主机端口可通过 `AIRIM_MQTT_WS_PORT` 调整。内部 RPC 端口 16711、WebSocket 端口 17748 登记在根目录 services.json；修改容器端口时同步修改清单中的映射。RPC 不对宿主机开放。
 
-服务启动时迁移设备和 nonce 表，随后启动 WebSocket 和 RPC。启动和运行期间均不扫描全量连接，也不向 MQ 发送设备上下线事件。监听就绪后才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
+服务启动时连接 PostgreSQL 和 Valkey，迁移设备表后启动 WebSocket 和 RPC。启动和运行期间均不扫描全量连接，也不向 MQ 发送设备上下线事件。监听就绪后才接受设备连接和控制请求。`mqttcheck -addr host:16711` 查询真实就绪状态，Compose 复用该工具做健康检查。
 
 本地运行时将 `AIRIM_METAKV_HOST` 指向可用的引导地址，另按[直连配置](../../database/README.md)设置 PG 凭据，执行 `go -C infra run ./service/mqtt`。设备数据保存在 PostgreSQL 主库。
 
@@ -30,7 +30,7 @@ Compose 会同时启动 PostgreSQL、Valkey 及其依赖。默认外部入口为
 | `AIRIM_NODE_ID` | 默认 mqtt-single，多副本要求每个槽位唯一且稳定 |
 | `AIRIM_BIND_HOST` | RPC 和 WebSocket 的监听地址 |
 | `AIRIM_DISCOVERY_MODE` | Swarm 设为 `swarm`，使用任务 DNS 发现服务 |
-| `AIRIM_SESSION_VALKEY_ADDR`、`AIRIM_SESSION_VALKEY_PASSWORD` | 复用 Session 的 Valkey 实例，单独使用设备缓存前缀。未配置地址或启动时连接失败则直接读库 |
+| `AIRIM_SESSION_VALKEY_ADDR`、`AIRIM_SESSION_VALKEY_PASSWORD` | 所有 MQTT 副本共用同一 Valkey，默认地址 `valkey:6379`。启动时连接失败则退出 |
 | `AIRIM_MQTT_TLS_CERT_FILE`、`AIRIM_MQTT_TLS_KEY_FILE` | 同时设置以启用 WSS；加载失败或仅设置一个时拒绝启动 |
 | `AIRIM_RPC_DENY_FROM_SERVICE` | 公共 perm 额外拒绝列表；MQTT 所有 RPC 始终拒绝 gateway |
 
@@ -66,7 +66,9 @@ message   = "airim-mqtt-connect-v1\n" + device_id + "\n" + nonce + "\n" + timest
 signature = lowercase_hex(HMAC-SHA256(decoded_device_key, message))
 ```
 
-时间允许前后 5 分钟偏差。签名验证后，在事务中登记 `(device_id, key_version, nonce)` 的唯一哈希及过期时间，再允许建立连接。重复、并发和重启后的窗口内重放都会被拒绝。每次重连重新生成完整 password，不能把首次 password 固定给自动重连客户端；可以使用客户端的动态凭证回调。
+时间允许前后 5 分钟偏差。验签通过后，服务端用 [SET NX EXAT](https://valkey.io/commands/set/) 在 Valkey 原子登记 `airim:mqtt:nonce:<device_id>:<key_version>:<nonce>`，值为 `1`。签名在 `timestamp + 300` 这一秒仍然有效，键在 `timestamp + 301` 时自动过期。并发提交同一份凭据最多成功一次。每次重连都要重新生成完整 password，可使用客户端的动态凭证回调。
+
+MQTT 重启或切换节点时继续使用共享记录。重复凭据会收到未授权响应。运行中 Valkey 写入失败或超时时，本次 CONNECT 返回服务暂不可用（MQTT 3.1.1 为 `0x03`，MQTT 5 为 `0x88`），已建立的连接继续工作。默认部署的 Valkey 未开启持久化，重启会丢失防重放记录，窗口内用过的凭据可能再次通过校验。升级和恢复步骤见[部署说明](../../deploy/README.md#mqtt-扩容与升级)。
 
 Go 客户端提供 `client.NewConnectPassword(deviceID, deviceKey, time.Now())` 和 `SignConnect`。例如其他语言可用这个固定向量核对实现：
 
@@ -120,11 +122,11 @@ Valkey 以 `airim:mqtt:devices:v1:<user_id>` 存储 Hash。每台设备占一个
 
 设备查询需要完整列表，单设备上线不能证明其他设备不存在。批量查询先批读 Valkey，再将未命中的首屏账号合并查库。合并查询最多读取 201 行，溢出时回退到逐用户分页，避免某个账号截断其他人的结果。只有完整读取后才能标记缓存完整，按在线状态过滤的子集不能代替全量。90 秒只限制缓存有效时间，数据库中的在线标记没有固定租期。
 
-升级时先更新全部 MQTT 实例，再更新 user 和使用批量推送客户端的业务服务，见[升级说明](../../deploy/README.md#mqtt-扩容与升级)。新版本不再读写 `mqtt_runtime`、`mqtt_leases`、`mqtt_presence_shards`、`mqtt_presence_outbox`、`user_device_routes`、`user_presence_cursors`，不自动删除存量表。正常关停时关闭连接，nonce 过期记录每分钟清理。
+升级时先更新全部 MQTT 实例，再更新 user 和使用批量推送客户端的业务服务，见[升级说明](../../deploy/README.md#mqtt-扩容与升级)。新版本不再读写 `mqtt_runtime`、`mqtt_leases`、`mqtt_presence_shards`、`mqtt_presence_outbox`、`user_device_routes`、`user_presence_cursors`，不自动删除存量表。正常关停时关闭连接。
 
 ## 验证
 
-缓存测试和双节点测试使用独立的测试 Valkey。以下示例使用本机 6379 端口。启用认证时，通过环境变量 `AIRIM_SESSION_VALKEY_PASSWORD` 传入密码。
+防重放、缓存和进程测试使用独立的测试 Valkey。以下示例使用本机 6379 端口。启用认证时，通过环境变量 `AIRIM_SESSION_VALKEY_PASSWORD` 传入密码。
 
 ```powershell
 go -C infra test ./...
@@ -132,11 +134,11 @@ $env:AIRIM_TEST_POSTGRES = "1"
 $env:AIRIM_MQTT_INTEGRATION = "1"
 $env:AIRIM_SESSION_VALKEY_ADDR = "127.0.0.1:6379"
 $env:AIRIM_SESSION_TEST_VALKEY_ADDR = $env:AIRIM_SESSION_VALKEY_ADDR
-go -C infra test ./service/mqtt -run 'TestProcessDevicesWebsocketPresenceAndRecovery|TestValkeyDeviceRoutes' -count=1 -timeout=180s
+go -C infra test ./service/mqtt -run 'TestProcessDevicesWebsocketPresenceAndRecovery|TestValkey' -count=1 -timeout=180s
 go -C service/message test . -run '^TestProcessMQTTCluster$' -v -count=1 -timeout=210s
 Remove-Item Env:AIRIM_TEST_POSTGRES, Env:AIRIM_MQTT_INTEGRATION, Env:AIRIM_SESSION_VALKEY_ADDR, Env:AIRIM_SESSION_TEST_VALKEY_ADDR
 ```
 
 进程测试使用专用 PG（`AIRIM_TEST_POSTGRES=1`），启动真实 metakv 和 MQTT，使用 MQTT WebSocket 客户端验证凭证、ACL、独立设备通知、注销和吊销、接管、异常重启后的按需修正、离线写入期间断库和恢复，以及 WSS 证书校验。
 
-双实例测试启动 User 和两个 MQTT 进程，校验同一账号的两台设备各自获得独立的 UUID 和设备绑定，且共享同一个限流主体。通过不同的本地 WS 端口确定连接落点，再从 message 的私聊推送协程发通知。测试覆盖 A 到 B 的设备接管、同账号分组投递、旧代次拒绝、节点崩溃后按投递修正离线状态和登出过滤。Swarm 入口的实际流量分配需在部署环境验证。
+双实例测试启动 User 和两个 MQTT 进程，校验同一账号的两台设备各自获得独立的 UUID 和设备绑定，且共享同一个限流主体。通过不同的本地 WS 端口确定连接落点，再从 message 的私聊推送协程发通知。测试覆盖跨节点重放拒绝、A 到 B 的设备接管、同账号分组投递、旧代次拒绝、节点崩溃后按投递修正离线状态和登出过滤。Swarm 入口的实际流量分配需在部署环境验证。

@@ -11,9 +11,11 @@ import (
 	"github.com/nyan233/airim/infra/service/mqtt/client/model"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/infra/session"
+	"github.com/valkey-io/valkey-go"
 )
 
-func TestValkeyDeviceRoutes(t *testing.T) {
+func configureTestValkey(t *testing.T) {
+	t.Helper()
 	addr := os.Getenv("AIRIM_SESSION_TEST_VALKEY_ADDR")
 	if addr == "" {
 		t.Skip("set AIRIM_SESSION_TEST_VALKEY_ADDR to an isolated Valkey instance")
@@ -22,11 +24,21 @@ func TestValkeyDeviceRoutes(t *testing.T) {
 	if password, ok := os.LookupEnv("AIRIM_SESSION_TEST_VALKEY_PASSWORD"); ok {
 		t.Setenv("AIRIM_SESSION_VALKEY_PASSWORD", password)
 	}
+}
+
+func openTestValkey(t *testing.T) valkey.Client {
+	t.Helper()
+	configureTestValkey(t)
 	c, err := session.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	t.Cleanup(c.Close)
+	return c
+}
+
+func TestValkeyDeviceRoutes(t *testing.T) {
+	c := openTestValkey(t)
 	ctx := t.Context()
 	user := time.Now().UnixNano()
 	key := deviceCacheKey(user)
@@ -69,5 +81,47 @@ func TestValkeyDeviceRoutes(t *testing.T) {
 	}
 	if cachedDevice(string(raw), user+1, d.DeviceId) != nil || cachedDevice(string(raw), user, second.DeviceId) != nil {
 		t.Fatal("cache identity mismatch accepted")
+	}
+}
+
+func TestValkeyConnectNonce(t *testing.T) {
+	a := &databaseStore{cache: openTestValkey(t)}
+	b := &databaseStore{cache: openTestValkey(t)}
+	id, err := randomHex("d_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	d := &model.Device{DeviceId: id, KeyVersion: 1}
+	nonce := strings.Repeat("a", 32)
+	// A client clock five minutes ahead requires the full ten-minute window.
+	timestamp := time.Now().Unix() + 300
+	results := make(chan error, 2)
+	for _, s := range []*databaseStore{a, b} {
+		go func() { results <- s.claimNonce(ctx, d, nonce, timestamp) }()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || resultStatus(second).Code != int32(pb.ErrorCode_MQTT_REPLAY) {
+		t.Fatalf("expected one success and one replay, got %v and %v", first, second)
+	}
+	key := "airim:mqtt:nonce:" + id + ":1:" + nonce
+	if expires, err := a.cache.Do(ctx, a.cache.B().Expiretime().Key(key).Build()).AsInt64(); err != nil || expires != timestamp+301 {
+		t.Fatalf("nonce expiry = %d, want %d: %v", expires, timestamp+301, err)
+	}
+	d.KeyVersion++
+	if err := b.claimNonce(ctx, d, nonce, timestamp); err != nil {
+		t.Fatal("nonce leaked across key versions", err)
+	}
+	if err := a.claimNonce(ctx, d, nonce, timestamp-1); resultStatus(err).Code != int32(pb.ErrorCode_MQTT_REPLAY) {
+		t.Fatal("changing timestamp bypassed nonce check", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	err = a.claimNonce(canceled, d, strings.Repeat("b", 32), timestamp)
+	if resultStatus(err).Code != int32(pb.ErrorCode_MQTT_BUSY) {
+		t.Fatal("failed Valkey write must reject CONNECT", err)
 	}
 }
