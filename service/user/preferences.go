@@ -81,7 +81,9 @@ func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 		return nil, err
 	}
 	var prefs model.Preference
+	var hints []model.PolicyOutbox
 	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
+		hints = nil
 		row, exists, err := loadPreference(ctx, tx, owner, req.GetPeerId(), req.GetGroupId())
 		if err != nil {
 			return err
@@ -99,7 +101,8 @@ func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 		if req.Blocked != nil && *req.Blocked != row.Blocked {
 			row.BlockVersion++
 			set["block_version"] = row.BlockVersion
-			if err := s.queuePolicyChange(ctx, tx, owner, req.PeerId); err != nil {
+			hints, err = policyHints(owner, req.PeerId, s.now().UnixMilli())
+			if err != nil {
 				return err
 			}
 		}
@@ -120,6 +123,9 @@ func (s *Server) SetConversationPreferences(ctx context.Context, req *pb.SetConv
 		}
 		return err
 	})
+	if err == nil && len(hints) != 0 {
+		s.notifications.Send(ctx, hints, s.deferPolicyHint)
+	}
 	return publicPreference(prefs), err
 }
 

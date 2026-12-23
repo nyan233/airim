@@ -4,60 +4,65 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"log/slog"
-	"time"
+	"strconv"
 
 	db "github.com/nyan233/airim/infra/database"
+	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/user/client"
 	"github.com/nyan233/airim/service/user/client/model"
+	"github.com/nyan233/airim/service/user/client/pb"
 )
 
-func (s *Server) queuePolicyChange(ctx context.Context, tx *db.Tx, owner, peer int64) error {
+// Neither endpoint sees the other account, the block direction or the action.
+func policyHints(owner, peer, now int64) ([]model.PolicyOutbox, error) {
+	var hints []model.PolicyOutbox
 	for _, id := range []int64{owner, peer} {
 		var nonce [16]byte
 		if _, err := rand.Read(nonce[:]); err != nil {
-			return err
+			return nil, err
 		}
-		row := &model.PolicyOutbox{EventId: fmt.Sprintf("policy-%x", nonce), UserId: id, DueAtMs: s.now().UnixMilli()}
-		if _, err := tx.Insert(ctx, row); err != nil {
-			return err
-		}
+		hints = append(hints, model.PolicyOutbox{EventId: fmt.Sprintf("policy-%x", nonce), UserId: id, DueAtMs: now})
 	}
-	return nil
+	return hints, nil
 }
 
-// Send an opaque invalidation to both accounts. Neither endpoint sees the block direction.
+func policyEvent(row model.PolicyOutbox) (*mqpb.Message, error) {
+	return &mqpb.Message{EventId: row.EventId, EventType: "timeline.invalidated", PartitionKey: strconv.FormatInt(row.UserId, 10)}, nil
+}
+
+func (s *Server) deferPolicyHint(ctx context.Context, row *model.PolicyOutbox) error {
+	_, err := s.orm.Insert(ctx, row)
+	return err
+}
+
 func (s *Server) StartPolicyDelivery(ctx context.Context) {
-	go func() {
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-			var rows []model.PolicyOutbox
-			limit := uint32(32)
-			if err := s.orm.Select(ctx, &rows, db.Query{Where: []db.Where{{Column: "due_at_ms", Comparison: db.LessOrEqual, Value: s.now().UnixMilli()}}, Limit: &limit}); err != nil {
-				slog.WarnContext(ctx, "load policy hints", "error", err)
-				continue
-			}
-			for _, row := range rows {
-				attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-				err := client.PublishHint(attempt, s.mqtt, s, row.UserId, &mqttpb.Notification{EventId: row.EventId, EventType: "timeline.invalidated", SchemaVersion: 1})
-				cancel()
-				if err == nil {
-					_, err = s.orm.Delete(ctx, &row, equals("event_id", row.EventId))
-				} else {
-					slog.WarnContext(ctx, "deliver policy hint", "error", err)
-					_, err = s.orm.Update(ctx, &row, db.Set{"due_at_ms": s.now().Add(5 * time.Second).UnixMilli()}, equals("event_id", row.EventId))
-				}
-				if err != nil {
-					slog.WarnContext(ctx, "update policy hint", "error", err)
-				}
-			}
-		}
-	}()
+	go s.notifications.Run(ctx, func(ctx context.Context) ([]model.PolicyOutbox, error) {
+		var rows []model.PolicyOutbox
+		limit := uint32(64)
+		err := s.orm.Select(ctx, &rows, db.Query{Order: []db.Order{{Column: "due_at_ms"}, {Column: "event_id"}}, Limit: &limit})
+		return rows, err
+	}, func(ctx context.Context, row *model.PolicyOutbox) error {
+		_, err := s.orm.Delete(ctx, row, equals("event_id", row.EventId))
+		return err
+	})
+}
+
+func (s *Server) HandleNotification(ctx context.Context, req *mqpb.DeliveryRequest) (*mqpb.DeliveryResponse, error) {
+	m, err := s.notifications.Message(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	id, err := strconv.ParseInt(m.PartitionKey, 10, 64)
+	if err != nil || id <= 0 || m.EventType != "timeline.invalidated" || len(m.Payload) != 0 {
+		return nil, reject(pb.ErrorCode_USER_INVALID_ARGUMENT, "invalid policy notification")
+	}
+	out := &mqpb.DeliveryResponse{Status: &pb.Status{Source: ServiceName}}
+	hint := &mqttpb.Notification{EventId: m.EventId, EventType: m.EventType, SchemaVersion: m.SchemaVersion}
+	if err := client.PublishHint(ctx, s.mqtt, s, id, hint); err != nil {
+		out.Retryable = true
+		out.Status.Code = int32(pb.ErrorCode_USER_PUSH_RETRY)
+		out.Status.Message = "notification could not be scheduled"
+	}
+	return out, nil
 }
