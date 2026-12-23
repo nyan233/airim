@@ -171,6 +171,9 @@ func (m *rpcMethods) GatewayMetadata() *%[1]s.ServiceMetadata {
 		if m.credential != "" {
 			extra = fmt.Sprintf(", Credential: %q", m.credential)
 		}
+		if m.rawHTTP {
+			extra += ", RawHttp: true"
+		}
 		if m.allowAnonymous {
 			extra += ", AllowAnonymous: true"
 		}

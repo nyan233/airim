@@ -188,6 +188,7 @@ type MethodMetadata struct {
 	Burst          uint32                 `protobuf:"varint,4,opt,name=burst,proto3" json:"burst,omitempty"`
 	Credential     string                 `protobuf:"bytes,5,opt,name=credential,proto3" json:"credential,omitempty"`
 	AllowAnonymous bool                   `protobuf:"varint,6,opt,name=allow_anonymous,json=allowAnonymous,proto3" json:"allow_anonymous,omitempty"`
+	RawHttp        bool                   `protobuf:"varint,7,opt,name=raw_http,json=rawHttp,proto3" json:"raw_http,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -264,6 +265,13 @@ func (x *MethodMetadata) GetAllowAnonymous() bool {
 	return false
 }
 
+func (x *MethodMetadata) GetRawHttp() bool {
+	if x != nil {
+		return x.RawHttp
+	}
+	return false
+}
+
 var file_options_method_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -287,6 +295,14 @@ var file_options_method_proto_extTypes = []protoimpl.ExtensionInfo{
 		Field:         51009,
 		Name:          "airim.allow_anonymous",
 		Tag:           "varint,51009,opt,name=allow_anonymous",
+		Filename:      "options/method.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51010,
+		Name:          "airim.raw_http",
+		Tag:           "varint,51010,opt,name=raw_http",
 		Filename:      "options/method.proto",
 	},
 	{
@@ -351,16 +367,20 @@ var (
 	//
 	// optional bool allow_anonymous = 51009;
 	E_AllowAnonymous = &file_options_method_proto_extTypes[2]
+	// Raw methods require an explicit HTTP binding and cannot use /api/.
+	//
+	// optional bool raw_http = 51010;
+	E_RawHttp = &file_options_method_proto_extTypes[3]
 	// optional airim.MethodVisibility visibility = 51002;
-	E_Visibility = &file_options_method_proto_extTypes[3]
+	E_Visibility = &file_options_method_proto_extTypes[4]
 	// Zero inherits the service's rate.
 	//
 	// optional uint32 rate_per_second = 51003;
-	E_RatePerSecond = &file_options_method_proto_extTypes[4]
+	E_RatePerSecond = &file_options_method_proto_extTypes[5]
 	// Zero inherits the method's effective rate.
 	//
 	// optional uint32 burst = 51007;
-	E_Burst = &file_options_method_proto_extTypes[5]
+	E_Burst = &file_options_method_proto_extTypes[6]
 )
 
 // Extension fields to descriptorpb.ServiceOptions.
@@ -368,13 +388,13 @@ var (
 	// Wrap generated RPC handlers with the service package's rpcResult function.
 	//
 	// optional bool map_status_errors = 51004;
-	E_MapStatusErrors = &file_options_method_proto_extTypes[6]
+	E_MapStatusErrors = &file_options_method_proto_extTypes[7]
 	// optional airim.ServiceKind service_kind = 51005;
-	E_ServiceKind = &file_options_method_proto_extTypes[7]
+	E_ServiceKind = &file_options_method_proto_extTypes[8]
 	// Zero uses the standard rate of 100 requests per second.
 	//
 	// optional uint32 default_rate_per_second = 51006;
-	E_DefaultRatePerSecond = &file_options_method_proto_extTypes[8]
+	E_DefaultRatePerSecond = &file_options_method_proto_extTypes[9]
 )
 
 var File_options_method_proto protoreflect.FileDescriptor
@@ -385,7 +405,7 @@ const file_options_method_proto_rawDesc = "" +
 	"\x0fServiceMetadata\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12&\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x12.airim.ServiceKindR\x04kind\x12/\n" +
-	"\amethods\x18\x03 \x03(\v2\x15.airim.MethodMetadataR\amethods\"\xe4\x01\n" +
+	"\amethods\x18\x03 \x03(\v2\x15.airim.MethodMetadataR\amethods\"\xff\x01\n" +
 	"\x0eMethodMetadata\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
 	"\n" +
@@ -396,7 +416,8 @@ const file_options_method_proto_rawDesc = "" +
 	"\n" +
 	"credential\x18\x05 \x01(\tR\n" +
 	"credential\x12'\n" +
-	"\x0fallow_anonymous\x18\x06 \x01(\bR\x0eallowAnonymous*Y\n" +
+	"\x0fallow_anonymous\x18\x06 \x01(\bR\x0eallowAnonymous\x12\x19\n" +
+	"\braw_http\x18\a \x01(\bR\arawHttp*Y\n" +
 	"\vServiceKind\x12\x1c\n" +
 	"\x18SERVICE_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SERVICE_KIND_INFRA\x10\x01\x12\x14\n" +
@@ -409,7 +430,8 @@ const file_options_method_proto_rawDesc = "" +
 	"\n" +
 	"credential\x12\x1e.google.protobuf.MethodOptions\x18\xc0\x8e\x03 \x01(\tR\n" +
 	"credential:I\n" +
-	"\x0fallow_anonymous\x12\x1e.google.protobuf.MethodOptions\x18\xc1\x8e\x03 \x01(\bR\x0eallowAnonymous:Y\n" +
+	"\x0fallow_anonymous\x12\x1e.google.protobuf.MethodOptions\x18\xc1\x8e\x03 \x01(\bR\x0eallowAnonymous:;\n" +
+	"\braw_http\x12\x1e.google.protobuf.MethodOptions\x18\u008e\x03 \x01(\bR\arawHttp:Y\n" +
 	"\n" +
 	"visibility\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\x0e2\x17.airim.MethodVisibilityR\n" +
 	"visibility:H\n" +
@@ -448,18 +470,19 @@ var file_options_method_proto_depIdxs = []int32{
 	4,  // 3: airim.impl_file:extendee -> google.protobuf.MethodOptions
 	4,  // 4: airim.credential:extendee -> google.protobuf.MethodOptions
 	4,  // 5: airim.allow_anonymous:extendee -> google.protobuf.MethodOptions
-	4,  // 6: airim.visibility:extendee -> google.protobuf.MethodOptions
-	4,  // 7: airim.rate_per_second:extendee -> google.protobuf.MethodOptions
-	4,  // 8: airim.burst:extendee -> google.protobuf.MethodOptions
-	5,  // 9: airim.map_status_errors:extendee -> google.protobuf.ServiceOptions
-	5,  // 10: airim.service_kind:extendee -> google.protobuf.ServiceOptions
-	5,  // 11: airim.default_rate_per_second:extendee -> google.protobuf.ServiceOptions
-	1,  // 12: airim.visibility:type_name -> airim.MethodVisibility
-	0,  // 13: airim.service_kind:type_name -> airim.ServiceKind
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	12, // [12:14] is the sub-list for extension type_name
-	3,  // [3:12] is the sub-list for extension extendee
+	4,  // 6: airim.raw_http:extendee -> google.protobuf.MethodOptions
+	4,  // 7: airim.visibility:extendee -> google.protobuf.MethodOptions
+	4,  // 8: airim.rate_per_second:extendee -> google.protobuf.MethodOptions
+	4,  // 9: airim.burst:extendee -> google.protobuf.MethodOptions
+	5,  // 10: airim.map_status_errors:extendee -> google.protobuf.ServiceOptions
+	5,  // 11: airim.service_kind:extendee -> google.protobuf.ServiceOptions
+	5,  // 12: airim.default_rate_per_second:extendee -> google.protobuf.ServiceOptions
+	1,  // 13: airim.visibility:type_name -> airim.MethodVisibility
+	0,  // 14: airim.service_kind:type_name -> airim.ServiceKind
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	13, // [13:15] is the sub-list for extension type_name
+	3,  // [3:13] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
 }
 
@@ -475,7 +498,7 @@ func file_options_method_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_options_method_proto_rawDesc), len(file_options_method_proto_rawDesc)),
 			NumEnums:      2,
 			NumMessages:   2,
-			NumExtensions: 9,
+			NumExtensions: 10,
 			NumServices:   0,
 		},
 		GoTypes:           file_options_method_proto_goTypes,

@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package airim.common;
+
+import "common/error.proto";
+
+option go_package = "github.com/nyan233/airim/infra/rpc/rawhttp";
+
+message RawHeader {
+  string name = 1;
+  string value = 2;
+}
+
+message RawReq {
+  string content_type = 1;
+  bytes body = 2;
+  string method = 3;
+  string request_uri = 4;
+  repeated RawHeader headers = 5;
+  string host = 6;
+}
+
+message RawRsp {
+  int32 http_code = 1;
+  repeated RawHeader headers = 2;
+  string content_type = 3;
+  bytes body = 4;
+  airim.common.Status status = 5;
+}

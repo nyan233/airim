@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/logging"
+	"github.com/nyan233/airim/infra/rpc/rawhttp"
 	jjs "github.com/nyan233/jjs-go"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"github.com/nyan233/littlerpc/core/middle/plugin"
@@ -174,6 +175,13 @@ func payloadOmission(method string, args []reflect.Value) string {
 	if strings.HasPrefix(method, "call.") {
 		return "call_signaling"
 	}
+	for _, arg := range args {
+		if arg.IsValid() && arg.CanInterface() {
+			if _, ok := arg.Interface().(*rawhttp.RawReq); ok {
+				return "raw_http"
+			}
+		}
+	}
 	// A grant can be nested inside a JSON string or a protobuf bytes field.
 	// Do not depend on field-name redaction for these request/response pairs.
 	if strings.HasPrefix(method, "storage.") {
@@ -183,7 +191,7 @@ func payloadOmission(method string, args []reflect.Value) string {
 	case "admin.ListRequestTraces", "admin.QueryRequestTrace", "admin.QueryLogs", "admin.QueryRequestLogs":
 		return "observability"
 	case "admin.ManageStorage", "user.ApplyAvatarUpload", "media.PreUpload",
-		"media.InspectFile", "media.Get", "media.UploadChunk", "media.DownloadChunk":
+		"media.InspectFile", "media.Get", "media.CompleteUpload":
 		return "file_credentials"
 	case "metakv.Get", "metakv.Put", "metakv.Watch":
 		for _, arg := range args {

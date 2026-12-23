@@ -47,6 +47,7 @@ type method struct {
 	visibility     options.MethodVisibility
 	credential     string
 	allowAnonymous bool
+	rawHTTP        bool
 	rate           uint32
 	burst          uint32
 }
@@ -270,6 +271,15 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			default:
 				return nil, fmt.Errorf("%s: method must declare a valid airim.visibility", where)
 			}
+			rawHTTP := proto.GetExtension(methodOpts, options.E_RawHttp).(bool)
+			rawIn := m.Input.Desc.FullName() == "airim.common.RawReq"
+			rawOut := m.Output.Desc.FullName() == "airim.common.RawRsp"
+			if rawHTTP && (def.kind != options.ServiceKind_SERVICE_KIND_BIZ || visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL || !rawIn || !rawOut) {
+				return nil, fmt.Errorf("%s: airim.raw_http requires an external business method with airim.common.RawReq and airim.common.RawRsp", where)
+			}
+			if !rawHTTP && (rawIn || rawOut) {
+				return nil, fmt.Errorf("%s: raw HTTP messages require airim.raw_http", where)
+			}
 			anonymous := proto.GetExtension(methodOpts, options.E_AllowAnonymous).(bool)
 			credential := proto.GetExtension(methodOpts, options.E_Credential).(string)
 			if anonymous && visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
@@ -283,7 +293,7 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			def.methods = append(def.methods, method{
 				name: m.GoName, location: where, implFile: impl,
 				input: typeOf(plugin, m.Input), output: typeOf(plugin, m.Output),
-				credential: credential, allowAnonymous: anonymous, visibility: visibility, rate: rate, burst: burst,
+				credential: credential, allowAnonymous: anonymous, rawHTTP: rawHTTP, visibility: visibility, rate: rate, burst: burst,
 			})
 		}
 		definitions = append(definitions, def)

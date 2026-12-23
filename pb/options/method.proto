@@ -24,6 +24,8 @@ extend google.protobuf.MethodOptions {
   string credential = 51008;
   // Only valid on external business methods. Missing metadata requires login.
   bool allow_anonymous = 51009;
+  // Raw methods require an explicit HTTP binding and cannot use /api/.
+  bool raw_http = 51010;
   MethodVisibility visibility = 51002;
   // Zero inherits the service's rate.
   uint32 rate_per_second = 51003;
@@ -52,4 +54,5 @@ message MethodMetadata {
   uint32 burst = 4;
   string credential = 5;
   bool allow_anonymous = 6;
+  bool raw_http = 7;
 }

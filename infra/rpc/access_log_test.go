@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/logging"
+	"github.com/nyan233/airim/infra/rpc/rawhttp"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -270,7 +271,7 @@ type logKey string
 func (k logKey) GetKey() string { return string(k) }
 
 func TestRPCFilePayloadsAreNeverLogged(t *testing.T) {
-	for _, method := range []string{"storage.ManageStorage", "storage.ApplyUpload", "storage.ConfirmUpload", "admin.ManageStorage", "media.PreUpload", "media.InspectFile", "media.Get", "media.UploadChunk", "media.DownloadChunk", "user.ApplyAvatarUpload", "metakv.Get", "metakv.Put", "metakv.Watch"} {
+	for _, method := range []string{"storage.ManageStorage", "storage.ApplyUpload", "storage.ConfirmUpload", "admin.ManageStorage", "media.PreUpload", "media.InspectFile", "media.Get", "media.CompleteUpload", "storage.PresignDownload", "user.ApplyAvatarUpload", "metakv.Get", "metakv.Put", "metakv.Watch"} {
 		t.Run(method, func(t *testing.T) {
 			buf := captureLogs(t)
 			ctx := lrpcctx.NewContext(t.Context())
@@ -287,5 +288,11 @@ func TestRPCFilePayloadsAreNeverLogged(t *testing.T) {
 	}
 	if payloadOmission("metakv.Get", []reflect.Value{reflect.ValueOf(logKey("config/other/general"))}) != "" {
 		t.Fatal("unrelated settings omitted")
+	}
+}
+
+func TestRawHTTPAlwaysOmitsPayload(t *testing.T) {
+	if payloadOmission("orders.Notify", []reflect.Value{reflect.ValueOf(&rawhttp.RawReq{})}) != "raw_http" {
+		t.Fatal("raw request headers and body must stay out of logs")
 	}
 }

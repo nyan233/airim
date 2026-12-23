@@ -65,6 +65,10 @@ service profile {
 	}
 	const first = `rpc Get(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL; option (airim.allow_anonymous) = true; }`
 	const second = `rpc List(Query) returns (Reply) { option (airim.impl_file) = "users.go"; option (airim.visibility) = METHOD_VISIBILITY_INTERNAL; option (airim.rate_per_second) = 20; option (airim.burst) = 50; }`
+	writeMethods(strings.Replace(first, "option (airim.allow_anonymous) = true;", "option (airim.raw_http) = true;", 1))
+	if err := generate(root, []string{input}); err == nil || !strings.Contains(err.Error(), "airim.raw_http") {
+		t.Fatalf("invalid raw signature accepted: %v", err)
+	}
 	writeMethods(first)
 	gen := func() {
 		t.Helper()
