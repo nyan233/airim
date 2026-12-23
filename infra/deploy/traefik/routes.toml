@@ -1,0 +1,110 @@
+# Template variables come from the Traefik container environment.
+{{ $lan := env "AIRIM_LAN_IP" -}}
+[http.routers.im-page]
+  entryPoints = ["websecure"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_IM_HOST") }}`) && (Path(`/`) || PathPrefix(`/static/`))'
+  middlewares = ["no-credentials"{{ if $lan }}, "im-host"{{ end }}]
+  service = "web"
+
+[http.routers.im-api]
+  entryPoints = ["websecure"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_IM_HOST") }}`) && PathPrefix(`/api/`) && !PathPrefix(`/api/admin/`)'
+  service = "gateway"
+
+[http.routers.admin-page]
+  entryPoints = ["{{ if $lan }}admin{{ else }}websecure{{ end }}"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_ADMIN_HOST") }}`) && (Path(`/`) || PathPrefix(`/static/`))'
+  middlewares = ["ops", "no-credentials"{{ if $lan }}, "admin-host"{{ end }}]
+  service = "web"
+
+[http.routers.admin-api]
+  entryPoints = ["{{ if $lan }}admin{{ else }}websecure{{ end }}"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_ADMIN_HOST") }}`) && PathPrefix(`/api/admin/`)'
+  middlewares = ["ops"]
+  service = "gateway"
+
+[http.routers.admin-monitor]
+  entryPoints = ["{{ if $lan }}admin{{ else }}websecure{{ end }}"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_ADMIN_HOST") }}`) && PathPrefix(`/grafana/`)'
+  middlewares = ["ops", "monitor-headers", "monitor-auth", "no-credentials"]
+  service = "grafana"
+
+[http.routers.realtime]
+  entryPoints = ["websecure"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_RT_HOST") }}`) && Path(`/mqtt`)'
+  service = "mqtt"
+
+[http.routers.objects]
+  entryPoints = ["{{ if $lan }}objects{{ else }}websecure{{ end }}"]
+  rule = 'Host(`{{ or $lan (env "AIRIM_OBJECTS_HOST") }}`) && (Method(`GET`) || Method(`HEAD`) || Method(`PUT`) || Method(`OPTIONS`))'
+  middlewares = ["no-credentials", "object-cors", "strip-origin-cors"]
+  service = "seaweedfs"
+
+[[http.services.web.loadBalancer.servers]]
+  url = "http://web:8080"
+[[http.services.gateway.loadBalancer.servers]]
+  url = "http://gateway:8080"
+[[http.services.grafana.loadBalancer.servers]]
+  url = "http://grafana:3000"
+[[http.services.seaweedfs.loadBalancer.servers]]
+  url = "http://seaweedfs:8333"
+[[http.services.mqtt.loadBalancer.servers]]
+  url = "http://mqtt:17748"
+
+{{ if $lan }}
+# IP clients can omit SNI. Route only the two static sites by internal host.
+[http.middlewares.im-host.headers.customRequestHeaders]
+  Host = "im.internal"
+[http.middlewares.admin-host.headers.customRequestHeaders]
+  Host = "admin.internal"
+[tls.stores.default.defaultCertificate]
+{{ else }}
+[[tls.certificates]]
+{{ end }}
+  certFile = "/run/secrets/edge-fullchain.pem"
+  keyFile = "/run/secrets/edge-key.pem"
+
+[http.middlewares.ops.ipAllowList]
+  sourceRange = [{{ range $index, $cidr := splitList "," (env "AIRIM_OPS_CIDRS") }}{{ if $index }}, {{ end }}{{ quote (trim $cidr) }}{{ end }}]
+
+[http.middlewares.no-credentials.headers.customRequestHeaders]
+  IM_SESSION_ID = ""
+  ADMIN_SESSION_ID = ""
+  MERCHANT_SESSION_ID = ""
+  BOT_TOKEN = ""
+  Authorization = ""
+  Cookie = ""
+
+[http.middlewares.monitor-headers.headers.customRequestHeaders]
+  X-Webauth-User = ""
+  X-Webauth-Role = ""
+  X-Grafana-Org-Id = ""
+  Authorization = ""
+
+[http.middlewares.monitor-auth.forwardAuth]
+  address = "http://gateway:8080/internal/grafana/auth"
+  trustForwardHeader = false
+  forwardBody = false
+  authRequestHeaders = ["Cookie", "Origin", "Sec-Fetch-Site"]
+  authResponseHeaders = ["X-WEBAUTH-USER", "X-WEBAUTH-ROLE"]
+
+# The S3 gateway may reflect any Origin and allow credentials. Strip its
+# response headers before the outer middleware applies the two-site policy.
+[http.middlewares.strip-origin-cors.headers.customResponseHeaders]
+  Access-Control-Allow-Origin = ""
+  Access-Control-Allow-Credentials = ""
+  Access-Control-Allow-Methods = ""
+  Access-Control-Allow-Headers = ""
+  Access-Control-Expose-Headers = ""
+  Access-Control-Max-Age = ""
+
+[http.middlewares.object-cors.headers]
+  accessControlAllowOriginList = ['https://{{ or $lan (env "AIRIM_IM_HOST") }}', 'https://{{ or $lan (env "AIRIM_ADMIN_HOST") }}{{ if $lan }}:8443{{ end }}']
+  accessControlAllowMethods = ["GET", "HEAD", "PUT", "OPTIONS"]
+  accessControlAllowHeaders = ["Content-Type", "Range"]
+  accessControlExposeHeaders = ["ETag", "Content-Range"]
+  addVaryHeader = true
+  [http.middlewares.object-cors.headers.customResponseHeaders]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "default-src 'none'; sandbox"

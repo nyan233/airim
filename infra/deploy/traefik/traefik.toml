@@ -1,0 +1,14 @@
+[entryPoints.websecure]
+  address = ":443"
+  asDefault = true
+  [entryPoints.websecure.http.tls]
+
+[providers.file]
+  directory = "/etc/traefik/dynamic"
+  watch = false
+
+[ping]
+  entryPoint = "health"
+
+[entryPoints.health]
+  address = ":8082"

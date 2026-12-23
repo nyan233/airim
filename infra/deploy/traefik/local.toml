@@ -1,0 +1,50 @@
+# Local development on the loopback interface. Production uses routes.toml.
+[http.routers.page]
+  entryPoints = ["local"]
+  rule = "Path(`/`) || PathPrefix(`/static/`)"
+  middlewares = ["strip"]
+  service = "web"
+
+[http.routers.api]
+  entryPoints = ["local"]
+  rule = "(Host(`127.0.0.1`) && PathPrefix(`/api/admin/`)) || (Host(`localhost`) && PathPrefix(`/api/`) && !PathPrefix(`/api/admin/`))"
+  service = "gateway"
+
+[http.middlewares.strip.headers.customRequestHeaders]
+  Cookie = ""
+  Authorization = ""
+  IM_SESSION_ID = ""
+  ADMIN_SESSION_ID = ""
+  MERCHANT_SESSION_ID = ""
+  BOT_TOKEN = ""
+
+[[http.services.web.loadBalancer.servers]]
+  url = "http://web:8080"
+[[http.services.gateway.loadBalancer.servers]]
+  url = "http://gateway:8080"
+
+[http.routers.objects]
+  entryPoints = ["objects"]
+  rule = "Method(`GET`) || Method(`HEAD`) || Method(`PUT`) || Method(`OPTIONS`)"
+  middlewares = ["strip", "local-cors", "strip-origin-cors"]
+  service = "seaweedfs"
+
+[[http.services.seaweedfs.loadBalancer.servers]]
+  url = "http://seaweedfs:8333"
+
+[http.middlewares.local-cors.headers]
+  accessControlAllowOriginListRegex = ['^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$']
+  accessControlAllowMethods = ["GET", "HEAD", "PUT", "OPTIONS"]
+  accessControlAllowHeaders = ["Content-Type", "Range"]
+  accessControlExposeHeaders = ["ETag", "Content-Range"]
+  addVaryHeader = true
+
+[http.middlewares.strip-origin-cors.headers.customResponseHeaders]
+  Access-Control-Allow-Origin = ""
+  Access-Control-Allow-Credentials = ""
+  Access-Control-Allow-Methods = ""
+  Access-Control-Allow-Headers = ""
+  Access-Control-Expose-Headers = ""
+  Access-Control-Max-Age = ""
+  X-Content-Type-Options = "nosniff"
+  Content-Security-Policy = "default-src 'none'; sandbox"
