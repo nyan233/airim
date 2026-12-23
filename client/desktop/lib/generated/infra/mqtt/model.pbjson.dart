@@ -50,19 +50,3 @@ final $typed_data.Uint8List modelDeviceDescriptor = $convert.base64Decode(
     'JfaWQSD3JlZ2lzdHJhdGlvbl9pZBgBEhsKEG1xdHRfZGV2aWNlX3VzZXISB3VzZXJfaWQSHAoS'
     'bXF0dF9kZXZpY2Vfb25saW5lEgZvbmxpbmUSLgoQbXF0dF9kZXZpY2Vfbm9kZRIHbm9kZV9pZB'
     'IGb25saW5lEglkZXZpY2VfaWQ=');
-
-@$core.Deprecated('Use modelNonceDescriptor instead')
-const ModelNonce$json = {
-  '1': 'ModelNonce',
-  '2': [
-    {'1': 'id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'id'},
-    {'1': 'expires_at', '3': 2, '4': 1, '5': 3, '10': 'expiresAt'},
-  ],
-  '7': {},
-};
-
-/// Descriptor for `ModelNonce`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List modelNonceDescriptor = $convert.base64Decode(
-    'CgpNb2RlbE5vbmNlEhYKAmlkGAEgASgJQgba8xgCGAFSAmlkEh0KCmV4cGlyZXNfYXQYAiABKA'
-    'NSCWV4cGlyZXNBdDoy0vMYLgoLbXF0dF9ub25jZXMSHwoRbXF0dF9ub25jZV9leHBpcnkSCmV4'
-    'cGlyZXNfYXQ=');

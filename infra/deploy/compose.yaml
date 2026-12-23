@@ -116,6 +116,7 @@ services:
       <<: *build
       args: {SERVICE: mqtt}
     depends_on:
+      valkey: {condition: service_healthy}
       postgres: {condition: service_healthy}
       metakv: {condition: service_healthy}
     environment:

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	paho "github.com/eclipse/paho.mqtt.golang"
+	"github.com/eclipse/paho.mqtt.golang/packets"
 	"github.com/nyan233/airim/infra/rpc"
 
 	"github.com/nyan233/airim/infra/database/dbtest"
@@ -284,6 +285,15 @@ func TestProcessMQTTCluster(t *testing.T) {
 	})
 	initial := route(phone.DeviceId)
 	startBroker("mqtt-b", b)
+	// A credential consumed on A must not let B take over the live socket.
+	opts := old.OptionsReader()
+	replay := paho.NewClient(paho.NewClientOptions().AddBroker(b.url).
+		SetProtocolVersion(4).SetClientID(opts.ClientID()).SetUsername(opts.Username()).
+		SetPassword(opts.Password()).SetAutoReconnect(false).SetKeepAlive(10 * time.Second))
+	t.Cleanup(func() { replay.Disconnect(0) })
+	if tok := replay.Connect(); !tok.WaitTimeout(4*time.Second) || !errors.Is(tok.Error(), packets.ErrorRefusedNotAuthorised) {
+		t.Fatalf("expected cross-broker replay rejection, got %v", tok.Error())
+	}
 	// Any echo will appear ahead of the next expected event on its socket.
 	sendFrom("desktop-origin", desktop.DeviceId, oldCh)
 	sendFrom("phone-origin", phone.DeviceId, otherCh)

@@ -245,7 +245,7 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 ## MQTT
 
-MQTT 服务基于 fib 提供 WebSocket 接入，由内置 Broker 管理设备连接和通知，设备注册、注销、吊销、HMAC 签名校验和 nonce 防重放由 PostgreSQL 持久化。设备状态和路由统一存入 `mqtt_devices`，按账号缓存到 Valkey 90 秒。目标实例投递时修正失效连接。内部 RPC 接入 DNS 发现和公共 perm，Swarm 发布 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
+MQTT 服务基于 fib 提供 WebSocket 接入，由内置 Broker 管理设备连接和通知。PostgreSQL 的 `mqtt_devices` 统一保存设备凭证、状态和路由。服务端校验 HMAC 签名后，在共享 Valkey 中原子登记一次性 nonce。设备列表按账号缓存到 Valkey 90 秒。目标实例投递时修正失效连接。内部 RPC 接入 DNS 发现和公共 perm，Swarm 发布 WebSocket 入口。启动、WSS 和协议限制见 [MQTT 服务说明](service/mqtt/README.md)。
 
 ## MQ
 

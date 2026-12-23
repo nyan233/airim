@@ -11,7 +11,11 @@ import (
 	"github.com/DrmagicE/gmqtt/pkg/codes"
 	"github.com/DrmagicE/gmqtt/pkg/packets"
 	"github.com/gorilla/websocket"
+	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/database/dbtest"
+	mqttclient "github.com/nyan233/airim/infra/service/mqtt/client"
 	"github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	"github.com/nyan233/airim/infra/session"
 )
 
 func encodeMQTT(t *testing.T, p packets.Packet) []byte {
@@ -32,6 +36,52 @@ func readMQTT5(t *testing.T, b []byte) packets.Packet {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestValkeyFailureRejectsOnlyNewConnect(t *testing.T) {
+	configureTestValkey(t)
+	dbtest.Isolate(t)
+	ctx := t.Context()
+	orm, err := db.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer orm.Close()
+	if err := orm.Migrate(ctx, schemaStatements...); err != nil {
+		t.Fatal(err)
+	}
+	s := newServer(&databaseStore{orm: orm}, "test")
+	s.ready.Store(true)
+	device, err := s.Register(ctx, &pb.RegisterRequest{UserId: 1, RegistrationId: "nonce-outage"})
+	if err != nil || device.RPCError() != nil {
+		t.Fatalf("register: %v %v", err, device.GetStatus())
+	}
+	id := device.Device.DeviceId
+	old := &wsConn{}
+	s.active[id] = old
+	s.store.cache, err = session.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.store.cache.Close() // Force the nonce write to fail after signature verification.
+	for version, code := range map[packets.Version]codes.Code{packets.Version311: codes.V3ServerUnavaliable, packets.Version5: codes.ServerUnavailable} {
+		password, err := mqttclient.NewConnectPassword(id, device.DeviceKey, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		wire := new(testWire)
+		accepted := s.connect(&wsConn{wire: wire}, &packets.Connect{
+			Version: version, KeepAlive: 10, CleanStart: true, ClientID: []byte(id),
+			UsernameFlag: true, Username: []byte(id), PasswordFlag: true, Password: []byte(password),
+		})
+		want := encodeMQTT(t, &packets.Connack{Version: version, Code: code})
+		if accepted || len(wire.sent) != 1 || !bytes.Equal(wire.sent[0], want) {
+			t.Fatalf("CONNECT v%d: expected server unavailable, got %x", version, wire.sent)
+		}
+		if !s.ready.Load() || s.fatal != nil || s.active[id] != old || old.closed.Load() {
+			t.Fatal("failed nonce write disrupted the live connection")
+		}
+	}
 }
 
 func TestPacketBoundaries(t *testing.T) {

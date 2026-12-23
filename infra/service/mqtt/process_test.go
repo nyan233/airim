@@ -106,6 +106,9 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	if os.Getenv("AIRIM_MQTT_INTEGRATION") != "1" {
 		t.Skip("set AIRIM_MQTT_INTEGRATION=1 for full process integration")
 	}
+	if os.Getenv("AIRIM_SESSION_TEST_VALKEY_ADDR") != "" {
+		configureTestValkey(t)
+	}
 	dbtest.Isolate(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
@@ -252,15 +255,26 @@ func TestProcessDevicesWebsocketPresenceAndRecovery(t *testing.T) {
 	unknown := proto.Clone(a).(*pb.RegisterResponse)
 	unknown.Device.DeviceId = "d_00000000000000000000000000000000"
 	connect(unknown, password(unknown), unknown.Device.DeviceId, nil, false)
-	wrong := proto.Clone(a).(*pb.RegisterResponse)
-	wrong.DeviceKey = b.DeviceKey
-	connect(a, password(wrong), a.Device.DeviceId, nil, false)
 	stale, _ := mqttclient.NewConnectPassword(a.Device.DeviceId, a.DeviceKey, time.Now().Add(-time.Hour))
 	connect(a, stale, a.Device.DeviceId, nil, false)
 	connect(a, password(a), b.Device.DeviceId, nil, false)
 	// Two concurrent submissions of one fresh credential may accept only one.
 	concurrentDevice := register("concurrent-connect")
 	sharedPassword := password(concurrentDevice)
+	// A bad signature must not consume the nonce before the real device connects.
+	var wrong mqttclient.ConnectCredentials
+	if err := jjs.Unmarshal([]byte(sharedPassword), &wrong); err != nil {
+		t.Fatal(err)
+	}
+	wrong.Signature, err = mqttclient.SignConnect(concurrentDevice.Device.DeviceId, b.DeviceKey, wrong.Nonce, wrong.Timestamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalid, err := jjs.Marshal(wrong)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect(concurrentDevice, string(invalid), concurrentDevice.Device.DeviceId, nil, false)
 	var attempts [2]paho.Client
 	accepted := make(chan bool, 2)
 	for i := range attempts {

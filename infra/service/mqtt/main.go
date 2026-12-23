@@ -5,12 +5,10 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net"
 	"os"
 	"strconv"
 	"sync"
-	"time"
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
@@ -57,18 +55,14 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer orm.Close()
-	store := &databaseStore{orm: orm, nodeID: nodeID}
-	if err = store.orm.Migrate(ctx, schemaStatements...); err != nil {
-		return fmt.Errorf("initialize MQTT database: %w", err)
+	cache, err := session.Open()
+	if err != nil {
+		return fmt.Errorf("initialize MQTT Valkey: %w", err)
 	}
-	if os.Getenv("AIRIM_SESSION_VALKEY_ADDR") != "" {
-		cache, cacheErr := session.Open()
-		if cacheErr != nil {
-			slog.Warn("MQTT device cache unavailable, using database")
-		} else {
-			store.cache = cache
-			defer cache.Close()
-		}
+	defer cache.Close()
+	store := &databaseStore{orm: orm, nodeID: nodeID, cache: cache}
+	if err = orm.Migrate(ctx, schemaStatements...); err != nil {
+		return fmt.Errorf("initialize MQTT database: %w", err)
 	}
 	s := newServer(store, nodeID)
 	metrics.Register(ctx,
@@ -100,25 +94,12 @@ func run(ctx context.Context) error {
 	monitorDone := make(chan struct{})
 	go func() {
 		defer close(monitorDone)
-		tick := time.NewTicker(time.Minute)
-		defer tick.Stop()
-		for {
-			select {
-			case <-runCtx.Done():
-				return
-			case err := <-listener.errors:
-				s.mu.Lock()
-				s.failLocked(err)
-				s.mu.Unlock()
-				return
-			case <-tick.C:
-				poll, cancel := context.WithTimeout(runCtx, 5*time.Second)
-				err := store.cleanupNonces(poll)
-				cancel()
-				if err != nil && runCtx.Err() == nil {
-					slog.Warn("MQTT nonce cleanup", "error", err)
-				}
-			}
+		select {
+		case <-runCtx.Done():
+		case err := <-listener.errors:
+			s.mu.Lock()
+			s.failLocked(err)
+			s.mu.Unlock()
 		}
 	}()
 	err = rpc.ServeWithLifecycle(runCtx, ServiceName, &rpcMethods{server: s}, rpc.Lifecycle{

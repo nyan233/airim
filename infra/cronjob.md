@@ -152,7 +152,6 @@ flowchart LR
 | 服务 | 当前周期性工作 | 评估时需保留的上下文 |
 | --- | --- | --- |
 | [group](../service/group/subscriptions.go) | 启动时及每 30 秒扫描待刷新订阅 | 群成员变更也会唤醒本地处理，需单独评估崩溃后的补偿需求 |
-| [mqtt](service/mqtt/main.go) | 每分钟清理过期 nonce | 清理共享表与各节点监听连接故障属于两项工作 |
 | [bot](../service/bot/delivery.go) | 每分钟清理过期流式投递，每 200 ms 领取 Webhook | Webhook 已按记录抢占，[SSE 连接检查](../service/bot/sse.go)跟随本地连接 |
 | [message](../service/message/blocks.go) | 启动时及本地零点关闭超时消息流，失败后 1 分钟重试 | [Bot 事件投递](../service/message/bot_events.go)正常间隔 200 ms，失败后 5 秒重试。[推送补发](../service/message/direct.go)依赖启动和事件唤醒 |
 | [storage](service/storage/worker.go) | 启动及 UTC 每 6 小时清理过期上传，修复间隔 10 秒，事件投递间隔 1 秒 | 修复已有记录租约。投递失败后间隔 10 秒。[积压指标](service/storage/metrics.go)每分钟本地采样 |

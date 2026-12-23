@@ -4,11 +4,11 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"time"
@@ -100,43 +100,55 @@ func (s *databaseStore) register(ctx context.Context, userID int64, registration
 	return
 }
 
-func (s *databaseStore) authenticate(ctx context.Context, deviceID string, credentials mqttclient.ConnectCredentials, now time.Time) (device *model.Device, err error) {
+const connectSkewSeconds = int64(mqttclient.SignatureWindow / time.Second)
+
+func (s *databaseStore) authenticate(ctx context.Context, deviceID string, credentials mqttclient.ConnectCredentials, now time.Time) (*model.Device, error) {
 	seconds, parseErr := strconv.ParseInt(credentials.Timestamp, 10, 64)
-	if parseErr != nil || seconds < 0 || strconv.FormatInt(seconds, 10) != credentials.Timestamp || seconds < now.Unix()-300 || seconds > now.Unix()+300 || !mqttclient.NoncePattern.MatchString(credentials.Nonce) || len(credentials.Signature) != 64 {
+	if parseErr != nil || seconds < 0 || strconv.FormatInt(seconds, 10) != credentials.Timestamp ||
+		seconds < now.Unix()-connectSkewSeconds || seconds > now.Unix()+connectSkewSeconds ||
+		!mqttclient.NoncePattern.MatchString(credentials.Nonce) || len(credentials.Signature) != 64 {
 		return nil, reject(pb.ErrorCode_MQTT_AUTH_FAILED, "invalid connection signature")
 	}
-	err = s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-		var err error
-		device, err = deviceByID(ctx, tx, deviceID)
-		if err != nil {
-			return err
-		}
-		if err = requireActive(device); err != nil {
-			return err
-		}
-		key := base64.RawURLEncoding.EncodeToString(device.DeviceKey)
-		want, err := mqttclient.SignConnect(deviceID, key, credentials.Nonce, credentials.Timestamp)
-		if err != nil || !hmac.Equal([]byte(want), []byte(credentials.Signature)) {
-			return reject(pb.ErrorCode_MQTT_AUTH_FAILED, "invalid connection signature")
-		}
-		nonceHash := sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%s", deviceID, device.KeyVersion, credentials.Nonce)))
-		id := hex.EncodeToString(nonceHash[:])
-		var rows []model.Nonce
-		if err = tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("id", id)}, Limit: limit(1)}); err != nil {
-			return err
-		}
-		if len(rows) > 0 {
-			if rows[0].ExpiresAt >= now.Unix() {
-				return reject(pb.ErrorCode_MQTT_REPLAY, "connection signature already used")
-			}
-			if _, err = tx.Delete(ctx, &model.Nonce{}, eq("id", id)); err != nil {
-				return err
-			}
-		}
-		_, err = tx.Insert(ctx, &model.Nonce{Id: id, ExpiresAt: seconds + 300})
-		return err
-	})
-	return
+	device, err := deviceByID(ctx, s.orm, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if err = requireActive(device); err != nil {
+		return nil, err
+	}
+	key := base64.RawURLEncoding.EncodeToString(device.DeviceKey)
+	want, err := mqttclient.SignConnect(deviceID, key, credentials.Nonce, credentials.Timestamp)
+	if err != nil || !hmac.Equal([]byte(want), []byte(credentials.Signature)) {
+		return nil, reject(pb.ErrorCode_MQTT_AUTH_FAILED, "invalid connection signature")
+	}
+	if err = s.claimNonce(ctx, device, credentials.Nonce, seconds); err != nil {
+		return nil, err
+	}
+	return device, nil
+}
+
+func (s *databaseStore) claimNonce(ctx context.Context, device *model.Device, nonce string, timestamp int64) error {
+	if s.cache == nil {
+		return reject(pb.ErrorCode_MQTT_BUSY, "MQTT replay protection unavailable")
+	}
+	// The timestamp check accepts the entire last second of the window.
+	expiresAt := timestamp + connectSkewSeconds + 1
+	key := fmt.Sprintf("airim:mqtt:nonce:%s:%d:%s", device.DeviceId, device.KeyVersion, nonce)
+	ctx, cancel := context.WithTimeout(ctx, cacheTimeout)
+	defer cancel()
+	err := s.cache.Do(ctx, s.cache.B().Set().Key(key).Value("1").Nx().ExatTimestamp(expiresAt).Build()).Error()
+	if valkey.IsValkeyNil(err) {
+		return reject(pb.ErrorCode_MQTT_REPLAY, "connection signature already used")
+	}
+	if err != nil {
+		slog.Warn("MQTT nonce reservation failed", "error", err)
+		return reject(pb.ErrorCode_MQTT_BUSY, "MQTT replay protection unavailable")
+	}
+	// A slow lookup can leave EXAT in the past even when SET returns OK.
+	if time.Now().Unix() >= expiresAt {
+		return reject(pb.ErrorCode_MQTT_AUTH_FAILED, "invalid connection signature")
+	}
+	return nil
 }
 
 // One device row is the sole authority for the current socket. Keep the
@@ -256,17 +268,8 @@ func (s *databaseStore) changeStatus(ctx context.Context, userID int64, id strin
 	return
 }
 
-func (s *databaseStore) cleanupNonces(ctx context.Context) error {
-	return s.orm.Transact(ctx, false, func(tx *db.Tx) error {
-		_, err := tx.Delete(ctx, &model.Nonce{}, db.Where{Column: "expires_at", Comparison: db.Less, Value: time.Now().Unix()})
-		return err
-	})
-}
-
 var schemaStatements = []string{
 	`CREATE TABLE IF NOT EXISTS mqtt_devices (device_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, device_key BLOB NOT NULL, status INTEGER NOT NULL, key_version INTEGER NOT NULL, registration_id TEXT NOT NULL, connection_id TEXT NOT NULL, node_id TEXT NOT NULL, online BOOLEAN NOT NULL, presence_version INTEGER NOT NULL, created_at_ms INTEGER NOT NULL, updated_at_ms INTEGER NOT NULL, last_seen_at_ms INTEGER NOT NULL)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS mqtt_device_registration ON mqtt_devices(user_id, registration_id)`,
 	`CREATE INDEX IF NOT EXISTS mqtt_device_user ON mqtt_devices(user_id)`,
-	`CREATE TABLE IF NOT EXISTS mqtt_nonces (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)`,
-	`CREATE INDEX IF NOT EXISTS mqtt_nonce_expiry ON mqtt_nonces(expires_at)`,
 }
