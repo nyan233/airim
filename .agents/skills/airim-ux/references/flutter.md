@@ -22,6 +22,7 @@
 - **资料与头像**　`user_settings.dart`、`avatar_editor.dart` 区分预览和保存。保存头像不提交其他未保存字段。GIF 保留完整动画，检查预览、重新打开和列表头像。失败保留可继续编辑的内容。
 - **邀请入群**　`group_invite_dialog.dart` 复用通讯录多选列表，排除已有成员。检查搜索后已选项、无匹配、无可邀请好友、加载失败，以及部分邀请成功后的重试对象。
 - **媒体**　`media_composer.dart` 处理选择与提交，`media_bubble.dart` 处理展示，`platform_media.dart`、`platform_playback.dart` 处理原生行为。验证 JPG、PNG、WebP、GIF 多帧、音视频暂停与跳转、文件导出。手动输入链接时校对域名、图标、标题和摘要，预览失败仍可识别原网址。私密内容另查 [聊天与状态](chat.md)。
+- **通话**　沿 [calls.dart](../../../../client/desktop/lib/core/calls.dart)、[通话浮层](../../../../client/desktop/lib/ui/call_overlay.dart) 和 [统计面板](../../../../client/desktop/lib/ui/call_stats_panel.dart) 查看状态。覆盖另一台设备已接听、连接中取消、切换摄像头、重连和挂断后资源释放。聊天代理开启时保留 WebRTC 直连提示。真实媒体路径需双设备验证。
 
 ## 选择验证
 
@@ -32,6 +33,7 @@
 | 桌面布局、搜索、注册、未读、输入 | `flutter test test/widget_test.dart test/ui_polish_test.dart` |
 | 手机导航、键盘、草稿和资料 | `flutter test test/mobile_shell_test.dart test/mobile_chat_test.dart test/mobile_settings_test.dart` |
 | 账号、资料、头像、群邀请 | `flutter test test/account_catalog_test.dart test/user_settings_test.dart test/avatar_editor_test.dart test/group_invite_test.dart` |
+| 通话、视频设置、统计与代理 | `flutter test test/calls_test.dart test/call_settings_test.dart test/call_stats_test.dart test/desktop_proxy_test.dart` |
 | 媒体选择、传输 | `flutter test test/platform_media_test.dart test/media_transfers_test.dart` |
 
 参考已有用例，桌面看 760×560 和 1120×760，手机看 320×640 带软键盘和 390×844。窄屏检查溢出与触控，大屏检查阅读宽度与对齐。涉及系统选择器、播放或软键盘时按平台文档选用 [原生集成测试](../../../../client/desktop/integration_test)。区分组件测试、模拟器和真机结果。真实服务测试会创建账号或消费邀请码，先确认使用的是获准的测试数据与环境。
