@@ -4,42 +4,28 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
-	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/bot/client/model"
 	"github.com/nyan233/airim/service/bot/client/pb"
 	msg "github.com/nyan233/airim/service/message/client/pb"
 )
 
-type botBus interface {
-	mq.BatchPublisher
-	CreateTopic(context.Context, *mqpb.AdminRequest) (*mqpb.AdminResponse, error)
-	CreateSubscription(context.Context, *mqpb.AdminRequest) (*mqpb.AdminResponse, error)
-}
-
 func (s *Server) Start(ctx context.Context) {
-	go func() {
-		for ctx.Err() == nil {
-			if err := subscribeWebhooks(ctx, s.bus); err == nil {
-				s.webhookWake.Run(ctx, webhookTopic, s.publishWebhooks)
-				return
-			} else {
-				slog.WarnContext(ctx, "bot subscription unavailable", "error", err)
+	subscribed := false
+	go s.webhookWake.RunAt(ctx, webhookTopic, func(ctx context.Context) (time.Time, error) {
+		if !subscribed {
+			if err := subscribeWebhooks(ctx, s.bus); err != nil {
+				return time.Time{}, err
 			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(5 * time.Second):
-			}
+			subscribed = true
 		}
-	}()
-	go s.expireDeliveries(ctx)
+		return s.recoverWebhooks(ctx)
+	})
 }
 
 func (s *Server) ListDeliveries(ctx context.Context, r *pb.ManageRequest) (*pb.DeliveriesResponse, error) {
@@ -116,7 +102,7 @@ func (s *Server) lifecycle(ctx context.Context, tx *db.Tx, b *model.Bot, m *mode
 
 // PublishMessage receives committed references directly from Message. Prepare
 // the recipients now, then read the source exactly once at webhook delivery.
-func (s *Server) PublishMessage(ctx context.Context, r *pb.PublishMessageRequest) (*pb.PublishMessageResponse, error) {
+func (s *Server) PublishMessage(ctx context.Context, r *pb.PublishMessageRequest) (result *pb.PublishMessageResponse, publishErr error) {
 	if !isCaller(ctx, "message") {
 		return nil, forbidden()
 	}
@@ -143,6 +129,13 @@ func (s *Server) PublishMessage(ctx context.Context, r *pb.PublishMessageRequest
 	if err := s.db.Select(ctx, &rows, db.Query{Where: []db.Where{eq("target_id", target), eq("group_id", e.GroupId), eq("active", true)}}); err != nil {
 		return nil, err
 	}
+	// A failed prepare may already have committed a leased row. A failed
+	// handoff can also be partial. Arm recovery only on these error paths.
+	defer func() {
+		if publishErr != nil {
+			s.webhookWake.Notify()
+		}
+	}()
 	var batch []*mqpb.Message
 	lease := time.Now().Add(webhookPublishLease).UnixMilli()
 	for j := range rows {
@@ -271,27 +264,6 @@ func (s *Server) visible(ctx context.Context, d destination, v *model.Delivery) 
 		return nil, "", err
 	}
 	return r.Message, receiveEvent(d, r.Message), nil
-}
-
-// Old deployments kept pending retries in PG. Only hand off events that have
-// never been attempted. An interrupted POST is terminal, even after a restart.
-func (s *Server) expireDeliveries(ctx context.Context) {
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for ctx.Err() == nil {
-		if _, err := s.db.Raw(ctx, `UPDATE bot_deliveries
-			SET state = CASE WHEN state = 'pending' AND attempts = 0 THEN 'publishing' ELSE 'dropped' END,
-				due_at_ms = 0
-			WHERE state IN ('pending', 'sending', 'streaming') AND due_at_ms <= $1`, nowMS()); err != nil {
-			slog.WarnContext(ctx, "expire interrupted bot deliveries", "error", err)
-		}
-		s.finishStaleReplies(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-	}
 }
 
 func (s *Server) deliver(ctx context.Context, v *model.Delivery) (string, error) {

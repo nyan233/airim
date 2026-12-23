@@ -103,7 +103,7 @@ hex(HMAC-SHA256(webhook_secret, timestamp + "\n" + nonce + "\n" + raw_request_bo
 | `AppendStream` | `stream_id`、稳定的 `client_block_id`、本块 `kind` 和 `content` |
 | `FinishStream` | `stream_id` |
 
-商户收到第一块再建流，文本直接拼接。相同请求重试使用原幂等键。用户停止生成或 token 失效后禁止继续写入。Bot 会为失效的未结束回复补写结束块，保留已提交内容。
+商户收到第一块再建流，文本直接拼接。相同请求重试使用原幂等键。用户停止生成或 token 失效后禁止继续写入。授权被新消息替换或被撤回时，Bot 立即尝试为原回复补写结束块。自然到期或收尾失败的流由 `message.expire_streams` 补齐。
 
 主动发送仍需 `can_send_message`。用 `conversation_id` 代替 `reply_token`，后续追加和结束只使用主动流的 `stream_id` 及对应业务参数。两条路径不能混用。附件继续使用 `BeginUpload`、`UploadChunk`、`CompleteUpload` 获得本 Bot 的资源 ID。
 
@@ -120,6 +120,8 @@ Bot 在追加和结束时不访问 PostgreSQL。附件的资源 ID 在上传时�
 ## 运维边界
 
 升级时暂停新写入。如需保留旧通知，先让旧版 Message 和 Bot 排空 `message_bot_outbox` 及 `bot.messages` 的旧订阅，停掉旧版投递 worker。新版不会消费旧表和旧订阅。依次更新 MQ、Bot、Message，再恢复写入。保留原 MQ 订阅的 140 秒配置。商户需同步迁移到独立的回复接口。旧版未尝试过的 `pending` 记录会转入新队列，已经尝试过的待重试记录到期后丢弃。
+
+直接发布失败、其他事件提交和手动重发都会唤醒发布器。启动时恢复积压，只有已知记录的租约截止时间或失败重试会安排下一次唤醒，空闲时不做周期扫描。中断的 POST 不再次发送。旧版 Valkey 的 `due` 有序集合停止写入，确认所有旧实例退出且完成收尾后再清理遗留键。
 
 所有副本共享一把稳定的 32 字节主密钥，可通过 `AIRIM_BOT_MASTER_KEY` 提供 64 位十六进制字符串。未指定时在 metakv 初始化并复用。更换该密钥会改变商户侧标识和回调签名，需与数据一同备份。`AIRIM_BOT_DEV_WEBHOOK` 只用于本地测试。独立部署 message 且暂不运行 bot 时可设置 `AIRIM_BOT_EVENTS=off`，此时不会积压待发事件，也不会补发期间的消息。
 

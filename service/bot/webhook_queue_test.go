@@ -173,8 +173,11 @@ func TestPublishMessagePrivateMQRecovery(t *testing.T) {
 	}
 	bus.publishErr = nil
 	m := bus.messages[0]
-	if _, err := s.publishWebhooks(ctx); err != nil || len(bus.messages) != 1 {
-		t.Fatalf("recovered before the direct publisher lease expired: %v", err)
+	if len(s.webhookWake) != 1 {
+		t.Fatal("missing failure wakeup")
+	}
+	if next, err := s.recoverWebhooks(ctx); err != nil || !next.After(time.Now()) || len(bus.messages) != 1 {
+		t.Fatalf("expected deferred recovery at the direct publisher lease: %v %v", next, err)
 	}
 	if _, err := s.db.Update(ctx, &model.Delivery{}, db.Set{"due_at_ms": int64(0)}, eq("event_id", m.EventId)); err != nil {
 		t.Fatal(err)
@@ -182,8 +185,18 @@ func TestPublishMessagePrivateMQRecovery(t *testing.T) {
 	if _, err := s.publishWebhooks(ctx); err != nil || len(bus.messages) != 2 || bus.messages[1].EventId != m.EventId {
 		t.Fatalf("recovery failed to reuse the original event ID: %v, %v", err, bus.messages)
 	}
-	if _, err := s.publishWebhooks(ctx); err != nil || len(bus.messages) != 2 {
-		t.Fatalf("republished a confirmed event: %v", err)
+	if next, err := s.recoverWebhooks(ctx); err != nil || !next.IsZero() || len(bus.messages) != 2 {
+		t.Fatalf("unexpected work after confirmation: %v %v", next, err)
+	}
+	if _, err := s.db.Update(ctx, &model.Delivery{}, db.Set{"state": "sending", "due_at_ms": nowMS() - 1, "attempts": int64(1)}, eq("event_id", m.EventId)); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := s.recoverWebhooks(ctx); err != nil || next.IsZero() {
+		t.Fatal("failed to recover interrupted POST", err)
+	}
+	v, err := db.First[model.Delivery](ctx, s.db, eq("event_id", m.EventId))
+	if err != nil || v.State != "dropped" || len(bus.messages) != 2 {
+		t.Fatal("replayed interrupted POST", v, err)
 	}
 }
 

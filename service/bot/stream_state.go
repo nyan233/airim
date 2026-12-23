@@ -35,7 +35,6 @@ if redis.call('HSETNX',k,'id:'..ARGV[4],ARGV[5])==1 then
     redis.call('HSET',k,'last:'..ARGV[4],'0')
     if ARGV[6]~='' then
         redis.call('HSET',k,'ref:'..ARGV[4],ARGV[6])
-        redis.call('ZADD',KEYS[2],redis.call('HGET',k,'expires'),ARGV[6])
     end
 end
 return 'ok'`)
@@ -65,8 +64,6 @@ local field='last:'..ARGV[4]
 local last=redis.call('HGET',k,field)
 if not last then return 'denied' end
 if ARGV[6]=='end' then
-    local ref=redis.call('HGET',k,'ref:'..ARGV[4])
-    if ref then redis.call('ZREM',KEYS[3],ref) end
     redis.call('HDEL',k,'ref:'..ARGV[4])
     redis.call('HSET',k,field,'end')
 elseif ARGV[6]~='' and tonumber(ARGV[6])>tonumber(last) then
@@ -113,7 +110,7 @@ func (s *Server) attach(ctx context.Context, a *streamAccess, d destination, msg
 			return err
 		}
 	}
-	v, err := attachStream.Exec(ctx, s.sessions, []string{a.key, s.dueKey()}, append(a.credentials(), strconv.FormatInt(msgID, 10), string(ref))).ToString()
+	v, err := attachStream.Exec(ctx, s.sessions, []string{a.key}, append(a.credentials(), strconv.FormatInt(msgID, 10), string(ref))).ToString()
 	if err != nil {
 		return err
 	}
@@ -178,7 +175,7 @@ func (s *Server) acquire(ctx context.Context, a *streamAccess) error {
 func (s *Server) releaseWriter(ctx context.Context, a *streamAccess, next string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
-	v, err := releaseStream.Exec(ctx, s.sessions, []string{a.key, a.lock, s.dueKey()}, append(a.credentials(), a.lease, next)).ToString()
+	v, err := releaseStream.Exec(ctx, s.sessions, []string{a.key, a.lock}, append(a.credentials(), a.lease, next)).ToString()
 	if err != nil {
 		return err
 	}
