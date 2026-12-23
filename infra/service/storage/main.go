@@ -13,6 +13,7 @@ import (
 	"github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/filetransfer"
 	"github.com/nyan233/airim/infra/rpc"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 )
 
 func main() {
@@ -47,7 +48,7 @@ func run(ctx context.Context) error {
 	defer db.Close()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	repo := postgres{db}
+	repo := newPostgres(db, mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")))
 	if err = repo.init(ctx); err != nil {
 		return err
 	}

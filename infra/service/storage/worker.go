@@ -4,11 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"time"
-
-	mq "github.com/nyan233/airim/infra/service/mq/client"
-	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 )
 
 func (s *Server) sweep(ctx context.Context, expired bool) error {
@@ -75,41 +71,5 @@ func (s *Server) runJobs(ctx context.Context) {
 				}
 			}
 		}()
-	}
-}
-
-func (p postgres) publish(ctx context.Context, bus *mq.Client) error {
-	rows, err := p.db.QueryRaw(ctx, "SELECT event_id,upload_id,kind,created_at FROM storage_upload_outbox ORDER BY created_at LIMIT 100")
-	if err != nil {
-		return err
-	}
-	for _, r := range rows.Rows {
-		v := r.Values
-		id, upload, kind := v[0].GetTextValue(), v[1].GetTextValue(), v[2].GetTextValue()
-		msg := &mqpb.Message{Topic: "storage.uploads", EventId: id, EventType: kind, SchemaVersion: 1, PartitionKey: upload, CreatedAtMs: v[3].GetIntegerValue() * 1000, Payload: []byte(upload)}
-		if _, err = bus.Publish(ctx, &mqpb.PublishRequest{Message: msg}); err != nil {
-			return err
-		}
-		if _, err = p.db.Raw(ctx, "DELETE FROM storage_upload_outbox WHERE event_id=?", id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-func (p postgres) outbox(ctx context.Context, stats *storageMetrics) {
-	bus := mq.NewClient(os.Getenv("AIRIM_MQ_ADDR"))
-	for ctx.Err() == nil {
-		delay := time.Second
-		err := p.publish(ctx, bus)
-		stats.job("outbox", err)
-		if err != nil {
-			delay = 10 * time.Second
-			slog.WarnContext(ctx, "storage event delivery deferred")
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(delay):
-		}
 	}
 }

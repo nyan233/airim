@@ -211,14 +211,15 @@ func TestPostgresUpload(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	repo := postgres{db}
+	bus := new(uploadBus)
+	repo := newPostgres(db, bus)
 	if e = repo.init(t.Context()); e != nil {
 		t.Fatal(e)
 	}
 	testUpload(t, repo)
 	rows, e := db.QueryRaw(t.Context(), "SELECT kind FROM storage_upload_outbox")
-	if e != nil || len(rows.Rows) != 1 || rows.Rows[0].Values[0].GetTextValue() != "storage.uploaded" {
-		t.Fatal("missing outbox", e)
+	if e != nil || len(rows.Rows) != 0 || len(bus.events) != 1 || bus.events[0].EventType != "storage.uploaded" {
+		t.Fatal("unexpected MQ handoff", e, bus.events)
 	}
 }
 func TestDeadlineAndMissingReply(t *testing.T) {

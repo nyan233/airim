@@ -34,7 +34,8 @@ func TestSeaweedFSLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	repo := postgres{db}
+	bus := new(uploadBus)
+	repo := newPostgres(db, bus)
 	if e = repo.init(ctx); e != nil {
 		t.Fatal(e)
 	}
