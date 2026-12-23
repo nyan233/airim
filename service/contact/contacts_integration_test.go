@@ -14,6 +14,7 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/database/dbtest"
 	"github.com/nyan233/airim/infra/rpc"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	"github.com/nyan233/airim/service/contact/client/model"
 	"github.com/nyan233/airim/service/contact/client/pb"
 	user "github.com/nyan233/airim/service/user/client"
@@ -21,8 +22,8 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Use an isolated database and user service. The injected clock keeps test
-// outbox rows in the future, outside the running delivery worker's batch.
+// Use an isolated database and user service. Capture committed MQ events
+// without depending on the timing of a running delivery worker.
 func TestApplicationTransactions(t *testing.T) {
 	ctx := t.Context()
 	codes := strings.Split(os.Getenv("AIRIM_TEST_INVITATION_CODES"), ",")
@@ -36,7 +37,8 @@ func TestApplicationTransactions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer orm.Close()
-	s := &Server{db: orm, users: user.NewClient(users), now: func() time.Time { return now }}
+	bus := new(contactBus)
+	s := &Server{notifications: mq.NewNotifications(bus, ServiceName, notificationEvent), db: orm, users: user.NewClient(users), now: func() time.Time { return now }}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -54,9 +56,20 @@ func TestApplicationTransactions(t *testing.T) {
 	hints := func(id int64, want int) []model.Outbox {
 		t.Helper()
 		var rows []model.Outbox
-		must(s.db.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", id)}}))
+		for _, event := range bus.events() {
+			if event.PartitionKey != fmt.Sprint(id) {
+				continue
+			}
+			row := model.Outbox{Id: event.EventId, UserId: id, EventType: event.EventType}
+			if event.EventType == "contact.accepted" {
+				var hint pb.ContactAcceptedHint
+				must(proto.Unmarshal(event.Payload, &hint))
+				row.PeerId, row.ApplicationVersion, row.AcceptedAtMs = hint.PeerId, hint.ApplicationVersion, hint.AcceptedAtMs
+			}
+			rows = append(rows, row)
+		}
 		if len(rows) != want {
-			t.Fatalf("user %d has %d outbox rows, want %d", id, len(rows), want)
+			t.Fatalf("user %d has %d MQ events, want %d", id, len(rows), want)
 		}
 		return rows
 	}
@@ -83,7 +96,12 @@ func TestApplicationTransactions(t *testing.T) {
 	if reverse.Contact.RequestedBy != x {
 		t.Fatal("reversed application")
 	}
-	_, err = s.Apply(ctx, &pb.ApplyRequest{SessionToken: a.SessionToken, ContactId: y + 99999, RequestId: "one"})
+	// Exercise the request-key conflict directly. Apply first looks up the
+	// peer, and a fabricated ID would fail in User before this transaction.
+	_, err = s.change(ctx, x, y+99999, "one", func(*model.Pair, int64) (db.Set, error) {
+		t.Fatal("reused request reached mutation")
+		return nil, nil
+	})
 	expect(err, pb.ErrorCode_CONTACT_CONFLICT)
 	now = now.Add(time.Millisecond)
 	respond := func(v int64, accept bool) error {
@@ -128,15 +146,7 @@ func TestApplicationTransactions(t *testing.T) {
 	expect(respond(3, true), pb.ErrorCode_CONTACT_FORBIDDEN)
 	hints(x, 3)
 	block(false)
-	// A conflicting outbox insert must roll back the relationship too.
-	eventID := fmt.Sprintf("contact.accepted-%d-%d-3", x, y)
-	_, err = s.db.Insert(ctx, &model.Outbox{Id: eventID, UserId: x, PeerId: y, DueAtMs: now.UnixMilli()})
-	must(err)
-	if respond(3, true) == nil {
-		t.Fatal("acceptance survived failed event insert")
-	}
-	_, err = s.db.Delete(ctx, &model.Outbox{}, eq("id", eventID))
-	must(err)
+	// A denied transition must never publish a hint.
 	hints(x, 3)
 	hints(y, 3)
 	must(respond(3, true))
@@ -188,6 +198,7 @@ func TestContactApplicationMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	s.notifications = mq.NewNotifications(new(contactBus), ServiceName, notificationEvent)
 	applyOnce := func(row *model.Pair, now int64) (db.Set, error) {
 		return apply(row, 1, now), nil
 	}

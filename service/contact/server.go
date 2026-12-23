@@ -8,15 +8,18 @@ import (
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/metrics"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
+	"github.com/nyan233/airim/service/contact/client/model"
 	user "github.com/nyan233/airim/service/user/client"
 )
 
 type Server struct {
-	now   func() time.Time
-	db    *db.ORM
-	users *user.Client
-	mqtt  *mqtt.Client
+	notifications *mq.Notifications[model.Outbox]
+	now           func() time.Time
+	db            *db.ORM
+	users         *user.Client
+	mqtt          *mqtt.Client
 
 	applications, approvals, declines, removals atomic.Uint64
 }
@@ -31,7 +34,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			_ = orm.Close()
 		}
 	}()
-	s := &Server{now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	s := &Server{notifications: mq.NewNotifications(mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), ServiceName, notificationEvent), now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
 	if err := s.migrate(ctx); err != nil {
 		return nil, err
 	}

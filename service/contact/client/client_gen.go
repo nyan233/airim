@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/contact/client/pb"
 )
 
@@ -98,6 +99,14 @@ func (c *Client) ListFriends(ctx context.Context, req *pb.FriendsRequest) (*pb.F
 func (c *Client) CheckRelationship(ctx context.Context, req *pb.RelationshipRequest) (*pb.RelationshipResponse, error) {
 	response := new(pb.RelationshipResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "CheckRelationship", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) HandleNotification(ctx context.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response := new(pb2.DeliveryResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "contact", "HandleNotification", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil
