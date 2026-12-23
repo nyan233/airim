@@ -40,8 +40,8 @@ func (s *Server) BeginUpload(ctx context.Context, r *media.BeginUploadRequest) (
 	if err == nil {
 		err = s.indexResource(ctx, b.Id, id, a.ResourceId)
 	}
-	a.ResourceId = id
-	return &pb.UploadResponse{Asset: a, NextChunk: out.NextChunk}, err
+	a.ResourceId, a.FileId = id, id
+	return &pb.UploadResponse{Asset: a, NextChunk: out.NextChunk, UploadId: out.UploadId, UploadDeadline: out.UploadDeadline, ExpiresAt: out.ExpiresAt, AesKey: out.AesKey, Encryption: out.Encryption, Parts: out.Parts}, err
 }
 
 func (s *Server) resource(ctx context.Context, b *model.Bot, id string) (string, error) {
@@ -108,16 +108,9 @@ func (s *Server) streamContent(ctx context.Context, b *model.Bot, c *msg.Message
 	return resolved, nil
 }
 
-func (s *Server) UploadChunk(ctx context.Context, r *media.UploadChunkRequest) (*pb.UploadResponse, error) {
-	return s.continueUpload(ctx, r.SessionToken, r.ResourceId, r)
-}
-
 func (s *Server) CompleteUpload(ctx context.Context, r *media.CompleteUploadRequest) (*pb.UploadResponse, error) {
-	return s.continueUpload(ctx, r.SessionToken, r.ResourceId, nil)
-}
-
-func (s *Server) continueUpload(ctx context.Context, tok, external string, chunk *media.UploadChunkRequest) (*pb.UploadResponse, error) {
-	b, _, err := s.program(ctx, tok)
+	external := r.ResourceId
+	b, _, err := s.program(ctx, r.SessionToken)
 	if err != nil {
 		return nil, err
 	}
@@ -125,17 +118,12 @@ func (s *Server) continueUpload(ctx context.Context, tok, external string, chunk
 	if err != nil {
 		return nil, err
 	}
-	req := &media.BotUploadRequest{BotUserId: b.UserId}
-	if chunk == nil {
-		req.Complete = &media.CompleteUploadRequest{ResourceId: id}
-	} else {
-		req.Chunk = &media.UploadChunkRequest{ResourceId: id, Index: chunk.Index, Data: chunk.Data}
-	}
+	req := &media.BotUploadRequest{BotUserId: b.UserId, Complete: &media.CompleteUploadRequest{ResourceId: id, UploadId: r.UploadId, Etags: r.Etags}}
 	out, err := s.media.UploadAsBot(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	out.Asset.ResourceId = external
+	out.Asset.ResourceId, out.Asset.FileId = external, external
 	return &pb.UploadResponse{Asset: out.Asset, NextChunk: out.NextChunk}, nil
 }
 

@@ -64,7 +64,6 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ListInstallations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "im"},
 			{Name: "ListMyInstallations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
 			{Name: "BeginUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
-			{Name: "UploadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
 			{Name: "CompleteUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
 			{Name: "SendMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
 			{Name: "StartStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, Credential: "bot"},
@@ -203,11 +202,6 @@ func (m *rpcHandlers) ListMyInstallations(ctx *lrpcctx.Context, req *pb.SessionR
 
 func (m *rpcHandlers) BeginUpload(ctx *lrpcctx.Context, req *pb2.BeginUploadRequest) (*pb.UploadResponse, error) {
 	response, err := m.server.BeginUpload(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
-func (m *rpcHandlers) UploadChunk(ctx *lrpcctx.Context, req *pb2.UploadChunkRequest) (*pb.UploadResponse, error) {
-	response, err := m.server.UploadChunk(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

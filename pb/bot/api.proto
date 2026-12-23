@@ -125,11 +125,6 @@ service bot {
     option (airim.credential) = "bot";
     option (airim.impl_file) = "media.go";
   }
-  rpc UploadChunk(airim.media.UploadChunkRequest) returns (UploadResponse) {
-    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
-    option (airim.credential) = "bot";
-    option (airim.impl_file) = "media.go";
-  }
   rpc CompleteUpload(airim.media.CompleteUploadRequest) returns (UploadResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.credential) = "bot";
@@ -272,7 +267,17 @@ message Installation {
 }
 message InstallationResponse { airim.common.Status status = 1; Installation installation = 2; }
 message InstallationsResponse { airim.common.Status status = 1; repeated Installation installations = 2; }
-message UploadResponse { airim.common.Status status = 1; airim.media.Asset asset = 2; int64 next_chunk = 3; }
+message UploadResponse {
+  airim.common.Status status = 1;
+  airim.media.Asset asset = 2;
+  int64 next_chunk = 3;
+  string upload_id = 4;
+  int64 upload_deadline = 5;
+  int64 expires_at = 6;
+  bytes aes_key = 7;
+  airim.media.Encryption encryption = 8;
+  repeated airim.media.UploadPart parts = 9;
+}
 message SendRequest {
   string session_token = 1; string conversation_id = 2; string client_msg_id = 3;
   airim.message.Kind kind = 4; airim.message.MessageContent content = 5;

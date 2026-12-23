@@ -105,7 +105,7 @@ hex(HMAC-SHA256(webhook_secret, timestamp + "\n" + nonce + "\n" + raw_request_bo
 
 商户收到第一块再建流，文本直接拼接。相同请求重试使用原幂等键。用户停止生成或 token 失效后禁止继续写入。授权被新消息替换或被撤回时，Bot 立即尝试为原回复补写结束块。自然到期或收尾失败的流由 `message.expire_streams` 补齐。
 
-主动发送仍需 `can_send_message`。用 `conversation_id` 代替 `reply_token`，后续追加和结束只使用主动流的 `stream_id` 及对应业务参数。两条路径不能混用。附件继续使用 `BeginUpload`、`UploadChunk`、`CompleteUpload` 获得本 Bot 的资源 ID。
+主动发送仍需 `can_send_message`。用 `conversation_id` 代替 `reply_token`，后续追加和结束只使用主动流的 `stream_id` 及对应业务参数。两条路径不能混用。附件通过 `BeginUpload` 获取分片预签名地址，按片 PUT 后向 `CompleteUpload` 提交 ETag 列表，获得本 Bot 的资源 ID。
 
 ## 回复状态与并发
 

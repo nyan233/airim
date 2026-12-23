@@ -225,14 +225,6 @@ func (c *Client) BeginUpload(ctx context.Context, req *pb2.BeginUploadRequest) (
 	return response, nil
 }
 
-func (c *Client) UploadChunk(ctx context.Context, req *pb2.UploadChunkRequest) (*pb.UploadResponse, error) {
-	response := new(pb.UploadResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "bot", "UploadChunk", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
 func (c *Client) CompleteUpload(ctx context.Context, req *pb2.CompleteUploadRequest) (*pb.UploadResponse, error) {
 	response := new(pb.UploadResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "bot", "CompleteUpload", req, response, c.codec); err != nil {
