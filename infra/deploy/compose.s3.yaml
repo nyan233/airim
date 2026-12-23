@@ -1,0 +1,26 @@
+# Optional loopback S3 origin. Load before compose.metrics.yaml when using TLS.
+services:
+  traefik:
+    networks: [default, edge-objects]
+    ports: ["127.0.0.1:${AIRIM_OBJECTS_HTTP_PORT:-8333}:8333"]
+  storage:
+    networks: [default, file-origin]
+  media:
+    networks: [default, file-origin]
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    entrypoint: ["/usr/bin/weed"]
+    command: ["mini", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-bucket=airim-im,airim-admin,airim-public", "-filer.saveToFilerLimit=0", "-s3.config=/run/secrets/s3.json"]
+    networks: [edge-objects, file-origin]
+    volumes: [seaweed-data:/data]
+    secrets:
+      - {source: seaweed_s3, target: s3.json}
+secrets:
+  seaweed_s3:
+    file: ${AIRIM_SEAWEED_S3_FILE:?set AIRIM_SEAWEED_S3_FILE}
+
+networks:
+  file-origin: {}
+  edge-objects: {}
+volumes:
+  seaweed-data: {}

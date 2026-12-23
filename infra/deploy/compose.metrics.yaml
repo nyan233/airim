@@ -5,21 +5,61 @@ services:
     volumes:
       - ./monitor-postgres.sh:/docker-entrypoint-initdb.d/20-monitor.sh:ro
 
-  adminweb:
-    networks: [default, grafana]
+  traefik:
+    command: ["--configFile=/etc/traefik/traefik.toml"]
+    networks: !override [edge-api, edge-grafana, edge-web, edge-rt, edge-objects]
     environment:
-      AIRIM_GRAFANA_URL: http://grafana:3000
-      AIRIM_GRAFANA_PUBLIC_URL: ${AIRIM_GRAFANA_PUBLIC_URL:-http://127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}/grafana/}
+      AIRIM_IM_HOST: ${AIRIM_IM_HOST:-im.example.com}
+      AIRIM_ADMIN_HOST: ${AIRIM_ADMIN_HOST:-admin.example.com}
+      AIRIM_RT_HOST: ${AIRIM_RT_HOST:-rt.example.com}
+      AIRIM_OBJECTS_HOST: ${AIRIM_OBJECTS_HOST:-objects.example.com}
+      AIRIM_OPS_CIDRS: ${AIRIM_OPS_CIDRS:?set AIRIM_OPS_CIDRS}
+    volumes:
+      - ./traefik/traefik.toml:/etc/traefik/traefik.toml:ro
+      - ./traefik/routes.toml:/etc/traefik/dynamic/routes.toml:ro
+    secrets:
+      - {source: edge_fullchain, target: edge-fullchain.pem}
+      - {source: edge_key, target: edge-key.pem}
+    ports: !override ["127.0.0.1:443:443"]
+
+  gateway:
+    networks: [default, edge-api]
+    environment:
+      AIRIM_GRAFANA_PUBLIC_URL: https://${AIRIM_ADMIN_HOST:-admin.example.com}/grafana/
+      AIRIM_MONITOR_KEY_FILE: /run/secrets/monitor_key
+      AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS: ${AIRIM_EDGE_API_SUBNET:-10.226.10.0/24}
+    secrets: [monitor_key]
+
+  mqtt:
+    networks: [default, edge-rt]
+
+  web:
+    networks: [edge-web]
+    environment:
+      AIRIM_IM_HOST: ${AIRIM_IM_HOST:-im.example.com}
+      AIRIM_ADMIN_HOST: ${AIRIM_ADMIN_HOST:-admin.example.com}
+      AIRIM_OBJECTS_ORIGIN: https://${AIRIM_OBJECTS_HOST:-objects.example.com}
+      AIRIM_RT_ORIGIN: wss://${AIRIM_RT_HOST:-rt.example.com}
+      AIRIM_MONITOR_ENABLED: "true"
+
+  storage:
+    environment:
+      AIRIM_STORAGE_S3_PUBLIC_URL: https://${AIRIM_OBJECTS_HOST:-objects.example.com}
+
+  user:
+    environment:
+      AIRIM_MQTT_PUBLIC_URL: wss://${AIRIM_RT_HOST:-rt.example.com}/mqtt
 
   grafana:
     image: ${AIRIM_IMAGE_PREFIX:-airim/}grafana:${AIRIM_VERSION:-dev}
     build: ./grafana
     restart: unless-stopped
-    networks: [grafana]
+    networks: [grafana, edge-grafana]
     depends_on:
       postgres: {condition: service_healthy}
     environment:
-      GF_SERVER_ROOT_URL: ${AIRIM_GRAFANA_PUBLIC_URL:-http://127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}/grafana/}
+      GF_SERVER_ROOT_URL: https://${AIRIM_ADMIN_HOST:-admin.example.com}/grafana/
+      GF_AUTH_PROXY_WHITELIST: ${AIRIM_EDGE_GRAFANA_SUBNET:-10.226.11.0/24}
       GF_DATABASE_HOST: postgres:5432
       GF_DATABASE_SSL_MODE: disable
       GF_DATABASE_PASSWORD__FILE: /run/secrets/grafana_pg
@@ -102,10 +142,27 @@ volumes:
   prometheus-data: {}
 
 networks:
+  edge-web: {}
+  edge-objects: {}
+  edge-rt: {}
+  edge-api:
+    ipam:
+      config:
+        - subnet: ${AIRIM_EDGE_API_SUBNET:-10.226.10.0/24}
+  edge-grafana:
+    ipam:
+      config:
+        - subnet: ${AIRIM_EDGE_GRAFANA_SUBNET:-10.226.11.0/24}
   grafana: {internal: true}
   collectors: {internal: true}
 
 secrets:
+  monitor_key:
+    file: ${AIRIM_MONITOR_KEY_FILE:?set AIRIM_MONITOR_KEY_FILE}
+  edge_fullchain:
+    file: ${AIRIM_EDGE_FULLCHAIN_FILE:?set AIRIM_EDGE_FULLCHAIN_FILE}
+  edge_key:
+    file: ${AIRIM_EDGE_KEY_FILE:?set AIRIM_EDGE_KEY_FILE}
   grafana_pg:
     environment: AIRIM_GRAFANA_PG_PASSWORD
   exporter_pg:

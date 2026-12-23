@@ -165,13 +165,16 @@ services:
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
       AIRIM_ADVERTISE_HOST: storage
-      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
+      AIRIM_STORAGE_S3_PUBLIC_URL: ${AIRIM_STORAGE_S3_PUBLIC_URL:-http://127.0.0.1:8333}
+      AIRIM_STORAGE_S3_READ: ${AIRIM_STORAGE_S3_READ:-}
+      AIRIM_STORAGE_S3_WRITE: ${AIRIM_STORAGE_S3_WRITE:-}
+      AIRIM_STORAGE_ADMIN_TOKEN: ${AIRIM_STORAGE_ADMIN_TOKEN:-}
+      AIRIM_STORAGE_KEY: ${AIRIM_STORAGE_KEY:-}
       AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
       AIRIM_RPC_DENY_FROM_SERVICE: gateway
-    ports: ["${AIRIM_STORAGE_HTTP_BIND:-127.0.0.1:8081}:8081"]
     healthcheck:
       <<: *health
-      test: [CMD, sh, /usr/local/bin/airim-health, storage, http]
+      test: [CMD, sh, /usr/local/bin/airim-health, storage, rpc]
 
   user:
     <<: *pg-service
@@ -189,7 +192,6 @@ services:
     environment:
       <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: user
-      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL:-http://localhost:8081}
       AIRIM_SESSION_TTL: ${AIRIM_SESSION_TTL:-720h}
       AIRIM_MQTT_PUBLIC_URL: ${AIRIM_MQTT_PUBLIC_URL:-ws://localhost:${AIRIM_MQTT_WS_PORT:-17748}/mqtt}
     healthcheck:
@@ -350,6 +352,8 @@ services:
     environment:
       <<: [*business-env, *pg-env]
       AIRIM_ADVERTISE_HOST: media
+      AIRIM_STORAGE_APPLY_TOKEN: ${AIRIM_STORAGE_APPLY_TOKEN:-}
+      AIRIM_MEDIA_INSPECT_TOKEN: ${AIRIM_MEDIA_INSPECT_TOKEN:-}
       AIRIM_MEDIA_STORAGE_KEY: ${AIRIM_MEDIA_STORAGE_KEY:-}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
       AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
@@ -443,6 +447,8 @@ services:
     environment:
       <<: [*session-env, *pg-env]
       AIRIM_ADVERTISE_HOST: admin
+      AIRIM_STORAGE_ADMIN_TOKEN: ${AIRIM_STORAGE_ADMIN_TOKEN:-}
+      AIRIM_MEDIA_INSPECT_TOKEN: ${AIRIM_MEDIA_INSPECT_TOKEN:-}
       AIRIM_ADMIN_BOOTSTRAP_PASSWORD: ${AIRIM_ADMIN_BOOTSTRAP_PASSWORD:-}
       AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-}
       AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
@@ -451,17 +457,30 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, admin, rpc]
 
-  adminweb:
-    image: ${AIRIM_IMAGE_PREFIX:-airim/}adminweb:${AIRIM_VERSION:-dev}
+  web:
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}web:${AIRIM_VERSION:-dev}
     build:
       context: ../..
-      dockerfile: service/adminweb/Dockerfile
-    init: true
+      dockerfile: infra/deploy/web.Dockerfile
+      args:
+        VITE_RUNTIME_VERSION: ${AIRIM_VERSION:-dev}
     restart: unless-stopped
-    depends_on:
-      gateway: {condition: service_healthy}
     environment:
-      ADMIN_API_URL: http://gateway:8080
+      AIRIM_IM_HOST: localhost
+      AIRIM_ADMIN_HOST: 127.0.0.1
+      AIRIM_RT_ORIGIN: ws://127.0.0.1:${AIRIM_MQTT_WS_PORT:-17748}
+      AIRIM_OBJECTS_ORIGIN: ${AIRIM_STORAGE_S3_PUBLIC_URL:-http://127.0.0.1:8333}
+      AIRIM_MONITOR_ENABLED: "false"
+
+  traefik:
+    image: ${AIRIM_TRAEFIK_IMAGE:-traefik:v3.6.25}
+    command: ["--entrypoints.local.address=:8080", "--entrypoints.objects.address=:8333", "--providers.file.filename=/etc/traefik/local.toml", "--providers.file.watch=false"]
+    restart: unless-stopped
+    volumes:
+      - ./traefik/local.toml:/etc/traefik/local.toml:ro
+    depends_on:
+      web: {condition: service_healthy}
+      gateway: {condition: service_healthy}
     ports: ["127.0.0.1:${AIRIM_ADMIN_HTTP_PORT:-8082}:8080"]
 
   gateway:
