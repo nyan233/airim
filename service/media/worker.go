@@ -2,43 +2,67 @@ package media
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	"github.com/nyan233/airim/infra/rpc"
 	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
+	storage "github.com/nyan233/airim/infra/service/storage/client"
 	"github.com/nyan233/airim/service/media/client/model"
+	"github.com/nyan233/airim/service/media/client/pb"
 )
 
-const uploads = "storage.uploads"
+const uploads = storage.UploadTopic
 
 func (s *Server) HandleStorage(ctx context.Context, r *mqpb.DeliveryRequest) (*mqpb.DeliveryResponse, error) {
 	msg := r.GetMessage()
-	if msg.GetTopic() != uploads || r.GetSubscriptionId() != "media-uploads" ||
-		(msg.EventType != "storage.uploaded" && msg.EventType != "storage.upload_expired") || len(msg.Payload) != 32 {
-		return &mqpb.DeliveryResponse{}, nil
+	if rpc.HeadersFromContext(ctx).FromService != "mq" || msg.GetTopic() != uploads || r.GetSubscriptionId() != "media-uploads" {
+		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "unexpected upload notification source")
 	}
-	// The notification is a hint. Only ConfirmUpload can provide a result.
-	_, e := s.db.Raw(ctx, "UPDATE media_files SET next_check_at=? WHERE upload_id=? AND state='uploading'", time.Now().Unix(), string(msg.Payload))
-	if e != nil {
-		return nil, e
+	if (msg.EventType != "storage.uploaded" && msg.EventType != "storage.upload_expired") || msg.SchemaVersion != 1 ||
+		len(msg.Payload) != 32 || msg.PartitionKey != string(msg.Payload) || msg.EventId == "" {
+		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid upload notification")
 	}
-	return &mqpb.DeliveryResponse{}, nil
+
+	// Keep the retry durable before acknowledging MQ. Only ConfirmUpload may
+	// decide whether the object is complete, expired or still in progress.
+	id := string(msg.Payload)
+	changed, err := s.db.Raw(ctx, "UPDATE media_files SET next_check_at=? WHERE upload_id=? AND state='uploading'", time.Now().Unix(), id)
+	if err != nil {
+		return retryUpload(), nil
+	}
+	ack := &mqpb.DeliveryResponse{Status: &pb.Status{}}
+	if changed.RowsAffected == 0 {
+		return ack, nil
+	}
+	select {
+	case s.verifyQueue <- id:
+		return ack, nil
+	default:
+		// Backpressure is per delivery. Do not spawn unbounded file readers.
+		return retryUpload(), nil
+	}
+}
+
+func retryUpload() *mqpb.DeliveryResponse {
+	return &mqpb.DeliveryResponse{Retryable: true, Status: &pb.Status{Source: ServiceName, Code: int32(pb.ErrorCode_MEDIA_UNAVAILABLE), Message: "upload verification unavailable"}}
 }
 
 func subscribe(ctx context.Context, b *mq.Client) error {
-	_, err := b.CreateTopic(ctx, &mqpb.AdminRequest{TopicConfig: &mqpb.Topic{Name: uploads, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, MaxBytes: 268435456}, OperationId: "storage.uploads.topic.v1", Reason: "storage upload notifications"})
-	if err != nil {
+	if err := storage.EnsureUploadTopic(ctx, b); err != nil {
 		return err
 	}
-	_, err = b.CreateSubscription(ctx, &mqpb.AdminRequest{SubscriptionConfig: &mqpb.Subscription{Id: "media-uploads", Topic: uploads, TargetService: ServiceName, TargetMethod: "HandleStorage", TimeoutMs: 10000, RetryIntervalMs: 1000, RetryUnknown: true}, OperationId: "storage.uploads.subscription.v1", Reason: "verify completed files"})
+	_, err := b.CreateSubscription(ctx, &mqpb.AdminRequest{SubscriptionConfig: &mqpb.Subscription{Id: "media-uploads", Topic: uploads, TargetService: ServiceName, TargetMethod: "HandleStorage", TimeoutMs: 10000, RetryIntervalMs: 1000, RetryUnknown: true}, OperationId: "storage.uploads.subscription.v1", Reason: "verify completed files"})
 	return err
 }
 
 func (s *Server) Start(ctx context.Context) {
-	go func() {
+	ctx = s.startVerifiers(ctx)
+	s.workers.Go(func() {
 		bus := mq.NewClient(os.Getenv("AIRIM_MQ_ADDR"))
 		for ctx.Err() == nil {
 			if subscribe(ctx, bus) == nil {
@@ -51,55 +75,89 @@ func (s *Server) Start(ctx context.Context) {
 			case <-time.After(10 * time.Second):
 			}
 		}
-	}()
-	go func() {
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if e := s.recover(ctx); e != nil {
-					slog.WarnContext(ctx, "media verification will retry")
+	})
+}
+
+// File reads can take longer than the subscription RPC. Keep work bounded
+// and tied to the service lifetime, independent of the acknowledged request.
+func (s *Server) startVerifiers(ctx context.Context) context.Context {
+	ctx, s.stopWorkers = context.WithCancel(ctx)
+	s.verifyQueue = make(chan string, 32)
+	for range 4 {
+		s.workers.Go(func() {
+			for ctx.Err() == nil {
+				select {
+				case <-ctx.Done():
+					return
+				case id := <-s.verifyQueue:
+					row, err := db.First[model.Asset](ctx, s.db, eq("upload_id", id), eq("state", "uploading"))
+					if err != nil {
+						slog.WarnContext(ctx, "load notified upload", "upload_id", id, "error", err)
+					} else if row != nil {
+						s.checkUpload(ctx, row, 0)
+					}
 				}
 			}
-		}
-	}()
+		})
+	}
+	return ctx
 }
-func (s *Server) recover(ctx context.Context) error {
-	now := time.Now().Unix()
-	var rows []model.Asset
+
+func (s *Server) checkUpload(ctx context.Context, r *model.Asset, lease int64) {
+	// Finish or cancel this attempt before another worker may take the lease.
+	attempt, cancel := context.WithTimeout(ctx, 110*time.Second)
+	defer cancel()
+	if r.State == "rejected" {
+		s.removeRejected(attempt, r)
+		return
+	}
+	if r.State != "verifying" {
+		lease = 0
+	}
+	if _, err := s.verifyFile(attempt, r, lease); err != nil && terminal(r) == nil {
+		slog.DebugContext(ctx, "upload verification deferred", "file_id", r.Id, "error", err)
+	}
+}
+
+// Use one cutoff for the whole run. Claims move records past the cutoff,
+// so a full page cannot hide later rows or retry itself in the same run.
+func (s *Server) recover(ctx context.Context) (string, error) {
+	var uploads, verifications, cleanups int
+	cutoff := time.Now().Unix()
 	limit := uint32(32)
-	err := s.db.Select(ctx, &rows, db.Query{Where: []db.Where{{Column: "next_check_at", Comparison: db.Greater, Value: int64(0)}, {Column: "next_check_at", Comparison: db.LessOrEqual, Value: now}}, Order: []db.Order{{Column: "next_check_at"}}, Limit: &limit})
-	if err != nil {
-		return err
-	}
-	for i := range rows {
-		now = time.Now().Unix()
-		r := &rows[i]
-		changed, e := s.db.Update(ctx, r, db.Set{"next_check_at": now + 120}, eq("id", r.Id), eq("next_check_at", r.NextCheckAt), eq("state", r.State))
-		if e != nil {
-			return e
+	for ctx.Err() == nil {
+		var rows []model.Asset
+		err := s.db.Select(ctx, &rows, db.Query{
+			Where: []db.Where{{Column: "next_check_at", Comparison: db.Greater, Value: int64(0)}, {Column: "next_check_at", Comparison: db.LessOrEqual, Value: cutoff}},
+			Order: []db.Order{{Column: "next_check_at"}, {Column: "id"}}, Limit: &limit,
+		})
+		if err != nil {
+			return "", err
 		}
-		if changed.RowsAffected == 0 {
-			continue
-		}
-		if r.State == "rejected" {
-			s.removeRejected(ctx, r)
-			continue
-		}
-		if r.State == "verifying" {
-			// A prior verifier lost its lease. The conditional update above
-			// already claimed this retry on behalf of this worker.
-			if _, e = s.verifyFile(ctx, r, now+120); e != nil {
-				slog.WarnContext(ctx, "media verification deferred", "file_id", r.Id)
+		for i := range rows {
+			r := &rows[i]
+			lease := time.Now().Add(2 * time.Minute).Unix()
+			changed, err := s.db.Update(ctx, r, db.Set{"next_check_at": lease}, eq("id", r.Id), eq("next_check_at", r.NextCheckAt), eq("state", r.State))
+			if err != nil {
+				return "", err
 			}
-			continue
+			if changed.RowsAffected == 0 {
+				continue
+			}
+			// Count claims, including attempts deferred until a later run.
+			switch r.State {
+			case "uploading":
+				uploads++
+			case "verifying":
+				verifications++
+			case "rejected":
+				cleanups++
+			}
+			s.checkUpload(ctx, r, lease)
 		}
-		if _, e = s.verify(ctx, r); e != nil && r.State == "uploading" {
-			_, _ = s.db.Update(ctx, r, db.Set{"next_check_at": min(now+6*3600, max(now+120, r.UploadDeadline))}, eq("id", r.Id), eq("state", "uploading"), eq("next_check_at", now+120))
+		if len(rows) < int(limit) {
+			break
 		}
 	}
-	return nil
+	return fmt.Sprintf("复核上传 %d 条，接管验证 %d 条，重试清理 %d 条", uploads, verifications, cleanups), ctx.Err()
 }

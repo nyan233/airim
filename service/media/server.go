@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
@@ -30,6 +31,9 @@ var resourceID = regexp.MustCompile("^a_[a-f0-9]{32}$")
 var uploadID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
+	verifyQueue              chan string
+	stopWorkers              context.CancelFunc
+	workers                  sync.WaitGroup
 	db                       *db.ORM
 	users                    *user.Client
 	messages                 *message.Client
@@ -91,7 +95,13 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 	return s, nil
 }
 
-func (s *Server) Close() { _ = s.db.Close() }
+func (s *Server) Close() {
+	if s.stopWorkers != nil {
+		s.stopWorkers()
+		s.workers.Wait()
+	}
+	_ = s.db.Close()
+}
 
 func eq(column string, value any) db.Where {
 	return db.Where{Column: column, Comparison: db.Equal, Value: value}

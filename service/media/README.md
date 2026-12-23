@@ -4,7 +4,7 @@
 
 1. `media/PreUpload` 接收 `size`、`media_type`、`request_id`、`mode` 和可选用途。当前 PB 在 `Asset` 中同时返回 `resource_id` 与 `file_id`，值相同。`parts` 按顺序给出 PUT URL、Authorization、字节数和已上传标记。
 2. 普通文件按返回的 `aes_key` 与 `encryption` 参数加密。E2EE 文件直接上传客户端密文。重复申请使用同一 `request_id`，可领取新写入凭证和已有进度。24 小时未传齐则用新 ID 重新开始。
-3. 上传完成后 `storage` 自动确认，发送 `storage.uploaded`。`media.HandleStorage` 登记待核验任务，校验成功后即可引用。`CompleteUpload` 可以立即触发同一流程。文件传齐后不会自动发送消息。
+3. 上传完成后 `storage` 自动确认，发送 `storage.uploaded`。`media.HandleStorage` 登记恢复时间并直接唤醒验证，校验成功后即可引用。`CompleteUpload` 可以立即触发同一流程。文件传齐后不会自动发送消息。
 4. `media/Get` 按下表返回 `Asset`。原件和完整封面用 `download_auth.headers.Authorization` 直接 GET 或 Range 下载，普通文件用 `decrypt_key` 解密，公开缩略图只使用 `thumbnail_url`。
 5. 共享 Go 核心保留宿主的逐块回调并组合成 6 MiB 上传段。对旧客户端和机器人保留 `BeginUpload / UploadChunk / DownloadChunk`。旧接口的临时小分块在 S3 中合并，普通文件按服务端返回的 `chunk_size` 切片。
 
@@ -15,6 +15,12 @@
 | 动态附件 | `resource_id` 和 `post_id` | timeline 核对查看权限和实际引用，不可混入消息字段。 |
 | 头像 | `resource_id` 和 `avatar_user_id` | 核对用户当前头像引用 |
 | 完整封面 | `resource_id`、`parent_file_id` 和原件上下文 | 核对原件授权、封面引用与所有者 |
+
+## 上传验证和恢复
+
+Media 订阅 `storage.uploads`，收到 `storage.uploaded` 或 `storage.upload_expired` 后按 `upload_id` 定位记录。先持久化恢复时间，再交给本副本的验证线程，队列已满时要求 MQ 重试。文件内容读取独立于 MQ 回调的 10 秒超时。验证和客户端主动确认都向 Storage 调用 `ConfirmUpload`，通过条件更新领取验证租约，避免重复下载。
+
+[`media.recover_uploads`](../../infra/cronjob.md#已接入的维护计划) 默认每 5 分钟由主调度器派发给一个副本。每批最多领取 32 条，持续处理本次开始时已到期的记录。尚未收到提示的上传可重新查询，已中断的验证在租约到期后可接管，被拒绝的文件会重试删除。运行摘要按领取的任务统计复核上传、接管验证、重试清理三项次数，仍待处理的文件留到后续计划复查。管理员可在定时任务中查看执行记录、暂停或手动运行。暂停计划不影响新事件的实时验证。
 
 ## 加密模式
 

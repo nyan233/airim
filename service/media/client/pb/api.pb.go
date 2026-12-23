@@ -9,6 +9,7 @@ package pb
 import (
 	_ "github.com/nyan233/airim/infra/pb/options"
 	rpcerror "github.com/nyan233/airim/infra/rpc/rpcerror"
+	pb1 "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	pb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1329,7 +1330,7 @@ var File_media_api_proto protoreflect.FileDescriptor
 
 const file_media_api_proto_rawDesc = "" +
 	"\n" +
-	"\x0fmedia/api.proto\x12\vairim.media\x1a\x12common/error.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\xce\x05\n" +
+	"\x0fmedia/api.proto\x12\vairim.media\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\xce\x05\n" +
 	"\x05Asset\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12\x12\n" +
@@ -1465,7 +1466,7 @@ const file_media_api_proto_rawDesc = "" +
 	"\x04Mode\x12\x14\n" +
 	"\x10MODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15MODE_SERVER_ENCRYPTED\x10\x01\x12\x19\n" +
-	"\x15MODE_CLIENT_ENCRYPTED\x10\x022\xed\x06\n" +
+	"\x15MODE_CLIENT_ENCRYPTED\x10\x022\xe2\a\n" +
 	"\x05media\x12Y\n" +
 	"\vUploadAsBot\x12\x1d.airim.media.BotUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x0e\xca\xf3\x18\x06bot.go\xd0\xf3\x18\x01\x12\\\n" +
 	"\tPreUpload\x12\x1f.airim.media.BeginUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x11\xca\xf3\x18\tupload.go\xd0\xf3\x18\x02\x12Y\n" +
@@ -1476,7 +1477,8 @@ const file_media_api_proto_rawDesc = "" +
 	"\x0eCompleteUpload\x12\".airim.media.CompleteUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x04\xd0\xf3\x18\x02\x12E\n" +
 	"\x03Get\x12\x1c.airim.media.DownloadRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x02\x12T\n" +
 	"\rDownloadChunk\x12!.airim.media.DownloadChunkRequest\x1a\x1a.airim.media.ChunkResponse\"\x04\xd0\xf3\x18\x02\x12X\n" +
-	"\x0fCheckAttachment\x12#.airim.media.CheckAttachmentRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
+	"\x0fCheckAttachment\x12#.airim.media.CheckAttachmentRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x01\x12s\n" +
+	"\x0eExecuteCronJob\x12#.airim.infra.cronjob.ExecuteRequest\x1a$.airim.infra.cronjob.ExecuteResponse\"\x16\xca\xf3\x18\x0emaintenance.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
 
 var (
 	file_media_api_proto_rawDescOnce sync.Once
@@ -1513,7 +1515,9 @@ var file_media_api_proto_goTypes = []any{
 	nil,                            // 17: airim.media.DownloadAuth.HeadersEntry
 	(*rpcerror.Status)(nil),        // 18: airim.common.Status
 	(*pb.DeliveryRequest)(nil),     // 19: airim.mq.DeliveryRequest
-	(*pb.DeliveryResponse)(nil),    // 20: airim.mq.DeliveryResponse
+	(*pb1.ExecuteRequest)(nil),     // 20: airim.infra.cronjob.ExecuteRequest
+	(*pb.DeliveryResponse)(nil),    // 21: airim.mq.DeliveryResponse
+	(*pb1.ExecuteResponse)(nil),    // 22: airim.infra.cronjob.ExecuteResponse
 }
 var file_media_api_proto_depIdxs = []int32{
 	1,  // 0: airim.media.Asset.mode:type_name -> airim.media.Mode
@@ -1542,18 +1546,20 @@ var file_media_api_proto_depIdxs = []int32{
 	11, // 23: airim.media.media.Get:input_type -> airim.media.DownloadRequest
 	12, // 24: airim.media.media.DownloadChunk:input_type -> airim.media.DownloadChunkRequest
 	15, // 25: airim.media.media.CheckAttachment:input_type -> airim.media.CheckAttachmentRequest
-	9,  // 26: airim.media.media.UploadAsBot:output_type -> airim.media.UploadResponse
-	9,  // 27: airim.media.media.PreUpload:output_type -> airim.media.UploadResponse
-	20, // 28: airim.media.media.HandleStorage:output_type -> airim.mq.DeliveryResponse
-	13, // 29: airim.media.media.InspectFile:output_type -> airim.media.AssetResponse
-	9,  // 30: airim.media.media.BeginUpload:output_type -> airim.media.UploadResponse
-	9,  // 31: airim.media.media.UploadChunk:output_type -> airim.media.UploadResponse
-	9,  // 32: airim.media.media.CompleteUpload:output_type -> airim.media.UploadResponse
-	13, // 33: airim.media.media.Get:output_type -> airim.media.AssetResponse
-	14, // 34: airim.media.media.DownloadChunk:output_type -> airim.media.ChunkResponse
-	13, // 35: airim.media.media.CheckAttachment:output_type -> airim.media.AssetResponse
-	26, // [26:36] is the sub-list for method output_type
-	16, // [16:26] is the sub-list for method input_type
+	20, // 26: airim.media.media.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
+	9,  // 27: airim.media.media.UploadAsBot:output_type -> airim.media.UploadResponse
+	9,  // 28: airim.media.media.PreUpload:output_type -> airim.media.UploadResponse
+	21, // 29: airim.media.media.HandleStorage:output_type -> airim.mq.DeliveryResponse
+	13, // 30: airim.media.media.InspectFile:output_type -> airim.media.AssetResponse
+	9,  // 31: airim.media.media.BeginUpload:output_type -> airim.media.UploadResponse
+	9,  // 32: airim.media.media.UploadChunk:output_type -> airim.media.UploadResponse
+	9,  // 33: airim.media.media.CompleteUpload:output_type -> airim.media.UploadResponse
+	13, // 34: airim.media.media.Get:output_type -> airim.media.AssetResponse
+	14, // 35: airim.media.media.DownloadChunk:output_type -> airim.media.ChunkResponse
+	13, // 36: airim.media.media.CheckAttachment:output_type -> airim.media.AssetResponse
+	22, // 37: airim.media.media.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
+	27, // [27:38] is the sub-list for method output_type
+	16, // [16:27] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
 	16, // [16:16] is the sub-list for extension extendee
 	0,  // [0:16] is the sub-list for field type_name
