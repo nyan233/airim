@@ -30,10 +30,7 @@ gateway 通过 `airim-rpc` 任务逐实例采集。HTTP 与 RPC 共享同一个 
 
 | 指标 | 口径 |
 | --- | --- |
-| `airim_storage_http_requests_total`、`airim_storage_http_request_duration_seconds` | 按 `put/get/range/head/other` 记录文件请求和完整耗时。状态码只在计数器上 |
 | `airim_storage_origin_requests_total`、`airim_storage_origin_request_duration_seconds` | 记录 S3 HTTP 尝试与收到响应头的耗时，包含 SDK 重试和配置探测。网络错误使用 `transport`。合并前的 HEAD 可能正常返回 404 |
-| `airim_storage_upload_bytes_total`、`airim_storage_download_bytes_total` | 已保存分段回执的字节和实际写出的 GET 字节。上传包括后来过期的分段，下载包括 Range、重复读取和 media 回读校验 |
-| `airim_storage_uploads_in_flight`、`airim_storage_downloads_in_flight`、`airim_storage_download_interruptions_total` | 鉴权通过的在途 PUT、正在处理的 GET/HEAD、发出响应头后中断的下载 |
 | `airim_storage_tasks_total` | 保存成功后按 `scope` 和 `event` 统计确认、超时、删除与清理。重复确认不增加计数 |
 | `airim_storage_backlog` | 每分钟异步采样已到期未收齐的任务、到期复查项和待发通知，跨副本用 `max by (queue)`。统计使用任务表的部分索引和通知表，不访问对象存储。采样失败保留上次值 |
 | `airim_storage_job_errors_total`、`airim_storage_last_success_timestamp_seconds` | 按后台任务观察扫描、通知投递、积压采样错误及成功时间。单条任务推进失败以 `advance` 计数，失败会重试 |
