@@ -634,6 +634,8 @@ github.com/modern-go/reflect2 v1.0.1/go.mod h1:bx2lNnkwVCuqBIxFjflWJWanXIb3Rllmb
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/mwitkow/go-conntrack v0.0.0-20161129095857-cc309e4a2223/go.mod h1:qRWi+5nqEBWmkhHvq77mSJWrCKwh8bxhgT7d/eI7P4U=
+github.com/nyan233/ddio v0.1.1-0.20261223130929-73865e57de7b h1:woPEMhVimBq93CXxDvI9XDOtGOLLnUPwBNuzx94rLoQ=
+github.com/nyan233/ddio v0.1.1-0.20261223130929-73865e57de7b/go.mod h1:PNSy+2DjsBBGR5lHuV73H81A28j/nrKj5rkVxVfaJNk=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 h1:iZt2+MFiClVeCBgO1nFcMjwNlvsY673UdPo1JgfpUGQ=
 github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1/go.mod h1:NZCBvDdUkk5VIaa5DFSucQV+BhllNBFu0CsQKSSNaTk=
 github.com/nyan233/littlerpc v0.4.8-0.20261216045157-c46e8493aba1 h1:wPAlrPtT2wmLjmkem4k4YFVdtnS12csddTW1F3HaND0=
