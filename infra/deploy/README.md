@@ -11,14 +11,16 @@ export AIRIM_STACK_NAME=airim
 export AIRIM_IMAGE_PREFIX=registry.example.com/airim/
 export AIRIM_VERSION=your-release-tag
 export AIRIM_DATA_NODE=your-swarm-node-id
-export AIRIM_STORAGE_PUBLIC_URL=https://files.example.com
-export AIRIM_STORAGE_ORIGINS=https://admin.example.com
+export AIRIM_IM_HOST=im.example.com AIRIM_ADMIN_HOST=admin.example.com
+export AIRIM_RT_HOST=rt.example.com AIRIM_OBJECTS_HOST=objects.example.com
+export AIRIM_OPS_CIDRS=192.0.2.0/24  # 替换为实际运维网段
+export AIRIM_EDGE_FULLCHAIN_FILE=/secure/path/to/fullchain.pem AIRIM_EDGE_KEY_FILE=/secure/path/to/key.pem
+export AIRIM_STORAGE_S3_READ_FILE=/secure/path/to/read AIRIM_STORAGE_S3_WRITE_FILE=/secure/path/to/write
 # 由运维系统提供以下文件的绝对路径。内容不写入仓库。
 export AIRIM_STORAGE_KEY_FILE AIRIM_STORAGE_APPLY_TOKEN_FILE AIRIM_STORAGE_ADMIN_TOKEN_FILE
 export AIRIM_MEDIA_STORAGE_KEY_FILE AIRIM_MEDIA_INSPECT_TOKEN_FILE
 export AIRIM_CONFIG_REVISION=1
 export PGHOST=pg.example.com PGUSER=airim PGPASSFILE=/secure/path/to/pgpass
-export AIRIM_GRAFANA_PUBLIC_URL=https://admin.example.com/grafana/
 export AIRIM_GRAFANA_PG_PASSWORD_FILE=/secure/path/to/grafana_pg
 export AIRIM_EXPORTER_PG_PASSWORD_FILE=/secure/path/to/exporter_pg
 export AIRIM_GRAFANA_SECRET_KEY_FILE=/secure/path/to/grafana_key
@@ -28,6 +30,7 @@ export AIRIM_RPC_IDENTITY_KEY="$(openssl rand -hex 32)"
 
 # 给节点打放置标签；同一节点可以同时承载基础设施和业务服务。
 docker node update --label-add airim.infra=true <infra-node-id>
+docker node update --label-add airim.ingress=true <ingress-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
@@ -37,32 +40,61 @@ for service in metakv mq mqtt storage permission cronjob user contact timeline g
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
 done
 docker buildx build --platform linux/amd64 --push \
-  -f service/adminweb/Dockerfile -t "${AIRIM_IMAGE_PREFIX}adminweb:${AIRIM_VERSION}" .
+  --build-arg VITE_RUNTIME_VERSION="$AIRIM_VERSION" -f infra/deploy/web.Dockerfile -t "${AIRIM_IMAGE_PREFIX}web:${AIRIM_VERSION}" .
 docker buildx build --platform linux/amd64 --push \
   -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
 
-# 在 Swarm manager 使用同一套变量和仓库版本执行。
-docker stack config -c infra/deploy/stack.yaml > /dev/null
-docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml "$AIRIM_STACK_NAME"
+# 多节点先创建下文所述的 airim-file-origin 网络，再部署应用与 SeaweedFS。单节点将 stack.origin.yaml 换为 stack.local.yaml。
+docker stack config -c infra/deploy/stack.yaml -c infra/deploy/stack.origin.yaml > /dev/null
+docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml -c infra/deploy/stack.origin.yaml "$AIRIM_STACK_NAME"
 docker stack services "$AIRIM_STACK_NAME"
 docker stack ps "$AIRIM_STACK_NAME" --no-trunc
 ```
 
 用 `docker node ls` 获取数据节点 ID。当前清单将 metakv、MQ、Prometheus 和 VictoriaLogs 固定在该节点，节点不可用时等待恢复。迁移既有数据时，先停写并备份源卷，再在目标节点恢复到对应的 stack 数据卷，最后启动任务。Vector 缓冲卷由每个节点各自维护。
 
-基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置两个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
+基础设施服务使用 `airim.infra=true` 标签，业务服务使用 `airim.role=business` 标签；单节点初始部署时可在同一节点同时设置基础设施、业务与入口三个标签。数据服务仍额外受 `AIRIM_DATA_NODE` 约束。
 
-同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+同一次发布使用相同的 stack 名称变量与命令参数。修改 `services.json`、Traefik 规则、TLS 证书、签名密钥、Vector 或 Prometheus 的配置后递增 `AIRIM_CONFIG_REVISION`，以创建新版本的 Swarm config。更新前保留配套版本以供回滚。 [Swarm 配置轮换](https://docs.docker.com/engine/swarm/configs/)
+
+## Web 与 HTTPS 入口
+
+[入口架构](../../docs/WEB_INGRESS.md)默认使用四个独立域名。证书须覆盖四个名字，DNS 指向能保留客户端地址的四层负载均衡。Traefik 仅发布 443，使用 [File Provider](traefik/routes.toml) 与 Swarm VIP。运维网段用逗号分隔。入口不读取 Docker Socket。管理 API 使用 `ADMIN_SESSION_ID`，IM 使用 `IM_SESSION_ID`。
+
+[web](web.Dockerfile) 运行 `ddio/http`，按 [web.toml](web.toml) 区分站点。管理台在 `https://admin.example.com/static/adminweb/`，IM 位于 `https://im.example.com/static/imweb/`。TLS 到 Traefik 结束，集群内按 HTTP 转发。为 `AIRIM_EDGE_API_SUBNET` 和 `AIRIM_EDGE_GRAFANA_SUBNET` 预留独立网段，默认分别为 `10.226.10.0/24` 和 `10.226.11.0/24`。它们同时决定 gateway 和 Grafana 接受的代理来源。不得将其他业务服务加入这两个网络。
+
+镜像构建后可运行 `bash infra/deploy/test-ingress.sh`。脚本按 `AIRIM_IMAGE_PREFIX` 和 `AIRIM_VERSION` 选择 web 镜像，或通过 `AIRIM_WEB_TEST_IMAGE` 指定。它使用独立 Docker 网络、临时证书、回环端口和模拟上游，不连接线上服务。依赖 Bash、Docker、OpenSSL 和 Python 3。
+
+只跑本地 Compose 时，Traefik 将 `http://127.0.0.1:8082/` 交给管理台，将 `http://localhost:8082/` 交给 IM。普通开发配置关闭监控。回环端口仅供开发和集成测试，完整监控链路用 [HTTPS 叠加配置](MONITORING.md)。
+
+### 局域网单 IP 部署
+
+内网没有 DNS 时，给入口节点或内网负载均衡分配固定私有 IPv4。证书的 IP SAN 必须包含这个地址，并让浏览器和原生客户端信任签发机构。单节点在原清单后叠加 [stack.lan.yaml](stack.lan.yaml)。多节点使用独立的文件栈时，将下例的 `stack.local.yaml` 换为 `stack.origin.yaml`。
+
+```sh
+export AIRIM_LAN_IP=192.168.10.20
+export AIRIM_OPS_CIDRS=192.168.10.0/24
+docker stack deploy --with-registry-auth \
+  -c infra/deploy/stack.yaml -c infra/deploy/stack.local.yaml \
+  -c infra/deploy/stack.lan.yaml "$AIRIM_STACK_NAME"
+```
+
+| 入口 | 访问地址 |
+| --- | --- |
+| IM Web、业务 API | `https://192.168.10.20/`、`https://192.168.10.20/api/` |
+| 实时消息 | `wss://192.168.10.20/mqtt` |
+| 管理台和 Grafana | `https://192.168.10.20:8443/`、`https://192.168.10.20:8443/grafana/` |
+| 预签名对象传输 | `https://192.168.10.20:9443` |
+
+仅向内网开放 TCP 443、8443、9443。8443 上的页面、API 和看板仍由 `AIRIM_OPS_CIDRS` 限制。只给入口发布端口，保留存储和监控的内网隔离。客户端使用 IM 根地址，管理台从自己的根地址跳转。端口变更需要同步签名、CORS、CSP 和代理回调配置。
+
+[局域网入口](traefik/lan.toml)与域名模式共用[七条路由](traefik/routes.toml)。仅静态请求按监听端口将上游 Host 设为 `im.internal` 或 `admin.internal`，由 `ddio/http` 分配站点。这两个名字不用配置 DNS。API、Grafana 和对象请求保留外部 Host 与端口。浏览器的 Cookie 按主机和路径发送，端口无法隔离 Cookie。只在受控主机上使用此模式，避免在同一 IP 的其他 HTTPS 端口托管不受信的服务。
+
+[单机辅助脚本](swarm-local.sh)检测到 `AIRIM_LAN_IP` 时自动叠加此配置。改动域名、IP、证书或入口配置时递增 `AIRIM_CONFIG_REVISION`，同步检查持久化的公开资源 URL。
 
 ## 语音与视频通话
 
 `call` 通过现有 gateway 接收请求，经 MQTT 设备订阅下发事件。通话状态使用独立的 `call-valkey`，默认仅尝试直连。跨网络使用时按[通话服务部署说明](../../service/call/README.md#部署)添加 STUN、TURN 和临时凭据配置。
-
-## 管理页面与 HTTP/2
-
-adminweb 使用独立 Node HTTP provider，页面与 gateway 镜像分开构建。API 请求统一经 gateway 调用 admin；管理员 Header 为 `ADMIN_SESSION_ID`，IM Header 为 `IM_SESSION_ID`，旧请求体会话不再接受。开发环境页面端口仍为 8082，gateway 为 8080。
-
-容器内 adminweb → gateway 使用明文 HTTP/2，gateway 同时兼容 HTTP/1.1。HTTPS HTTP/2 配置见 [网关设计](../../docs/GATEWAY.md#http-会话与-http2)。升级现有 Swarm 时，部署新 adminweb 后需显式停止旧 admin-gateway 服务；stack deploy 默认不会移除已从清单中去掉的服务，本次代码修改不会自动操作现有集群。
 
 ## 网关目录与共享限流
 
@@ -104,7 +136,7 @@ Vector 以 `global` 模式在每个可调度的 Linux 节点运行，收集当�
 
 Swarm 负责节点调度、声明的副本数、故障任务重启、滚动更新、回滚、overlay 网络和外部入口分流。副本数由部署清单或运维命令调整；按负载自动扩缩容需要另行实现。业务 RPC 通过 Swarm DNS 发现节点，调用权限、日志及 header 传播仍由 infra 公共 RPC 模块处理。[Swarm mode](https://docs.docker.com/engine/swarm/)
 
-所有服务通过内部 overlay 网络通信，只发布 gateway HTTP、storage HTTP 和 MQTT WebSocket 等客户端入口。统一入口使用 `mode: ingress`，由 routing mesh 将新连接交给一个任务；已建立的 WebSocket 连接由对应任务持有。WSS 接入和跨实例 MQTT 路由见 [MQTT 设计](../mqtt.md#多实例目标统一入口与设备路由)。入口主机名及证书必须统一，入口节点故障后的地址可达性由部署提供。[Routing mesh](https://docs.docker.com/engine/swarm/ingress/)
+Swarm 仅在带 `airim.ingress=true` 标签的节点上以 host 模式发布 443。内部 RPC 继续使用实例发现，Web 上游通过 VIP 连接。
 
 Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<service>`，按 `services.json` 中的 RPC 端口随机直连任务。`AIRIM_<SERVICE>_HOST` 可指定带栈名前缀的服务名。检查时从同一 overlay 网络查询 `getent ahostsv4 tasks.mqtt`，核对任务 IP 与副本数。直接解析 `mqtt` 得到的 VIP 无法标识某个设备所在的任务。
 
@@ -128,13 +160,15 @@ User、Contact、Timeline 启动时分别为 `user.notifications.v1`、`contact.
 | metakv | 固定一个副本 | 自有 sokv 数据，当前没有复制或共识能力 |
 | mq | 固定一个副本 | 单节点持久化日志及运行所有权；不能将独立副本作为一个逻辑队列扩容 |
 | mqtt | Swarm 支持多副本，`AIRIM_MQTT_REPLICAS` 默认 1 | 各副本使用独立槽位 ID 和可直达的任务地址，共用 PostgreSQL、Valkey 和 metakv，保持主机时钟同步 |
-| storage | 默认一个副本 | 通过 `AIRIM_STORAGE_REPLICAS` 设置数量。多节点使用 ingress，任务条件更新和确认由 PostgreSQL 协调 |
+| storage | 默认一个副本 | 通过 `AIRIM_STORAGE_REPLICAS` 设置数量。任务条件更新和确认由 PostgreSQL 协调 |
 
 Swarm 维持副本数不等于数据复制。有本地持久化数据的服务使用独立数据卷，并固定到拥有该卷的节点。默认 local volume 不会自动迁移数据；不能让持久化服务在另一台机器上创建同名空卷后被当作恢复成功。每个存储服务的放置标签只绑定一个数据节点。数据节点故障时服务等待恢复，或经过备份恢复/数据迁移后再变更放置约束。[Swarm 服务的数据卷](https://docs.docker.com/engine/swarm/services/#data-volumes)
 
 ### SeaweedFS 与 S3 部署
 
-`storage` 是无本地文件卷的 HTTP 与 RPC 入口。`AIRIM_STORAGE_PUBLIC_URL` 必须从客户端可达，反向代理须保留 Host 和 Authorization。`AIRIM_STORAGE_ORIGINS` 是允许跨域访问的管理台和浏览器客户端源，多个源用逗号分隔。`media` 在 overlay 内经 `http://storage:8081` 访问文件入口，使用原始 Host。对外只发布文件入口。
+隔离的 Compose 联调可在 `compose.yaml` 之后叠加 [compose.s3.yaml](compose.s3.yaml)。需要 TLS 和监控时，再叠加 `compose.metrics.yaml`。设置 `AIRIM_SEAWEED_S3_FILE` 指向下述身份配置，给 storage 提供匹配的 `AIRIM_STORAGE_S3_READ` 和 `AIRIM_STORAGE_S3_WRITE`。默认通过 Traefik 的 `127.0.0.1:8333` 访问对象，浏览器可读取 ETag 和 Content-Range。修改 `AIRIM_OBJECTS_HTTP_PORT` 时同步更新 `AIRIM_STORAGE_S3_PUBLIC_URL`。HTTPS 配置只发布 Traefik 的 443 入口，签名改用对象域。
+
+`storage:5538` 只提供内部 RPC。`AIRIM_OBJECTS_HOST` 决定外部签名 Host、两站 CSP 和对象路由。客户端按预签名请求，不能替换 Host、路径或查询串。媒体服务生成预览和核验文件时使用内网 S3 地址。确认与清理见[文件传输协议](../../docs/STORAGE.md)。
 
 #### 共享密钥
 
@@ -142,8 +176,10 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 
 | 路径变量 | 读取方 | 文件内容 |
 | --- | --- | --- |
-| `AIRIM_STORAGE_KEY_FILE` | storage | 32 随机字节的标准 Base64，封装对象存储凭据和固定下载凭据 |
-| `AIRIM_MEDIA_STORAGE_KEY_FILE` | media | 另外 32 随机字节的标准 Base64，封装每个文件的密钥和下载凭据 |
+| `AIRIM_STORAGE_KEY_FILE` | storage | 32 随机字节的标准 Base64，封装对象存储凭据 |
+| `AIRIM_STORAGE_S3_READ_FILE` | storage | 下载签名身份，单行 `access_id:secret`，只读 IM 私有对象 |
+| `AIRIM_STORAGE_S3_WRITE_FILE` | storage | 上传签名身份，格式相同，允许写入两个私有桶 |
+| `AIRIM_MEDIA_STORAGE_KEY_FILE` | media | 另外 32 随机字节的标准 Base64，封装每个文件的 AES 密钥 |
 | `AIRIM_STORAGE_APPLY_TOKEN_FILE` | storage、media | IM 桶内网授权，独立随机令牌 |
 | `AIRIM_STORAGE_ADMIN_TOKEN_FILE` | storage、admin | 管理配置与后台桶内网授权，独立随机令牌 |
 | `AIRIM_MEDIA_INSPECT_TOKEN_FILE` | media、admin | 授权审计读取 IM 文件，独立随机令牌 |
@@ -152,27 +188,28 @@ Swarm 维持副本数不等于数据复制。有本地持久化数据的服务�
 
 #### 单机与多节点
 
-单机叠加 [stack.local.yaml](stack.local.yaml)，运行一个 `weed server -s3`。只有 `storage` 和 SeaweedFS 接入专用网络。单机和多节点的 `AIRIM_VOLUME_MAX` 默认均为每个卷服务 32 个卷。为元数据、各桶和副本预留可写卷与磁盘空间。新增目标的连接测试失败时，检查 Master 和 Volume Server 日志中是否有 `failed to find writable volumes`，确认容量后再切换。
+单机叠加 [stack.local.yaml](stack.local.yaml)，运行一个 `weed server -s3`。`storage` 和 `media` 使用 `file-origin`，Traefik 通过 `edge-objects` 连接 S3。单机和多节点的 `AIRIM_VOLUME_MAX` 默认均为每个卷服务 32 个卷。为元数据、各桶和副本预留可写卷与磁盘空间。新增目标的连接测试失败时，检查 Master 和 Volume Server 日志中是否有 `failed to find writable volumes`，确认容量后再切换。
 
 单机和多节点都要提供以下两个 secret 文件。
 
 - `AIRIM_SEAWEED_FILER_FILE` 指向 `filer.toml`。用当前镜像的 `weed scaffold -config=filer` 模板，仅启用 `[postgres2]`，保留建表模板。指向已有 PostgreSQL 的独立库 `seaweedfs_filer` 和登录角色 `seaweedfs_filer_rw`，只授予该库所需权限。Filer 使用 `saveToFilerLimit=0`，文件内容保存在 Volume Server。[Valkey 临时库](../../docs/STORAGE.md#复用-postgresql-与-valkey)按需启用。
-- `AIRIM_SEAWEED_S3_FILE` 指向 [S3 身份配置](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)。预建 IM 和后台两个私有桶，各配置独立的读、写、列举和分段操作凭据。关闭匿名访问，业务身份不使用集群管理权限。配置文件仅挂载到 S3 网关或单机合并任务。
+- `AIRIM_SEAWEED_S3_FILE` 指向 [S3 身份配置](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)。预建 `airim-im`、`airim-admin` 私有桶和 `airim-public` 公开桶。内网管理身份需要分片操作、读取、复制至公开桶及删除权限。下载和上传的签名身份须与上述文件分别一致，且和管理身份不同。匿名身份仅允许 `Read:airim-public`，禁止匿名列举、写入及私有读取。公开桶名可通过 `AIRIM_STORAGE_PUBLIC_BUCKET` 设置。测试环境的最小示例见 [test-compose.sh](test-compose.sh)。
 
 多节点自建时使用独立 [SeaweedFS stack](stack.seaweedfs.yaml)。模板按同机架三台主机设计，复制策略为 `002`。把三台主机的 `airim.seaweed` 标签分别设为 `1`、`2`、`3`，至少两台主机设置 `airim.infra=true`。首次部署创建专用 overlay，之后复用。若使用自定义网络名，统一设置 `AIRIM_ORIGIN_NETWORK`。
 
 ```sh
 docker network create --driver overlay airim-file-origin
-docker stack deploy -c infra/deploy/stack.seaweedfs.yaml airim-files
+export AIRIM_APP_STACK="$AIRIM_STACK_NAME"
 docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml -c infra/deploy/stack.origin.yaml "$AIRIM_STACK_NAME"
+docker stack deploy -c infra/deploy/stack.seaweedfs.yaml airim-files
 ```
 
 #### 配置与验收
 
-1. 云上只需要 [stack.yaml](stack.yaml)，在 COS、OSS 或 Amazon S3 预建不同的私有桶。自建的默认端点是 `http://seaweedfs:8333`，其他端点须列入 `AIRIM_STORAGE_ENDPOINTS`。自建 S3 端口不对外发布。
+1. 应用 stack 创建 `<应用 stack 名>_edge-objects`，文件 stack 的 S3 服务加入该网络。`AIRIM_APP_STACK` 必须与应用名称一致。管理端默认连接 `http://seaweedfs:8333`，其他内网地址须列入 `AIRIM_STORAGE_ENDPOINTS`。单对象域部署要求所有使用中的桶均能由同一 S3 网关寻址。单独改变云厂商目标不会自动改变外部入口。
 2. 进入「系统运维 → 对象存储」，创建 IM 和后台目标，填写访问凭据、区域和桶，测试连接，填写原因后保存。服务通过 `config.NewJsonConfig` 订阅 `config/storage/object_storage`。观察各副本加载的版本，未配置时新上传不可用。
 3. 上传一张头像和一个超过 6 MiB 的附件，检查旧链接和新上传的目标。模拟上传后客户端退出、MQ 暂时不可用和源站回执丢失。核对[自动确认](../../docs/STORAGE.md#自动确认与失败恢复)和[超时清理](../../docs/STORAGE.md#上传超时与清理)。
-4. 首次切换开发环境按[首次部署流程](../../docs/STORAGE.md#开发环境首次部署对象存储版本)重建业务库。服务启动不会清空数据。保留 Filer、Grafana 和其他应用的库。
+4. 本版本不兼容旧文件表和传输协议，开发测试使用新建的独立业务库。启动程序不会自动删除数据。
 
 ## 镜像、配置与启动
 
@@ -180,11 +217,11 @@ docker stack deploy --with-registry-auth -c infra/deploy/stack.yaml -c infra/dep
 - 同一版本的 `services.json` 作为 Swarm config 挂载，容器内路径仍为 `/etc/airim/services.json`。内容变更时创建新版本的 config 并更新引用；服务镜像、清单和端口文件一起发布。私钥等敏感文件通过 secrets 挂载，服务配置须指向对应文件路径。
 - Swarm 不按 Compose 的 `depends_on.condition: service_healthy` 排列启动。启动阶段依靠服务端重试、网关目录续租及 `deploy.restart_policy` 最终就绪。运行期依赖中断由调用方处理，不能只依赖容器重启。健康检查区分端口监听与业务可用；现有部分检查仅探测端口，需要在迁移验收中补齐。
 - 默认采用 `stop-first` 更新和回滚，持久化服务保持一个副本，避免同一数据卷被并发打开。无状态服务满足就绪与排空条件后可采用 `start-first`。配置更新监控窗口及失败回滚策略；涉及存储格式变更时仍需显式备份和恢复流程。
-- gateway、storage、MQTT 的 ingress 发布端口默认为 8080、8081 和 17748，可通过 `AIRIM_GATEWAY_PORT`、`AIRIM_STORAGE_PORT` 和 `AIRIM_MQTT_WS_PORT` 配置。生产入口由 HTTPS/WSS 反向代理接入，并通过防火墙将直连发布端口限制在可信网络。Grafana、日志、指标查询和业务 RPC 端口都留在 overlay 网络。
+- 域名模式仅向负载均衡开放入口节点的 TCP 443。局域网模式按上文放行三个入口端口。确认 `gateway`、`mqtt`、Grafana 和 S3 都没有公开宿主机端口。
 
 ### MQTT 扩容与升级
 
-客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Swarm 的 `ingress` 负责分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。使用 host 端口的 `stack.local.yaml` 保持单副本。
+客户端使用 `AIRIM_MQTT_PUBLIC_URL` 指向的统一 WS/WSS 入口。Traefik 经 MQTT VIP 分配新连接。内部定向投递查询 `tasks.mqtt`，用 `AIRIM_NODE_ID` 匹配任务 IP，直接调用持有设备连接的 MQTT 进程。使用 host 端口的 `stack.local.yaml` 保持单副本。
 
 所有 MQTT 副本必须连接同一个 Valkey，并与其保持时钟同步。首次从 PostgreSQL 防重放切换到 Valkey 时，新旧版本没有共享已用凭据。为避免窗口内重放，暂停新 CONNECT，停止旧副本，等最后一次成功验签的凭据全部过期后再开放新版入口。客户端时钟最多快 300 秒，签名再有效 300 秒，预留 601 秒即可。回滚或 Valkey 丢失记录时也应覆盖这段窗口。
 
@@ -230,7 +267,7 @@ docker service logs --since 10m "${AIRIM_STACK_NAME}_vector"
 
 本机测试使用 Colima 的独立 `airim` profile（6 CPU、8 GiB 内存、40 GiB 容器数据盘），Docker context 为 `colima-airim`。容器、Swarm 配置和数据卷保存在这台 Linux VM 中。使用 `stack.local.yaml` 追加本地管理入口及较短的日志保留时间，生产清单保持原状。
 
-本地四个入口使用 Swarm 的 `mode: host` 发布端口，避免 Colima 自动将 ingress 的 IPv6 监听转发到不可用的 IPv6 路由；服务之间仍走 overlay 网络。该覆盖配置面向单节点、单副本测试。storage URL 在本地覆盖文件中直接插值，避免当前 `docker stack` 对带连字符的必填变量说明解析错误。
+本地 Swarm 同样通过 443 入口发布。四个域名均需解析到本机，配套本机信任的证书和运维网段。
 
 本机脚本的 `build` 子命令用 `docker build` 逐个构建镜像，`up` 子命令通过 `docker stack deploy` 部署到 Swarm。安装工具时关闭 Homebrew 的安装后自动清理。
 
@@ -254,6 +291,6 @@ bash infra/deploy/swarm-local.sh status  # 查看副本状态
 bash infra/deploy/swarm-local.sh logs admin
 ```
 
-入口为 `http://localhost:8082/admin/`（管理台）、`http://localhost:8080`（业务网关）、`http://localhost:8081`（storage）和 `ws://localhost:17748/mqtt`。前端热更新仍可使用 `npm run dev --prefix service/adminweb`，代理到 8082。
+分别从管理域和 IM 域的 `/` 进入。前端热更新可独立运行 `npm run dev --prefix service/adminweb`，用 `ADMIN_API_URL` 设置上游。
 
 暂停测试使用 `colima stop airim`；恢复使用 `colima start airim`。这两条命令保留 Swarm 和数据卷，无须重新构建或重新部署。`swarm-local.sh` 不执行删除 stack、清理镜像或删除数据卷的操作。

@@ -170,7 +170,7 @@ infra 服务沿用共享的 `infra/go.mod`，启动入口生成在 `infra/servic
 | 配置 | 用途 |
 | --- | --- |
 | `AIRIM_STORAGE_APPLY_TOKEN` | `media` 申请 IM 桶上传的内网凭据。Swarm 使用对应的 `_FILE` 变量挂载，后台桶另用 `AIRIM_STORAGE_ADMIN_TOKEN_FILE`。 |
-| `AIRIM_STORAGE_PUBLIC_URL` | 上传地址和资源 URL 的外部基址。单机联调可设为 `http://localhost:8081`，对外部署时指向 HTTPS 文件入口。 |
+| `AIRIM_STORAGE_S3_PUBLIC_URL` | 预签名使用的外部 HTTPS 对象源，在 Swarm 中从 `AIRIM_OBJECTS_HOST` 生成。读写身份分别使用 `AIRIM_STORAGE_S3_READ_FILE` 和 `AIRIM_STORAGE_S3_WRITE_FILE`。 |
 | `AIRIM_GATEWAY_METHODS` | 逗号分隔的 `服务/方法` 列表。默认空，按已注册的 biz/external 路由转发。设置后只能进一步收窄范围。 |
 | `AIRIM_RPC_DENY_FROM_SERVICE` | 服务级调用方黑名单，逗号分隔并匹配 `from_service`。Swarm 清单对 metakv、storage 设置 `gateway`，拒绝经网关转发的外部调用。metakv 对网关目录有专用例外。 |
 | `AIRIM_SESSION_TTL` | user 服务会话有效期，默认 `720h`。 |
@@ -231,17 +231,17 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 ## storage
 
-[对象存储设计](../docs/STORAGE.md)确定本地开发和自建集群使用 **SeaweedFS**，统一通过 [Docker Swarm](../docs/STORAGE.md#docker-swarm-部署架构) 部署。云上也可接腾讯云 COS、阿里云 OSS 和 Amazon S3。`storage` 通过 S3 API 访问配置的后端，负责单文件上传授权、结果确认和下载凭证。`media` 统一管理头像、附件和服务端生成的 IM 文件，关联 `file_id` 与 `file_url`。admin 的公开资源直接使用 `storage`。
+[对象存储设计](../docs/STORAGE.md)确定本地开发和自建集群使用 **SeaweedFS**，统一通过 [Docker Swarm](../docs/STORAGE.md#docker-swarm-部署架构) 部署。云上也可接腾讯云 COS、阿里云 OSS 和 Amazon S3。`storage` 通过 S3 API 访问配置的后端，负责单文件上传授权、结果确认和下载凭证。`media` 统一管理头像、附件和服务端生成的 IM 文件，关联 `file_id` 与 `upload_id`。admin 的公开资源直接使用 `storage`。
 
-方案按[文件用途](../docs/STORAGE.md#业务分桶与文件引用)隔离 IM 与后台公开资源。消息中的附件只引用 `file_id`。`media` 保存[文件对象](../docs/STORAGE.md#media-文件对象)，包括稳定 URL、MIME 类型、大小、SHA-256 和音视频时长等信息，领取文件对象时返回该文件固定的下载头和允许返回的解密参数。下载与续传无需重新申请，清理后失效。[缩略图](../docs/STORAGE.md#缩略图和视频封面)只保存公开 URL，完整封面保留独立 ID 和加密保护。
+[对象存储](../docs/STORAGE.md#服务边界)为 IM 和后台上传使用不同的私有桶。消息中的附件只引用 `file_id`。`media` 保存文件标识、MIME 类型、大小、SHA-256 和音视频时长。通过业务授权后才返回[短时下载地址](../docs/STORAGE.md#下载与清理)和允许返回的解密参数。地址过期后，客户端用原上下文重新申请并续传。[缩略图](../docs/STORAGE.md#缩略图和视频封面)只保存公开 URL，完整封面保留独立 ID 和加密保护。
 
-[上传自动确认](../docs/STORAGE.md#客户端未调用-completeupload)由服务端负责。文件传齐后，`storage` 发布持久化事件，`media` 校验后将文件置为就绪。客户端 `CompleteUpload` 可选。`storage` 按预期字节数跟踪进度，创建后 24 小时仍未传齐的任务到期失败，[每 6 小时批量清理](../docs/STORAGE.md#上传超时与清理)残留数据。
+[上传确认](../docs/STORAGE.md#自动确认与失败恢复)时 storage 向 S3 核实回执并合并，media 完成文件核验后才允许引用。`CompleteUpload` 直接触发确认。创建后 24 小时仍未确认的任务到期，后台扫描并中止分片上传。
 
 管理员通过 `admin → storage` 维护 [metakv 中的 JSON 配置](../docs/STORAGE.md#storage-后端配置与文件定位)，各副本用 `config.NewJsonConfig` 订阅。更换写入目标只影响新申请的上传，已有文件和在途任务保留原位置。
 
 [Swarm 部署](deploy/README.md#seaweedfs-与-s3-部署)中，`storage` 不持有本地文件卷。每个副本从 PostgreSQL 的 `storage_uploads` 读取任务，使用版本号条件更新，在确认或过期提交后向 `storage.uploads` 发布通知。`storage_upload_outbox` 仅暂存未确认的事件。Media 收到通知后直接开始验证，`media.recover_uploads` 每 5 分钟补查遗漏和中断的任务。业务令牌和文件授权头分别使用，客户端不能直接调用基础设施 RPC。
 
-[头像上传](../service/user/README.md#头像上传流程)由 `user` 调用 `media.PreUpload`。普通文件用服务端生成的文件密钥在客户端加密，PUT 到指定 URL。写入授权最长 15 分钟，重新申请不改变 24 小时的截止时间。GET、HEAD 和单段 Range 使用固定的 `Authorization` 下载头。缩略图与后台公开文件只需 URL。
+[头像上传](../service/user/README.md#头像上传流程)由 `user` 调用 `media.PreUpload`。普通文件用服务端生成的文件密钥在客户端加密，PUT 到指定 URL。写入授权最长 15 分钟，重新申请不改变 24 小时的截止时间。私有文件凭 60 秒预签名地址 GET，可带单段 Range。缩略图与后台公开文件只需 URL。
 
 ## MQTT
 
@@ -259,7 +259,7 @@ MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再�
 
 ## HTTP gateway
 
-外部接口统一使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关读取 Valkey 会话并通过[签名 RPC 头](../docs/GATEWAY.md#读取-rpc-身份)传递业务主键、权限主体和角色。请求体不提供凭据。adminweb 页面由独立 HTTP provider 托管，其 API 仍统一转发到 gateway。gateway 创建专用于转发 HTTP 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
+普通 JSON 接口使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关读取 Valkey 会话并通过[签名 RPC 头](../docs/GATEWAY.md#读取-rpc-身份)传递业务主键、权限主体和角色。请求体不提供凭据。[Traefik](../docs/WEB_INGRESS.md) 将站点请求交给 web，API 请求交给 gateway。Raw HTTP 按独立路径绑定并用 PB 传递原文。gateway 创建专用于转发 JSON 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
 
 以 `POST /api/profile/GetUser` 为例：
 
