@@ -2,12 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
-	"net"
-	"net/http"
 	"os"
-	"strconv"
-	"time"
 
 	"github.com/nyan233/airim/infra/config"
 	"github.com/nyan233/airim/infra/database"
@@ -21,14 +16,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	port, err := rpc.Port(ServiceName, "http")
-	if err != nil {
-		return err
-	}
-	publicURL := os.Getenv("AIRIM_STORAGE_PUBLIC_URL")
-	if publicURL == "" {
-		publicURL = "http://127.0.0.1:" + strconv.Itoa(port)
-	}
+	publicURL := os.Getenv("AIRIM_STORAGE_S3_PUBLIC_URL")
 	env, err := filetransfer.Envelope("AIRIM_STORAGE_KEY")
 	if err != nil {
 		return err
@@ -56,6 +44,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err = storage.loadSigners(); err != nil {
+		return err
+	}
 	cfg, err := config.NewJsonConfig[ObjectStorageConfig](ctx, ServiceName, "object_storage", config.Options[ObjectStorageConfig]{Validate: func(c ObjectStorageConfig) error { return c.validate(env) }})
 	if err != nil {
 		return err
@@ -65,41 +56,5 @@ func run(ctx context.Context) error {
 	go storage.repairUploads(ctx)
 	go repo.outbox(ctx, storage.stats)
 	go storage.stats.watchBacklog(ctx, repo)
-	listener, err := net.Listen("tcp", net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)))
-	if err != nil {
-		return err
-	}
-
-	server := &http.Server{
-		Handler:           storage.routes(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       uploadLifetime,
-		IdleTimeout:       30 * time.Second,
-	}
-	results := make(chan error, 2)
-	go func() {
-		err := server.Serve(listener)
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		}
-		results <- err
-	}()
-	go func() { results <- serve(ctx, storage) }()
-
-	pending := 2
-	select {
-	case <-ctx.Done():
-	case err = <-results:
-		pending--
-		cancel()
-	}
-	shutdownCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
-	defer stop()
-	if shutdownErr := server.Shutdown(shutdownCtx); shutdownErr != nil {
-		err = errors.Join(err, shutdownErr, server.Close())
-	}
-	for range pending {
-		err = errors.Join(err, <-results)
-	}
-	return err
+	return serve(ctx, storage)
 }

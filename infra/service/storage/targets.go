@@ -45,7 +45,7 @@ func (t target) identity(id string) string {
 	return strings.Join([]string{"target", id, t.Scope, t.Provider, t.Region, t.Endpoint, t.Bucket}, "/")
 }
 func (t target) valid() bool {
-	if (t.Scope != "im" && t.Scope != "admin") || !label.MatchString(t.Bucket) || !label.MatchString(t.Region) {
+	if (t.Scope != "im" && t.Scope != "admin") || t.Bucket == publicBucket() || !label.MatchString(t.Bucket) || !label.MatchString(t.Region) {
 		return false
 	}
 	switch t.Provider {

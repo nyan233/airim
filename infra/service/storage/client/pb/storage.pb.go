@@ -86,17 +86,14 @@ func (ErrorCode) EnumDescriptor() ([]byte, []int) {
 }
 
 type ApplyUploadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Deprecated: Marked as deprecated in infra/storage/storage.proto.
-	Size          int64  `protobuf:"varint,1,opt,name=size,proto3" json:"size,omitempty"`
-	MediaType     string `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	ApplyToken    string `protobuf:"bytes,3,opt,name=apply_token,json=applyToken,proto3" json:"apply_token,omitempty"`
-	Scope         string `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
-	RequestId     string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ExpectedBytes int64  `protobuf:"varint,6,opt,name=expected_bytes,json=expectedBytes,proto3" json:"expected_bytes,omitempty"`
-	Purpose       string `protobuf:"bytes,7,opt,name=purpose,proto3" json:"purpose,omitempty"`
-	// Compatibility with the small RPC frames of earlier clients.
-	SmallParts    bool `protobuf:"varint,8,opt,name=small_parts,json=smallParts,proto3" json:"small_parts,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MediaType     string                 `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	ApplyToken    string                 `protobuf:"bytes,3,opt,name=apply_token,json=applyToken,proto3" json:"apply_token,omitempty"`
+	Scope         string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	RequestId     string                 `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedBytes int64                  `protobuf:"varint,6,opt,name=expected_bytes,json=expectedBytes,proto3" json:"expected_bytes,omitempty"`
+	Purpose       string                 `protobuf:"bytes,7,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	Internal      bool                   `protobuf:"varint,8,opt,name=internal,proto3" json:"internal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -129,14 +126,6 @@ func (x *ApplyUploadRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ApplyUploadRequest.ProtoReflect.Descriptor instead.
 func (*ApplyUploadRequest) Descriptor() ([]byte, []int) {
 	return file_infra_storage_storage_proto_rawDescGZIP(), []int{0}
-}
-
-// Deprecated: Marked as deprecated in infra/storage/storage.proto.
-func (x *ApplyUploadRequest) GetSize() int64 {
-	if x != nil {
-		return x.Size
-	}
-	return 0
 }
 
 func (x *ApplyUploadRequest) GetMediaType() string {
@@ -181,9 +170,9 @@ func (x *ApplyUploadRequest) GetPurpose() string {
 	return ""
 }
 
-func (x *ApplyUploadRequest) GetSmallParts() bool {
+func (x *ApplyUploadRequest) GetInternal() bool {
 	if x != nil {
-		return x.SmallParts
+		return x.Internal
 	}
 	return false
 }
@@ -192,7 +181,7 @@ type Part struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	UploadUrl     string                 `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
-	Authorization string                 `protobuf:"bytes,3,opt,name=authorization,proto3" json:"authorization,omitempty"`
+	Etag          string                 `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
 	Size          int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
 	Uploaded      bool                   `protobuf:"varint,5,opt,name=uploaded,proto3" json:"uploaded,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -243,9 +232,9 @@ func (x *Part) GetUploadUrl() string {
 	return ""
 }
 
-func (x *Part) GetAuthorization() string {
+func (x *Part) GetEtag() string {
 	if x != nil {
-		return x.Authorization
+		return x.Etag
 	}
 	return ""
 }
@@ -266,7 +255,6 @@ func (x *Part) GetUploaded() bool {
 
 type ApplyUploadResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	UploadUrl      string                 `protobuf:"bytes,1,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
 	ExpiresAt      int64                  `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	Status         *rpcerror.Status       `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
 	UploadId       string                 `protobuf:"bytes,4,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
@@ -305,13 +293,6 @@ func (x *ApplyUploadResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ApplyUploadResponse.ProtoReflect.Descriptor instead.
 func (*ApplyUploadResponse) Descriptor() ([]byte, []int) {
 	return file_infra_storage_storage_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ApplyUploadResponse) GetUploadUrl() string {
-	if x != nil {
-		return x.UploadUrl
-	}
-	return ""
 }
 
 func (x *ApplyUploadResponse) GetExpiresAt() int64 {
@@ -361,6 +342,8 @@ type UploadRequest struct {
 	UploadId      string                 `protobuf:"bytes,1,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
 	ApplyToken    string                 `protobuf:"bytes,2,opt,name=apply_token,json=applyToken,proto3" json:"apply_token,omitempty"`
 	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Internal      bool                   `protobuf:"varint,4,opt,name=internal,proto3" json:"internal,omitempty"`
+	Etags         []string               `protobuf:"bytes,5,rep,name=etags,proto3" json:"etags,omitempty"` // In part number order.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -416,12 +399,85 @@ func (x *UploadRequest) GetScope() string {
 	return ""
 }
 
+func (x *UploadRequest) GetInternal() bool {
+	if x != nil {
+		return x.Internal
+	}
+	return false
+}
+
+func (x *UploadRequest) GetEtags() []string {
+	if x != nil {
+		return x.Etags
+	}
+	return nil
+}
+
+type DownloadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DownloadResponse) Reset() {
+	*x = DownloadResponse{}
+	mi := &file_infra_storage_storage_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadResponse) ProtoMessage() {}
+
+func (x *DownloadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_infra_storage_storage_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadResponse.ProtoReflect.Descriptor instead.
+func (*DownloadResponse) Descriptor() ([]byte, []int) {
+	return file_infra_storage_storage_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DownloadResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *DownloadResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *DownloadResponse) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
 type UploadResult struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Status         *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	State          string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	FileUrl        string                 `protobuf:"bytes,3,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
-	DownloadKey    string                 `protobuf:"bytes,4,opt,name=download_key,json=downloadKey,proto3" json:"download_key,omitempty"`
 	ExpectedBytes  int64                  `protobuf:"varint,5,opt,name=expected_bytes,json=expectedBytes,proto3" json:"expected_bytes,omitempty"`
 	UploadedBytes  int64                  `protobuf:"varint,6,opt,name=uploaded_bytes,json=uploadedBytes,proto3" json:"uploaded_bytes,omitempty"`
 	UploadDeadline int64                  `protobuf:"varint,7,opt,name=upload_deadline,json=uploadDeadline,proto3" json:"upload_deadline,omitempty"`
@@ -431,7 +487,7 @@ type UploadResult struct {
 
 func (x *UploadResult) Reset() {
 	*x = UploadResult{}
-	mi := &file_infra_storage_storage_proto_msgTypes[4]
+	mi := &file_infra_storage_storage_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -443,7 +499,7 @@ func (x *UploadResult) String() string {
 func (*UploadResult) ProtoMessage() {}
 
 func (x *UploadResult) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_storage_storage_proto_msgTypes[4]
+	mi := &file_infra_storage_storage_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -456,7 +512,7 @@ func (x *UploadResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadResult.ProtoReflect.Descriptor instead.
 func (*UploadResult) Descriptor() ([]byte, []int) {
-	return file_infra_storage_storage_proto_rawDescGZIP(), []int{4}
+	return file_infra_storage_storage_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UploadResult) GetStatus() *rpcerror.Status {
@@ -476,13 +532,6 @@ func (x *UploadResult) GetState() string {
 func (x *UploadResult) GetFileUrl() string {
 	if x != nil {
 		return x.FileUrl
-	}
-	return ""
-}
-
-func (x *UploadResult) GetDownloadKey() string {
-	if x != nil {
-		return x.DownloadKey
 	}
 	return ""
 }
@@ -520,7 +569,7 @@ type ConfigRequest struct {
 
 func (x *ConfigRequest) Reset() {
 	*x = ConfigRequest{}
-	mi := &file_infra_storage_storage_proto_msgTypes[5]
+	mi := &file_infra_storage_storage_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -532,7 +581,7 @@ func (x *ConfigRequest) String() string {
 func (*ConfigRequest) ProtoMessage() {}
 
 func (x *ConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_storage_storage_proto_msgTypes[5]
+	mi := &file_infra_storage_storage_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -545,7 +594,7 @@ func (x *ConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigRequest.ProtoReflect.Descriptor instead.
 func (*ConfigRequest) Descriptor() ([]byte, []int) {
-	return file_infra_storage_storage_proto_rawDescGZIP(), []int{5}
+	return file_infra_storage_storage_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConfigRequest) GetAction() string {
@@ -587,7 +636,7 @@ type ConfigResponse struct {
 
 func (x *ConfigResponse) Reset() {
 	*x = ConfigResponse{}
-	mi := &file_infra_storage_storage_proto_msgTypes[6]
+	mi := &file_infra_storage_storage_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +648,7 @@ func (x *ConfigResponse) String() string {
 func (*ConfigResponse) ProtoMessage() {}
 
 func (x *ConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_infra_storage_storage_proto_msgTypes[6]
+	mi := &file_infra_storage_storage_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +661,7 @@ func (x *ConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigResponse.ProtoReflect.Descriptor instead.
 func (*ConfigResponse) Descriptor() ([]byte, []int) {
-	return file_infra_storage_storage_proto_rawDescGZIP(), []int{6}
+	return file_infra_storage_storage_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ConfigResponse) GetStatus() *rpcerror.Status {
@@ -640,9 +689,8 @@ var File_infra_storage_storage_proto protoreflect.FileDescriptor
 
 const file_infra_storage_storage_proto_rawDesc = "" +
 	"\n" +
-	"\x1binfra/storage/storage.proto\x12\rairim.storage\x1a\x14options/method.proto\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\"\x83\x02\n" +
-	"\x12ApplyUploadRequest\x12\x16\n" +
-	"\x04size\x18\x01 \x01(\x03B\x02\x18\x01R\x04size\x12\x1d\n" +
+	"\x1binfra/storage/storage.proto\x12\rairim.storage\x1a\x14options/method.proto\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\"\xec\x01\n" +
+	"\x12ApplyUploadRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x02 \x01(\tR\tmediaType\x12\x1f\n" +
 	"\vapply_token\x18\x03 \x01(\tR\n" +
@@ -651,39 +699,42 @@ const file_infra_storage_storage_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x05 \x01(\tR\trequestId\x12%\n" +
 	"\x0eexpected_bytes\x18\x06 \x01(\x03R\rexpectedBytes\x12\x18\n" +
-	"\apurpose\x18\a \x01(\tR\apurpose\x12\x1f\n" +
-	"\vsmall_parts\x18\b \x01(\bR\n" +
-	"smallParts\"\x93\x01\n" +
+	"\apurpose\x18\a \x01(\tR\apurpose\x12\x1a\n" +
+	"\binternal\x18\b \x01(\bR\binternalJ\x04\b\x01\x10\x02\"\x81\x01\n" +
 	"\x04Part\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x1d\n" +
 	"\n" +
-	"upload_url\x18\x02 \x01(\tR\tuploadUrl\x12$\n" +
-	"\rauthorization\x18\x03 \x01(\tR\rauthorization\x12\x12\n" +
+	"upload_url\x18\x02 \x01(\tR\tuploadUrl\x12\x12\n" +
+	"\x04etag\x18\x03 \x01(\tR\x04etag\x12\x12\n" +
 	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x1a\n" +
-	"\buploaded\x18\x05 \x01(\bR\buploaded\"\x88\x02\n" +
+	"\buploaded\x18\x05 \x01(\bR\buploaded\"\xef\x01\n" +
 	"\x13ApplyUploadResponse\x12\x1d\n" +
-	"\n" +
-	"upload_url\x18\x01 \x01(\tR\tuploadUrl\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
 	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x1b\n" +
 	"\tupload_id\x18\x04 \x01(\tR\buploadId\x12'\n" +
 	"\x0fupload_deadline\x18\x05 \x01(\x03R\x0euploadDeadline\x12)\n" +
 	"\x05parts\x18\x06 \x03(\v2\x13.airim.storage.PartR\x05parts\x12\x14\n" +
-	"\x05state\x18\a \x01(\tR\x05state\"c\n" +
+	"\x05state\x18\a \x01(\tR\x05stateJ\x04\b\x01\x10\x02\"\x95\x01\n" +
 	"\rUploadRequest\x12\x1b\n" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x1f\n" +
 	"\vapply_token\x18\x02 \x01(\tR\n" +
 	"applyToken\x12\x14\n" +
-	"\x05scope\x18\x03 \x01(\tR\x05scope\"\x87\x02\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x1a\n" +
+	"\binternal\x18\x04 \x01(\bR\binternal\x12\x14\n" +
+	"\x05etags\x18\x05 \x03(\tR\x05etags\"q\n" +
+	"\x10DownloadResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\x03R\texpiresAt\"\xea\x01\n" +
 	"\fUploadResult\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x19\n" +
-	"\bfile_url\x18\x03 \x01(\tR\afileUrl\x12!\n" +
-	"\fdownload_key\x18\x04 \x01(\tR\vdownloadKey\x12%\n" +
+	"\bfile_url\x18\x03 \x01(\tR\afileUrl\x12%\n" +
 	"\x0eexpected_bytes\x18\x05 \x01(\x03R\rexpectedBytes\x12%\n" +
 	"\x0euploaded_bytes\x18\x06 \x01(\x03R\ruploadedBytes\x12'\n" +
-	"\x0fupload_deadline\x18\a \x01(\x03R\x0euploadDeadline\"{\n" +
+	"\x0fupload_deadline\x18\a \x01(\x03R\x0euploadDeadlineJ\x04\b\x04\x10\x05\"{\n" +
 	"\rConfigRequest\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x12\n" +
@@ -700,10 +751,11 @@ const file_infra_storage_storage_proto_rawDesc = "" +
 	"\x11STORAGE_NOT_FOUND\x10\x92N\x12\x15\n" +
 	"\x10STORAGE_CONFLICT\x10\x93N\x12\x18\n" +
 	"\x13STORAGE_UNAVAILABLE\x10\x94N\x12\x14\n" +
-	"\x0fSTORAGE_EXPIRED\x10\x95N2\xe9\x03\n" +
+	"\x0fSTORAGE_EXPIRED\x10\x95N2\xc1\x04\n" +
 	"\astorage\x12Z\n" +
 	"\vApplyUpload\x12!.airim.storage.ApplyUploadRequest\x1a\".airim.storage.ApplyUploadResponse\"\x04\xd0\xf3\x18\x01\x12P\n" +
-	"\rConfirmUpload\x12\x1c.airim.storage.UploadRequest\x1a\x1b.airim.storage.UploadResult\"\x04\xd0\xf3\x18\x01\x12O\n" +
+	"\rConfirmUpload\x12\x1c.airim.storage.UploadRequest\x1a\x1b.airim.storage.UploadResult\"\x04\xd0\xf3\x18\x01\x12V\n" +
+	"\x0fPresignDownload\x12\x1c.airim.storage.UploadRequest\x1a\x1f.airim.storage.DownloadResponse\"\x04\xd0\xf3\x18\x01\x12O\n" +
 	"\fDeleteObject\x12\x1c.airim.storage.UploadRequest\x1a\x1b.airim.storage.UploadResult\"\x04\xd0\xf3\x18\x01\x12`\n" +
 	"\rManageStorage\x12\x1c.airim.storage.ConfigRequest\x1a\x1d.airim.storage.ConfigResponse\"\x12\xca\xf3\x18\n" +
 	"targets.go\xd0\xf3\x18\x01\x12s\n" +
@@ -722,40 +774,44 @@ func file_infra_storage_storage_proto_rawDescGZIP() []byte {
 }
 
 var file_infra_storage_storage_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_infra_storage_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_infra_storage_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_infra_storage_storage_proto_goTypes = []any{
 	(ErrorCode)(0),              // 0: airim.storage.ErrorCode
 	(*ApplyUploadRequest)(nil),  // 1: airim.storage.ApplyUploadRequest
 	(*Part)(nil),                // 2: airim.storage.Part
 	(*ApplyUploadResponse)(nil), // 3: airim.storage.ApplyUploadResponse
 	(*UploadRequest)(nil),       // 4: airim.storage.UploadRequest
-	(*UploadResult)(nil),        // 5: airim.storage.UploadResult
-	(*ConfigRequest)(nil),       // 6: airim.storage.ConfigRequest
-	(*ConfigResponse)(nil),      // 7: airim.storage.ConfigResponse
-	(*rpcerror.Status)(nil),     // 8: airim.common.Status
-	(*pb.ExecuteRequest)(nil),   // 9: airim.infra.cronjob.ExecuteRequest
-	(*pb.ExecuteResponse)(nil),  // 10: airim.infra.cronjob.ExecuteResponse
+	(*DownloadResponse)(nil),    // 5: airim.storage.DownloadResponse
+	(*UploadResult)(nil),        // 6: airim.storage.UploadResult
+	(*ConfigRequest)(nil),       // 7: airim.storage.ConfigRequest
+	(*ConfigResponse)(nil),      // 8: airim.storage.ConfigResponse
+	(*rpcerror.Status)(nil),     // 9: airim.common.Status
+	(*pb.ExecuteRequest)(nil),   // 10: airim.infra.cronjob.ExecuteRequest
+	(*pb.ExecuteResponse)(nil),  // 11: airim.infra.cronjob.ExecuteResponse
 }
 var file_infra_storage_storage_proto_depIdxs = []int32{
-	8,  // 0: airim.storage.ApplyUploadResponse.status:type_name -> airim.common.Status
+	9,  // 0: airim.storage.ApplyUploadResponse.status:type_name -> airim.common.Status
 	2,  // 1: airim.storage.ApplyUploadResponse.parts:type_name -> airim.storage.Part
-	8,  // 2: airim.storage.UploadResult.status:type_name -> airim.common.Status
-	8,  // 3: airim.storage.ConfigResponse.status:type_name -> airim.common.Status
-	1,  // 4: airim.storage.storage.ApplyUpload:input_type -> airim.storage.ApplyUploadRequest
-	4,  // 5: airim.storage.storage.ConfirmUpload:input_type -> airim.storage.UploadRequest
-	4,  // 6: airim.storage.storage.DeleteObject:input_type -> airim.storage.UploadRequest
-	6,  // 7: airim.storage.storage.ManageStorage:input_type -> airim.storage.ConfigRequest
-	9,  // 8: airim.storage.storage.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
-	3,  // 9: airim.storage.storage.ApplyUpload:output_type -> airim.storage.ApplyUploadResponse
-	5,  // 10: airim.storage.storage.ConfirmUpload:output_type -> airim.storage.UploadResult
-	5,  // 11: airim.storage.storage.DeleteObject:output_type -> airim.storage.UploadResult
-	7,  // 12: airim.storage.storage.ManageStorage:output_type -> airim.storage.ConfigResponse
-	10, // 13: airim.storage.storage.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	9,  // 2: airim.storage.DownloadResponse.status:type_name -> airim.common.Status
+	9,  // 3: airim.storage.UploadResult.status:type_name -> airim.common.Status
+	9,  // 4: airim.storage.ConfigResponse.status:type_name -> airim.common.Status
+	1,  // 5: airim.storage.storage.ApplyUpload:input_type -> airim.storage.ApplyUploadRequest
+	4,  // 6: airim.storage.storage.ConfirmUpload:input_type -> airim.storage.UploadRequest
+	4,  // 7: airim.storage.storage.PresignDownload:input_type -> airim.storage.UploadRequest
+	4,  // 8: airim.storage.storage.DeleteObject:input_type -> airim.storage.UploadRequest
+	7,  // 9: airim.storage.storage.ManageStorage:input_type -> airim.storage.ConfigRequest
+	10, // 10: airim.storage.storage.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
+	3,  // 11: airim.storage.storage.ApplyUpload:output_type -> airim.storage.ApplyUploadResponse
+	6,  // 12: airim.storage.storage.ConfirmUpload:output_type -> airim.storage.UploadResult
+	5,  // 13: airim.storage.storage.PresignDownload:output_type -> airim.storage.DownloadResponse
+	6,  // 14: airim.storage.storage.DeleteObject:output_type -> airim.storage.UploadResult
+	8,  // 15: airim.storage.storage.ManageStorage:output_type -> airim.storage.ConfigResponse
+	11, // 16: airim.storage.storage.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_infra_storage_storage_proto_init() }
@@ -769,7 +825,7 @@ func file_infra_storage_storage_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_infra_storage_storage_proto_rawDesc), len(file_infra_storage_storage_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

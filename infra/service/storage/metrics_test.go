@@ -12,32 +12,17 @@ import (
 
 func TestStorageMetrics(t *testing.T) {
 	ctx := metrics.WithRegistry(t.Context())
-	s, _, now := testServer(t, memoryRepo{})
+	s, o, now := testServer(t, memoryRepo{})
 	s.registerMetrics(ctx)
 	grant := apply(t, s, "sensitive-request", 3)
-	p := grant.Parts[0]
-	if send(s, p, []byte("abc")) != 201 || send(s, p, []byte("abc")) != 409 {
-		t.Fatal("part status")
-	}
-	file, e := s.ConfirmUpload(ctx, lookupRequest(s, grant))
-	if e != nil {
+	o.parts[1] = []byte("abc")
+	if _, e := s.ConfirmUpload(ctx, lookupRequest(s, grant)); e != nil {
 		t.Fatal(e)
-	}
-	auth := "Bearer " + file.DownloadKey
-	for _, tc := range []struct {
-		method, header, span string
-		status               int
-	}{
-		{"GET", auth, "bytes=0-1", 206}, {"HEAD", auth, "", 200}, {"GET", "", "", 403}, {"GET", auth, "", 200},
-	} {
-		if got := request(s, tc.method, file.FileUrl, tc.header, tc.span, nil); got.Code != tc.status {
-			t.Fatal(got.Code)
-		}
 	}
 	apply(t, s, "expires-later", 3)
 	*now = now.Add(25 * time.Hour)
 	for range 2 {
-		if e = s.sweep(ctx, true); e != nil {
+		if e := s.sweep(ctx, true); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -49,10 +34,6 @@ func TestStorageMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sample := range []string{
-		"airim_storage_upload_bytes_total 3", "airim_storage_download_bytes_total 5", "airim_storage_uploads_in_flight 0",
-		`airim_storage_http_requests_total{operation="put",status="409"} 1`,
-		`airim_storage_http_requests_total{operation="get",status="403"} 1`,
-		`airim_storage_http_request_duration_seconds_count{operation="range"} 1`,
 		`airim_storage_tasks_total{event="confirmed",scope="im"} 1`,
 		`airim_storage_tasks_total{event="expired",scope="im"} 1`,
 		`airim_storage_origin_requests_total{operation="part",provider="seaweedfs",status="transport"} 1`,
@@ -62,7 +43,7 @@ func TestStorageMetrics(t *testing.T) {
 			t.Errorf("missing %s", sample)
 		}
 	}
-	for _, sensitive := range []string{grant.UploadId, p.Authorization, file.DownloadKey, "sensitive-request", "private-endpoint", "private-identifier", "secret-path"} {
+	for _, sensitive := range []string{grant.UploadId, grant.Parts[0].UploadUrl, "sensitive-request", "private-endpoint", "private-identifier", "secret-path"} {
 		if strings.Contains(string(snapshot), sensitive) {
 			t.Fatal("file details exposed in metrics")
 		}

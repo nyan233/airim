@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +74,8 @@ func (o *fakeOrigin) put(ctx context.Context, k string, b []byte, mt string) err
 func (o *fakeOrigin) get(ctx context.Context, k, span string) (io.ReadCloser, error) {
 	b := o.objects[k]
 	if span != "" {
-		start, end, _ := byteRange(span, int64(len(b)))
+		var start, end int
+		fmt.Sscanf(span, "bytes=%d-%d", &start, &end)
 		b = b[start : end+1]
 	}
 	return io.NopCloser(bytes.NewReader(b)), nil
@@ -91,14 +92,31 @@ func (o *fakeOrigin) head(ctx context.Context, k string) (int64, error) {
 }
 func (o *fakeOrigin) remove(ctx context.Context, k string) error            { delete(o.objects, k); return nil }
 func (o *fakeOrigin) start(context.Context, string, string) (string, error) { return "mp", nil }
-func (o *fakeOrigin) part(ctx context.Context, k, id string, n int32, b []byte) (string, error) {
-	o.parts[n] = b
-	return fmt.Sprint(n), nil
+func (o *fakeOrigin) publish(ctx context.Context, m *manifest) error {
+	o.objects[m.publicKey()] = o.objects[m.Key]
+	return nil
 }
-func (o *fakeOrigin) list(context.Context, string, string) ([]receipt, error) { return nil, absent }
+func (o *fakeOrigin) unpublish(ctx context.Context, m *manifest) error {
+	delete(o.objects, m.publicKey())
+	return nil
+}
+func (o *fakeOrigin) list(context.Context, string, string) ([]receipt, error) {
+	if o.aborted {
+		return nil, absent
+	}
+	var out []receipt
+	for i, b := range o.parts {
+		out = append(out, receipt{Number: i, Size: int64(len(b)), ETag: fmt.Sprint(i)})
+	}
+	return out, nil
+}
 func (o *fakeOrigin) finish(ctx context.Context, k, id string, parts []receipt) error {
 	for _, p := range parts {
 		o.objects[k] = append(o.objects[k], o.parts[p.Number]...)
+	}
+	clear(o.parts)
+	if o.loseReply {
+		return io.ErrUnexpectedEOF
 	}
 	return nil
 }
@@ -107,10 +125,12 @@ func testServer(t *testing.T, repo repository) (*Server, *fakeOrigin, *time.Time
 	t.Helper()
 	block, _ := aes.NewCipher(make([]byte, 32))
 	a, _ := cipher.NewGCMWithRandomNonce(block)
-	s, e := newServer(repo, "https://files.example.test/base", "test-apply", "test-admin", a)
+	s, e := newServer(repo, "https://objects.example.test", "test-apply", "test-admin", a)
 	if e != nil {
 		t.Fatal(e)
 	}
+	s.read = signingIdentity{"read", "test-read"}
+	s.write = signingIdentity{"write", "test-write"}
 	now := time.Now().Truncate(time.Second)
 	s.now = func() time.Time { return now }
 	c := ObjectStorageConfig{Routes: map[string]string{"im": "local-im", "admin": "local-admin"}, Targets: map[string]target{
@@ -127,18 +147,6 @@ func testServer(t *testing.T, repo repository) (*Server, *fakeOrigin, *time.Time
 	s.connections.Store("local-admin", o)
 	return s, o, &now
 }
-func request(s *Server, method, link, auth, span string, b []byte) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, link, bytes.NewReader(b))
-	if auth != "" {
-		r.Header.Set("Authorization", auth)
-	}
-	if span != "" {
-		r.Header.Set("Range", span)
-	}
-	w := httptest.NewRecorder()
-	s.routes().ServeHTTP(w, r)
-	return w
-}
 func apply(t *testing.T, s *Server, id string, n int64) *pb.ApplyUploadResponse {
 	t.Helper()
 	g, e := s.ApplyUpload(t.Context(), &pb.ApplyUploadRequest{RequestId: id, Scope: "im", Purpose: "file", ExpectedBytes: n, MediaType: "application/octet-stream", ApplyToken: s.applySecret})
@@ -150,54 +158,66 @@ func apply(t *testing.T, s *Server, id string, n int64) *pb.ApplyUploadResponse 
 func lookupRequest(s *Server, g *pb.ApplyUploadResponse) *pb.UploadRequest {
 	return &pb.UploadRequest{UploadId: g.UploadId, Scope: "im", ApplyToken: s.applySecret}
 }
-func send(s *Server, p *pb.Part, b []byte) int {
-	return request(s, "PUT", p.UploadUrl, p.Authorization, "", b).Code
-}
 func testUpload(t *testing.T, repo repository) {
-	s, o, now := testServer(t, repo)
 	ctx := t.Context()
-	if _, err := s.ApplyUpload(ctx, &pb.ApplyUploadRequest{}); err == nil {
-		t.Fatal("missing scope credential accepted")
+	s, o, now := testServer(t, repo)
+	g := apply(t, s, "private-file", partSize+1)
+	r := lookupRequest(s, g)
+	if _, err := s.PresignDownload(ctx, r); err == nil {
+		t.Fatal("read pending file")
 	}
-	g := apply(t, s, "file-test", 3)
-	p := g.Parts[0]
-	if send(s, p, []byte("ab")) != 400 || send(s, p, []byte("abcd")) != 400 || request(s, "PUT", p.UploadUrl, "", "", []byte("abc")).Code != 403 {
-		t.Fatal("invalid length or grant accepted")
+	if len(g.Parts) != 2 {
+		t.Fatal("part count")
 	}
-	snap := s.snapshot()
-	snap.Value.Routes["im"] = "new-im"
-	if send(s, p, []byte("abc")) != 201 || send(s, p, []byte("xyz")) != 409 {
-		t.Fatal("one-time upload failed")
+	u, err := url.Parse(g.Parts[0].UploadUrl)
+	if err != nil || u.Host != "objects.example.test" || u.Query().Get("partNumber") != "1" || u.Query().Get("uploadId") != "mp" || !strings.HasPrefix(u.Query().Get("X-Amz-Credential"), "write/") || u.Query().Get("X-Amz-Signature") == "" {
+		t.Fatal("invalid multipart grant")
 	}
-	m, e := repo.find(ctx, g.UploadId, "")
-	if e != nil || m.State != "confirmed" || m.Uploaded != 3 || m.Target != "local-im" || len(o.objects) != 1 {
-		t.Fatalf("confirmation missing: %v", e)
+	o.parts[2] = []byte{1}
+	retry := apply(t, s, "private-file", partSize+1)
+	if retry.UploadId != g.UploadId || retry.Parts[1].Etag != "2" || retry.Parts[1].UploadUrl != "" || retry.Parts[0].Uploaded {
+		t.Fatal("resume failed")
 	}
-	*now = now.Add(48 * time.Hour)
-	if err := s.sweep(ctx, true); err != nil {
-		t.Fatal(err)
+	if res, e := s.ConfirmUpload(ctx, r); e != nil || res.State != "uploading" || res.UploadedBytes != 1 {
+		t.Fatal("partial upload", e)
 	}
-	r, e := s.ConfirmUpload(ctx, lookupRequest(s, g))
-	if e != nil || r.DownloadKey == "" {
+	o.parts[1] = []byte{2}
+	if _, err := s.ConfirmUpload(ctx, r); err == nil {
+		t.Fatal("wrong size accepted")
+	}
+	o.parts[1] = make([]byte, partSize)
+	r.Etags = []string{"wrong", "2"}
+	if _, err := s.ConfirmUpload(ctx, r); err == nil {
+		t.Fatal("wrong etag accepted")
+	}
+	r.Etags = []string{"1", "2"}
+	for range 2 {
+		if res, e := s.ConfirmUpload(ctx, r); e != nil || res.State != "confirmed" || res.FileUrl != "" {
+			t.Fatal("confirmation", e)
+		}
+	}
+	d, e := s.PresignDownload(ctx, r)
+	if e != nil || d.ExpiresAt != now.Unix()+60 {
+		t.Fatal("download expiry", e)
+	}
+	v, _ := url.Parse(d.Url)
+	if v.Path != u.Path || v.Host != u.Host || v.Query().Get("X-Amz-Expires") != "60" || !strings.HasPrefix(v.Query().Get("X-Amz-Credential"), "read/") {
+		t.Fatal("download grant")
+	}
+	r.Internal = true
+	if d, e = s.PresignDownload(ctx, r); e != nil || !strings.HasPrefix(d.Url, "http://seaweedfs:8333/airim-im/") {
+		t.Fatal("internal endpoint", e)
+	}
+	r.ApplyToken = s.adminSecret
+	if _, e = s.PresignDownload(ctx, r); e == nil {
+		t.Fatal("scope bypass")
+	}
+	r.ApplyToken = s.applySecret
+	if _, e = s.DeleteObject(ctx, r); e != nil {
 		t.Fatal(e)
 	}
-	again, e := s.ConfirmUpload(ctx, lookupRequest(s, g))
-	if e != nil || r.DownloadKey != again.DownloadKey {
-		t.Fatal("unstable key")
-	}
-	header := "Bearer " + r.DownloadKey
-	if request(s, "GET", r.FileUrl, "", "", nil).Code != 403 || request(s, "GET", r.FileUrl+"?download_key=x", header, "", nil).Code == 200 {
-		t.Fatal("header bypass")
-	}
-	w := request(s, "GET", r.FileUrl, header, "bytes=1-2", nil)
-	if w.Code != 206 || w.Body.String() != "bc" {
-		t.Fatalf("range: %d", w.Code)
-	}
-	if _, e = s.DeleteObject(ctx, lookupRequest(s, g)); e != nil {
-		t.Fatal(e)
-	}
-	if request(s, "GET", r.FileUrl, header, "", nil).Code != 404 {
-		t.Fatal("deleted URL readable")
+	if _, e = s.PresignDownload(ctx, r); e == nil {
+		t.Fatal("read deleted file")
 	}
 	if e = s.sweep(ctx, false); e != nil || len(o.objects) != 0 {
 		t.Fatal("delete failed", e)
@@ -223,69 +243,28 @@ func TestPostgresUpload(t *testing.T) {
 	}
 }
 func TestDeadlineAndMissingReply(t *testing.T) {
-	s, o, now := testServer(t, memoryRepo{})
 	ctx := t.Context()
-	first := apply(t, s, "partial-1", partSize+1)
-	never := apply(t, s, "never-001", 3)
-	data := make([]byte, partSize)
-	if send(s, first.Parts[0], data) != 201 || send(s, first.Parts[0], data) != 409 {
-		t.Fatal("part replay")
-	}
-	*now = now.Add(24*time.Hour - time.Second)
-	last := apply(t, s, "partial-1", partSize+1)
-	if last.ExpiresAt != first.UploadDeadline || last.UploadId != first.UploadId || !last.Parts[0].Uploaded {
-		t.Fatal("retry changed progress or deadline")
-	}
-	full := apply(t, s, "lost-ack1", 3)
+	s, o, now := testServer(t, memoryRepo{})
+	r := lookupRequest(s, apply(t, s, "lost-reply", 3))
+	o.parts[1] = []byte("abc")
 	o.loseReply = true
-	if send(s, full.Parts[0], []byte("abc")) != 503 {
-		t.Fatal("expected ambiguous write")
+	if _, e := s.ConfirmUpload(ctx, r); !errors.Is(e, io.ErrUnexpectedEOF) {
+		t.Fatal("expected lost reply", e)
 	}
-	*now = now.Add(time.Second)
-	if send(s, last.Parts[1], []byte("x")) != 410 {
-		t.Fatal("late part accepted")
-	}
-	r, e := s.ConfirmUpload(ctx, lookupRequest(s, first))
-	if e != nil || r.State != "expired" || r.UploadedBytes != partSize || o.aborted {
-		t.Fatal("logical expiry", e)
-	}
-	*now = now.Add(24 * time.Hour)
-	o.failHead = true
-	if e = s.sweep(ctx, true); e != nil {
-		t.Fatal(e)
-	}
-	m, _ := s.repo.find(ctx, full.UploadId, "")
-	if m.State != "uploading" || m.Pending == nil {
-		t.Fatal("uncertain object expired")
-	}
-	o.failHead = false
 	*now = now.Add(3 * time.Minute)
-	if e = s.sweep(ctx, false); e != nil {
+	if e := s.sweep(ctx, false); e != nil {
 		t.Fatal(e)
 	}
-	if !o.aborted {
-		t.Fatal("multipart not aborted")
+	if _, e := s.PresignDownload(ctx, r); e != nil {
+		t.Fatal(e)
 	}
-	for _, v := range []*pb.ApplyUploadResponse{first, never} {
-		m, _ := s.repo.find(ctx, v.UploadId, "")
-		if m.State != "expired" {
-			t.Fatal("not expired")
-		}
+	apply(t, s, "untouched", 3)
+	*now = now.Add(25 * time.Hour)
+	if e := s.sweep(ctx, true); e != nil {
+		t.Fatal(e)
 	}
-	r, e = s.ConfirmUpload(ctx, lookupRequest(s, full))
-	if e != nil || r.State != "confirmed" {
-		t.Fatal("lost reply was not recovered", e)
-	}
-}
-func TestPartsAndConfiguration(t *testing.T) {
-	s, o, _ := testServer(t, memoryRepo{})
-	g := apply(t, s, "parts-001", partSize+1)
-	if send(s, g.Parts[1], []byte("z")) != 201 || send(s, g.Parts[0], bytes.Repeat([]byte("x"), partSize)) != 201 {
-		t.Fatal("out-of-order parts")
-	}
-	m, _ := s.repo.find(t.Context(), g.UploadId, "")
-	if m.State != "confirmed" || len(o.objects[m.Key]) != partSize+1 || o.objects[m.Key][partSize] != 'z' {
-		t.Fatal("merge failed")
+	if e := s.sweep(ctx, false); e != nil || !o.aborted {
+		t.Fatal("not aborted", e)
 	}
 	c := s.snapshot().Value
 	public, _ := c.public()
@@ -297,7 +276,6 @@ func TestPartsAndConfiguration(t *testing.T) {
 		t.Fatal("cross-scope route accepted")
 	}
 }
-
 func TestAdminAndPrivateAreIsolated(t *testing.T) {
 	s, _, _ := testServer(t, memoryRepo{})
 	ctx := t.Context()
@@ -310,16 +288,22 @@ func TestAdminAndPrivateAreIsolated(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	priv := apply(t, s, "private-1", 3)
-	if request(s, "PUT", grant.Parts[0].UploadUrl, priv.Parts[0].Authorization, "", []byte("abc")).Code != 403 {
-		t.Fatal("cross-file write")
+	o, _ := s.connections.Load("local-admin")
+	origin := o.(*fakeOrigin)
+	origin.parts[1] = []byte("abc")
+	req := &pb.UploadRequest{Scope: "admin", UploadId: grant.UploadId, ApplyToken: s.adminSecret}
+	out, e := s.ConfirmUpload(ctx, req)
+	if e != nil || out.FileUrl != "https://objects.example.test/airim-public/admin/"+grant.UploadId+".file" || len(origin.objects) != 2 {
+		t.Fatal("public copy failed", e)
 	}
-	if send(s, grant.Parts[0], []byte("abc")) != 201 {
-		t.Fatal("write failed")
+	if _, e = s.PresignDownload(ctx, req); e == nil {
+		t.Fatal("signed staging object")
 	}
-	out, e := s.ConfirmUpload(ctx, &pb.UploadRequest{Scope: "admin", UploadId: grant.UploadId, ApplyToken: s.adminSecret})
-	if e != nil || out.DownloadKey != "" || request(s, "GET", out.FileUrl, "", "", nil).Body.String() != "abc" {
-		t.Fatal("public read failed", e)
+	if _, e = s.DeleteObject(ctx, req); e != nil {
+		t.Fatal(e)
+	}
+	if e = s.sweep(ctx, false); e != nil || len(origin.objects) != 0 {
+		t.Fatal("copy cleanup failed", e)
 	}
 	var c ObjectStorageConfig
 	doc := []byte(`{"routes":{"im":"new-oss","admin":"local-admin"},"targets":{"new-oss":{"scope":"im","provider":"oss","region":"cn-hangzhou","bucket":"new-bucket","access_key":"fixture","secret_key":"test-only"}}}`)
@@ -349,17 +333,13 @@ func TestRouteSwitchPreservesFilesAndOpenUploads(t *testing.T) {
 	ctx := t.Context()
 	s, old, _ := testServer(t, memoryRepo{})
 	ready := apply(t, s, "before-switch", 3)
-	if send(s, ready.Parts[0], []byte("one")) != 201 {
-		t.Fatal("original upload")
-	}
-	first, err := s.ConfirmUpload(ctx, lookupRequest(s, ready))
-	if err != nil {
+	old.parts[1] = []byte("one")
+	if _, err := s.ConfirmUpload(ctx, lookupRequest(s, ready)); err != nil {
 		t.Fatal(err)
 	}
 	active := apply(t, s, "during-switch", partSize+1)
-	if send(s, active.Parts[1], []byte("x")) != 201 {
-		t.Fatal("tail part")
-	}
+	old.parts[2] = []byte("x")
+	var err error
 	c := ObjectStorageConfig{
 		Routes:  map[string]string{"im": "other-im", "admin": "local-admin"},
 		Targets: map[string]target{"other-im": {Scope: "im", Provider: "cos", Region: "ap-guangzhou", Bucket: "airim-im-1234567890", Access: "test", Secret: "test-only"}},
@@ -374,25 +354,21 @@ func TestRouteSwitchPreservesFilesAndOpenUploads(t *testing.T) {
 	}
 
 	resumed := apply(t, s, "during-switch", partSize+1)
-	if resumed.UploadId != active.UploadId || !resumed.Parts[1].Uploaded || send(s, resumed.Parts[0], make([]byte, partSize)) != 201 {
-		t.Fatal("in-progress task did not resume on original target")
+	if resumed.UploadId != active.UploadId || !resumed.Parts[1].Uploaded {
+		t.Fatal("in-progress task changed target")
 	}
 	current := apply(t, s, "after-switch", 3)
-	if send(s, current.Parts[0], []byte("two")) != 201 || len(old.objects) != 2 || len(other.objects) != 1 {
-		t.Fatal("wrong target selected")
+	other.parts[1] = []byte("two")
+	if _, err = s.ConfirmUpload(ctx, lookupRequest(s, current)); err != nil || len(other.objects) != 1 {
+		t.Fatal("wrong target", err)
 	}
-	again, err := s.ConfirmUpload(ctx, lookupRequest(s, ready))
-	if err != nil || first.FileUrl != again.FileUrl || first.DownloadKey == "" || first.DownloadKey != again.DownloadKey {
-		t.Fatal("original URL or download header changed", err)
-	}
-	w := request(s, "GET", first.FileUrl, "Bearer "+first.DownloadKey, "", nil)
-	if w.Code != 200 || w.Body.String() != "one" {
-		t.Fatal("old file no longer readable")
+	if first, e := s.PresignDownload(ctx, lookupRequest(s, ready)); e != nil || !strings.Contains(first.Url, "/airim-im/") {
+		t.Fatal("original file unavailable", e)
 	}
 	if _, err = s.DeleteObject(ctx, lookupRequest(s, ready)); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.sweep(ctx, false); err != nil || len(old.objects) != 1 || len(other.objects) != 1 {
-		t.Fatal("delete targeted the wrong bucket", err)
+	if err = s.sweep(ctx, false); err != nil || len(old.objects) != 0 || len(other.objects) != 1 {
+		t.Fatal("wrong deletion", err)
 	}
 }

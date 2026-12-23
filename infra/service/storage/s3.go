@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -24,7 +23,8 @@ type origin interface {
 	get(context.Context, string, string) (io.ReadCloser, error)
 	remove(context.Context, string) error
 	start(context.Context, string, string) (string, error)
-	part(context.Context, string, string, int32, []byte) (string, error)
+	publish(context.Context, *manifest) error
+	unpublish(context.Context, *manifest) error
 	list(context.Context, string, string) ([]receipt, error)
 	finish(context.Context, string, string, []receipt) error
 	abort(context.Context, string, string) error
@@ -137,7 +137,7 @@ func (b bucket) remove(ctx context.Context, k string) error {
 	return e
 }
 func (b bucket) start(ctx context.Context, k, mime string) (string, error) {
-	r, e := b.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{Bucket: b.name, Key: &k, ContentType: &mime})
+	r, e := b.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{CacheControl: aws.String("private, no-store"), Bucket: b.name, Key: &k, ContentType: &mime})
 	if e != nil {
 		return "", e
 	}
@@ -146,15 +146,13 @@ func (b bucket) start(ctx context.Context, k, mime string) (string, error) {
 	}
 	return *r.UploadId, nil
 }
-func (b bucket) part(ctx context.Context, k, id string, no int32, d []byte) (string, error) {
-	r, e := b.client.UploadPart(ctx, &s3.UploadPartInput{Bucket: b.name, Key: &k, UploadId: &id, PartNumber: &no, ContentLength: aws.Int64(int64(len(d))), Body: bytes.NewReader(d)})
-	if e != nil {
-		return "", e
-	}
-	if aws.ToString(r.ETag) == "" {
-		return "", fmt.Errorf("missing part %d ETag", no)
-	}
-	return *r.ETag, nil
+func (b bucket) publish(ctx context.Context, m *manifest) error {
+	_, e := b.client.CopyObject(ctx, &s3.CopyObjectInput{CopySource: aws.String(m.Bucket + "/" + m.Key), Bucket: &m.PublicBucket, Key: aws.String(m.publicKey()), ContentType: &m.MediaType, CacheControl: aws.String("public, max-age=86400"), MetadataDirective: types.MetadataDirectiveReplace})
+	return e
+}
+func (b bucket) unpublish(ctx context.Context, m *manifest) error {
+	b.name = &m.PublicBucket
+	return b.remove(ctx, m.publicKey())
 }
 func (b bucket) list(ctx context.Context, k, id string) ([]receipt, error) {
 	p := s3.NewListPartsPaginator(b.client, &s3.ListPartsInput{Bucket: b.name, Key: &k, UploadId: &id})

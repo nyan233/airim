@@ -41,6 +41,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Methods: []*options.MethodMetadata{
 			{Name: "ApplyUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ConfirmUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PresignDownload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "DeleteObject", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ManageStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ExecuteCronJob", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
@@ -55,6 +56,11 @@ func (m *rpcHandlers) ApplyUpload(ctx *lrpcctx.Context, req *pb.ApplyUploadReque
 
 func (m *rpcHandlers) ConfirmUpload(ctx *lrpcctx.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
 	response, err := m.server.ConfirmUpload(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) PresignDownload(ctx *lrpcctx.Context, req *pb.UploadRequest) (*pb.DownloadResponse, error) {
+	response, err := m.server.PresignDownload(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

@@ -48,6 +48,14 @@ func (c *Client) ConfirmUpload(ctx context.Context, req *pb.UploadRequest) (*pb.
 	return response, nil
 }
 
+func (c *Client) PresignDownload(ctx context.Context, req *pb.UploadRequest) (*pb.DownloadResponse, error) {
+	response := new(pb.DownloadResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "PresignDownload", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) DeleteObject(ctx context.Context, req *pb.UploadRequest) (*pb.UploadResult, error) {
 	response := new(pb.UploadResult)
 	if err := rpc.CallWithCodec(ctx, c.addr, "storage", "DeleteObject", req, response, c.codec); err != nil {

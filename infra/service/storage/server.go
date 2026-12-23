@@ -5,17 +5,13 @@ import (
 	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"mime"
 	"net/url"
 	"regexp"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/infra/config"
@@ -28,7 +24,6 @@ const (
 	uploadLifetime = 15 * time.Minute
 	taskLifetime   = 24 * time.Hour
 	partSize       = 6 << 20
-	smallSize      = 192 << 10
 )
 
 type Server struct {
@@ -40,8 +35,7 @@ type Server struct {
 	connections              sync.Map
 	now                      func() time.Time
 	stats                    *storageMetrics
-	uploadsInFlight          atomic.Int64
-	uploadBytes              atomic.Uint64
+	read, write              signingIdentity
 }
 
 func rpcResult[T any, P interface {
@@ -61,13 +55,12 @@ func rpcResult[T any, P interface {
 func reject(code pb.ErrorCode, reason string) error {
 	return &rpc.RemoteError{Source: ServiceName, Code: int32(code), Message: reason}
 }
-func randomID() string       { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
-func digest(b []byte) string { d := sha256.Sum256(b); return hex.EncodeToString(d[:]) }
+func randomID() string { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 
 func newServer(repo repository, base, apply, admin string, env cipher.AEAD) (*Server, error) {
 	u, e := url.Parse(base)
-	if e != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" {
-		return nil, errors.New("invalid AIRIM_STORAGE_PUBLIC_URL")
+	if e != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") || (u.Scheme == "http" && u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1") {
+		return nil, errors.New("invalid AIRIM_STORAGE_S3_PUBLIC_URL")
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	if env == nil || apply == "" || admin == "" || apply == admin {
@@ -109,9 +102,6 @@ func (s *Server) ApplyUpload(ctx context.Context, r *pb.ApplyUploadRequest) (*pb
 		return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid purpose")
 	}
 	size := int64(partSize)
-	if r.SmallParts {
-		size = smallSize
-	}
 	op := r.Scope + "/" + r.RequestId
 	m, e := s.repo.find(ctx, "", op)
 	if e != nil {
@@ -127,6 +117,9 @@ func (s *Server) ApplyUpload(ctx context.Context, r *pb.ApplyUploadRequest) (*pb
 		now := s.now()
 		m = &manifest{ID: randomID(), Request: r.RequestId, Scope: r.Scope, Purpose: r.Purpose, Target: id, Bucket: t.Bucket, Version: snap.Version,
 			Key: r.Scope + "/" + randomID(), MediaType: mimeType, Expected: r.ExpectedBytes, PartSize: size, Created: now.Unix(), Deadline: now.Add(taskLifetime).Unix(), State: "uploading"}
+		if !m.private() {
+			m.PublicBucket = publicBucket()
+		}
 		if e = s.repo.create(ctx, m); e != nil {
 			return nil, e
 		}
@@ -141,32 +134,53 @@ func (s *Server) ApplyUpload(ctx context.Context, r *pb.ApplyUploadRequest) (*pb
 	if m.Expected != r.ExpectedBytes || m.MediaType != mimeType || m.Purpose != r.Purpose || m.PartSize != size {
 		return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "upload metadata changed")
 	}
-	if m.State == "deleted" || m.State == "expired" || m.State == "uploading" && s.now().Unix() >= m.Deadline && m.Pending == nil {
+	if m.State == "deleted" || m.State == "expired" || m.State == "uploading" && s.now().Unix() >= m.Deadline {
 		return nil, reject(pb.ErrorCode_STORAGE_EXPIRED, "upload expired")
 	}
 	result := &pb.ApplyUploadResponse{UploadId: m.ID, State: m.State, UploadDeadline: m.Deadline, ExpiresAt: min(s.now().Add(uploadLifetime).Unix(), m.Deadline)}
 	if m.State != "uploading" || s.now().Unix() >= m.Deadline {
 		return result, nil
 	}
+	o, e := s.backend(m)
+	if e != nil {
+		return nil, e
+	}
+	if m.Multipart == "" {
+		m.Multipart, e = o.start(ctx, m.Key, m.MediaType)
+		if e != nil {
+			return nil, e
+		}
+		if e = s.repo.save(ctx, m, ""); e != nil {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			_ = o.abort(cleanup, m.Key, m.Multipart)
+			return nil, e
+		}
+	} else if e = loadParts(ctx, o, m); e != nil {
+		return nil, e
+	}
+	signer, e := s.signer(m, r.Internal, true)
+	if e != nil {
+		return nil, e
+	}
 	for i := int32(1); i <= m.count(); i++ {
-		u := s.publicURL.JoinPath("uploads", m.ID, fmt.Sprint(i))
-		p := &pb.Part{Number: i, UploadUrl: u.String(), Size: m.length(i), Uploaded: m.receipt(i) != nil}
-		if !p.Uploaded {
-			p.Authorization = s.header(m, i, result.ExpiresAt)
+		p := &pb.Part{Number: i, Size: m.length(i)}
+		if part := m.receipt(i); part != nil {
+			p.Uploaded = true
+			p.Etag = part.ETag
+		} else {
+			ttl := time.Duration(result.ExpiresAt-s.now().Unix()) * time.Second
+			if ttl <= 0 {
+				return nil, reject(pb.ErrorCode_STORAGE_EXPIRED, "upload expired")
+			}
+			p.UploadUrl, e = signPart(ctx, signer, m, i, ttl)
+			if e != nil {
+				return nil, e
+			}
 		}
 		result.Parts = append(result.Parts, p)
 	}
-	result.UploadUrl = result.Parts[0].UploadUrl
 	return result, nil
-}
-func (s *Server) header(m *manifest, no int32, exp int64) string {
-	secret := s.applySecret
-	if m.Scope == "admin" {
-		secret = s.adminSecret
-	}
-	mac := hmac.New(sha256.New, []byte(secret))
-	fmt.Fprintf(mac, "airim/upload/PUT/%s/%s/%s/%d/%d", m.Scope, m.ID, m.Key, no, exp)
-	return fmt.Sprintf("Bearer %d.%s", exp, base64.RawURLEncoding.EncodeToString(mac.Sum(nil)))
 }
 func (m *manifest) private() bool { return m.Scope == "im" && m.Purpose != "thumbnail" }
 func (m *manifest) prefix() string {
@@ -190,13 +204,7 @@ func (m *manifest) receipt(n int32) *receipt {
 	}
 	return nil
 }
-func (m *manifest) staged() bool { return m.PartSize == smallSize && m.count() > 1 }
-func (m *manifest) partKey(n int32) string {
-	if m.staged() {
-		return fmt.Sprintf("%s/stage-%d", m.Key, n)
-	}
-	return m.Key
-}
+func (m *manifest) publicKey() string { return m.prefix() + "/" + m.ID + ".file" }
 func (s *Server) lookup(ctx context.Context, r *pb.UploadRequest) (*manifest, error) {
 	if !s.allowed(r.GetScope(), r.GetApplyToken()) {
 		return nil, reject(pb.ErrorCode_STORAGE_FORBIDDEN, "invalid scope")
@@ -215,7 +223,33 @@ func (s *Server) ConfirmUpload(ctx context.Context, r *pb.UploadRequest) (*pb.Up
 	if e != nil {
 		return nil, e
 	}
-	if m.State == "assembling" || m.Pending != nil && m.NextCheck <= s.now().Unix() {
+	if m.State == "uploading" && s.now().Unix() < m.Deadline && m.Multipart != "" {
+		o, err := s.backend(m)
+		if err != nil {
+			return nil, err
+		}
+		if err = loadParts(ctx, o, m); err != nil {
+			return nil, err
+		}
+		if len(r.Etags) > 0 {
+			if len(r.Etags) != int(m.count()) || len(m.Parts) != len(r.Etags) {
+				return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "incomplete part receipts")
+			}
+			for i, p := range m.Parts {
+				if !sameETag(p.ETag, r.Etags[i]) {
+					return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "part etag mismatch")
+				}
+			}
+		}
+		if m.Uploaded == m.Expected {
+			m.State = "assembling"
+			m.NextCheck = s.now().Unix()
+			if e = s.repo.save(ctx, m, ""); e != nil {
+				return nil, e
+			}
+		}
+	}
+	if m.State == "assembling" || m.State == "uploading" && s.now().Unix() >= m.Deadline {
 		if e = s.advance(ctx, m); e != nil && !errors.Is(e, errChanged) {
 			return nil, e
 		}
@@ -225,22 +259,8 @@ func (s *Server) ConfirmUpload(ctx context.Context, r *pb.UploadRequest) (*pb.Up
 		}
 	}
 	res := &pb.UploadResult{State: m.State, ExpectedBytes: m.Expected, UploadedBytes: m.Uploaded, UploadDeadline: m.Deadline}
-	if m.State == "uploading" && s.now().Unix() >= m.Deadline {
-		if m.Pending == nil {
-			res.State = "expired"
-		} else {
-			res.State = "checking"
-		}
-	}
-	if m.State == "confirmed" {
-		res.FileUrl = s.publicURL.JoinPath(m.prefix(), m.ID+".file").String()
-		if m.private() {
-			key, err := filetransfer.Open(s.envelope, "download/"+m.ID, m.Download)
-			if err != nil {
-				return nil, err
-			}
-			res.DownloadKey = string(key)
-		}
+	if m.State == "confirmed" && !m.private() {
+		res.FileUrl = s.publicURL.JoinPath(m.PublicBucket, m.publicKey()).String()
 	}
 	return res, nil
 }
@@ -254,8 +274,6 @@ func (s *Server) DeleteObject(ctx context.Context, r *pb.UploadRequest) (*pb.Upl
 			return nil, reject(pb.ErrorCode_STORAGE_CONFLICT, "upload pending")
 		}
 		m.State = "deleted"
-		m.Download = ""
-		m.Digest = ""
 		m.NextCheck = s.now().Unix()
 		m.Cleanup = true
 		if e = s.repo.save(ctx, m, ""); e != nil {
@@ -264,4 +282,25 @@ func (s *Server) DeleteObject(ctx context.Context, r *pb.UploadRequest) (*pb.Upl
 		s.stats.transitions.WithLabelValues(m.Scope, "deleted").Inc()
 	}
 	return &pb.UploadResult{State: m.State}, nil
+}
+
+func (s *Server) PresignDownload(ctx context.Context, req *pb.UploadRequest) (*pb.DownloadResponse, error) {
+	m, err := s.lookup(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if m.State != "confirmed" || !m.private() {
+		return nil, reject(pb.ErrorCode_STORAGE_NOT_FOUND, "file unavailable")
+	}
+	signer, err := s.signer(m, req.Internal, false)
+	if err != nil {
+		return nil, err
+	}
+	const ttl = time.Minute
+	expires := s.now().Add(ttl).Unix()
+	link, err := signDownload(ctx, signer, m, ttl)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.DownloadResponse{Url: link, ExpiresAt: expires}, nil
 }

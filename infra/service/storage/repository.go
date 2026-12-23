@@ -13,22 +13,20 @@ import (
 // Keep only metadata in PostgreSQL. The bounded part manifest and revision
 // are updated atomically. All S3 and broker calls happen outside transactions.
 type manifest struct {
-	LastWrite                                                   int32
 	ID, Request, Scope, Purpose, Target, Bucket, Key, MediaType string
 	Version                                                     uint64
 	Expected, Uploaded, Created, Deadline, NextCheck            int64
 	PartSize                                                    int64
-	State, Multipart, Download, Digest                          string
+	State, Multipart, PublicBucket                              string
 	Parts                                                       []receipt
-	Pending                                                     *receipt
 	Cleanup                                                     bool
 	Revision                                                    int64
 }
 
 type receipt struct {
-	Number         int32
-	Size, Received int64
-	Digest, ETag   string
+	Number int32
+	Size   int64
+	ETag   string
 }
 
 type position struct {

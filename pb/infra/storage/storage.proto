@@ -17,6 +17,9 @@ service storage {
   rpc ConfirmUpload(UploadRequest) returns (UploadResult) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
+  rpc PresignDownload(UploadRequest) returns (DownloadResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
   rpc DeleteObject(UploadRequest) returns (UploadResult) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
@@ -41,27 +44,26 @@ enum ErrorCode {
 }
 
 message ApplyUploadRequest {
-  int64 size = 1 [deprecated=true];
+  reserved 1;
   string media_type = 2;
   string apply_token = 3;
   string scope = 4;
   string request_id = 5;
   int64 expected_bytes = 6;
   string purpose = 7;
-  // Compatibility with the small RPC frames of earlier clients.
-  bool small_parts = 8;
+  bool internal = 8;
 }
 
 message Part {
   int32 number = 1;
   string upload_url = 2;
-  string authorization = 3;
+  string etag = 3;
   int64 size = 4;
   bool uploaded = 5;
 }
 
 message ApplyUploadResponse {
-  string upload_url = 1;
+  reserved 1;
   int64 expires_at = 2;
   airim.common.Status status = 3;
   string upload_id = 4;
@@ -70,12 +72,23 @@ message ApplyUploadResponse {
   string state = 7;
 }
 
-message UploadRequest { string upload_id = 1; string apply_token = 2; string scope = 3; }
+message UploadRequest {
+  string upload_id = 1;
+  string apply_token = 2;
+  string scope = 3;
+  bool internal = 4;
+  repeated string etags = 5; // In part number order.
+}
+message DownloadResponse {
+  airim.common.Status status = 1;
+  string url = 2;
+  int64 expires_at = 3;
+}
 message UploadResult {
   airim.common.Status status = 1;
   string state = 2;
   string file_url = 3;
-  string download_key = 4;
+  reserved 4;
   int64 expected_bytes = 5;
   int64 uploaded_bytes = 6;
   int64 upload_deadline = 7;
