@@ -15,6 +15,7 @@ import (
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/filetransfer"
+	media "github.com/nyan233/airim/service/media/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -47,7 +48,7 @@ func (r *Runtime) UploadAvatar(ctx context.Context, request *clientpb.UploadAvat
 		if err != nil {
 			return err
 		}
-		if channel.AvatarFileId == "" || channel.ExpiresAt <= time.Now().Unix() || channel.PlaintextChunkSize != filetransfer.PlainChunk {
+		if channel.AvatarFileId == "" || channel.UploadId == "" || channel.ExpiresAt <= time.Now().Unix() || channel.PlaintextChunkSize != filetransfer.PlainChunk {
 			return errors.New("头像上传参数已失效，请重试")
 		}
 		k := filetransfer.Key{Key: channel.AesKey, Prefix: channel.NoncePrefix, Context: channel.ContextId}
@@ -59,7 +60,13 @@ func (r *Runtime) UploadAvatar(ctx context.Context, request *clientpb.UploadAvat
 			}
 			encrypted = append(encrypted, b...)
 		}
-		if err := r.putFilePart(ctx, channel.UploadUrl, channel.Authorization, encrypted); err != nil {
+		etag, err := r.putFilePart(ctx, channel.UploadUrl, encrypted)
+		if err != nil {
+			return err
+		}
+		if _, err = invoke[*media.UploadResponse](ctx, r, "media/CompleteUpload", &media.CompleteUploadRequest{
+			SessionToken: token, ResourceId: channel.AvatarFileId, UploadId: channel.UploadId, Etags: []string{etag},
+		}); err != nil {
 			return err
 		}
 		result, err = invoke[*userpb.ProfileResponse](ctx, r, "user/SetAvatar", &userpb.SetAvatarRequest{

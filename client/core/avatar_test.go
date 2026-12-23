@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/nyan233/airim/infra/filetransfer"
 	"image"
 	"image/color"
 	"image/gif"
@@ -17,6 +16,8 @@ import (
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
+	"github.com/nyan233/airim/infra/filetransfer"
+	media "github.com/nyan233/airim/service/media/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
 )
@@ -83,7 +84,7 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 		if req.Method != "PUT" || req.URL.Path != "/base/uploads/credential" || req.Header.Get("Content-Type") != "application/octet-stream" {
 			t.Errorf("unexpected upload request: %s %s", req.Method, req.URL.Path)
 		}
-		if req.Header.Get("Authorization") != "Bearer grant" || req.Header.Get("Cookie") != "" {
+		if req.Header.Get("Authorization") != "" || "?"+req.URL.RawQuery != partQuery || req.Header.Get("Cookie") != "" {
 			t.Error("credentials leaked to storage")
 		}
 		body, err := io.ReadAll(req.Body)
@@ -91,7 +92,8 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 		if err != nil || e != nil || !bytes.Equal(plain, data) || bytes.Equal(body, data) {
 			t.Error("invalid encrypted avatar")
 		}
-		w.WriteHeader(http.StatusCreated)
+		w.Header().Set("ETag", "avatar")
+		w.WriteHeader(http.StatusOK)
 	}))
 	defer storage.Close()
 
@@ -105,7 +107,13 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 			if apply.SessionToken != "session" || apply.MediaType != mediaType || apply.Size != int64(len(data)) {
 				t.Fatalf("invalid upload authorization: %v", apply)
 			}
-			return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, Authorization: "Bearer grant", UploadUrl: storage.URL + "/base/uploads/credential", ExpiresAt: time.Now().Add(time.Minute).Unix()}, nil
+			return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", UploadId: "task", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, UploadUrl: storage.URL + "/base/uploads/credential" + partQuery, ExpiresAt: time.Now().Add(time.Minute).Unix()}, nil
+		case "media/CompleteUpload":
+			complete := req.(*media.CompleteUploadRequest)
+			if complete.SessionToken != "session" || complete.ResourceId != "test-id" || complete.UploadId != "task" || len(complete.Etags) != 1 || complete.Etags[0] != "avatar" {
+				t.Fatal("missing avatar part receipt")
+			}
+			return &media.UploadResponse{}, nil
 		case "user/SetAvatar":
 			set := req.(*userpb.SetAvatarRequest)
 			if set.SessionToken != "session" || set.AvatarFileId != "test-id" || set.AvatarUrl != "" {
@@ -117,11 +125,12 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 			return nil, nil
 		}
 	})
+	r.endpoint = "http://127.0.0.1"
 	result, err := r.UploadAvatar(t.Context(), &clientpb.UploadAvatarRequest{Data: data})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(routes, ",") != "user/ApplyAvatarUpload,user/SetAvatar" {
+	if strings.Join(routes, ",") != "user/ApplyAvatarUpload,media/CompleteUpload,user/SetAvatar" {
 		t.Fatalf("unexpected upload flow: %v", routes)
 	}
 	persisted, err := store.Load()
@@ -161,7 +170,8 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 				case "foreign-url":
 					_, _ = w.Write([]byte(`{"url":"https://evil.invalid/objects/a"}`))
 				default:
-					w.WriteHeader(http.StatusCreated)
+					w.Header().Set("ETag", "avatar")
+					w.WriteHeader(http.StatusOK)
 				}
 			}))
 			defer storage.Close()
@@ -174,7 +184,10 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 					if mode == "expired" {
 						expires = 1
 					}
-					return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, Authorization: "Bearer grant", UploadUrl: storage.URL + "/uploads/secret-token", ExpiresAt: expires}, nil
+					return &userpb.ApplyAvatarUploadResponse{AvatarFileId: "test-id", UploadId: "task", AesKey: k.Key, NoncePrefix: k.Prefix, ContextId: k.Context, PlaintextChunkSize: filetransfer.PlainChunk, UploadUrl: storage.URL + "/uploads/secret-token" + partQuery, ExpiresAt: expires}, nil
+				}
+				if route == "media/CompleteUpload" {
+					return &media.UploadResponse{}, nil
 				}
 				saveCalls++
 				if mode == "save" {
@@ -182,6 +195,7 @@ func TestUploadAvatarFailureKeepsPreviousProfile(t *testing.T) {
 				}
 				return &userpb.ProfileResponse{Profile: &userpb.Profile{Id: 999, AvatarUrl: request.(*userpb.SetAvatarRequest).AvatarUrl}}, nil
 			})
+			r.endpoint = "http://127.0.0.1"
 			before, _ := store.Load()
 			_, err := r.UploadAvatar(t.Context(), &clientpb.UploadAvatarRequest{Data: data})
 			if err == nil || strings.Contains(err.Error(), "secret-token") {

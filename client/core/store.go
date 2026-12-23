@@ -10,6 +10,9 @@ import (
 // RuntimeOptions lets a host resume and observe a protocol session. All
 // fields are optional. A nil options pointer means an in-memory session.
 type RuntimeOptions struct {
+	// ObjectOrigin pins the HTTPS S3 origin for custom gateway domains.
+	// im.example.com defaults to https://objects.example.com.
+	ObjectOrigin string
 	// ProxyAddress is applied before starting realtime or restoring a session.
 	// This local preference is never written into the account snapshot.
 	ProxyAddress string

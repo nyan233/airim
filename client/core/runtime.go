@@ -33,11 +33,12 @@ type rpcInvoker interface {
 
 // Runtime owns a single local device, one active session, and its message cache.
 type Runtime struct {
-	transfers fileTransfers
-	gateway   rpcInvoker
-	endpoint  string
-	network   networkRoute
-	onState   func(*clientpb.StateChange) error
+	transfers    fileTransfers
+	gateway      rpcInvoker
+	endpoint     string
+	objectOrigin string
+	network      networkRoute
+	onState      func(*clientpb.StateChange) error
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -102,7 +103,7 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{objectOrigin: strings.TrimSuffix(options.ObjectOrigin, "/"), calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
 	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()

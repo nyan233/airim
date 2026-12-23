@@ -248,7 +248,7 @@ func TestTimelineJourney(t *testing.T) {
 
 	var data bytes.Buffer
 	must(png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 5, 5))))
-	upload := call(a, "media/BeginUpload", &media.BeginUploadRequest{RequestId: "test-image", Size: int64(data.Len()), Filename: "test.png", MediaType: "image/png", Mode: media.Mode_MODE_SERVER_ENCRYPTED}).(*media.UploadResponse)
+	upload := call(a, "media/PreUpload", &media.BeginUploadRequest{RequestId: "test-image", Size: int64(data.Len()), Filename: "test.png", MediaType: "image/png", Mode: media.Mode_MODE_SERVER_ENCRYPTED}).(*media.UploadResponse)
 	rid := upload.Asset.ResourceId
 	picture := &pb.PublishPostRequest{RequestId: "picture", Content: &pb.PostContent{Body: &pb.PostContent_ImageText{ImageText: &pb.ImageText{ImageIds: []string{rid}}}}}
 	if _, err := a.Invoke(ctx, picture, "timeline/PublishPost"); err == nil {

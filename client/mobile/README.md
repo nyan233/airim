@@ -59,15 +59,15 @@ bash tool/build_android.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
 bash tool/build_ios.sh --release --no-codesign --dart-define=AIRIM_GATEWAY=https://im.example.org
 ```
 
-网关可达之外，登录返回的 MQTT 地址及 storage 返回的头像 URL 也必须能从设备访问。真机需将服务端公开地址配置为局域网 IP 或可访问的域名。Android 通过 ADB 连接本机测试环境时，也可转发本仓库默认端口：
+网关可达之外，登录返回的 MQTT 地址及对象域也必须能从设备访问。真机联调建议使用 `https://im.example.org`、`wss://rt.example.org/mqtt` 和 `https://objects.example.org` 这类可访问的同后缀域名。Android 通过 ADB 连接本机测试环境时，也可转发本仓库默认端口：
 
 ```sh
 adb -s <device-id> reverse tcp:8080 tcp:8080
-adb -s <device-id> reverse tcp:8081 tcp:8081
+adb -s <device-id> reverse tcp:8333 tcp:8333
 adb -s <device-id> reverse tcp:17748 tcp:17748
 ```
 
-随后可在运行或构建时传入 `--dart-define=AIRIM_GATEWAY=http://localhost:8080`，使现有本地环境广告的 loopback MQTT/头像地址也可达。此配置只用于本地测试；生产部署使用 HTTPS / WSS。本地调试的 HTTP 支持已在平台工程中配置。
+随后可在运行或构建时传入 `--dart-define=AIRIM_GATEWAY=http://localhost:8080`，使现有本地环境广告的 loopback MQTT 和 S3 入口地址也可达。此配置只用于本地测试；生产部署使用 HTTPS / WSS。本地调试的 HTTP 支持已在平台工程中配置。
 
 ## 验证
 

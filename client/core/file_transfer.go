@@ -9,6 +9,9 @@ import (
 	"hash"
 	"io"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"runtime"
 	"strings"
 	"time"
 
@@ -41,27 +44,64 @@ type incoming struct {
 func (r *Runtime) fileHTTP() *http.Client {
 	return &http.Client{Transport: &r.network, Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
-func (r *Runtime) putFilePart(ctx context.Context, link, header string, data []byte) error {
-	u, e := avatarStorageURL(link)
-	if e != nil || !strings.HasPrefix(header, "Bearer ") || !strings.Contains(u.Path, "/uploads/") {
-		return errors.New("上传参数无效")
+
+var errGrantExpired = errors.New("文件访问授权已过期")
+
+func (r *Runtime) objectRequest(ctx context.Context, method, link string, data []byte) (*http.Request, error) {
+	u, e := url.Parse(link)
+	if e != nil || u.User != nil || u.Hostname() == "" || u.Fragment != "" || len(link) > 8192 {
+		return nil, errors.New("文件地址无效")
 	}
-	req, e := http.NewRequestWithContext(ctx, "PUT", link, bytes.NewReader(data))
+	gateway, _ := url.Parse(r.endpoint)
+	origin := r.objectOrigin
+	if origin == "" && gateway != nil {
+		if suffix, ok := strings.CutPrefix(gateway.Host, "im."); ok {
+			origin = "https://objects." + suffix
+		} else if ip, err := netip.ParseAddr(gateway.Hostname()); err == nil && ip.Is4() && ip.IsPrivate() && gateway.Scheme == "https" && (gateway.Port() == "" || gateway.Port() == "443") {
+			origin = "https://" + ip.String() + ":9443"
+		}
+	}
+	local := func(host string) bool { return host == "127.0.0.1" || host == "localhost" || host == "::1" }
+	dev := gateway != nil && local(gateway.Hostname()) && local(u.Hostname()) && gateway.Scheme == "http" && u.Scheme == "http"
+	if (!dev && (origin == "" || u.Scheme != "https")) || (origin != "" && origin != u.Scheme+"://"+u.Host) {
+		return nil, errors.New("文件服务域名不匹配")
+	}
+	q := u.Query()
+	if q.Get("X-Amz-Signature") == "" || q.Get("X-Amz-Algorithm") != "AWS4-HMAC-SHA256" || method == "PUT" && (q.Get("uploadId") == "" || q.Get("partNumber") == "") {
+		return nil, errors.New("文件授权无效")
+	}
+	req, e := http.NewRequestWithContext(ctx, method, link, bytes.NewReader(data))
 	if e != nil {
-		return e
+		return nil, errors.New("文件地址无效")
 	}
-	req.Header.Set("Authorization", header)
+	if runtime.GOOS == "js" {
+		req.Header.Set("js.fetch:credentials", "omit")
+		req.Header.Set("js.fetch:redirect", "error")
+	}
+	return req, nil
+}
+
+func (r *Runtime) putFilePart(ctx context.Context, link string, data []byte) (string, error) {
+	req, e := r.objectRequest(ctx, "PUT", link, data)
+	if e != nil {
+		return "", e
+	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, e := r.fileHTTP().Do(req)
 	if e != nil {
-		return errors.New("上传中断，请重试")
+		return "", errors.New("上传中断，请重试")
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 201 {
-		return fmt.Errorf("上传失败（HTTP %d）", resp.StatusCode)
+	if resp.StatusCode == 403 {
+		return "", errGrantExpired
 	}
-	return nil
+	tag := resp.Header.Get("ETag")
+	if resp.StatusCode != http.StatusOK || tag == "" {
+		return "", fmt.Errorf("上传失败（HTTP %d）", resp.StatusCode)
+	}
+	return tag, nil
 }
+
 func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route string, owner int64) (proto.Message, error) {
 	if !strings.HasPrefix(route, "media/") {
 		return r.gateway.Invoke(ctx, req, route)
@@ -71,7 +111,7 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 		*t = fileTransfers{owner: owner, uploads: make(map[string]*outgoing), downloads: make(map[string]*incoming)}
 	}
 	switch route {
-	case "media/PreUpload", "media/BeginUpload":
+	case "media/PreUpload":
 		b, ok := req.(*media.BeginUploadRequest)
 		if !ok {
 			return nil, errors.New("invalid media request")
@@ -157,9 +197,15 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 		}
 		if size == p.Size {
 			if !p.Uploaded {
-				if e := r.putFilePart(ctx, p.UploadUrl, p.Authorization, append(o.buffer, data...)); e != nil {
+				etag, e := r.putFilePart(ctx, p.UploadUrl, append(o.buffer, data...))
+				if errors.Is(e, errGrantExpired) {
+					o.grant.ExpiresAt = 0
+				}
+				if e != nil {
 					return nil, e
 				}
+				p.Etag = etag
+				p.Uploaded = true
 			}
 			o.buffer = nil
 			o.part++
@@ -169,6 +215,20 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 		o.next++
 		return &media.UploadResponse{Asset: proto.CloneOf(a), NextChunk: o.next}, nil
 	case "media/CompleteUpload":
+		if b, ok := req.(*media.CompleteUploadRequest); ok {
+			if o := t.uploads[b.ResourceId]; o != nil {
+				if o.part != len(o.grant.Parts) {
+					return nil, errors.New("文件尚未上传完成")
+				}
+				copy := proto.CloneOf(b)
+				copy.UploadId = o.grant.UploadId
+				copy.Etags = nil
+				for _, p := range o.grant.Parts {
+					copy.Etags = append(copy.Etags, p.Etag)
+				}
+				req = copy
+			}
+		}
 		res, e := r.gateway.Invoke(ctx, req, route)
 		if e == nil {
 			if b, ok := req.(*media.CompleteUploadRequest); ok {
@@ -194,6 +254,8 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 				}
 			}
 			t.downloads[resource.ResourceId] = &incoming{request: proto.CloneOf(resource), file: proto.CloneOf(v.Asset), hash: sha256.New()}
+			v.Asset = proto.CloneOf(v.Asset)
+			v.Asset.FileUrl, v.Asset.DecryptKey, v.Asset.Encryption = "", nil, nil
 		}
 		return res, nil
 	case "media/DownloadChunk":
@@ -214,7 +276,23 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 		if d == nil || d.file.ResourceId != resource.ResourceId {
 			return nil, errors.New("file unavailable")
 		}
-		data, e := r.fetchFrame(ctx, d.file, b.Index)
+		var data []byte
+		e := errGrantExpired
+		if d.file.ExpiresAt > time.Now().Unix() {
+			data, e = r.fetchFrame(ctx, d.file, b.Index)
+		}
+		if errors.Is(e, errGrantExpired) {
+			res, err := invoke[*media.AssetResponse](ctx, r, "media/Get", d.request)
+			if err != nil {
+				return nil, err
+			}
+			f := res.GetAsset()
+			if !f.GetReady() || f.ResourceId != d.file.ResourceId || f.FileId != d.file.FileId || f.FileSha256 != d.file.FileSha256 || f.Size != d.file.Size || f.Mode != d.file.Mode || f.ChunkSize != d.file.ChunkSize || !bytes.Equal(f.DecryptKey, d.file.DecryptKey) || !proto.Equal(f.Encryption, d.file.Encryption) || f.ExpiresAt <= time.Now().Unix() {
+				return nil, errors.New("文件授权已变更")
+			}
+			d.file = f
+			data, e = r.fetchFrame(ctx, f, b.Index)
+		}
 		if e != nil {
 			return nil, e
 		}
@@ -275,11 +353,7 @@ func validGrant(b *media.BeginUploadRequest, g *media.UploadResponse) bool {
 }
 
 func (r *Runtime) fetchFrame(ctx context.Context, a *media.Asset, i int64) ([]byte, error) {
-	if _, e := avatarStorageURL(a.FileUrl); e != nil {
-		return nil, e
-	}
-	auth := a.DownloadAuth.GetHeaders()["Authorization"]
-	if !strings.HasPrefix(auth, "Bearer ") || a.Size <= 0 || a.Size > filetransfer.MaxSize || i < 0 || i > filetransfer.MaxSize/filetransfer.PlainChunk {
+	if a.Size <= 0 || a.Size > filetransfer.MaxSize || i < 0 || i > filetransfer.MaxSize/filetransfer.PlainChunk {
 		return nil, errors.New("invalid file grant")
 	}
 	size := a.Size
@@ -291,17 +365,19 @@ func (r *Runtime) fetchFrame(ctx context.Context, a *media.Asset, i int64) ([]by
 	if start >= end {
 		return nil, errors.New("invalid range")
 	}
-	req, e := http.NewRequestWithContext(ctx, "GET", a.FileUrl, nil)
+	req, e := r.objectRequest(ctx, "GET", a.FileUrl, nil)
 	if e != nil {
 		return nil, e
 	}
-	req.Header.Set("Authorization", auth)
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end-1))
 	resp, e := r.fileHTTP().Do(req)
 	if e != nil {
 		return nil, errors.New("文件下载失败")
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 403 || resp.StatusCode == 401 {
+		return nil, errGrantExpired
+	}
 	if resp.StatusCode != 206 || resp.Header.Get("Content-Range") != fmt.Sprintf("bytes %d-%d/%d", start, end-1, size) {
 		return nil, errors.New("文件分段无效")
 	}

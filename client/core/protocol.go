@@ -84,7 +84,7 @@ var publicRoutes = gatewayMethods(map[string]string{
 	"bot":      "ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback",
 	"message":  "Send Revoke ListBlocks CancelStream Sync BatchSync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
 	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions",
-	"media":    "PreUpload BeginUpload UploadChunk CompleteUpload Get DownloadChunk",
+	"media":    "PreUpload CompleteUpload Get",
 	"key":      "Publish Revoke List",
 })
 
@@ -133,14 +133,6 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	if field != nil && field.Kind() == protoreflect.StringKind {
 		token = message.Get(field).String()
 		message.Clear(field)
-	}
-	if chunk, ok := wireRequest.(*mediapb.DownloadChunkRequest); ok && chunk.Resource != nil {
-		// Older chat callers populated only the nested field. Authenticate
-		// through the HTTP header and never serialize either credential.
-		if token == "" && chunk.Resource.PostId == "" {
-			token = chunk.Resource.SessionToken
-		}
-		chunk.Resource.SessionToken = ""
 	}
 	data, err := json.Marshal(wireRequest)
 	if err != nil {

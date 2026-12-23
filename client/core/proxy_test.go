@@ -94,7 +94,7 @@ func socksFixture(t *testing.T, reject bool) (string, <-chan string) {
 					seen <- req.Header.Get("Sec-WebSocket-Protocol")
 					status = 503
 				case "/uploads/test":
-					status = 201
+					status = 200
 					body = ""
 				case "/objects/test":
 					if req.Header.Get("IM_SESSION_ID") != "" {
@@ -104,7 +104,7 @@ func socksFixture(t *testing.T, reject bool) (string, <-chan string) {
 				case "/":
 					body = "<title>preview</title>"
 				}
-				fmt.Fprintf(conn, "HTTP/1.1 %d Response\r\nContent-Type: text/html\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", status, len(body), body)
+				fmt.Fprintf(conn, "HTTP/1.1 %d Response\r\nContent-Type: text/html\r\nETag: test\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", status, len(body), body)
 			}()
 		}
 	}()
@@ -203,11 +203,12 @@ func TestProxyTargetAndMedia(t *testing.T) {
 	}
 	requireRoute(t, seen, "im.invalid:443")
 	url := "http://avatar.invalid/objects/test"
-	err = r.putFilePart(t.Context(), "http://avatar.invalid/uploads/test", "Bearer test", []byte("fixture"))
+	r.endpoint = "http://localhost"
+	_, err = r.putFilePart(t.Context(), "http://localhost/uploads/test"+partQuery, []byte("fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireRoute(t, seen, "avatar.invalid:80")
+	requireRoute(t, seen, "localhost:80")
 	if img, err := r.ProxyAvatar(t.Context(), url); err != nil || string(img) != "proxy-image" {
 		t.Fatal("avatar", err)
 	}

@@ -15,7 +15,6 @@ import (
 	"github.com/nyan233/airim/client/pb"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	mediapb "github.com/nyan233/airim/service/media/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -326,28 +325,10 @@ func TestGatewayBinaryInjectsDefaultSession(t *testing.T) {
 	}
 }
 
-func TestDownloadChunkSessionOnlyInHeader(t *testing.T) {
-	for _, tc := range []struct{ top, post, want string }{
-		{"", "", "legacy"}, {"current", "", "current"}, {"", "post", ""},
-	} {
-		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			if err != nil || strings.Contains(string(body), "session_token") || r.Header.Get("IM_SESSION_ID") != tc.want {
-				t.Error("unexpected credential transport")
-			}
-			_, _ = w.Write([]byte("{}"))
-		}))
-		t.Cleanup(s.Close)
-		g, err := NewGateway(s.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req := &mediapb.DownloadChunkRequest{SessionToken: tc.top, Resource: &mediapb.DownloadRequest{SessionToken: "legacy", PostId: tc.post}}
-		if _, err := g.Invoke(t.Context(), req, "media/DownloadChunk"); err != nil {
-			t.Fatal(err)
-		}
-		if req.Resource.SessionToken != "legacy" || req.SessionToken != tc.top {
-			t.Fatal("mutated caller request")
+func TestFileFramesStayLocal(t *testing.T) {
+	for _, route := range []string{"media/BeginUpload", "media/UploadChunk", "media/DownloadChunk"} {
+		if _, ok := publicRoutes[route]; ok {
+			t.Fatalf("unexpected HTTP route %s", route)
 		}
 	}
 }
