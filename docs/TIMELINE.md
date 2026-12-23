@@ -261,7 +261,7 @@ sequenceDiagram
 
 复用 [media 分块协议](../pb/media/api.proto) 的上传流程，普通朋友圈使用服务端加密存储，首版不承诺聊天 E2EE。发布时检查图片、视频和封面的归属、完成状态、媒体类型及资源大小。[media.CheckAttachment](../service/media/server.go) 仅允许 `message` 和 `timeline` 调用。对朋友圈还会核对第一块数据的文件类型与上传声明。
 
-下载上下文新增独立的 `post_id` 分支，与聊天的 `peer_id/group_id + msg_id` 互斥。`media/Get`、`media/DownloadChunk`、缩略图和视频封面访问逐次通过 `timeline/AuthorizeMedia` 核验当前权限、可见期限、未撤回状态和实际引用关系。带动态上下文时先走动态鉴权，不能因资源所有者快捷路径跳过检查。原上传者对自己独立上传资源的访问与经动态获取资源分别处理。禁止用公开头像 URL 或固定下载链接代替鉴权。
+下载上下文新增独立的 `post_id` 分支，与聊天的 `peer_id/group_id + msg_id` 互斥。`media/Get` 首次授权及过期重签时通过 `timeline/AuthorizeMedia` 核验当前权限、可见期限、未撤回状态和实际引用关系。已签发的原件地址最多可使用 60 秒，客户端在本地处理 `media/DownloadChunk`。公开缩略图仅发布到独立公开桶。带动态上下文时先走动态鉴权，不能因资源所有者快捷路径跳过检查。原上传者对自己独立上传资源的访问与经动态获取资源分别处理。禁止用公开头像 URL 或固定下载链接代替鉴权。
 
 ### 持久化与错误
 
