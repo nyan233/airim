@@ -79,7 +79,7 @@ func (s *Server) ManageStorage(ctx context.Context, r *pb.StorageRequest) (*pb.S
 	case "apply":
 		payload, err = backend.ApplyUpload(ctx, &sp.ApplyUploadRequest{Scope: "admin", Purpose: "public", MediaType: r.MediaType, ExpectedBytes: r.Size, RequestId: r.RequestId, ApplyToken: token})
 	case "confirm":
-		payload, err = backend.ConfirmUpload(ctx, &sp.UploadRequest{Scope: "admin", UploadId: r.UploadId, ApplyToken: token})
+		payload, err = backend.ConfirmUpload(ctx, &sp.UploadRequest{Scope: "admin", UploadId: r.UploadId, ApplyToken: token, Etags: r.Etags})
 	case "inspect":
 		if !validReason(r.Reason) {
 			return nil, reject(pb.ErrorCode_ADMIN_INVALID_ARGUMENT, "access reason required")

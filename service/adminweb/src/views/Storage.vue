@@ -144,7 +144,7 @@
       <el-input
         v-if="publicUrl"
         readonly
-        aria-label="公开链接"
+        label="公开链接"
         :value="publicUrl"
         @focus="$event.target.select()"
       />
@@ -245,6 +245,68 @@
 
 <script>
 import { api } from "../api";
+function objectUrl(raw) {
+  const url = new URL(raw);
+  const origin = document.querySelector('meta[name="airim-objects"]')?.content ||
+    location.origin.replace("https://admin.", "https://objects.");
+  const local = (host) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
+  const dev = location.protocol === "http:" && url.protocol === "http:" &&
+    local(location.hostname) && local(url.hostname);
+  if (url.origin !== origin || url.username || url.password || url.hash ||
+      (!dev && url.protocol !== "https:") || !url.searchParams.get("X-Amz-Signature"))
+    throw new Error("对象服务地址无效");
+  return raw;
+}
+
+async function uploadPublicFile(file, progress) {
+  const request = {
+    action: "apply",
+    request_id: Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (b) => b.toString(16).padStart(2, "0")
+    ).join(""),
+    size: file.size,
+    media_type: file.type || "application/octet-stream",
+  };
+  // Reapplying the same request asks storage which PUTs reached S3, even
+  // when a browser lost the response. Only retry a failed transfer once.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const grant = JSON.parse((await api("ManageStorage", request)).json);
+    const etags = [];
+    let start = 0;
+    for (const part of grant.parts || []) {
+      if (part.number !== etags.length + 1 || !(part.size > 0) || start + part.size > file.size)
+        throw new Error("上传分片信息无效");
+      let etag = part.etag;
+      if (!part.uploaded) {
+        const response = await fetch(objectUrl(part.upload_url), {
+          method: "PUT",
+          body: file.slice(start, start + part.size),
+          credentials: "omit",
+          redirect: "error",
+        }).catch(() => null);
+        if (!response || response.status === 403 || response.status >= 500) break;
+        if (!response.ok) throw new Error("对象服务拒绝上传");
+        etag = response.headers.get("ETag");
+      }
+      if (!etag) throw new Error("对象服务未返回分片 ETag");
+      etags.push(etag);
+      start += part.size;
+      progress(Math.floor((100 * start) / file.size));
+    }
+    if (start !== file.size) continue;
+    const result = await api("ManageStorage", {
+      action: "confirm",
+      upload_id: grant.upload_id,
+      etags,
+    });
+    const out = JSON.parse(result.json);
+    if (!out.file_url) throw new Error("文件仍在确认中");
+    return out.file_url;
+  }
+  throw new Error("上传中断，请重新选择文件");
+}
+
 export default {
   data: () => ({
     scopes: { im: "IM 文件", admin: "后台公开资源" },
@@ -495,12 +557,20 @@ export default {
       }
     },
     async download() {
-      const file = this.inspected;
+      let file = this.inspected;
       if (this.busy || !file?.decrypt_key) return;
       this.busy = "download";
       this.error = "";
       try {
         if (!crypto.subtle) throw new Error("请使用 HTTPS 打开管理后台");
+        if (Number(file.expires_at) <= Date.now() / 1000) {
+          const response = await api("ManageStorage", {
+            action: "inspect",
+            file_id: file.file_id,
+            reason: this.accessReason,
+          });
+          file = JSON.parse(response.json).asset;
+        }
         const raw = (value) =>
           Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
         const enc = file.encryption;
@@ -513,8 +583,7 @@ export default {
           size > 100 * 1024 * 1024
         )
           throw new Error("不支持的文件格式");
-        const response = await fetch(file.file_url, {
-          headers: file.download_auth.headers,
+        const response = await fetch(objectUrl(file.file_url), {
           credentials: "omit",
           redirect: "error",
           cache: "no-store",
@@ -581,42 +650,9 @@ export default {
       try {
         if (!file.size || file.size > 100 * 1024 * 1024)
           throw new Error("文件大小须在 1 字节到 100 MiB 之间");
-        const grant = JSON.parse(
-          (
-            await api("ManageStorage", {
-              action: "apply",
-              request_id: Array.from(
-                crypto.getRandomValues(new Uint8Array(16)),
-                (b) => b.toString(16).padStart(2, "0")
-              ).join(""),
-              size: file.size,
-              media_type: file.type || "application/octet-stream",
-            })
-          ).json
-        );
-        let start = 0;
-        for (const part of grant.parts) {
-          const response = await fetch(part.upload_url, {
-            method: "PUT",
-            headers: { Authorization: part.authorization },
-            body: file.slice(start, start + part.size),
-            credentials: "omit",
-            redirect: "error",
-          });
-          if (!response.ok) throw new Error("上传中断，请重新选择文件");
-          start += part.size;
-          this.progress = Math.floor((100 * start) / file.size);
-        }
-        const out = JSON.parse(
-          (
-            await api("ManageStorage", {
-              action: "confirm",
-              upload_id: grant.upload_id,
-            })
-          ).json
-        );
-        if (!out.file_url) throw new Error("文件仍在确认中");
-        this.publicUrl = out.file_url;
+        this.publicUrl = await uploadPublicFile(file, (value) => {
+          this.progress = value;
+        });
       } catch (e) {
         this.error = e.message;
       } finally {
