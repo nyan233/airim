@@ -217,7 +217,7 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 首版内置 `cronjob.probe` 连通性检查。如何试跑、接入业务执行器及验证主节点切换，见 [cronjob 接入说明](service/cronjob/README.md)。
 
-[master 选主包](master.md)独立提供任期管理和租约失效通知。需要单主执行的秒级或毫秒级任务可在任期内使用进程内定时器。现有任务仅作[现状盘点](cronjob.md#现有任务盘点)，是否保留及如何调度待逐项评估。
+[master 选主包](master.md)独立提供任期管理和租约失效通知。需要单主执行的秒级或毫秒级任务可在任期内使用进程内定时器。[任务盘点](cronjob.md#现有任务盘点)列出已经接入的消息流收尾、上传过期计划及其余服务的事件和恢复机制。
 
 ## 服务发现
 
@@ -239,7 +239,7 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 管理员通过 `admin → storage` 维护 [metakv 中的 JSON 配置](../docs/STORAGE.md#storage-后端配置与文件定位)，各副本用 `config.NewJsonConfig` 订阅。更换写入目标只影响新申请的上传，已有文件和在途任务保留原位置。
 
-[Swarm 部署](deploy/README.md#seaweedfs-与-s3-部署)中，`storage` 不持有本地文件卷。每个副本从 PostgreSQL 的 `storage_uploads` 读取任务，使用版本号条件更新并在确认或超时时提交事件。`storage_upload_outbox` 持久化待发送事件。业务令牌和文件授权头分别使用，客户端不能直接调用基础设施 RPC。
+[Swarm 部署](deploy/README.md#seaweedfs-与-s3-部署)中，`storage` 不持有本地文件卷。每个副本从 PostgreSQL 的 `storage_uploads` 读取任务，使用版本号条件更新，在确认或过期提交后向 `storage.uploads` 发布通知。`storage_upload_outbox` 仅暂存未确认的事件。Media 收到通知后直接开始验证，`media.recover_uploads` 每 5 分钟补查遗漏和中断的任务。业务令牌和文件授权头分别使用，客户端不能直接调用基础设施 RPC。
 
 [头像上传](../service/user/README.md#头像上传流程)由 `user` 调用 `media.PreUpload`。普通文件用服务端生成的文件密钥在客户端加密，PUT 到指定 URL。写入授权最长 15 分钟，重新申请不改变 24 小时的截止时间。GET、HEAD 和单段 Range 使用固定的 `Authorization` 下载头。缩略图与后台公开文件只需 URL。
 
