@@ -151,9 +151,9 @@ func TestComposeAdminWeb(t *testing.T) {
 		return body
 	}
 
-	index := get(admin, "/admin/", http.StatusOK, "text/html")
-	get(business, "/admin/", http.StatusNotFound, "")
-	assets := regexp.MustCompile(`(?:src|href)="(/admin/assets/[^"]+\.(js|css))"`).FindAllSubmatch(index, -1)
+	index := get(admin, "/static/adminweb/", http.StatusOK, "text/html")
+	get(business, "/static/adminweb/", http.StatusNotFound, "")
+	assets := regexp.MustCompile(`(?:src|href)="(/static/adminweb/assets/[^"]+\.(js|css))"`).FindAllSubmatch(index, -1)
 	kinds := map[string]string{"js": "text/javascript", "css": "text/css"}
 	seen := make(map[string]bool, len(kinds))
 	for _, asset := range assets {
@@ -344,14 +344,10 @@ func TestComposeAdminManagement(t *testing.T) {
 	ok(t, business, "user/Login", &userpb.LoginRequest{Account: "root", Password: imPassword}, &userpb.AuthResponse{})
 
 	nodes := &pb.NodesResponse{}
-	monitor := &pb.MonitorIdentityResponse{}
-	ok(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: rootToken}, monitor)
-	if monitor.Role != "Admin" || monitor.Login != fmt.Sprintf("airim-admin-%d", root.Account.Id) {
-		t.Fatal("unexpected root monitoring identity")
-	}
-	ok(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: staffToken}, monitor)
-	if monitor.Role != "Viewer" || monitor.Login != fmt.Sprintf("airim-admin-%d", staffID) {
-		t.Fatal("unexpected read-only monitoring identity")
+	for _, method := range []string{"admin/GetMonitorAccess", "admin/GrafanaAuth"} {
+		if code, _ := admin.post(t, method, &pb.SessionRequest{SessionToken: rootToken}, &pb.EmptyResponse{}); code != http.StatusNotFound {
+			t.Fatalf("monitoring RPC exposed at JSON route %s: %d", method, code)
+		}
 	}
 	trace := &pb.TraceRequest{SessionToken: staffToken, RequestId: "bad id"}
 	recent := &pb.ListRequestTracesRequest{SessionToken: staffToken, Limit: 101}
@@ -432,15 +428,16 @@ func TestComposeAdminManagement(t *testing.T) {
 		t.Fatalf("reset did not restore default limits: %v", reset.GetRoute())
 	}
 
-	// Check independent trace and log grants on the same active session.
+	// Change the role without issuing a new session. Optional monitoring
+	// permissions must never grant access without the base permission.
 	role.Role.ExpectedVersion = assigned.Role.Version
-	role.Role.Permissions = []string{"admin.infra.read", "admin.users.read", "admin.infra.traces.read"}
+	role.Role.Permissions = []string{"admin.infra.read", "admin.monitor.edit", "admin.infra.traces.read"}
 	ok(t, admin, "admin/PutRole", role, assigned)
 	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
 	rejected(t, admin, "admin/ListRequestTraces", recent, &pb.ListRequestTracesResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
 	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	role.Role.ExpectedVersion = assigned.Role.Version
-	role.Role.Permissions = []string{"admin.infra.read", "admin.users.read", "admin.infra.logs.read"}
+	role.Role.Permissions = []string{"admin.users.read", "admin.monitor.admin", "admin.infra.logs.read"}
 	ok(t, admin, "admin/PutRole", role, assigned)
 	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
@@ -449,7 +446,6 @@ func TestComposeAdminManagement(t *testing.T) {
 
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID,
 		ExpectedVersion: binding.Version, Reason: "revoke read access"}, &pb.AccountRoleResponse{})
-	rejected(t, admin, "admin/GetMonitorAccess", &pb.SessionRequest{SessionToken: staffToken}, monitor, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/SetAccountDisabled", &pb.SetAccountDisabledRequest{SessionToken: rootToken,
 		AccountId: root.Account.Id, Disabled: true, Reason: "root protection test"}, &pb.AccountResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))

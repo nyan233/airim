@@ -12,7 +12,7 @@
 
 ## 可观测性
 
-- **Metrics**（`#/metrics`）打开 [Grafana 看板](../../infra/deploy/MONITORING.md)，原 `#/monitor` 书签仍可用。「服务节点 → 发现节点」保留实时指标和指定实例的「历史监控」。未配置 `AIRIM_GRAFANA_URL` 时隐藏 Grafana 入口。Vite 开发服务器仅代理管理 API，完整登录链路请使用构建后的 Node provider。
+- **Metrics**（`#/metrics`）打开 [Grafana 看板](../../infra/deploy/MONITORING.md)，原 `#/monitor` 书签仍可用。「服务节点 → 发现节点」保留实时指标和指定实例的「历史监控」。`web` 在监控启用时向首页注入 `airim-monitor`。完整登录链路使用 Traefik HTTPS 入口。
 - **Traces**（`#/traces`）默认列出最近 24 小时的链路，按最后一次调用完成时间倒序排列，每页 50 条。可选最近 15 分钟、1 小时、24 小时或自定义时段。勾选「包含成功的 MQ 探活」可查看被默认隐藏的健康检查。点击一行打开瀑布图，详情链接固定列表查询时的起止时间。「返回列表」保留原时间选项、页码和位置。也可以输入网关响应头 `X-Request-ID` 精确查询。
   可按服务名、接口关键字、入口耗时范围（毫秒）和错误状态组合筛选。服务和接口匹配同一调用，接口支持 RPC 方法名或 HTTP 路径的部分文字。比如在服务填 `user`，接口填 `ListUsers`，最小耗时填 `100`，即可查找入口耗时至少 100 ms 且调用了 `user.AdminListUsers` 的链路。点击结果会定位到耗时最长的匹配调用。「有错误」包含入口成功、下游失败的请求。「重置筛选」保留当前时间范围。手机上点击「筛选条件」展开。
   展开调用树或点击色条查看调用详情。入口耗时取唯一根调用的耗时，观测跨度覆盖最早开始到最晚结束的调用，包括入口返回后的异步执行。缺父调用、多个根、截断及推算的开始时间会分别提示。
@@ -48,7 +48,7 @@ npm run dev --prefix service/adminweb
 ADMIN_API_URL=http://backend-host:8080 npm run dev --prefix service/adminweb
 ```
 
-打开 http://127.0.0.1:9527/admin/ 。开发服务器将 `/api` 转发至 `http://127.0.0.1:8080`；通过 `ADMIN_API_URL` 环境变量覆盖业务网关地址。页面使用真实管理 API，不包含生产模拟数据。浏览器会话令牌保存在 sessionStorage，页面刷新后通过 `Me` 校验。
+打开 http://127.0.0.1:9527/static/adminweb/ 。开发服务器将 `/api` 转发至 `http://127.0.0.1:8080`；通过 `ADMIN_API_URL` 环境变量覆盖业务网关地址。页面使用真实管理 API，不包含生产模拟数据。浏览器会话令牌保存在 sessionStorage，页面刷新后通过 `Me` 校验。
 
 ## 构建与发布
 
@@ -56,15 +56,11 @@ ADMIN_API_URL=http://backend-host:8080 npm run dev --prefix service/adminweb
 npm run build --prefix service/adminweb
 ```
 
-编译结果位于 `service/adminweb/dist/`，不提交到 Git。独立 `service/adminweb/Dockerfile` 构建 adminweb 镜像，Node HTTP provider 托管 `/admin/` 页面；`npm start` 可以本地启动，`PORT` 默认 8080，`ADMINWEB_DIR` 默认 dist。
+编译产物位于 `service/adminweb/dist/`。[web.Dockerfile](../../infra/deploy/web.Dockerfile) 将它和 IM Web 打包到同一个 `ddio/http` 静态服务。生产路径为 `/static/adminweb/`。
 
-Compose 页面入口为 http://127.0.0.1:8082/admin/ 。浏览器的同源 `/api/` 请求由 provider 通过 HTTP/2 转发到 `ADMIN_API_URL` 指定的统一 gateway（容器内默认 `http://gateway:8080`，使用 h2c）。provider 不连接 admin RPC、不注册服务目录、不做业务鉴权。完整链路为 adminweb → gateway → admin，不再部署 admin-gateway。
+本地 Compose 页面位于 http://127.0.0.1:8082/static/adminweb/ 。开发模式只开放管理 API 和页面。监控依赖 [HTTPS、ForwardAuth 与 Grafana Auth Proxy](../../infra/deploy/MONITORING.md)。
 
-管理员请求仅通过 `ADMIN_SESSION_ID` Header 携带会话，IM 客户端使用 `IM_SESSION_ID`。HTTP 请求体中的 session_token 不作为凭据。provider 不记录会话，透传请求 ID、429/503 和 Retry-After。页面采用 hash 路由和同源 CSP。
-
-provider 会覆盖 X-Forwarded-For 为连接来源；若匿名限流需要按浏览器 IP 区分，配置 gateway 的可信代理 CIDR 为实际 provider 网络范围，不能信任公网任意来源。未配置时匿名额度按 provider 的连接 IP 计算。
-
-`web/` 保留此前的静态界面源码作参考，当前 Docker 构建使用 `src/` 编译产物。
+Traefik 将 `/api/admin/` 转到 gateway。管理 API 读取 `ADMIN_SESSION_ID`。登录和改密时 gateway 在同一响应设置限于 `/grafana/` 的加密 Cookie，退出时清除。看板在独立标签页直接打开，每次请求均重查管理员会话和权限。
 
 ## 验证
 

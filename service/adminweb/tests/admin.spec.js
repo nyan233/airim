@@ -136,7 +136,7 @@ test("recent traces page by request and retain the current page when opening a w
   } });
   const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
   await login(page);
-  await page.goto("/admin/#/traces");
+  await page.goto("/static/adminweb/#/traces");
   const links = page.locator(".trace-row");
   await expect(links).toHaveCount(50);
   expect(pages()[0]).toMatchObject({ cursor: "", limit: 50, include_probes: false });
@@ -186,7 +186,7 @@ test("trace time presets, custom interval and probe visibility work with an empt
   } });
   const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
   await login(page);
-  await page.goto("/admin/#/traces");
+  await page.goto("/static/adminweb/#/traces");
   await expect(page.getByText("没有匹配的链路")).toBeVisible();
   const select = async text => {
     await page.locator(".time-range .el-select").click();
@@ -232,7 +232,7 @@ test("trace filters page on the applied criteria and open the matched downstream
   } });
   const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
   await login(page);
-  await page.goto("/admin/#/traces?range=1h");
+  await page.goto("/static/adminweb/#/traces?range=1h");
   await expect(page.locator(".trace-row")).toBeVisible();
   await page.getByPlaceholder("全部服务").fill("mqtt");
   const method = page.getByPlaceholder("RPC 方法或 HTTP 路径关键字");
@@ -284,7 +284,7 @@ test("mobile trace filters validate duration and distinguish zero from omitted b
   const requests = await mock(page);
   const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
   await login(page);
-  await page.goto("/admin/#/traces");
+  await page.goto("/static/adminweb/#/traces");
   await expect(page.getByText("没有匹配的链路")).toBeVisible();
   const toggle = page.getByRole("button", { name: /筛选条件/ });
   await toggle.click();
@@ -325,7 +325,7 @@ test("clock alignment is reversible and preserves downstream timing and the node
     return { spans: [gateway, asyncCall, rpc] };
   } });
   await login(page);
-  await page.goto("/admin/#/traces?request_id=ahead&call_id=2");
+  await page.goto("/static/adminweb/#/traces?request_id=ahead&call_id=2");
   await expect(page.locator(".clock-note")).toContainText("节点时钟存在偏差");
   await expect(page.locator(".summary")).toContainText("14 ms");
   await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
@@ -335,12 +335,12 @@ test("clock alignment is reversible and preserves downstream timing and the node
   await expect(page.locator(".span-detail")).toContainText("22 ms / 6 ms");
   await page.getByRole("button", {name:"对齐时间轴"}).click();
   await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
-  await page.goto("/admin/#/traces?request_id=behind&call_id=2");
+  await page.goto("/static/adminweb/#/traces?request_id=behind&call_id=2");
   await expect(page.locator(".summary")).not.toContainText("14 ms");
   await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
   await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /left: 20%/);
   await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /width: 60%/);
-  await page.goto("/admin/#/traces?request_id=two-workers&call_id=3");
+  await page.goto("/static/adminweb/#/traces?request_id=two-workers&call_id=3");
   await expect(page.locator(".span-detail")).toContainText("4 ms / 2 ms");
   await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /left: 40%/);
   await page.getByRole("button", {name:"查看原始时间轴"}).click();
@@ -415,7 +415,7 @@ test("log filters, cursor reset and historical trace link", async ({ page }) => 
     return r;
   } });
   await login(page);
-  await page.goto("/admin/#/logs?range=custom&start_time=2026-12-23T00:00:00.000Z&end_time=2026-12-23T02:00:00.000Z");
+  await page.goto("/static/adminweb/#/logs?range=custom&start_time=2026-12-23T00:00:00.000Z&end_time=2026-12-23T02:00:00.000Z");
   await page.getByRole("button", { name: "下一页" }).click();
   await expect(page.locator(".message")).toContainText("第二页");
   await page.getByPlaceholder("全部服务").fill("mqtt");
@@ -444,7 +444,7 @@ test("observability distinguishes no data, invalid ID, and permission denial", a
     return r;
   } });
   await login(page);
-  await page.goto("/admin/#/logs?request_id=blocked-request");
+  await page.goto("/static/adminweb/#/logs?request_id=blocked-request");
   await expect(page.getByText("没有匹配的日志")).toBeVisible();
   await page.getByRole("link", {name:"查看链路", exact:true}).click();
   await expect(page.getByText("当前账号没有执行该操作的权限")).toBeVisible();
@@ -458,7 +458,7 @@ test("observability distinguishes no data, invalid ID, and permission denial", a
   await expect(page.getByText("当前账号没有执行该操作的权限")).toHaveCount(0);
 });
 async function login(page) {
-  await page.goto("/admin/");
+  await page.goto("/static/adminweb/");
   await page.getByPlaceholder("输入管理员账号").fill("root");
   await page
     .getByPlaceholder("输入密码", { exact: true })
@@ -485,9 +485,9 @@ test("slow trace responses cannot replace a newer request and malformed graphs r
     ] };
   }});
   await login(page);
-  await page.goto("/admin/#/traces?request_id=old-request");
+  await page.goto("/static/adminweb/#/traces?request_id=old-request");
   await expect.poll(() => requests.some(r => r.method === "QueryRequestTrace")).toBe(true);
-  await page.goto("/admin/#/traces?request_id=new-request");
+  await page.goto("/static/adminweb/#/traces?request_id=new-request");
   await expect(page.locator(".span-row")).toHaveCount(4);
   await expect(page.getByText(/调用关系存在循环/)).toContainText("多个根调用");
   const done = page.waitForResponse(r => r.url().endsWith("/QueryRequestTrace"));
@@ -498,26 +498,25 @@ test("slow trace responses cannot replace a newer request and malformed graphs r
   await expect(page.getByText("mqtt.Push")).toHaveCount(0);
 });
 
-test("monitor links use scoped sessions and preserve node filters on desktop and mobile", async ({ page }) => {
+test("monitor links open directly and preserve node filters on desktop and mobile", async ({ page }) => {
   await mock(page);
-  await page.route("**/admin/", async route => {
+  await page.route("**/static/adminweb/", async route => {
     const response = await route.fetch();
     const html = (await response.text()).replace("</head>", '<meta name="airim-monitor" content="enabled"></head>');
     await route.fulfill({ response, body: html });
   });
   let denied = false;
   await page.context().route("**/grafana/**", async route => {
-    if (route.request().url().endsWith("/session")) {
-      expect(route.request().headers().admin_session_id).toBe("test-session");
-      return route.fulfill({status: denied ? 403 : 204});
-    }
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().url()).not.toContain("test-session");
+    if (denied) return route.fulfill({ status: 403, contentType: "text/plain", body: "Forbidden" });
     expect(route.request().headers().admin_session_id).toBeUndefined();
     return route.fulfill({ contentType: "text/html", body: "<h1>Grafana</h1>" });
   });
   await login(page);
   await page.getByText("Metrics", {exact: true}).click();
   await expect(page).toHaveURL(/#\/metrics$/);
-  await page.goto("/admin/#/monitor");
+  await page.goto("/static/adminweb/#/monitor");
   await expect(page).toHaveURL(/#\/metrics$/);
   await expect(page.locator(".board")).toHaveCount(12);
   await page.screenshot({path: "test-results/monitor.png", fullPage: true});
@@ -533,7 +532,7 @@ test("monitor links use scoped sessions and preserve node filters on desktop and
     await tab.close();
   }
   await page.screenshot({path:"test-results/monitor-mobile.png", fullPage:true});
-  await page.goto("/admin/#/services");
+  await page.goto("/static/adminweb/#/services");
   await page.getByRole("button", {name: /发现节点/}).first().click();
   const node = page.getByRole("button", {name:"历史监控"});
   const target = page.context().waitForEvent("page");
@@ -543,8 +542,11 @@ test("monitor links use scoped sessions and preserve node filters on desktop and
   expect(tab.url()).toContain("var-service=user&var-instance=node-01");
   await tab.close();
   denied = true;
+  const deniedPage = page.context().waitForEvent("page");
   await node.click();
-  await expect(page.getByText(/没有监控访问权限/)).toBeVisible();
+  const rejected = await deniedPage;
+  await expect(rejected.locator("body")).toContainText("Forbidden");
+  await rejected.close();
   await expect(page.getByText("node-01", {exact:true})).toBeVisible();
 });
 
@@ -595,7 +597,7 @@ test("forced password change and non-root access", async ({ page }) => {
       must_change_password: true,
     },
   });
-  await page.goto("/admin/");
+  await page.goto("/static/adminweb/");
   await page.getByPlaceholder("输入管理员账号").fill("operator");
   await page
     .getByPlaceholder("输入密码", { exact: true })
@@ -636,7 +638,7 @@ test("operations, versioned configuration and permission error", async ({
     ["logs", "Logs"],
     ["config", "服务配置"],
   ]) {
-    await page.goto("/admin/#/" + id);
+    await page.goto("/static/adminweb/#/" + id);
     await expect(
       page.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
@@ -650,7 +652,7 @@ test("operations, versioned configuration and permission error", async ({
   expect(
     requests.find((r) => r.method === "PutServiceConfig").body.expected_version,
   ).toBe(7);
-  await page.goto("/admin/#/services");
+  await page.goto("/static/adminweb/#/services");
   await page
     .getByRole("button", { name: /发现节点/ })
     .first()
@@ -690,10 +692,10 @@ test("mobile navigation, restricted routes and expired sessions", async ({
   await expect(page.locator(".sidebar-container")).not.toHaveClass(
     /mobile-open/,
   );
-  await page.goto("/admin/#/config");
+  await page.goto("/static/adminweb/#/config");
   await expect(page.getByText("此页面仅根管理员可访问")).toBeVisible();
   expired = true;
-  await page.goto("/admin/#/users");
+  await page.goto("/static/adminweb/#/users");
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   await page.screenshot({
     path: "test-results/mobile-login.png",
@@ -1045,7 +1047,7 @@ test("SQL console is root-only on direct navigation", async ({ page }) => {
   const requests = await mock(page, { account: { account: "operator", root: false } });
   await login(page);
   await expect(page.locator(".sidebar-container").getByText("SQL 控制台")).toHaveCount(0);
-  await page.goto("/admin/#/sql");
+  await page.goto("/static/adminweb/#/sql");
   await expect(page.getByText("此页面仅根管理员可访问")).toBeVisible();
   expect(requests.some(r => r.method === "ExecuteSQL")).toBe(false);
 });
@@ -1282,7 +1284,7 @@ test("object storage switches new uploads without disclosing credentials", async
     return { version: body.action === "save" ? 3 : 2, json: JSON.stringify(config) };
   }});
   await login(page);
-  await page.goto("/admin/#/storage");
+  await page.goto("/static/adminweb/#/storage");
   await expect(page.getByText("版本 2")).toBeVisible();
   await page.locator(".routes .el-select").first().click();
   await page.locator(".el-select-dropdown:visible").getByText("im-cloud").click();
@@ -1456,7 +1458,7 @@ test("cronjob read-only operators can see history but cannot modify or run", asy
     },
   });
   await login(page);
-  await page.goto("/admin/#/cronjobs");
+  await page.goto("/static/adminweb/#/cronjobs");
   await expect(
     page.getByRole("button", { name: "查看", exact: true }),
   ).toBeVisible();
@@ -1465,4 +1467,46 @@ test("cronjob read-only operators can see history but cannot modify or run", asy
   ).toHaveCount(0);
   await page.getByRole("button", { name: "记录", exact: true }).click();
   await expect(page.getByText("暂无数据")).toBeVisible();
+});
+
+test("public upload refreshes a failed part without sending admin credentials", async ({ page }) => {
+  const put = [];
+  let grants = 0;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method !== "ManageStorage") return response;
+    if (body.action === "apply") {
+      grants++;
+      const url = (number) => page.url().split("/static/")[0] +
+        "/objects/part?X-Amz-Signature=fixture&partNumber=" + number;
+      return { json: JSON.stringify({ upload_id: "task", parts: [
+        { number: 1, size: 3, ...(grants === 1 ? { upload_url: url(1) } : { uploaded: true, etag: '"first"' }) },
+        { number: 2, size: 2, upload_url: url(2) },
+      ] }) };
+    }
+    if (body.action === "confirm") return { json: JSON.stringify({ file_url: "https://objects.example.com/public/done" }) };
+    return { version: 1, json: JSON.stringify({ targets: {}, routes: {} }) };
+  }});
+  await page.route("**/objects/part?*", async (route) => {
+    const req = route.request();
+    expect(req.method()).toBe("PUT");
+    const headers = await req.allHeaders();
+    for (const key of ["admin_session_id", "cookie", "authorization"]) expect(headers[key]).toBeUndefined();
+    put.push(req.postData());
+    await route.fulfill({
+      status: put.length === 2 ? 403 : 200,
+      headers: { ETag: put.length === 1 ? '"first"' : '"second"' },
+      body: "",
+    });
+  });
+  await login(page);
+  await page.goto("/static/adminweb/#/storage");
+  await page.getByLabel("选择公开文件").setInputFiles({
+    name: "example.bin", mimeType: "application/octet-stream", buffer: Buffer.from("abcde"),
+  });
+  await expect(page.getByLabel("公开链接")).toHaveValue("https://objects.example.com/public/done");
+  expect(put).toEqual(["abc", "de", "de"]);
+  const applied = calls.filter(r => r.body.action === "apply");
+  expect(applied).toHaveLength(2);
+  expect(applied[1].body.request_id).toEqual(applied[0].body.request_id);
+  expect(calls.find(r => r.body.action === "confirm").body.etags).toEqual(['"first"', '"second"']);
 });

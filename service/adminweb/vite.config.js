@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue2";
 export default defineConfig({
-  base: "/admin/",
+  base: "/static/adminweb/",
   resolve: {
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.common.js" }],
     dedupe: ["vue"],
