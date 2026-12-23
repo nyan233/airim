@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -42,6 +43,9 @@ func TestSeaweedFSLifecycle(t *testing.T) {
 	s, _, now := testServer(t, repo)
 	t.Setenv("AIRIM_STORAGE_ENDPOINTS", endpoint)
 	s.connections.Clear()
+	s.publicURL = parsed
+	s.read = signingIdentity{os.Getenv("AIRIM_TEST_READ_ID"), os.Getenv("AIRIM_TEST_READ_SECRET")}
+	s.write = signingIdentity{os.Getenv("AIRIM_TEST_WRITE_ID"), os.Getenv("AIRIM_TEST_WRITE_SECRET")}
 	id := "local-im"
 	c := s.snapshot().Value
 	target := c.Targets[id]
@@ -73,33 +77,39 @@ func TestSeaweedFSLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, tc := range []struct {
-		name  string
-		n     int
-		small bool
-	}{{"single-001", 321, false}, {"native-001", partSize + 31, false}, {"compat-001", smallSize + 17, true}} {
-		g, e := s.ApplyUpload(ctx, &pb.ApplyUploadRequest{RequestId: tc.name, Scope: "im", Purpose: "file", ExpectedBytes: int64(tc.n), MediaType: "application/octet-stream", ApplyToken: s.applySecret, SmallParts: tc.small})
+		name string
+		n    int
+	}{{"single-001", 321}, {"native-001", partSize + 31}} {
+		g, e := s.ApplyUpload(ctx, &pb.ApplyUploadRequest{RequestId: tc.name, Scope: "im", Purpose: "file", ExpectedBytes: int64(tc.n), MediaType: "application/octet-stream", ApplyToken: s.applySecret})
 		if e != nil {
 			t.Fatal(e)
 		}
 		data := bytes.Repeat([]byte{1}, tc.n)
 		data[len(data)-1] = 7
 		off := int64(0)
+		confirm := lookupRequest(s, g)
 		for _, p := range g.Parts {
-			if code := send(s, p, data[off:off+p.Size]); code != 201 {
-				t.Fatalf("%s HTTP %d", tc.name, code)
-			}
+			confirm.Etags = append(confirm.Etags, putPartS3(t, p, data[off:off+p.Size]))
 			off += p.Size
 		}
-		out, e := s.ConfirmUpload(ctx, lookupRequest(s, g))
+		out, e := s.ConfirmUpload(ctx, confirm)
 		if e != nil || out.State != "confirmed" {
 			t.Fatalf("confirm %v", e)
 		}
-		w := request(s, "GET", out.FileUrl, "Bearer "+out.DownloadKey, "bytes=-3", nil)
-		if w.Code != 206 || !bytes.Equal(w.Body.Bytes(), data[len(data)-3:]) {
-			t.Fatalf("%s range HTTP %d", tc.name, w.Code)
+		link, e := s.PresignDownload(ctx, lookupRequest(s, g))
+		if e != nil {
+			t.Fatal(e)
 		}
-		if request(s, "HEAD", out.FileUrl, "Bearer "+out.DownloadKey, "", nil).Code != 200 {
-			t.Fatal("HEAD failed")
+		req, _ := http.NewRequestWithContext(ctx, "GET", link.Url, nil)
+		req.Header.Set("Range", "bytes=-3")
+		rsp, e := http.DefaultClient.Do(req)
+		if e != nil {
+			t.Fatal("signed GET failed")
+		}
+		buf, e := io.ReadAll(rsp.Body)
+		rsp.Body.Close()
+		if e != nil || rsp.StatusCode != 206 || !bytes.Equal(buf, data[len(data)-3:]) {
+			t.Fatalf("%s range HTTP %d", tc.name, rsp.StatusCode)
 		}
 		m, e := repo.find(ctx, g.UploadId, "")
 		if e != nil {
@@ -120,10 +130,44 @@ func TestSeaweedFSLifecycle(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	g := apply(t, s, "incomplete-001", partSize+1)
-	if send(s, g.Parts[0], make([]byte, partSize)) != 201 {
-		t.Fatal("partial upload")
+	if public := os.Getenv("AIRIM_TEST_PUBLIC_BUCKET"); public != "" {
+		t.Setenv("AIRIM_STORAGE_PUBLIC_BUCKET", public)
+		if _, e = sdk.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: &public}); e != nil {
+			t.Fatal(e)
+		}
+		defer func() {
+			if _, err := sdk.DeleteBucket(context.Background(), &s3.DeleteBucketInput{Bucket: &public}); err != nil {
+				t.Error(err)
+			}
+		}()
+		g, err := s.ApplyUpload(ctx, &pb.ApplyUploadRequest{RequestId: "preview-001", Internal: true, Scope: "im", Purpose: "thumbnail", ExpectedBytes: 3, MediaType: "image/jpeg", ApplyToken: s.applySecret})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := lookupRequest(s, g)
+		req.Etags = []string{putPartS3(t, g.Parts[0], []byte("jpg"))}
+		out, err := s.ConfirmUpload(ctx, req)
+		if err != nil || out.FileUrl != endpoint+"/"+public+"/thumb/"+g.UploadId+".file" {
+			t.Fatal("publish", err)
+		}
+		resp, err := http.Get(out.FileUrl)
+		if err != nil {
+			t.Fatal("public GET failed")
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != 200 || string(body) != "jpg" {
+			t.Errorf("preview response %d", resp.StatusCode)
+		}
+		if _, err = s.DeleteObject(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.sweep(ctx, false); err != nil {
+			t.Fatal(err)
+		}
 	}
+	g := apply(t, s, "incomplete-001", partSize+1)
+	putPartS3(t, g.Parts[0], make([]byte, partSize))
 	*now = now.Add(taskLifetime + time.Hour)
 	if e = s.sweep(ctx, true); e != nil {
 		t.Fatal(e)
@@ -135,4 +179,17 @@ func TestSeaweedFSLifecycle(t *testing.T) {
 	if e != nil || m.Cleanup || m.State != "expired" {
 		t.Fatalf("abort failed %v", e)
 	}
+}
+func putPartS3(t *testing.T, p *pb.Part, data []byte) string {
+	t.Helper()
+	req, _ := http.NewRequestWithContext(t.Context(), "PUT", p.UploadUrl, bytes.NewReader(data))
+	res, e := http.DefaultClient.Do(req)
+	if e != nil {
+		t.Fatal("signed PUT failed")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("ETag") == "" {
+		t.Fatalf("signed PUT status %d", res.StatusCode)
+	}
+	return res.Header.Get("ETag")
 }
