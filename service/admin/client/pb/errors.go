@@ -50,6 +50,13 @@ func (r *PermissionStatusResponse) RPCError() error     { return r.GetStatus().R
 func (r *PermissionStatusResponse) SetStatus(s *Status) { r.Status = s }
 func (r *LogsResponse) RPCError() error                 { return r.GetStatus().RPCError() }
 func (r *LogsResponse) SetStatus(s *Status)             { r.Status = s }
+func (r *TraceResponse) RPCError() error                { return r.GetStatus().RPCError() }
+func (r *TraceResponse) SetStatus(s *Status)            { r.Status = s }
+func (r *QueryLogsResponse) RPCError() error            { return r.GetStatus().RPCError() }
+func (r *QueryLogsResponse) SetStatus(s *Status)        { r.Status = s }
+
+func (r *ListRequestTracesResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *ListRequestTracesResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *InvitationCodesResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *InvitationCodesResponse) SetStatus(s *Status) { r.Status = s }

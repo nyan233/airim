@@ -92,7 +92,7 @@ func (c *Client) Children(ctx context.Context, reqID, callID string, opts Option
 	if err != nil {
 		return Page{}, err
 	}
-	if !validCallID(callID) {
+	if !ValidCallID(callID) {
 		return Page{}, errors.New("call ID must be a nonzero decimal uint64")
 	}
 	return c.query(ctx, query+` call_from_id:="`+callID+`"`, opts)
@@ -105,7 +105,7 @@ func requestFilter(reqID string) (string, error) {
 	return `req_id:="` + reqID + `"`, nil
 }
 
-func validCallID(value string) bool {
+func ValidCallID(value string) bool {
 	id, err := strconv.ParseUint(value, 10, 64)
 	return err == nil && id != 0 && strconv.FormatUint(id, 10) == value
 }
@@ -115,7 +115,7 @@ func groupCalls(entries []Entry) []Call {
 	byID := make(map[string]int)
 	for index, entry := range entries {
 		id := entry["call_id"]
-		if !validCallID(id) {
+		if !ValidCallID(id) {
 			continue
 		}
 		at, ok := byID[id]
@@ -156,6 +156,10 @@ func (c *Client) query(ctx context.Context, filter string, opts Options) (Page, 
 	}
 	// Fetch one extra row to tell the caller whether part of a trace was omitted.
 	query := fmt.Sprintf("%s | sort by (_time) limit %d", filter, opts.Limit+1)
+	return c.execute(ctx, query, opts)
+}
+
+func (c *Client) execute(ctx context.Context, query string, opts Options) (Page, error) {
 	data := url.Values{
 		"query": {query},
 		"start": {opts.Start.UTC().Format(time.RFC3339Nano)},

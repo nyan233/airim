@@ -9,9 +9,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/infra/logging"
+	"github.com/nyan233/airim/infra/rpc/rpcerror"
 
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -19,6 +21,30 @@ import (
 )
 
 type loggingRPC struct{}
+
+func TestObservabilityAccessLogMetadata(t *testing.T) {
+	for _, method := range []string{"admin.ListRequestTraces", "admin.QueryRequestTrace", "admin.QueryLogs", "admin.QueryRequestLogs"} {
+		t.Run(method, func(t *testing.T) {
+			buf := captureLogs(t)
+			ctx := lrpcctx.NewContext(t.Context())
+			ctx.ServiceName = method
+			logger := &accessLog{}
+			logger.Call4S(ctx, []reflect.Value{reflect.ValueOf(ctx), reflect.ValueOf(wrapperspb.String("private-search"))}, nil)
+			status := &rpcerror.Status{Source: "permission", Code: 10006, Message: "private-response"}
+			logger.AfterCall4S(ctx, nil, []reflect.Value{reflect.ValueOf(status), reflect.Zero(errorType)}, nil)
+			record := findRPCRecord(t, buf.Bytes(), method)
+			if record["payload_omitted"] != "observability" || strings.Contains(buf.String(), "private-") {
+				t.Fatal("query payload or raw business message logged")
+			}
+			if record["error_source"] != "permission" || record["error_code"] != float64(10006) || record["status"] != "error" {
+				t.Fatalf("incorrect business status: %v", record)
+			}
+			if _, err := time.Parse(time.RFC3339Nano, record["start_time"].(string)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func (*loggingRPC) Empty(_ *lrpcctx.Context, _ *emptypb.Empty) (*emptypb.Empty, error) {
 	return &emptypb.Empty{}, nil

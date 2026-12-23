@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -77,13 +78,15 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	metricRoute := "unmatched"
 	var logErr error
 	defer func() {
-		g.metrics.observe(metricRoute, responder.statusCode(), time.Since(started))
+		elapsed := time.Since(started)
+		g.metrics.observe(metricRoute, responder.statusCode(), elapsed)
 		attrs := []any{
 			"module", "http",
 			"http_method", r.Method,
 			"http_path", r.URL.Path,
 			"http_status", responder.statusCode(),
-			"duration_ms", float64(time.Since(started)) / float64(time.Millisecond),
+			"start_time", started.UTC().Format(time.RFC3339Nano),
+			"duration_ms", float64(elapsed) / float64(time.Millisecond),
 			"remote_addr", r.RemoteAddr,
 		}
 		if service != "" {
@@ -91,6 +94,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if logErr != nil {
 			attrs = append(attrs, "error", logErr.Error())
+		}
+		if responder.errorCode != 0 {
+			attrs = append(attrs, "error_source", responder.errorSource, "error_code", responder.errorCode)
 		}
 		slog.InfoContext(ctx, "http", attrs...)
 	}()
@@ -201,6 +207,15 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responder.Header().Set("Content-Type", "application/json")
+	// A successful HTTP exchange can carry an unsuccessful business result.
+	if bytes.Contains(response, []byte(`"status"`)) {
+		var envelope struct {
+			Status *gatewaypb.Status `json:"status"`
+		}
+		if jsoncodec.Unmarshal(response, &envelope) == nil && envelope.Status != nil {
+			responder.errorSource, responder.errorCode = envelope.Status.Source, envelope.Status.Code
+		}
+	}
 	_, _ = responder.Write(response)
 }
 
@@ -226,7 +241,9 @@ func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot
 // the real ResponseWriter.
 type statusWriter struct {
 	http.ResponseWriter
-	status int
+	status      int
+	errorSource string
+	errorCode   int32
 }
 
 func (w *statusWriter) WriteHeader(status int) {
@@ -276,7 +293,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	_, _ = w.Write(body)
 }
 
-func writeGatewayStatus(w http.ResponseWriter, status int, code gatewaypb.ErrorCode, message string) {
+func writeGatewayStatus(w *statusWriter, status int, code gatewaypb.ErrorCode, message string) {
+	w.errorSource, w.errorCode = ServiceName, int32(code)
 	body, err := jsoncodec.Marshal(struct {
 		Status *gatewaypb.Status `json:"status"`
 	}{Status: &gatewaypb.Status{Source: ServiceName, Code: int32(code), Message: message}})

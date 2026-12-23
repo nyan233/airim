@@ -84,12 +84,12 @@
             /></router-link></div></el-card
         ><el-card shadow="never" class="note-card"
           ><i class="el-icon-info" />
-          <h3>操作审计</h3>
+          <h3>日志检索</h3>
           <p>
-            按请求 ID 查询调用链和日志，定位管理操作与服务异常。
+            按服务、级别或请求 ID 排查异常，从日志跳转到对应的调用链。
           </p>
           <el-button type="text" @click="$router.push('/logs')"
-            >查看请求日志 <i class="el-icon-right" /></el-button
+            >查看日志 <i class="el-icon-right" /></el-button
         ></el-card>
       </div>
     </div>
@@ -110,7 +110,7 @@ export default {
       { title: "用户管理", path: "/users", icon: "el-icon-user" },
       { title: "角色权限", path: "/roles", icon: "el-icon-key" },
       { title: "队列设备", path: "/queues", icon: "el-icon-connection" },
-      { title: "请求日志", path: "/logs", icon: "el-icon-document" },
+      { title: "链路追踪", path: "/traces", icon: "el-icon-share" },
     ],
   }),
   computed: {

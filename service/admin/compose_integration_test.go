@@ -301,7 +301,8 @@ func TestComposeAdminManagement(t *testing.T) {
 	role := &pb.PutRoleRequest{SessionToken: rootToken, Reason: "integration test role",
 		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read", "admin.cronjob.read"}},
 	}
-	ok(t, admin, "admin/PutRole", role, &pb.RoleResponse{})
+	assigned := &pb.RoleResponse{}
+	ok(t, admin, "admin/PutRole", role, assigned)
 	rejected(t, admin, "admin/PutRole", role, &pb.RoleResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_VERSION_CONFLICT))
 	rejected(t, admin, "admin/PutRole", &pb.PutRoleRequest{SessionToken: staffToken, Role: role.Role, Reason: role.Reason}, &pb.RoleResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
 	binding := &pb.AccountRoleResponse{}
@@ -352,6 +353,12 @@ func TestComposeAdminManagement(t *testing.T) {
 	if monitor.Role != "Viewer" || monitor.Login != fmt.Sprintf("airim-admin-%d", staffID) {
 		t.Fatal("unexpected read-only monitoring identity")
 	}
+	trace := &pb.TraceRequest{SessionToken: staffToken, RequestId: "bad id"}
+	recent := &pb.ListRequestTracesRequest{SessionToken: staffToken, Limit: 101}
+	logs := &pb.QueryLogsRequest{SessionToken: staffToken, StartTime: "invalid"}
+	rejected(t, admin, "admin/ListRequestTraces", recent, &pb.ListRequestTracesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	ok(t, admin, "admin/DiscoverService", &pb.DiscoverServiceRequest{SessionToken: staffToken, Service: "user"}, nodes)
 	if len(nodes.Nodes) == 0 {
 		t.Fatal("discovery did not return the user node")
@@ -424,6 +431,21 @@ func TestComposeAdminManagement(t *testing.T) {
 	if reset.GetRoute().GetOverridden() || !proto.Equal(reset.GetRoute().GetEffectiveLimit(), send.GetDefaultLimit()) {
 		t.Fatalf("reset did not restore default limits: %v", reset.GetRoute())
 	}
+
+	// Check independent trace and log grants on the same active session.
+	role.Role.ExpectedVersion = assigned.Role.Version
+	role.Role.Permissions = []string{"admin.infra.read", "admin.users.read", "admin.infra.traces.read"}
+	ok(t, admin, "admin/PutRole", role, assigned)
+	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
+	rejected(t, admin, "admin/ListRequestTraces", recent, &pb.ListRequestTracesResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
+	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	role.Role.ExpectedVersion = assigned.Role.Version
+	role.Role.Permissions = []string{"admin.infra.read", "admin.users.read", "admin.infra.logs.read"}
+	ok(t, admin, "admin/PutRole", role, assigned)
+	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
+	rejected(t, admin, "admin/ListRequestTraces", recent, &pb.ListRequestTracesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	ok(t, admin, "admin/ListUsers", listUsers, &pb.UsersResponse{})
 
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID,
 		ExpectedVersion: binding.Version, Reason: "revoke read access"}, &pb.AccountRoleResponse{})

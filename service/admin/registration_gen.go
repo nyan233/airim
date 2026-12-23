@@ -73,6 +73,9 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "GetMQTTStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetPermissionStatus", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "QueryRequestLogs", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "QueryRequestTrace", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListRequestTraces", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "QueryLogs", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetServiceConfig", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "PutServiceConfig", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListGatewayRoutes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -257,6 +260,21 @@ func (m *rpcHandlers) GetPermissionStatus(ctx *lrpcctx.Context, req *pb.SessionR
 
 func (m *rpcHandlers) QueryRequestLogs(ctx *lrpcctx.Context, req *pb.LogsRequest) (*pb.LogsResponse, error) {
 	response, err := m.server.QueryRequestLogs(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) QueryRequestTrace(ctx *lrpcctx.Context, req *pb.TraceRequest) (*pb.TraceResponse, error) {
+	response, err := m.server.QueryRequestTrace(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListRequestTraces(ctx *lrpcctx.Context, req *pb.ListRequestTracesRequest) (*pb.ListRequestTracesResponse, error) {
+	response, err := m.server.ListRequestTraces(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) QueryLogs(ctx *lrpcctx.Context, req *pb.QueryLogsRequest) (*pb.QueryLogsResponse, error) {
+	response, err := m.server.QueryLogs(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

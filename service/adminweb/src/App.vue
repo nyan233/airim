@@ -159,7 +159,7 @@
         <router-link
           v-for="tag in visited"
           :key="tag.id"
-          :to="'/' + tag.id"
+          :to="tag.fullPath || '/' + tag.id"
           :class="{ active: $route.meta.id === tag.id }"
           ><span v-if="$route.meta.id === tag.id" class="tag-dot"></span
           >{{ tag.title
@@ -221,7 +221,12 @@ export default {
       immediate: true,
       handler(route) {
         document.title = `${route.meta.title || "工作台"} · airim 管理台`;
-        if (route.meta.id && !this.visited.some((p) => p.id === route.meta.id))
+        if (route.meta.group === "可观测性") {
+          const index = this.visited.findIndex((p) => p.id === route.meta.id);
+          const tag = { ...route.meta, fullPath: route.fullPath };
+          if (index < 0) this.visited.push(tag);
+          else this.$set(this.visited, index, tag);
+        } else if (route.meta.id && !this.visited.some((p) => p.id === route.meta.id))
           this.visited.push(route.meta);
       },
     },
@@ -273,7 +278,7 @@ export default {
           account: r.account,
         });
         this.credentials.password = "";
-        this.home();
+        if (this.$route.meta.group !== "可观测性") this.home();
       } catch (e) {
         this.error = e.message;
       } finally {

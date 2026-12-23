@@ -1,6 +1,6 @@
 # Grafana 监控
 
-管理员登录后，从「系统运维 → 监控中心」选择看板。也可以在「服务节点」选择实例，点「历史监控」查看最近一小时。Grafana 每 30 秒刷新，Prometheus 每 15 秒采集。尚无请求的接口不会产生延迟分布。看板中的采集状态只覆盖已经发现的实例，需同时核对编排系统的副本数。
+管理员登录后，从「可观测性 → Metrics」选择看板。也可以在「服务节点」选择实例，点「历史监控」查看最近一小时。Grafana 每 30 秒刷新，Prometheus 每 15 秒采集。尚无请求的接口不会产生延迟分布。看板中的采集状态只覆盖已经发现的实例，需同时核对编排系统的副本数。
 
 | 看板 | 重点 |
 | --- | --- |
@@ -69,7 +69,7 @@ adminweb 仅在配置 `AIRIM_GRAFANA_URL` 后开放监控入口。浏览器以�
 | 另有 `admin.monitor.edit` | Editor |
 | 另有 `admin.monitor.admin` 或已改密的 root | Admin |
 
-代理仅将 `airim-admin-<账号 ID>` 与组织角色注入 [Auth Proxy](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/auth-proxy/) 请求头。Grafana 所在网络只接入受信组件。可通过 `AIRIM_GRAFANA_PROXY_CIDRS` 进一步限制 Swarm 的代理来源，填写 Grafana 实际看到的 IP 或网段。不要把此网络作为通用接入网络。Viewer 可对可见数据源执行查询，默认只预置 Prometheus。日志仍经 admin 校验 `admin.infra.logs.read` 后查询。
+代理仅将 `airim-admin-<账号 ID>` 与组织角色注入 [Auth Proxy](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/auth-proxy/) 请求头。Grafana 所在网络只接入受信组件。可通过 `AIRIM_GRAFANA_PROXY_CIDRS` 进一步限制 Swarm 的代理来源，填写 Grafana 实际看到的 IP 或网段。不要把此网络作为通用接入网络。Viewer 可对可见数据源执行查询，默认只预置 Prometheus。Traces 和 Logs 独立使用 [VictoriaLogs](../logging.md#63-管理平台查询)，admin 分别校验 `admin.infra.traces.read` 和 `admin.infra.logs.read`。
 
 ## 验收
 

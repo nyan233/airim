@@ -130,6 +130,18 @@ service admin {
   rpc QueryRequestLogs(LogsRequest) returns (LogsResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc QueryRequestTrace(TraceRequest) returns (TraceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "observability.go";
+  }
+  rpc ListRequestTraces(ListRequestTracesRequest) returns (ListRequestTracesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "observability.go";
+  }
+  rpc QueryLogs(QueryLogsRequest) returns (QueryLogsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "observability.go";
+  }
   rpc GetServiceConfig(GetServiceConfigRequest) returns (ServiceConfigResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -361,4 +373,92 @@ message CronJobResponse {
   airim.infra.cronjob.Response result = 2;
   bool can_write = 3;
   bool can_run = 4;
+}
+
+// Optional RFC3339 time bounds. A request ID may have multiple roots.
+message TraceRequest {
+  string session_token = 1;
+  string request_id = 2;
+  string start_time = 3;
+  string end_time = 4;
+}
+// IDs are decimal strings. Offsets retain sub-millisecond precision in browsers.
+message TraceSpan {
+  string call_id = 1;
+  string call_from_id = 2;
+  string service = 3;
+  string instance = 4;
+  string from_service = 5;
+  string rpc_method = 6;
+  string http_method = 7;
+  string http_path = 8;
+  uint32 http_status = 9;
+  string status = 10;
+  string error_source = 11;
+  int32 error_code = 12;
+  string start_time = 13;
+  double offset_ms = 14;
+  double duration_ms = 15;
+  bool parent_missing = 16;
+  bool estimated_start = 17;
+}
+message TraceResponse {
+  airim.common.Status status = 1;
+  repeated TraceSpan spans = 2;
+  bool truncated = 3;
+  uint32 skipped = 4;
+}
+message ListRequestTracesRequest {
+  string session_token = 1;
+  string start_time = 2;
+  string end_time = 3;
+  uint32 limit = 4;
+  string cursor = 5;
+  bool include_probes = 6;
+  // Service and operation must match the same span. Operation is a literal
+  // case-insensitive substring of an RPC method or HTTP path.
+  string service = 7;
+  string operation = 8;
+  // Inclusive bounds on the single root's duration in milliseconds.
+  optional double min_duration_ms = 9;
+  optional double max_duration_ms = 10;
+  // True if any span failed, false if none failed. Omit for all traces.
+  optional bool has_error = 11;
+}
+// One row per request ID. The latest root may be absent from the time window.
+message TraceSummary {
+  string request_id = 1;
+  string last_seen = 2;
+  TraceSpan entry = 3;
+  uint32 span_count = 4;
+  uint32 error_count = 5;
+  uint32 root_count = 6;
+  // Longest matching call when filtering by service or operation.
+  TraceSpan matched_span = 7;
+}
+message ListRequestTracesResponse {
+  airim.common.Status status = 1;
+  repeated TraceSummary traces = 2;
+  string next_cursor = 3;
+  bool truncated = 4;
+}
+message QueryLogsRequest {
+  string session_token = 1;
+  string start_time = 2;
+  string end_time = 3;
+  string service = 4;
+  string instance = 5;
+  string level = 6;
+  string request_id = 7;
+  string call_id = 8;
+  string keyword = 9;
+  bool include_access = 10;
+  uint32 limit = 11;
+  string cursor = 12;
+}
+message QueryLogsResponse {
+  airim.common.Status status = 1;
+  repeated LogEntry entries = 2;
+  string next_cursor = 3;
+  bool truncated = 4;
 }

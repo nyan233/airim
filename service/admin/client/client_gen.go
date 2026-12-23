@@ -311,6 +311,30 @@ func (c *Client) QueryRequestLogs(ctx context.Context, req *pb.LogsRequest) (*pb
 	return response, nil
 }
 
+func (c *Client) QueryRequestTrace(ctx context.Context, req *pb.TraceRequest) (*pb.TraceResponse, error) {
+	response := new(pb.TraceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "QueryRequestTrace", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ListRequestTraces(ctx context.Context, req *pb.ListRequestTracesRequest) (*pb.ListRequestTracesResponse, error) {
+	response := new(pb.ListRequestTracesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListRequestTraces", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) QueryLogs(ctx context.Context, req *pb.QueryLogsRequest) (*pb.QueryLogsResponse, error) {
+	response := new(pb.QueryLogsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "QueryLogs", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetServiceConfig(ctx context.Context, req *pb.GetServiceConfigRequest) (*pb.ServiceConfigResponse, error) {
 	response := new(pb.ServiceConfigResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetServiceConfig", req, response, c.codec); err != nil {

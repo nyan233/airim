@@ -17,6 +17,7 @@ const (
 	rolesRead  = "admin.roles.read"
 	infraRead  = "admin.infra.read"
 	logsRead   = "admin.infra.logs.read"
+	tracesRead = "admin.infra.traces.read"
 )
 
 func audit(ctx context.Context, actor int64, action string, target any, reason string) {

@@ -11,7 +11,6 @@ import (
 	"github.com/nyan233/littlerpc/core/middle/plugin"
 	rpcerror "github.com/nyan233/littlerpc/core/protocol/error"
 	"github.com/prometheus/client_golang/prometheus"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
@@ -85,27 +84,9 @@ func (m *rpcMetrics) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Valu
 	m.active.Dec()
 	m.latency.WithLabelValues(ctx.ServiceName).Observe(time.Since(started).Seconds())
 	result := "ok"
-	if callFailure(results, callErr) != nil || hasResponseError(results) {
+	if callFailure(results, callErr) != nil {
 		result = "error"
 	}
 	m.calls.WithLabelValues(ctx.ServiceName, result).Inc()
 	return nil
-}
-
-func hasResponseError(results []reflect.Value) bool {
-	if len(results) == 0 || !results[0].IsValid() {
-		return false
-	}
-	response := results[0].Interface()
-	if value, ok := response.(interface{ RPCError() error }); ok {
-		msg, isProto := response.(proto.Message)
-		return (!isProto || msg.ProtoReflect().IsValid()) && value.RPCError() != nil
-	}
-	// Database exposes its legacy error envelope as a protobuf failure field.
-	if msg, ok := response.(proto.Message); ok {
-		value := msg.ProtoReflect()
-		field := value.Descriptor().Fields().ByName("failure")
-		return field != nil && value.Has(field)
-	}
-	return false
 }

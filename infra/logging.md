@@ -74,6 +74,9 @@ gateway 接收 HTTP 请求时创建根调用，响应通过 `X-Request-ID` 返�
 | `req_truncated` | boolean | 否 | 请求快照被截断 | `true` |
 | `rsp_truncated` | boolean | 否 | 响应快照被截断 | `true` |
 | `status` | string | 否 | RPC 结果 `ok`/`error` | `ok` |
+| `start_time` | string | 否 | HTTP 或 RPC 调用开始时间，UTC RFC3339Nano | `2026-12-07T01:55:09.3404751Z` |
+| `error_source` | string | 否 | 状态所属服务 | `permission` |
+| `error_code` | number | 否 | 非零公共或业务错误码 | `10006` |
 | `duration_ms` | number | 否 | 耗时（毫秒，允许小数） | `12.5` |
 | `http_method` | string | 否 | HTTP 方法（gateway 访问日志） | `POST` |
 | `http_path` | string | 否 | HTTP 路由模板或路径 | `/api/storage/ApplyUpload` |
@@ -194,7 +197,7 @@ func IsSensitiveKey(key string) bool
 
 1. `rpc.readHeaders` 在设置 `Headers` 的同时调用 `logging.WithRequest(wire, ...)`，把同一组值写入 littlerpc 上下文。
 2. `rpc.writeHeaders` 保持从上下文读取 `Headers`，同时 `logging` 包直接从同一上下文读取 `RequestInfo`，两边共用一份状态，避免日志与 RPC 头不一致。
-3. RPC 访问日志通过 littlerpc 插件钩子实现（与现有 [drain.go](rpc/drain.go) 的 `Call4S`/`AfterCall4S` 同一机制）：进入方法时记录开始时间和请求快照，方法返回后按 info 级别输出一条 `msg=rpc` 日志，字段为 `rpc_method`、`from_service`、`call_id`、`call_from_id`、`req_id`、`duration_ms`、`status`、`req`/`rsp` 及其字节数与截断标记，失败时附 `error`。方法内部的实际错误由调用点按需记录，避免重复 error 噪音。
+3. RPC 访问日志通过 littlerpc 的 `Call4S` 和 `AfterCall4S` 钩子实现。进入方法时记录开始时间和请求快照，方法返回后输出一条 `msg=rpc` 日志，包含方法、调用关系、`start_time`、`duration_ms`、`status` 和允许记录的快照。RPC 指标和访问日志共用错误判断。失败时按 error 级别记录，类型化错误保留 `error_source` 和 `error_code`。gateway 保留 HTTP 状态及响应内的业务错误码。
 4. gateway 从合法的 `X-Request-ID` 取请求 ID，或生成新的随机 ID，并在响应中返回它。入口的 `call_from_id` 为 `0`。gateway 通过 `rpc.StartRootCall` 生成根 `call_id`，再把上下文传给服务发现和业务 RPC。
 5. 未来的业务入口（桌面客户端接入层、WebSocket 网关等）遵循同样规则：入口生成/透传 `req_id` 并设置 `from_service`。
 
@@ -358,6 +361,14 @@ docker compose -f infra/deploy/compose.yaml -f infra/deploy/compose.logs.yaml up
 说明：LogsQL 的过滤语法和 pipes 以 VictoriaLogs 文档为准；上表中的查询在实施时纳入冒烟脚本。
 
 ### 6.3 管理平台查询
+
+管理台通过 [admin 可观测性接口](../service/admin/README.md#可观测性) 查询。Vector 采集的 `module=rpc, _msg=rpc` 和 `module=http, _msg=http` 是调用完成记录。Traces 列表按 `req_id` 聚合这两类记录后分页，详情按同一 ID 读取调用元数据。Logs 默认排除调用完成记录，同一调用内的业务日志仍可检索。查询方法均跳过请求和响应快照，避免将检索内容再次写回日志。
+
+Traces 列表优先从最近的时间段选出候选请求，使用 LogsQL 的 `req_id:in(... | fields req_id)` 在 VictoriaLogs 内传递候选集。外层查询保留游标固定的完整时间窗，先汇总每个请求的入口、匹配调用、Span 数和错误数，再应用筛选条件与分页。只有最后完成时间落入当前批次的请求可以返回，避免跨批次的同一请求重复出现。
+
+首批结果不足一页时，查询会估算剩余时间内符合必要条件的请求数。服务和接口须命中同一调用，根调用耗时和错误可来自其他调用。候选集较小时一次查完，否则逐步扩大时间段。估算时的数量上限仅用于选择查询方式。所有批次共享超时预算，查询失败时整页报错，避免把不完整的结果当作末页。
+
+时间轴采用服务端开始时间和耗时，旧记录以 `_time - duration_ms` 推算开始时间。跨节点时钟偏差可能影响相对位置。正常访问记录需要 info 级别，采集延迟、日志丢失、查询窗口或级别过滤都可能导致链路不全。下方 `ByRequest` 示例供旧版混合接口使用。
 
 管理平台后端在完成自身的访问授权后，使用固定的 VictoriaLogs 内部地址建立客户端。保留调用 ID 的字符串形式，避免浏览器转换为 JavaScript Number 后丢失精度。
 

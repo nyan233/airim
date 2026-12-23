@@ -90,10 +90,9 @@ async function mock(page, options = {}) {
           },
         ],
       },
-      QueryRequestLogs: {
-        calls: [{ call_id: "c1", service: "user" }],
-        entries: [{ fields: { message: "request complete" } }],
-      },
+      QueryLogs: {},
+      ListRequestTraces: {},
+      QueryRequestTrace: {},
       GetServiceConfig: { exists: true, version: 7, json: '{"enabled":true}' },
       PutServiceConfig: { version: 8 },
     };
@@ -103,6 +102,361 @@ async function mock(page, options = {}) {
   });
   return requests;
 }
+
+const traceID = "req-234feb71f71645ab9e65a2ef44b9de8f";
+const callID = "18446744073709551615";
+const traceTime = "2026-12-23T01:20:41.146123456Z";
+const traceSpans = [
+  { call_id: "1", call_from_id: "0", service: "gateway", http_method: "POST", http_path: "/api/message/Send", http_status: 200, duration_ms: 120 },
+  { call_id: "2", call_from_id: "1", service: "message", rpc_method: "message.Send", offset_ms: 5, duration_ms: 105 },
+  { call_id: "3", call_from_id: "2", service: "user", rpc_method: "user.GetProfile", offset_ms: 9, duration_ms: 15 },
+  { call_id: "4", call_from_id: "2", service: "database", rpc_method: "database.Insert", offset_ms: 16, duration_ms: 34 },
+  { call_id: "5", call_from_id: "2", service: "mq", rpc_method: "mq.Publish", offset_ms: 55, duration_ms: 52 },
+  { call_id: callID, call_from_id: "5", service: "mqtt", rpc_method: "mqtt.Push", offset_ms: 76, duration_ms: 64,
+    status: "error", error_source: "mqtt", error_code: 10002, from_service: "mq", instance: "mqtt.1" },
+].map(s => ({ start_time: traceTime, status: "ok", ...s }));
+const logRow = { _time: traceTime, _msg: "设备推送失败", service: "mqtt", instance: "mqtt.1", level: "error",
+  req_id: traceID, call_id: callID, error: "设备离线" };
+
+test("recent traces page by request and retain the current page when opening a waterfall", async ({ page }) => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    request_id: i === 0 ? traceID : "req-" + String(i).padStart(32, "0"),
+    last_seen: traceTime, span_count: 6, root_count: 1, error_count: i === 0 ? 1 : 0,
+    entry: { ...traceSpans[0], duration_ms: 120 / (i + 1) },
+  }));
+  rows[1].entry = traceSpans[2];
+  rows[2] = { request_id: "orphan", span_count: 3, last_seen: traceTime };
+  const requests = await mock(page, { override(method, body, response) {
+    if (method === "ListRequestTraces") {
+      if (body.cursor) return { traces: rows.map(t => ({ ...t, request_id: t.request_id + "-next" })) };
+      return { traces: rows, next_cursor: "page-two" };
+    }
+    if (method === "QueryRequestTrace") return { spans: traceSpans };
+    return response;
+  } });
+  const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
+  await login(page);
+  await page.goto("/admin/#/traces");
+  const links = page.locator(".trace-row");
+  await expect(links).toHaveCount(50);
+  expect(pages()[0]).toMatchObject({ cursor: "", limit: 50, include_probes: false });
+  expect(Date.parse(pages()[0].end_time) - Date.parse(pages()[0].start_time)).toBe(86400000);
+  expect(requests.some(r => r.method === "QueryRequestTrace")).toBe(false);
+  await expect(links.first()).toContainText("1 个错误");
+  await expect(links.first()).toContainText("120 ms");
+  await expect(links.nth(2)).toContainText("未找到根调用");
+  await page.screenshot({ path: "test-results/traces-list.png" });
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.locator(".table-footer")).toContainText("第 2 页");
+  await expect(links.first()).toContainText(traceID + "-next");
+  expect(pages()[1]).toEqual({ ...pages()[0], cursor: "page-two" });
+  const lastID = rows[49].request_id + "-next";
+  await links.last().click();
+  await expect(page.locator(".span-row")).toHaveCount(6);
+  await expect(page.locator(".request-name")).toContainText(lastID);
+  const { start_time, end_time } = pages()[1];
+  expect(requests.find(r => r.method === "QueryRequestTrace").body).toEqual({ request_id: lastID, start_time, end_time });
+  await expect(page).toHaveURL(/range=custom/);
+  await page.getByRole("button", { name: "返回列表" }).click();
+  await expect(page.locator(".time-range .el-input__inner")).toHaveValue("最近 24 小时");
+  await expect(page.locator(".trace-row.visited")).toBeInViewport();
+  await expect(page.locator(".table-footer")).toContainText("第 2 页");
+  expect(pages()).toHaveLength(2);
+  await page.getByRole("button", { name: "上一页" }).click();
+  await expect(links.first()).toContainText(traceID);
+  await expect(links.first()).toBeInViewport();
+  expect(pages()[2]).toEqual(pages()[0]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".main-container")).toHaveCSS("margin-left", "0px");
+  await page.screenshot({ path: "test-results/traces-list-mobile.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await links.first().click();
+  await expect(page.locator(".request-name")).toContainText(traceID);
+  await page.goBack();
+  await expect(links.first()).toBeVisible();
+  expect(pages()).toHaveLength(3);
+});
+
+test("trace time presets, custom interval and probe visibility work with an empty request ID", async ({ page }) => {
+  const requests = await mock(page, { override(method, body, response) {
+    if (method === "ListRequestTraces" && body.include_probes)
+      return { traces: [{ request_id: traceID, last_seen: traceTime, span_count: 1, root_count: 1,
+        entry: { ...traceSpans[2], rpc_method: "mq.GetNodeStatus" } }] };
+    return response;
+  } });
+  const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
+  await login(page);
+  await page.goto("/admin/#/traces");
+  await expect(page.getByText("没有匹配的链路")).toBeVisible();
+  const select = async text => {
+    await page.locator(".time-range .el-select").click();
+    await page.locator(".el-select-dropdown__item:visible").getByText(text, { exact: true }).click();
+  };
+  await select("最近 15 分钟");
+  await expect.poll(() => pages().length).toBe(2);
+  expect(Date.parse(pages()[1].end_time) - Date.parse(pages()[1].start_time)).toBe(900000);
+  await select("自定义");
+  const dates = page.locator("input[type=datetime-local]");
+  await dates.first().fill("2026-12-20T00:15");
+  await dates.last().fill("2026-12-23T01:45");
+  await page.getByRole("button", { name: "查询链路" }).click();
+  await expect(page.getByText(/不超过 24 小时/)).toBeVisible();
+  expect(pages()).toHaveLength(2);
+  await dates.first().fill("2026-12-23T00:15");
+  await page.getByRole("button", { name: "查询链路" }).click();
+  await expect.poll(() => pages().length).toBe(3);
+  await page.getByText("包含成功的 MQ 探活").click();
+  await expect(page.locator(".trace-row")).toContainText("mq.GetNodeStatus");
+  expect(pages()[3]).toEqual({ ...pages()[2], include_probes: true });
+  const { start_time, end_time } = pages()[3];
+  expect(Date.parse(end_time) - Date.parse(start_time)).toBe(5400000);
+  await page.locator(".trace-row").click();
+  await expect(page.getByText("没有匹配的调用")).toBeVisible();
+  expect(requests.find(r => r.method === "QueryRequestTrace").body).toMatchObject({ request_id: traceID, start_time, end_time });
+  await page.getByPlaceholder("输入 request_id").fill("");
+  await page.getByRole("button", { name: "查询链路" }).click();
+  await expect(page.locator(".trace-row")).toBeVisible();
+  expect(pages()).toHaveLength(4);
+});
+
+test("trace filters page on the applied criteria and open the matched downstream call", async ({ page }) => {
+  const requests = await mock(page, { override(method, body, response) {
+    if (method === "ListRequestTraces") return {
+      traces: [{ request_id: body.cursor ? "filtered-2" : traceID, last_seen: traceTime,
+        root_count: 1, span_count: 6, error_count: 1, entry: traceSpans[0],
+        matched_span: body.operation ? traceSpans[5] : undefined }],
+      next_cursor: body.cursor ? "" : "filtered-page",
+    };
+    if (method === "QueryRequestTrace") return { spans: traceSpans };
+    return response;
+  } });
+  const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
+  await login(page);
+  await page.goto("/admin/#/traces?range=1h");
+  await expect(page.locator(".trace-row")).toBeVisible();
+  await page.getByPlaceholder("全部服务").fill("mqtt");
+  const method = page.getByPlaceholder("RPC 方法或 HTTP 路径关键字");
+  await method.fill("Push");
+  await page.getByPlaceholder("最小", { exact: true }).fill("100.25");
+  await page.getByPlaceholder("最大", { exact: true }).fill("150");
+  await page.locator(".list-filters .el-select").click();
+  await page.locator(".el-select-dropdown__item:visible").getByText("有错误", { exact: true }).click();
+  await expect(page.locator(".trace-row .match")).toContainText("mqtt.Push");
+  await expect(page.locator(".trace-row .elapsed")).toContainText("120 ms");
+  await expect(page.locator(".trace-row .match")).toContainText("64 ms");
+  expect(pages()[1]).toMatchObject({ service: "mqtt", operation: "Push", min_duration_ms: 100.25,
+    max_duration_ms: 150, has_error: true, cursor: "" });
+  const filtered = page.url();
+  await method.fill("draft");
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.locator(".trace-row")).toContainText("filtered-2");
+  expect(pages()[2]).toEqual({ ...pages()[1], cursor: "filtered-page" });
+  await page.locator(".trace-row").click();
+  await expect(page.locator(".span-detail")).toContainText("mqtt.Push");
+  await expect(page.locator(".span-row")).toHaveCount(6);
+  await expect(page).toHaveURL(new RegExp("call_id=" + callID));
+  expect(requests.find(r => r.method === "QueryRequestTrace").body).toEqual({
+    request_id: "filtered-2", start_time: pages()[1].start_time, end_time: pages()[1].end_time,
+  });
+  await page.getByRole("button", { name: "返回列表" }).click();
+  await expect(page).toHaveURL(filtered);
+  await expect(method).toHaveValue("Push");
+  await expect(page.locator(".table-footer")).toContainText("第 2 页");
+  expect(pages()).toHaveLength(3);
+  await page.screenshot({path:"test-results/trace-filters.png"});
+  await page.locator(".list-filters .el-select").click();
+  await page.locator(".el-select-dropdown__item:visible").getByText("无错误", {exact:true}).click();
+  await expect.poll(() => pages().length).toBe(4);
+  expect(pages()[3]).toMatchObject({ cursor: "", has_error: false, service: "mqtt" });
+  await page.reload();
+  await expect(method).toHaveValue("Push");
+  await expect.poll(() => pages().length).toBe(5);
+  expect(pages()[4]).toMatchObject({ cursor: "", has_error: false, min_duration_ms: 100.25 });
+  await page.getByRole("button", { name: "重置筛选" }).click();
+  await expect.poll(() => pages().length).toBe(6);
+  expect(pages()[5]).toEqual({ cursor: "", include_probes: false, limit: 50,
+    start_time: expect.any(String), end_time: expect.any(String) });
+  expect(Date.parse(pages()[5].end_time) - Date.parse(pages()[5].start_time)).toBe(3600000);
+});
+
+test("mobile trace filters validate duration and distinguish zero from omitted bounds", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests = await mock(page);
+  const pages = () => requests.filter(r => r.method === "ListRequestTraces").map(r => r.body);
+  await login(page);
+  await page.goto("/admin/#/traces");
+  await expect(page.getByText("没有匹配的链路")).toBeVisible();
+  const toggle = page.getByRole("button", { name: /筛选条件/ });
+  await toggle.click();
+  const min = page.getByPlaceholder("最小", { exact: true });
+  const max = page.getByPlaceholder("最大", { exact: true });
+  const submit = page.getByRole("button", { name: "查询链路" });
+  await min.fill("-1");
+  await submit.click();
+  await expect(page.getByText(/请输入有效的非负耗时/)).toBeVisible();
+  await min.fill("1.5");
+  await max.fill("0");
+  await submit.click();
+  await expect(page.getByText("最小耗时不能大于最大耗时")).toBeVisible();
+  expect(pages()).toHaveLength(1);
+  await min.fill("");
+  await submit.click();
+  await expect.poll(() => pages().length).toBe(2);
+  expect(pages()[1].max_duration_ms).toBe(0);
+  expect(pages()[1].min_duration_ms).toBeUndefined();
+  await expect(toggle).toContainText("（1）");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "test-results/trace-filters-mobile.png" });
+});
+
+test("clock alignment is reversible and preserves downstream timing and the node timestamp", async ({ page }) => {
+  const gateway = { ...traceSpans[0], duration_ms: 10 };
+  const rpc = { ...traceSpans[1], from_service: "gateway", offset_ms: 22, duration_ms: 6 };
+  const asyncCall = { ...traceSpans[2], offset_ms: 11, duration_ms: 3, from_service: "message" };
+  await mock(page, { override(method, body, response) {
+    if (method !== "QueryRequestTrace") return response;
+    if (body.request_id === "behind")
+      return { spans: [{ ...rpc, offset_ms: 0 }, { ...gateway, offset_ms: 12 }] };
+    if (body.request_id === "two-workers") return { spans: [
+      { ...rpc, offset_ms: 0, service: "admin", rpc_method: "admin.ListUsers" },
+      { ...gateway, offset_ms: 12, http_path: "/api/admin/ListUsers" },
+      { ...asyncCall, offset_ms: 48, duration_ms: 2, from_service: "admin", rpc_method: "user.AdminListUsers" },
+    ] };
+    return { spans: [gateway, asyncCall, rpc] };
+  } });
+  await login(page);
+  await page.goto("/admin/#/traces?request_id=ahead&call_id=2");
+  await expect(page.locator(".clock-note")).toContainText("节点时钟存在偏差");
+  await expect(page.locator(".summary")).toContainText("14 ms");
+  await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
+  await expect(page.locator(".span-detail")).toContainText(traceTime);
+  await page.getByRole("button", {name:"查看原始时间轴"}).click();
+  await expect(page.locator(".summary")).toContainText("28 ms");
+  await expect(page.locator(".span-detail")).toContainText("22 ms / 6 ms");
+  await page.getByRole("button", {name:"对齐时间轴"}).click();
+  await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
+  await page.goto("/admin/#/traces?request_id=behind&call_id=2");
+  await expect(page.locator(".summary")).not.toContainText("14 ms");
+  await expect(page.locator(".span-detail")).toContainText("2 ms / 6 ms");
+  await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /left: 20%/);
+  await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /width: 60%/);
+  await page.goto("/admin/#/traces?request_id=two-workers&call_id=3");
+  await expect(page.locator(".span-detail")).toContainText("4 ms / 2 ms");
+  await expect(page.locator(".span-row.selected .bar")).toHaveAttribute("style", /left: 40%/);
+  await page.getByRole("button", {name:"查看原始时间轴"}).click();
+  await expect(page.locator(".span-detail")).toContainText("48 ms / 2 ms");
+});
+
+test("observability links retain the request, selected span and time window", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const requests = await mock(page, { override(method, body, r) {
+    if (method === "QueryRequestTrace") return { spans: traceSpans };
+    if (method === "QueryLogs") return { entries: [{ fields: logRow },
+      { fields: { _time: traceTime, level: "info", service: "mqtt", _msg: "清理离线会话" } }] };
+    return r;
+  } });
+  await login(page);
+  const menu = page.locator(".sidebar-container");
+  await expect(menu.getByText("可观测性")).toBeVisible();
+  await expect(menu.getByText("Metrics")).toHaveCount(0);
+  await menu.getByText("Traces").click();
+  await expect(page.getByText("最近链路", { exact: true })).toBeVisible();
+  await page.getByPlaceholder("输入 request_id").fill(traceID);
+  await page.getByRole("button", { name: "查询链路" }).click();
+  await expect(page.locator(".span-row")).toHaveCount(6);
+  await expect(page.locator(".summary")).toContainText("120 ms");
+  await expect(page.locator(".summary")).toContainText("140 ms");
+  await page.getByRole("button", { name: "折叠 message.Send" }).click();
+  await expect(page.locator(".span-row")).toHaveCount(2);
+  await page.getByRole("button", { name: "全部展开" }).click();
+  await page.locator(".operation").filter({ hasText: "mqtt.Push" }).click();
+  await expect(page.locator(".span-detail")).toContainText("mqtt / 10002");
+  await expect(page.locator(".span-detail")).toContainText(callID);
+  expect(requests.filter(r => r.method === "QueryRequestTrace")).toHaveLength(1);
+  await page.screenshot({path: "test-results/traces.png", fullPage: true});
+  await page.getByRole("link", { name: "查看此调用日志" }).click();
+  await expect(page.getByPlaceholder("输入 request_id")).toHaveValue(traceID);
+  await expect(page.getByPlaceholder("输入 call_id")).toHaveValue(callID);
+  await expect(page.locator(".message").first()).toContainText("设备推送失败");
+  expect(requests.filter(r => r.method === "QueryLogs").at(-1).body).toMatchObject({
+    request_id: traceID, call_id: callID, include_access: false,
+  });
+  await expect(page.locator(".span-row")).toHaveCount(0);
+  await expect(page.locator(".records a")).toHaveCount(1);
+  await page.locator(".message").first().click();
+  await expect(page.locator(".detail pre")).toContainText(callID);
+  await page.screenshot({path: "test-results/logs.png", fullPage: true});
+  await page.setViewportSize({width:390, height:844});
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({path: "test-results/logs-mobile.png", fullPage: true});
+  await page.locator(".records a").click();
+  await expect(page.locator(".span-detail")).toContainText(callID);
+  expect(requests.filter(r => r.method === "QueryRequestTrace").at(-1).body.request_id).toBe(traceID);
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({path: "test-results/traces-mobile.png", fullPage: true});
+  await page.reload();
+  await expect(page.locator(".span-detail")).toContainText(callID);
+  await page.getByRole("link", { name: "查看请求日志" }).click();
+  await expect(page.getByPlaceholder("输入 call_id")).toHaveValue("");
+  await expect(page.getByPlaceholder("输入 request_id")).toHaveValue(traceID);
+  await page.getByRole("link", { name: "查看链路", exact: true }).click();
+  await expect(page.locator(".span-row")).toHaveCount(6);
+  await expect(page.locator(".span-row.selected")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("log filters, cursor reset and historical trace link", async ({ page }) => {
+  const requests = await mock(page, { override(method, body, r) {
+    if (method === "QueryLogs") return body.cursor
+      ? { entries: [{ fields: { ...logRow, _msg:"第二页" } }] }
+      : { entries: [{ fields: logRow }], next_cursor:"opaque" };
+    if (method === "QueryRequestTrace") return { spans: [{ ...traceSpans.at(-1), parent_missing: true }], truncated: true };
+    return r;
+  } });
+  await login(page);
+  await page.goto("/admin/#/logs?range=custom&start_time=2026-12-23T00:00:00.000Z&end_time=2026-12-23T02:00:00.000Z");
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.locator(".message")).toContainText("第二页");
+  await page.getByPlaceholder("全部服务").fill("mqtt");
+  await page.getByPlaceholder("全部实例").fill("mqtt.1");
+  await page.getByPlaceholder("全部级别").click();
+  await page.getByText("ERROR", {exact:true}).filter({ visible:true }).last().click();
+  await page.getByPlaceholder("搜索日志消息或错误").fill("离线");
+  await page.getByText("包含 HTTP / RPC 访问日志").click();
+  await page.getByRole("button", { name:"查询日志" }).click();
+  await expect(page.locator(".message")).toContainText("设备推送失败");
+  const last = requests.filter(r => r.method === "QueryLogs").at(-1).body;
+  expect(last).toMatchObject({ service:"mqtt", instance:"mqtt.1", level:"error", keyword:"离线", include_access:true, cursor:"" });
+  await page.locator(".records a").click();
+  await expect(page.getByText(/部分父调用缺失/)).toBeVisible();
+  const trace = requests.filter(r=>r.method==="QueryRequestTrace").at(-1).body;
+  expect(trace).toMatchObject({request_id:traceID, start_time:last.start_time, end_time:last.end_time});
+  await page.goBack();
+  await expect(page.getByPlaceholder("搜索日志消息或错误")).toHaveValue("离线");
+  await expect(page.getByPlaceholder("全部服务")).toHaveValue("mqtt");
+});
+
+test("observability distinguishes no data, invalid ID, and permission denial", async ({page}) => {
+  const requests = await mock(page, { override(method, body, r) {
+    if (method === "QueryRequestTrace" && body.request_id === "blocked-request")
+      return {status:{source:"permission",code:10006,message:"denied"}};
+    return r;
+  } });
+  await login(page);
+  await page.goto("/admin/#/logs?request_id=blocked-request");
+  await expect(page.getByText("没有匹配的日志")).toBeVisible();
+  await page.getByRole("link", {name:"查看链路", exact:true}).click();
+  await expect(page.getByText("当前账号没有执行该操作的权限")).toBeVisible();
+  await page.getByPlaceholder("输入 request_id").fill("bad id");
+  await page.getByRole("button", {name:"查询链路"}).click();
+  await expect(page.getByText("请输入有效的请求 ID")).toBeVisible();
+  expect(requests.filter(r => r.method==="QueryRequestTrace")).toHaveLength(1);
+  await page.getByPlaceholder("输入 request_id").fill("valid-id");
+  await page.getByRole("button", {name:"查询链路"}).click();
+  await expect(page.getByText("没有匹配的调用")).toBeVisible();
+  await expect(page.getByText("当前账号没有执行该操作的权限")).toHaveCount(0);
+});
 async function login(page) {
   await page.goto("/admin/");
   await page.getByPlaceholder("输入管理员账号").fill("root");
@@ -114,6 +468,36 @@ async function login(page) {
     page.getByRole("heading", { name: "工作台", exact: true }),
   ).toBeVisible();
 }
+test("slow trace responses cannot replace a newer request and malformed graphs remain inspectable", async ({page}) => {
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const requests = await mock(page, { async override(method, body, r) {
+    if (method !== "QueryRequestTrace") return r;
+    if (body.request_id === "old-request") {
+      await wait;
+      return { spans: traceSpans };
+    }
+    return { spans: [
+      { ...traceSpans[0], call_id: "9", http_path: "/new" },
+      { ...traceSpans[0], call_id: "10", http_path: "/other" },
+      { ...traceSpans[1], call_id: "11", call_from_id: "12" },
+      { ...traceSpans[2], call_id: "12", call_from_id: "11" },
+    ] };
+  }});
+  await login(page);
+  await page.goto("/admin/#/traces?request_id=old-request");
+  await expect.poll(() => requests.some(r => r.method === "QueryRequestTrace")).toBe(true);
+  await page.goto("/admin/#/traces?request_id=new-request");
+  await expect(page.locator(".span-row")).toHaveCount(4);
+  await expect(page.getByText(/调用关系存在循环/)).toContainText("多个根调用");
+  const done = page.waitForResponse(r => r.url().endsWith("/QueryRequestTrace"));
+  release();
+  await done;
+  await expect(page.locator(".span-row")).toHaveCount(4);
+  await expect(page.locator(".request-name")).toContainText("new-request");
+  await expect(page.getByText("mqtt.Push")).toHaveCount(0);
+});
+
 test("monitor links use scoped sessions and preserve node filters on desktop and mobile", async ({ page }) => {
   await mock(page);
   await page.route("**/admin/", async route => {
@@ -131,7 +515,10 @@ test("monitor links use scoped sessions and preserve node filters on desktop and
     return route.fulfill({ contentType: "text/html", body: "<h1>Grafana</h1>" });
   });
   await login(page);
-  await page.getByText("监控中心", {exact: true}).click();
+  await page.getByText("Metrics", {exact: true}).click();
+  await expect(page).toHaveURL(/#\/metrics$/);
+  await page.goto("/admin/#/monitor");
+  await expect(page).toHaveURL(/#\/metrics$/);
   await expect(page.locator(".board")).toHaveCount(12);
   await page.screenshot({path: "test-results/monitor.png", fullPage: true});
   for (const width of [1440, 390]) {
@@ -245,7 +632,8 @@ test("operations, versioned configuration and permission error", async ({
     ["roles", "角色权限"],
     ["services", "服务节点"],
     ["queues", "队列与设备"],
-    ["logs", "请求日志"],
+    ["traces", "Traces"],
+    ["logs", "Logs"],
     ["config", "服务配置"],
   ]) {
     await page.goto("/admin/#/" + id);

@@ -148,70 +148,6 @@
           label="节点"
           min-width="160" /></data-table
     ></template>
-    <template v-if="page === 'logs'"
-      ><el-card shadow="never" class="filter-card"
-        ><el-form inline @submit.native.prevent="logs"
-          ><el-form-item label="请求 ID"
-            ><el-input
-              v-model.trim="requestID"
-              placeholder="输入 request_id"
-              required
-              clearable /></el-form-item
-          ><el-form-item label="返回条数"
-            ><el-input-number
-              v-model="limit"
-              :min="1"
-              :max="100" /></el-form-item
-          ><el-form-item
-            ><el-button
-              type="primary"
-              native-type="submit"
-              :loading="busy"
-              icon="el-icon-search"
-              >查询日志</el-button
-            ></el-form-item
-          ></el-form
-        ></el-card
-      ><el-alert
-        v-if="error"
-        :title="error"
-        type="error"
-        :closable="false"
-      /><el-alert
-        v-if="truncated"
-        title="达到返回上限，结果已截断。"
-        type="warning"
-        :closable="false"
-      /><el-card shadow="never"
-        ><h3 slot="header">调用链</h3>
-        <el-table
-          v-loading="busy"
-          :data="calls"
-          :empty-text="
-            queried ? '没有匹配的调用' : '输入请求 ID，追踪服务调用链'
-          "
-          ><el-table-column
-            prop="call_id"
-            label="调用 ID"
-            min-width="200" /><el-table-column
-            prop="call_from_id"
-            label="父调用"
-            min-width="200" /><el-table-column
-            prop="service"
-            label="服务"
-            min-width="130" /></el-table></el-card
-      ><el-card shadow="never"
-        ><h3 slot="header">日志详情</h3>
-        <el-empty
-          v-if="!entries.length"
-          :description="queried ? '没有匹配的日志' : '查询后在这里查看日志详情'"
-          :image-size="70"
-        />
-        <pre v-for="(entry, i) in entries" :key="i" class="code-block">{{
-          JSON.stringify(entry.fields || {}, null, 2)
-        }}</pre>
-      </el-card></template
-    >
     <template v-if="page === 'config'">
       <p>对象存储的桶、凭据和上传目标请在 <router-link to="/storage">对象存储</router-link> 中维护。</p>
       <el-card shadow="never" class="filter-card"
@@ -296,12 +232,6 @@ export default {
     sequence: 0,
     userID: "",
     deviceUser: 0,
-    requestID: "",
-    limit: 50,
-    calls: [],
-    entries: [],
-    truncated: false,
-    queried: false,
     service: "",
     name: "",
     config: null,
@@ -397,32 +327,6 @@ export default {
         },
       });
       return { rows: r.devices, next: r.next_after_device_id };
-    },
-    async logs() {
-      if (this.busy) return;
-      this.error = "";
-      if (!/^[A-Za-z0-9._-]{1,128}$/.test(this.requestID)) {
-        this.error = "请求 ID 格式不正确";
-        return;
-      }
-      this.busy = true;
-      this.calls = [];
-      this.entries = [];
-      this.truncated = false;
-      try {
-        const r = await api("QueryRequestLogs", {
-          request_id: this.requestID,
-          limit: this.limit,
-        });
-        this.calls = r.calls || [];
-        this.entries = r.entries || [];
-        this.truncated = !!r.truncated;
-        this.queried = true;
-      } catch (e) {
-        this.error = e.message;
-      } finally {
-        this.busy = false;
-      }
     },
     async readConfig() {
       if (this.busy || this.saving) return;

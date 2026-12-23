@@ -1,4 +1,8 @@
 services:
+  admin:
+    environment:
+      AIRIM_VICTORIALOGS_URL: ${AIRIM_VICTORIALOGS_URL:-http://victorialogs:9428}
+
   victorialogs:
     image: victoriametrics/victoria-logs:v1.55.0
     restart: unless-stopped

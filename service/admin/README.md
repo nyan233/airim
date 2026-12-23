@@ -23,7 +23,8 @@ Compose 管理台默认为 `http://127.0.0.1:8082/admin/`，端口通过 `AIRIM_
 | 运维查询 | `ListServices`、`DiscoverService`、`GetNodeMetrics`、`ListMQTopics`、`GetMQTopicStats`、`GetMQTTStatus`、`ListMQTTDevices`、`GetPermissionStatus` | `admin.infra.read` |
 | 定时任务 | `ManageCronJobs` | 按操作分别检查 `admin.cronjob.read`、`admin.cronjob.write`、`admin.cronjob.run` |
 | [Grafana 访问](../../infra/deploy/MONITORING.md) | `GetMonitorAccess` | 基础权限 `admin.infra.read`，可叠加 `admin.monitor.edit` 或 `admin.monitor.admin` |
-| 请求日志 | `QueryRequestLogs` | `admin.infra.logs.read` |
+| 链路追踪 | `ListRequestTraces`、`QueryRequestTrace` | `admin.infra.traces.read` |
+| 日志检索 | `QueryLogs`、旧版 `QueryRequestLogs` | `admin.infra.logs.read` |
 | JSON 配置 | `GetServiceConfig`、`PutServiceConfig` | root |
 | SQL 控制台 | `ExecuteSQL` | root |
 | 网关接口和限流查询 | `ListGatewayRoutes`、`GetGatewayRateLimit` | `admin.gateway.read` |
@@ -35,9 +36,24 @@ IM 用户管理可以按账号或游标查询、改昵称、禁用与恢复、�
 
 IM 用户注册需要管理员生成的一次性邀请码。管理台可以单次或批量生成邀请码（默认 1 个，最多 100 个），按状态或完整邀请码查询，并停用尚未使用的邀请码。生成和停用均需要填写原因。已停用的邀请码永久失效，重复停用返回现有状态。已使用的邀请码关联注册用户，继续停用返回 `user` 的 `USER_INVITATION_CODE_USED`。
 
-配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。日志查询按请求 ID 返回最近 24 小时内的调用链，需配置 `AIRIM_VICTORIALOGS_URL`。
+配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。
 
 限流以 `service/method` 标识，按接口对各已验证 IM 用户或匿名来源 IP 分别计数。目录显示接口的服务类型、可见性、默认与当前的速率和突发容量。只有外部业务接口可以覆盖限流。修改或恢复默认时提交读取时的 `version` 和变更原因。版本冲突后重新读取接口配置。
+
+## 可观测性
+
+Metrics 沿用 Grafana 鉴权。Traces 与 Logs 由 admin 通过 `AIRIM_VICTORIALOGS_URL` 访问 [VictoriaLogs](../../infra/logging.md#63-管理平台查询)。Swarm 和 Compose 日志扩展已设置内部地址。缺少该配置时返回 `ADMIN_UNAVAILABLE`。
+
+- `ListRequestTraces` 默认列出最近 24 小时的链路，每页 50 条，上限 100 条。按请求 ID 聚合，按最后一次调用完成时间倒序排列，返回入口元数据、根调用数、Span 数和错误数。仅统计时间窗内的调用，窗口内缺少根调用的链路也可打开。默认隐藏成功的 `mqctl` → `mq.GetNodeStatus` 探活，`include_probes=true` 可显示。续查时保持筛选不变，将 `next_cursor` 传入 `cursor`，游标固定首次查询的时间窗。
+  - `service` 精确匹配服务名，`operation` 按不区分大小写的字面子串匹配 RPC 方法或 HTTP 路径。两者同时指定时须命中同一调用，可匹配下游调用。返回 `matched_span` 标记耗时最长的匹配调用，计数仍覆盖时间窗内的整条链路。
+  - `min_duration_ms`、`max_duration_ms` 以毫秒为单位，允许非负小数，包含边界，可单独指定。指定耗时条件时仅匹配有唯一根调用的链路，比较根调用耗时。
+  - `has_error` 留空查询全部，`true` 匹配任一调用出错的链路，`false` 匹配没有记录到错误的链路。所有条件在分页前生效。
+  - 列表分批查找最近完成的调用，再按候选请求 ID 汇总原时间窗内的所有调用。按最后完成时间降序、请求 ID 升序排列，入口返回后的异步调用也会更新排序。整页查询共用 10 秒超时，超时会返回错误。筛选条件很少命中时可缩短时间范围再查。
+- `QueryRequestTrace` 必填 `request_id`，默认最近 24 小时，仅返回 HTTP 和 RPC 调用的元数据。最多读取 2000 条访问记录，Span 结果预算约 512 KiB。关注 `truncated`、`skipped` 和 `parent_missing`。调用 ID 为十进制字符串。
+- `QueryLogs` 默认最近 15 分钟，每页 50 条，上限 100 条。支持 `service`、`instance`、`level`、`keyword`、`request_id`、`call_id`、`include_access`。按时间倒序，续查时保持筛选不变并将 `next_cursor` 传入 `cursor`。结果约 512 KiB，单条超大时仅返回部分字段并标记 `truncated`。
+- 以上三个接口允许指定 RFC3339 格式的 `start_time` 和 `end_time`，左闭右开，最多 24 小时。旧版 `QueryRequestLogs` 保持原有请求 ID 查询和响应格式，供旧客户端使用。
+
+升级时先核对已有 `admin.infra.logs.read` 授权，该权限现在可以不指定请求 ID 检索。仅需调用元数据的角色可单独授予 `admin.infra.traces.read`，双向查看需要两项权限。先发布 admin 并确认网关已发现新方法，再更新 adminweb。配置过网关方法白名单时同步加入 `admin/ListRequestTraces`、`admin/QueryRequestTrace` 与 `admin/QueryLogs`。更新 gateway 和各 RPC 服务后，新记录会包含明确的开始时间和业务错误码。
 
 ## SQL 控制台
 

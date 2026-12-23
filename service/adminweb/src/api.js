@@ -44,6 +44,8 @@ export async function api(method, input = {}, anonymous = false) {
       detail = "业务网关暂不可用，请稍后重试";
     else if (source === "permission" && code === 10006)
       detail = "当前账号没有执行该操作的权限";
+    else if (source === "admin" && code === 10006 && ["ListRequestTraces", "QueryRequestTrace", "QueryLogs"].includes(method))
+      detail = "日志服务未配置，请检查 admin 的 VictoriaLogs 连接设置";
     throw Object.assign(new Error(detail + requestSuffix), {
       source,
       code,

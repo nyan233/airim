@@ -40,11 +40,26 @@ export const pages = [
     description: "查看和维护角色的精确权限集合",
   },
   ...(monitoring ? [{
-    id: "monitor",
-    title: "监控中心",
+    id: "metrics",
+    title: "Metrics",
     icon: "el-icon-data-line",
-    group: "系统运维",
+    group: "可观测性",
+    description: "指标监控",
   }] : []),
+  {
+    id: "traces",
+    title: "Traces",
+    icon: "el-icon-share",
+    group: "可观测性",
+    description: "链路追踪",
+  },
+  {
+    id: "logs",
+    title: "Logs",
+    icon: "el-icon-document",
+    group: "可观测性",
+    description: "日志检索",
+  },
   {
     id: "services",
     title: "服务节点",
@@ -65,13 +80,6 @@ export const pages = [
     icon: "el-icon-alarm-clock",
     group: "系统运维",
     description: "维护分钟级计划、手动运行并查看执行记录",
-  },
-  {
-    id: "logs",
-    title: "请求日志",
-    icon: "el-icon-document",
-    group: "系统运维",
-    description: "按请求 ID 追踪最近 24 小时的服务调用",
   },
   {
     id: "rate-limits",
@@ -113,6 +121,7 @@ export const pages = [
 export default new Router({
   routes: [
     ...pages.map((p) => ({ path: `/${p.id}`, component: Workspace, meta: p })),
+    { path: "/monitor", redirect: monitoring ? "/metrics" : "/overview" },
     { path: "*", redirect: "/overview" },
   ],
 });

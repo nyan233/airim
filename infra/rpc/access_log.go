@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -124,12 +125,14 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 		return nil
 	}
 
-	attrs := make([]slog.Attr, 0, len(state.request)+8)
+	elapsed := time.Since(state.started)
+	attrs := make([]slog.Attr, 0, len(state.request)+9)
 	attrs = append(attrs, state.request...)
 	attrs = append(attrs,
 		slog.String("module", "rpc"),
 		slog.String("rpc_method", state.method),
-		slog.Float64("duration_ms", float64(time.Since(state.started))/float64(time.Millisecond)),
+		slog.String("start_time", state.started.UTC().Format(time.RFC3339Nano)),
+		slog.Float64("duration_ms", float64(elapsed)/float64(time.Millisecond)),
 	)
 	if remote := state.callCtx.RemoteAddr; remote != nil {
 		attrs = append(attrs, slog.String("remote_addr", remote.String()))
@@ -154,7 +157,12 @@ func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value
 	if failure != nil {
 		status = "error"
 		level = slog.LevelError
-		attrs = append(attrs, slog.String("error", failure.Error()))
+		var remote *RemoteError
+		if errors.As(failure, &remote) {
+			attrs = append(attrs, slog.String("error_source", remote.Source), slog.Int("error_code", int(remote.Code)))
+		} else {
+			attrs = append(attrs, slog.String("error", failure.Error()))
+		}
 	}
 	attrs = append(attrs, slog.String("status", status))
 	slog.Default().LogAttrs(state.callCtx, level, "rpc", attrs...)
@@ -172,6 +180,8 @@ func payloadOmission(method string, args []reflect.Value) string {
 		return "file_credentials"
 	}
 	switch method {
+	case "admin.ListRequestTraces", "admin.QueryRequestTrace", "admin.QueryLogs", "admin.QueryRequestLogs":
+		return "observability"
 	case "admin.ManageStorage", "user.ApplyAvatarUpload", "media.PreUpload",
 		"media.InspectFile", "media.Get", "media.UploadChunk", "media.DownloadChunk":
 		return "file_credentials"
@@ -219,11 +229,32 @@ func callFailure(results []reflect.Value, callErr rpcerror.LErrorDesc) error {
 	if callErr != nil {
 		return callErr
 	}
-	if len(results) == 0 || !isErrorValue(results[len(results)-1]) {
+	if len(results) == 0 {
 		return nil
 	}
-	failure, _ := results[len(results)-1].Interface().(error)
-	return failure
+	if last := results[len(results)-1]; isErrorValue(last) {
+		if err, _ := last.Interface().(error); err != nil {
+			return err
+		}
+	}
+	if !results[0].IsValid() {
+		return nil
+	}
+	// Generated handlers can return nil error with a business status in the response.
+	response := results[0].Interface()
+	if value, ok := response.(interface{ RPCError() error }); ok {
+		msg, isProto := response.(proto.Message)
+		if !isProto || msg.ProtoReflect().IsValid() {
+			return value.RPCError()
+		}
+	} else if msg, ok := response.(proto.Message); ok {
+		// Database still uses a legacy failure envelope.
+		value := msg.ProtoReflect()
+		if field := value.Descriptor().Fields().ByName("failure"); field != nil && value.Has(field) {
+			return errors.New("database operation failed")
+		}
+	}
+	return nil
 }
 
 var errorType = reflect.TypeOf((*error)(nil)).Elem()

@@ -1,8 +1,9 @@
 <template>
   <div>
     <div class="page-heading">
-      <div>
+      <div class="workspace-title">
         <h1>{{ meta.title }}</h1>
+        <span v-if="meta.group === '可观测性'" class="subtle">{{ meta.description }}</span>
       </div>
       <el-tag v-if="meta.id === 'overview'" type="info" effect="plain"
         ><i class="el-icon-date" /> {{ date }}</el-tag
@@ -19,7 +20,9 @@
     ><rate-limits v-else-if="meta.id === 'rate-limits'" />
     <cron-jobs v-else-if="meta.id === 'cronjobs'" />
     <sql-console v-else-if="meta.id === 'sql'" />
-    <monitoring v-else-if="meta.id === 'monitor'" />
+    <monitoring v-else-if="meta.id === 'metrics'" />
+    <traces v-else-if="meta.id === 'traces'" />
+    <logs v-else-if="meta.id === 'logs'" />
     <storage v-else-if="meta.id === 'storage'" />
     <operations v-else :page="meta.id" />
   </div>
@@ -38,6 +41,8 @@ export default {
     Storage: () => import("./Storage.vue"),
     SqlConsole: () => import("./SqlConsole.vue"),
     Monitoring: () => import("./Monitoring.vue"),
+    Traces: () => import("./Traces.vue"),
+    Logs: () => import("./Logs.vue"),
   },
   computed: {
     meta() {
@@ -54,3 +59,6 @@ export default {
   },
 };
 </script>
+<style scoped>
+.workspace-title { display: flex; gap: 12px; align-items: baseline; }
+</style>

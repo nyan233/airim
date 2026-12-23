@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nyan233/airim/infra/logging"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/session"
+	jjs "github.com/nyan233/jjs-go"
 )
 
 type limiterFunc func(context.Context, string, string, routeRecord) (time.Duration, error)
@@ -167,6 +171,38 @@ func TestGatewayPropagatesRequestID(t *testing.T) {
 	}
 	if forwarded.FromService != "gateway" || forwarded.ReqID != requestID || forwarded.CallID == 0 || forwarded.CallFromID != 0 {
 		t.Fatalf("forwarded headers = %+v", forwarded)
+	}
+}
+
+func TestGatewayTraceIncludesBusinessStatus(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(logging.New(&buf, slog.LevelInfo))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	const body = `{"status":{"source":"user","code":10005,"message":"private-response"}}`
+	g, err := newGateway("user/GetProfile", httpCatalog("user/GetProfile"), limiterFunc(permit), func(context.Context, string) ([]rpc.Node, error) {
+		return []rpc.Node{{ID: "node", Address: "user:5000"}}, nil
+	}, func(context.Context, string, string, string, []byte) ([]byte, error) { return []byte(body), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp := httptest.NewRecorder()
+	g.ServeHTTP(resp, httptest.NewRequest(http.MethodPost, "/api/user/GetProfile", strings.NewReader("{}")))
+	var record struct {
+		ReqID  string `json:"req_id"`
+		Source string `json:"error_source"`
+		Code   int    `json:"error_code"`
+		Start  string `json:"start_time"`
+	}
+	if err := jjs.Unmarshal(buf.Bytes(), &record); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Code != 200 || resp.Body.String() != body || record.ReqID != resp.Header().Get("X-Request-ID") ||
+		record.Code != 10005 || record.Source != "user" || strings.Contains(buf.String(), "private-response") {
+		t.Fatalf("unexpected gateway trace: %s", buf.String())
+	}
+	if _, err := time.Parse(time.RFC3339Nano, record.Start); err != nil {
+		t.Fatal(err)
 	}
 }
 
