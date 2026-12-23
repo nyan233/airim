@@ -42,6 +42,7 @@ func (q quota) pb() *gatewaypb.RateLimit {
 }
 
 type methodSpec struct {
+	RawHTTP        bool
 	AllowAnonymous bool
 	Credential     string
 	Visibility     options.MethodVisibility
@@ -207,7 +208,7 @@ func (d *catalogData) reconcileRoutes() bool {
 				if current.count == 0 {
 					current.spec = spec
 				} else {
-					if current.spec.Credential != spec.Credential || spec.Visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
+					if current.spec.RawHTTP != spec.RawHTTP || current.spec.Credential != spec.Credential || spec.Visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL {
 						current.spec.Visibility = options.MethodVisibility_METHOD_VISIBILITY_INTERNAL
 					}
 					// During a rollout all live replicas must opt in.

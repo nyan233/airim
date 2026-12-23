@@ -32,6 +32,9 @@ var (
 )
 
 type gateway struct {
+	bindings       map[string]*httpBinding
+	monitor        *monitorAccess
+	callRaw        rawCaller
 	methods        map[string]struct{}
 	discover       func(context.Context, string) ([]rpc.Node, error)
 	call           func(context.Context, string, string, string, []byte) ([]byte, error)
@@ -44,6 +47,7 @@ type gateway struct {
 
 func newGateway(methods string, catalog *catalog, limiter requestLimiter, discover func(context.Context, string) ([]rpc.Node, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
 	g := &gateway{
+		bindings: make(map[string]*httpBinding), callRaw: rpc.Call,
 		methods: make(map[string]struct{}), discover: discover, call: call,
 		catalog: catalog, limiter: limiter,
 	}
@@ -101,7 +105,11 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slog.InfoContext(ctx, "http", attrs...)
 	}()
 
+	binding := g.bindings[r.URL.Path]
 	route, ok := strings.CutPrefix(r.URL.Path, "/api/")
+	if binding != nil {
+		route, ok = binding.Route, binding.matches(r)
+	}
 	_, selected := g.methods[route]
 	if !ok || !validRoute(route) || (len(g.methods) > 0 && !selected) {
 		writeError(responder, http.StatusNotFound, "route not found")
@@ -113,12 +121,18 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record := snapshot.Routes[route]
-	if !record.public() {
+	if !record.public() || record.Spec.RawHTTP != (binding != nil) {
 		writeError(responder, http.StatusNotFound, "route not found")
 		return
 	}
 	metricRoute = route
-	if r.Method != http.MethodPost {
+	if binding != nil {
+		if r.Method != binding.Method {
+			responder.Header().Set("Allow", binding.Method)
+			writeError(responder, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+	} else if r.Method != http.MethodPost {
 		responder.Header().Set("Allow", http.MethodPost)
 		writeError(responder, http.StatusMethodNotAllowed, "method must be POST")
 		return
@@ -134,11 +148,20 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadRequest, "could not read request body")
 		return
 	}
-	if !json.Valid(body) {
+	if binding == nil && !json.Valid(body) {
 		writeError(responder, http.StatusBadRequest, "request body must be valid JSON")
 		return
 	}
-	cred, err := readCredential(service, record.Spec.Credential, r.Header)
+	headers := r.Header
+	if binding != nil && binding.monitor {
+		if !g.monitor.validCallback(r) || len(body) != 0 {
+			writeError(responder, http.StatusForbidden, "untrusted callback")
+			return
+		}
+		headers = make(http.Header)
+		headers.Set("ADMIN_SESSION_ID", g.monitor.session(r, started))
+	}
+	cred, err := readCredential(service, record.Spec.Credential, headers)
 	if err != nil {
 		writeError(responder, http.StatusBadRequest, "request must be a JSON object with a single session header")
 		return
@@ -151,7 +174,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")
 		return
 	}
-	body, err = sessionBody(body)
+	if binding == nil {
+		body, err = sessionBody(body)
+	}
 	if err != nil {
 		writeError(responder, http.StatusBadRequest, "request must be a JSON object")
 		return
@@ -192,6 +217,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusServiceUnavailable, "no service node available")
 		return
 	}
+	if binding != nil {
+		g.forwardRaw(callCtx, responder, r, binding, address, service, method, body)
+		return
+	}
 	response, err := g.call(callCtx, address, service, method, body)
 	if errors.Is(callCtx.Err(), context.DeadlineExceeded) {
 		logErr = callCtx.Err()
@@ -215,6 +244,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if jsoncodec.Unmarshal(response, &envelope) == nil && envelope.Status != nil {
 			responder.errorSource, responder.errorCode = envelope.Status.Source, envelope.Status.Code
 		}
+	}
+	if g.monitor != nil && service == "admin" && responder.errorCode == 0 {
+		g.monitor.onResponse(responder, r, method, response, time.Now())
 	}
 	_, _ = responder.Write(response)
 }

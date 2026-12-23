@@ -63,6 +63,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := proxy.configureHTTP(); err != nil {
+		return err
+	}
 	proxy.registerMetrics(ctx)
 	var handler http.Handler = proxy
 	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {

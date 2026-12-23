@@ -2,6 +2,24 @@
 
 业务 HTTP 路由由 Protobuf 元数据产生。只有 `biz` 服务中标注为 `external` 的方法允许通过 `/api/<service>/<method>` 转发。`infra`、`internal`、未知或未注册的方法均不开放。admin 是 biz 服务，其 external 方法可以通过业务网关访问，但使用独立的管理员会话和权限校验；IM 会话不能代替管理员会话。
 
+## 入口与原始 HTTP
+
+[Traefik](WEB_INGRESS.md) 按域名与服务前缀分流。普通 RPC 使用 `POST /api/<service>/<method>`，只接收 JSON。标记 `(airim.raw_http) = true` 的方法限于 `biz/external`，必须使用 [RawReq 和 RawRsp](../pb/common/http.proto)，并通过独立路径绑定。副本模式不一致时暂停该方法。Raw 方法也需要会话或显式匿名授权，并应用相同的限流规则。
+
+`AIRIM_GATEWAY_RAW_FILE` 指定可选的 TOML 文件。示例绑定要求服务另行声明 `orders.Notify`，并为 Webhook 域名配置专用入口。
+
+```toml
+[[bindings]]
+host = "hooks.example.com"
+method = "POST"
+path = "/hooks/orders"
+route = "orders/Notify"
+request_headers = ["X-Signature"]
+response_headers = ["X-Receipt"]
+```
+
+请求和响应正文各限 1 MiB，头白名单最多传递 64 项、合计 16 KiB。Content-Type 走专用字段。原文、头和查询串不记录到 RPC 日志。通用绑定不能占用 `/api/` 或 `/internal/`。启用监控后，网关为 `admin.GrafanaAuth` 单独注册可信入口 `GET /internal/grafana/auth`。若设置 `AIRIM_GATEWAY_METHODS`，须包含 `admin/GrafanaAuth`。
+
 ## PB 定义
 
 在服务定义中导入 `options/method.proto`：
@@ -94,10 +112,10 @@ Valkey 保存会话和令牌桶，metakv 保存持久化配置。默认清单的
 
 ## HTTP 会话与 HTTP/2
 
-唯一 API 入口为 gateway，adminweb 独立 HTTP provider 只提供页面，并将 `/api/` 转发到统一网关。adminweb → gateway → admin 是管理 API 的调用链路；gateway 不再打包或提供管理页面，也不再部署 admin-gateway。
+Traefik 把 IM 的 `/api/` 和管理域的 `/api/admin/` 路由到 gateway。IM 域排除管理前缀。静态服务只托管页面。
 
 HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的各外部方法用 PB 元数据指定凭据域。网关移除请求体顶层的会话字段，缺失 Header 时不会回退到请求体。登录响应继续使用 `session_token`，RPC/FFI PB 无需变更。
 
-Go 1.24 原生协议配置同时开启 HTTP/1.1、HTTPS HTTP/2 和明文 prior-knowledge HTTP/2（h2c）。adminweb provider 的容器内 API 转发使用 h2c。浏览器直接使用 HTTP/2 需要 HTTPS；明文网页连接仍可使用 HTTP/1.1。网关通过 `AIRIM_GATEWAY_TLS_CERT` 与 `AIRIM_GATEWAY_TLS_KEY` 同时配置证书和私钥路径后启用 TLS；使用部署 override 挂载证书，并将 adminweb 的 ADMIN_API_URL 改为对应 HTTPS 域名，配置受信任 CA。默认容器内明文通信不要求证书。不要用跳过证书验证的方式部署 HTTPS。
+Traefik 终止外部 TLS 和 HTTP/2，内部使用 HTTP/1.1 连接 gateway。gateway 仍支持 h2c。
 
 Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。

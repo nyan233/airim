@@ -90,6 +90,9 @@ func validateRegistration(metadata *options.ServiceMetadata, id string) (service
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "invalid method metadata")
 		}
 		anonymous, cred := method.GetAllowAnonymous(), method.GetCredential()
+		if method.GetRawHttp() && (kind != options.ServiceKind_SERVICE_KIND_BIZ || visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL) {
+			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "raw HTTP requires an external business method")
+		}
 		if anonymous && (kind != options.ServiceKind_SERVICE_KIND_BIZ || visibility != options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL) {
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "anonymous access requires an external business method")
 		}
@@ -105,7 +108,7 @@ func validateRegistration(metadata *options.ServiceMetadata, id string) (service
 		} else if cred != "" {
 			return serviceNode{}, reject(pb.ErrorCode_GATEWAY_INVALID_ARGUMENT, "unexpected credential domain")
 		}
-		node.Methods[name] = methodSpec{Default: rate, Visibility: visibility, Credential: cred, AllowAnonymous: anonymous}
+		node.Methods[name] = methodSpec{RawHTTP: method.GetRawHttp(), Default: rate, Visibility: visibility, Credential: cred, AllowAnonymous: anonymous}
 	}
 	return node, nil
 }
