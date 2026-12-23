@@ -8,8 +8,11 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
+	"io"
+	"net/http"
 	"testing"
 
+	"github.com/nyan233/airim/infra/filetransfer"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	keypb "github.com/nyan233/airim/service/key/client/pb"
 	mediapb "github.com/nyan233/airim/service/media/client/pb"
@@ -61,14 +64,33 @@ func TestComposeGroupMedia(t *testing.T) {
 	download := &mediapb.DownloadRequest{
 		SessionToken: member.SessionToken, GroupId: groupID, MsgId: 1, ResourceId: asset.ResourceId,
 	}
+	ownerView := &mediapb.DownloadRequest{SessionToken: owner.SessionToken, GroupId: groupID, MsgId: 1, ResourceId: asset.ResourceId}
+	issue(t, g, "media/Get", ownerView, &mediapb.AssetResponse{})
+	view := &mediapb.AssetResponse{}
+	issue(t, g, "media/Get", download, view)
+	a := view.Asset
+	key := filetransfer.Key{Key: a.DecryptKey, Prefix: a.Encryption.NoncePrefix, Context: a.Encryption.ContextId}
 	for offset := 0; offset < len(content); offset += int(asset.ChunkSize) {
-		page := &mediapb.ChunkResponse{}
-		issue(t, g, "media/DownloadChunk", &mediapb.DownloadChunkRequest{
-			SessionToken: member.SessionToken, Resource: &mediapb.DownloadRequest{GroupId: groupID, MsgId: 1, ResourceId: asset.ResourceId}, Index: int64(offset) / asset.ChunkSize,
-		}, page)
-		end := min(offset+int(asset.ChunkSize), len(content))
-		if !bytes.Equal(page.Data, content[offset:end]) {
-			t.Fatalf("downloaded chunk at offset %d differs", offset)
+		i := offset / int(asset.ChunkSize)
+		start := int64(i * filetransfer.CipherChunk)
+		end := min(start+filetransfer.CipherChunk, filetransfer.CipherSize(asset.Size))
+		req, err := http.NewRequestWithContext(t.Context(), "GET", a.FileUrl, nil)
+		if err != nil {
+			t.Fatal("missing signed download")
+		}
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end-1))
+		resp, err := g.http.Do(req)
+		if err != nil {
+			t.Fatal("GET failed")
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != 206 {
+			t.Fatal("invalid range")
+		}
+		plain, err := key.Transform(a.Size, uint32(i), body, true)
+		if err != nil || !bytes.Equal(plain, content[offset:min(offset+int(asset.ChunkSize), len(content))]) {
+			t.Fatal("frame differs")
 		}
 	}
 	reject(t, g, "media/Get", &mediapb.DownloadRequest{
@@ -92,6 +114,11 @@ func TestComposeGroupMedia(t *testing.T) {
 		t.Fatal("status check did not report the revocation")
 	}
 	reject(t, g, "media/Get", download, &mediapb.AssetResponse{}, "media", int32(mediapb.ErrorCode_MEDIA_FORBIDDEN))
+	reject(t, g, "media/Get", ownerView, &mediapb.AssetResponse{}, "media", int32(mediapb.ErrorCode_MEDIA_FORBIDDEN))
+	// Revoking a message does not delete its author's independent upload.
+	issue(t, g, "media/Get", &mediapb.DownloadRequest{
+		SessionToken: owner.SessionToken, ResourceId: asset.ResourceId,
+	}, &mediapb.AssetResponse{})
 	history := &pb.PageResponse{}
 	issue(t, g, "message/History", &pb.HistoryRequest{SessionToken: member.SessionToken, GroupId: groupID}, history)
 	if len(history.Messages) != 1 || history.Messages[0].RevokedAtMs == 0 || history.Messages[0].Content != nil {
@@ -102,7 +129,7 @@ func TestComposeGroupMedia(t *testing.T) {
 func uploadFile(t *testing.T, g *gateway, session string, data []byte) *mediapb.Asset {
 	t.Helper()
 	upload := &mediapb.UploadResponse{}
-	issue(t, g, "media/BeginUpload", &mediapb.BeginUploadRequest{
+	issue(t, g, "media/PreUpload", &mediapb.BeginUploadRequest{
 		SessionToken: session, RequestId: "test-upload", Size: int64(len(data)), Filename: "fixture.bin",
 		MediaType: "application/octet-stream", Mode: mediapb.Mode_MODE_SERVER_ENCRYPTED,
 	}, upload)
@@ -110,20 +137,31 @@ func uploadFile(t *testing.T, g *gateway, session string, data []byte) *mediapb.
 	if asset.GetChunkSize() <= 0 || asset.GetChunkSize() >= int64(len(data)) {
 		t.Fatal("expected a multi-chunk upload")
 	}
-	chunkSize := int(asset.ChunkSize)
-	for offset := 0; offset < len(data); offset += chunkSize {
-		chunk := &mediapb.UploadChunkRequest{SessionToken: session, ResourceId: asset.ResourceId,
-			Index: int64(offset / chunkSize), Data: data[offset:min(offset+chunkSize, len(data))]}
-		for range 2 {
-			reply := &mediapb.UploadResponse{}
-			issue(t, g, "media/UploadChunk", chunk, reply)
-			if reply.NextChunk != chunk.Index+1 {
-				t.Fatal("retry advanced the upload more than once")
-			}
+	key := filetransfer.Key{Key: upload.AesKey, Prefix: upload.Encryption.NoncePrefix, Context: upload.Encryption.ContextId}
+	var enc []byte
+	for offset := 0; offset < len(data); offset += filetransfer.PlainChunk {
+		frame, e := key.Transform(asset.Size, uint32(offset/filetransfer.PlainChunk), data[offset:min(offset+filetransfer.PlainChunk, len(data))], false)
+		if e != nil {
+			t.Fatal(e)
 		}
+		enc = append(enc, frame...)
+	}
+	req, e := http.NewRequestWithContext(t.Context(), "PUT", upload.Parts[0].UploadUrl, bytes.NewReader(enc))
+	if e != nil {
+		t.Fatal("invalid grant")
+	}
+	res, e := g.http.Do(req)
+	if e != nil {
+		t.Fatal("PUT failed")
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("ETag") == "" {
+		t.Fatal("missing S3 receipt")
 	}
 	completed := &mediapb.UploadResponse{}
-	issue(t, g, "media/CompleteUpload", &mediapb.CompleteUploadRequest{SessionToken: session, ResourceId: asset.ResourceId}, completed)
+	for range 2 {
+		issue(t, g, "media/CompleteUpload", &mediapb.CompleteUploadRequest{SessionToken: session, ResourceId: asset.ResourceId, UploadId: upload.UploadId, Etags: []string{res.Header.Get("ETag")}}, completed)
+	}
 	if !completed.GetAsset().GetReady() {
 		t.Fatal("completed asset is not ready")
 	}

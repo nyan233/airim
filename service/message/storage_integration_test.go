@@ -37,13 +37,12 @@ func TestComposeAvatarUpload(t *testing.T) {
 		t.Fatal("invalid upload URL")
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("Authorization", channel.Authorization)
 	res, err := g.http.Do(req)
 	if err != nil {
-		t.Fatal("could not upload to the storage HTTP endpoint")
+		t.Fatal("could not upload to the S3 Gateway")
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusCreated {
+	if res.StatusCode != http.StatusOK {
 		t.Fatalf("storage upload returned HTTP %d", res.StatusCode)
 	}
 	issue(t, g, "user/SetAvatar", &userpb.SetAvatarRequest{SessionToken: user.SessionToken, AvatarFileId: channel.AvatarFileId}, &userpb.ProfileResponse{})
@@ -58,7 +57,6 @@ func TestComposeAvatarUpload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fetch.Header.Set("Authorization", view.Asset.DownloadAuth.Headers["Authorization"])
 	object, err := g.http.Do(fetch)
 	if err != nil {
 		t.Fatal("could not read the avatar from storage")
