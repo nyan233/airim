@@ -157,6 +157,7 @@ services:
       <<: *build
       args: {SERVICE: storage}
     depends_on:
+      mq: {condition: service_healthy}
       postgres: {condition: service_healthy}
       metakv: {condition: service_healthy}
     environment:
@@ -179,6 +180,7 @@ services:
       <<: *build
       args: {SERVICE: user}
     depends_on:
+      mq: {condition: service_healthy}
       valkey: {condition: service_healthy}
       permission: {condition: service_healthy}
       metakv: {condition: service_healthy}
@@ -240,6 +242,7 @@ services:
       <<: *build
       args: {SERVICE: contact}
     depends_on:
+      mq: {condition: service_healthy}
       metakv: {condition: service_healthy}
       postgres: {condition: service_healthy}
       user: {condition: service_healthy}
@@ -300,6 +303,7 @@ services:
       <<: *build
       args: {SERVICE: timeline}
     depends_on:
+      mq: {condition: service_healthy}
       metakv: {condition: service_healthy}
       postgres: {condition: service_healthy}
       user: {condition: service_healthy}
