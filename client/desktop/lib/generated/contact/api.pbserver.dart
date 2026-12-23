@@ -15,51 +15,56 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'api.pb.dart' as $1;
+import '../infra/mq/api.pb.dart' as $1;
+import 'api.pb.dart' as $2;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class contactServiceBase extends $pb.GeneratedService {
-  $async.Future<$1.ContactResponse> installBot(
-      $pb.ServerContext ctx, $1.PeerRequest request);
-  $async.Future<$1.ContactResponse> get(
-      $pb.ServerContext ctx, $1.PeerRequest request);
-  $async.Future<$1.ContactResponse> apply(
-      $pb.ServerContext ctx, $1.ApplyRequest request);
-  $async.Future<$1.ContactResponse> respond(
-      $pb.ServerContext ctx, $1.RespondRequest request);
-  $async.Future<$1.ContactResponse> remove(
-      $pb.ServerContext ctx, $1.PeerRequest request);
-  $async.Future<$1.ContactResponse> update(
-      $pb.ServerContext ctx, $1.UpdateRequest request);
-  $async.Future<$1.ListResponse> list(
-      $pb.ServerContext ctx, $1.ListRequest request);
-  $async.Future<$1.FriendsResponse> listFriends(
-      $pb.ServerContext ctx, $1.FriendsRequest request);
-  $async.Future<$1.RelationshipResponse> checkRelationship(
-      $pb.ServerContext ctx, $1.RelationshipRequest request);
+  $async.Future<$2.ContactResponse> installBot(
+      $pb.ServerContext ctx, $2.PeerRequest request);
+  $async.Future<$2.ContactResponse> get(
+      $pb.ServerContext ctx, $2.PeerRequest request);
+  $async.Future<$2.ContactResponse> apply(
+      $pb.ServerContext ctx, $2.ApplyRequest request);
+  $async.Future<$2.ContactResponse> respond(
+      $pb.ServerContext ctx, $2.RespondRequest request);
+  $async.Future<$2.ContactResponse> remove(
+      $pb.ServerContext ctx, $2.PeerRequest request);
+  $async.Future<$2.ContactResponse> update(
+      $pb.ServerContext ctx, $2.UpdateRequest request);
+  $async.Future<$2.ListResponse> list(
+      $pb.ServerContext ctx, $2.ListRequest request);
+  $async.Future<$2.FriendsResponse> listFriends(
+      $pb.ServerContext ctx, $2.FriendsRequest request);
+  $async.Future<$2.RelationshipResponse> checkRelationship(
+      $pb.ServerContext ctx, $2.RelationshipRequest request);
+  $async.Future<$1.DeliveryResponse> handleNotification(
+      $pb.ServerContext ctx, $1.DeliveryRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'InstallBot':
-        return $1.PeerRequest();
+        return $2.PeerRequest();
       case 'Get':
-        return $1.PeerRequest();
+        return $2.PeerRequest();
       case 'Apply':
-        return $1.ApplyRequest();
+        return $2.ApplyRequest();
       case 'Respond':
-        return $1.RespondRequest();
+        return $2.RespondRequest();
       case 'Remove':
-        return $1.PeerRequest();
+        return $2.PeerRequest();
       case 'Update':
-        return $1.UpdateRequest();
+        return $2.UpdateRequest();
       case 'List':
-        return $1.ListRequest();
+        return $2.ListRequest();
       case 'ListFriends':
-        return $1.FriendsRequest();
+        return $2.FriendsRequest();
       case 'CheckRelationship':
-        return $1.RelationshipRequest();
+        return $2.RelationshipRequest();
+      case 'HandleNotification':
+        return $1.DeliveryRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -69,23 +74,25 @@ abstract class contactServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'InstallBot':
-        return installBot(ctx, request as $1.PeerRequest);
+        return installBot(ctx, request as $2.PeerRequest);
       case 'Get':
-        return get(ctx, request as $1.PeerRequest);
+        return get(ctx, request as $2.PeerRequest);
       case 'Apply':
-        return apply(ctx, request as $1.ApplyRequest);
+        return apply(ctx, request as $2.ApplyRequest);
       case 'Respond':
-        return respond(ctx, request as $1.RespondRequest);
+        return respond(ctx, request as $2.RespondRequest);
       case 'Remove':
-        return remove(ctx, request as $1.PeerRequest);
+        return remove(ctx, request as $2.PeerRequest);
       case 'Update':
-        return update(ctx, request as $1.UpdateRequest);
+        return update(ctx, request as $2.UpdateRequest);
       case 'List':
-        return list(ctx, request as $1.ListRequest);
+        return list(ctx, request as $2.ListRequest);
       case 'ListFriends':
-        return listFriends(ctx, request as $1.FriendsRequest);
+        return listFriends(ctx, request as $2.FriendsRequest);
       case 'CheckRelationship':
-        return checkRelationship(ctx, request as $1.RelationshipRequest);
+        return checkRelationship(ctx, request as $2.RelationshipRequest);
+      case 'HandleNotification':
+        return handleNotification(ctx, request as $1.DeliveryRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

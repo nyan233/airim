@@ -27,6 +27,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10003, _omitEnumNames ? '' : 'TIMELINE_IDEMPOTENCY_CONFLICT');
   static const ErrorCode TIMELINE_VERSION_CONFLICT =
       ErrorCode._(10004, _omitEnumNames ? '' : 'TIMELINE_VERSION_CONFLICT');
+  static const ErrorCode TIMELINE_PUSH_RETRY =
+      ErrorCode._(10005, _omitEnumNames ? '' : 'TIMELINE_PUSH_RETRY');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     TIMELINE_ERROR_CODE_UNSPECIFIED,
@@ -35,6 +37,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     TIMELINE_FORBIDDEN,
     TIMELINE_IDEMPOTENCY_CONFLICT,
     TIMELINE_VERSION_CONFLICT,
+    TIMELINE_PUSH_RETRY,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

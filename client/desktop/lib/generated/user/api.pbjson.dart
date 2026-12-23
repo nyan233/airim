@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -32,6 +33,7 @@ const ErrorCode$json = {
     {'1': 'USER_INVITATION_CODE_USED', '2': 10007},
     {'1': 'USER_INVITATION_CODE_DISABLED', '2': 10008},
     {'1': 'USER_PRESENCE_BUSY', '2': 10009},
+    {'1': 'USER_PUSH_RETRY', '2': 10010},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -46,8 +48,9 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'X0ZPVU5EEJJOEhIKDVVTRVJfQ09ORkxJQ1QQk04SEwoOVVNFUl9GT1JCSURERU4QlE4SGgoVVV'
     'NFUl9BQ0NPVU5UX0RJU0FCTEVEEJVOEiEKHFVTRVJfSU5WSVRBVElPTl9DT0RFX0lOVkFMSUQQ'
     'lk4SHgoZVVNFUl9JTlZJVEFUSU9OX0NPREVfVVNFRBCXThIiCh1VU0VSX0lOVklUQVRJT05fQ0'
-    '9ERV9ESVNBQkxFRBCYThIXChJVU0VSX1BSRVNFTkNFX0JVU1kQmU4iFgj///////////8BEP//'
-    '/////////wEqDFVTRVJfU1VDQ0VTUyoLVVNFUl9TWVNURU0=');
+    '9ERV9ESVNBQkxFRBCYThIXChJVU0VSX1BSRVNFTkNFX0JVU1kQmU4SFAoPVVNFUl9QVVNIX1JF'
+    'VFJZEJpOIhYI////////////ARD///////////8BKgxVU0VSX1NVQ0NFU1MqC1VTRVJfU1lTVE'
+    'VN');
 
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
@@ -1331,6 +1334,12 @@ const $core.Map<$core.String, $core.dynamic> userServiceBase$json = {
       '3': '.airim.user.InvitationCodeResponse',
       '4': {}
     },
+    {
+      '1': 'HandleNotification',
+      '2': '.airim.mq.DeliveryRequest',
+      '3': '.airim.mq.DeliveryResponse',
+      '4': {}
+    },
   ],
   '3': {},
 };
@@ -1394,6 +1403,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.user.AdminDisableInvitationCodeRequest':
       AdminDisableInvitationCodeRequest$json,
   '.airim.user.InvitationCodeResponse': InvitationCodeResponse$json,
+  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
+  '.airim.mq.Message': $1.Message$json,
+  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
+  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
 };
 
 /// Descriptor for `user`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1443,4 +1456,6 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'cxIrLmFpcmltLnVzZXIuQWRtaW5MaXN0SW52aXRhdGlvbkNvZGVzUmVxdWVzdBojLmFpcmltLn'
     'VzZXIuSW52aXRhdGlvbkNvZGVzUmVzcG9uc2UiBNDzGAESdQoaQWRtaW5EaXNhYmxlSW52aXRh'
     'dGlvbkNvZGUSLS5haXJpbS51c2VyLkFkbWluRGlzYWJsZUludml0YXRpb25Db2RlUmVxdWVzdB'
-    'oiLmFpcmltLnVzZXIuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');
+    'oiLmFpcmltLnVzZXIuSW52aXRhdGlvbkNvZGVSZXNwb25zZSIE0PMYARJnChJIYW5kbGVOb3Rp'
+    'ZmljYXRpb24SGS5haXJpbS5tcS5EZWxpdmVyeVJlcXVlc3QaGi5haXJpbS5tcS5EZWxpdmVyeV'
+    'Jlc3BvbnNlIhrK8xgScG9saWN5X2RlbGl2ZXJ5Lmdv0PMYARoI4PMYAejzGAI=');

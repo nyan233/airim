@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
 const ErrorCode$json = {
@@ -27,6 +28,7 @@ const ErrorCode$json = {
     {'1': 'TIMELINE_FORBIDDEN', '2': 10002},
     {'1': 'TIMELINE_IDEMPOTENCY_CONFLICT', '2': 10003},
     {'1': 'TIMELINE_VERSION_CONFLICT', '2': 10004},
+    {'1': 'TIMELINE_PUSH_RETRY', '2': 10005},
   ],
   '4': [
     {'1': -1, '2': -1},
@@ -39,8 +41,9 @@ final $typed_data.Uint8List errorCodeDescriptor = $convert.base64Decode(
     'CglFcnJvckNvZGUSIwofVElNRUxJTkVfRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEh4KGVRJTU'
     'VMSU5FX0lOVkFMSURfQVJHVU1FTlQQkE4SHgoZVElNRUxJTkVfUE9TVF9VTkFWQUlMQUJMRRCR'
     'ThIXChJUSU1FTElORV9GT1JCSURERU4Qkk4SIgodVElNRUxJTkVfSURFTVBPVEVOQ1lfQ09ORk'
-    'xJQ1QQk04SHgoZVElNRUxJTkVfVkVSU0lPTl9DT05GTElDVBCUTiIWCP///////////wEQ////'
-    '////////ASoQVElNRUxJTkVfU1VDQ0VTUyoPVElNRUxJTkVfU1lTVEVN');
+    'xJQ1QQk04SHgoZVElNRUxJTkVfVkVSU0lPTl9DT05GTElDVBCUThIYChNUSU1FTElORV9QVVNI'
+    'X1JFVFJZEJVOIhYI////////////ARD///////////8BKhBUSU1FTElORV9TVUNDRVNTKg9USU'
+    '1FTElORV9TWVNURU0=');
 
 @$core.Deprecated('Use visibilityWindowDescriptor instead')
 const VisibilityWindow$json = {
@@ -923,6 +926,12 @@ const $core.Map<$core.String, $core.dynamic> timelineServiceBase$json = {
       '3': '.airim.timeline.AuthorizeMediaResponse',
       '4': {}
     },
+    {
+      '1': 'HandleNotification',
+      '2': '.airim.mq.DeliveryRequest',
+      '3': '.airim.mq.DeliveryResponse',
+      '4': {}
+    },
   ],
   '3': {},
 };
@@ -965,6 +974,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.timeline.Visibility': Visibility$json,
   '.airim.timeline.AuthorizeMediaRequest': AuthorizeMediaRequest$json,
   '.airim.timeline.AuthorizeMediaResponse': AuthorizeMediaResponse$json,
+  '.airim.mq.DeliveryRequest': $1.DeliveryRequest$json,
+  '.airim.mq.Message': $1.Message$json,
+  '.airim.mq.HeaderKeyValue': $1.HeaderKeyValue$json,
+  '.airim.mq.DeliveryResponse': $1.DeliveryResponse$json,
 };
 
 /// Descriptor for `timeline`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -998,4 +1011,6 @@ final $typed_data.Uint8List timelineServiceDescriptor = $convert.base64Decode(
     'aXJpbS50aW1lbGluZS5DaGVja1Zpc2liaWxpdHlSZXF1ZXN0GiIuYWlyaW0udGltZWxpbmUuVm'
     'lzaWJpbGl0eVJlc3BvbnNlIgTQ8xgCEmUKDkF1dGhvcml6ZU1lZGlhEiUuYWlyaW0udGltZWxp'
     'bmUuQXV0aG9yaXplTWVkaWFSZXF1ZXN0GiYuYWlyaW0udGltZWxpbmUuQXV0aG9yaXplTWVkaW'
-    'FSZXNwb25zZSIE0PMYARoI4PMYAejzGAI=');
+    'FSZXNwb25zZSIE0PMYARJgChJIYW5kbGVOb3RpZmljYXRpb24SGS5haXJpbS5tcS5EZWxpdmVy'
+    'eVJlcXVlc3QaGi5haXJpbS5tcS5EZWxpdmVyeVJlc3BvbnNlIhPK8xgLZGVsaXZlcnkuZ2/Q8x'
+    'gBGgjg8xgB6PMYAg==');

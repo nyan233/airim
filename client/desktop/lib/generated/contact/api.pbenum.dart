@@ -25,6 +25,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10002, _omitEnumNames ? '' : 'CONTACT_CONFLICT');
   static const ErrorCode CONTACT_FORBIDDEN =
       ErrorCode._(10003, _omitEnumNames ? '' : 'CONTACT_FORBIDDEN');
+  static const ErrorCode CONTACT_PUSH_RETRY =
+      ErrorCode._(10004, _omitEnumNames ? '' : 'CONTACT_PUSH_RETRY');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     CONTACT_ERROR_CODE_UNSPECIFIED,
@@ -32,6 +34,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     CONTACT_NOT_FOUND,
     CONTACT_CONFLICT,
     CONTACT_FORBIDDEN,
+    CONTACT_PUSH_RETRY,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =
