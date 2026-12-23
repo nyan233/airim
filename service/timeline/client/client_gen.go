@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/timeline/client/pb"
 )
 
@@ -162,6 +163,14 @@ func (c *Client) CheckVisibility(ctx context.Context, req *pb.CheckVisibilityReq
 func (c *Client) AuthorizeMedia(ctx context.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
 	response := new(pb.AuthorizeMediaResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "timeline", "AuthorizeMedia", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) HandleNotification(ctx context.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response := new(pb2.DeliveryResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "timeline", "HandleNotification", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

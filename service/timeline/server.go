@@ -13,6 +13,7 @@ import (
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
+	mq "github.com/nyan233/airim/infra/service/mq/client"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	contact "github.com/nyan233/airim/service/contact/client"
 	media "github.com/nyan233/airim/service/media/client"
@@ -23,13 +24,14 @@ import (
 )
 
 type Server struct {
-	db       *db.ORM
-	users    *user.Client
-	contacts *contact.Client
-	media    *media.Client
-	mqtt     *mqtt.Client
-	cursors  cipher.AEAD
-	now      func() time.Time
+	notifications *mq.Notifications[model.Outbox]
+	db            *db.ORM
+	users         *user.Client
+	contacts      *contact.Client
+	media         *media.Client
+	mqtt          *mqtt.Client
+	cursors       cipher.AEAD
+	now           func() time.Time
 }
 
 func NewFromEnv(ctx context.Context) (_ *Server, err error) {
@@ -42,7 +44,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			_ = orm.Close()
 		}
 	}()
-	s := &Server{db: orm, now: time.Now,
+	s := &Server{notifications: mq.NewNotifications(mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), ServiceName, notificationEvent), db: orm, now: time.Now,
 		users: user.NewClient(os.Getenv("AIRIM_USER_ADDR")), contacts: contact.NewClient(os.Getenv("AIRIM_CONTACT_ADDR")),
 		media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")), mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR"))}
 	if err := s.db.Migrate(ctx, schema...); err != nil {
@@ -131,7 +133,7 @@ func (s *Server) read(ctx context.Context, req sessionRequest, fn func(*query) e
 	return s.db.Transact(ctx, true, func(tx *db.Tx) error { return fn(s.query(ctx, tx, id)) })
 }
 
-// The identifier, operation fingerprint, durable result and outbox commit together.
+// Only publish hints from the committed attempt. A replay returns its saved result.
 // Don't fingerprint the session: another device may retry the same operation.
 func (s *Server) write(ctx context.Context, req mutation, result proto.Message, fn func(*query) error) error {
 	actor, err := s.identity(ctx, req)
@@ -150,7 +152,9 @@ func (s *Server) write(ctx context.Context, req mutation, result proto.Message, 
 	}
 	key := fmt.Sprintf("%d:%s:%s", actor, m.Descriptor().Name(), req.GetRequestId())
 	fp := fmt.Sprintf("%x", sha256.Sum256(data))
-	return s.db.Transact(ctx, false, func(tx *db.Tx) error {
+	var hints []model.Outbox
+	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		hints = nil
 		proto.Reset(result)
 		op, err := db.First[model.Operation](ctx, tx, eq("record_key", key))
 		if err != nil {
@@ -180,6 +184,11 @@ func (s *Server) write(ctx context.Context, req mutation, result proto.Message, 
 			return err
 		}
 		_, err = tx.Insert(ctx, &model.Operation{RecordKey: key, Fingerprint: fp, Result: raw})
+		hints = q.hints
 		return err
 	})
+	if err == nil {
+		s.notifications.Send(ctx, hints, s.deferHint)
+	}
+	return err
 }

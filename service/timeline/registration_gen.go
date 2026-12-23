@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/timeline/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 )
@@ -55,6 +56,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "MarkNotificationsRead", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckVisibility", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "HandleNotification", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -141,6 +143,11 @@ func (m *rpcHandlers) CheckVisibility(ctx *lrpcctx.Context, req *pb.CheckVisibil
 
 func (m *rpcHandlers) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
 	response, err := m.server.AuthorizeMedia(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) HandleNotification(ctx *lrpcctx.Context, req *pb2.DeliveryRequest) (*pb2.DeliveryResponse, error) {
+	response, err := m.server.HandleNotification(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
