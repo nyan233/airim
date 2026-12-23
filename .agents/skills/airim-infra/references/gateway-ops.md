@@ -1,45 +1,52 @@
-# 网关与运行排查
+# Web 入口、身份与运行排查
 
-## 先辨认请求经过的进程
+## 先定入口，再看状态码
 
-- 管理页面由 `service/adminweb/server.mjs` 托管。同源 `/api/` 经 HTTP/2 发到统一 gateway，再转到 admin。Compose 默认页面入口为 `http://127.0.0.1:8082/admin/`，直连 gateway 为 `http://127.0.0.1:8080`。gateway 的 `/admin/` 返回 404 是预期行为。
-- 业务请求为 `POST /api/<service>/<method>`，body 是 JSON 对象。IM 用 `IM_SESSION_ID`，管理员用 `ADMIN_SESSION_ID`。网关从目标服务对应的请求头填充 RPC 的 `session_token`，不接受 body 里的凭据。检查代理是否允许下划线请求头。`client/core/protocol.go` 和 `service/adminweb/src/api.js` 是两端请求封装。
-- [网关协议](../../../../docs/GATEWAY.md) 兼容 HTTP/1.1、明文 h2c prior knowledge 和 TLS h2。容器内 provider 使用 h2c。切到 TLS 时同时配置 `AIRIM_GATEWAY_TLS_CERT`、`AIRIM_GATEWAY_TLS_KEY`，并核对上游地址 `ADMIN_API_URL` 与证书信任。
+用一次失败请求的协议、Host、端口、路径、方法和 `X-Request-ID` 定位。对照[入口流程图](../../../../docs/WEB_INGRESS.md)、[生产路由](../../../../infra/deploy/traefik/routes.toml)和[站点表](../../../../infra/deploy/web.toml)。请求 ID 在 gateway 处关联 `req_id`，用 `call_from_id` 找父 `call_id`。区分入口拒绝、网关拒绝和 HTTP 成功但业务失败。日志与截图隐去身份头、Cookie、签名 URL、邀请码、正文和信令。
+
+| 请求 | 上游与检查点 |
+| --- | --- |
+| IM 或管理域的 `/`、`/static/` | Traefik 交给 [ddio/http Web 进程](../../../../infra/cmd/webserver/main.go)。按站点确认根跳转、`/static/imweb/` 或 `/static/adminweb/`、版本化 WASM 与资源缓存。增加静态站先查站点表和镜像内容 |
+| IM 域 `/api/`、管理域 `/api/admin/` | Traefik 按域和前缀隔离。gateway 从 PB 目录选择方法，普通 RPC 使用 `POST` 和 JSON 对象。Raw HTTP 另查[绑定规则](rpc.md) |
+| 实时域 `/mqtt` | WebSocket 到 MQTT VIP。检查登录返回的 WSS 地址、Upgrade 和设备 CONNECT。内部 RPC 仍发现具体实例 |
+| 对象域 | 直达 S3 Gateway。核对签名时的 Host、端口、原始路径、查询串、分片回执及 CORS。storage 只提供内部 RPC |
+| 管理域 `/grafana/` | 先走 ForwardAuth，通过后再转发至 Grafana。内部回调不在公网路由表中 |
+
+Swarm 用 File Provider 和服务 VIP。入口不依赖 Docker Socket 或服务标签。域名模式发布 TCP 443。[单 IP 覆盖](../../../../infra/deploy/stack.lan.yaml) 用 443 承载 IM 与 MQTT、8443 承载管理台与 Grafana、9443 承载对象访问。核对证书 IP SAN、客户端信任、运维网段 `AIRIM_OPS_CIDRS` 和三个对外源。Compose 的[回环配置](../../../../infra/deploy/traefik/local.toml)另有端口和 Host 规则，普通本地 HTTP 环境不提供监控登录。
+
+## 网关认证与目录
+
+1. [提取凭据](../../../../infra/service/gateway/adminweb.go)只接受当前方法对应的单一请求头。IM 用 `IM_SESSION_ID`，管理员用 `ADMIN_SESSION_ID`，商户和机器人分别用 `MERCHANT_SESSION_ID` 与 `BOT_TOKEN`。检查代理是否保留下划线。网关移除 JSON 顶层的 `session_token` 和 `sessionToken`。
+2. [会话查找](../../../../infra/service/gateway/identity.go)和限流复用同一次 Valkey 查询。有效会话按 `rbac_key` 计数，无身份按可信来源 IP 计数。匿名请求仅在方法允许时放行。检查 `AIRIM_GATEWAY_TRUSTED_PROXY_CIDRS` 是否仅包含可信代理。限流、身份和业务权限分别核对。
+3. [签名 RPC 身份](../../../../infra/rpc/identity.go)传递业务主键、设备等声明。只向凭据归属服务传会话摘要。下游重新签名，异步消息头快照不继承登录身份。检查各参与进程的 `AIRIM_RPC_IDENTITY_KEY` 配置是否一致，避免把密钥打到终端。
+4. [注册](../../../../infra/rpc/gateway_registration.go)每 10 秒续租，[目录](../../../../infra/service/gateway/catalog.go)节点租约 45 秒。滚动发布只开放活跃副本共同支持的外部方法。核对 `AIRIM_GATEWAY_METHODS`、可见性、匿名标记、凭据域与 Raw 标记。路由覆盖与默认值分开，恢复默认只移除覆盖。
+5. [服务发现](../../../../infra/rpc/discovery.go)在 Swarm 查询 `tasks.<service>`，与目录中有效节点 ID 取交集。检查 `AIRIM_DISCOVERY_MODE`、`AIRIM_NODE_ID`、监听地址和 `AIRIM_SERVICES_FILE`。不要用服务 VIP 代替 MQTT 持有连接的节点。
+
+## Grafana 登录与撤权
+
+- [gateway](../../../../infra/service/gateway/monitor.go) 在管理域 HTTPS 登录或改密成功时写入 `__Secure-airim_monitor`，限制 `/grafana/`、Secure、HttpOnly、SameSite=Strict。与管理员会话共用截止时间，最长 24 小时。新标签页直接打开看板。检查 `AIRIM_GRAFANA_PUBLIC_URL`、转发协议和主机、各副本的 `AIRIM_MONITOR_KEY_FILE`。不要把会话拼入 URL。
+- Traefik 发起内部 `GET /internal/grafana/auth`。gateway 核对代理来源、转发的 Host、HTTPS、方法、原始 URI、浏览器来源与 Cookie，再用签名身份调用 [admin.GrafanaAuth](../../../../service/admin/monitor.go)。admin 复查持久会话、账号版本、改密要求和当前权限。普通管理员需要 `admin.infra.read`，再按同一角色的附加授权决定 Viewer、Editor 或 Admin。
+- 核对客户端伪造身份头被清除、仅从鉴权响应透传 `X-WEBAUTH-USER` 和 `X-WEBAUTH-ROLE`，且 Grafana 不能被绕过代理直连。测试注销、改密、撤权和依赖不可用后的下一次请求。参见[监控部署](../../../../infra/deploy/MONITORING.md)。
 
 ## 按现象定位
 
-从响应的 `X-Request-ID` 查 `req_id`，按 `call_from_id` 指向父 `call_id` 还原链路。避免在日志或回复中输出会话、邀请码、上传密钥等凭据。区分 provider 错误、gateway HTTP 状态和响应内的业务状态。
-
-| 现象 | 先查什么 |
+| 现象 | 排查顺序 |
 | --- | --- |
-| HTTP 200 但业务失败 | 读取响应的 `status.source/code`，按原服务 PB 枚举识别。转发后错误消失时查响应的 `RPCError()` |
-| HTTP 404 | 查路径、PB 属性、生成的 `GatewayMetadata`、`AIRIM_GATEWAY_METHODS` 和有效节点共同支持的方法。滚动发布期间旧节点可能暂时限制新方法 |
-| HTTP 429 | 查 `Retry-After`、gateway 10004、实际路由覆盖值和限流主体。匿名请求若共用一个 IP，查 provider 或入口代理与可信 CIDR 配置 |
-| HTTP 503 | gateway 10005 可来自目录过期、Session 查询失败或 Valkey 故障。根据响应说明和网关日志区分。`no service node available` 则核对 `rpc.Discover` 返回的任务 ID与目录中节点 ID 的交集 |
-| HTTP 502 或 504 | 页面服务连接 gateway 失败也会返回 502。对照直连 gateway、请求 ID 和下游日志，区分 provider 连接、RPC 错误、非法响应及 deadline 到期 |
+| HTTP 200 但业务失败 | 看 `status.source/code`，检查中间服务及生成响应的 `RPCError()` |
+| 400、401、403 | 查重复或错域请求头、非法 JSON、登录失效、入口网段、ForwardAuth 来源和业务授权。普通网关 401 对应 `gateway/10007` |
+| 404、405 | 分别核对站点、路径和方法、对外规则、PB 元数据、绑定及滚动发布中的副本差异 |
+| 429 | 查 `Retry-After`、`gateway/10004`、路由覆盖版本、限流主体与真实来源 IP |
+| 503 | 按[处理顺序](../../../../infra/service/gateway/gateway.go)区分目录过期、会话查询、Valkey 令牌桶和无有效节点。身份依赖异常不能降级为匿名放行 |
+| 502、504 | 区分入口上游不可达、RPC 调用失败、响应非法、超时。写入结果未知先按业务幂等标识核对 |
 
-以 [HTTP 处理顺序](../../../../infra/service/gateway/gateway.go) 为准。需要增加观测时查看 [日志](../../../../infra/logging.md) 与 [指标](../../../../infra/metrics/README.md)。按具体实例采集 RPC 指标，避免将用户 ID、请求 ID 放入指标标签或日志流标签。
-
-## 服务发现与限流
-
-1. `services.json` 分配端口，`AIRIM_SERVICES_FILE` 可覆盖路径。Swarm 中检查 `AIRIM_DISCOVERY_MODE=swarm`，从调用方查询 `tasks.<service>`，核对每个 IP 的监听和 `AIRIM_NODE_ID`。
-2. [gateway 元数据上报](../../../../infra/rpc/gateway_registration.go) 每 10 秒续租，目录租约 45 秒。核对 `rpc.Discover` 返回的节点 ID 和目录租约，DNS 本身不决定接口可见性。
-3. [目录](../../../../infra/service/gateway/catalog.go) 和管理员覆盖通过 metakv 的 `gateway/route-catalog/v1` 做 CAS。`infra/rpc/perm.go` 为 gateway 放行该 key 的 Get/Put，另允许 Get/Watch 服务节点和 Put 自身节点。默认速率每秒 100，message 为 500，方法可覆盖，burst 缺省等于速率。管理员通过 admin 读写路由版本与额度，写操作带原因。恢复默认只清除覆盖。
-4. `identity.go` 用 `user/GetMyProfile` 或 `admin/Me` 验证限流主体。用户与管理员分开计数，匿名按来源 IP。身份缓存仅用于选桶，业务服务仍负责鉴权。`ratelimit.go` 用 Valkey Lua 在多个网关间共享桶，依赖故障返回 503。限流配置不能开放内部接口。
-
-## 选用集成验证
-
-从仓库根目录执行。先用包测试覆盖目标行为，按需要选择下列场景。
+## 选取验证
 
 ```sh
-# HTTP/2、会话隔离、滚动发布、覆盖值、权限范围
-go -C infra test -count=1 -v ./service/gateway ./rpc -run 'Test(GatewayHTTP2|SessionHeadersAreIsolated|CatalogRolloutAndOverridesAcrossInstances|GatewayCatalogPermissionScope)$'
-# 独立进程测试会启动真实服务，使用测试临时目录和端口
-AIRIM_MQ_INTEGRATION=1 go -C infra test -count=1 -v ./service/mq -run '^TestProcess'
-AIRIM_MQTT_INTEGRATION=1 go -C infra test -count=1 -v ./service/mqtt -run '^TestProcess'
-AIRIM_PERMISSION_INTEGRATION=1 go -C infra test -count=1 -v ./service/permission -run '^TestProcess'
+go -C infra test -count=1 -v ./service/gateway -run 'Test(CatalogRolloutAndOverridesAcrossInstances|GatewayVerifiedIdentityAndTrustedProxy|RawHTTPBinding|MixedRawReplicasAreNotPublic|MonitorLoginAndForwardAuth)$'
+go -C infra test -count=1 ./cmd/webserver
+docker compose -f infra/deploy/compose.yaml config --services
 ```
 
-- `TestValkeyLimiter` 需要指向隔离实例的 `AIRIM_GATEWAY_TEST_VALKEY_ADDR` 和相应的 `AIRIM_GATEWAY_TEST_VALKEY_PASSWORD`。未指定地址会跳过。不要把测试指向实际部署的数据服务。
-- 仅检查清单可运行 `docker compose -f infra/deploy/compose.yaml config --services`。新增服务同时核对 `infra/deploy/Dockerfile`、Compose、Swarm、健康检查与依赖。adminweb 单独构建。Swarm 修改静态服务表等 config 时递增 `AIRIM_CONFIG_REVISION`。持久卷、单实例限制见 [部署说明](../../../../infra/deploy/README.md)。
-- 完整 Linux 联调参见 [Server CI](../../../../.github/workflows/server.yml) 和 [test-compose.sh](../../../../infra/deploy/test-compose.sh)。脚本要求 Docker Compose 和支持 io_uring 的内核，会创建独立项目、初始化账号、修改测试密码、生成邀请码，退出时清理测试卷、镜像和临时文件。先确认目标环境和删除授权。仅整理文档或运行包测试无需启动、清理或部署 Docker 服务。
+- [Swarm 发布说明](../../../../infra/deploy/README.md)列出必需变量。用 `docker stack config` 验证基础清单和所选覆盖组合，避免输出含凭据的渲染结果。变更不可变 config 时更新 `AIRIM_CONFIG_REVISION`。联调看实际发布端口、服务副本、站点和失败路径。
+- [test-ingress.sh](../../../../infra/deploy/test-ingress.sh) 需要 Linux Docker、已构建的 Web 镜像及 Traefik，设置 `AIRIM_WEB_TEST_IMAGE` 后从根目录执行 `bash infra/deploy/test-ingress.sh`。它使用模拟上游检查域名与 LAN 规则。真实账号和存储另选隔离环境。
+- [Server CI](../../../../.github/workflows/server.yml) 与 [test-compose.sh](../../../../infra/deploy/test-compose.sh) 覆盖完整联调。脚本在支持 io_uring 的 Linux 上创建临时项目和测试数据，结束后清理该项目。包测试用独立 Valkey，避免与 Compose 服务共用会话和设备路由。按[日志](../../../../infra/logging.md)与[指标](../../../../infra/metrics/README.md)逐实例核对，避免用请求或用户 ID 当指标标签。

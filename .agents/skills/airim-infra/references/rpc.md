@@ -8,7 +8,7 @@
 | 业务服务 | `pb/<name>/` | `service/<name>/` 下的服务包及 `cmd/main.go`，独立模块 |
 | 跨服务共用类型 | 已有定义的 `.proto` 与 `go_package` | 导入原类型。修改公共 options 时找出所有使用方重新生成 |
 
-用 `rg -n '^service |^import |^option go_package' pb -g '*.proto'` 确认归属。生成器按 proto 中的服务名落盘，一个文件最多一个服务，只支持一元 RPC。不要把业务包反向引入 infra 来获取调用方类型。
+用 `git grep -n -E '^service |^import |^option go_package' -- 'pb/*.proto'` 确认归属。生成器按 proto 中的服务名落盘，一个文件最多一个服务，只支持一元 RPC。不要把业务包反向引入 infra 来获取调用方类型。
 
 ## 定义与生成
 
@@ -41,9 +41,16 @@ go -C infra run ./cmd/orm-model-gen ../pb/infra/permission
 
 - `service-gen` 依赖 PATH 中的 `protoc` 和 `protoc-gen-go`。先核对目标 `*.pb.go` 文件头与工具版本。部分旧版插件不支持 `--version`，可用 `go version -m` 检查插件二进制的模块依赖。出现大段无关 diff 时检查工具链和导入的 proto。不要为单个 RPC 全量重刷。
 - 选择整个服务的 proto 目录可同时更新服务绑定和同目录模型。单独选择纯模型文件不会触发该服务的注册绑定生成。`orm-model-gen` 只写 ORM 产物。
-- 对照 `git status --short` 与 `git diff --stat` 检查新增和变更。`client/pb/*.pb.go`、`client/client_gen.go`、`registration_gen.go`、`client/model/model_gen.go` 由工具维护。生成器可能移除源文件已不存在的 PB 产物，或在最后一个模型消失时移除 ORM 产物。遇到这种情况先在隔离副本核对删除范围，遵守当前工作区的删除约定。
+- 生成器会连带刷新依赖的 PB，先核对生成器版本带来的无关变化。对照 `git status --short` 与 `git diff --stat` 检查新增和变更。服务目录下的 `client/pb/*.pb.go`、`client/client_gen.go`、`registration_gen.go`、`client/model/model_gen.go` 由工具维护。生成器可能移除源文件已不存在的 PB 产物，或在最后一个模型消失时移除 ORM 产物。遇到这种情况先在隔离副本核对删除范围，遵守当前工作区的删除约定。
 - `impl_file` 只决定新方法桩的位置，必须是同包 Go 文件名。已有方法、配置、入口由开发者维护。实现 `Server` 方法，替换新增的 `ErrUnimplemented`。签名冲突先对照声明修正。移除 RPC 后生成绑定消失，原方法体会保留。
 - 新服务会补充 `services.json` 的 RPC 端口。检查全局端口唯一性，额外 HTTP/WS 监听、部署清单、镜像构建和健康检查需单独接入。已有业务模块新增本地依赖时检查 `go.mod` 的 `require`、`replace` 和 `go.sum`，生成器不会重写已有模块。
+
+## 选择对外契约
+
+- `biz/external` 是进入网关的必要条件。普通 JSON 接口核对 `allow_anonymous`、`credential` 和 PB 默认限流。部署时还要确认所有活跃副本上报一致。admin 使用独立管理员身份。面向 MQ 的回调及 `ExecuteCronJob` 保持内部可见性。
+- 外部系统需要原始 HTTP 时，使用 [RawReq 与 RawRsp](../../../../pb/common/http.proto) 并显式设 `option (airim.raw_http) = true;`。生成器检查服务类型、方法可见性和成对的消息类型。保留 `RawRsp.status` 和[状态适配](../../../../infra/rpc/rawhttp/status.go)，区分 HTTP 状态码和 RPC 错误来源。
+- gateway 的 [raw.go](../../../../infra/service/gateway/raw.go) 从 `AIRIM_GATEWAY_RAW_FILE` 读取 TOML `[[bindings]]`，精确匹配 Host、方法与路径。每个路径只绑定一次，不能占用 `/api/` 或 `/internal/`。请求和响应头分别列出允许项，保持原始字节。若要外部可达，还需在 Traefik 显式添加相应入口。内建 Grafana 回调不通过通用绑定配置。
+- 对照 [Raw 测试](../../../../infra/service/gateway/raw_test.go) 验证错域、错方法、未配置绑定、JSON 旁路、重复头、下游非法响应和滚动版本混用。同步检查 [RPC 访问日志](../../../../infra/rpc/access_log.go) 对敏感载荷的省略。
 
 ## 启动与调用
 
@@ -56,7 +63,7 @@ go -C infra run ./cmd/orm-model-gen ../pb/infra/permission
 1. 导入 [common/error.proto](../../../../pb/common/error.proto)，响应使用 `airim.common.Status`。`SUCCESS = 0` 和 `SYSTEM_ERROR = -1` 只在公共枚举中定义。服务的 `ErrorCode` 只保留 proto3 的 `*_ERROR_CODE_UNSPECIFIED = 0` 占位和 10000–20000 的业务码。遵循[仓库约定](../../../../AGENTS.md)，已发布的名称与数值不重用，删除项用 `reserved`。
 2. 先检查本服务的错误传输方式。`map_status_errors = true` 的服务需要手写 `rpcResult` 和响应类型的 `SetStatus`、`RPCError() error`。参照 [message 服务端](../../../../service/message/errors.go) 与 [响应适配](../../../../service/message/client/pb/errors.go)。`rpc.PublicError(ctx, ServiceName, err).Status()` 保留已有远程错误并隐藏内部原因。gateway 的历史字段编号与公共状态不同，必须保留。permission 在方法内设置 Status。
 3. `rpc.CallWithCodec` 仅对实现了 `RPCError()` 的响应解码业务错误。漏写可能导致调用方拿到 nil 错误。用 `errors.As` 提取 `*rpc.RemoteError`。`code` 为 `int32`，先识别 `rpcerror.Success` 和 `rpcerror.SystemError`，业务码再按 `source` 匹配对应的 PB 常量。覆盖“下游拒绝 → 中间服务转发 → 上游仍识别原码”。可重试写操作沿用原幂等 ID。
-4. 新增面向终端的接口时检查 `client/core/protocol.go` 中的 `publicRoutes`、错误映射和相关调用方。影响 Flutter 使用的 PB 时检查 `client/desktop/tool/generate.sh` 的输入范围并重新生成。后台接口同时检查 admin 鉴权和 adminweb 请求封装。
+4. 新增面向终端的接口时检查 `client/core/protocol.go` 中的 `publicRoutes`、错误映射和相关调用方。影响 Flutter 使用的 PB 时检查 [Dart 生成脚本](../../../../client/desktop/tool/generate.sh) 的输入范围并重新生成。浏览器类型及 WASM 由 [build-core.mjs](../../../../client/web/scripts/build-core.mjs) 构建，检查直接入口与传递依赖。后台接口同时检查 admin 鉴权和 adminweb 请求封装。
 
 验证生成器用 `go -C infra test -count=1 -v ./cmd/service-gen ./cmd/orm-model-gen`。确认 `TestRegenerateSelectedService` 实际执行。改生成器时检查重跑无额外差异、已写业务逻辑保留、错误签名不留下部分产物。
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "AirIM 基础设施"
-  short_description: "开发和排查 AirIM 的 RPC、网关、存储、消息投递与部署问题"
-  default_prompt: "使用 $airim-infra 定位这次需求涉及的契约、调用链和 Go 模块，完成改动并验证受影响的行为。"
+  short_description: "开发和排查 AirIM 的 RPC、数据访问、消息投递、定时任务与 Web 入口"
+  default_prompt: "使用 $airim-infra 从当前请求或任务追到基础设施实现，检查故障恢复路径并验证受影响的模块。"

@@ -1,37 +1,33 @@
 ---
 name: airim-infra
-description: 在 airim 仓库开发、接入或排查 Go 基础设施。适用于新增服务或 littlerpc 接口、生成 Protobuf 和 ORM、接入 database、metakv、MQ、MQTT、storage、permission，以及定位 gateway、服务发现、限流和部署问题。业务服务调用这些组件时也适用。纯前端布局和通用 Docker 管理无需加载。
+description: 在 AirIM 仓库开发、接入或排查 Go 基础设施。用于 RPC 和 PB 生成、数据库与配置、身份和权限、MQ 与 MQTT、定时调度、存储签名、Traefik 和 Swarm。涉及业务规则时从对应服务的契约与测试入手。
 ---
 
 # AirIM 基础设施
 
-从包含 `services.json`、`pb/` 和 `infra/go.mod` 的仓库根目录执行命令。先读 [仓库约定](../../../AGENTS.md)，再按任务选择下方资料。路径除 Markdown 链接外均相对仓库根目录。
+从包含 `services.json`、`pb/`、`infra/go.mod` 的仓库根目录执行命令。先看[仓库约定](../../../AGENTS.md)，按任务查相关章节。
 
-| 要解决的问题 | 从哪里开始 |
+| 要确认的行为 | 按需阅读 |
 | --- | --- |
-| 新增服务、RPC、错误码，或更改 PB 生成物 | [契约、生成与注册](references/rpc.md) |
-| 业务写入、事务重试、配置热更新、授权、文件和事件投递 | [接入已有基础设施](references/components.md) |
-| 接口不通、会话失效、限流异常、追踪请求、发布与联调 | [网关与运行排查](references/gateway-ops.md) |
+| 服务注册、生成 Go / Dart / Web 绑定、错误透传、Raw HTTP 方法 | [契约、生成与注册](references/rpc.md) |
+| PostgreSQL 选库分表、事务、metakv、配置、权限、S3 签名 | [数据与授权](references/components.md) |
+| MQ 确认与重投、MQTT 定向投递、cronjob 选主和执行 | [异步投递与定时任务](references/delivery.md) |
+| 入口分流、网关目录与限流、会话、Grafana、部署验证 | [入口与运行排查](references/gateway-ops.md) |
 
-## 找到改动边界
+## 跟一条真实调用
 
-- 从一个实际方法或失败请求出发，沿调用方 → PB → 服务实现 → 下游查找。例如 `rg -n 'UpdateGatewayRateLimit|UpdateRateLimit' pb service/admin infra/service/gateway -g '*.proto' -g '*.go' -g '!*gen.go' -g '!*.pb.go'`。先读手写逻辑，需要确认注册或字段映射时再看生成物。
-- `infra/service/<name>` 是共用 `infra/go.mod` 的可执行包。业务服务在 `service/<name>`，各有自己的 Go 模块。跨服务依赖使用对应的 `client`、`client/pb` 或 `client/model`，传递调用方的 context。服务间默认走 littlerpc + PB，后端 JSON 编解码用 `jjs-go`。
-- 业务接口对外开放须同时具备 `BIZ` 和 `EXTERNAL`。需要从后台管理基础设施时，沿用 `adminweb → gateway → admin → 内部 RPC`，在 admin 校验管理员权限。参照 `service/admin/gateway.go`。
-- 先看对应 PB、当前实现和测试。设计文档中标为「建议」或「目标」的行为可能还未实现，尤其是多实例部署。
+- 从调用方和 PB 方法开始，核对生成的元数据、手写实现与下游。比如 `git grep -n -E 'GrafanaAuth|raw_http' -- pb infra/service/gateway service/admin/monitor.go`。区分当前代码、部署覆盖值与设计目标。
+- [infra/service](../../../infra/service) 共用 `infra/go.mod`。[service](../../../service) 下的业务服务各有 Go 模块。业务数据归属、消息可见性、附件上下文和回调规则见 [airim-biz](../airim-biz/SKILL.md)。接入时复用目标服务的 `client`，沿用请求 context 和原业务幂等标识。
+- [服务表](../../../services.json) 描述服务端口。Web 静态站、Traefik、数据库等进程还要检查[部署清单](../../../infra/deploy/stack.yaml)。加端口、开放 RPC、发布公网入口是三个独立决策。
 
-## 选取验证范围
+## 按实际影响验证
 
-从改动包和实际调用方开始。根目录没有聚合 Go 模块，`infra` 的测试也不会覆盖业务模块。
+根目录没有聚合 Go 模块。改接口时先跑目标包和直接调用方，再按影响扩展。例如改会话或入口时可选用下列命令。
 
 ```sh
-# 例：改动路由注册和 HTTP 转发
-go -C infra test -race ./rpc ./service/gateway
-# 若改动跨模块错误传递或会话协议，再验证相应消费者
-go -C service/admin test ./...
-go -C client test ./core
-# 共享基础库或多服务变更
-go -C infra test ./...
+go -C infra test -count=1 ./rpc ./session ./service/gateway ./cmd/webserver
+go -C service/admin test -count=1 ./...
+go -C client test -count=1 ./core
 ```
 
-按变更选择正向和失败用例。例如，新增内部 RPC 要验证内部调用成功、经 HTTP 不可达。测试若依赖工具或外部服务，用 `-v -count=1` 确认是否跳过。交付时区分已验证的行为、未跑的集成场景和实际部署状态。涉及兼容性时说明客户端、服务及配置的升级顺序。
+共用包可跑 `go -C infra test ./...`。用 `-v -count=1` 区分通过和跳过。涉及并发时可在支持 race 的工具链上加 `-race`。部署验证与本地测试分别报告。
