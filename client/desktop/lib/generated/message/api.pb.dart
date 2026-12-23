@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/cronjob/api.pb.dart' as $2;
 import '../infra/mq/api.pb.dart' as $1;
 import 'api.pbenum.dart';
 
@@ -3261,7 +3262,7 @@ class NotificationHint extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   $pb.PbList<ConversationUpdate> get updates => $_getList(4);
 
-  /// Internal private message.new routing only. Never included in an MQTT payload.
+  /// Internal message.new routing only. Never included in an MQTT payload.
   @$pb.TagNumber(6)
   $core.String get excludeDeviceId => $_getSZ(5);
   @$pb.TagNumber(6)
@@ -4700,6 +4701,10 @@ class messageApi {
           $pb.ClientContext? ctx, $1.DeliveryBatchRequest request) =>
       _client.invoke<$1.DeliveryBatchResponse>(ctx, 'message',
           'HandlePrivatePush', request, $1.DeliveryBatchResponse());
+  $async.Future<$1.DeliveryBatchResponse> handleGroupPush(
+          $pb.ClientContext? ctx, $1.DeliveryBatchRequest request) =>
+      _client.invoke<$1.DeliveryBatchResponse>(ctx, 'message',
+          'HandleGroupPush', request, $1.DeliveryBatchResponse());
   $async.Future<PageResponse> history(
           $pb.ClientContext? ctx, HistoryRequest request) =>
       _client.invoke<PageResponse>(
@@ -4732,6 +4737,10 @@ class messageApi {
           $pb.ClientContext? ctx, AuthorizeMediaRequest request) =>
       _client.invoke<AuthorizeMediaResponse>(
           ctx, 'message', 'AuthorizeMedia', request, AuthorizeMediaResponse());
+  $async.Future<$2.ExecuteResponse> executeCronJob(
+          $pb.ClientContext? ctx, $2.ExecuteRequest request) =>
+      _client.invoke<$2.ExecuteResponse>(
+          ctx, 'message', 'ExecuteCronJob', request, $2.ExecuteResponse());
 }
 
 const $core.bool _omitFieldNames =

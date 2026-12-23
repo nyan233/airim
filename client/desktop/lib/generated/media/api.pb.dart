@@ -17,6 +17,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../common/error.pb.dart' as $0;
+import '../infra/cronjob/api.pb.dart' as $2;
 import '../infra/mq/api.pb.dart' as $1;
 import 'api.pbenum.dart';
 
@@ -1751,6 +1752,10 @@ class mediaApi {
           $pb.ClientContext? ctx, CheckAttachmentRequest request) =>
       _client.invoke<AssetResponse>(
           ctx, 'media', 'CheckAttachment', request, AssetResponse());
+  $async.Future<$2.ExecuteResponse> executeCronJob(
+          $pb.ClientContext? ctx, $2.ExecuteRequest request) =>
+      _client.invoke<$2.ExecuteResponse>(
+          ctx, 'media', 'ExecuteCronJob', request, $2.ExecuteResponse());
 }
 
 const $core.bool _omitFieldNames =

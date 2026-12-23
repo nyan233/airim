@@ -16,6 +16,7 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import '../common/error.pbjson.dart' as $0;
+import '../infra/cronjob/api.pbjson.dart' as $2;
 import '../infra/mq/api.pbjson.dart' as $1;
 
 @$core.Deprecated('Use errorCodeDescriptor instead')
@@ -552,6 +553,12 @@ const $core.Map<$core.String, $core.dynamic> mediaServiceBase$json = {
       '3': '.airim.media.AssetResponse',
       '4': {}
     },
+    {
+      '1': 'ExecuteCronJob',
+      '2': '.airim.infra.cronjob.ExecuteRequest',
+      '3': '.airim.infra.cronjob.ExecuteResponse',
+      '4': {}
+    },
   ],
   '3': {},
 };
@@ -580,6 +587,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.airim.media.DownloadChunkRequest': DownloadChunkRequest$json,
   '.airim.media.ChunkResponse': ChunkResponse$json,
   '.airim.media.CheckAttachmentRequest': CheckAttachmentRequest$json,
+  '.airim.infra.cronjob.ExecuteRequest': $2.ExecuteRequest$json,
+  '.airim.infra.cronjob.ExecuteResponse': $2.ExecuteResponse$json,
 };
 
 /// Descriptor for `media`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -599,4 +608,6 @@ final $typed_data.Uint8List mediaServiceDescriptor = $convert.base64Decode(
     'bWVkaWEuQXNzZXRSZXNwb25zZSIE0PMYAhJUCg1Eb3dubG9hZENodW5rEiEuYWlyaW0ubWVkaW'
     'EuRG93bmxvYWRDaHVua1JlcXVlc3QaGi5haXJpbS5tZWRpYS5DaHVua1Jlc3BvbnNlIgTQ8xgC'
     'ElgKD0NoZWNrQXR0YWNobWVudBIjLmFpcmltLm1lZGlhLkNoZWNrQXR0YWNobWVudFJlcXVlc3'
-    'QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlIgTQ8xgBGgjg8xgB6PMYAg==');
+    'QaGi5haXJpbS5tZWRpYS5Bc3NldFJlc3BvbnNlIgTQ8xgBEnMKDkV4ZWN1dGVDcm9uSm9iEiMu'
+    'YWlyaW0uaW5mcmEuY3JvbmpvYi5FeGVjdXRlUmVxdWVzdBokLmFpcmltLmluZnJhLmNyb25qb2'
+    'IuRXhlY3V0ZVJlc3BvbnNlIhbK8xgObWFpbnRlbmFuY2UuZ2/Q8xgBGgjg8xgB6PMYAg==');

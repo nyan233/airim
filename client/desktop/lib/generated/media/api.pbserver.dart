@@ -15,56 +15,61 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import '../infra/cronjob/api.pb.dart' as $2;
 import '../infra/mq/api.pb.dart' as $1;
-import 'api.pb.dart' as $2;
+import 'api.pb.dart' as $3;
 import 'api.pbjson.dart';
 
 export 'api.pb.dart';
 
 abstract class mediaServiceBase extends $pb.GeneratedService {
-  $async.Future<$2.UploadResponse> uploadAsBot(
-      $pb.ServerContext ctx, $2.BotUploadRequest request);
-  $async.Future<$2.UploadResponse> preUpload(
-      $pb.ServerContext ctx, $2.BeginUploadRequest request);
+  $async.Future<$3.UploadResponse> uploadAsBot(
+      $pb.ServerContext ctx, $3.BotUploadRequest request);
+  $async.Future<$3.UploadResponse> preUpload(
+      $pb.ServerContext ctx, $3.BeginUploadRequest request);
   $async.Future<$1.DeliveryResponse> handleStorage(
       $pb.ServerContext ctx, $1.DeliveryRequest request);
-  $async.Future<$2.AssetResponse> inspectFile(
-      $pb.ServerContext ctx, $2.InspectFileRequest request);
-  $async.Future<$2.UploadResponse> beginUpload(
-      $pb.ServerContext ctx, $2.BeginUploadRequest request);
-  $async.Future<$2.UploadResponse> uploadChunk(
-      $pb.ServerContext ctx, $2.UploadChunkRequest request);
-  $async.Future<$2.UploadResponse> completeUpload(
-      $pb.ServerContext ctx, $2.CompleteUploadRequest request);
-  $async.Future<$2.AssetResponse> get(
-      $pb.ServerContext ctx, $2.DownloadRequest request);
-  $async.Future<$2.ChunkResponse> downloadChunk(
-      $pb.ServerContext ctx, $2.DownloadChunkRequest request);
-  $async.Future<$2.AssetResponse> checkAttachment(
-      $pb.ServerContext ctx, $2.CheckAttachmentRequest request);
+  $async.Future<$3.AssetResponse> inspectFile(
+      $pb.ServerContext ctx, $3.InspectFileRequest request);
+  $async.Future<$3.UploadResponse> beginUpload(
+      $pb.ServerContext ctx, $3.BeginUploadRequest request);
+  $async.Future<$3.UploadResponse> uploadChunk(
+      $pb.ServerContext ctx, $3.UploadChunkRequest request);
+  $async.Future<$3.UploadResponse> completeUpload(
+      $pb.ServerContext ctx, $3.CompleteUploadRequest request);
+  $async.Future<$3.AssetResponse> get(
+      $pb.ServerContext ctx, $3.DownloadRequest request);
+  $async.Future<$3.ChunkResponse> downloadChunk(
+      $pb.ServerContext ctx, $3.DownloadChunkRequest request);
+  $async.Future<$3.AssetResponse> checkAttachment(
+      $pb.ServerContext ctx, $3.CheckAttachmentRequest request);
+  $async.Future<$2.ExecuteResponse> executeCronJob(
+      $pb.ServerContext ctx, $2.ExecuteRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'UploadAsBot':
-        return $2.BotUploadRequest();
+        return $3.BotUploadRequest();
       case 'PreUpload':
-        return $2.BeginUploadRequest();
+        return $3.BeginUploadRequest();
       case 'HandleStorage':
         return $1.DeliveryRequest();
       case 'InspectFile':
-        return $2.InspectFileRequest();
+        return $3.InspectFileRequest();
       case 'BeginUpload':
-        return $2.BeginUploadRequest();
+        return $3.BeginUploadRequest();
       case 'UploadChunk':
-        return $2.UploadChunkRequest();
+        return $3.UploadChunkRequest();
       case 'CompleteUpload':
-        return $2.CompleteUploadRequest();
+        return $3.CompleteUploadRequest();
       case 'Get':
-        return $2.DownloadRequest();
+        return $3.DownloadRequest();
       case 'DownloadChunk':
-        return $2.DownloadChunkRequest();
+        return $3.DownloadChunkRequest();
       case 'CheckAttachment':
-        return $2.CheckAttachmentRequest();
+        return $3.CheckAttachmentRequest();
+      case 'ExecuteCronJob':
+        return $2.ExecuteRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -74,25 +79,27 @@ abstract class mediaServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'UploadAsBot':
-        return uploadAsBot(ctx, request as $2.BotUploadRequest);
+        return uploadAsBot(ctx, request as $3.BotUploadRequest);
       case 'PreUpload':
-        return preUpload(ctx, request as $2.BeginUploadRequest);
+        return preUpload(ctx, request as $3.BeginUploadRequest);
       case 'HandleStorage':
         return handleStorage(ctx, request as $1.DeliveryRequest);
       case 'InspectFile':
-        return inspectFile(ctx, request as $2.InspectFileRequest);
+        return inspectFile(ctx, request as $3.InspectFileRequest);
       case 'BeginUpload':
-        return beginUpload(ctx, request as $2.BeginUploadRequest);
+        return beginUpload(ctx, request as $3.BeginUploadRequest);
       case 'UploadChunk':
-        return uploadChunk(ctx, request as $2.UploadChunkRequest);
+        return uploadChunk(ctx, request as $3.UploadChunkRequest);
       case 'CompleteUpload':
-        return completeUpload(ctx, request as $2.CompleteUploadRequest);
+        return completeUpload(ctx, request as $3.CompleteUploadRequest);
       case 'Get':
-        return get(ctx, request as $2.DownloadRequest);
+        return get(ctx, request as $3.DownloadRequest);
       case 'DownloadChunk':
-        return downloadChunk(ctx, request as $2.DownloadChunkRequest);
+        return downloadChunk(ctx, request as $3.DownloadChunkRequest);
       case 'CheckAttachment':
-        return checkAttachment(ctx, request as $2.CheckAttachmentRequest);
+        return checkAttachment(ctx, request as $3.CheckAttachmentRequest);
+      case 'ExecuteCronJob':
+        return executeCronJob(ctx, request as $2.ExecuteRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
