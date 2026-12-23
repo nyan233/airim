@@ -196,7 +196,7 @@ message ApplyAvatarUploadRequest {
 message ApplyAvatarUploadResponse {
   string avatar_file_id = 4;
   string upload_id = 5;
-  string authorization = 6;
+  reserved 6;
   bytes aes_key = 7;
   bytes nonce_prefix = 8;
   bytes context_id = 9;

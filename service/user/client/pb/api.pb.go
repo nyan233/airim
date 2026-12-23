@@ -906,7 +906,6 @@ type ApplyAvatarUploadResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	AvatarFileId       string                 `protobuf:"bytes,4,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	UploadId           string                 `protobuf:"bytes,5,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
-	Authorization      string                 `protobuf:"bytes,6,opt,name=authorization,proto3" json:"authorization,omitempty"`
 	AesKey             []byte                 `protobuf:"bytes,7,opt,name=aes_key,json=aesKey,proto3" json:"aes_key,omitempty"`
 	NoncePrefix        []byte                 `protobuf:"bytes,8,opt,name=nonce_prefix,json=noncePrefix,proto3" json:"nonce_prefix,omitempty"`
 	ContextId          []byte                 `protobuf:"bytes,9,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
@@ -960,13 +959,6 @@ func (x *ApplyAvatarUploadResponse) GetAvatarFileId() string {
 func (x *ApplyAvatarUploadResponse) GetUploadId() string {
 	if x != nil {
 		return x.UploadId
-	}
-	return ""
-}
-
-func (x *ApplyAvatarUploadResponse) GetAuthorization() string {
-	if x != nil {
-		return x.Authorization
 	}
 	return ""
 }
@@ -3231,11 +3223,10 @@ const file_user_api_proto_rawDesc = "" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x03 \x01(\tR\tmediaType\"\xa6\x03\n" +
+	"media_type\x18\x03 \x01(\tR\tmediaType\"\x86\x03\n" +
 	"\x19ApplyAvatarUploadResponse\x12$\n" +
 	"\x0eavatar_file_id\x18\x04 \x01(\tR\favatarFileId\x12\x1b\n" +
-	"\tupload_id\x18\x05 \x01(\tR\buploadId\x12$\n" +
-	"\rauthorization\x18\x06 \x01(\tR\rauthorization\x12\x17\n" +
+	"\tupload_id\x18\x05 \x01(\tR\buploadId\x12\x17\n" +
 	"\aaes_key\x18\a \x01(\fR\x06aesKey\x12!\n" +
 	"\fnonce_prefix\x18\b \x01(\fR\vnoncePrefix\x12\x1d\n" +
 	"\n" +
@@ -3247,7 +3238,7 @@ const file_user_api_proto_rawDesc = "" +
 	"upload_url\x18\x01 \x01(\tR\tuploadUrl\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
-	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\"|\n" +
+	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06statusJ\x04\b\x06\x10\a\"|\n" +
 	"\x10SetAvatarRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
 	"\x0eavatar_file_id\x18\x03 \x01(\tR\favatarFileId\x12\x1d\n" +

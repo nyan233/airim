@@ -41,7 +41,6 @@ func (s *Server) ApplyAvatarUpload(ctx context.Context, req *pb.ApplyAvatarUploa
 		return nil, fmt.Errorf("invalid avatar grant")
 	}
 	out.UploadUrl = grant.Parts[0].UploadUrl
-	out.Authorization = grant.Parts[0].Authorization
 	out.ExpiresAt = grant.ExpiresAt
 	out.AesKey = grant.AesKey
 	out.NoncePrefix = grant.Encryption.NoncePrefix

@@ -176,13 +176,13 @@ func (f *fakeUploader) CheckAttachment(ctx context.Context, r *mp.CheckAttachmen
 	if r.UserId != 1 || r.ResourceId != "avatar-file" {
 		return nil, ErrInvalidArgument
 	}
-	return &mp.AssetResponse{Asset: &mp.Asset{ResourceId: r.ResourceId, Purpose: "avatar", Ready: true, ThumbnailUrl: "http://storage.test:8081/thumb/abcdef.file"}}, nil
+	return &mp.AssetResponse{Asset: &mp.Asset{ResourceId: r.ResourceId, Purpose: "avatar", Ready: true, ThumbnailUrl: "https://objects.test/airim-public/thumb/abcdef.file"}}, nil
 }
 
 func newTestServer(t *testing.T) (*Server, *fakeStore, *fakeUploader) {
 	t.Helper()
 	store := newFakeStore()
-	uploader := &fakeUploader{response: &mp.UploadResponse{Asset: &mp.Asset{ResourceId: "avatar-file"}, Parts: []*mp.UploadPart{{UploadUrl: "http://storage.test:8081/uploads/file/1"}}, Encryption: &mp.Encryption{}, ExpiresAt: testNow + 900}}
+	uploader := &fakeUploader{response: &mp.UploadResponse{Asset: &mp.Asset{ResourceId: "avatar-file"}, Parts: []*mp.UploadPart{{UploadUrl: "https://objects.test/airim-im/im/file?partNumber=1&uploadId=task"}}, Encryption: &mp.Encryption{}, ExpiresAt: testNow + 900}}
 	server := newServer(store, uploader, serverConfig{sessionTTL: testSessionTTL, maxAvatarBytes: 1 << 20})
 	server.setSession = new(testSessions).Set
 	server.revokeSession = func(context.Context, string) error { return nil }
@@ -458,7 +458,7 @@ func TestApplyAvatarUploadWithoutMedia(t *testing.T) {
 func TestSetAvatar(t *testing.T) {
 	server, store, _ := newTestServer(t)
 	auth := register(t, server)
-	valid := "http://storage.test:8081/thumb/abcdef.file"
+	valid := "https://objects.test/airim-public/thumb/abcdef.file"
 	response, err := server.SetAvatar(context.Background(), &pb.SetAvatarRequest{
 		SessionToken: auth.GetSessionToken(),
 		AvatarFileId: "avatar-file",
@@ -472,9 +472,9 @@ func TestSetAvatar(t *testing.T) {
 
 	invalid := []string{
 		"https://evil.example/objects/abc",
-		"http://storage.test:8081/uploads/token",
-		"http://storage.test:8081/objects/",
-		"http://storage.test:8081/objects/abc?x=1",
+		"https://objects.test/uploads/token",
+		"https://objects.test/objects/",
+		"https://objects.test/objects/abc?x=1",
 		"not-a-url",
 	}
 	for _, raw := range invalid {

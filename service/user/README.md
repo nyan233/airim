@@ -216,7 +216,7 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 ## 头像上传流程
 
 1. `user.ApplyAvatarUpload` 校验会话、图片类型和 5 MiB 大小上限，调用 `media.PreUpload`，用途为 `avatar`。申请时建议传入稳定的 `request_id`。
-2. 共享 Go 核心在 `runtime/UploadAvatar` 中按返回的 AES 参数加密 PNG 或 GIF。用 `Authorization` 上传头将密文 PUT 到 `upload_url`。
+2. 共享 Go 核心在 `runtime/UploadAvatar` 中按返回的 AES 参数加密 PNG 或 GIF。将密文 PUT 到预签名 `upload_url`，用任务 ID 和 ETag 调用 `media.CompleteUpload` 确认。
 3. `user.SetAvatar` 接收 `avatar_file_id`，调用 `media.CheckAttachment` 核对所有权、用途和就绪状态。提交空 ID 清除头像。禁止提交任意 `avatar_url`。
 4. `Profile.avatar_url` 仅为无需鉴权的 JPEG 缩略图，动图预览显示首帧。普通原件保留在私有桶。通过 `media.Get` 传入 `avatar_user_id` 和 `resource_id` 获取当前头像的下载信息。服务端核对当前资料引用。
 
@@ -279,7 +279,7 @@ AIRIM_INTEGRATION=1 AIRIM_METAKV_HOST=127.0.0.1 AIRIM_TEST_INVITATION_CODE='<inv
 - 只实现账号 + 密码，没有 OAuth、邮箱/短信验证、密码找回和修改密码。
 - 没有登录限流、失败次数锁定和验证码。
 - 会话表没有“下线所有设备”接口；过期清理只在登录时机会式触发。
-- 头像对象存在性、图片内容校验由后续接入；当前仅校验 URL 域和路径前缀。
+- 头像原件从私有桶读取，`media` 确认文件、校验图片并生成可公开读取的缩略图。
 
 ## 邀请码事务测试
 
