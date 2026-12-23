@@ -8,8 +8,9 @@ services:
     secrets:
       - {source: seaweed_filer, target: /etc/seaweedfs/filer.toml}
       - {source: seaweed_s3, target: s3.json}
-    networks: [file-origin]
+    networks: [file-origin, edge-objects]
     deploy:
+      endpoint_mode: vip
       replicas: 1
       placement:
         constraints: ["node.id == ${AIRIM_DATA_NODE:?set AIRIM_DATA_NODE}"]
@@ -17,33 +18,14 @@ services:
     networks: [default, file-origin]
     deploy:
       replicas: 1
-    environment:
-      AIRIM_STORAGE_PUBLIC_URL: ${AIRIM_STORAGE_PUBLIC_URL}
-    ports:
-      - target: 8081
-        published: 8081
-        protocol: tcp
-        mode: host
-  adminweb:
-    ports:
-      - target: 8080
-        published: 8082
-        protocol: tcp
-        mode: host
-  gateway:
-    ports:
-      - target: 8080
-        published: 8080
-        protocol: tcp
-        mode: host
+  media:
+    networks: [default, file-origin]
+  web:
+    deploy:
+      replicas: 1
   mqtt:
     deploy:
       replicas: 1
-    ports:
-      - target: 17748
-        published: 17748
-        protocol: tcp
-        mode: host
   prometheus:
     image: prom/prometheus:v3.5.0
     command:

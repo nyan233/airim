@@ -1,0 +1,31 @@
+# Add last to either Swarm stack when clients use a private IPv4 address.
+version: "3.8"
+services:
+  traefik:
+    ports:
+      - {target: 8443, published: 8443, protocol: tcp, mode: host}
+      - {target: 9443, published: 9443, protocol: tcp, mode: host}
+    environment:
+      AIRIM_LAN_IP: ${AIRIM_LAN_IP:?set AIRIM_LAN_IP}
+  web:
+    environment:
+      AIRIM_IM_HOST: im.internal
+      AIRIM_ADMIN_HOST: admin.internal
+      AIRIM_RT_ORIGIN: wss://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}
+      AIRIM_OBJECTS_ORIGIN: https://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}:9443
+  gateway:
+    environment:
+      AIRIM_GRAFANA_PUBLIC_URL: https://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}:8443/grafana/
+  user:
+    environment:
+      AIRIM_MQTT_PUBLIC_URL: wss://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}/mqtt
+  storage:
+    environment:
+      AIRIM_STORAGE_S3_PUBLIC_URL: https://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}:9443
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: https://${AIRIM_LAN_IP:?set AIRIM_LAN_IP}:8443/grafana/
+configs:
+  traefik_static:
+    name: "${AIRIM_STACK_NAME:-airim}_traefik_lan_${AIRIM_CONFIG_REVISION:-1}"
+    file: ./traefik/lan.toml

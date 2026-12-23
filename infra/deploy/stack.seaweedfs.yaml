@@ -82,16 +82,20 @@ services:
   seaweedfs:
     <<: *weed
     command: ["s3", "-ip.bind=0.0.0.0", "-filer=filer-1:8888,filer-2:8888", "-config=/run/secrets/s3.json"]
-    networks: [backend, file-origin]
+    networks: [backend, file-origin, edge-objects]
     secrets:
       - {source: seaweed_s3, target: s3.json}
     deploy:
+      endpoint_mode: vip
       replicas: 2
       placement:
         constraints: ["node.labels.airim.infra == true"]
         max_replicas_per_node: 1
 
 networks:
+  edge-objects:
+    external: true
+    name: ${AIRIM_APP_STACK:-airim}_edge-objects
   backend:
     driver: overlay
   file-origin:
