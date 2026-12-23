@@ -44,11 +44,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "PreUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "HandleStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "InspectFile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "BeginUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "UploadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CompleteUpload", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Get", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
-			{Name: "DownloadChunk", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckAttachment", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ExecuteCronJob", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
@@ -75,16 +72,6 @@ func (m *rpcHandlers) InspectFile(ctx *lrpcctx.Context, req *pb.InspectFileReque
 	return rpcResult(ctx, response, err)
 }
 
-func (m *rpcHandlers) BeginUpload(ctx *lrpcctx.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
-	response, err := m.server.BeginUpload(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
-func (m *rpcHandlers) UploadChunk(ctx *lrpcctx.Context, req *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
-	response, err := m.server.UploadChunk(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
 func (m *rpcHandlers) CompleteUpload(ctx *lrpcctx.Context, req *pb.CompleteUploadRequest) (*pb.UploadResponse, error) {
 	response, err := m.server.CompleteUpload(ctx, req)
 	return rpcResult(ctx, response, err)
@@ -92,11 +79,6 @@ func (m *rpcHandlers) CompleteUpload(ctx *lrpcctx.Context, req *pb.CompleteUploa
 
 func (m *rpcHandlers) Get(ctx *lrpcctx.Context, req *pb.DownloadRequest) (*pb.AssetResponse, error) {
 	response, err := m.server.Get(ctx, req)
-	return rpcResult(ctx, response, err)
-}
-
-func (m *rpcHandlers) DownloadChunk(ctx *lrpcctx.Context, req *pb.DownloadChunkRequest) (*pb.ChunkResponse, error) {
-	response, err := m.server.DownloadChunk(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

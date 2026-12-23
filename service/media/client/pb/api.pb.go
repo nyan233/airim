@@ -157,7 +157,7 @@ type Asset struct {
 	FileId          string                 `protobuf:"bytes,15,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	FileSize        int64                  `protobuf:"varint,16,opt,name=file_size,json=fileSize,proto3" json:"file_size,omitempty"`
 	FileContentType string                 `protobuf:"bytes,17,opt,name=file_content_type,json=fileContentType,proto3" json:"file_content_type,omitempty"`
-	DownloadAuth    *DownloadAuth          `protobuf:"bytes,18,opt,name=download_auth,json=downloadAuth,proto3" json:"download_auth,omitempty"`
+	ExpiresAt       int64                  `protobuf:"varint,18,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	DecryptKey      []byte                 `protobuf:"bytes,19,opt,name=decrypt_key,json=decryptKey,proto3" json:"decrypt_key,omitempty"`
 	Encryption      *Encryption            `protobuf:"bytes,20,opt,name=encryption,proto3" json:"encryption,omitempty"`
 	Purpose         string                 `protobuf:"bytes,21,opt,name=purpose,proto3" json:"purpose,omitempty"`
@@ -315,11 +315,11 @@ func (x *Asset) GetFileContentType() string {
 	return ""
 }
 
-func (x *Asset) GetDownloadAuth() *DownloadAuth {
+func (x *Asset) GetExpiresAt() int64 {
 	if x != nil {
-		return x.DownloadAuth
+		return x.ExpiresAt
 	}
-	return nil
+	return 0
 }
 
 func (x *Asset) GetDecryptKey() []byte {
@@ -350,50 +350,6 @@ func (x *Asset) GetState() string {
 	return ""
 }
 
-type DownloadAuth struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Headers       map[string]string      `protobuf:"bytes,1,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadAuth) Reset() {
-	*x = DownloadAuth{}
-	mi := &file_media_api_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadAuth) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadAuth) ProtoMessage() {}
-
-func (x *DownloadAuth) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadAuth.ProtoReflect.Descriptor instead.
-func (*DownloadAuth) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *DownloadAuth) GetHeaders() map[string]string {
-	if x != nil {
-		return x.Headers
-	}
-	return nil
-}
-
 type Encryption struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	NoncePrefix        []byte                 `protobuf:"bytes,1,opt,name=nonce_prefix,json=noncePrefix,proto3" json:"nonce_prefix,omitempty"`
@@ -406,7 +362,7 @@ type Encryption struct {
 
 func (x *Encryption) Reset() {
 	*x = Encryption{}
-	mi := &file_media_api_proto_msgTypes[2]
+	mi := &file_media_api_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -418,7 +374,7 @@ func (x *Encryption) String() string {
 func (*Encryption) ProtoMessage() {}
 
 func (x *Encryption) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[2]
+	mi := &file_media_api_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -431,7 +387,7 @@ func (x *Encryption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Encryption.ProtoReflect.Descriptor instead.
 func (*Encryption) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{2}
+	return file_media_api_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Encryption) GetNoncePrefix() []byte {
@@ -466,7 +422,7 @@ type UploadPart struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	UploadUrl     string                 `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
-	Authorization string                 `protobuf:"bytes,3,opt,name=authorization,proto3" json:"authorization,omitempty"`
+	Etag          string                 `protobuf:"bytes,3,opt,name=etag,proto3" json:"etag,omitempty"`
 	Size          int64                  `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
 	Uploaded      bool                   `protobuf:"varint,5,opt,name=uploaded,proto3" json:"uploaded,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -475,7 +431,7 @@ type UploadPart struct {
 
 func (x *UploadPart) Reset() {
 	*x = UploadPart{}
-	mi := &file_media_api_proto_msgTypes[3]
+	mi := &file_media_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -487,7 +443,7 @@ func (x *UploadPart) String() string {
 func (*UploadPart) ProtoMessage() {}
 
 func (x *UploadPart) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[3]
+	mi := &file_media_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -500,7 +456,7 @@ func (x *UploadPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadPart.ProtoReflect.Descriptor instead.
 func (*UploadPart) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{3}
+	return file_media_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *UploadPart) GetNumber() int32 {
@@ -517,9 +473,9 @@ func (x *UploadPart) GetUploadUrl() string {
 	return ""
 }
 
-func (x *UploadPart) GetAuthorization() string {
+func (x *UploadPart) GetEtag() string {
 	if x != nil {
-		return x.Authorization
+		return x.Etag
 	}
 	return ""
 }
@@ -556,7 +512,7 @@ type BeginUploadRequest struct {
 
 func (x *BeginUploadRequest) Reset() {
 	*x = BeginUploadRequest{}
-	mi := &file_media_api_proto_msgTypes[4]
+	mi := &file_media_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -568,7 +524,7 @@ func (x *BeginUploadRequest) String() string {
 func (*BeginUploadRequest) ProtoMessage() {}
 
 func (x *BeginUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[4]
+	mi := &file_media_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -581,7 +537,7 @@ func (x *BeginUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginUploadRequest.ProtoReflect.Descriptor instead.
 func (*BeginUploadRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{4}
+	return file_media_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BeginUploadRequest) GetSessionToken() string {
@@ -654,6 +610,7 @@ func (x *BeginUploadRequest) GetDuration() int64 {
 	return 0
 }
 
+// Client core frame operations stay local. Only grants and confirmation use RPC.
 type UploadChunkRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
@@ -666,7 +623,7 @@ type UploadChunkRequest struct {
 
 func (x *UploadChunkRequest) Reset() {
 	*x = UploadChunkRequest{}
-	mi := &file_media_api_proto_msgTypes[5]
+	mi := &file_media_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +635,7 @@ func (x *UploadChunkRequest) String() string {
 func (*UploadChunkRequest) ProtoMessage() {}
 
 func (x *UploadChunkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[5]
+	mi := &file_media_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +648,7 @@ func (x *UploadChunkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadChunkRequest.ProtoReflect.Descriptor instead.
 func (*UploadChunkRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{5}
+	return file_media_api_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UploadChunkRequest) GetSessionToken() string {
@@ -727,13 +684,14 @@ type CompleteUploadRequest struct {
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	ResourceId    string                 `protobuf:"bytes,2,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
 	UploadId      string                 `protobuf:"bytes,3,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	Etags         []string               `protobuf:"bytes,4,rep,name=etags,proto3" json:"etags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CompleteUploadRequest) Reset() {
 	*x = CompleteUploadRequest{}
-	mi := &file_media_api_proto_msgTypes[6]
+	mi := &file_media_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +703,7 @@ func (x *CompleteUploadRequest) String() string {
 func (*CompleteUploadRequest) ProtoMessage() {}
 
 func (x *CompleteUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[6]
+	mi := &file_media_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +716,7 @@ func (x *CompleteUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteUploadRequest.ProtoReflect.Descriptor instead.
 func (*CompleteUploadRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{6}
+	return file_media_api_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CompleteUploadRequest) GetSessionToken() string {
@@ -782,6 +740,13 @@ func (x *CompleteUploadRequest) GetUploadId() string {
 	return ""
 }
 
+func (x *CompleteUploadRequest) GetEtags() []string {
+	if x != nil {
+		return x.Etags
+	}
+	return nil
+}
+
 type UploadResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Status         *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -799,7 +764,7 @@ type UploadResponse struct {
 
 func (x *UploadResponse) Reset() {
 	*x = UploadResponse{}
-	mi := &file_media_api_proto_msgTypes[7]
+	mi := &file_media_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -811,7 +776,7 @@ func (x *UploadResponse) String() string {
 func (*UploadResponse) ProtoMessage() {}
 
 func (x *UploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[7]
+	mi := &file_media_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -824,7 +789,7 @@ func (x *UploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadResponse.ProtoReflect.Descriptor instead.
 func (*UploadResponse) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{7}
+	return file_media_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UploadResponse) GetStatus() *rpcerror.Status {
@@ -894,7 +859,6 @@ type BotUploadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	BotUserId     int64                  `protobuf:"varint,1,opt,name=bot_user_id,json=botUserId,proto3" json:"bot_user_id,omitempty"`
 	Begin         *BeginUploadRequest    `protobuf:"bytes,2,opt,name=begin,proto3" json:"begin,omitempty"`
-	Chunk         *UploadChunkRequest    `protobuf:"bytes,3,opt,name=chunk,proto3" json:"chunk,omitempty"`
 	Complete      *CompleteUploadRequest `protobuf:"bytes,4,opt,name=complete,proto3" json:"complete,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -902,7 +866,7 @@ type BotUploadRequest struct {
 
 func (x *BotUploadRequest) Reset() {
 	*x = BotUploadRequest{}
-	mi := &file_media_api_proto_msgTypes[8]
+	mi := &file_media_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +878,7 @@ func (x *BotUploadRequest) String() string {
 func (*BotUploadRequest) ProtoMessage() {}
 
 func (x *BotUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[8]
+	mi := &file_media_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,7 +891,7 @@ func (x *BotUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BotUploadRequest.ProtoReflect.Descriptor instead.
 func (*BotUploadRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{8}
+	return file_media_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BotUploadRequest) GetBotUserId() int64 {
@@ -940,13 +904,6 @@ func (x *BotUploadRequest) GetBotUserId() int64 {
 func (x *BotUploadRequest) GetBegin() *BeginUploadRequest {
 	if x != nil {
 		return x.Begin
-	}
-	return nil
-}
-
-func (x *BotUploadRequest) GetChunk() *UploadChunkRequest {
-	if x != nil {
-		return x.Chunk
 	}
 	return nil
 }
@@ -974,7 +931,7 @@ type DownloadRequest struct {
 
 func (x *DownloadRequest) Reset() {
 	*x = DownloadRequest{}
-	mi := &file_media_api_proto_msgTypes[9]
+	mi := &file_media_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +943,7 @@ func (x *DownloadRequest) String() string {
 func (*DownloadRequest) ProtoMessage() {}
 
 func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[9]
+	mi := &file_media_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +956,7 @@ func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadRequest.ProtoReflect.Descriptor instead.
 func (*DownloadRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{9}
+	return file_media_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DownloadRequest) GetSessionToken() string {
@@ -1069,7 +1026,7 @@ type DownloadChunkRequest struct {
 
 func (x *DownloadChunkRequest) Reset() {
 	*x = DownloadChunkRequest{}
-	mi := &file_media_api_proto_msgTypes[10]
+	mi := &file_media_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1038,7 @@ func (x *DownloadChunkRequest) String() string {
 func (*DownloadChunkRequest) ProtoMessage() {}
 
 func (x *DownloadChunkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[10]
+	mi := &file_media_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1051,7 @@ func (x *DownloadChunkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadChunkRequest.ProtoReflect.Descriptor instead.
 func (*DownloadChunkRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{10}
+	return file_media_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DownloadChunkRequest) GetResource() *DownloadRequest {
@@ -1128,7 +1085,7 @@ type AssetResponse struct {
 
 func (x *AssetResponse) Reset() {
 	*x = AssetResponse{}
-	mi := &file_media_api_proto_msgTypes[11]
+	mi := &file_media_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1097,7 @@ func (x *AssetResponse) String() string {
 func (*AssetResponse) ProtoMessage() {}
 
 func (x *AssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[11]
+	mi := &file_media_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1110,7 @@ func (x *AssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssetResponse.ProtoReflect.Descriptor instead.
 func (*AssetResponse) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{11}
+	return file_media_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AssetResponse) GetStatus() *rpcerror.Status {
@@ -1180,7 +1137,7 @@ type ChunkResponse struct {
 
 func (x *ChunkResponse) Reset() {
 	*x = ChunkResponse{}
-	mi := &file_media_api_proto_msgTypes[12]
+	mi := &file_media_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1149,7 @@ func (x *ChunkResponse) String() string {
 func (*ChunkResponse) ProtoMessage() {}
 
 func (x *ChunkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[12]
+	mi := &file_media_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1162,7 @@ func (x *ChunkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChunkResponse.ProtoReflect.Descriptor instead.
 func (*ChunkResponse) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{12}
+	return file_media_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ChunkResponse) GetStatus() *rpcerror.Status {
@@ -1232,7 +1189,7 @@ type CheckAttachmentRequest struct {
 
 func (x *CheckAttachmentRequest) Reset() {
 	*x = CheckAttachmentRequest{}
-	mi := &file_media_api_proto_msgTypes[13]
+	mi := &file_media_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1201,7 @@ func (x *CheckAttachmentRequest) String() string {
 func (*CheckAttachmentRequest) ProtoMessage() {}
 
 func (x *CheckAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[13]
+	mi := &file_media_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1214,7 @@ func (x *CheckAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*CheckAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{13}
+	return file_media_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CheckAttachmentRequest) GetResourceId() string {
@@ -1284,7 +1241,7 @@ type InspectFileRequest struct {
 
 func (x *InspectFileRequest) Reset() {
 	*x = InspectFileRequest{}
-	mi := &file_media_api_proto_msgTypes[14]
+	mi := &file_media_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +1253,7 @@ func (x *InspectFileRequest) String() string {
 func (*InspectFileRequest) ProtoMessage() {}
 
 func (x *InspectFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_api_proto_msgTypes[14]
+	mi := &file_media_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1309,7 +1266,7 @@ func (x *InspectFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectFileRequest.ProtoReflect.Descriptor instead.
 func (*InspectFileRequest) Descriptor() ([]byte, []int) {
-	return file_media_api_proto_rawDescGZIP(), []int{14}
+	return file_media_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *InspectFileRequest) GetFileId() string {
@@ -1330,7 +1287,7 @@ var File_media_api_proto protoreflect.FileDescriptor
 
 const file_media_api_proto_rawDesc = "" +
 	"\n" +
-	"\x0fmedia/api.proto\x12\vairim.media\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\xce\x05\n" +
+	"\x0fmedia/api.proto\x12\vairim.media\x1a\x12common/error.proto\x1a\x17infra/cronjob/api.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\xad\x05\n" +
 	"\x05Asset\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12\x12\n" +
@@ -1353,33 +1310,29 @@ const file_media_api_proto_rawDesc = "" +
 	"\x06height\x18\x0e \x01(\x03R\x06height\x12\x17\n" +
 	"\afile_id\x18\x0f \x01(\tR\x06fileId\x12\x1b\n" +
 	"\tfile_size\x18\x10 \x01(\x03R\bfileSize\x12*\n" +
-	"\x11file_content_type\x18\x11 \x01(\tR\x0ffileContentType\x12>\n" +
-	"\rdownload_auth\x18\x12 \x01(\v2\x19.airim.media.DownloadAuthR\fdownloadAuth\x12\x1f\n" +
+	"\x11file_content_type\x18\x11 \x01(\tR\x0ffileContentType\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x12 \x01(\x03R\texpiresAt\x12\x1f\n" +
 	"\vdecrypt_key\x18\x13 \x01(\fR\n" +
 	"decryptKey\x127\n" +
 	"\n" +
 	"encryption\x18\x14 \x01(\v2\x17.airim.media.EncryptionR\n" +
 	"encryption\x12\x18\n" +
 	"\apurpose\x18\x15 \x01(\tR\apurpose\x12\x14\n" +
-	"\x05state\x18\x16 \x01(\tR\x05state\"\x8c\x01\n" +
-	"\fDownloadAuth\x12@\n" +
-	"\aheaders\x18\x01 \x03(\v2&.airim.media.DownloadAuth.HeadersEntryR\aheaders\x1a:\n" +
-	"\fHeadersEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9a\x01\n" +
+	"\x05state\x18\x16 \x01(\tR\x05state\"\x9a\x01\n" +
 	"\n" +
 	"Encryption\x12!\n" +
 	"\fnonce_prefix\x18\x01 \x01(\fR\vnoncePrefix\x12\x1d\n" +
 	"\n" +
 	"context_id\x18\x02 \x01(\fR\tcontextId\x120\n" +
 	"\x14plaintext_chunk_size\x18\x03 \x01(\x03R\x12plaintextChunkSize\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\x05R\aversion\"\x99\x01\n" +
+	"\aversion\x18\x04 \x01(\x05R\aversion\"\x87\x01\n" +
 	"\n" +
 	"UploadPart\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x1d\n" +
 	"\n" +
-	"upload_url\x18\x02 \x01(\tR\tuploadUrl\x12$\n" +
-	"\rauthorization\x18\x03 \x01(\tR\rauthorization\x12\x12\n" +
+	"upload_url\x18\x02 \x01(\tR\tuploadUrl\x12\x12\n" +
+	"\x04etag\x18\x03 \x01(\tR\x04etag\x12\x12\n" +
 	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x1a\n" +
 	"\buploaded\x18\x05 \x01(\bR\buploaded\"\xc9\x02\n" +
 	"\x12BeginUploadRequest\x12#\n" +
@@ -1402,12 +1355,13 @@ const file_media_api_proto_rawDesc = "" +
 	"\vresource_id\x18\x02 \x01(\tR\n" +
 	"resourceId\x12\x14\n" +
 	"\x05index\x18\x03 \x01(\x03R\x05index\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\fR\x04data\"z\n" +
+	"\x04data\x18\x04 \x01(\fR\x04data\"\x90\x01\n" +
 	"\x15CompleteUploadRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
 	"\vresource_id\x18\x02 \x01(\tR\n" +
 	"resourceId\x12\x1b\n" +
-	"\tupload_id\x18\x03 \x01(\tR\buploadId\"\xed\x02\n" +
+	"\tupload_id\x18\x03 \x01(\tR\buploadId\x12\x14\n" +
+	"\x05etags\x18\x04 \x03(\tR\x05etags\"\xed\x02\n" +
 	"\x0eUploadResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12(\n" +
 	"\x05asset\x18\x02 \x01(\v2\x12.airim.media.AssetR\x05asset\x12\x1d\n" +
@@ -1421,12 +1375,11 @@ const file_media_api_proto_rawDesc = "" +
 	"\n" +
 	"encryption\x18\b \x01(\v2\x17.airim.media.EncryptionR\n" +
 	"encryption\x12-\n" +
-	"\x05parts\x18\t \x03(\v2\x17.airim.media.UploadPartR\x05parts\"\xe0\x01\n" +
+	"\x05parts\x18\t \x03(\v2\x17.airim.media.UploadPartR\x05parts\"\xaf\x01\n" +
 	"\x10BotUploadRequest\x12\x1e\n" +
 	"\vbot_user_id\x18\x01 \x01(\x03R\tbotUserId\x125\n" +
-	"\x05begin\x18\x02 \x01(\v2\x1f.airim.media.BeginUploadRequestR\x05begin\x125\n" +
-	"\x05chunk\x18\x03 \x01(\v2\x1f.airim.media.UploadChunkRequestR\x05chunk\x12>\n" +
-	"\bcomplete\x18\x04 \x01(\v2\".airim.media.CompleteUploadRequestR\bcomplete\"\x87\x02\n" +
+	"\x05begin\x18\x02 \x01(\v2\x1f.airim.media.BeginUploadRequestR\x05begin\x12>\n" +
+	"\bcomplete\x18\x04 \x01(\v2\".airim.media.CompleteUploadRequestR\bcompleteJ\x04\b\x03\x10\x04\"\x87\x02\n" +
 	"\x0fDownloadRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
 	"\vresource_id\x18\x02 \x01(\tR\n" +
@@ -1466,17 +1419,14 @@ const file_media_api_proto_rawDesc = "" +
 	"\x04Mode\x12\x14\n" +
 	"\x10MODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15MODE_SERVER_ENCRYPTED\x10\x01\x12\x19\n" +
-	"\x15MODE_CLIENT_ENCRYPTED\x10\x022\xe2\a\n" +
+	"\x15MODE_CLIENT_ENCRYPTED\x10\x022\xe6\x05\n" +
 	"\x05media\x12Y\n" +
 	"\vUploadAsBot\x12\x1d.airim.media.BotUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x0e\xca\xf3\x18\x06bot.go\xd0\xf3\x18\x01\x12\\\n" +
 	"\tPreUpload\x12\x1f.airim.media.BeginUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x11\xca\xf3\x18\tupload.go\xd0\xf3\x18\x02\x12Y\n" +
 	"\rHandleStorage\x12\x19.airim.mq.DeliveryRequest\x1a\x1a.airim.mq.DeliveryResponse\"\x11\xca\xf3\x18\tworker.go\xd0\xf3\x18\x01\x12P\n" +
-	"\vInspectFile\x12\x1f.airim.media.InspectFileRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x01\x12Q\n" +
-	"\vBeginUpload\x12\x1f.airim.media.BeginUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x04\xd0\xf3\x18\x02\x12Q\n" +
-	"\vUploadChunk\x12\x1f.airim.media.UploadChunkRequest\x1a\x1b.airim.media.UploadResponse\"\x04\xd0\xf3\x18\x02\x12W\n" +
+	"\vInspectFile\x12\x1f.airim.media.InspectFileRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x01\x12W\n" +
 	"\x0eCompleteUpload\x12\".airim.media.CompleteUploadRequest\x1a\x1b.airim.media.UploadResponse\"\x04\xd0\xf3\x18\x02\x12E\n" +
-	"\x03Get\x12\x1c.airim.media.DownloadRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x02\x12T\n" +
-	"\rDownloadChunk\x12!.airim.media.DownloadChunkRequest\x1a\x1a.airim.media.ChunkResponse\"\x04\xd0\xf3\x18\x02\x12X\n" +
+	"\x03Get\x12\x1c.airim.media.DownloadRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x02\x12X\n" +
 	"\x0fCheckAttachment\x12#.airim.media.CheckAttachmentRequest\x1a\x1a.airim.media.AssetResponse\"\x04\xd0\xf3\x18\x01\x12s\n" +
 	"\x0eExecuteCronJob\x12#.airim.infra.cronjob.ExecuteRequest\x1a$.airim.infra.cronjob.ExecuteResponse\"\x16\xca\xf3\x18\x0emaintenance.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
 
@@ -1493,76 +1443,65 @@ func file_media_api_proto_rawDescGZIP() []byte {
 }
 
 var file_media_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_media_api_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_media_api_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_media_api_proto_goTypes = []any{
 	(ErrorCode)(0),                 // 0: airim.media.ErrorCode
 	(Mode)(0),                      // 1: airim.media.Mode
 	(*Asset)(nil),                  // 2: airim.media.Asset
-	(*DownloadAuth)(nil),           // 3: airim.media.DownloadAuth
-	(*Encryption)(nil),             // 4: airim.media.Encryption
-	(*UploadPart)(nil),             // 5: airim.media.UploadPart
-	(*BeginUploadRequest)(nil),     // 6: airim.media.BeginUploadRequest
-	(*UploadChunkRequest)(nil),     // 7: airim.media.UploadChunkRequest
-	(*CompleteUploadRequest)(nil),  // 8: airim.media.CompleteUploadRequest
-	(*UploadResponse)(nil),         // 9: airim.media.UploadResponse
-	(*BotUploadRequest)(nil),       // 10: airim.media.BotUploadRequest
-	(*DownloadRequest)(nil),        // 11: airim.media.DownloadRequest
-	(*DownloadChunkRequest)(nil),   // 12: airim.media.DownloadChunkRequest
-	(*AssetResponse)(nil),          // 13: airim.media.AssetResponse
-	(*ChunkResponse)(nil),          // 14: airim.media.ChunkResponse
-	(*CheckAttachmentRequest)(nil), // 15: airim.media.CheckAttachmentRequest
-	(*InspectFileRequest)(nil),     // 16: airim.media.InspectFileRequest
-	nil,                            // 17: airim.media.DownloadAuth.HeadersEntry
-	(*rpcerror.Status)(nil),        // 18: airim.common.Status
-	(*pb.DeliveryRequest)(nil),     // 19: airim.mq.DeliveryRequest
-	(*pb1.ExecuteRequest)(nil),     // 20: airim.infra.cronjob.ExecuteRequest
-	(*pb.DeliveryResponse)(nil),    // 21: airim.mq.DeliveryResponse
-	(*pb1.ExecuteResponse)(nil),    // 22: airim.infra.cronjob.ExecuteResponse
+	(*Encryption)(nil),             // 3: airim.media.Encryption
+	(*UploadPart)(nil),             // 4: airim.media.UploadPart
+	(*BeginUploadRequest)(nil),     // 5: airim.media.BeginUploadRequest
+	(*UploadChunkRequest)(nil),     // 6: airim.media.UploadChunkRequest
+	(*CompleteUploadRequest)(nil),  // 7: airim.media.CompleteUploadRequest
+	(*UploadResponse)(nil),         // 8: airim.media.UploadResponse
+	(*BotUploadRequest)(nil),       // 9: airim.media.BotUploadRequest
+	(*DownloadRequest)(nil),        // 10: airim.media.DownloadRequest
+	(*DownloadChunkRequest)(nil),   // 11: airim.media.DownloadChunkRequest
+	(*AssetResponse)(nil),          // 12: airim.media.AssetResponse
+	(*ChunkResponse)(nil),          // 13: airim.media.ChunkResponse
+	(*CheckAttachmentRequest)(nil), // 14: airim.media.CheckAttachmentRequest
+	(*InspectFileRequest)(nil),     // 15: airim.media.InspectFileRequest
+	(*rpcerror.Status)(nil),        // 16: airim.common.Status
+	(*pb.DeliveryRequest)(nil),     // 17: airim.mq.DeliveryRequest
+	(*pb1.ExecuteRequest)(nil),     // 18: airim.infra.cronjob.ExecuteRequest
+	(*pb.DeliveryResponse)(nil),    // 19: airim.mq.DeliveryResponse
+	(*pb1.ExecuteResponse)(nil),    // 20: airim.infra.cronjob.ExecuteResponse
 }
 var file_media_api_proto_depIdxs = []int32{
 	1,  // 0: airim.media.Asset.mode:type_name -> airim.media.Mode
-	3,  // 1: airim.media.Asset.download_auth:type_name -> airim.media.DownloadAuth
-	4,  // 2: airim.media.Asset.encryption:type_name -> airim.media.Encryption
-	17, // 3: airim.media.DownloadAuth.headers:type_name -> airim.media.DownloadAuth.HeadersEntry
-	1,  // 4: airim.media.BeginUploadRequest.mode:type_name -> airim.media.Mode
-	18, // 5: airim.media.UploadResponse.status:type_name -> airim.common.Status
-	2,  // 6: airim.media.UploadResponse.asset:type_name -> airim.media.Asset
-	4,  // 7: airim.media.UploadResponse.encryption:type_name -> airim.media.Encryption
-	5,  // 8: airim.media.UploadResponse.parts:type_name -> airim.media.UploadPart
-	6,  // 9: airim.media.BotUploadRequest.begin:type_name -> airim.media.BeginUploadRequest
-	7,  // 10: airim.media.BotUploadRequest.chunk:type_name -> airim.media.UploadChunkRequest
-	8,  // 11: airim.media.BotUploadRequest.complete:type_name -> airim.media.CompleteUploadRequest
-	11, // 12: airim.media.DownloadChunkRequest.resource:type_name -> airim.media.DownloadRequest
-	18, // 13: airim.media.AssetResponse.status:type_name -> airim.common.Status
-	2,  // 14: airim.media.AssetResponse.asset:type_name -> airim.media.Asset
-	18, // 15: airim.media.ChunkResponse.status:type_name -> airim.common.Status
-	10, // 16: airim.media.media.UploadAsBot:input_type -> airim.media.BotUploadRequest
-	6,  // 17: airim.media.media.PreUpload:input_type -> airim.media.BeginUploadRequest
-	19, // 18: airim.media.media.HandleStorage:input_type -> airim.mq.DeliveryRequest
-	16, // 19: airim.media.media.InspectFile:input_type -> airim.media.InspectFileRequest
-	6,  // 20: airim.media.media.BeginUpload:input_type -> airim.media.BeginUploadRequest
-	7,  // 21: airim.media.media.UploadChunk:input_type -> airim.media.UploadChunkRequest
-	8,  // 22: airim.media.media.CompleteUpload:input_type -> airim.media.CompleteUploadRequest
-	11, // 23: airim.media.media.Get:input_type -> airim.media.DownloadRequest
-	12, // 24: airim.media.media.DownloadChunk:input_type -> airim.media.DownloadChunkRequest
-	15, // 25: airim.media.media.CheckAttachment:input_type -> airim.media.CheckAttachmentRequest
-	20, // 26: airim.media.media.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
-	9,  // 27: airim.media.media.UploadAsBot:output_type -> airim.media.UploadResponse
-	9,  // 28: airim.media.media.PreUpload:output_type -> airim.media.UploadResponse
-	21, // 29: airim.media.media.HandleStorage:output_type -> airim.mq.DeliveryResponse
-	13, // 30: airim.media.media.InspectFile:output_type -> airim.media.AssetResponse
-	9,  // 31: airim.media.media.BeginUpload:output_type -> airim.media.UploadResponse
-	9,  // 32: airim.media.media.UploadChunk:output_type -> airim.media.UploadResponse
-	9,  // 33: airim.media.media.CompleteUpload:output_type -> airim.media.UploadResponse
-	13, // 34: airim.media.media.Get:output_type -> airim.media.AssetResponse
-	14, // 35: airim.media.media.DownloadChunk:output_type -> airim.media.ChunkResponse
-	13, // 36: airim.media.media.CheckAttachment:output_type -> airim.media.AssetResponse
-	22, // 37: airim.media.media.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
-	27, // [27:38] is the sub-list for method output_type
-	16, // [16:27] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	3,  // 1: airim.media.Asset.encryption:type_name -> airim.media.Encryption
+	1,  // 2: airim.media.BeginUploadRequest.mode:type_name -> airim.media.Mode
+	16, // 3: airim.media.UploadResponse.status:type_name -> airim.common.Status
+	2,  // 4: airim.media.UploadResponse.asset:type_name -> airim.media.Asset
+	3,  // 5: airim.media.UploadResponse.encryption:type_name -> airim.media.Encryption
+	4,  // 6: airim.media.UploadResponse.parts:type_name -> airim.media.UploadPart
+	5,  // 7: airim.media.BotUploadRequest.begin:type_name -> airim.media.BeginUploadRequest
+	7,  // 8: airim.media.BotUploadRequest.complete:type_name -> airim.media.CompleteUploadRequest
+	10, // 9: airim.media.DownloadChunkRequest.resource:type_name -> airim.media.DownloadRequest
+	16, // 10: airim.media.AssetResponse.status:type_name -> airim.common.Status
+	2,  // 11: airim.media.AssetResponse.asset:type_name -> airim.media.Asset
+	16, // 12: airim.media.ChunkResponse.status:type_name -> airim.common.Status
+	9,  // 13: airim.media.media.UploadAsBot:input_type -> airim.media.BotUploadRequest
+	5,  // 14: airim.media.media.PreUpload:input_type -> airim.media.BeginUploadRequest
+	17, // 15: airim.media.media.HandleStorage:input_type -> airim.mq.DeliveryRequest
+	15, // 16: airim.media.media.InspectFile:input_type -> airim.media.InspectFileRequest
+	7,  // 17: airim.media.media.CompleteUpload:input_type -> airim.media.CompleteUploadRequest
+	10, // 18: airim.media.media.Get:input_type -> airim.media.DownloadRequest
+	14, // 19: airim.media.media.CheckAttachment:input_type -> airim.media.CheckAttachmentRequest
+	18, // 20: airim.media.media.ExecuteCronJob:input_type -> airim.infra.cronjob.ExecuteRequest
+	8,  // 21: airim.media.media.UploadAsBot:output_type -> airim.media.UploadResponse
+	8,  // 22: airim.media.media.PreUpload:output_type -> airim.media.UploadResponse
+	19, // 23: airim.media.media.HandleStorage:output_type -> airim.mq.DeliveryResponse
+	12, // 24: airim.media.media.InspectFile:output_type -> airim.media.AssetResponse
+	8,  // 25: airim.media.media.CompleteUpload:output_type -> airim.media.UploadResponse
+	12, // 26: airim.media.media.Get:output_type -> airim.media.AssetResponse
+	12, // 27: airim.media.media.CheckAttachment:output_type -> airim.media.AssetResponse
+	20, // 28: airim.media.media.ExecuteCronJob:output_type -> airim.infra.cronjob.ExecuteResponse
+	21, // [21:29] is the sub-list for method output_type
+	13, // [13:21] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_media_api_proto_init() }
@@ -1576,7 +1515,7 @@ func file_media_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_api_proto_rawDesc), len(file_media_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -96,11 +96,12 @@ func TestStorageHandoffRecoversAfterLostWorker(t *testing.T) {
 	defer s.Close()
 	o := attachStore(t, s)
 	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "1", RBACKey: "im:1"})
-	g, err := s.BeginUpload(ctx, &pb.BeginUploadRequest{RequestId: "lost-worker", Size: 4, Mode: pb.Mode_MODE_CLIENT_ENCRYPTED, MediaType: "application/octet-stream"})
+	g, err := s.PreUpload(ctx, &pb.BeginUploadRequest{RequestId: "lost-worker", Size: 4, Mode: pb.Mode_MODE_CLIENT_ENCRYPTED, MediaType: "application/octet-stream"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.UploadChunk(ctx, &pb.UploadChunkRequest{ResourceId: g.Asset.FileId, Data: []byte("test")}); err != nil {
+	part := g.Parts[0]
+	if err = putPart(ctx, &sp.Part{Size: part.Size, UploadUrl: part.UploadUrl}, []byte("test")); err != nil {
 		t.Fatal(err)
 	}
 	// Pre-upgrade uploads may still have a distant fallback deadline.

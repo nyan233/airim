@@ -65,22 +65,6 @@ func (c *Client) InspectFile(ctx context.Context, req *pb.InspectFileRequest) (*
 	return response, nil
 }
 
-func (c *Client) BeginUpload(ctx context.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
-	response := new(pb.UploadResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "media", "BeginUpload", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-func (c *Client) UploadChunk(ctx context.Context, req *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
-	response := new(pb.UploadResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "media", "UploadChunk", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
 func (c *Client) CompleteUpload(ctx context.Context, req *pb.CompleteUploadRequest) (*pb.UploadResponse, error) {
 	response := new(pb.UploadResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "media", "CompleteUpload", req, response, c.codec); err != nil {
@@ -92,14 +76,6 @@ func (c *Client) CompleteUpload(ctx context.Context, req *pb.CompleteUploadReque
 func (c *Client) Get(ctx context.Context, req *pb.DownloadRequest) (*pb.AssetResponse, error) {
 	response := new(pb.AssetResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "media", "Get", req, response, c.codec); err != nil {
-		return nil, err
-	}
-	return response, nil
-}
-
-func (c *Client) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest) (*pb.ChunkResponse, error) {
-	response := new(pb.ChunkResponse)
-	if err := rpc.CallWithCodec(ctx, c.addr, "media", "DownloadChunk", req, response, c.codec); err != nil {
 		return nil, err
 	}
 	return response, nil

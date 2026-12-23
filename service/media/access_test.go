@@ -1,8 +1,8 @@
 package media
 
 import (
-	"bytes"
 	"errors"
+	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"testing"
 
 	"github.com/nyan233/airim/infra/database/dbtest"
@@ -28,18 +28,16 @@ func TestMediaOwnerAndDownloadScope(t *testing.T) {
 		}
 	}
 	data := []byte{0, 255, 3}
-	upload, err := s.BeginUpload(owner, &pb.BeginUploadRequest{
+	upload, err := s.PreUpload(owner, &pb.BeginUploadRequest{
 		RequestId: "test-file", Size: int64(len(data)), Mode: pb.Mode_MODE_CLIENT_ENCRYPTED, MediaType: "application/octet-stream",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := upload.Asset.ResourceId
-	chunk := &pb.UploadChunkRequest{ResourceId: id, Data: data}
 	finish := &pb.CompleteUploadRequest{ResourceId: id}
-	_, err = s.UploadChunk(other, chunk)
-	denied(err, pb.ErrorCode_MEDIA_FORBIDDEN)
-	if _, err = s.UploadChunk(owner, chunk); err != nil {
+	p := upload.Parts[0]
+	if err = putPart(owner, &sp.Part{UploadUrl: p.UploadUrl, Size: p.Size}, data); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.CompleteUpload(other, finish)
@@ -48,8 +46,8 @@ func TestMediaOwnerAndDownloadScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	direct := &pb.DownloadRequest{ResourceId: id}
-	got, err := s.DownloadChunk(owner, &pb.DownloadChunkRequest{Resource: direct})
-	if err != nil || !bytes.Equal(got.GetData(), data) {
+	got, err := s.Get(owner, direct)
+	if err != nil || got.Asset.FileUrl == "" {
 		t.Fatalf("owner download: %v", err)
 	}
 	for _, req := range []*pb.DownloadRequest{
@@ -60,11 +58,7 @@ func TestMediaOwnerAndDownloadScope(t *testing.T) {
 	} {
 		_, err := s.Get(owner, req)
 		denied(err, pb.ErrorCode_MEDIA_INVALID_ARGUMENT)
-		_, err = s.DownloadChunk(owner, &pb.DownloadChunkRequest{Resource: req})
-		denied(err, pb.ErrorCode_MEDIA_INVALID_ARGUMENT)
 	}
 	_, err = s.Get(other, direct)
-	denied(err, pb.ErrorCode_MEDIA_FORBIDDEN)
-	_, err = s.DownloadChunk(other, &pb.DownloadChunkRequest{Resource: direct})
 	denied(err, pb.ErrorCode_MEDIA_FORBIDDEN)
 }

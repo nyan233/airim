@@ -3,9 +3,7 @@ package media
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"mime"
 	"strings"
 	"time"
@@ -26,20 +24,9 @@ func (s *Server) PreUpload(ctx context.Context, req *pb.BeginUploadRequest) (*pb
 	if e != nil {
 		return nil, e
 	}
-	return s.reserve(ctx, id, req, true)
+	return s.reserve(ctx, id, req)
 }
-func (s *Server) BeginUpload(ctx context.Context, req *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
-	id, e := s.user(ctx, req.GetSessionToken())
-	if e != nil {
-		return nil, e
-	}
-	return s.beginUpload(ctx, id, req)
-}
-func (s *Server) beginUpload(ctx context.Context, id int64, r *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
-	return s.reserve(ctx, id, r, false)
-}
-
-func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadRequest, direct bool) (*pb.UploadResponse, error) {
+func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadRequest) (*pb.UploadResponse, error) {
 	mediaType, _, err := mime.ParseMediaType(r.GetMediaType())
 	if err != nil || len(mediaType) > 128 || !strings.Contains(mediaType, "/") || strings.Contains(mediaType, "*") ||
 		r.GetSize() <= 0 || r.GetSize() > maxSize || !uploadID.MatchString(r.GetRequestId()) || r.GetDuration() < 0 ||
@@ -71,7 +58,7 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 	var token [16]byte
 	rand.Read(token[:])
 	row := &model.Asset{Id: "a_" + hex.EncodeToString(token[:]), OwnerId: user, RequestId: r.RequestId, Size: r.Size, MediaType: mediaType, Filename: r.Filename,
-		Mode: int64(r.Mode), Purpose: purpose, State: "uploading", Direct: direct, FileSha256: strings.ToLower(r.FileSha256), CoverFileId: r.CoverFileId, Duration: r.Duration}
+		Mode: int64(r.Mode), Purpose: purpose, State: "uploading", FileSha256: strings.ToLower(r.FileSha256), CoverFileId: r.CoverFileId, Duration: r.Duration}
 	switch r.Mode {
 	case pb.Mode_MODE_SERVER_ENCRYPTED:
 		k := filetransfer.NewKey()
@@ -101,7 +88,7 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 			return e
 		}
 		if current != nil {
-			if current.Size != row.Size || current.MediaType != row.MediaType || current.Filename != row.Filename || current.Mode != row.Mode || current.Direct != row.Direct || current.Purpose != purpose || current.CoverFileId != row.CoverFileId || (row.FileSha256 != "" && row.FileSha256 != current.FileSha256) {
+			if current.Size != row.Size || current.MediaType != row.MediaType || current.Filename != row.Filename || current.Mode != row.Mode || current.Purpose != purpose || current.CoverFileId != row.CoverFileId || (row.FileSha256 != "" && row.FileSha256 != current.FileSha256) {
 				return reject(pb.ErrorCode_MEDIA_CONFLICT, "request_id reused with different metadata")
 			}
 			reserved = current
@@ -144,10 +131,10 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 		}
 	}
 	out := uploadView(row)
-	if direct && !row.Ready {
+	if !row.Ready {
 		out.ExpiresAt = grant.ExpiresAt
 		for _, p := range grant.Parts {
-			out.Parts = append(out.Parts, &pb.UploadPart{Number: p.Number, UploadUrl: p.UploadUrl, Authorization: p.Authorization, Size: p.Size, Uploaded: p.Uploaded})
+			out.Parts = append(out.Parts, &pb.UploadPart{Number: p.Number, UploadUrl: p.UploadUrl, Etag: p.Etag, Size: p.Size, Uploaded: p.Uploaded})
 		}
 		if row.SealedKey != "" {
 			k, e := s.key(row)
@@ -179,14 +166,7 @@ func expected(r *model.Asset) int64 {
 	return r.Size
 }
 func (s *Server) apply(ctx context.Context, r *model.Asset) (*sp.ApplyUploadResponse, error) {
-	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: r.Purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream", SmallParts: !r.Direct})
-}
-func (s *Server) UploadChunk(ctx context.Context, r *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
-	id, e := s.user(ctx, r.GetSessionToken())
-	if e != nil {
-		return nil, e
-	}
-	return s.uploadChunk(ctx, id, r)
+	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: r.Purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream"})
 }
 func (s *Server) owned(ctx context.Context, user int64, id string) (*model.Asset, error) {
 	row, e := findAsset(ctx, s.db, id)
@@ -197,71 +177,6 @@ func (s *Server) owned(ctx context.Context, user int64, id string) (*model.Asset
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "upload owner required")
 	}
 	return row, terminal(row)
-}
-func (s *Server) uploadChunk(ctx context.Context, user int64, r *pb.UploadChunkRequest) (*pb.UploadResponse, error) {
-	row, e := s.owned(ctx, user, r.GetResourceId())
-	if e != nil {
-		return nil, e
-	}
-	i := r.Index
-	unit := assetView(row).ChunkSize
-	if row.Direct || i < 0 || i > row.NextChunk || i > maxSize/unit || len(r.Data) == 0 || int64(len(r.Data)) != min(unit, row.Size-i*unit) {
-		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid chunk")
-	}
-	if !row.Ready && time.Now().Unix() >= row.UploadDeadline && row.NextChunk*unit < row.Size {
-		return nil, reject(pb.ErrorCode_MEDIA_EXPIRED, "upload expired")
-	}
-	// Bind each nonce to exactly one plaintext across retries and replicas.
-	hash := fmt.Sprintf("%x", sha256.Sum256(r.Data))
-	_, e = s.db.Raw(ctx, "INSERT INTO media_part_hashes(file_id,part,digest) VALUES(?,?,?) ON CONFLICT DO NOTHING", row.Id, i, hash)
-	if e != nil {
-		return nil, e
-	}
-	result, e := s.db.QueryRaw(ctx, "SELECT digest FROM media_part_hashes WHERE file_id=? AND part=?", row.Id, i)
-	if e != nil {
-		return nil, e
-	}
-	if len(result.Rows) != 1 || result.Rows[0].Values[0].GetTextValue() != hash {
-		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "chunk differs from previous upload")
-	}
-	if i < row.NextChunk || row.Ready {
-		return uploadView(row), nil
-	}
-	grant, e := s.apply(ctx, row)
-	if e != nil {
-		return nil, e
-	}
-	if grant.UploadId != row.UploadId {
-		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "upload changed")
-	}
-	if grant.State == "uploading" {
-		if i >= int64(len(grant.Parts)) {
-			return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "upload pending")
-		}
-		p := grant.Parts[i]
-		if !p.Uploaded {
-			data := r.Data
-			if row.SealedKey != "" {
-				k, e := s.key(row)
-				if e != nil {
-					return nil, e
-				}
-				data, e = k.Transform(row.Size, uint32(i), data, false)
-				if e != nil {
-					return nil, e
-				}
-			}
-			if e = putPart(ctx, p, data); e != nil {
-				return nil, e
-			}
-		}
-	}
-	_, e = s.db.Update(ctx, row, db.Set{"next_chunk": i + 1}, eq("id", row.Id), eq("owner_id", user), eq("ready", false), eq("next_chunk", i))
-	if e != nil {
-		return nil, e
-	}
-	row.NextChunk = i + 1
-	return uploadView(row), nil
 }
 func (s *Server) CompleteUpload(ctx context.Context, r *pb.CompleteUploadRequest) (*pb.UploadResponse, error) {
 	user, e := s.user(ctx, r.GetSessionToken())
@@ -278,7 +193,7 @@ func (s *Server) completeUpload(ctx context.Context, user int64, r *pb.CompleteU
 	if r.UploadId != "" && r.UploadId != row.UploadId {
 		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "upload id mismatch")
 	}
-	row, e = s.verify(ctx, row)
+	row, e = s.verifyFile(ctx, row, 0, r.Etags...)
 	if e != nil {
 		return nil, e
 	}

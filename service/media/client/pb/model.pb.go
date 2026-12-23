@@ -38,8 +38,6 @@ type ModelAsset struct {
 	Purpose        string                 `protobuf:"bytes,12,opt,name=purpose,proto3" json:"purpose,omitempty"`
 	State          string                 `protobuf:"bytes,13,opt,name=state,proto3" json:"state,omitempty"`
 	SealedKey      string                 `protobuf:"bytes,14,opt,name=sealed_key,json=sealedKey,proto3" json:"sealed_key,omitempty"`
-	SealedAuth     string                 `protobuf:"bytes,15,opt,name=sealed_auth,json=sealedAuth,proto3" json:"sealed_auth,omitempty"`
-	FileUrl        string                 `protobuf:"bytes,16,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
 	FileSha256     string                 `protobuf:"bytes,17,opt,name=file_sha256,json=fileSha256,proto3" json:"file_sha256,omitempty"`
 	CoverFileId    string                 `protobuf:"bytes,18,opt,name=cover_file_id,json=coverFileId,proto3" json:"cover_file_id,omitempty"`
 	ThumbnailUrl   string                 `protobuf:"bytes,19,opt,name=thumbnail_url,json=thumbnailUrl,proto3" json:"thumbnail_url,omitempty"`
@@ -47,7 +45,6 @@ type ModelAsset struct {
 	Width          int64                  `protobuf:"varint,21,opt,name=width,proto3" json:"width,omitempty"`
 	Height         int64                  `protobuf:"varint,22,opt,name=height,proto3" json:"height,omitempty"`
 	NextCheckAt    int64                  `protobuf:"varint,23,opt,name=next_check_at,json=nextCheckAt,proto3" json:"next_check_at,omitempty"`
-	Direct         bool                   `protobuf:"varint,24,opt,name=direct,proto3" json:"direct,omitempty"`
 	UploadDeadline int64                  `protobuf:"varint,25,opt,name=upload_deadline,json=uploadDeadline,proto3" json:"upload_deadline,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -181,20 +178,6 @@ func (x *ModelAsset) GetSealedKey() string {
 	return ""
 }
 
-func (x *ModelAsset) GetSealedAuth() string {
-	if x != nil {
-		return x.SealedAuth
-	}
-	return ""
-}
-
-func (x *ModelAsset) GetFileUrl() string {
-	if x != nil {
-		return x.FileUrl
-	}
-	return ""
-}
-
 func (x *ModelAsset) GetFileSha256() string {
 	if x != nil {
 		return x.FileSha256
@@ -244,13 +227,6 @@ func (x *ModelAsset) GetNextCheckAt() int64 {
 	return 0
 }
 
-func (x *ModelAsset) GetDirect() bool {
-	if x != nil {
-		return x.Direct
-	}
-	return false
-}
-
 func (x *ModelAsset) GetUploadDeadline() int64 {
 	if x != nil {
 		return x.UploadDeadline
@@ -262,7 +238,7 @@ var File_media_model_proto protoreflect.FileDescriptor
 
 const file_media_model_proto_rawDesc = "" +
 	"\n" +
-	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xa4\t\n" +
+	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xb1\b\n" +
 	"\n" +
 	"ModelAsset\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
@@ -307,12 +283,6 @@ const file_media_model_proto_rawDesc = "" +
 	"sealed_key\x18\x0e \x01(\tB\x10\xda\xf3\x18\f\n" +
 	"\n" +
 	"sealed_keyR\tsealedKey\x122\n" +
-	"\vsealed_auth\x18\x0f \x01(\tB\x11\xda\xf3\x18\r\n" +
-	"\vsealed_authR\n" +
-	"sealedAuth\x12)\n" +
-	"\bfile_url\x18\x10 \x01(\tB\x0e\xda\xf3\x18\n" +
-	"\n" +
-	"\bfile_urlR\afileUrl\x122\n" +
 	"\vfile_sha256\x18\x11 \x01(\tB\x11\xda\xf3\x18\r\n" +
 	"\vfile_sha256R\n" +
 	"fileSha256\x127\n" +
@@ -328,14 +298,12 @@ const file_media_model_proto_rawDesc = "" +
 	"\x06height\x18\x16 \x01(\x03B\f\xda\xf3\x18\b\n" +
 	"\x06heightR\x06height\x127\n" +
 	"\rnext_check_at\x18\x17 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
-	"\rnext_check_atR\vnextCheckAt\x12$\n" +
-	"\x06direct\x18\x18 \x01(\bB\f\xda\xf3\x18\b\n" +
-	"\x06directR\x06direct\x12>\n" +
+	"\rnext_check_atR\vnextCheckAt\x12>\n" +
 	"\x0fupload_deadline\x18\x19 \x01(\x03B\x15\xda\xf3\x18\x11\n" +
 	"\x0fupload_deadlineR\x0euploadDeadline:C\xd2\xf3\x18?\n" +
 	"\vmedia_files\x120\n" +
 	"\x16media_upload_operation\x12\bowner_id\x12\n" +
-	"request_id\x18\x01B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
+	"request_id\x18\x01J\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x18\x10\x19B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"
 
 var (
 	file_media_model_proto_rawDescOnce sync.Once

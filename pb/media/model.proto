@@ -22,8 +22,7 @@ message ModelAsset {
   string purpose = 12 [(airim.orm.column) = { name: "purpose" }];
   string state = 13 [(airim.orm.column) = { name: "state" }];
   string sealed_key = 14 [(airim.orm.column) = { name: "sealed_key" }];
-  string sealed_auth = 15 [(airim.orm.column) = { name: "sealed_auth" }];
-  string file_url = 16 [(airim.orm.column) = { name: "file_url" }];
+  reserved 15, 16;
   string file_sha256 = 17 [(airim.orm.column) = { name: "file_sha256" }];
   string cover_file_id = 18 [(airim.orm.column) = { name: "cover_file_id" }];
   string thumbnail_url = 19 [(airim.orm.column) = { name: "thumbnail_url" }];
@@ -31,6 +30,6 @@ message ModelAsset {
   int64 width = 21 [(airim.orm.column) = { name: "width" }];
   int64 height = 22 [(airim.orm.column) = { name: "height" }];
   int64 next_check_at = 23 [(airim.orm.column) = { name: "next_check_at" }];
-  bool direct = 24 [(airim.orm.column) = { name: "direct" }];
+  reserved 24;
   int64 upload_deadline = 25 [(airim.orm.column) = { name: "upload_deadline" }];
 }

@@ -6,15 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"image"
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -28,21 +25,11 @@ import (
 
 var fileHTTP = &http.Client{Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func transfer(ctx context.Context, method, link, auth, span string, data []byte) (*http.Response, error) {
+func transfer(ctx context.Context, method, link, span string, data []byte) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, link, bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
-	if internal := os.Getenv("AIRIM_STORAGE_INTERNAL_URL"); internal != "" {
-		base, e := url.Parse(internal)
-		if e != nil || base.Host == "" {
-			return nil, errors.New("invalid internal storage URL")
-		}
-		req.Host = req.URL.Host
-		req.URL.Scheme = base.Scheme
-		req.URL.Host = base.Host
-	}
-	req.Header.Set("Authorization", auth)
 	if span != "" {
 		req.Header.Set("Range", span)
 	}
@@ -60,29 +47,30 @@ func putPart(ctx context.Context, p *sp.Part, data []byte) error {
 	if p.Size != int64(len(data)) {
 		return errors.New("invalid part length")
 	}
-	resp, e := transfer(ctx, "PUT", p.UploadUrl, p.Authorization, "", data)
+	resp, e := transfer(ctx, "PUT", p.UploadUrl, "", data)
 	if e != nil {
 		return e
 	}
 	return resp.Body.Close()
 }
-func (s *Server) auth(r *model.Asset) (string, error) {
-	if s.cipher == nil {
-		return "", reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "media key unavailable")
-	}
-	key, e := filetransfer.Open(s.cipher, "auth/"+r.Id, r.SealedAuth)
+func (s *Server) download(ctx context.Context, r *model.Asset, internal bool) (*sp.DownloadResponse, error) {
+	d, e := s.storage.PresignDownload(ctx, &sp.UploadRequest{UploadId: r.UploadId, Scope: "im", ApplyToken: s.applyToken, Internal: internal})
 	if e != nil {
-		return "", e
+		return nil, e
 	}
-	return "Bearer " + string(key), nil
+	if d.GetUrl() == "" || d.ExpiresAt <= time.Now().Unix() {
+		return nil, reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "invalid file grant")
+	}
+	return d, nil
 }
-func (s *Server) privateView(r *model.Asset) (*pb.AssetResponse, error) {
-	auth, e := s.auth(r)
+
+func (s *Server) privateView(ctx context.Context, r *model.Asset) (*pb.AssetResponse, error) {
+	d, e := s.download(ctx, r, false)
 	if e != nil {
 		return nil, e
 	}
 	a := assetView(r)
-	a.DownloadAuth = &pb.DownloadAuth{Headers: map[string]string{"Authorization": auth}}
+	a.FileUrl, a.ExpiresAt = d.Url, d.ExpiresAt
 	if r.SealedKey != "" {
 		k, e := s.key(r)
 		if e != nil {
@@ -92,31 +80,6 @@ func (s *Server) privateView(r *model.Asset) (*pb.AssetResponse, error) {
 		a.Encryption = params(k)
 	}
 	return &pb.AssetResponse{Asset: a}, nil
-}
-func (s *Server) readChunk(ctx context.Context, row *model.Asset, i int64) ([]byte, error) {
-	auth, e := s.auth(row)
-	if e != nil {
-		return nil, e
-	}
-	start := i * chunkSize
-	end := min(expected(row), start+chunkSize)
-	resp, e := transfer(ctx, "GET", row.FileUrl, auth, fmt.Sprintf("bytes=%d-%d", start, end-1), nil)
-	if e != nil {
-		return nil, e
-	}
-	defer resp.Body.Close()
-	b, e := io.ReadAll(io.LimitReader(resp.Body, end-start+1))
-	if e != nil || int64(len(b)) != end-start {
-		return nil, reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "short read")
-	}
-	if row.SealedKey == "" {
-		return b, nil
-	}
-	k, e := s.key(row)
-	if e != nil {
-		return nil, e
-	}
-	return k.Transform(row.Size, uint32(i), b, true)
 }
 func terminal(r *model.Asset) error {
 	switch r.State {
@@ -159,7 +122,7 @@ func (s *Server) awaitVerification(ctx context.Context, id string) (*model.Asset
 
 // A nonzero lease is supplied only by the recovery worker after it claimed
 // an interrupted verification. New confirmations must claim the row here.
-func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64) (*model.Asset, error) {
+func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64, etags ...string) (*model.Asset, error) {
 	if row.Ready {
 		return row, nil
 	}
@@ -172,7 +135,7 @@ func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64) 
 	if row.State == "verifying" && lease == 0 {
 		return s.awaitVerification(ctx, row.Id)
 	}
-	request := &sp.UploadRequest{UploadId: row.UploadId, Scope: "im", ApplyToken: s.applyToken}
+	request := &sp.UploadRequest{UploadId: row.UploadId, Scope: "im", ApplyToken: s.applyToken, Etags: etags}
 	out, e := s.storage.ConfirmUpload(ctx, request)
 	if e != nil {
 		return nil, e
@@ -186,7 +149,7 @@ func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64) 
 		row.State = out.State
 		return nil, terminal(row)
 	case "confirmed":
-		if out.UploadedBytes != expected(row) || out.DownloadKey == "" || out.FileUrl == "" || s.cipher == nil {
+		if out.UploadedBytes != expected(row) || s.cipher == nil {
 			return nil, reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "invalid confirmation")
 		}
 	default:
@@ -204,9 +167,11 @@ func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64) 
 			return s.awaitVerification(ctx, row.Id)
 		}
 	}
-	row.FileUrl = out.FileUrl
-	row.SealedAuth = filetransfer.Seal(s.cipher, "auth/"+row.Id, []byte(out.DownloadKey))
-	thumb, e := s.inspect(ctx, row, out.DownloadKey)
+	d, e := s.download(ctx, row, true)
+	if e != nil {
+		return nil, e
+	}
+	thumb, e := s.inspect(ctx, row, d.Url)
 	if e != nil {
 		if !errors.Is(e, badFile) {
 			return nil, e
@@ -229,7 +194,7 @@ func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64) 
 	row.NextChunk = (expected(row) + chunkSize - 1) / chunkSize
 	row.State = "ready"
 	row.Ready = true
-	result, e := s.db.Update(ctx, row, db.Set{"file_url": row.FileUrl, "sealed_auth": row.SealedAuth, "ready": true, "state": "ready", "next_check_at": int64(0),
+	result, e := s.db.Update(ctx, row, db.Set{"ready": true, "state": "ready", "next_check_at": int64(0),
 		"next_chunk": row.NextChunk, "file_sha256": row.FileSha256, "width": row.Width, "height": row.Height, "duration": row.Duration, "thumbnail_url": row.ThumbnailUrl},
 		eq("id", row.Id), eq("owner_id", row.OwnerId), eq("upload_id", row.UploadId), eq("state", "verifying"), eq("next_check_at", lease), eq("ready", false))
 	if e != nil {
@@ -254,8 +219,8 @@ func (s *Server) removeRejected(ctx context.Context, r *model.Asset) {
 
 var badFile = errors.New("file integrity failure")
 
-func (s *Server) inspect(ctx context.Context, r *model.Asset, auth string) ([]byte, error) {
-	resp, e := transfer(ctx, "GET", r.FileUrl, "Bearer "+auth, "", nil)
+func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]byte, error) {
+	resp, e := transfer(ctx, "GET", link, "", nil)
 	if e != nil {
 		return nil, e
 	}
@@ -354,7 +319,7 @@ func previewJPEG(im image.Image) []byte {
 	return buf.Bytes()
 }
 func (s *Server) thumbnail(ctx context.Context, id string, b []byte) (string, error) {
-	g, e := s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{Scope: "im", ApplyToken: s.applyToken, Purpose: "thumbnail", RequestId: "thumb-" + id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg"})
+	g, e := s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{Scope: "im", ApplyToken: s.applyToken, Internal: true, Purpose: "thumbnail", RequestId: "thumb-" + id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg"})
 	if e != nil {
 		return "", e
 	}
@@ -367,7 +332,7 @@ func (s *Server) thumbnail(ctx context.Context, id string, b []byte) (string, er
 	if e != nil {
 		return "", e
 	}
-	if o.State != "confirmed" || o.FileUrl == "" || o.DownloadKey != "" {
+	if o.State != "confirmed" || o.FileUrl == "" {
 		return "", reject(pb.ErrorCode_MEDIA_UNAVAILABLE, "thumbnail not ready")
 	}
 	return o.FileUrl, nil

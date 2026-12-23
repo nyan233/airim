@@ -46,6 +46,7 @@ type Server struct {
 type storeClient interface {
 	ApplyUpload(context.Context, *sp.ApplyUploadRequest) (*sp.ApplyUploadResponse, error)
 	ConfirmUpload(context.Context, *sp.UploadRequest) (*sp.UploadResult, error)
+	PresignDownload(context.Context, *sp.UploadRequest) (*sp.DownloadResponse, error)
 	DeleteObject(context.Context, *sp.UploadRequest) (*sp.UploadResult, error)
 }
 
@@ -81,14 +82,13 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		`CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
  request_id TEXT NOT NULL, size INTEGER NOT NULL, media_type TEXT NOT NULL, filename TEXT NOT NULL,
  mode INTEGER NOT NULL, next_chunk INTEGER NOT NULL, ready BOOLEAN NOT NULL,key_id TEXT NOT NULL,
- upload_id TEXT NOT NULL,purpose TEXT NOT NULL,state TEXT NOT NULL,sealed_key TEXT NOT NULL,sealed_auth TEXT NOT NULL,
- file_url TEXT NOT NULL,file_sha256 TEXT NOT NULL,cover_file_id TEXT NOT NULL,thumbnail_url TEXT NOT NULL,
+ upload_id TEXT NOT NULL,purpose TEXT NOT NULL,state TEXT NOT NULL,sealed_key TEXT NOT NULL,
+ file_sha256 TEXT NOT NULL,cover_file_id TEXT NOT NULL,thumbnail_url TEXT NOT NULL,
  duration INTEGER NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,next_check_at INTEGER NOT NULL,
- direct BOOLEAN NOT NULL, upload_deadline INTEGER NOT NULL)`,
+ upload_deadline INTEGER NOT NULL)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_operation ON media_files(owner_id,request_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_upload ON media_files(upload_id) WHERE upload_id<>''`,
-		`CREATE INDEX IF NOT EXISTS media_pending ON media_files(next_check_at) WHERE next_check_at>0`,
-		`CREATE TABLE IF NOT EXISTS media_part_hashes (file_id TEXT NOT NULL,part INTEGER NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(file_id,part))`)
+		`CREATE INDEX IF NOT EXISTS media_pending ON media_files(next_check_at) WHERE next_check_at>0`)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func assetView(row *model.Asset) *pb.Asset {
 		size = filetransfer.PlainChunk
 	}
 	return &pb.Asset{ResourceId: row.Id, FileId: row.Id, Size: row.Size, FileSize: row.Size, MediaType: row.MediaType, FileContentType: row.MediaType,
-		Filename: row.Filename, Mode: pb.Mode(row.Mode), Ready: row.Ready, ChunkSize: size, FileSha256: row.FileSha256, FileUrl: row.FileUrl,
+		Filename: row.Filename, Mode: pb.Mode(row.Mode), Ready: row.Ready, ChunkSize: size, FileSha256: row.FileSha256,
 		ThumbnailUrl: row.ThumbnailUrl, CoverFileId: row.CoverFileId, Duration: row.Duration, Width: row.Width, Height: row.Height, Purpose: row.Purpose, State: row.State}
 }
 
@@ -218,28 +218,7 @@ func (s *Server) Get(ctx context.Context, req *pb.DownloadRequest) (*pb.AssetRes
 	if err != nil {
 		return nil, err
 	}
-	return s.privateView(row)
-}
-
-func (s *Server) DownloadChunk(ctx context.Context, req *pb.DownloadChunkRequest) (*pb.ChunkResponse, error) {
-	resource := req.GetResource()
-	// Never relay a nested bearer credential from an HTTP request. Direct
-	// internal callers retain their pre-existing token contract.
-	_, authenticated := rpc.IdentityFromContext(ctx)
-	if resource != nil && (authenticated || rpc.HeadersFromContext(ctx).FromService == "gateway" || resource.PostId != "" || req.GetSessionToken() != "") {
-		resource = &pb.DownloadRequest{SessionToken: req.GetSessionToken(), ResourceId: resource.ResourceId, PostId: resource.PostId,
-			PeerId: resource.PeerId, GroupId: resource.GroupId, MsgId: resource.MsgId, AvatarUserId: resource.AvatarUserId, ParentFileId: resource.ParentFileId}
-	}
-	row, err := s.readable(ctx, resource)
-	if err != nil {
-		return nil, err
-	}
-	index := req.GetIndex()
-	if index < 0 || index >= row.NextChunk {
-		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid chunk index")
-	}
-	data, err := s.readChunk(ctx, row, index)
-	return &pb.ChunkResponse{Data: data}, err
+	return s.privateView(ctx, row)
 }
 
 func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentRequest) (*pb.AssetResponse, error) {
@@ -280,5 +259,5 @@ func (s *Server) InspectFile(ctx context.Context, r *pb.InspectFileRequest) (*pb
 	if !row.Ready {
 		return nil, reject(pb.ErrorCode_MEDIA_CONFLICT, "file not ready")
 	}
-	return s.privateView(row)
+	return s.privateView(ctx, row)
 }

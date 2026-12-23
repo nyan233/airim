@@ -21,11 +21,9 @@ func (s *Server) UploadAsBot(ctx context.Context, r *pb.BotUploadRequest) (*pb.U
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "bot identity required")
 	}
 	switch {
-	case r.Begin != nil && r.Chunk == nil && r.Complete == nil && r.Begin.Mode == pb.Mode_MODE_SERVER_ENCRYPTED:
-		return s.beginUpload(ctx, r.BotUserId, r.Begin)
-	case r.Chunk != nil && r.Begin == nil && r.Complete == nil:
-		return s.uploadChunk(ctx, r.BotUserId, r.Chunk)
-	case r.Complete != nil && r.Begin == nil && r.Chunk == nil:
+	case r.Begin != nil && r.Complete == nil && r.Begin.Mode == pb.Mode_MODE_SERVER_ENCRYPTED:
+		return s.reserve(ctx, r.BotUserId, r.Begin)
+	case r.Complete != nil && r.Begin == nil:
 		return s.completeUpload(ctx, r.BotUserId, r.Complete)
 	default:
 		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid bot upload")
