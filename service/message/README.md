@@ -104,7 +104,7 @@ Message 最多等待 Bot RPC 2 秒，不等待商户 HTTP。调用失败只记�
 
 `KIND_MULTI_BLOCK = 10` 只标识主表里的消息头。普通 IM 发送接口不接受这个类型。`SendAsBot`、`AppendBlock`、`FinishStream` 仅接受来自 bot 的内部 RPC。首块在会话所属的 `message_meta_NNN` 创建一行，全部内容从块 0 起写入同编号的 `message_multi_block_NNN`。每个内容块都复用本服务的 `Kind` 和 `MessageContent`，不产生 `message_payloads` 副本。文本直接拼接，换行要写在文本内。
 
-每次写入都登记 `message.block.written`，首块额外登记一次 `message.new`。用 `message/ListBlocks` 按会话和 `msg_id` 读取，首次不传 `after_block_id`，之后传上次连续保存的块号，单页最多 50 块。`has_more=false` 只表示已到当前末尾，收到 `type=end` 才算结束。发起人可用 `message/CancelStream` 主动停止。`is_finished` 和 `finished_normally` 只保存在服务端。首块满 24 小时后禁止新增块，启动时与每日零点自动补齐到期消息的结束块。
+每次写入都登记 `message.block.written`，首块额外登记一次 `message.new`。用 `message/ListBlocks` 按会话和 `msg_id` 读取，首次不传 `after_block_id`，之后传上次连续保存的块号，单页最多 50 块。`has_more=false` 只表示已到当前末尾，收到 `type=end` 才算结束。发起人可用 `message/CancelStream` 主动停止。`is_finished` 和 `finished_normally` 只保存在服务端。首块满 24 小时后禁止新增块，[cronjob](../../infra/cronjob.md#现有任务盘点) 默认每天 UTC 零点派发 `message.expire_streams`，由一个 Message 副本补齐到期消息的结束块。
 
 [机器人服务与演示](../bot/README.md) · [协议设计](../../docs/BOT_PLATFORM.md)
 

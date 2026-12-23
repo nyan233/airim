@@ -8,6 +8,7 @@ import (
 	"errors"
 	"github.com/nyan233/airim/infra/pb/options"
 	"github.com/nyan233/airim/infra/rpc"
+	pb3 "github.com/nyan233/airim/infra/service/cronjob/client/pb"
 	pb2 "github.com/nyan233/airim/infra/service/mq/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
@@ -61,6 +62,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ListConversations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "ListGroupConversations", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "AuthorizeMedia", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "ExecuteCronJob", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 		},
 	}
 }
@@ -172,6 +174,11 @@ func (m *rpcHandlers) ListGroupConversations(ctx *lrpcctx.Context, req *pb.ListG
 
 func (m *rpcHandlers) AuthorizeMedia(ctx *lrpcctx.Context, req *pb.AuthorizeMediaRequest) (*pb.AuthorizeMediaResponse, error) {
 	response, err := m.server.AuthorizeMedia(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ExecuteCronJob(ctx *lrpcctx.Context, req *pb3.ExecuteRequest) (*pb3.ExecuteResponse, error) {
+	response, err := m.server.ExecuteCronJob(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

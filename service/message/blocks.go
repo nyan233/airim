@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"log/slog"
 	"time"
 
 	db "github.com/nyan233/airim/infra/database"
@@ -313,22 +312,6 @@ func (s *Server) ListBlocks(ctx context.Context, req *pb.ListBlocksRequest) (*pb
 
 // A late or missed scan never extends the write window. Drain overdue records,
 // reloading each parent in the closing transaction to tolerate racing workers.
-func (s *Server) scanStreams(ctx context.Context) {
-	for ctx.Err() == nil {
-		now := time.Now()
-		next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-		if err := s.expireStreams(ctx, now); err != nil {
-			slog.WarnContext(ctx, "close overdue bot streams", "error", err)
-			next = time.Now().Add(time.Minute)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(time.Until(next)):
-		}
-	}
-}
-
 func (s *Server) expireStreams(ctx context.Context, now time.Time) error {
 	limit := uint32(64)
 	for ctx.Err() == nil {

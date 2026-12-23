@@ -32,5 +32,4 @@ func (t conversationTarget) notifyMessage(hints *directHints, c *stream, msgID i
 func (s *Server) StartDelivery(ctx context.Context) {
 	s.direct.register(ctx)
 	go s.recoverPush(ctx)
-	go s.scanStreams(ctx)
 }
