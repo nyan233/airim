@@ -22,6 +22,11 @@ func TestValidation(t *testing.T) {
 	}{
 		{nil, time.Minute}, {&Session{Type: "user", Key: "42"}, time.Minute},
 		{v, 0}, {v, -time.Second}, {v, time.Microsecond},
+		{v, NoExpiry},
+		{&Session{Type: "admin", Key: "1", RbacKey: "admin:1"}, NoExpiry},
+		{&Session{Type: "merchant", Key: "1", RbacKey: "merchant:1"}, NoExpiry},
+		{&Session{Type: "user", Key: "42\x00", RbacKey: "im:42"}, time.Minute},
+		{&Session{Type: "user", Key: "42", RbacKey: "im:42\n"}, time.Minute},
 	} {
 		if id, err := Set(ctx, nil, tt.value, tt.ttl); id != "" || !errors.Is(err, ErrInvalid) {
 			t.Fatal("invalid input reached storage")
@@ -133,7 +138,11 @@ func TestValkeySessions(t *testing.T) {
 	}
 	read(second)
 
-	longLived := put(NoExpiry)
+	program := &Session{Type: "bot", Key: "test-program", RbacKey: "bot:42"}
+	longLived, err := Set(ctx, a, program, NoExpiry)
+	if err != nil {
+		t.Fatal(err)
+	}
 	longKey := storageKey(longLived)
 	defer b.Do(context.Background(), b.B().Del().Key(longKey).Build())
 	if ttl, err := b.Do(ctx, b.B().Ttl().Key(longKey).Build()).AsInt64(); err != nil || ttl != -1 {

@@ -40,14 +40,31 @@ func Open() (valkey.Client, error) {
 }
 
 func valid(v *Session) bool {
-	return strings.TrimSpace(v.GetType()) != "" && strings.TrimSpace(v.GetKey()) != "" &&
-		strings.TrimSpace(v.GetRbacKey()) != "" && len(v.GetRbacKey()) <= 512 && !strings.ContainsRune(v.GetRbacKey(), 0)
+	for _, field := range []string{v.GetType(), v.GetKey(), v.GetRbacKey()} {
+		if len(field) > 512 || strings.TrimSpace(field) == "" || strings.ContainsAny(field, "\x00\r\n") {
+			return false
+		}
+	}
+	return true
 }
 
-// Set always issues a fresh UUIDv4. Each call owns a separate TTL. Pass a
-// positive duration of at least one millisecond or explicitly opt out with NoExpiry.
+// Set always issues a fresh UUIDv4. Only bot program credentials can opt
+// out of expiration. Every login needs a TTL of at least one millisecond.
 func Set(ctx context.Context, c valkey.Client, v *Session, ttl time.Duration) (string, error) {
-	if !valid(v) || (ttl != NoExpiry && ttl < time.Millisecond) {
+	return storeSession(ctx, c, v, ttl, 0)
+}
+
+// SetUntil shares an absolute Unix deadline with a durable session record.
+func SetUntil(ctx context.Context, c valkey.Client, v *Session, expiresAt int64) (string, error) {
+	if expiresAt <= time.Now().Unix() {
+		return "", ErrInvalid
+	}
+	return storeSession(ctx, c, v, 0, expiresAt)
+}
+
+func storeSession(ctx context.Context, c valkey.Client, v *Session, ttl time.Duration, expiresAt int64) (string, error) {
+	permanent := ttl == NoExpiry && v.GetType() == "bot"
+	if !valid(v) || (expiresAt == 0 && !permanent && ttl < time.Millisecond) {
 		return "", ErrInvalid
 	}
 	encoded, err := proto.Marshal(v)
@@ -58,7 +75,9 @@ func Set(ctx context.Context, c valkey.Client, v *Session, ttl time.Duration) (s
 		id := newID()
 		cmd := c.B().Set().Key(storageKey(id)).Value(string(encoded)).Nx()
 		var op valkey.Completed
-		if ttl == NoExpiry {
+		if expiresAt > 0 {
+			op = cmd.ExatTimestamp(expiresAt).Build()
+		} else if ttl == NoExpiry {
 			op = cmd.Build()
 		} else {
 			op = cmd.PxMilliseconds(ttl.Milliseconds()).Build()
@@ -102,14 +121,20 @@ func storageKey(id string) string {
 	return fmt.Sprintf("%s%x", storagePrefix, sha256.Sum256([]byte(id)))
 }
 
+// ValidHash checks the canonical lowercase digest of an unprefixed session ID.
+func ValidHash(digest string) bool {
+	if len(digest) != sha256.Size*2 || strings.ToLower(digest) != digest {
+		return false
+	}
+	_, err := hex.DecodeString(digest)
+	return err == nil
+}
+
 // RevokeHash accepts the lowercase SHA-256 digest of an unprefixed session ID.
 // Owners can invalidate all devices from their DB rows without storing tokens.
 // Repeating DEL on a transaction retry or an expired key is safe.
 func RevokeHash(ctx context.Context, c valkey.Client, digest string) error {
-	if len(digest) != sha256.Size*2 || strings.ToLower(digest) != digest {
-		return ErrInvalid
-	}
-	if _, err := hex.DecodeString(digest); err != nil {
+	if !ValidHash(digest) {
 		return ErrInvalid
 	}
 	return c.Do(ctx, c.B().Del().Key(storagePrefix+digest).Build()).Error()
