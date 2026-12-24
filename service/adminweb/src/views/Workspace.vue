@@ -1,6 +1,6 @@
 <template>
   <div>
-    <page-header v-if="['overview', 'invitations', 'cronjobs', 'storage', 'users', 'admins', 'roles'].includes(meta.id)" />
+    <page-header v-if="['invitations', 'cronjobs', 'storage', 'users', 'admins', 'roles'].includes(meta.id)" />
     <dashboard v-if="meta.id === 'overview'" />
     <management v-else-if="['users', 'admins', 'roles'].includes(meta.id)" :page="meta.id" />
     <invitations v-else-if="meta.id === 'invitations'" />
