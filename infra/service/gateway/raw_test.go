@@ -6,11 +6,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,12 +45,14 @@ func TestRawHTTPBinding(t *testing.T) {
 	b := &httpBinding{Host: "hooks.test", Method: "POST", Path: "/hooks/event", Route: "orders/Notify", RequestHeaders: []string{"X-Signature"}, ResponseHeaders: []string{"Set-Cookie"}}
 	g.bindings[b.Path] = b
 	data := []byte{0, 255, 32, 13, 10}
-	calls := 0
+	var calls atomic.Int32
 	g.callRaw = func(_ context.Context, _, svc, method string, in, out proto.Message) error {
-		calls++
+		calls.Add(1)
 		a := in.(*rawhttp.RawReq)
-		if svc != "orders" || method != "Notify" || a.RequestUri != "/hooks/event?id=1&id=2" || a.ContentType != "application/octet-stream" || !bytes.Equal(a.Body, data) || len(a.Headers) != 2 {
-			t.Fatal("lost raw HTTP metadata")
+		if svc != "orders" || method != "Notify" || a.Host != b.Host || a.RequestUri != "/hooks/event?id=1&id=2" ||
+			a.ContentType != "application/octet-stream" || !bytes.Equal(a.Body, data) ||
+			len(a.Headers) != 2 || a.Headers[0].Value != "one" || a.Headers[1].Value != "two" {
+			return fmt.Errorf("lost raw HTTP metadata")
 		}
 		r := out.(*rawhttp.RawRsp)
 		r.HttpCode = 201
@@ -57,20 +61,34 @@ func TestRawHTTPBinding(t *testing.T) {
 		r.Headers = []*rawhttp.RawHeader{{Name: "Set-Cookie", Value: "a=1"}, {Name: "Set-Cookie", Value: "b=2"}}
 		return nil
 	}
+	srv, err := listenHTTP("127.0.0.1:0", g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
 	for path, code := range map[string]int{"/api/orders/Notify": 404, "/hooks/event?id=1&id=2": 201, "/hooks/unknown": 404} {
-		r := httptest.NewRequest("POST", path, bytes.NewReader(data))
+		r, err := http.NewRequestWithContext(t.Context(), "POST", "http://"+srv.Addrs()[0].String()+path, bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
 		r.Host = b.Host
 		r.Header.Set("Content-Type", "application/octet-stream")
 		r.Header.Add("X-Signature", "one")
 		r.Header.Add("X-Signature", "two")
 		r.Header.Set("Cookie", "ignored")
-		w := httptest.NewRecorder()
-		g.ServeHTTP(w, r)
-		if w.Code != code || code == 201 && (w.Body.String() != "<ack/>" || len(w.Header().Values("Set-Cookie")) != 2) {
-			t.Fatalf("binding %s: %d", path, w.Code)
+		rsp, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(rsp.Body)
+		rsp.Body.Close()
+		if err != nil || rsp.StatusCode != code || code == 201 && (string(body) != "<ack/>" || len(rsp.Cookies()) != 2) {
+			t.Fatalf("binding %s: %d, %v", path, rsp.StatusCode, err)
 		}
 	}
-	if calls != 1 {
+	if calls.Load() != 1 {
 		t.Fatal("misrouted raw RPC")
 	}
 	for _, out := range []*rawhttp.RawRsp{
