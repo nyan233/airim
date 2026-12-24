@@ -52,132 +52,79 @@
       <el-button v-if="account" type="text" @click="logout">退出登录</el-button>
     </section>
   </main>
-  <div v-else class="app-wrapper" :class="{ collapsed }">
-    <button
-      v-if="mobileOpen"
-      class="drawer-bg"
-      aria-label="关闭导航"
-      @click="mobileOpen = false"
-    ></button>
-    <aside class="sidebar-container" :class="{ 'mobile-open': mobileOpen }">
-      <a class="brand" href="#/overview"
-        ><span class="brand-symbol">a</span
-        ><span class="brand-name">airim <small>管理控制台</small></span></a
-      >
-
-      <el-menu
-        :default-active="$route.path"
-        :collapse="collapsed && !mobileOpen"
-        :collapse-transition="false"
-        background-color="#18252f"
-        text-color="#b8c4ce"
-        active-text-color="#fff"
-        router
-        @select="mobileOpen = false"
-        ><template v-for="group in groups"
-          ><div v-if="!collapsed || mobileOpen" :key="group + 'label'" class="menu-group">
-            {{ group }}
-          </div>
-          <el-menu-item
+  <div v-else class="app-wrapper" :class="{ collapsed }" @keydown.esc="closeNav">
+    <button v-if="mobileOpen" class="drawer-bg" aria-label="关闭导航" @click="closeNav"></button>
+    <aside id="console-nav" class="sidebar-container" :class="{ 'mobile-open': mobileOpen }">
+      <div class="sidebar-brand">
+        <router-link class="brand" to="/overview" aria-label="airim 工作台" @click.native="closeNav">
+          <img :src="logo" alt="" />
+          <span>airim</span>
+        </router-link>
+        <button ref="collapse" class="collapse-button" aria-label="收起导航" @click="toggle">
+          <console-icon name="sidebar" />
+        </button>
+      </div>
+      <nav class="side-menu" aria-label="管理导航">
+        <section v-for="group in groups" :key="group" :aria-label="group">
+          <div v-if="group !== '总览'" class="menu-group">{{ group }}</div>
+          <router-link
             v-for="page in available.filter((p) => p.group === group)"
             :key="page.id"
-            :index="'/' + page.id"
-            ><i :class="page.icon" /><span slot="title">{{
-              page.title
-            }}</span></el-menu-item
-          ></template
-        ></el-menu
-      >
-      <div class="sidebar-footer" v-if="!collapsed || mobileOpen">
-        <span class="small-dot"></span> AirIM Administration
-
-      </div>
-    </aside>
-    <div class="main-container">
-      <header class="navbar">
-        <button class="nav-toggle" aria-label="切换导航" @click="toggle">
-          <hamburger :is-active="!collapsed" /></button
-        ><el-breadcrumb separator="/"
-          ><el-breadcrumb-item :to="{ path: '/overview' }"
-            >管理控制台</el-breadcrumb-item
-          ><el-breadcrumb-item>{{
-            $route.meta.title
-          }}</el-breadcrumb-item></el-breadcrumb
-        >
-        <div class="navbar-right">
-          <span class="workspace-label">AirIM Console</span
-          ><span class="nav-divider"></span
-          ><el-dropdown @command="accountCommand"
-            ><button class="account-button">
-              <span class="avatar">{{
-                account.account.slice(0, 1).toUpperCase()
-              }}</span
-              ><span
-                >{{ account.account
-                }}<small>{{
-                  account.root ? "根管理员" : "管理员"
-                }}</small></span
-              ><i class="el-icon-arrow-down" /></button
-            ><el-dropdown-menu slot="dropdown"
-              ><el-dropdown-item command="password" icon="el-icon-lock"
-                >修改密码</el-dropdown-item
-              ><el-dropdown-item
-                command="logout"
-                icon="el-icon-switch-button"
-                divided
-                >退出登录</el-dropdown-item
-              ></el-dropdown-menu
-            ></el-dropdown
+            :to="'/' + page.id"
+            :class="{ active: page.id === $route.meta.id }"
+            :title="collapsed ? page.title : null"
+            :aria-label="page.title"
+            @click.native="closeNav"
           >
-        </div>
-      </header>
-      <nav class="tags-view" aria-label="已访问页面">
-        <router-link
-          v-for="tag in visited"
-          :key="tag.id"
-          :to="tag.fullPath || '/' + tag.id"
-          :class="{ active: $route.meta.id === tag.id }"
-          ><span v-if="$route.meta.id === tag.id" class="tag-dot"></span
-          >{{ tag.title
-          }}<button
-            v-if="tag.id !== 'overview'"
-            :aria-label="'关闭' + tag.title"
-            @click.prevent="closeTag(tag)"
-          >
-            ×
-          </button></router-link
-        >
+            <console-icon :name="page.id" />
+            <span>{{ page.title }}</span>
+          </router-link>
+        </section>
       </nav>
+      <el-dropdown class="sidebar-account" placement="top-start" trigger="click" @command="accountCommand">
+        <button class="account-button" :aria-label="account.account + ' 账号菜单'">
+          <span class="avatar">{{ account.account.slice(0, 1).toUpperCase() }}</span>
+          <span class="account-info">
+            {{ account.account }}
+            <small>{{ account.root ? "根管理员" : "管理员" }}</small>
+          </span>
+          <i class="el-icon-arrow-up" />
+        </button>
+        <el-dropdown-menu slot="dropdown">
+          <el-dropdown-item command="password" icon="el-icon-lock">修改密码</el-dropdown-item>
+          <el-dropdown-item command="logout" icon="el-icon-switch-button" divided>退出登录</el-dropdown-item>
+        </el-dropdown-menu>
+      </el-dropdown>
+    </aside>
+    <div class="main-container" :inert="mobileOpen ? '' : null">
       <main id="main-content" class="app-main">
-        <div v-if="$route.meta.root && !account.root">
+        <template v-if="$route.meta.root && !account.root">
+          <page-header />
           <el-empty description="此页面仅根管理员可访问" />
-        </div>
+        </template>
         <router-view v-else :key="$route.path" />
       </main>
-      <footer class="workspace-footer">
-        airim 管理控制台
-      </footer>
     </div>
   </div>
 </template>
 <script>
 import { api } from "./api";
 import { pages } from "./router";
-import Hamburger from "./components/Hamburger.vue";
 import logo from "./console.svg?inline";
 import PasswordForm from "./components/PasswordForm.vue";
 export default {
-  components: { Hamburger, PasswordForm },
+  components: { PasswordForm },
   data: () => ({
     credentials: { account: "", password: "" },
     error: "",
     sessionError: "",
     busy: false,
     logo,
-    mobileOpen: false,
-    visited: [pages[0]],
   }),
   computed: {
+    mobileOpen() {
+      return this.$store.state.mobileOpen;
+    },
     account() {
       return this.$store.state.account;
     },
@@ -199,26 +146,40 @@ export default {
       immediate: true,
       handler(route) {
         document.title = `${route.meta.title || "工作台"} · airim 管理台`;
-        if (route.meta.group === "可观测性") {
-          const index = this.visited.findIndex((p) => p.id === route.meta.id);
-          const tag = { ...route.meta, fullPath: route.fullPath };
-          if (index < 0) this.visited.push(tag);
-          else this.$set(this.visited, index, tag);
-        } else if (route.meta.id && !this.visited.some((p) => p.id === route.meta.id))
-          this.visited.push(route.meta);
+        if (this.account) this.$store.commit("visit", route);
+        this.closeNav();
       },
     },
     account(value) {
-      if (!value) {
-        this.visited = [pages[0]];
-        this.credentials.password = "";
-      }
+      if (!value) this.credentials.password = "";
+      else this.$store.commit("visit", this.$route);
+    },
+    collapsed(value) {
+      this.$nextTick(() => {
+        const button = value ? this.$el.querySelector(".nav-toggle") : this.$refs.collapse;
+        button?.focus({ preventScroll: true });
+      });
+    },
+    mobileOpen(open) {
+      if (open) this.$nextTick(() => this.$refs.collapse?.focus());
     },
   },
   created() {
     this.restoreSession();
   },
+  mounted() {
+    this.mobile = window.matchMedia("(max-width: 850px)");
+    this.mobile.addEventListener("change", this.closeNav);
+  },
+  beforeDestroy() {
+    this.mobile.removeEventListener("change", this.closeNav);
+  },
   methods: {
+    closeNav() {
+      if (!this.mobileOpen) return;
+      this.$store.commit("mobileNav", false);
+      this.$nextTick(() => this.$el.querySelector(".nav-toggle")?.focus({ preventScroll: true }));
+    },
     async restoreSession() {
       this.sessionError = "";
       const token = this.$store.state.token;
@@ -241,7 +202,7 @@ export default {
       if (this.$route.path !== "/overview") this.$router.push("/overview");
     },
     toggle() {
-      if (window.innerWidth <= 850) this.mobileOpen = !this.mobileOpen;
+      if (this.mobileOpen) this.closeNav();
       else this.$store.commit("toggle");
     },
     async login() {
@@ -272,12 +233,9 @@ export default {
       }
     },
     accountCommand(command) {
+      this.closeNav();
       if (command === "logout") this.logout();
       else if (this.$route.path !== "/password") this.$router.push("/password");
-    },
-    closeTag(tag) {
-      this.visited = this.visited.filter((p) => p.id !== tag.id);
-      if (this.$route.meta.id === tag.id) this.home();
     },
   },
 };

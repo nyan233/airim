@@ -1510,3 +1510,45 @@ test("public upload refreshes a failed part without sending admin credentials", 
   expect(applied[1].body.request_id).toEqual(applied[0].body.request_id);
   expect(calls.find(r => r.body.action === "confirm").body.etags).toEqual(['"first"', '"second"']);
 });
+
+test("recent pages keep log filters and close without affecting the sidebar", async ({ page }) => {
+  const calls = await mock(page);
+  await login(page);
+  await page.goto("/static/adminweb/#/logs?service=mqtt&request_id=" + traceID);
+  await expect(page.getByPlaceholder("全部服务")).toHaveValue("mqtt");
+  await page.getByRole("button", { name: "收起导航" }).click();
+  const nav = page.getByRole("navigation", { name: "管理导航" });
+  await nav.getByRole("link", { name: "IM 用户" }).click();
+  await expect(page.getByText("alice", { exact: true })).toBeVisible();
+  const recent = page.getByRole("navigation", { name: "已访问页面" });
+  await page.getByRole("button", { name: "最近访问" }).click();
+  await recent.getByRole("link", { name: "Logs" }).click();
+  await expect(page.getByPlaceholder("输入 request_id")).toHaveValue(traceID);
+  await expect(page.getByPlaceholder("全部服务")).toHaveValue("mqtt");
+  await page.getByRole("button", { name: "最近访问" }).click();
+  await recent.getByRole("button", { name: "关闭Logs" }).click();
+  await expect(page).toHaveURL(/#\/overview$/);
+  await page.getByRole("button", { name: "切换导航" }).click();
+  await expect(nav.getByRole("link", { name: "Logs" })).toBeVisible();
+  await page.getByRole("button", { name: "最近访问" }).click();
+  await expect(recent).toBeVisible();
+  await expect(recent.getByRole("link", { name: "Logs" })).toHaveCount(0);
+  await expect(recent.getByRole("link", { name: "工作台" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(recent).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const toggle = page.getByRole("button", { name: "切换导航" });
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await page.getByRole("button", { name: /账号菜单/ }).click();
+  await page.getByText("修改密码", { exact: true }).click();
+  await expect(page.getByLabel("当前密码")).toBeVisible();
+  await toggle.click();
+  await page.getByRole("button", { name: /账号菜单/ }).click();
+  await page.getByText("退出登录", { exact: true }).click();
+  await expect(page.getByPlaceholder("输入管理员账号")).toBeVisible();
+  expect(calls.filter(r => r.method === "Logout")).toHaveLength(1);
+});
