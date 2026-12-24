@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     title="执行详情"
-    :visible="true"
+    :model-value="true"
     width="780px"
     top="5vh"
     :close-on-click-modal="false"
@@ -85,7 +85,7 @@
             >分片 {{ (a.executor_index || 0) + 1 }} · 第
             {{ a.attempt }} 次</strong
           >
-          <el-tag size="mini" :type="states[a.state][1]">{{
+          <el-tag size="small" :type="states[a.state][1]">{{
             states[a.state][0]
           }}</el-tag>
           <span>{{ a.service }} / {{ a.node_id || "未分配节点" }}</span>
@@ -122,27 +122,34 @@
     </section>
     <p v-else-if="!error">正在读取运行记录…</p>
     <template #footer>
-      <el-button :loading="busy" icon="el-icon-refresh" @click="load"
+      <el-button :loading="busy" :icon="Refresh" @click="load"
         >刷新</el-button
       >
       <el-button type="primary" @click="$emit('close')">关闭</el-button>
     </template>
   </el-dialog>
 </template>
-<script>
+<script lang="ts">
+import type { Run } from "../types";
+import { asError } from "../api";
+import { Refresh } from "@element-plus/icons-vue";
+import { defineComponent } from "vue";
 import { manage, localTime, states } from "../cronjobs";
-export default {
+export default defineComponent({
+  emits: ["close"],
+  setup: () => ({ Refresh }),
   props: { id: String, canRun: Boolean },
-  data: () => ({ states, run: null, error: "", reason: "", busy: false }),
+  data: () => ({ disposed: false, timer: undefined as number | undefined, states, run: null as Run | null, error: "", reason: "", busy: false }),
   mounted() {
     this.load();
   },
-  beforeDestroy() {
+  beforeUnmount() {
+    this.disposed = true;
     clearTimeout(this.timer);
   },
   methods: {
     localTime,
-    preciseTime(ms) {
+    preciseTime(ms: number) {
       return ms
         ? localTime(ms) + "." + String(ms % 1000).padStart(3, "0")
         : "—";
@@ -154,17 +161,18 @@ export default {
       this.error = "";
       try {
         const data = await manage("detail", { run_id: this.id });
-        if (this._isDestroyed) return;
+        if (this.disposed) return;
         this.run = data.result.run;
         if (["RUNNING", "PENDING"].includes(this.run.state))
-          this.timer = setTimeout(() => this.load(), 2000);
-      } catch (e) {
+          this.timer = window.setTimeout(() => this.load(), 2000);
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = false;
       }
     },
-    async resolve(state) {
+    async resolve(state: string) {
       try {
         this.busy = true;
         await manage("resolve", {
@@ -174,14 +182,15 @@ export default {
         });
         this.busy = false;
         await this.load();
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = false;
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .run {

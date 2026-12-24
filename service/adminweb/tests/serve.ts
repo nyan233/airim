@@ -6,7 +6,7 @@ createServer(async (req, res) => {
   try {
     const path = resolve(
       root,
-      decodeURIComponent(req.url.split("?")[0]).replace(/^\/static\/adminweb\//, "") ||
+      decodeURIComponent((req.url ?? "").split("?")[0]).replace(/^\/static\/adminweb\//, "") ||
         "index.html",
     );
     if (!path.startsWith(root + sep)) {

@@ -1,5 +1,8 @@
 // These exact grants are checked by service/admin. Root-only operations have no grant.
-const permissionGroups = [
+export type PermissionItem = [string, string];
+interface PermissionGroup { name: string; icon: string; items: PermissionItem[] }
+
+const permissionGroups: PermissionGroup[] = [
   {
     name: "账号与权限",
     icon: "users",
@@ -62,12 +65,12 @@ const permissionGroups = [
 
 const names = new Map(permissionGroups.flatMap((group) => group.items));
 
-export function permissionName(key) {
+export function permissionName(key: string) {
   if (key === "*") return "全部权限";
   return names.get(key) || key;
 }
 
-export function permissionNote(items) {
+export function permissionNote(items: PermissionItem[]) {
   if (items.some(([key]) => key.startsWith("admin.monitor.")))
     return "访问 Grafana 需要勾选「查看服务、队列、设备和监控」。";
   if (items.length && items.every(([key]) => !names.has(key)))
@@ -75,7 +78,7 @@ export function permissionNote(items) {
   return "";
 }
 
-export function groupsForRole(original) {
+export function groupsForRole(original: string[]): PermissionGroup[] {
   // PutRole replaces the whole set. Keep unlisted codes selectable even after unchecking them.
   const other = original.filter((key) => !names.has(key));
   if (!other.length) return permissionGroups;

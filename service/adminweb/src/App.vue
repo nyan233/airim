@@ -5,7 +5,7 @@
       <el-button @click="restoreSession">重新验证</el-button>
     </div>
     <template v-else>
-      <i class="el-icon-loading" />
+      <el-icon class="is-loading" aria-hidden="true"><Loading /></el-icon>
       正在验证管理会话…
     </template>
   </div>
@@ -20,12 +20,12 @@
         {{ account ? "首次登录，请先更新管理员密码。" : "使用管理员账号登录管理控制台" }}
       </p>
       <password-form v-if="account" @done="home" />
-      <el-form v-else label-position="top" @submit.native.prevent="login">
+      <el-form v-else label-position="top" @submit.prevent="login">
         <el-form-item label="管理员账号" for="admin-account">
           <el-input
             id="admin-account"
             v-model.trim="credentials.account"
-            prefix-icon="el-icon-user"
+            :prefix-icon="User"
             autocomplete="username"
             placeholder="输入管理员账号"
             required
@@ -35,7 +35,7 @@
           <el-input
             id="admin-password"
             v-model="credentials.password"
-            prefix-icon="el-icon-lock"
+            :prefix-icon="Lock"
             type="password"
             show-password
             autocomplete="current-password"
@@ -46,17 +46,17 @@
         <el-alert v-if="error" :title="error" type="error" :closable="false" />
         <el-button class="login-button" type="primary" native-type="submit" :loading="busy">
           登录工作台
-          <i class="el-icon-right" />
+          <el-icon aria-hidden="true"><Right /></el-icon>
         </el-button>
       </el-form>
-      <el-button v-if="account" type="text" @click="logout">退出登录</el-button>
+      <el-button v-if="account" link type="primary" @click="logout">退出登录</el-button>
     </section>
   </main>
   <div v-else class="app-wrapper" :class="{ collapsed }" @keydown.esc="closeNav">
     <button v-if="mobileOpen" class="drawer-bg" aria-label="关闭导航" @click="closeNav"></button>
     <aside id="console-nav" class="sidebar-container" :class="{ 'mobile-open': mobileOpen }">
       <div class="sidebar-brand">
-        <router-link class="brand" to="/overview" aria-label="airim 工作台" @click.native="closeNav">
+        <router-link class="brand" to="/overview" aria-label="airim 工作台" @click="closeNav">
           <img :src="logo" alt="" />
           <span>airim</span>
         </router-link>
@@ -72,9 +72,9 @@
             :key="page.id"
             :to="'/' + page.id"
             :class="{ active: page.id === $route.meta.id }"
-            :title="collapsed ? page.title : null"
+            :title="collapsed ? page.title : undefined"
             :aria-label="page.title"
-            @click.native="closeNav"
+            @click="closeNav"
           >
             <console-icon :name="page.id" />
             <span>{{ page.title }}</span>
@@ -88,15 +88,17 @@
             {{ account.account }}
             <small>{{ account.root ? "根管理员" : "管理员" }}</small>
           </span>
-          <i class="el-icon-arrow-up" />
+          <el-icon aria-hidden="true"><ArrowUp /></el-icon>
         </button>
-        <el-dropdown-menu slot="dropdown">
-          <el-dropdown-item command="password" icon="el-icon-lock">修改密码</el-dropdown-item>
-          <el-dropdown-item command="logout" icon="el-icon-switch-button" divided>退出登录</el-dropdown-item>
-        </el-dropdown-menu>
+        <template #dropdown>
+          <el-dropdown-menu>
+          <el-dropdown-item command="password" :icon="Lock">修改密码</el-dropdown-item>
+          <el-dropdown-item command="logout" :icon="SwitchButton" divided>退出登录</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
       </el-dropdown>
     </aside>
-    <div class="main-container" :inert="mobileOpen ? '' : null">
+    <div class="main-container" :inert="mobileOpen">
       <main id="main-content" class="app-main">
         <template v-if="$route.meta.root && !account.root">
           <page-header />
@@ -107,14 +109,25 @@
     </div>
   </div>
 </template>
-<script>
-import { api } from "./api";
+<script lang="ts">
+import type { Account } from "./types";
+import type { RouteLocationNormalizedLoaded } from "vue-router";
+import { ArrowUp, Loading, Lock, Right, SwitchButton, User } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { useTemplateRef, defineComponent } from "vue";
+import { state, setSession, visit } from "./store";
+import { api, asError } from "./api";
 import { pages } from "./router";
 import logo from "./console.svg?inline";
 import PasswordForm from "./components/PasswordForm.vue";
-export default {
-  components: { PasswordForm },
+export default defineComponent({
+  setup: () => ({
+    Lock, SwitchButton, User,
+    collapseRef: useTemplateRef<HTMLButtonElement>("collapse"),
+  }),
+  components: { ArrowUp, Loading, Right, PasswordForm },
   data: () => ({
+    mobile: window.matchMedia("(max-width: 850px)"),
     credentials: { account: "", password: "" },
     error: "",
     sessionError: "",
@@ -123,19 +136,19 @@ export default {
   }),
   computed: {
     mobileOpen() {
-      return this.$store.state.mobileOpen;
+      return state.mobileOpen;
     },
     account() {
-      return this.$store.state.account;
+      return state.account;
     },
     ready() {
-      return this.$store.state.ready;
+      return state.ready;
     },
     collapsed() {
-      return this.$store.state.collapsed;
+      return state.collapsed;
     },
     available() {
-      return pages.filter((p) => !p.hidden && (!p.root || this.account.root));
+      return pages.filter((p) => !p.hidden && (!p.root || this.account?.root));
     },
     groups() {
       return [...new Set(this.available.map((p) => p.group))];
@@ -144,66 +157,66 @@ export default {
   watch: {
     $route: {
       immediate: true,
-      handler(route) {
+      handler(route: RouteLocationNormalizedLoaded) {
         document.title = `${route.meta.title || "工作台"} · airim 管理台`;
-        if (this.account) this.$store.commit("visit", route);
+        if (this.account) visit(route);
         this.closeNav();
       },
     },
-    account(value) {
+    account(value: Account | null) {
       if (!value) this.credentials.password = "";
-      else this.$store.commit("visit", this.$route);
+      else visit(this.$route);
     },
-    collapsed(value) {
+    collapsed(value: boolean) {
       this.$nextTick(() => {
-        const button = value ? this.$el.querySelector(".nav-toggle") : this.$refs.collapse;
+        const button = value ? document.querySelector<HTMLElement>(".nav-toggle") : this.collapseRef;
         button?.focus({ preventScroll: true });
       });
     },
-    mobileOpen(open) {
-      if (open) this.$nextTick(() => this.$refs.collapse?.focus());
+    mobileOpen(open: boolean) {
+      if (open) this.$nextTick(() => this.collapseRef?.focus());
     },
   },
   created() {
     this.restoreSession();
   },
   mounted() {
-    this.mobile = window.matchMedia("(max-width: 850px)");
     this.mobile.addEventListener("change", this.closeNav);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.mobile.removeEventListener("change", this.closeNav);
   },
   methods: {
     closeNav() {
       if (!this.mobileOpen) return;
-      this.$store.commit("mobileNav", false);
-      this.$nextTick(() => this.$el.querySelector(".nav-toggle")?.focus({ preventScroll: true }));
+      state.mobileOpen = false;
+      this.$nextTick(() => document.querySelector<HTMLElement>(".nav-toggle")?.focus({ preventScroll: true }));
     },
     async restoreSession() {
       this.sessionError = "";
-      const token = this.$store.state.token;
+      const token = state.token;
       if (token) {
         try {
           const r = await api("Me");
           if (!r.account) throw Error("管理服务未返回账号");
-          this.$store.commit("session", { token, account: r.account });
-        } catch (e) {
-          if (this.$store.state.token) {
+          setSession({ token, account: r.account });
+        } catch (cause) {
+          const e = asError(cause);
+          if (state.token) {
             this.sessionError = e.message;
             return;
           }
           this.error = e.message;
         }
       }
-      this.$store.commit("ready");
+      state.ready = true;
     },
     home() {
       if (this.$route.path !== "/overview") this.$router.push("/overview");
     },
     toggle() {
       if (this.mobileOpen) this.closeNav();
-      else this.$store.commit("toggle");
+      else state.collapsed = !state.collapsed;
     },
     async login() {
       if (this.busy) return;
@@ -212,13 +225,14 @@ export default {
       try {
         const r = await api("Login", this.credentials, true);
         if (!r.session_token || !r.account) throw Error("管理服务未返回会话");
-        this.$store.commit("session", {
+        setSession({
           token: r.session_token,
           account: r.account,
         });
         this.credentials.password = "";
         if (this.$route.meta.group !== "可观测性") this.home();
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = false;
@@ -227,16 +241,17 @@ export default {
     async logout() {
       try {
         await api("Logout");
-        this.$store.commit("session");
-      } catch (e) {
-        this.$message.error(e.message);
+        setSession();
+      } catch (cause) {
+        const e = asError(cause);
+        ElMessage.error(e.message);
       }
     },
-    accountCommand(command) {
+    accountCommand(command: string) {
       this.closeNav();
       if (command === "logout") this.logout();
       else if (this.$route.path !== "/password") this.$router.push("/password");
     },
   },
-};
+});
 </script>

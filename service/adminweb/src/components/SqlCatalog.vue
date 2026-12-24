@@ -2,47 +2,47 @@
   <section class="sql-catalog" aria-label="数据库目录">
     <header class="card-heading">
       <h3>数据库</h3>
-      <el-button icon="el-icon-refresh" type="text" :loading="loading" aria-label="刷新表列表"
+      <el-button :icon="Refresh" link type="primary" :loading="loading" aria-label="刷新表列表"
         @click="$emit('refresh')" />
     </header>
     <div v-if="error" class="catalog-note" role="alert">
       {{ error }}
-      <el-button type="text" @click="$emit('refresh')">重新加载</el-button>
+      <el-button link type="primary" @click="$emit('refresh')">重新加载</el-button>
     </div>
     <div v-else-if="!catalog" class="catalog-note">正在获取表列表…</div>
     <template v-else>
       <div class="db-name">
-        <i class="el-icon-coin" />
+        <el-icon aria-hidden="true"><Coin /></el-icon>
         <strong>{{ catalog.database }}</strong>
         <span class="subtle">{{ tables.length }} 张表</span>
       </div>
       <div class="catalog-filter">
-        <el-input v-model.trim="filter" placeholder="筛选表名" prefix-icon="el-icon-search" clearable />
+        <el-input v-model.trim="filter" placeholder="筛选表名" :prefix-icon="Search" clearable />
       </div>
       <div class="table-list">
         <p v-if="!filtered.length" class="catalog-note">{{ tables.length ? "没有匹配的表" : "库中暂无表" }}</p>
         <div v-for="name in filtered" :key="name">
           <div class="table-name" :class="{ expanded: name === table }">
             <button :aria-label="name" :aria-expanded="name === table" @click="toggle(name)" :title="name">
-              <i :class="name === table ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" />
-              <i class="el-icon-s-grid" />
+              <el-icon aria-hidden="true"><component :is="name === table ? ArrowDown : ArrowRight" /></el-icon>
+              <el-icon aria-hidden="true"><Grid /></el-icon>
               <span>{{ name }}</span>
             </button>
             <button class="preview" :aria-label="'预览 ' + name" title="预览前 100 行"
               :disabled="busy" @click="$emit('preview', 'SELECT * FROM ' + quote(name) + ' LIMIT 100;')">
-              <i class="el-icon-view" />
+              <el-icon aria-hidden="true"><View /></el-icon>
             </button>
           </div>
           <div v-if="name === table" class="field-list">
             <span v-if="pending" class="catalog-note">正在读取字段…</span>
             <div v-else-if="fieldError" role="alert" class="catalog-note">
               {{ fieldError }}
-              <el-button type="text" @click="load(name)">重试</el-button>
+              <el-button link type="primary" @click="load(name)">重试</el-button>
             </div>
             <button v-for="field in fields" :key="field.name" :title="'插入字段 ' + field.name"
               :aria-label="'插入字段 ' + field.name"
               @click="$emit('insert', quote(field.name))">
-              <i :class="field.primary ? 'el-icon-key' : 'el-icon-tickets'" />
+              <el-icon aria-hidden="true"><component :is="field.primary ? Key : Tickets" /></el-icon>
               <span>{{ field.name }}</span>
               <small>{{ field.type }}</small>
             </button>
@@ -55,15 +55,22 @@
   </section>
 </template>
 
-<script>
+<script lang="ts">
+import type { SQLResult } from "../types";
+import { asError } from "../api";
+import { ArrowDown, ArrowRight, Coin, Grid, Key, Refresh, Search, Tickets, View } from "@element-plus/icons-vue";
+import { type PropType, defineComponent } from "vue";
 import { executeSQL, quoteIdentifier } from "../sql";
 
-export default {
-  props: { catalog: Object, loading: Boolean, error: String, busy: Boolean },
+export default defineComponent({
+  emits: ["columns", "insert", "preview", "refresh"],
+  components: { Coin, Grid, View },
+  setup: () => ({ ArrowDown, ArrowRight, Key, Refresh, Search, Tickets }),
+  props: { catalog: Object as PropType<SQLResult | null>, loading: Boolean, error: String, busy: Boolean },
   data: () => ({
     filter: "",
     table: "",
-    fields: [],
+    fields: [] as { name: string; type: string; primary: boolean }[],
     partial: false,
     pending: false,
     fieldError: "",
@@ -83,15 +90,15 @@ export default {
       this.load(this.tables.includes(this.table) ? this.table : "");
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.generation++;
   },
   methods: {
     quote: quoteIdentifier,
-    toggle(name) {
+    toggle(name: string) {
       this.load(name === this.table ? "" : name);
     },
-    async load(name) {
+    async load(name: string) {
       const id = ++this.generation;
       this.table = name;
       this.fields = [];
@@ -110,14 +117,15 @@ export default {
         }));
         this.partial = !!result.truncated;
         this.$emit("columns", name, this.fields.map(f => f.name));
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (id === this.generation) this.fieldError = e.message;
       } finally {
         if (id === this.generation) this.pending = false;
       }
     },
   },
-};
+});
 </script>
 
 <style scoped>
@@ -147,15 +155,15 @@ button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button:focus-visible { outline-offset: -2px; }
 .table-name > button:first-child { flex: 1; }
 .table-name i:first-child { font-size: 11px; }
-.table-name .el-icon-s-grid { color: #7790aa; font-size: 15px; }
+.table-name .el-icon { color: #7790aa; font-size: 15px; }
 .preview { color: var(--muted); padding: 0 10px; }
-.preview .el-icon-view { font-size: 16px; }
+.preview .el-icon { font-size: 16px; }
 .preview:disabled { opacity: .5; cursor: wait; }
 .table-name:hover, .field-list button:hover { background: var(--canvas); }
 .expanded, .expanded:hover, .preview:hover { background: var(--accent-soft); color: var(--accent); }
 .field-list { border-left: 1px solid var(--line); margin: 4px 0 4px 22px; padding-left: 4px; }
 .field-list button { width: 100%; font-size: 12px; min-height: 32px; }
-.el-icon-key { color: #ac7200; }
+.primary-key { color: #ac7200; }
 .catalog-note { display: block; padding: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 960px) {
   header { height: 44px; }

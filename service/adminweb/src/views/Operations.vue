@@ -16,7 +16,7 @@
                   </span>
                 </td>
                 <td class="record-actions">
-                  <el-button type="text" @click="discover(row.name)">发现节点 <i class="el-icon-right" /></el-button>
+                  <el-button link type="primary" @click="discover(row.name)">发现节点 <el-icon aria-hidden="true"><Right /></el-icon></el-button>
                 </td>
               </tr>
             </tbody>
@@ -38,7 +38,7 @@
                 <td class="record-name"><strong>{{ node.node_id }}</strong></td>
                 <td class="record-meta"><code>{{ node.address }}</code></td>
                 <td class="record-actions">
-                  <el-button type="text" @click="metrics(node)">运行指标</el-button>
+                  <el-button link type="primary" @click="metrics(node)">运行指标</el-button>
                   <monitor-link v-if="monitoring" board="rpc" :service="selected" :instance="node.node_id">历史监控</monitor-link>
                 </td>
               </tr>
@@ -62,14 +62,14 @@
               <tr v-for="row in rows" :key="row.name" :class="{ selected: row.name === selected }">
                 <td class="record-name"><strong>{{ row.name }}</strong></td>
                 <td class="record-meta">{{ row.partitions }}<span class="narrow-only"> 个分区</span></td>
-                <td class="mode">{{ { 1: "有序", 2: "并发" }[row.mode] || "—" }}</td>
+                <td class="mode">{{ { 1: "有序", 2: "并发" }[Number(row.mode)] || "—" }}</td>
                 <td class="record-status">
-                  <el-tag :type="row.publish_paused ? 'warning' : 'success'" size="mini">
+                  <el-tag :type="row.publish_paused ? 'warning' : 'success'" size="small">
                     {{ row.publish_paused ? "已暂停" : "正常" }}
                   </el-tag>
                 </td>
                 <td class="record-actions">
-                  <el-button type="text" @click="stats(row.name)">分区统计</el-button>
+                  <el-button link type="primary" @click="stats(row.name)">分区统计</el-button>
                 </td>
               </tr>
             </tbody>
@@ -78,10 +78,12 @@
       </data-table>
 
       <el-card ref="stats" shadow="never" class="partition-card" :aria-busy="busy">
-        <div slot="header" class="card-heading">
-          <h3>分区统计 <span class="subtle">{{ selected }}</span></h3>
-          <span v-if="selected && !busy && !error" class="subtle">存储 {{ storedBytes }} 字节</span>
-        </div>
+        <template #header>
+          <div class="card-heading">
+            <h3>分区统计 <span class="subtle">{{ selected }}</span></h3>
+            <span v-if="selected && !busy && !error" class="subtle">存储 {{ storedBytes }} 字节</span>
+          </div>
+        </template>
         <el-alert v-if="error" :title="error" type="error" :closable="false" />
         <table v-else-if="partitions.length" class="partitions">
           <thead>
@@ -102,7 +104,7 @@
         <template #tools>
           <form class="device-search" @submit.prevent="searchDevices">
             <el-input v-model="userID" placeholder="输入用户 ID" aria-label="IM 用户 ID" inputmode="numeric" clearable />
-            <el-button type="primary" native-type="submit" icon="el-icon-search" aria-label="查询设备">查询设备</el-button>
+            <el-button type="primary" native-type="submit" :icon="Search" aria-label="查询设备">查询设备</el-button>
           </form>
         </template>
         <template #records="{ rows }">
@@ -116,7 +118,7 @@
                 <td class="record-status">
                   <el-tag :type="row.online ? 'success' : 'info'">{{ row.online ? "在线" : "离线" }}</el-tag>
                 </td>
-                <td data-label="设备状态">{{ { 1: "有效", 2: "已吊销", 3: "已注销" }[row.status] || "—" }}</td>
+                <td data-label="设备状态">{{ { 1: "有效", 2: "已吊销", 3: "已注销" }[Number(row.status)] || "—" }}</td>
                 <td data-label="节点">{{ row.node_id || "—" }}</td>
               </tr>
             </tbody>
@@ -127,7 +129,7 @@
 
     <template v-else-if="page === 'config'">
       <el-card shadow="never" class="filter-card">
-        <el-form inline @submit.native.prevent="readConfig">
+        <el-form inline @submit.prevent="readConfig">
           <el-form-item label="服务名" for="config-service">
             <el-input id="config-service" v-model.trim="service" placeholder="例如 user" required />
           </el-form-item>
@@ -135,7 +137,7 @@
             <el-input id="config-name" v-model.trim="name" placeholder="输入配置名" required />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="el-icon-download" aria-label="读取配置" native-type="submit" :loading="busy" :disabled="saving">
+            <el-button type="primary" :icon="Download" aria-label="读取配置" native-type="submit" :loading="busy" :disabled="saving">
               读取配置
             </el-button>
           </el-form-item>
@@ -143,12 +145,14 @@
       </el-card>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
       <el-card v-if="config" shadow="never">
-        <div slot="header" class="card-heading">
-          <h3>{{ config.service }} / {{ config.name }}</h3>
-          <el-tag type="info">版本 {{ config.version }}</el-tag>
-        </div>
+        <template #header>
+          <div class="card-heading">
+            <h3>{{ config.service }} / {{ config.name }}</h3>
+            <el-tag type="info">版本 {{ config.version }}</el-tag>
+          </div>
+        </template>
         <el-alert v-if="!config.exists" title="该配置尚未创建，保存后将创建新配置。" type="info" :closable="false" />
-        <el-form label-position="top" @submit.native.prevent="saveConfig">
+        <el-form label-position="top" @submit.prevent="saveConfig">
           <el-form-item label="JSON 配置" for="config-json">
             <el-input id="config-json" v-model="config.json" type="textarea" :rows="14"
               class="json-editor" spellcheck="false" required />
@@ -166,23 +170,33 @@
       <p>对象存储的桶、凭据和上传目标请在 <router-link to="/storage">对象存储</router-link> 中维护。</p>
     </template>
 
-    <el-dialog title="Prometheus 指标" :visible.sync="showMetrics" width="80%">
+    <el-dialog title="Prometheus 指标" v-model="showMetrics" width="80%">
       <pre class="code-block">{{ metricsText }}</pre>
     </el-dialog>
   </div>
 </template>
-<script>
-import { api } from "../api";
+<script lang="ts">
+import type { ServiceConfig, ServiceNode } from "../types";
+import { Download, Right, Search } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { useTemplateRef, defineComponent } from "vue";
+import { api, asError } from "../api";
 import DataTable from "../components/DataTable.vue";
 import MonitorLink from "../components/MonitorLink.vue";
 import { monitoring } from "../monitor";
-export default {
-  components: { DataTable, MonitorLink },
+export default defineComponent({
+  setup: () => ({
+    Download, Search,
+    nodesRef: useTemplateRef<HTMLElement>("nodes"),
+    statsRef: useTemplateRef<{ $el: HTMLElement }>("stats"),
+    devicesRef: useTemplateRef<InstanceType<typeof DataTable>>("devices"),
+  }),
+  components: { Right, DataTable, MonitorLink },
   props: { page: String },
   data: () => ({
     monitoring,
-    nodes: [],
-    partitions: [],
+    nodes: [] as ServiceNode[],
+    partitions: [] as Record<string, number>[],
     storedBytes: 0,
     selected: "",
     busy: false,
@@ -192,7 +206,7 @@ export default {
     deviceUser: 0,
     service: "",
     name: "",
-    config: null,
+    config: null as ServiceConfig | null,
     reason: "",
     saving: false,
     showMetrics: false,
@@ -206,10 +220,10 @@ export default {
     ],
   }),
   mounted() {
-    if (this.page === "services" && this.$route.query.service)
+    if (this.page === "services" && typeof this.$route.query.service === "string" && this.$route.query.service)
       this.discover(this.$route.query.service);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.sequence++;
   },
   methods: {
@@ -217,23 +231,24 @@ export default {
       const r = await api("ListServices");
       return { rows: r.services };
     },
-    async discover(service) {
+    async discover(service: string) {
       const seq = ++this.sequence;
       this.selected = service;
       this.busy = true;
       this.error = "";
       this.nodes = [];
-      this.$refs.nodes.scrollIntoView({ block: "nearest" });
+      this.nodesRef?.scrollIntoView({ block: "nearest" });
       try {
         const r = await api("DiscoverService", { service });
         if (seq === this.sequence) this.nodes = r.nodes || [];
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (seq === this.sequence) this.error = e.message;
       } finally {
         if (seq === this.sequence) this.busy = false;
       }
     },
-    async metrics(node) {
+    async metrics(node: ServiceNode) {
       try {
         const r = await api("GetNodeMetrics", {
           service: this.selected,
@@ -241,28 +256,30 @@ export default {
         });
         this.metricsText = r.prometheus_text || "";
         this.showMetrics = true;
-      } catch (e) {
-        this.$message.error(e.message);
+      } catch (cause) {
+        const e = asError(cause);
+        ElMessage.error(e.message);
       }
     },
-    async loadTopics(cursor) {
+    async loadTopics(cursor: string | number) {
       const r = await api("ListMQTopics", { cursor, limit: 25 });
       return { rows: r.result?.topics, next: r.result?.next_page_token };
     },
-    async stats(topic) {
+    async stats(topic: string) {
       const seq = ++this.sequence;
       this.selected = topic;
       this.busy = true;
       this.error = "";
       this.partitions = [];
-      this.$refs.stats.$el.scrollIntoView({ block: "nearest" });
+      this.statsRef?.$el.scrollIntoView({ block: "nearest" });
       try {
         const r = await api("GetMQTopicStats", { topic });
         if (seq === this.sequence) {
           this.partitions = r.result?.partitions || [];
           this.storedBytes = r.result?.stored_bytes || 0;
         }
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (seq === this.sequence) this.error = e.message;
       } finally {
         if (seq === this.sequence) this.busy = false;
@@ -271,13 +288,13 @@ export default {
     searchDevices() {
       const id = Number(this.userID);
       if (!Number.isSafeInteger(id) || id <= 0) {
-        this.$message.error("请输入有效的正整数用户 ID");
+        ElMessage.error("请输入有效的正整数用户 ID");
         return;
       }
       this.deviceUser = id;
-      this.$refs.devices.refresh(true);
+      this.devicesRef?.refresh(true);
     },
-    async loadDevices(cursor) {
+    async loadDevices(cursor: string | number) {
       if (!this.deviceUser) return { rows: [] };
       const r = await api("ListMQTTDevices", {
         options: {
@@ -303,14 +320,15 @@ export default {
           exists: !!r.exists,
         };
         this.reason = "";
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = false;
       }
     },
     async saveConfig() {
-      if (this.saving) return;
+      if (this.saving || !this.config) return;
       this.error = "";
       try {
         JSON.parse(this.config.json);
@@ -333,18 +351,19 @@ export default {
         });
         this.config.version = r.version;
         this.config.exists = true;
-        this.$message.success("配置已保存");
-      } catch (e) {
+        ElMessage.success("配置已保存");
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.saving = false;
       }
     },
   },
-};
+});
 </script>
 <style scoped>
-.partition-card ::v-deep .el-card__body { padding: 0; }
+.partition-card :deep(.el-card__body) { padding: 0; }
 .partition-card .el-alert { margin: 12px; width: auto; }
 .partition-card .list-empty { min-height: 100px; }
 .partitions { border-spacing: 0; width: 100%; table-layout: fixed; text-align: center; font-size: 13px; }
@@ -359,7 +378,7 @@ export default {
 .device-search .el-input { min-width: 0; }
 .node-panel { scroll-margin-block: 16px; }
 @media (max-width: 1229px) {
-  .service-browser ::v-deep .data-table .table-card { max-height: 45vh; overflow: auto; }
+  .service-browser :deep(.data-table .table-card) { max-height: 45vh; overflow: auto; }
   .registry th { position: sticky; top: 0; }
 }
 @media (min-width: 1230px) {
@@ -368,8 +387,8 @@ export default {
   .service-browser td, .service-browser th { padding-inline: 13px; }
 }
 @media (max-width: 700px) {
-  .operations ::v-deep .list-toolbar:has(.device-search) { flex-wrap: wrap; }
-  .operations ::v-deep .toolbar:has(.device-search) { width: 100%; }
+  .operations :deep(.list-toolbar:has(.device-search)) { flex-wrap: wrap; }
+  .operations :deep(.toolbar:has(.device-search)) { width: 100%; }
   .device-search { flex: 1; }
   .registry .record-actions { grid-area: 1 / 2 / 3 / 3; }
   .node-table .record-name, .node-table .record-meta { grid-column: 1 / -1; }

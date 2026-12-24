@@ -1,7 +1,7 @@
 <template>
   <div>
     <el-card shadow="never" class="filter-card">
-      <el-form inline @submit.native.prevent="search">
+      <el-form inline @submit.prevent="search">
         <el-form-item label="服务" for="gateway-service">
           <el-input
             id="gateway-service"
@@ -19,7 +19,7 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" native-type="submit" icon="el-icon-search" aria-label="查询">查询</el-button>
+          <el-button type="primary" native-type="submit" :icon="Search" aria-label="查询">查询</el-button>
           <el-button @click="resetSearch">重置</el-button>
         </el-form-item>
       </el-form>
@@ -48,8 +48,8 @@
               </td>
               <td class="record-actions">
                 <template v-if="canEdit(row)">
-                  <el-button type="text" @click="edit(row)">编辑</el-button>
-                  <el-button v-if="row.overridden" type="text" @click="resetLimit(row)">恢复默认</el-button>
+                  <el-button link type="primary" @click="edit(row)">编辑</el-button>
+                  <el-button v-if="row.overridden" link type="primary" @click="resetLimit(row)">恢复默认</el-button>
                 </template>
                 <span v-else class="wide-only subtle">—</span>
               </td>
@@ -63,8 +63,11 @@
   </div>
 </template>
 
-<script>
-import { api } from "../api";
+<script lang="ts">
+import type { GatewayRoute, RateLimit } from "../types";
+import { Search } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent } from "vue";
+import { api, asError } from "../api";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
 
@@ -74,7 +77,7 @@ const gatewayConflict = 10003;
 const maximum = 1000000;
 const saved = { success: "限流配置已保存，各网关将陆续同步" };
 const reason = {
-  key: "reason",
+  key: "reason" as const,
   label: "变更原因",
   required: true,
   type: "textarea",
@@ -87,17 +90,22 @@ const count = {
   hint: "填写 1–1,000,000 的整数",
 };
 
-export default {
+export default defineComponent({
+  setup: () => ({
+    Search,
+    listRef: useTemplateRef<InstanceType<typeof DataTable>>("list"),
+    editorRef: useTemplateRef<InstanceType<typeof EditDialog>>("editor"),
+  }),
   components: { DataTable, EditDialog },
   data: () => ({
     service: "",
     method: "",
     filters: { service: "", method: "" },
-    serviceKinds: { 1: "基础设施", [BIZ]: "业务" },
-    visibilities: { 1: "内部", [EXTERNAL]: "外部" },
+    serviceKinds: { 1: "基础设施", [BIZ]: "业务" } as Record<number, string>,
+    visibilities: { 1: "内部", [EXTERNAL]: "外部" } as Record<number, string>,
   }),
   methods: {
-    async load(after) {
+    async load(after: string | number) {
       const result = await api("ListGatewayRoutes", {
         after_route: after,
         limit: 25,
@@ -107,33 +115,34 @@ export default {
     },
     search() {
       this.filters = { service: this.service, method: this.method };
-      this.$refs.list.refresh(true);
+      this.listRef?.refresh(true);
     },
     resetSearch() {
       this.service = "";
       this.method = "";
       this.search();
     },
-    formatLimit(limit) {
+    formatLimit(limit: RateLimit) {
       return limit ? `${limit.rate_per_second} 次/秒 / ${limit.burst} 次` : "—";
     },
-    canEdit(row) {
+    canEdit(row: GatewayRoute) {
       return row.kind === BIZ && row.visibility === EXTERNAL;
     },
-    async save(method, data) {
+    async save(method: "UpdateGatewayRateLimit" | "ResetGatewayRateLimit", data: object) {
       try {
         await api(method, data);
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (e.source === "gateway" && e.code === gatewayConflict) {
-          this.$refs.list?.refresh();
+          this.listRef?.refresh();
           throw Error("限流配置已变更。请关闭此弹窗，从列表重新打开后再提交。");
         }
         throw e;
       }
-      this.$refs.list?.refresh();
+      this.listRef?.refresh();
     },
-    edit(row) {
-      this.$refs.editor.open(
+    edit(row: GatewayRoute) {
+      this.editorRef?.open(
         `编辑限流 · ${row.route}`,
         [
           {
@@ -171,8 +180,8 @@ export default {
         saved,
       );
     },
-    resetLimit(row) {
-      this.$refs.editor.open(
+    resetLimit(row: GatewayRoute) {
+      this.editorRef?.open(
         `恢复默认 · ${row.route}`,
         [
           {
@@ -191,7 +200,7 @@ export default {
       );
     },
   },
-};
+});
 </script>
 
 <style scoped>

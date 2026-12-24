@@ -4,7 +4,7 @@
       class="nav-toggle"
       aria-label="切换导航"
       aria-controls="console-nav"
-      :aria-expanded="String($store.state.mobileOpen)"
+      :aria-expanded="state.mobileOpen"
       @click="openNav"
     >
       <hamburger :is-active="false" />
@@ -13,7 +13,7 @@
     <span v-if="meta.group === '可观测性'" class="page-caption">{{ meta.description }}</span>
     <div class="page-actions">
       <el-popover
-        v-model="open"
+        v-model:visible="open"
         trigger="click"
         placement="bottom-end"
         popper-class="recent-panel"
@@ -22,72 +22,81 @@
       >
         <nav ref="pages" class="recent-pages" aria-label="已访问页面" @keydown.esc="dismiss">
           <div v-for="item in recent" :key="item.id" :class="{ current: item.id === meta.id }">
-            <router-link :to="item.fullPath" @click.native="open = false">
+            <router-link :to="item.fullPath" @click="open = false">
               <console-icon :name="item.id" />
               {{ item.title }}
             </router-link>
             <button v-if="item.id !== 'overview'" :aria-label="'关闭' + item.title" @click="remove(item)">
-              <i class="el-icon-close" />
+              <el-icon aria-hidden="true"><Close /></el-icon>
             </button>
           </div>
         </nav>
-        <button
-          slot="reference"
+        <template #reference>
+          <button
           ref="recent"
           class="recent-toggle"
           aria-label="最近访问"
-          :aria-expanded="String(open)"
+          :aria-expanded="open"
           @keydown.esc="dismiss"
         >
           <console-icon name="history" />
           <span>最近访问</span>
-          <i class="el-icon-arrow-down" />
-        </button>
+          <el-icon aria-hidden="true"><ArrowDown /></el-icon>
+          </button>
+        </template>
       </el-popover>
       <slot />
     </div>
   </header>
 </template>
 
-<script>
+<script lang="ts">
+import { ArrowDown, Close } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent } from "vue";
+import { state, type Visit } from "../store";
 import Hamburger from "./Hamburger.vue";
 
-export default {
-  components: { Hamburger },
+export default defineComponent({
+  setup: () => ({
+    state,
+    pagesRef: useTemplateRef<HTMLElement>("pages"),
+    recentRef: useTemplateRef<HTMLButtonElement>("recent"),
+  }),
+  components: { ArrowDown, Close, Hamburger },
   data: () => ({ open: false }),
   computed: {
     meta() {
       return this.$route.meta;
     },
     recent() {
-      const { visited } = this.$store.state;
+      const { visited } = state;
       if (visited.some((p) => p.id === "overview")) return visited;
       return [...visited, { id: "overview", title: "工作台", fullPath: "/overview" }];
     },
   },
   methods: {
     openNav() {
-      if (window.innerWidth <= 850) this.$store.commit("mobileNav", true);
-      else this.$store.commit("toggle");
+      if (window.innerWidth <= 850) state.mobileOpen = true;
+      else state.collapsed = !state.collapsed;
     },
     focusRecent() {
-      if (this.open && document.activeElement === this.$refs.recent) {
-        this.$refs.pages.querySelector("a")?.focus({ preventScroll: true });
+      if (this.open && document.activeElement === this.recentRef) {
+        this.pagesRef?.querySelector("a")?.focus({ preventScroll: true });
       }
     },
     dismiss() {
       this.open = false;
-      this.$refs.recent.focus();
+      this.recentRef?.focus();
     },
-    remove(item) {
-      this.$store.commit("forget", item.id);
+    remove(item: Visit) {
+      state.visited = state.visited.filter((page) => page.id !== item.id);
       if (this.meta.id === item.id) {
         this.open = false;
         this.$router.push("/overview");
       } else {
-        this.$refs.recent.focus();
+        this.recentRef?.focus();
       }
     },
   },
-};
+});
 </script>

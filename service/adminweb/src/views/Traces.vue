@@ -2,20 +2,20 @@
   <div class="traces">
     <el-card shadow="never" class="search-panel">
       <form @submit.prevent="search">
-        <el-button v-if="detail" icon="el-icon-back" aria-label="返回列表" @click="backToList">返回列表</el-button>
+        <el-button v-if="detail" :icon="Back" aria-label="返回列表" @click="backToList">返回列表</el-button>
         <label class="request-field">请求 ID（可选）
           <el-input v-model.trim="requestID" placeholder="输入 request_id" maxlength="128" clearable @clear="detail ? backToList() : search()" />
         </label>
         <div class="time-filter">
-          <time-range :value="range" @input="changeRange" />
+          <time-range :model-value="range" @update:model-value="changeRange" />
           <button type="button" v-if="!detail && !requestID" class="filter-toggle" :aria-expanded="filtersOpen"
             aria-controls="trace-filters" @click="filtersOpen = !filtersOpen">
-            <i class="el-icon-s-operation" /> 筛选条件{{ filterCount ? '（' + filterCount + '）' : '' }}
-            <i :class="filtersOpen ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" />
+            <el-icon aria-hidden="true"><Operation /></el-icon> 筛选条件{{ filterCount ? '（' + filterCount + '）' : '' }}
+            <el-icon aria-hidden="true"><component :is="filtersOpen ? ArrowUp : ArrowDown" /></el-icon>
           </button>
           <div class="actions">
             <el-button v-if="!detail" @click="resetFilters">重置筛选</el-button>
-            <el-button type="primary" icon="el-icon-search" aria-label="查询链路" native-type="submit" :loading="busy">查询链路</el-button>
+            <el-button type="primary" :icon="Search" aria-label="查询链路" native-type="submit" :loading="busy">查询链路</el-button>
           </div>
         </div>
         <div v-if="!detail && !requestID" id="trace-filters" class="list-filters" :class="{ open: filtersOpen }">
@@ -54,15 +54,15 @@
           <strong>{{ entryName }}</strong>
           <span>{{ activeID }}</span>
         </div>
-        <router-link :to="logs()" class="log-link"><i class="el-icon-document" /> 查看请求日志</router-link>
+        <router-link :to="logs()" class="log-link"><el-icon aria-hidden="true"><Document /></el-icon> 查看请求日志</router-link>
       </div>
       <el-alert v-if="warning" type="warning" :title="warning" show-icon :closable="false" />
       <div v-if="!spans.length" class="empty" role="status">
         <template v-if="!busy">
-          <i class="el-icon-share" aria-hidden="true" />
+          <el-icon aria-hidden="true"><Share /></el-icon>
           <strong>{{ error ? '链路查询失败' : '没有匹配的调用' }}</strong>
           <p v-if="!error">请核对时间范围。访问记录可能尚未写入，可稍后重新查询。</p>
-          <el-button v-if="activeID" type="text" icon="el-icon-refresh" @click="load">重新查询</el-button>
+          <el-button v-if="activeID" link type="primary" :icon="Refresh" @click="load">重新查询</el-button>
         </template>
       </div>
       <template v-else>
@@ -75,12 +75,12 @@
         </dl>
         <div v-if="alignedSpans !== rawSpans" class="clock-note">
           <span>节点时钟存在偏差。{{ aligned ? "超出父调用区间的同步 RPC 按区间居中估算，耗时保持原值。" : "当前按各节点的原始时间展示。" }}</span>
-          <el-button type="text" @click="rawTime = !rawTime">{{ aligned ? "查看原始时间轴" : "对齐时间轴" }}</el-button>
+          <el-button link type="primary" @click="rawTime = !rawTime">{{ aligned ? "查看原始时间轴" : "对齐时间轴" }}</el-button>
         </div>
         <div class="tools">
           <h3>调用时间轴</h3>
-          <el-button type="text" icon="el-icon-refresh" @click="load">刷新</el-button>
-          <el-button type="text" :disabled="!expandable" @click="toggleAll">
+          <el-button link type="primary" :icon="Refresh" @click="load">刷新</el-button>
+          <el-button link type="primary" :disabled="!expandable" @click="toggleAll">
             {{ collapsed.length ? '全部展开' : '全部折叠' }}
           </el-button>
         </div>
@@ -98,7 +98,7 @@
                 <button v-if="children.length" class="fold" type="button"
                   :aria-label="(collapsed.includes(span.call_id) ? '展开 ' : '折叠 ') + operation(span)"
                   :aria-expanded="!collapsed.includes(span.call_id)" @click="toggle(span.call_id)">
-                  <i aria-hidden="true" :class="collapsed.includes(span.call_id) ? 'el-icon-caret-right' : 'el-icon-caret-bottom'" />
+                  <el-icon aria-hidden="true"><component :is="collapsed.includes(span.call_id) ? CaretRight : CaretBottom" /></el-icon>
                 </button>
                 <span v-else class="leaf" />
                 <button type="button" class="operation" :title="operation(span)" :aria-expanded="selected === span.call_id"
@@ -107,7 +107,7 @@
                   <span>{{ operation(span) }}</span>
                 </button>
                 <span v-if="span.parent_missing" class="orphan" title="父调用缺失">缺父调用</span>
-                <span v-if="span.status === 'error'" class="failed"><i class="el-icon-warning" /> 失败</span>
+                <span v-if="span.status === 'error'" class="failed"><el-icon aria-hidden="true"><WarningFilled /></el-icon> 失败</span>
               </div>
               <button class="track" type="button" :title="tooltip(span)" :aria-label="tooltip(span)"
                 :aria-expanded="selected === span.call_id" @click="select(span.call_id)">
@@ -118,7 +118,7 @@
             <div v-if="selected === span.call_id" class="span-detail">
               <div class="detail-title">
                 <strong>{{ operation(span) }}</strong>
-                <router-link :to="logs(span.call_id)" class="log-link">查看此调用日志 <i class="el-icon-right" /></router-link>
+                <router-link :to="logs(span.call_id)" class="log-link">查看此调用日志 <el-icon aria-hidden="true"><Right /></el-icon></router-link>
               </div>
               <dl>
                 <div><dt>状态</dt><dd :class="{ failure: span.status === 'error' }">{{ status(span) }}</dd></div>
@@ -137,25 +137,32 @@
     </section>
   </div>
 </template>
-<script>
-import { api } from "../api";
+<script lang="ts">
+import type { Span } from "../types";
+import { ArrowDown, ArrowUp, Back, CaretBottom, CaretRight, Document, Operation, Refresh, Right, Search, Share, WarningFilled } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent } from "vue";
+import { api, asError } from "../api";
 import TimeRange from "../components/TimeRange.vue";
 import TraceList from "../components/TraceList.vue";
 import { alignSynchronousCalls, bounds, duration, operation, queryText, rangeFrom, rangeQuery,
   relatedRoute, traceFilters, traceListSearch, traceTree, validRequest } from "../observability";
 
-export default {
-  components: { TimeRange, TraceList },
+export default defineComponent({
+  setup: () => ({
+    ArrowDown, ArrowUp, Back, CaretBottom, CaretRight, Refresh, Search,
+    listRef: useTemplateRef<InstanceType<typeof TraceList>>("list"),
+  }),
+  components: { Document, Operation, Right, Share, WarningFilled, TimeRange, TraceList },
   data: () => ({
-    requestID: "", range: rangeFrom({}, "24h"), activeID: "", appliedRange: null,
-    list: null, filters: traceFilters(), filtersOpen: false,
-    sequence: 0, busy: false, error: "", validation: "", collapsed: [],
-    rawSpans: [], rawTime: false, truncated: false, skipped: 0,
+    requestID: "", range: rangeFrom({}, "24h"), activeID: "", appliedRange: null as ReturnType<typeof rangeFrom> | null,
+    list: null as ReturnType<typeof traceListSearch> | null, filters: traceFilters(), filtersOpen: false,
+    sequence: 0, busy: false, error: "", validation: "", collapsed: [] as string[],
+    rawSpans: [] as Span[], rawTime: false, truncated: false, skipped: 0,
     colors: ["#366ac9", "#198674", "#8754ba", "#bc6c19", "#2181a6", "#ac4778", "#577842"],
   }),
   computed: {
     filterCount() {
-      const p = this.list?.params || {};
+      const p = this.list?.params || { include_probes: false };
       return [p.service, p.operation, p.min_duration_ms ?? p.max_duration_ms, p.has_error]
         .filter(value => value != null).length;
     },
@@ -225,40 +232,40 @@ export default {
     lookup: { immediate: true, handler() {
       if (this.$route.path === "/traces") this.load();
     } },
-    selected(id) {
+    selected(id: string) {
       if (id) this.reveal();
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.sequence++;
   },
   methods: {
     duration, operation,
-    status(s) {
-      const parts = [{ ok: "成功", error: "失败" }[s.status] || "未知"];
+    status(s: Span) {
+      const parts = [s.status === "ok" ? "成功" : s.status === "error" ? "失败" : "未知"];
       if (s.http_status) parts.push("HTTP " + s.http_status);
       if (s.error_code) parts.push((s.error_source || s.service) + " / " + s.error_code);
       return parts.join(" · ");
     },
-    tooltip(s) {
+    tooltip(s: Span) {
       return this.operation(s) + " · 偏移 " + duration(s.offset_ms) + " · 耗时 " + duration(s.duration_ms) + " · " + this.status(s);
     },
-    barStyle(s) {
+    barStyle(s: Span) {
       return {
         left: Math.min(100, 100 * (s.offset_ms || 0) / (this.total || 1)) + "%",
         width: 100 * (s.duration_ms || 0) / (this.total || 1) + "%",
       };
     },
-    logs(id) {
-      return relatedRoute("logs", this.appliedRange, this.activeID, id);
+    logs(id?: string) {
+      return relatedRoute("logs", this.appliedRange ?? this.range, this.activeID, id);
     },
-    toggle(id) {
+    toggle(id: string) {
       this.collapsed = this.collapsed.includes(id) ? this.collapsed.filter(x => x !== id) : [...this.collapsed, id];
     },
     toggleAll() {
       this.collapsed = this.collapsed.length ? [] : this.expandable;
     },
-    select(id) {
+    select(id: string) {
       const query = { ...this.$route.query };
       if (id === this.selected) delete query.call_id;
       else query.call_id = id;
@@ -269,7 +276,7 @@ export default {
         this.$el?.querySelector?.(".span-row.selected")?.scrollIntoView({ block: "nearest" });
       });
     },
-    changeRange(range) {
+    changeRange(range: ReturnType<typeof rangeFrom>) {
       this.range = range;
       if (range.period !== "custom" && !this.detail && !this.requestID) this.search();
     },
@@ -282,7 +289,7 @@ export default {
       this.filters = traceFilters();
       this.search();
     },
-    setProbes(enabled) {
+    setProbes(enabled: boolean) {
       this.filters.include_probes = enabled;
       this.search();
     },
@@ -291,19 +298,20 @@ export default {
         this.validation = "";
         if (!this.requestID) {
           const next = traceListSearch(this.range, this.filters);
-          if (!this.detail && this.sameList(next)) this.$refs.list.refresh();
+          if (!this.detail && this.sameList(next)) this.listRef?.refresh();
           else this.$router.push({ path: "/traces", query: next.query });
           return;
         }
         if (!validRequest(this.requestID)) throw Error("请输入有效的请求 ID");
         const target = relatedRoute("traces", this.range, this.requestID, this.activeID === this.requestID ? this.selected : "");
-        if (this.$router.resolve(target).route.fullPath === this.$route.fullPath) this.load();
+        if (this.$router.resolve(target).fullPath === this.$route.fullPath) this.load();
         else this.$router.push(target);
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.validation = e.message;
       }
     },
-    sameList(next) {
+    sameList(next: ReturnType<typeof traceListSearch>) {
       return JSON.stringify(this.list?.query) === JSON.stringify(next.query);
     },
     async load() {
@@ -335,7 +343,8 @@ export default {
         this.truncated = !!result.truncated;
         this.skipped = result.skipped || 0;
         if (this.selected) this.reveal();
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (seq === this.sequence) {
           if (!this.requestID) this.list = null;
           this.error = e.message;
@@ -345,7 +354,7 @@ export default {
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .traces { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }

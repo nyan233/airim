@@ -1,6 +1,6 @@
 # adminweb 管理台前端
 
-管理台使用 Vue 2、Element UI、Vue Router、Vuex 和 Vite。侧栏按账号与权限、可观测性和系统运维分组，底部账号菜单提供修改密码和退出登录。桌面端可收起侧栏，手机端点击页首菜单展开导航。页首的「最近访问」可以切换或关闭已访问的页面，保留 Traces 与 Logs 的查询参数，退出后清空。
+管理台使用 Vue 3、TypeScript、Element Plus、Vue Router 4 和 Vite。侧栏按账号与权限、可观测性和系统运维分组，底部账号菜单提供修改密码和退出登录。桌面端可收起侧栏，手机端点击页首菜单展开导航。页首的「最近访问」可以切换或关闭已访问的页面，保留 Traces 与 Logs 的查询参数，退出后清空。
 
 账号管理和运维列表在窄屏上按记录分行展示。SQL 结果和调用时间轴可在各自的区域内滚动。独立管理员会话、首次登录改密、服务端授权、变更原因及版本校验沿用管理服务的规则。
 
@@ -10,7 +10,7 @@
 
 管理员列表的「当前角色」列显示角色名称和 ID。未分配角色的账号会单独标明，角色读取失败可按行重试。点击「设置角色」可按名称或 ID 搜索有效角色，或选择「撤销角色授权」。填写变更原因并保存后，当前行会立即更新。受保护的超级管理员角色不可分配。
 
-「账号与权限 → 角色权限」支持按组勾选、全选本组，以及按中文名或权限标识跨组搜索。编辑和恢复时会回显原有权限，清单外的权限列在「其他权限」中，默认保留。管理服务增减可分配权限时，同步更新 [权限清单](src/rolePermissions.js)。仅根管理员可用的操作不列入清单。
+「账号与权限 → 角色权限」支持按组勾选、全选本组，以及按中文名或权限标识跨组搜索。编辑和恢复时会回显原有权限，清单外的权限列在「其他权限」中，默认保留。管理服务增减可分配权限时，同步更新 [权限清单](src/rolePermissions.ts)。仅根管理员可用的操作不列入清单。
 
 ## 定时任务
 
@@ -43,7 +43,7 @@ Traces 和 Logs 分别由 admin 鉴权，部署与授权见 [管理服务说明]
 
 ## 开发
 
-需要 Node.js 22 及以上。从仓库根目录执行：
+建议使用与容器构建一致的 Node.js 24。运行测试至少需要 Node.js 22.18，以便直接执行 TypeScript 脚本。依次在仓库根目录运行以下命令。
 
 ```sh
 npm ci --prefix service/adminweb
@@ -64,7 +64,7 @@ ADMIN_API_URL=http://backend-host:8080 npm run dev --prefix service/adminweb
 npm run build --prefix service/adminweb
 ```
 
-编译产物位于 `service/adminweb/dist/`。[web.Dockerfile](../../infra/deploy/web.Dockerfile) 将它和 IM Web 打包到同一个 `ddio/http` 静态服务。生产路径为 `/static/adminweb/`。
+构建先运行 `vue-tsc --noEmit`，严格检查 Vue 组件、应用代码、配置和测试。检查通过后，Vite 生成的静态文件位于 `service/adminweb/dist/`。[web.Dockerfile](../../infra/deploy/web.Dockerfile) 将它和 IM Web 打包到同一个 `ddio/http` 静态服务。生产路径为 `/static/adminweb/`。
 
 本地 Compose 页面位于 http://127.0.0.1:8082/static/adminweb/ 。开发模式只开放管理 API 和页面。监控依赖 [HTTPS、ForwardAuth 与 Grafana Auth Proxy](../../infra/deploy/MONITORING.md)。
 
@@ -79,12 +79,12 @@ npm run build
 npm test
 ```
 
-浏览器测试用固定接口夹具验证真实生产构建，并施加与网关相同的 CSP；覆盖登录、强制改密、游标分页、用户编辑、邀请码生成/复制/禁用与权限失败、配置版本冲突、运维页面、移动导航和会话失效。测试夹具仅位于 `tests/`，不参与生产打包。实际后端联调使用 Compose 业务网关。
+`npm test` 先检查开发代理在网关不可达时的响应，再用 Playwright 验证启用 CSP 的生产包。浏览器使用固定接口数据，覆盖登录、强制改密、游标分页、用户编辑、邀请码生成/复制/禁用与权限失败、配置版本冲突、运维页面、移动导航和会话失效。测试夹具仅位于 `tests/`，不参与生产打包。实际后端联调使用 Compose 业务网关。
 
 ## 上游与维护
 
-布局参考 [vue-element-admin](https://github.com/PanJiaChen/vue-element-admin) 4.4.0，复用并适配其 Hamburger 组件。页面和 API 层按 airim 业务实现。上游 MIT 许可保存在 `LICENSE.vue-element-admin`。为兼容当前 Node 环境，构建采用 Vite，未引入上游演示页面、Mock 服务与旧版 Vue CLI 工具链。Vue 统一解析到同一 runtime；关闭 Rollup tree-shaking 以保留 Element UI 响应式表格的初始化副作用，保留代码压缩。生产构建的浏览器测试用于防止表格空白回归。
+布局参考 [vue-element-admin](https://github.com/PanJiaChen/vue-element-admin) 4.4.0，复用并适配其 Hamburger 组件。页面和 API 层按 airim 业务实现。上游 MIT 许可保存在 `LICENSE.vue-element-admin`。
 
-Vue 2 已结束官方维护；这里遵循指定框架，使用 Vue 2.7.16 与 Element UI 2.15.14。后续升级 Vue 3 / Element Plus 需要单独迁移组件与状态管理。
+[入口](src/main.ts) 配置中文环境。[Vite](vite.config.ts) 按模板自动引入 Element Plus 组件和样式，图标从 `@element-plus/icons-vue` 按需导入。[工作区](src/views/Workspace.vue) 按页面加载管理功能。会话与最近访问记录由 [Vue 响应式状态](src/store.ts) 维护。[管理 API](src/api.ts) 根据方法名关联[返回类型](src/types.ts)，业务协议以服务端 PB 为准。
 
 [管理服务接口](../admin/README.md)

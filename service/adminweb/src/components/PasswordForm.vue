@@ -1,5 +1,5 @@
 <template>
-  <el-form label-position="top" @submit.native.prevent="submit">
+  <el-form label-position="top" @submit.prevent="submit">
     <el-form-item label="当前密码" for="current_password">
       <el-input
         id="current_password"
@@ -35,9 +35,13 @@
     <el-button type="primary" native-type="submit" :loading="busy">保存新密码</el-button>
   </el-form>
 </template>
-<script>
-import { api } from "../api";
-export default {
+<script lang="ts">
+import { ElMessage } from "element-plus";
+import { defineComponent } from "vue";
+import { setSession } from "../store";
+import { api, asError } from "../api";
+export default defineComponent({
+  emits: ["done"],
   data: () => ({
     form: { current_password: "", new_password: "" },
     confirm: "",
@@ -61,18 +65,19 @@ export default {
       try {
         const session = await api("ChangePassword", this.form);
         if (!session.session_token || !session.account) throw Error("管理服务未返回新会话");
-        this.$store.commit("session", {
+        setSession({
           token: session.session_token,
           account: session.account,
         });
-        this.$message.success("密码已更新");
+        ElMessage.success("密码已更新");
         this.$emit("done");
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = false;
       }
     },
   },
-};
+});
 </script>

@@ -5,9 +5,10 @@
   </svg>
 </template>
 
-<script>
+<script lang="ts">
+import { defineComponent } from "vue";
 // Page icons use route IDs so navigation, recent pages and shortcuts stay in sync.
-const paths = {
+const paths: Record<string, string> = {
   overview: "M3 4h7v8H3zM14 4h7v5h-7zM3 16h7v5H3zM14 13h7v8h-7z",
   users: "M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3.4 3.4 0 0 1 0 6.5M18 15a4 4 0 0 1 3 4v2",
   invitations: "M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1ZM14 5v2m0 4v2m0 4v2",
@@ -30,10 +31,10 @@ const paths = {
   copy: "M10 9h9q2 0 2 2v8q0 2-2 2h-9q-2 0-2-2v-8q0-2 2-2ZM4 15q-1 0-1-2V5q0-2 2-2h8q2 0 2 2",
   enter: "M20 5v7a3 3 0 0 1-3 3H4M9 10l-5 5 5 5",
 };
-export default {
+export default defineComponent({
   props: { name: { type: String, required: true } },
   computed: {
     paths: () => paths,
   },
-};
+});
 </script>

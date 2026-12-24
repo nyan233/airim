@@ -1,6 +1,6 @@
 # Adminweb 操作与反馈
 
-先看 [管理台说明](../../../../service/adminweb/README.md) 和 [当前前端](../../../../service/adminweb/src)。工程使用 Vue 2、Element UI、Vuex 与 Vite。外部规则库里的 Vue 3 示例要先检查兼容性。定位页面从 `router.js`、`views/Workspace.vue` 和具体视图进入。
+先看 [管理台说明](../../../../service/adminweb/README.md) 和 [当前前端](../../../../service/adminweb/src)。工程使用 Vue 3、TypeScript、Element Plus 和 Vite。共享状态位于 `store.ts`。定位页面从 `router.ts`、`views/Workspace.vue` 和具体视图进入。
 
 部署入口为管理域的 `/static/adminweb/`，由共享 Web 镜像托管。路由与资源路径要能在此子路径刷新。Vite 开发代理可用 `ADMIN_API_URL` 覆盖上游。
 
@@ -26,7 +26,7 @@
 
 ## 识别失败并给出下一步
 
-复用 [api.js](../../../../service/adminweb/src/api.js) 的同源 `/api/admin/` 调用，经业务网关访问 admin。管理员使用 `ADMIN_SESSION_ID`，与 IM 用户会话隔离。结合响应来源、错误码与 HTTP 状态分支，错误文本只用于展示。网关语义见 [网关文档](../../../../docs/GATEWAY.md)。
+复用 [api.ts](../../../../service/adminweb/src/api.ts) 的同源 `/api/admin/` 调用，经业务网关访问 admin。管理员使用 `ADMIN_SESSION_ID`，与 IM 用户会话隔离。结合响应来源、错误码与 HTTP 状态分支，错误文本只用于展示。网关语义见 [网关文档](../../../../docs/GATEWAY.md)。
 
 | 条件 | 界面处理 |
 | --- | --- |
@@ -38,4 +38,4 @@
 
 ## 验证
 
-在仓库根目录用 `npm --prefix service/adminweb ci` 准备依赖。依次执行 `npm --prefix service/adminweb run build` 和 `npm --prefix service/adminweb test`。用 [Playwright 用例](../../../../service/adminweb/tests/admin.spec.js) 的固定接口数据覆盖生产构建，检查 1440×1000 和 390×844 下有真实表格行、菜单可操作、弹窗能提交或退出。按改动增加权限拒绝、版本冲突或限流恢复用例。将夹具测试和真实网关联调的结果分开报告。
+在仓库根目录用 `npm --prefix service/adminweb ci` 准备依赖。依次执行 `npm --prefix service/adminweb run build` 和 `npm --prefix service/adminweb test`。用 [Playwright 用例](../../../../service/adminweb/tests/admin.spec.ts) 的固定接口数据覆盖生产构建，检查 1440×1000 和 390×844 下有真实表格行、菜单可操作、弹窗能提交或退出。按改动增加权限拒绝、版本冲突或限流恢复用例。将夹具测试和真实网关联调的结果分开报告。

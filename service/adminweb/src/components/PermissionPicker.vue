@@ -2,17 +2,17 @@
   <section class="picker" aria-label="角色权限">
     <div class="picker-header">
       <h3>权限设置</h3>
-      <span class="selected-count" role="status">已选 {{ value.length }} 项</span>
+      <span class="selected-count" role="status">已选 {{ modelValue.length }} 项</span>
       <el-input
         v-model="query"
         class="permission-search"
-        label="搜索权限"
+        aria-label="搜索权限"
         placeholder="搜索权限名称或标识"
-        prefix-icon="el-icon-search"
+        :prefix-icon="Search"
         clearable
         :disabled="disabled"
-        @keydown.enter.native.prevent
-        @keydown.esc.native.stop="query = ''"
+        @keydown.enter.prevent
+        @keydown.esc.stop="query = ''"
       />
     </div>
     <div class="picker-body">
@@ -21,7 +21,7 @@
           v-for="group in groups"
           :key="group.name"
           type="button"
-          :aria-pressed="String(active === group)"
+          :aria-pressed="active === group"
           :disabled="disabled"
           @click="active = group"
         >
@@ -35,12 +35,12 @@
         <label v-else class="select-group">
           <input type="checkbox" :disabled="disabled" :checked="selectedCount === items.length"
             :indeterminate.prop="selectedCount > 0 && selectedCount < items.length"
-            @change="toggleGroup($event.target.checked)" />
+            @change="toggleGroup(($event.target as HTMLInputElement).checked)" />
           全选本组
         </label>
         <label v-for="[key, label] in items" :key="key" class="choice">
-          <input type="checkbox" :checked="value.includes(key)" :disabled="disabled"
-            :aria-label="label" :value="key" @change="toggle([key], $event.target.checked)" />
+          <input type="checkbox" :checked="modelValue.includes(key)" :disabled="disabled"
+            :aria-label="label" :value="key" @change="toggle([key], ($event.target as HTMLInputElement).checked)" />
           <span>{{ label }}</span>
           <code v-if="key !== label">{{ key }}</code>
         </label>
@@ -51,17 +51,21 @@
   </section>
 </template>
 
-<script>
-import { groupsForRole, permissionNote } from "../rolePermissions";
+<script lang="ts">
+import { Search } from "@element-plus/icons-vue";
+import { type PropType, defineComponent } from "vue";
+import { type PermissionItem, groupsForRole, permissionNote } from "../rolePermissions";
 
-export default {
+export default defineComponent({
+  emits: ["update:modelValue"],
+  setup: () => ({ Search }),
   props: {
-    value: { type: Array, required: true },
+    modelValue: { type: Array as PropType<string[]>, required: true },
     disabled: Boolean,
   },
   data() {
-    const groups = groupsForRole(this.value);
-    const active = groups.find(group => group.items.some(([key]) => this.value.includes(key))) || groups[0];
+    const groups = groupsForRole(this.modelValue);
+    const active = groups.find(group => group.items.some(([key]) => this.modelValue.includes(key))) || groups[0];
     return { query: "", groups, active };
   },
   computed: {
@@ -84,26 +88,26 @@ export default {
     },
   },
   methods: {
-    count(items) {
-      return items.filter(([key]) => this.value.includes(key)).length;
+    count(items: PermissionItem[]) {
+      return items.filter(([key]) => this.modelValue.includes(key)).length;
     },
-    toggleGroup(checked) {
+    toggleGroup(checked: boolean) {
       this.toggle(this.active.items.map(([key]) => key), checked);
     },
-    toggle(keys, checked) {
-      const selected = new Set(this.value);
+    toggle(keys: string[], checked: boolean) {
+      const selected = new Set(this.modelValue);
       for (const key of keys) {
         if (checked) selected.add(key);
         else selected.delete(key);
       }
-      this.$emit("input", [...selected]);
+      this.$emit("update:modelValue", [...selected]);
     },
   },
-};
+});
 </script>
 
 <style scoped>
-.picker { line-height: 1.5; font-size: 13px; }
+.picker { width: 100%; min-width: 0; line-height: 1.5; font-size: 13px; }
 .picker-header, .group-menu button, .select-group, .search-summary, .choice {
   display: flex;
   align-items: center;
@@ -190,7 +194,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 @media (max-width: 530px) {
   .picker-header { flex-wrap: wrap; gap: 7px; }
   .permission-search { width: 100%; }
-  .permission-search ::v-deep input { font-size: 14px; }
+  .permission-search :deep(input) { font-size: 14px; }
   .group-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; padding-block: 7px; }
   .choice input { grid-row: 1 / 3; }

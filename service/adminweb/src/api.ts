@@ -1,6 +1,12 @@
-import store from "./store";
-export async function api(method, input = {}, anonymous = false) {
-  const token = anonymous ? "" : store.state.token;
+import type { Responses } from "./types";
+
+export function asError(value: unknown): Error & { source?: string; code?: number; httpStatus?: number } {
+  return value instanceof Error ? value : new Error(String(value));
+}
+
+import { state, setSession } from "./store";
+export async function api<M extends keyof Responses>(method: M, input: object = {}, anonymous = false): Promise<Responses[M]> {
+  const token = anonymous ? "" : state.token;
   let response;
   try {
     response = await fetch(`/api/admin/${method}`, {
@@ -17,7 +23,7 @@ export async function api(method, input = {}, anonymous = false) {
     });
   } catch (e) {
     throw new Error(
-      e.name === "TimeoutError" ? "请求超时，请稍后重试" : "无法连接业务网关",
+      e instanceof Error && e.name === "TimeoutError" ? "请求超时，请稍后重试" : "无法连接业务网关",
     );
   }
   const result = await response.json().catch(() => null);
@@ -30,9 +36,9 @@ export async function api(method, input = {}, anonymous = false) {
     if (
       ((httpStatus === 200 && source === "admin" && code === 10001) ||
         (httpStatus === 401 && source === "gateway" && code === 10007)) &&
-      token === store.state.token
+      token === state.token
     )
-      store.commit("session");
+      setSession();
     let detail = `${message || "操作失败"}（${source} / ${code}）`;
     if (source === "gateway" && code === 10007 && httpStatus === 401)
       detail = "管理员会话已过期，请重新登录";
@@ -59,7 +65,7 @@ export async function api(method, input = {}, anonymous = false) {
       new Error((result?.error || `HTTP ${httpStatus}`) + requestSuffix),
       { httpStatus, requestId, retryAfter },
     );
-  if (token && token !== store.state.token)
+  if (token && token !== state.token)
     throw new Error("会话已变更，请重新操作");
   return result;
 }

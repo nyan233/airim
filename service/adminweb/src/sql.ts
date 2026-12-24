@@ -1,10 +1,10 @@
 import { api } from "./api";
 
-export function quoteIdentifier(name) {
+export function quoteIdentifier(name: string) {
   return '"' + name.replaceAll('"', '""') + '"';
 }
 
-export async function executeSQL(sql, reason = "") {
+export async function executeSQL(sql: string, reason = "") {
   const request = reason ? { sql, write: true, reason } : { sql };
   const result = await api("ExecuteSQL", request);
   if (reason ? result.rows_affected == null : !result.columns?.length)

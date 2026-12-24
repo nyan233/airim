@@ -1,6 +1,6 @@
 <template>
   <el-dialog
-    :visible="true"
+    :model-value="true"
     :title="title"
     width="640px"
     top="5vh"
@@ -9,11 +9,11 @@
     :close-on-press-escape="!busy"
     @close="$emit('close')"
   >
-    <el-form
+    <el-form ref="form"
       label-position="top"
       class="cron-form"
       :disabled="busy"
-      @submit.native.prevent
+      @submit.prevent
     >
       <template v-if="editing">
         <div class="cron-pair">
@@ -187,29 +187,44 @@
   </el-dialog>
 </template>
 
-<script>
+<script lang="ts">
+import type { EditorMode } from "../cronjobs";
+import type { Job, JobType } from "../types";
+import { asError } from "../api";
+import { ElMessage } from "element-plus";
+import { type PropType, useTemplateRef, defineComponent } from "vue";
 import { manage, localTime, operationID } from "../cronjobs";
-export default {
-  props: { mode: String, job: Object, types: Array },
+export default defineComponent({
+  emits: ["close", "saved"],
+  setup: () => ({
+    formRef: useTemplateRef<{ $el: HTMLElement }>("form"),
+  }),
+  props: {
+    mode: { type: String as PropType<EditorMode>, required: true },
+    job: Object as PropType<Job>,
+    types: { type: Array as PropType<JobType[]>, required: true },
+  },
   data() {
-    const t = this.types[0] || {};
+    const t = this.types[0];
     return {
       draft: this.job
         ? { ...this.job, enabled: !!this.job.enabled }
         : {
             job_key: "",
-            job_type: t.job_type,
+            job_type: t?.job_type || "",
+            version: 0,
             cron_expr: "0 0 * * *",
             time_zone: "UTC",
             executor_count: 1,
             timeout_seconds: 60,
-            params: t.example_params || "{}",
+            params: t?.example_params || "{}",
             enabled: false,
           },
       reason: "",
       busy: false,
       error: "",
-      times: [],
+      times: [] as number[],
+      timer: undefined as number | undefined,
       previewError: "",
       generation: 0,
       uncertain: false,
@@ -220,7 +235,7 @@ export default {
     editing() {
       return this.mode === "create" || this.mode === "edit";
     },
-    type() {
+    type(): Partial<JobType> {
       return this.types.find((t) => t.job_type === this.draft.job_type) || {};
     },
     title() {
@@ -233,6 +248,7 @@ export default {
       }[this.mode];
     },
     button() {
+      if (this.mode === "view") return "";
       if (this.uncertain) return "核对并重试";
       return {
         create: "创建任务",
@@ -249,7 +265,7 @@ export default {
   mounted() {
     if (this.editing) this.preview();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearTimeout(this.timer);
     this.generation++;
   },
@@ -265,13 +281,14 @@ export default {
       this.times = [];
       this.previewError = "";
       const { cron_expr, time_zone } = this.draft;
-      this.timer = setTimeout(async () => {
+      this.timer = window.setTimeout(async () => {
         try {
           const data = await manage("preview", {
             job: { cron_expr, time_zone },
           });
           if (seq === this.generation) this.times = data.result.preview_ms;
-        } catch (e) {
+        } catch (cause) {
+          const e = asError(cause);
           if (seq === this.generation) this.previewError = e.message;
         }
       }, 250);
@@ -316,7 +333,8 @@ export default {
           if (this.uncertain) {
             try {
               run = (await manage("detail", { operation_id })).result.run;
-            } catch (e) {
+            } catch (cause) {
+              const e = asError(cause);
               if (e.source !== "cronjob" || e.code !== 10001) throw e;
             }
           }
@@ -325,22 +343,23 @@ export default {
               await manage("run", {
                 ...meta,
                 operation_id,
-                job_key: this.job.job_key,
+                job_key: this.draft.job_key,
                 params: this.draft.params,
               })
             ).result.run;
-          this.$message.success("已受理，可在执行记录中查看结果");
+          ElMessage.success("已受理，可在执行记录中查看结果");
           this.$emit("saved", run);
         } else {
           const job = { ...this.draft, archived: this.mode === "archive" };
           await manage("save", { ...meta, job });
-          this.$message.success(job.archived ? "已归档" : "任务已保存");
+          ElMessage.success(job.archived ? "已归档" : "任务已保存");
           this.$emit("saved");
         }
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.uncertain =
           this.mode === "run" &&
-          (!e.source || e.code === -1 || e.httpStatus >= 500);
+          (!e.source || e.code === -1 || (e.httpStatus ?? 0) >= 500);
         this.error = this.uncertain
           ? "运行结果暂未确认。请核对原操作，重试将沿用相同操作号。"
           : e.message;
@@ -348,14 +367,14 @@ export default {
         this.busy = false;
         if (this.error)
           this.$nextTick(() =>
-            this.$el
+            this.formRef?.$el
               .querySelector(".el-alert--error")
               ?.scrollIntoView({ block: "nearest" }),
           );
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .cron-form .el-form-item {

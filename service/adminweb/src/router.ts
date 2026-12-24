@@ -1,9 +1,19 @@
-import Vue from "vue";
-import Router from "vue-router";
+import { createRouter, createWebHashHistory } from "vue-router";
 import Workspace from "./views/Workspace.vue";
 import { monitoring } from "./monitor";
-Vue.use(Router);
-export const pages = [
+
+declare module "vue-router" {
+  interface RouteMeta {
+    id: string;
+    title: string;
+    group: string;
+    root?: boolean;
+    hidden?: boolean;
+    description?: string;
+  }
+}
+
+export const pages: import("vue-router").RouteMeta[] = [
   {
     id: "overview",
     title: "工作台",
@@ -102,10 +112,11 @@ export const pages = [
     description: "更新当前管理员密码",
   },
 ];
-export default new Router({
+export default createRouter({
+  history: createWebHashHistory(),
   routes: [
     ...pages.map((p) => ({ path: `/${p.id}`, component: Workspace, meta: p })),
     { path: "/monitor", redirect: monitoring ? "/metrics" : "/overview" },
-    { path: "*", redirect: "/overview" },
+    { path: "/:pathMatch(.*)*", redirect: "/overview" },
   ],
 });

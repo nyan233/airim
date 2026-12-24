@@ -65,7 +65,7 @@ Traefik 到各上游的箭头都经过对应的 [Swarm VIP](https://docs.docker.
 
 **为什么还要排除管理前缀。** [admin](../pb/admin/api.proto) 也有 `biz/external` 方法。若 IM 域放行整个 `/api/`，管理请求就能绕过运维网段限制。入口只隔离这一个命名空间。普通方法由 [gateway](../infra/service/gateway/gateway.go) 检查 HTTP 方法、[PB 目录与可见性](../infra/service/gateway/catalog.go)和凭据。未知、内部、基础设施方法和仅绑定专用路径的 Raw 方法在 gateway 被拒绝。新增普通业务服务无需维护 Traefik 服务名单。
 
-**客户端地址。** [IM Web](../client/web/src/core/client.ts) 以 `location.origin` 为网关根地址，原生端、TUI 和机器人可使用 `https://im.example.com`。[管理台](../service/adminweb/src/api.js) 访问同源 `/api/admin/` 和 `/grafana/`。Dashboard、内部 RPC 和 Grafana 直连端口均不对外开放。
+**客户端地址。** [IM Web](../client/web/src/core/client.ts) 以 `location.origin` 为网关根地址，原生端、TUI 和机器人可使用 `https://im.example.com`。[管理台](../service/adminweb/src/api.ts) 访问同源 `/api/admin/` 和 `/grafana/`。Dashboard、内部 RPC 和 Grafana 直连端口均不对外开放。
 
 ## 存储管理与文件传输
 
@@ -227,7 +227,7 @@ sequenceDiagram
 
 - **gateway 写入 Cookie。** 启用监控后，gateway 仅对经可信入口转发、管理域 Host 和同源 Origin 校验通过的浏览器请求设置或清除监控 Cookie。gateway 检查 [Login 的业务结果](../pb/admin/api.proto)，确认成功且 `session_token`、`expires_at` 有效，再加密封装原会话及其截止时间。保留原 JSON、HTTP 状态和 `Cache-Control: no-store`。[HTTP 200 可能携带业务错误](../infra/service/gateway/gateway.go)，失败时不得签发或刷新 Cookie。登录时无需调用 `GrafanaAuth`，持有 Cookie 不代表已有监控权限。
 - **浏览器保管凭据。** 使用仅限当前管理主机的 `__Secure-airim_monitor`，省略 `Domain`，设置 [`Path=/grafana/`、`Secure`、`HttpOnly` 和 `SameSite=Strict`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)。`Max-Age` 取原 Session 的剩余秒数，Cookie 内封装同一绝对截止时间，不包含角色。没有有效截止时间时不签发。
-- **管理台直接跳转。** [管理台](../service/adminweb/src/store.js) 继续把 `session_token` 存入当前标签页的 `sessionStorage`，[管理 API](../service/adminweb/src/api.js) 继续使用 `ADMIN_SESSION_ID`。简化 [MonitorLink](../service/adminweb/src/components/MonitorLink.vue)，移除预开空白页和会话交换请求，以 `noopener` 直接打开同源看板。URL 只包含看板路径、时间范围和筛选条件，不携带会话凭据。
+- **管理台直接跳转。** [管理台](../service/adminweb/src/store.ts) 继续把 `session_token` 存入当前标签页的 `sessionStorage`，[管理 API](../service/adminweb/src/api.ts) 继续使用 `ADMIN_SESSION_ID`。简化 [MonitorLink](../service/adminweb/src/components/MonitorLink.vue)，移除预开空白页和会话交换请求，以 `noopener` 直接打开同源看板。URL 只包含看板路径、时间范围和筛选条件，不携带会话凭据。
 
 ### 2. 加载看板和刷新数据
 
@@ -317,10 +317,10 @@ redirect_from = ["/"]
 | 项目 | 生产构建参数 | 镜像内目录 |
 | --- | --- | --- |
 | [IM Web](../client/web/vite.config.ts) | `npm run build -- --base=/static/imweb/` | `client/web/dist/` → `/srv/web/imweb/` |
-| [管理台](../service/adminweb/vite.config.js) | `vite build --base=/static/adminweb/` | `service/adminweb/dist/` → `/srv/web/adminweb/` |
+| [管理台](../service/adminweb/vite.config.ts) | `vite build --base=/static/adminweb/` | `service/adminweb/dist/` → `/srv/web/adminweb/` |
 
 - [IM 通信核心](../client/web/src/core/core.ts) 随登录页加载，通过同源 API 登录后按需加载 MQTT。CSP 允许同源脚本、API、配置的对象存储和 WebSocket 地址以及本地预览所需的图片来源。
-- **管理台。** 保留[管理台的安全响应头](../infra/cmd/webserver/main.go)，仅在管理台启用监控时给其首页注入 `airim-monitor` 标记，供[监控菜单](../service/adminweb/src/monitor.js)读取。按站点配置 CSP，支持[后台文件操作](../service/adminweb/src/views/Storage.vue)。切换后 Grafana 不依赖 Node 代理。
+- **管理台。** 保留[管理台的安全响应头](../infra/cmd/webserver/main.go)，仅在管理台启用监控时给其首页注入 `airim-monitor` 标记，供[监控菜单](../service/adminweb/src/monitor.ts)读取。按站点配置 CSP，支持[后台文件操作](../service/adminweb/src/views/Storage.vue)。切换后 Grafana 不依赖 Node 代理。
 - **静态文件。** 只接受 GET 和 HEAD。配置中重叠的前缀、同域重复入口和缺少首页的站点在启动时拒绝加载。按完整路径段匹配，禁止目录列表和跨目录访问。未登记的站点、错误的 Host 和缺失的资源返回 404，禁止回退到其他站点。内部 `/healthz` 检查各站点首页和关键资源。容器不持有证书、会话密钥或 RPC 凭据。
 - **缓存与发布。** 支持 ETag、304、预压缩和 `Vary: Accept-Encoding`。IM 的 JS 和 CSS 提供 Brotli 和 gzip 版本。首页每次重新验证，文件名含内容哈希的资源长缓存。当前镜像仅带当次产物。跨版本滚动时，来自不同副本的首页和资源可能不匹配。要求无中断时需先分发两个版本的资源，或将整批新副本就绪后再切换流量。
 

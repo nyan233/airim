@@ -11,7 +11,7 @@
             <el-input v-model.trim="form.instance" placeholder="全部实例" clearable maxlength="256" />
           </label>
           <label>级别
-            <el-select v-model="form.level" placeholder="全部级别" clearable>
+            <el-select v-model="form.level" aria-label="日志级别" placeholder="全部级别" clearable>
               <el-option v-for="level in levels" :key="level" :label="level.toUpperCase()" :value="level" />
             </el-select>
           </label>
@@ -31,7 +31,7 @@
           <el-checkbox v-model="form.include_access">包含 HTTP / RPC 访问日志</el-checkbox>
           <div>
             <el-button @click="reset">重置</el-button>
-            <el-button type="primary" icon="el-icon-search" aria-label="查询日志" native-type="submit">查询日志</el-button>
+            <el-button type="primary" :icon="Search" aria-label="查询日志" native-type="submit">查询日志</el-button>
           </div>
         </div>
         <el-alert v-if="validation" :title="validation" type="error" :closable="false" />
@@ -41,7 +41,7 @@
       :load="load" first="">
       <template #tools>
         <router-link v-if="validRequest(applied.request_id) && requestTrace" class="trace-link" :to="requestTrace">
-          <i class="el-icon-share" aria-hidden="true" /> 查看链路
+          <el-icon aria-hidden="true"><Share /></el-icon> 查看链路
         </router-link>
       </template>
       <template #results="{ rows, busy, error, warning }">
@@ -52,7 +52,7 @@
           <template v-else>
             <strong>没有匹配的日志</strong>
             <span>可调整时间范围或筛选条件后重试</span>
-            <el-button v-if="!applied.include_access" type="text" @click="withAccess">查询时包含访问日志</el-button>
+            <el-button v-if="!applied.include_access" link type="primary" @click="withAccess">查询时包含访问日志</el-button>
           </template>
         </div>
         <div v-else class="records">
@@ -63,7 +63,7 @@
             <div class="record-grid">
               <button type="button" class="when" :aria-expanded="expanded === i"
                 :title="row._time" @click="toggle(i)">
-                <i :class="expanded === i ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" />
+                <el-icon aria-hidden="true"><component :is="expanded === i ? ArrowDown : ArrowRight" /></el-icon>
                 {{ localTime(row._time) }}
               </button>
               <span class="level" :data-level="row.level">{{ row.level || '—' }}</span>
@@ -79,7 +79,7 @@
               <div class="correlation">
                 <router-link v-if="validRequest(row.req_id)" class="trace-link" :to="traceLink(row)"
                   :title="'查看链路 ' + row.req_id" :aria-label="'查看链路 ' + row.req_id">
-                  <i class="el-icon-share" /><span>{{ row.req_id }}</span>
+                  <el-icon aria-hidden="true"><Share /></el-icon><span>{{ row.req_id }}</span>
                 </router-link>
                 <span v-else class="subtle">{{ row.req_id || '—' }}</span>
               </div>
@@ -93,31 +93,37 @@
     </data-table>
   </div>
 </template>
-<script>
+<script lang="ts">
+import { ArrowDown, ArrowRight, Search, Share } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent } from "vue";
 import DataTable from "../components/DataTable.vue";
 import TimeRange from "../components/TimeRange.vue";
-import { api } from "../api";
+import { api, asError } from "../api";
 import { bounds, localTime, rangeFrom, rangeQuery, queryText, relatedRoute, validCall, validRequest } from "../observability";
 
 const levels = ["debug", "info", "warn", "error"];
-const fields = ["request_id", "call_id", "level", "service", "instance", "keyword"];
-function readFilters(query) {
+const fields = ["request_id", "call_id", "level", "service", "instance", "keyword"] as const;
+function readFilters(query: Record<string, unknown>) {
   return {
-    ...Object.fromEntries(fields.map((key) => [key, queryText(query[key])])),
+    ...Object.fromEntries(fields.map((key) => [key, queryText(query[key])])) as Record<typeof fields[number], string>,
     include_access: query.include_access === "1",
     range: rangeFrom(query, query.request_id ? "24h" : "15m"),
   };
 }
-function validate(form) {
+function validate(form: Omit<ReturnType<typeof readFilters>, "range">) {
   if (form.request_id && !validRequest(form.request_id)) throw Error("请求 ID 格式不正确");
   if (form.call_id && !validCall(form.call_id)) throw Error("调用 ID 应为非零的无符号 64 位整数");
   if (form.level && !levels.includes(form.level)) throw Error("日志级别无效");
 }
-export default {
-  components: { DataTable, TimeRange },
+export default defineComponent({
+  setup: () => ({
+    ArrowDown, ArrowRight, Search,
+    tableRef: useTemplateRef<InstanceType<typeof DataTable>>("table"),
+  }),
+  components: { Share, DataTable, TimeRange },
   data() {
     return {
-      levels, validation: "", revision: 0, expanded: -1, window: null,
+      levels, validation: "", revision: 0, expanded: -1, window: null as ReturnType<typeof bounds> | null,
       applied: readFilters(this.$route.query),
       form: readFilters(this.$route.query),
     };
@@ -142,12 +148,12 @@ export default {
   },
   methods: {
     validRequest,
-    traceLink(row) {
+    traceLink(row: { req_id?: string; request_id: string; call_id?: string }) {
       return relatedRoute("traces", this.applied.range, row.req_id || row.request_id, row.call_id);
     },
     localTime,
-    toggle(index) {
-      this.expanded = this.expanded === index ? -1 : index;
+    toggle(index: string | number) {
+      this.expanded = this.expanded === index ? -1 : Number(index);
     },
     reset() {
       this.form = readFilters({});
@@ -165,14 +171,15 @@ export default {
         for (const key of fields) if (this.form[key]) query[key] = this.form[key];
         if (this.form.include_access) query.include_access = "1";
         const target = { path: "/logs", query };
-        if (this.$router.resolve(target).route.fullPath === this.$route.fullPath)
-          this.$refs.table.refresh(true);
+        if (this.$router.resolve(target).fullPath === this.$route.fullPath)
+          this.tableRef?.refresh(true);
         else this.$router.push(target);
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.validation = e.message;
       }
     },
-    async load(cursor) {
+    async load(cursor: string | number) {
       this.expanded = -1;
       const { range, ...filters } = this.applied;
       validate(filters);
@@ -185,7 +192,7 @@ export default {
       };
     },
   },
-};
+});
 </script>
 <style scoped>
 .search-panel { margin-bottom: 18px; }

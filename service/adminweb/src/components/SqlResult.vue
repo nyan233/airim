@@ -2,16 +2,16 @@
   <section class="sql-result" aria-label="执行结果" :aria-busy="busy">
     <header class="card-heading">
       <h3>执行结果</h3>
-      <span v-if="busy" role="status" class="subtle"><i class="el-icon-loading" /> 执行中…</span>
+      <span v-if="busy" role="status" class="subtle"><el-icon class="is-loading" aria-hidden="true"><Loading /></el-icon> 执行中…</span>
       <span v-else-if="result" role="status" class="summary">
-        <i class="el-icon-success" />
+        <el-icon aria-hidden="true"><SuccessFilled /></el-icon>
         {{ result.columns ? rows.length + " 行 · " + result.columns.length + " 列" : "执行成功" }}
         <span>{{ elapsed }} ms</span>
       </span>
     </header>
     <div v-if="statement" class="statement">
       <code :title="statement">{{ statement }}</code>
-      <el-button v-if="preview" type="text" @click="$emit('load', statement)">载入编辑器</el-button>
+      <el-button v-if="preview" link type="primary" @click="$emit('load', statement)">载入编辑器</el-button>
     </div>
     <el-alert v-if="error" type="error" show-icon :closable="false" :title="error" />
     <template v-else-if="result">
@@ -49,11 +49,16 @@
   </section>
 </template>
 
-<script>
-export default {
+<script lang="ts">
+import type { SQLResult } from "../types";
+import { Loading, SuccessFilled } from "@element-plus/icons-vue";
+import { type PropType, defineComponent } from "vue";
+export default defineComponent({
+  emits: ["load"],
+  components: { Loading, SuccessFilled },
   props: {
     busy: Boolean,
-    result: Object,
+    result: Object as PropType<SQLResult | null>,
     statement: String,
     preview: Boolean,
     elapsed: Number,
@@ -64,7 +69,7 @@ export default {
       return this.result?.rows || [];
     },
   },
-};
+});
 </script>
 
 <style scoped>

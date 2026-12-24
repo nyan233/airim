@@ -1,19 +1,22 @@
 <template>
   <div class="sql-console">
     <sql-catalog :catalog="catalog" :loading="loading" :error="catalogError" :busy="busy"
-      @refresh="refresh()" @columns="setColumns" @insert="$refs.editor.insert($event)"
+      @refresh="refresh()" @columns="setColumns" @insert="editorRef?.insert($event)"
       @preview="execute($event, { preview: true })" />
     <div class="sql-main">
       <sql-editor ref="editor" :initial="initial" :schema="schema" :table="table"
         :busy="busy" @run="run" />
       <sql-result :busy="busy" :result="result" :error="error" :statement="statement"
-        :elapsed="elapsed" :preview="preview" @load="$refs.editor.replace($event)" />
+        :elapsed="elapsed" :preview="preview" @load="editorRef?.replace($event)" />
     </div>
     <edit-dialog ref="confirm" />
   </div>
 </template>
 
-<script>
+<script lang="ts">
+import type { SQLResult } from "../types";
+import { asError } from "../api";
+import { useTemplateRef, defineComponent } from "vue";
 import { executeSQL, quoteIdentifier } from "../sql";
 import SqlCatalog from "../components/SqlCatalog.vue";
 import SqlEditor from "../components/SqlEditor.vue";
@@ -22,30 +25,34 @@ import EditDialog from "../components/EditDialog.vue";
 
 // This hint controls the confirmation dialog only. The database enforces
 // query-only execution unless the root administrator explicitly confirms.
-function isWrite(statement) {
+function isWrite(statement: string) {
   const text = statement.replace(/--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\//g, " ").trimStart();
   return /^(insert|update|delete|create|alter|drop|rename|truncate|replace)\b/i.test(text);
 }
 
-function completion(label, type) {
+function completion(label: string, type: string) {
   const apply = /^[a-z_][a-z0-9_]*$/.test(label) ? label : quoteIdentifier(label);
   return { label, type, apply };
 }
 
-export default {
+export default defineComponent({
+  setup: () => ({
+    editorRef: useTemplateRef<InstanceType<typeof SqlEditor>>("editor"),
+    confirmRef: useTemplateRef<InstanceType<typeof EditDialog>>("confirm"),
+  }),
   components: { SqlCatalog, SqlEditor, SqlResult, EditDialog },
   data: () => ({
     initial: "SHOW TABLES;",
-    catalog: null,
+    catalog: null as SQLResult | null,
     catalogError: "",
     loading: false,
     generation: 0,
     table: "",
-    columns: [],
+    columns: [] as string[],
     busy: false,
     statement: "",
     preview: false,
-    result: null,
+    result: null as SQLResult | null,
     elapsed: 0,
     error: "",
   }),
@@ -62,11 +69,11 @@ export default {
   mounted() {
     this.refresh(true);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.generation++;
   },
   methods: {
-    setColumns(table, columns) {
+    setColumns(table: string, columns: string[]) {
       this.table = table;
       this.columns = columns;
     },
@@ -84,7 +91,8 @@ export default {
           this.statement = this.initial;
           this.elapsed = Math.round(performance.now() - start);
         }
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (id === this.generation) {
           this.catalog = null;
           this.catalogError = e.message;
@@ -93,10 +101,10 @@ export default {
         if (id === this.generation) this.loading = false;
       }
     },
-    run(statement) {
-      if (this.busy || this.$refs.confirm.visible) return;
+    run(statement: string) {
+      if (this.busy || this.confirmRef?.visible) return;
       if (!isWrite(statement)) return this.execute(statement);
-      this.$refs.confirm.open(
+      this.confirmRef?.open(
         "确认执行变更" + (this.catalog ? " · " + this.catalog.database : ""),
         [
           { key: "sql", label: "SQL 语句", type: "textarea", disabled: true, value: statement,
@@ -113,7 +121,7 @@ export default {
         { danger: true },
       );
     },
-    async execute(statement, { reason = "", preview = false } = {}) {
+    async execute(statement: string, { reason = "", preview = false } = {}) {
       if (this.busy) return;
       this.busy = true;
       this.preview = preview;
@@ -124,7 +132,7 @@ export default {
       try {
         this.result = await executeSQL(statement, reason);
         this.elapsed = Math.round(performance.now() - start);
-        if (!this.$refs.editor) return;
+        if (!this.editorRef) return;
         if (reason) this.refresh();
         else if (/^show\s+tables\s*;?$/i.test(statement)) {
           this.generation++;
@@ -132,7 +140,8 @@ export default {
           this.catalogError = "";
           this.catalog = this.result;
         }
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
         if (reason) {
           if (!e.httpStatus || e.httpStatus >= 500 || e.code === -1)
@@ -144,7 +153,7 @@ export default {
       }
     },
   },
-};
+});
 </script>
 
 <style>

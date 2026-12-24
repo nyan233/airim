@@ -3,9 +3,9 @@
     <header class="card-heading">
       <h3>SQL 编辑器</h3>
       <div class="toolbar">
-        <el-button type="text" @click="complete" title="Ctrl + 空格">补全</el-button>
-        <el-button type="text" :disabled="!hasText" @click="replace('')">清空</el-button>
-        <el-button type="primary" icon="el-icon-caret-right" :loading="busy"
+        <el-button link type="primary" @click="complete" title="Ctrl + 空格">补全</el-button>
+        <el-button link type="primary" :disabled="!hasText" @click="replace('')">清空</el-button>
+        <el-button type="primary" :icon="CaretRight" :loading="busy"
           :aria-label="selected ? '运行选中' : '运行'"
           :disabled="!statement" @click="run">
           {{ selected ? "运行选中" : "运行" }}
@@ -21,12 +21,14 @@
   </section>
 </template>
 
-<script>
+<script lang="ts">
+import { CaretRight } from "@element-plus/icons-vue";
+import { type PropType, markRaw, shallowRef, useTemplateRef, defineComponent } from "vue";
 import { autocompletion, acceptCompletion, startCompletion } from "@codemirror/autocomplete";
 import { history, historyKeymap, defaultKeymap } from "@codemirror/commands";
-import { sql, SQLDialect } from "@codemirror/lang-sql";
+import { sql, SQLDialect, type SQLNamespace } from "@codemirror/lang-sql";
 import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Compartment } from "@codemirror/state";
+import { Compartment, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, placeholder } from "@codemirror/view";
 
 const dialect = SQLDialect.define({
@@ -42,10 +44,17 @@ const dialect = SQLDialect.define({
   spaceAfterDashes: true,
 });
 
-export default {
+export default defineComponent({
+  emits: ["run"],
+  setup: () => ({
+    CaretRight,
+    view: shallowRef<EditorView>(),
+    dialect: markRaw(new Compartment()),
+    editorRef: useTemplateRef<HTMLDivElement>("editor"),
+  }),
   props: {
     initial: String,
-    schema: Object,
+    schema: Object as PropType<SQLNamespace>,
     table: String,
     busy: Boolean,
   },
@@ -63,14 +72,13 @@ export default {
     },
   },
   watch: {
-    language(value) {
-      this.view.dispatch({ effects: this.dialect.reconfigure(value) });
+    language(value: Extension) {
+      this.view?.dispatch({ effects: this.dialect.reconfigure(value) });
     },
   },
   mounted() {
-    this.dialect = new Compartment();
     this.view = new EditorView({
-      parent: this.$refs.editor,
+      parent: this.editorRef!,
       doc: this.initial,
       extensions: [
         this.dialect.of(this.language),
@@ -92,11 +100,11 @@ export default {
     });
     this.sync(this.view.state);
   },
-  beforeDestroy() {
-    this.view.destroy();
+  beforeUnmount() {
+    this.view?.destroy();
   },
   methods: {
-    sync({ selection, doc }) {
+    sync({ selection, doc }: EditorState) {
       const { from, to, head, empty } = selection.main;
       const line = doc.lineAt(head);
       this.line = line.number;
@@ -109,14 +117,17 @@ export default {
       if (this.statement && !this.busy) this.$emit("run", this.statement);
     },
     complete() {
+      if (!this.view) return;
       this.view.focus();
       startCompletion(this.view);
     },
-    insert(text) {
+    insert(text: string) {
+      if (!this.view) return;
       this.view.dispatch(this.view.state.replaceSelection(text));
       this.view.focus();
     },
-    replace(text) {
+    replace(text: string) {
+      if (!this.view) return;
       this.view.dispatch({
         changes: { from: 0, to: this.view.state.doc.length, insert: text },
         selection: { anchor: text.length },
@@ -124,7 +135,7 @@ export default {
       this.view.focus();
     },
   },
-};
+});
 </script>
 
 <style>

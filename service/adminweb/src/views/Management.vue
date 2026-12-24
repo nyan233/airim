@@ -1,8 +1,8 @@
 <template>
   <div class="management">
     <page-header>
-      <el-button v-if="root && page !== 'users'" type="primary" icon="el-icon-plus"
-        @click="page === 'admins' ? $refs.creator.open() : editRole()">
+      <el-button v-if="root && page !== 'users'" type="primary" :icon="Plus"
+        @click="page === 'admins' ? creatorRef?.open() : editRole()">
         {{ page === "admins" ? "新建管理员" : "新建角色" }}
       </el-button>
     </page-header>
@@ -10,13 +10,13 @@
       :filtered="page === 'users' && !!account">
       <template #filters>
         <exact-search v-if="page === 'users'" v-model="account" placeholder="输入完整账号"
-          @search="$refs.list.refresh(true)" @clear="reset" />
+          @search="listRef?.refresh(true)" @clear="reset" />
         <el-switch v-else-if="page === 'roles'" v-model="deleted" active-text="含已删除"
-          @change="$refs.list.refresh(true)" />
+          @change="listRef?.refresh(true)" />
         <span class="subtle permission-note">所有变更均由服务端校验权限</span>
       </template>
       <template #tools>
-        <el-button v-if="page === 'users' && account" type="text" @click="reset">重置</el-button>
+        <el-button v-if="page === 'users' && account" link type="primary" @click="reset">重置</el-button>
       </template>
       <template #records="{ rows }">
         <table v-if="page === 'users'" class="record-table">
@@ -34,11 +34,11 @@
               </td>
               <td class="record-meta"><span class="narrow-only">用户 ID　</span>{{ user.profile.id }}</td>
               <td class="record-status">
-                <el-tag :type="user.disabled ? 'danger' : 'success'" size="mini">
+                <el-tag :type="user.disabled ? 'danger' : 'success'" size="small">
                   <i class="small-dot" />{{ user.disabled ? "已禁用" : "正常" }}
                 </el-tag>
               </td>
-              <td class="record-actions"><el-button type="text" @click="editUser(user)">编辑</el-button></td>
+              <td class="record-actions"><el-button link type="primary" @click="editUser(user)">编辑</el-button></td>
             </tr>
           </tbody>
         </table>
@@ -53,7 +53,7 @@
                 <span v-if="!admin.role" class="subtle">读取中…</span>
                 <span v-else-if="admin.role.error" :title="admin.role.error">
                   <span class="danger-text">读取失败</span>
-                  <el-button type="text" @click="retryRole(admin)">重试</el-button>
+                  <el-button link type="primary" @click="retryRole(admin)">重试</el-button>
                 </span>
                 <span v-else-if="!admin.role.id" class="subtle">未分配角色</span>
                 <span v-else class="role-label">
@@ -63,16 +63,16 @@
                 </span>
               </td>
               <td class="record-status">
-                <el-tag :type="admin.disabled ? 'danger' : admin.must_change_password ? 'warning' : 'success'" size="mini">
+                <el-tag :type="admin.disabled ? 'danger' : admin.must_change_password ? 'warning' : 'success'" size="small">
                   <i class="small-dot" />{{ admin.disabled ? "已禁用" : admin.must_change_password ? "需改密" : "正常" }}
                 </el-tag>
-                <el-tag v-if="admin.root" size="mini">根管理员</el-tag>
+                <el-tag v-if="admin.root" size="small">根管理员</el-tag>
               </td>
               <td class="record-actions">
                 <template v-if="!admin.root">
-                  <el-button type="text" :loading="loadingRoleFor === admin.id" :disabled="loadingRoleFor !== null"
-                    @click="bindRole(admin, $event.currentTarget)">设置角色</el-button>
-                  <el-button type="text" :class="{ 'danger-text': !admin.disabled }" @click="toggleAdmin(admin)">
+                  <el-button link type="primary" :loading="loadingRoleFor === admin.id" :disabled="loadingRoleFor !== null"
+                    @click="bindRole(admin, $event.currentTarget as HTMLElement)">设置角色</el-button>
+                  <el-button link type="primary" :class="{ 'danger-text': !admin.disabled }" @click="toggleAdmin(admin)">
                     {{ admin.disabled ? "恢复" : "禁用" }}
                   </el-button>
                 </template>
@@ -89,21 +89,21 @@
             <tr v-for="role in rows" :key="role.role_id">
               <td class="record-name"><strong>{{ role.name }}</strong><small>{{ role.role_id }}</small></td>
               <td class="permissions">
-                <el-tag v-for="p in role.permissions" :key="p" :title="p" size="mini" type="info">
+                <el-tag v-for="p in role.permissions" :key="p" :title="p" size="small" type="info">
                   {{ permissionName(p) }}
                 </el-tag>
                 <span v-if="!role.permissions?.length" class="subtle">暂无权限</span>
               </td>
               <td class="record-meta"><span class="narrow-only">版本　</span>{{ role.version }}</td>
               <td class="record-status">
-                <el-tag :type="role.deleted ? 'info' : 'success'" size="mini">
+                <el-tag :type="role.deleted ? 'info' : 'success'" size="small">
                   <i class="small-dot" />{{ role.deleted ? "已删除" : "有效" }}
                 </el-tag>
               </td>
               <td v-if="root" class="record-actions">
                 <template v-if="role.role_id !== 'superadmin'">
-                  <el-button type="text" @click="editRole(role)">{{ role.deleted ? "恢复" : "编辑" }}</el-button>
-                  <el-button v-if="!role.builtin && !role.deleted" type="text" class="danger-text"
+                  <el-button link type="primary" @click="editRole(role)">{{ role.deleted ? "恢复" : "编辑" }}</el-button>
+                  <el-button v-if="!role.builtin && !role.deleted" link type="primary" class="danger-text"
                     @click="removeRole(role)">删除</el-button>
                 </template>
                 <span v-else class="subtle">—</span>
@@ -133,8 +133,13 @@
     </edit-dialog>
   </div>
 </template>
-<script>
-import { api } from "../api";
+<script lang="ts">
+import type { Account, AdminRow, Role, User } from "../types";
+import { ElMessage } from "element-plus";
+import { Plus } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent, reactive } from "vue";
+import { state } from "../store";
+import { api, asError } from "../api";
 import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
@@ -145,38 +150,44 @@ import { permissionName } from "../rolePermissions";
 import { accountRole, listAssignableRoles, loadAccountRoles } from "../adminRoles";
 
 const reason = {
-  key: "reason",
+  key: "reason" as const,
   label: "变更原因",
   required: true,
   type: "textarea",
   rows: 2,
   placeholder: "说明本次操作的原因，记录到审计日志",
 };
-export default {
+export default defineComponent({
+  setup: () => ({
+    Plus,
+    listRef: useTemplateRef<InstanceType<typeof DataTable>>("list"),
+    creatorRef: useTemplateRef<InstanceType<typeof CreateAdminDialog>>("creator"),
+    editorRef: useTemplateRef<InstanceType<typeof EditDialog>>("editor"),
+  }),
   components: { DataTable, EditDialog, ExactSearch, PermissionPicker, RoleSelect, CreateAdminDialog },
-  props: { page: String },
+  props: { page: { type: String, required: true } },
   data: () => ({
     account: "",
     deleted: false,
     adminPage: 0,
-    loadingRoleFor: null,
-    titles: { users: "用户列表", admins: "管理员账号", roles: "角色列表" },
+    loadingRoleFor: null as number | null,
+    titles: { users: "用户列表", admins: "管理员账号", roles: "角色列表" } as Record<string, string>,
   }),
-  beforeDestroy() {
+  beforeUnmount() {
     this.adminPage++;
   },
   computed: {
     root() {
-      return this.$store.state.account.root;
+      return !!state.account?.root;
     },
   },
   methods: {
     permissionName,
     reset() {
       this.account = "";
-      this.$refs.list.refresh(true);
+      this.listRef?.refresh(true);
     },
-    async load(after) {
+    async load(after: number | string) {
       if (this.page === "users") {
         const r = await api("ListUsers", {
           after_id: after,
@@ -188,10 +199,10 @@ export default {
       if (this.page === "admins") {
         const page = ++this.adminPage;
         const r = await api("ListAccounts", { after_id: after, limit: 25 });
-        const rows = (r.accounts || []).map(admin => ({
+        const rows = reactive<AdminRow[]>((r.accounts || []).map(admin => ({
           ...admin,
           role: admin.root ? { id: "superadmin", name: "超级管理员" } : null,
-        }));
+        })));
         loadAccountRoles(rows, () => page === this.adminPage);
         return { rows, next: r.next_after_id };
       }
@@ -205,12 +216,12 @@ export default {
       return { rows: r.roles, next: r.next_after_role_id };
     },
     refresh() {
-      this.$refs.list.refresh();
+      this.listRef?.refresh();
     },
-    async editUser(item) {
+    async editUser(item: User) {
       try {
         const { user } = await api("GetUser", { user_id: item.profile.id });
-        this.$refs.editor.open(
+        this.editorRef?.open(
           `编辑用户 · ${user.account}`,
           [
             {
@@ -229,22 +240,24 @@ export default {
             reason,
           ],
           async (v) => {
-            const change = { user_id: user.profile.id, reason: v.reason };
-            if (v.name !== user.profile.name) change.name = v.name;
-            if (v.disabled !== !!user.disabled) change.disabled = v.disabled;
-            if (v.revoke_sessions) change.revoke_sessions = true;
-            if (Object.keys(change).length === 2)
+            const change = {
+              ...(v.name !== user.profile.name && { name: v.name }),
+              ...(v.disabled !== !!user.disabled && { disabled: v.disabled }),
+              ...(v.revoke_sessions && { revoke_sessions: true }),
+            };
+            if (!Object.keys(change).length)
               throw Error("请先修改资料或选择撤销会话");
-            await api("UpdateUser", change);
+            await api("UpdateUser", { user_id: user.profile.id, reason: v.reason, ...change });
             this.refresh();
           },
         );
-      } catch (e) {
-        this.$message.error(e.message);
+      } catch (cause) {
+        const e = asError(cause);
+        ElMessage.error(e.message);
       }
     },
-    toggleAdmin(a) {
-      this.$refs.editor.open(
+    toggleAdmin(a: Account) {
+      this.editorRef?.open(
         `${a.disabled ? "恢复" : "禁用"}管理员 · ${a.account}`,
         [reason],
         async (v) => {
@@ -259,12 +272,12 @@ export default {
         { danger: !a.disabled },
       );
     },
-    retryRole(admin) {
+    retryRole(admin: AdminRow) {
       const page = this.adminPage;
       admin.role = null;
       loadAccountRoles([admin], () => page === this.adminPage);
     },
-    async bindRole(a, trigger) {
+    async bindRole(a: AdminRow, trigger: HTMLElement) {
       if (this.loadingRoleFor !== null) return;
       this.loadingRoleFor = a.id;
       try {
@@ -272,14 +285,14 @@ export default {
           api("GetAccountRole", { account_id: a.id }),
           listAssignableRoles(),
         ]);
-        if (!trigger.isConnected || this.$refs.editor?.visible || this.$refs.creator?.visible) return;
+        if (!trigger.isConnected || this.editorRef?.visible || this.creatorRef?.visible) return;
         const current = binding.role_id || "";
         a.role = accountRole(current, roles);
         if (!roles.length && !current) {
-          this.$message.info("暂无可分配角色，请先在「角色权限」中创建角色");
+          ElMessage.info("暂无可分配角色，请先在「角色权限」中创建角色");
           return;
         }
-        this.$refs.editor.open(
+        this.editorRef?.open(
           `设置角色 · ${a.account}`,
           [
             {
@@ -303,7 +316,8 @@ export default {
                 reason: v.reason,
               });
               a.role = accountRole(saved.role_id ?? v.assignment, roles);
-            } catch (e) {
+            } catch (cause) {
+              const e = asError(cause);
               if (e.source === "permission" && (e.code === 10003 || e.code === 10002)) {
                 this.retryRole(a);
                 throw Error("角色或授权已变更，请重新打开「设置角色」核对后再保存");
@@ -314,14 +328,15 @@ export default {
           "保存",
           { trigger },
         );
-      } catch (e) {
-        if (trigger.isConnected) this.$message.error(e.message);
+      } catch (cause) {
+        const e = asError(cause);
+        if (trigger.isConnected) ElMessage.error(e.message);
       } finally {
         this.loadingRoleFor = null;
       }
     },
-    editRole(role) {
-      this.$refs.editor.open(
+    editRole(role?: Role) {
+      this.editorRef?.open(
         role ? `${role.deleted ? "恢复" : "编辑"}角色 · ${role.role_id}` : "新建角色",
         [
           {
@@ -353,8 +368,8 @@ export default {
         { width: "760px", dialogClass: "role-editor" },
       );
     },
-    removeRole(role) {
-      this.$refs.editor.open(
+    removeRole(role: Role) {
+      this.editorRef?.open(
         `删除角色 · ${role.name}`,
         [reason],
         async (v) => {
@@ -369,7 +384,7 @@ export default {
       );
     },
   },
-};
+});
 </script>
 <style scoped>
 .current-role { width: 30%; }
@@ -378,26 +393,26 @@ export default {
 .role-label code { color: var(--muted); font-size: 12px; }
 .current-role .el-button { margin-left: 8px; }
 .role-select + .hint { margin-top: 10px; }
-.management ::v-deep .role-editor {
+.management :deep(.role-editor) {
   margin: clamp(4vh, (100vh - 720px) / 2, 12vh) auto 4vh !important;
   max-height: 92vh;
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
 }
-.management ::v-deep .role-editor .el-dialog__body {
+.management :deep(.role-editor .el-dialog__body) {
   overflow-y: auto;
   scroll-padding-bottom: 70px;
   padding-bottom: 0;
 }
-.management ::v-deep .role-editor .el-form {
+.management :deep(.role-editor .el-form) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 16px;
 }
-.management ::v-deep .role-editor .el-form-item { margin-bottom: 14px; }
-.management ::v-deep .role-editor .el-form > :nth-child(n+3) { grid-column: 1 / -1; }
-.management ::v-deep .role-editor .dialog-actions {
+.management :deep(.role-editor .el-form-item) { margin-bottom: 14px; }
+.management :deep(.role-editor .el-form > :nth-child(n+3)) { grid-column: 1 / -1; }
+.management :deep(.role-editor .dialog-actions) {
   position: sticky;
   bottom: 0;
   background: var(--surface);

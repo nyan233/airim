@@ -26,8 +26,9 @@
     </g>
   </svg>
 </template>
-<script>
-export default { props: { kind: String } };
+<script lang="ts">
+import { defineComponent } from "vue";
+export default defineComponent({ props: { kind: String } });
 </script>
 <style scoped>
 svg { width: min(39%, 128px); position: absolute; bottom: 6px; right: 4px; opacity: .9; }

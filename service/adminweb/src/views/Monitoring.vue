@@ -4,7 +4,7 @@
       <h2>{{ group.title }}</h2>
       <div class="board-list">
         <div v-for="[id, name, details, icon] in group.items" :key="id" class="board">
-          <i :class="'el-icon-' + icon" aria-hidden="true" />
+          <el-icon aria-hidden="true"><component :is="icon" /></el-icon>
           <div>
             <monitor-link :board="id">{{ name }}</monitor-link>
             <p>{{ details }}</p>
@@ -14,31 +14,33 @@
     </section>
   </div>
 </template>
-<script>
+<script lang="ts">
+import { Box, ChatDotSquare, Coin, Connection, FolderOpened, Guide, Iphone, Odometer, Operation, Postcard, User, UserFilled } from "@element-plus/icons-vue";
+import { defineComponent } from "vue";
 import MonitorLink from "../components/MonitorLink.vue";
-export default {
+export default defineComponent({
   components: { MonitorLink },
-  data: () => ({
+  setup: () => ({
     groups: [
       { title: "系统与基础设施", items: [
-        ["overview", "集群总览", "采集健康、入口流量与消息积压", "odometer"],
-        ["containers", "容器资源", "CPU、内存、网络与磁盘读写", "box"],
-        ["rpc", "RPC 服务", "调用量、错误、分位耗时与运行时", "connection"],
-        ["gateway", "Gateway 网关", "路由流量、HTTP 状态与限流", "guide"],
-        ["storage", "文件存储", "上传下载、S3 回源、超时清理与通知积压", "folder-opened"],
-        ["mq", "MQ 队列", "投递、游标积压与阻塞分区", "s-operation"],
-        ["postgres", "PostgreSQL", "连接、事务、缓存命中与死锁", "coin"],
+        ["overview", "集群总览", "采集健康、入口流量与消息积压", Odometer],
+        ["containers", "容器资源", "CPU、内存、网络与磁盘读写", Box],
+        ["rpc", "RPC 服务", "调用量、错误、分位耗时与运行时", Connection],
+        ["gateway", "Gateway 网关", "路由流量、HTTP 状态与限流", Guide],
+        ["storage", "文件存储", "上传下载、S3 回源、超时清理与通知积压", FolderOpened],
+        ["mq", "MQ 队列", "投递、游标积压与阻塞分区", Operation],
+        ["postgres", "PostgreSQL", "连接、事务、缓存命中与死锁", Coin],
       ] },
       { title: "即时通讯", items: [
-        ["message", "消息投递", "收发、同步、推送重试与丢失", "chat-dot-square"],
-        ["group", "群组", "建群、成员变更与投递目标解析", "user-solid"],
-        ["user", "用户与会话", "注册、登录拒绝与会话签发", "user"],
-        ["contact", "联系人", "好友申请、处理与关系查询", "postcard"],
-        ["mqtt", "MQTT 连接", "在线设备、认证拒绝与通知丢弃", "mobile-phone"],
+        ["message", "消息投递", "收发、同步、推送重试与丢失", ChatDotSquare],
+        ["group", "群组", "建群、成员变更与投递目标解析", UserFilled],
+        ["user", "用户与会话", "注册、登录拒绝与会话签发", User],
+        ["contact", "联系人", "好友申请、处理与关系查询", Postcard],
+        ["mqtt", "MQTT 连接", "在线设备、认证拒绝与通知丢弃", Iphone],
       ] },
-    ],
+    ] as const,
   }),
-};
+});
 </script>
 <style scoped>
 .boards h2 { font-size: 15px; margin: 0 0 14px; }

@@ -70,7 +70,7 @@
   padding-block: 9px;
   overflow-wrap: anywhere;
 }
-.record-table .el-button--text { vertical-align: middle; }
+.record-table .el-button.is-link { vertical-align: middle; }
 .record-table tbody tr:hover { background: var(--canvas); }
 .record-table tbody tr:last-child td { border-bottom: 0; }
 .list-empty { color: var(--muted); font-size: 13px; min-height: 160px; display: grid; place-items: center; text-align: center; padding: 16px; }
@@ -136,7 +136,7 @@
   .record-status { grid-area: 1 / 2; justify-self: end; }
   .record-meta { grid-area: 2 / 1; color: var(--secondary); font-size: 12px; }
   .record-actions { grid-area: 2 / 2; }
-  .record-actions .el-button--text { min-height: 36px; }
+  .record-actions .el-button.is-link { min-height: 36px; }
   .record-table .el-tag { padding-inline: 7px; }
   .detail-table tr { padding-block: 14px 8px; row-gap: 6px; }
   .detail-table td[data-label] {

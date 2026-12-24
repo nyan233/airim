@@ -2,19 +2,19 @@
   <data-table ref="table" title="最近链路" subtitle="按最后一次调用完成时间倒序 · 每页 50 条"
     :load="load" first="" class="trace-list">
     <template #tools>
-      <el-checkbox :disabled="disableProbes" :value="search.params.include_probes" @input="$emit('probes', $event)">包含成功的 MQ 探活</el-checkbox>
+      <el-checkbox :disabled="disableProbes" :model-value="search.params.include_probes" @update:model-value="$emit('probes', $event)">包含成功的 MQ 探活</el-checkbox>
     </template>
     <template #results="{ rows, busy, error, warning }">
       <el-alert v-if="warning" :title="warning" type="warning" show-icon :closable="false" />
       <div v-if="!rows.length" class="blank" role="status">
-        <i :class="busy ? 'el-icon-loading' : 'el-icon-share'" aria-hidden="true" />
+        <el-icon aria-hidden="true"><component :is="busy ? Loading : Share" /></el-icon>
         <strong>{{ busy ? '正在查询链路' : error ? '链路列表加载失败' : '没有匹配的链路' }}</strong>
         <span v-if="!busy && !error">试试扩大时间范围或放宽筛选条件。</span>
-        <el-button v-if="error" type="text" icon="el-icon-refresh" @click="refresh">重新查询</el-button>
+        <el-button v-if="error" link type="primary" :icon="Refresh" @click="refresh">重新查询</el-button>
       </div>
       <div v-else ref="results" class="results" aria-label="最近链路" tabindex="0">
         <div class="grid columns">
-          <span>完成时间 <i class="el-icon-bottom" /></span>
+          <span>完成时间 <el-icon aria-hidden="true"><Bottom /></el-icon></span>
           <span>入口 / 请求 ID</span>
           <span>入口耗时</span>
           <span>Spans</span>
@@ -22,13 +22,13 @@
         </div>
         <router-link v-for="row in rows" :key="row.request_id" :to="row.detail"
           class="grid trace-row" :class="{ failed: row.error_count, visited: row.request_id === lastOpened }"
-          @click.native="lastOpened = row.request_id">
+          @click="lastOpened = row.request_id">
           <time :datetime="row.last_seen" :title="row.last_seen">{{ localTime(row.last_seen) }}</time>
           <div class="identity">
             <strong :title="name(row)">{{ name(row) }}</strong>
             <span v-if="row.matched_span && row.matched_span.call_id !== row.entry?.call_id"
               class="match" :title="operation(row.matched_span)">
-              <i class="el-icon-right" aria-hidden="true" /> {{ operation(row.matched_span) }} · {{ duration(row.matched_span.duration_ms) }}
+              <el-icon aria-hidden="true"><Right /></el-icon> {{ operation(row.matched_span) }} · {{ duration(row.matched_span.duration_ms) }}
             </span>
             <code :title="row.request_id">{{ row.request_id }}</code>
           </div>
@@ -40,38 +40,48 @@
           </span>
           <span class="count">{{ row.span_count }} <span>Spans</span></span>
           <span class="state" :class="{ ok: !row.error_count && row.entry?.status === 'ok' }">{{ status(row) }}</span>
-          <i class="el-icon-arrow-right" aria-hidden="true" />
+          <el-icon aria-hidden="true"><ArrowRight /></el-icon>
         </router-link>
       </div>
     </template>
   </data-table>
 </template>
-<script>
+<script lang="ts">
+import type { traceListSearch } from "../observability";
+import type { TraceSummary } from "../types";
+import { ArrowRight, Bottom, Loading, Refresh, Right, Share } from "@element-plus/icons-vue";
+import { type PropType, useTemplateRef, defineComponent } from "vue";
 import DataTable from "./DataTable.vue";
 import { api } from "../api";
 import { bounds, duration, localTime, operation, relatedRoute } from "../observability";
 
-export default {
-  components: { DataTable },
-  props: { search: { type: Object, required: true }, disableProbes: Boolean },
-  data: () => ({ window: null, lastOpened: "" }),
+export default defineComponent({
+  emits: ["probes"],
+  setup: () => ({
+    Loading, Refresh, Share,
+    tableRef: useTemplateRef<InstanceType<typeof DataTable>>("table"),
+    resultsRef: useTemplateRef<HTMLDivElement>("results"),
+  }),
+  components: { ArrowRight, Bottom, Right, DataTable },
+  props: { search: { type: Object as PropType<ReturnType<typeof traceListSearch>>, required: true }, disableProbes: Boolean },
+  data: () => ({ window: null as ReturnType<typeof bounds> | null, lastOpened: "" }),
   watch: { search: "refresh" },
   methods: {
     duration, localTime, operation,
-    name(row) {
+    name(row: TraceSummary) {
       if (row.root_count > 1) return row.root_count + " 个根调用";
       if (!row.entry) return row.root_count ? "入口信息缺失" : "未找到根调用";
       return operation(row.entry);
     },
-    status(row) {
+    status(row: TraceSummary) {
       if (row.error_count) return row.error_count + " 个错误";
       return row.entry?.status === "ok" ? "成功" : "未知";
     },
     refresh() {
-      this.$refs.table.refresh(true);
+      this.tableRef?.refresh(true);
     },
-    async load(cursor, paging) {
-      if (!cursor && !paging) this.window = bounds(this.search.range);
+    async load(cursor: string | number, paging: boolean) {
+      if (!this.window || (!cursor && !paging)) this.window = bounds(this.search.range);
       // Opening a row later must still include calls at the start of this page's window.
       const interval = { period: "custom", start: this.window.start_time, end: this.window.end_time };
       const result = await api("ListRequestTraces", {
@@ -79,7 +89,7 @@ export default {
       });
       const traces = result.traces || [];
       const longest = Math.max(0, ...traces.map(t => t.root_count === 1 && t.entry?.duration_ms || 0));
-      if (this.$refs.results) this.$refs.results.scrollTop = 0;
+      if (this.resultsRef) this.resultsRef.scrollTop = 0;
       return {
         rows: traces.map(t => ({
           ...t, detail: relatedRoute("traces", interval, t.request_id, t.matched_span?.call_id),
@@ -90,7 +100,7 @@ export default {
       };
     },
   },
-};
+});
 </script>
 <style scoped>
 .trace-list { min-width: 0; }
@@ -108,7 +118,7 @@ export default {
 .identity, .elapsed { min-width: 0; display: grid; gap: 6px; }
 .identity > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 code, time, .elapsed { font: 13px var(--mono); }
-code, .el-icon-arrow-right { color: var(--muted); }
+code, .el-icon { color: var(--muted); }
 .match { color: var(--accent); font-size: 12px; }
 .meter { height: 4px; border-radius: 2px; background: #e7eef8; }
 .meter > span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--accent); }
@@ -123,9 +133,9 @@ code, .el-icon-arrow-right { color: var(--muted); }
   time { line-height: 1.6; }
 }
 @media (max-width: 600px) {
-  .trace-list ::v-deep .list-toolbar { flex-wrap: wrap; }
-  .trace-list ::v-deep .list-heading { flex: 1 0 100%; }
-  .trace-list ::v-deep .list-toolbar .toolbar { width: 100%; justify-content: space-between; }
+  .trace-list :deep(.list-toolbar) { flex-wrap: wrap; }
+  .trace-list :deep(.list-heading) { flex: 1 0 100%; }
+  .trace-list :deep(.list-toolbar .toolbar) { width: 100%; justify-content: space-between; }
 }
 @media (max-width: 820px) {
   .results { max-height: 65vh; }
@@ -134,7 +144,7 @@ code, .el-icon-arrow-right { color: var(--muted); }
   .identity { grid-area: 2 / 1 / 3 / -1; }
   .identity strong { font-size: 14px; }
   time { grid-area: 1 / 1 / 2 / 4; color: var(--muted); }
-  .el-icon-arrow-right { grid-area: 1 / 4; }
+  .el-icon { grid-area: 1 / 4; }
   .count > span { display: inline; }
   .state { grid-column: 3 / -1; justify-self: end; }
 }

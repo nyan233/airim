@@ -1,7 +1,7 @@
 <template>
   <div class="cronjobs">
     <page-header>
-      <el-button v-if="tab === 'jobs' && canWrite" type="primary" icon="el-icon-plus" aria-label="新建任务"
+      <el-button v-if="tab === 'jobs' && canWrite" type="primary" :icon="Plus" aria-label="新建任务"
         @click="edit('create')">新建任务</el-button>
     </page-header>
     <el-tabs v-model="tab">
@@ -9,7 +9,7 @@
       <el-tab-pane name="runs" label="执行记录" />
     </el-tabs>
     <el-card class="filter-card" shadow="never">
-      <el-form inline @submit.native.prevent="search">
+      <el-form inline @submit.prevent="search">
         <el-form-item label="任务标识" for="cron-key">
           <el-input
             id="cron-key"
@@ -80,7 +80,7 @@
           </el-form-item>
         </template>
         <el-form-item>
-          <el-button type="primary" native-type="submit" icon="el-icon-search" aria-label="查询">查询</el-button>
+          <el-button type="primary" native-type="submit" :icon="Search" aria-label="查询">查询</el-button>
           <el-button @click="reset">重置</el-button>
         </el-form-item>
       </el-form>
@@ -122,23 +122,23 @@
               <td data-label="下次计划时间">{{ localTime(row.next_run_at_ms, row.time_zone) }}</td>
               <td data-label="最近运行">
                 <div>
-                  <el-button v-if="row.last_run_id" type="text" @click="detailId = row.last_run_id">
+                  <el-button v-if="row.last_run_id" link type="primary" @click="detailId = row.last_run_id">
                     {{ states[row.last_run_state]?.[0] || "查看结果" }}
                   </el-button>
                   <span v-else class="subtle">暂无</span>
                   <div v-if="row.active_run_id && row.active_run_id !== row.last_run_id">
-                    <el-button type="text" @click="detailId = row.active_run_id">未结束的运行</el-button>
+                    <el-button link type="primary" @click="detailId = row.active_run_id">未结束的运行</el-button>
                   </div>
                 </div>
               </td>
               <td class="record-actions">
-                <el-button type="text" @click="edit(canWrite && !row.archived ? 'edit' : 'view', row)">
+                <el-button link type="primary" @click="edit(canWrite && !row.archived ? 'edit' : 'view', row)">
                   {{ canWrite && !row.archived ? "编辑" : "查看" }}
                 </el-button>
-                <el-button v-if="canRun && !row.archived" type="text" :disabled="!!row.active_run_id"
+                <el-button v-if="canRun && !row.archived" link type="primary" :disabled="!!row.active_run_id"
                   @click="edit('run', row)">运行一次</el-button>
-                <el-button type="text" @click="history(row)">记录</el-button>
-                <el-button v-if="canWrite && !row.archived" type="text" class="danger-text"
+                <el-button link type="primary" @click="history(row)">记录</el-button>
+                <el-button v-if="canWrite && !row.archived" link type="primary" class="danger-text"
                   @click="edit('archive', row)">归档</el-button>
               </td>
             </tr>
@@ -168,7 +168,7 @@
               <td data-label="开始时间">{{ localTime(row.started_at_ms) }}</td>
               <td class="record-status"><el-tag :type="states[row.state][1]">{{ states[row.state][0] }}</el-tag></td>
               <td data-label="成功分片">{{ row.succeeded || 0 }} / {{ row.job.executor_count }}</td>
-              <td class="record-actions"><el-button type="text" @click="detailId = row.run_id">详情</el-button></td>
+              <td class="record-actions"><el-button link type="primary" @click="detailId = row.run_id">详情</el-button></td>
             </tr>
           </tbody>
         </table>
@@ -190,7 +190,11 @@
     />
   </div>
 </template>
-<script>
+<script lang="ts">
+import type { EditorMode } from "../cronjobs";
+import type { Job, JobType, Run } from "../types";
+import { Plus, Search } from "@element-plus/icons-vue";
+import { useTemplateRef, defineComponent } from "vue";
 import DataTable from "../components/DataTable.vue";
 import CronEditor from "../components/CronEditor.vue";
 import CronRun from "../components/CronRun.vue";
@@ -201,21 +205,25 @@ const blank = () => ({
   job_type: "",
   trigger: "",
   run_id: "",
-  range: null,
+  range: null as [Date, Date] | null,
 });
-export default {
+export default defineComponent({
+  setup: () => ({
+    Plus, Search,
+    tableRef: useTemplateRef<InstanceType<typeof DataTable>>("table"),
+  }),
   components: { DataTable, CronEditor, CronRun },
   data: () => ({
     tab: "jobs",
     states,
     filters: blank(),
-    query: {},
-    types: [],
+    query: {} as Record<string, string | number>,
+    types: [] as JobType[],
     canWrite: false,
     canRun: false,
-    editor: null,
+    editor: null as { mode: EditorMode; job?: Job } | null,
     detailId: "",
-    remember: null,
+    remember: null as string | null,
     loadId: 0,
   }),
   computed: {
@@ -227,7 +235,7 @@ export default {
     },
   },
   watch: {
-    tab(value) {
+    tab(value: string) {
       this.filters =
         value === "runs" && this.remember
           ? { ...blank(), job_key: this.remember }
@@ -239,7 +247,8 @@ export default {
   methods: {
     localTime,
     search() {
-      const { range, ...query } = this.filters;
+      const { range, ...filters } = this.filters;
+      const query: Record<string, string | number> = filters;
       if (range?.length === 2) {
         query.from_ms = range[0].getTime();
         const end = new Date(range[1]);
@@ -247,13 +256,13 @@ export default {
         query.to_ms = end.getTime() - 1;
       }
       this.query = query;
-      this.$refs.table.refresh(true);
+      this.tableRef?.refresh(true);
     },
     reset() {
       this.filters = blank();
       this.search();
     },
-    async loadJobs(cursor) {
+    async loadJobs(cursor: string | number) {
       const seq = ++this.loadId;
       const data = await manage("list", { ...this.query, cursor });
       const result = data.result || {};
@@ -264,29 +273,29 @@ export default {
       }
       return { rows: result.jobs, next: result.next_cursor };
     },
-    async loadRuns(cursor) {
+    async loadRuns(cursor: string | number) {
       const data = await manage("runs", { ...this.query, cursor });
       this.canRun = !!data.can_run;
       return { rows: data.result?.runs, next: data.result?.next_cursor };
     },
-    edit(mode, job) {
+    edit(mode: EditorMode, job?: Job) {
       this.editor = { mode, job };
     },
-    history(job) {
+    history(job: Job) {
       this.remember = job.job_key;
       this.tab = "runs";
     },
-    saved(run) {
+    saved(run?: Run) {
       this.editor = null;
-      this.$refs.table.refresh();
+      this.tableRef?.refresh();
       if (run) this.detailId = run.run_id;
     },
     closeDetail() {
       this.detailId = "";
-      this.$refs.table.refresh();
+      this.tableRef?.refresh();
     },
   },
-};
+});
 </script>
 <style>
 .cronjobs .el-tabs__header { margin-bottom: 16px; }
@@ -295,12 +304,12 @@ export default {
 .cronjobs .filter-card .el-select .el-input { width: 100%; }
 .cronjobs .filter-card .el-date-editor { width: 278px; }
 @media (max-width: 680px) {
-  .cron-calendar.el-date-range-picker {
+  .cron-calendar .el-date-range-picker {
     width: min(342px, calc(100vw - 20px));
     max-height: min(460px, 63vh);
     overflow: auto;
   }
-  .cron-calendar .el-picker-panel__body { min-width: 0; }
+  .cron-calendar .el-picker-panel__body { min-width: 0; display: block; }
   .cron-calendar .el-date-range-picker__content { width: 100%; padding: 10px; }
   .cron-calendar .el-date-range-picker__content.is-left { border: 0; border-bottom: 1px solid var(--line); }
   .cron-calendar .el-date-range-picker__header .el-picker-panel__icon-btn { padding: 5px; margin: 0; }
@@ -340,7 +349,7 @@ export default {
 }
 @media (max-width: 700px) {
   .zone { display: inline; margin-left: 8px; }
-  .cronjobs .el-select, .cronjobs .filter-card ::v-deep .el-input {
+  .cronjobs .el-select, .cronjobs .filter-card :deep(.el-input) {
     width: 100%;
   }
 }

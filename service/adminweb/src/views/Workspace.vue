@@ -10,7 +10,7 @@
       <el-card v-if="meta.id === 'password'" class="password-card" shadow="never">
         <div class="password-account">
           <console-icon name="password" />
-          {{ $store.state.account.account }}
+          {{ state.account?.account }}
         </div>
         <password-form @done="$router.push('/overview')" />
       </el-card>
@@ -23,32 +23,31 @@
     </template>
   </div>
 </template>
-<script>
+<script lang="ts">
+import { defineAsyncComponent, defineComponent } from "vue";
+import { state } from "../store";
 import Dashboard from "./Dashboard.vue";
-import Invitations from "./Invitations.vue";
-import Management from "./Management.vue";
-import Operations from "./Operations.vue";
-import RateLimits from "./RateLimits.vue";
 import PasswordForm from "../components/PasswordForm.vue";
-export default {
+export default defineComponent({
+  setup: () => ({ state }),
   components: {
     Dashboard,
-    Invitations,
-    Management,
-    Operations,
+    Invitations: defineAsyncComponent(() => import("./Invitations.vue")),
+    Management: defineAsyncComponent(() => import("./Management.vue")),
+    Operations: defineAsyncComponent(() => import("./Operations.vue")),
     PasswordForm,
-    RateLimits,
-    CronJobs: () => import("./CronJobs.vue"),
-    Storage: () => import("./Storage.vue"),
-    SqlConsole: () => import("./SqlConsole.vue"),
-    Monitoring: () => import("./Monitoring.vue"),
-    Traces: () => import("./Traces.vue"),
-    Logs: () => import("./Logs.vue"),
+    RateLimits: defineAsyncComponent(() => import("./RateLimits.vue")),
+    CronJobs: defineAsyncComponent(() => import("./CronJobs.vue")),
+    Storage: defineAsyncComponent(() => import("./Storage.vue")),
+    SqlConsole: defineAsyncComponent(() => import("./SqlConsole.vue")),
+    Monitoring: defineAsyncComponent(() => import("./Monitoring.vue")),
+    Traces: defineAsyncComponent(() => import("./Traces.vue")),
+    Logs: defineAsyncComponent(() => import("./Logs.vue")),
   },
   computed: {
     meta() {
       return this.$route.meta;
     },
   },
-};
+});
 </script>

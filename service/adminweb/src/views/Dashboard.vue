@@ -2,7 +2,7 @@
   <div class="dashboard">
     <page-header>
       <span class="overview-update">{{ updated ? '更新于 ' + updated : '正在获取运行状态' }}</span>
-      <el-button icon="el-icon-refresh" :loading="busy" aria-label="刷新状态" @click="refresh">刷新</el-button>
+      <el-button :icon="Refresh" :loading="busy" aria-label="刷新状态" @click="refresh">刷新</el-button>
     </page-header>
     <div class="metric-grid" :aria-busy="busy">
       <article v-for="card in cards" :key="card.title" class="metric-card">
@@ -19,7 +19,7 @@
       <section class="table-card">
         <div class="card-heading">
           <h3>服务登记</h3>
-          <router-link to="/services">全部服务 <i class="el-icon-arrow-right" /></router-link>
+          <router-link to="/services">全部服务 <el-icon aria-hidden="true"><ArrowRight /></el-icon></router-link>
         </div>
         <el-alert v-if="errors.services" :title="errors.services" type="error" :closable="false" />
         <table v-else v-loading="busy" class="record-table service-summary">
@@ -44,23 +44,27 @@
         <div class="card-heading"><h3>快捷入口</h3></div>
         <router-link v-for="link in shortcuts" :key="link.id" :to="'/' + link.id">
           <span><console-icon :name="link.id" /></span>{{ link.title }}
-          <i class="el-icon-arrow-right" />
+          <el-icon aria-hidden="true"><ArrowRight /></el-icon>
         </router-link>
       </section>
     </div>
     <div class="overview-meta"><span>{{ date }}</span><span v-if="updated">更新于 {{ updated }}</span></div>
   </div>
 </template>
-<script>
+<script lang="ts">
+import type { Responses, ServiceInfo } from "../types";
+import { ArrowRight, Refresh } from "@element-plus/icons-vue";
+import { defineComponent } from "vue";
 import { api } from "../api";
 import MetricArt from "../components/MetricArt.vue";
-export default {
-  components: { MetricArt },
+export default defineComponent({
+  setup: () => ({ Refresh }),
+  components: { ArrowRight, MetricArt },
   data: () => ({
-    services: [],
-    node: null,
-    permission: null,
-    errors: {},
+    services: [] as ServiceInfo[],
+    node: null as Responses["GetMQTTStatus"]["node"] | null,
+    permission: null as Responses["GetPermissionStatus"] | null,
+    errors: {} as Record<string, string>,
     busy: false,
     updated: "",
     shortcuts: [
@@ -112,25 +116,24 @@ export default {
     async refresh() {
       if (this.busy) return;
       this.busy = true;
-      const result = await Promise.allSettled([
+      const [services, mqtt, permission] = await Promise.allSettled([
         api("ListServices"),
         api("GetMQTTStatus"),
         api("GetPermissionStatus"),
       ]);
-      const keys = ["services", "mqtt", "permission"];
-      const errors = {};
-      result.forEach((r, i) => {
-        if (r.status === "rejected") errors[keys[i]] = r.reason.message;
-        else if (i === 0) this.services = r.value.services || [];
-        else if (i === 1) this.node = r.value.node;
-        else this.permission = r.value;
-      });
+      const errors: Record<string, string> = {};
+      if (services.status === "fulfilled") this.services = services.value.services || [];
+      else errors.services = services.reason.message;
+      if (mqtt.status === "fulfilled") this.node = mqtt.value.node;
+      else errors.mqtt = mqtt.reason.message;
+      if (permission.status === "fulfilled") this.permission = permission.value;
+      else errors.permission = permission.reason.message;
       this.errors = errors;
       this.updated = new Date().toLocaleTimeString("zh-CN");
       this.busy = false;
     },
   },
-};
+});
 </script>
 
 <style scoped>

@@ -1,7 +1,7 @@
 <template>
   <div class="storage" v-loading="loading">
     <page-header>
-      <el-button icon="el-icon-refresh" :disabled="!!busy" @click="load">重新加载</el-button>
+      <el-button :icon="Refresh" :disabled="!!busy" @click="load">重新加载</el-button>
     </page-header>
     <el-alert
       v-if="error"
@@ -11,15 +11,17 @@
       show-icon
     />
     <el-card shadow="never">
-      <div slot="header" class="card-heading storage-heading">
-        <h3>新上传的存储位置</h3>
-        <span class="subtle">版本 {{ version }}</span>
-        <el-tooltip v-if="version" :content="syncDetail" placement="bottom">
-          <el-tag :type="syncText === '全部生效' ? 'success' : 'info'">{{
-            syncText
-          }}</el-tag>
-        </el-tooltip>
-      </div>
+      <template #header>
+        <div class="card-heading storage-heading">
+          <h3>新上传的存储位置</h3>
+          <span class="subtle">版本 {{ version }}</span>
+          <el-tooltip v-if="version" :content="syncDetail" placement="bottom">
+            <el-tag :type="syncText === '全部生效' ? 'success' : 'info'">{{
+              syncText
+            }}</el-tag>
+          </el-tooltip>
+        </div>
+      </template>
       <p class="subtle storage-tip">
         切换只影响新申请的上传。已有文件、续传和下载仍使用原来的存储目标。请保留原目标的云端凭据，停用后会影响旧文件访问。
       </p>
@@ -47,7 +49,7 @@
         <el-button
           type="primary"
           plain
-          icon="el-icon-plus"
+          :icon="Plus"
           :disabled="!!busy"
           @click="edit()"
           >新增目标</el-button
@@ -76,16 +78,16 @@
                 </el-tag>
               </td>
               <td class="record-actions">
-                <el-button v-if="draft[row.id]" type="text" class="danger-text" :disabled="!!busy"
+                <el-button v-if="draft[row.id]" link type="primary" class="danger-text" :disabled="!!busy"
                   @click="discard(row)">移除草稿</el-button>
-                <el-button v-else type="text" :disabled="!!busy" @click="edit(row)">新建版本</el-button>
+                <el-button v-else link type="primary" :disabled="!!busy" @click="edit(row)">新建版本</el-button>
               </td>
             </tr>
           </tbody>
         </table>
         <p v-else class="list-empty">请先为 IM 和后台公开资源各添加一个独立的桶</p>
       </div>
-      <el-form label-position="top" @submit.native.prevent="send('save')">
+      <el-form label-position="top" @submit.prevent="send('save')">
         <el-form-item label="变更原因" for="storage-reason">
           <el-input
             id="storage-reason"
@@ -113,7 +115,9 @@
       </el-form>
     </el-card>
     <el-card shadow="never">
-      <div slot="header"><h3><i class="el-icon-upload2" /> 后台公开文件</h3></div>
+      <template #header>
+        <div><h3><el-icon aria-hidden="true"><UploadFilled /></el-icon> 后台公开文件</h3></div>
+      </template>
       <p class="subtle">
         直接上传到后台专用桶。任何获得链接的人都能读取，请勿上传私密文件。
       </p>
@@ -128,18 +132,20 @@
       <el-input
         v-if="publicUrl"
         readonly
-        label="公开链接"
-        :value="publicUrl"
-        @focus="$event.target.select()"
+        aria-label="公开链接"
+        :model-value="publicUrl"
+        @focus="($event.target as HTMLInputElement).select()"
       />
     </el-card>
     <el-card shadow="never">
-      <div slot="header"><h3><i class="el-icon-document-checked" /> IM 文件审计</h3></div>
+      <template #header>
+        <div><h3><el-icon aria-hidden="true"><DocumentChecked /></el-icon> IM 文件审计</h3></div>
+      </template>
       <p class="subtle">
         每次读取都会登记操作者、文件 ID
         和访问原因。端到端加密文件仅可查看密文属性。
       </p>
-      <el-form label-position="top" @submit.native.prevent="inspect">
+      <el-form label-position="top" @submit.prevent="inspect">
         <el-form-item label="文件 ID" for="audit-id"
           ><el-input
             id="audit-id"
@@ -177,19 +183,19 @@
       </div>
     </el-card>
     <el-dialog
-      :visible.sync="open"
+      v-model="open"
       title="新增存储目标"
       width="560px"
       :close-on-click-modal="false"
-      @closed="form = {}"
+      @closed="form = {} as TargetForm"
     >
-      <el-form label-position="top" @submit.native.prevent="add">
+      <el-form label-position="top" @submit.prevent="add">
         <el-form-item label="业务">
           <el-radio-group v-model="form.scope"
             ><el-radio
               v-for="(label, scope) in scopes"
               :key="scope"
-              :label="scope"
+              :value="scope"
               >{{ label }}</el-radio
             ></el-radio-group
           >
@@ -227,13 +233,47 @@
   </div>
 </template>
 
-<script>
-import { api } from "../api";
-function objectUrl(raw) {
+<script lang="ts">
+import type { StorageResponse } from "../types";
+import { DocumentChecked, Plus, Refresh, UploadFilled } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { ElMessageBox } from "element-plus";
+import { useTemplateRef, defineComponent } from "vue";
+import { api, asError } from "../api";
+type Scope = "im" | "admin";
+type Provider = "seaweedfs" | "cos" | "oss" | "s3";
+interface Target {
+  scope: Scope;
+  provider: Provider;
+  bucket: string;
+  region: string;
+  endpoint?: string;
+  access_key?: string;
+  secret_key?: string;
+}
+interface TargetForm extends Target { id: string }
+interface TargetField { key: keyof TargetForm; label: string; secret?: boolean }
+interface Asset {
+  file_id: string;
+  filename: string;
+  file_content_type: string;
+  file_size: number;
+  file_url: string;
+  file_sha256: string;
+  expires_at: number;
+  decrypt_key: string;
+  encryption: { version: number; plaintext_chunk_size: number; context_id: string; nonce_prefix: string };
+}
+interface UploadGrant {
+  upload_id: string;
+  parts: { number: number; size: number; uploaded: boolean; etag: string; upload_url: string }[];
+}
+
+function objectUrl(raw: string) {
   const url = new URL(raw);
-  const origin = document.querySelector('meta[name="airim-objects"]')?.content ||
+  const origin = document.querySelector<HTMLMetaElement>('meta[name="airim-objects"]')?.content ||
     location.origin.replace("https://admin.", "https://objects.");
-  const local = (host) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
+  const local = (host: string) => ["localhost", "127.0.0.1", "[::1]"].includes(host);
   const dev = location.protocol === "http:" && url.protocol === "http:" &&
     local(location.hostname) && local(url.hostname);
   if (url.origin !== origin || url.username || url.password || url.hash ||
@@ -242,7 +282,7 @@ function objectUrl(raw) {
   return raw;
 }
 
-async function uploadPublicFile(file, progress) {
+async function uploadPublicFile(file: File, progress: (value: number) => void): Promise<string> {
   const request = {
     action: "apply",
     request_id: Array.from(
@@ -255,13 +295,13 @@ async function uploadPublicFile(file, progress) {
   // Reapplying the same request asks storage which PUTs reached S3, even
   // when a browser lost the response. Only retry a failed transfer once.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const grant = JSON.parse((await api("ManageStorage", request)).json);
+    const grant: UploadGrant = JSON.parse((await api("ManageStorage", request)).json);
     const etags = [];
     let start = 0;
     for (const part of grant.parts || []) {
       if (part.number !== etags.length + 1 || !(part.size > 0) || start + part.size > file.size)
         throw new Error("上传分片信息无效");
-      let etag = part.etag;
+      let etag: string | null = part.etag;
       if (!part.uploaded) {
         const response = await fetch(objectUrl(part.upload_url), {
           method: "PUT",
@@ -291,7 +331,12 @@ async function uploadPublicFile(file, progress) {
   throw new Error("上传中断，请重新选择文件");
 }
 
-export default {
+export default defineComponent({
+  components: { DocumentChecked, UploadFilled },
+  setup: () => ({
+    Plus, Refresh,
+    pickerRef: useTemplateRef<HTMLInputElement>("picker"),
+  }),
   data: () => ({
     scopes: { im: "IM 文件", admin: "后台公开资源" },
     providers: {
@@ -301,22 +346,22 @@ export default {
       s3: "Amazon S3",
     },
     version: 0,
-    versions: {},
-    syncTimer: null,
+    versions: {} as Record<string, number>,
+    syncTimer: undefined as number | undefined,
     syncEpoch: 0,
     loaded: false,
-    targets: {},
-    draft: {},
+    targets: {} as Record<string, Target>,
+    draft: {} as Record<string, Target>,
     routes: { im: "", admin: "" },
     error: "",
     issue: "",
     loading: false,
     busy: "",
     open: false,
-    form: {},
+    form: {} as TargetForm,
     fileId: "",
     accessReason: "",
-    inspected: null,
+    inspected: null as Asset | null,
     reason: "",
     progress: 0,
     publicUrl: "",
@@ -347,9 +392,9 @@ export default {
         return { id, scope, bucket, region, provider, endpoint };
       });
     },
-    fields() {
+    fields(): TargetField[] {
       const cos = this.form.provider === "cos";
-      const list = [
+      const list: TargetField[] = [
         { key: "id", label: "目标 ID" },
         { key: "region", label: "区域" },
         { key: "bucket", label: "Bucket" },
@@ -377,12 +422,12 @@ export default {
   created() {
     this.load();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.syncEpoch++;
     clearTimeout(this.syncTimer);
   },
   methods: {
-    async checkVersions(epoch, remaining = 6) {
+    async checkVersions(epoch: number, remaining = 6) {
       if (!this.version || epoch !== this.syncEpoch) return;
       try {
         const r = await api("ManageStorage", { action: "versions" });
@@ -398,18 +443,18 @@ export default {
         remaining > 0 &&
         this.syncText === "同步中"
       )
-        this.syncTimer = setTimeout(
+        this.syncTimer = window.setTimeout(
           () => this.checkVersions(epoch, remaining - 1),
           2000
         );
     },
-    summary(id) {
+    summary(id: string) {
       const t = this.targets[id] || this.draft[id];
       return t
         ? [this.providers[t.provider], t.region, t.bucket].join(" · ")
         : "尚未选择";
     },
-    apply(result) {
+    apply(result: StorageResponse) {
       const config = JSON.parse(result.json);
       this.version = result.version || 0;
       this.loaded = true;
@@ -425,7 +470,7 @@ export default {
       if (this.busy) return;
       if (Object.keys(this.draft).length || this.reason) {
         try {
-          await this.$confirm(
+          await ElMessageBox.confirm(
             "重新加载将丢弃本页未保存的修改。",
             "重新加载配置"
           );
@@ -438,13 +483,14 @@ export default {
       this.error = "";
       try {
         this.apply(await api("ManageStorage", { action: "get" }));
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.loading = false;
       }
     },
-    edit(t) {
+    edit(t?: Target) {
       this.form = {
         scope: t?.scope || (this.routes.im ? "admin" : "im"),
         provider: t?.provider || "seaweedfs",
@@ -458,11 +504,11 @@ export default {
       this.issue = "";
       this.open = true;
     },
-    changeProvider(provider) {
+    changeProvider(provider: Provider) {
       this.form.endpoint =
         provider === "seaweedfs" ? "http://seaweedfs:8333" : "";
       this.form.region =
-        { cos: "ap-guangzhou", oss: "cn-hangzhou" }[provider] || "us-east-1";
+        { cos: "ap-guangzhou", oss: "cn-hangzhou", seaweedfs: "us-east-1", s3: "us-east-1" }[provider];
       this.form.access_key = this.form.secret_key = "";
     },
     add() {
@@ -492,15 +538,15 @@ export default {
         return;
       }
       if (target.provider !== "seaweedfs") delete target.endpoint;
-      this.$set(this.draft, id, target);
+      this.draft[id] = target;
       this.routes[target.scope] = id;
       this.open = false;
     },
-    discard(row) {
+    discard(row: TargetForm) {
       if (this.routes[row.scope] === row.id) this.routes[row.scope] = "";
-      this.$delete(this.draft, row.id);
+      delete this.draft[row.id];
     },
-    async send(action) {
+    async send(action: "save" | "test") {
       if (this.busy || !this.configured || (action === "save" && !this.reason))
         return;
       this.busy = action;
@@ -514,9 +560,10 @@ export default {
         });
         if (action === "save") {
           this.apply(result);
-          this.$message.success("配置已保存，请查看副本同步状态");
-        } else this.$message.success("连接测试通过");
-      } catch (e) {
+          ElMessage.success("配置已保存，请查看副本同步状态");
+        } else ElMessage.success("连接测试通过");
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = "";
@@ -534,7 +581,8 @@ export default {
           reason: this.accessReason,
         });
         this.inspected = JSON.parse(response.json).asset;
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = "";
@@ -553,9 +601,9 @@ export default {
             file_id: file.file_id,
             reason: this.accessReason,
           });
-          file = JSON.parse(response.json).asset;
+          file = JSON.parse(response.json).asset as Asset;
         }
-        const raw = (value) =>
+        const raw = (value: string) =>
           Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
         const enc = file.encryption;
         const size = Number(file.file_size);
@@ -618,15 +666,16 @@ export default {
         link.download = file.filename || file.file_id;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message || "文件校验失败";
       } finally {
         this.inspected = null;
         this.busy = "";
       }
     },
-    async upload(event) {
-      const file = event.target.files[0];
+    async upload(event: Event) {
+      const file = (event.target as HTMLInputElement).files?.[0];
       if (!file || this.busy) return;
       this.publicUrl = this.error = "";
       this.busy = "upload";
@@ -637,15 +686,16 @@ export default {
         this.publicUrl = await uploadPublicFile(file, (value) => {
           this.progress = value;
         });
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         this.error = e.message;
       } finally {
         this.busy = "";
-        this.$refs.picker.value = "";
+        if (this.pickerRef) this.pickerRef.value = "";
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .storage {
@@ -711,7 +761,7 @@ export default {
   max-width: 100%;
   margin: 16px 0;
 }
-.storage ::v-deep .el-dialog {
+.storage :deep(.el-dialog) {
   max-width: calc(100vw - 36px);
 }
 </style>

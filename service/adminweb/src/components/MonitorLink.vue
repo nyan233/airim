@@ -1,10 +1,13 @@
 <template>
-  <el-button type="text" @click="open">
-    <slot /> <i class="el-icon-top-right" aria-hidden="true" />
+  <el-button link type="primary" @click="open">
+    <slot /> <el-icon aria-hidden="true"><TopRight /></el-icon>
   </el-button>
 </template>
-<script>
-export default {
+<script lang="ts">
+import { TopRight } from "@element-plus/icons-vue";
+import { defineComponent } from "vue";
+export default defineComponent({
+  components: { TopRight },
   props: { board: { type: String, required: true }, service: String, instance: String },
   methods: {
     open() {
@@ -14,5 +17,5 @@ export default {
       window.open("/grafana/d/airim-" + encodeURIComponent(this.board) + "/airim?" + params, "_blank", "noopener,noreferrer");
     },
   },
-};
+});
 </script>

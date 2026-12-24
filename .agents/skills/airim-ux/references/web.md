@@ -1,6 +1,6 @@
 # 浏览器 IM
 
-浏览器 IM 在 [client/web](../../../../client/web/README.md)，使用 Vue 3、TypeScript 和 Vite。管理台是另一套 Vue 2 工程。正式站从 IM 域根路径跳转到 `/static/imweb/`，开发服务器默认在根路径。先确认当前运行的是已登录站点、登录页还是 `?demo=1` 的演示数据。
+浏览器 IM 在 [client/web](../../../../client/web/README.md)，使用 Vue 3、TypeScript 和 Vite。管理台使用独立的 Vue 3 工程。正式站从 IM 域根路径跳转到 `/static/imweb/`，开发服务器默认在根路径。先确认当前运行的是已登录站点、登录页还是 `?demo=1` 的演示数据。
 
 ## 先确认谁持有状态
 

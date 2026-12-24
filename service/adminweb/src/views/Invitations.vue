@@ -1,32 +1,34 @@
 <template>
   <div class="invitations">
     <page-header>
-      <el-button type="primary" icon="el-icon-plus" aria-label="生成邀请码" @click="generate">生成邀请码</el-button>
+      <el-button type="primary" :icon="Plus" aria-label="生成邀请码" @click="generate">生成邀请码</el-button>
     </page-header>
     <el-card v-if="generated.length" shadow="never" class="generated-card">
-      <div slot="header" class="card-heading">
-        <h3>已生成 {{ generated.length }} 个邀请码</h3>
-        <div class="toolbar">
-          <el-button
-            icon="el-icon-document-copy"
-            aria-label="全部复制"
-            @click="copy(generated.join('\n'))"
-            >全部复制</el-button
-          >
-          <el-button
-            circle
-            icon="el-icon-close"
-            aria-label="关闭生成结果"
-            @click="generated = []"
-          />
+      <template #header>
+        <div class="card-heading">
+          <h3>已生成 {{ generated.length }} 个邀请码</h3>
+          <div class="toolbar">
+            <el-button
+              :icon="DocumentCopy"
+              aria-label="全部复制"
+              @click="copy(generated.join('\n'))"
+              >全部复制</el-button
+            >
+            <el-button
+              circle
+              :icon="Close"
+              aria-label="关闭生成结果"
+              @click="generated = []"
+            />
+          </div>
         </div>
-      </div>
+      </template>
       <ul class="generated-codes">
         <li v-for="item in generated" :key="item">
           <code>{{ item }}</code>
           <el-button
-            type="text"
-            icon="el-icon-document-copy"
+            link type="primary"
+            :icon="DocumentCopy"
             :aria-label="'复制邀请码 ' + item"
             @click="copy(item)"
             >复制</el-button
@@ -39,14 +41,14 @@
       <template #filters>
         <div class="state-picker" role="group" aria-label="按状态筛选">
           <button v-for="option in options" :key="option.value" type="button"
-            :aria-pressed="String(filters.state === option.value)" @click="search(option.value)">
+            :aria-pressed="filters.state === option.value" @click="search(option.value)">
             {{ option.label }}
           </button>
         </div>
         <exact-search v-model="code" placeholder="输入完整邀请码" @search="search()" @clear="clearCode" />
       </template>
       <template #tools>
-        <el-button v-if="filters.state || filters.code || code" type="text" @click="reset">重置</el-button>
+        <el-button v-if="filters.state || filters.code || code" link type="primary" @click="reset">重置</el-button>
       </template>
       <template #records="{ rows }">
         <table class="record-table code-table">
@@ -64,9 +66,9 @@
                 </div>
               </td>
               <td class="record-status">
-                <el-tag :type="statuses[status(row)].type" size="mini" effect="plain">
-                  <i v-if="status(row) === 'used'" class="el-icon-circle-check" />
-                  <i v-else-if="status(row) === 'disabled'" class="el-icon-remove-outline" />
+                <el-tag :type="statuses[status(row)].type" size="small" effect="plain">
+                  <el-icon v-if="status(row) === 'used'"><CircleCheck /></el-icon>
+                  <el-icon v-else-if="status(row) === 'disabled'"><Remove /></el-icon>
                   <i v-else class="small-dot" />{{ statuses[status(row)].label }}
                 </el-tag>
               </td>
@@ -74,11 +76,11 @@
               <td class="usage"><span class="narrow-only">使用时间</span><span>{{ time(row.used_at) }}</span></td>
               <td class="usage"><span class="narrow-only">使用者 ID</span><span>{{ row.used_by_user_id || "—" }}</span></td>
               <td class="record-actions">
-                <el-button v-if="status(row) === 'available'" type="text" class="danger-text" @click="disable(row)">禁用</el-button>
+                <el-button v-if="status(row) === 'available'" link type="primary" class="danger-text" @click="disable(row)">禁用</el-button>
                 <template v-else>
                   <span class="wide-only subtle">—</span>
-                  <el-button v-if="row.used_by_user_id || row.used_at" type="text" class="narrow-only"
-                    :aria-expanded="String(expanded === row.code)"
+                  <el-button v-if="row.used_by_user_id || row.used_at" link type="primary" class="narrow-only"
+                    :aria-expanded="expanded === row.code"
                     @click="expanded = expanded === row.code ? '' : row.code">
                     {{ expanded === row.code ? "收起" : "使用详情" }}
                   </el-button>
@@ -92,7 +94,11 @@
     <edit-dialog ref="editor" />
   </div>
 </template>
-<script>
+<script lang="ts">
+import type { Invitation } from "../types";
+import { CircleCheck, Close, DocumentCopy, Plus, Remove } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { useTemplateRef, defineComponent } from "vue";
 import { api } from "../api";
 import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
@@ -102,9 +108,9 @@ const statuses = {
   available: { label: "未使用", type: "success" },
   used: { label: "已使用", type: "info" },
   disabled: { label: "已禁用", type: "danger" },
-};
+} as const;
 const reason = {
-  key: "reason",
+  key: "reason" as const,
   label: "变更原因",
   required: true,
   type: "textarea",
@@ -117,18 +123,23 @@ const dateTime = new Intl.DateTimeFormat("sv-SE", {
   hour12: false,
 });
 
-export default {
-  components: { DataTable, EditDialog, ExactSearch },
+export default defineComponent({
+  setup: () => ({
+    Close, DocumentCopy, Plus,
+    listRef: useTemplateRef<InstanceType<typeof DataTable>>("list"),
+    editorRef: useTemplateRef<InstanceType<typeof EditDialog>>("editor"),
+  }),
+  components: { CircleCheck, Remove, DataTable, EditDialog, ExactSearch },
   data: () => ({
     code: "",
     expanded: "",
     options: [{ label: "全部", value: "" }, ...Object.entries(statuses).map(([value, item]) => ({ value, label: item.label }))],
     filters: { code: "", state: "" },
-    generated: [],
+    generated: [] as string[],
     statuses,
   }),
   methods: {
-    async load(after) {
+    async load(after: string | number) {
       // The admin service checks admin.invitations.read and admin.invitations.write.
       const r = await api("ListInvitationCodes", {
         after_code: after,
@@ -137,22 +148,23 @@ export default {
       });
       return { rows: r.invitations, next: r.next_after_code };
     },
-    status(row) {
+    status(row: Invitation): keyof typeof statuses {
       if (row.disabled) return "disabled";
       return row.used_by_user_id ? "used" : "available";
     },
-    time(seconds) {
+    time(seconds?: number) {
       return seconds ? dateTime.format(Number(seconds) * 1000) : "—";
     },
-    search(state = this.filters.state) {
+    search(state?: string) {
+      state ??= this.filters.state;
       const code = this.code.trim().toLowerCase();
       if (code && !/^[0-9a-f]{16}$/.test(code)) {
-        this.$message.warning("请输入 16 位十六进制邀请码");
+        ElMessage.warning("请输入 16 位十六进制邀请码");
         return;
       }
       this.expanded = "";
       this.filters = { code, state };
-      this.$refs.list.refresh(true);
+      this.listRef?.refresh(true);
     },
     clearCode() {
       this.code = "";
@@ -163,7 +175,7 @@ export default {
       this.search("");
     },
     generate() {
-      this.$refs.editor.open(
+      this.editorRef?.open(
         "生成邀请码",
         [
           {
@@ -192,13 +204,13 @@ export default {
             throw error;
           });
           this.generated = invitations.map((item) => item.code);
-          this.$refs.list?.refresh(true);
+          this.listRef?.refresh(true);
         },
         "生成"
       );
     },
-    disable(row) {
-      this.$refs.editor.open(
+    disable(row: Invitation) {
+      this.editorRef?.open(
         "禁用邀请码",
         [reason],
         async (v) => {
@@ -207,13 +219,13 @@ export default {
             reason: v.reason.trim(),
           });
           this.generated = this.generated.filter((code) => code !== row.code);
-          this.$refs.list?.refresh();
+          this.listRef?.refresh();
         },
         "确认禁用",
         { danger: true, target: row.code, note: "未使用 · 禁用后将无法使用此邀请码注册。" }
       );
     },
-    async copy(value) {
+    async copy(value: string) {
       try {
         if (navigator.clipboard) {
           await navigator.clipboard.writeText(value);
@@ -224,7 +236,7 @@ export default {
           field.readOnly = true;
           field.style.position = "fixed";
           field.style.opacity = "0";
-          const active = document.activeElement;
+          const active = document.activeElement as HTMLElement | null;
           document.body.append(field);
           field.select();
           try {
@@ -234,13 +246,13 @@ export default {
             active?.focus();
           }
         }
-        this.$message.success("已复制邀请码");
+        ElMessage.success("已复制邀请码");
       } catch {
-        this.$message.error("复制失败，请选中邀请码手动复制");
+        ElMessage.error("复制失败，请选中邀请码手动复制");
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .generated-card {
@@ -303,7 +315,7 @@ export default {
 }
 .code-table .record-meta, .code-table .usage { color: var(--secondary); }
 @media (max-width: 700px) {
-  .invitations ::v-deep .list-toolbar { flex-wrap: wrap; }
+  .invitations :deep(.list-toolbar) { flex-wrap: wrap; }
   .state-picker { order: 1; width: 100%; }
   .code-table .usage { display: none; }
   .record-meta .narrow-only { margin-right: 4px; }

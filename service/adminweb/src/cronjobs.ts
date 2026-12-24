@@ -1,8 +1,9 @@
 import { api } from "./api";
 
-export const states = {
+export type EditorMode = "create" | "edit" | "run" | "archive" | "view";
+export const states: Record<string, [string, "info" | "primary" | "success" | "danger" | "warning"]> = {
   PENDING: ["等待派发", "info"],
-  RUNNING: ["执行中", ""],
+  RUNNING: ["执行中", "primary"],
   SUCCEEDED: ["成功", "success"],
   FAILED: ["失败", "danger"],
   TIMED_OUT: ["超时", "danger"],
@@ -10,10 +11,10 @@ export const states = {
   SKIPPED: ["已跳过", "info"],
 };
 
-export const manage = (action, fields = {}) =>
+export const manage = (action: string, fields: object = {}) =>
   api("ManageCronJobs", { request: { ...fields, action } });
 
-export function localTime(ms, zone) {
+export function localTime(ms?: number, zone?: string) {
   if (!ms) return "—";
   const at = new Date(Number(ms));
   try {

@@ -1,4 +1,36 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
+import type { Account, Invitation, Job, RateLimit, Role, TraceSummary } from "../src/types";
+
+interface RequestBody extends Record<string, unknown> {
+  account: string;
+  start_time: string;
+  end_time: string;
+  limit: RateLimit;
+  sql: string;
+  json: string;
+  request: {
+    action: string;
+    job: Job;
+    operation_id: string;
+    params: string;
+    reason: string;
+    job_key: string;
+    from_ms: number;
+    to_ms: number;
+  };
+  options: { after_role_id: string; include_deleted: boolean; user_id: number };
+}
+interface Call {
+  method: string;
+  body: RequestBody;
+  headers: Record<string, string>;
+}
+interface MockOptions {
+  account?: Partial<Account>;
+  override?(method: string, body: RequestBody, fallback: { accounts?: Account[]; roles?: Role[] }): unknown;
+  http?(method: string, body: RequestBody): Parameters<Route["fulfill"]>[0] | undefined;
+}
+
 const account = { id: 1, account: "root", root: true };
 const services = [
   "user",
@@ -10,17 +42,16 @@ const services = [
   "admin",
   "database",
 ].map((name, i) => ({ name, ports: [{ kind: "rpc", port: 7100 + i }] }));
-async function mock(page, options = {}) {
-  const requests = [];
+async function mock(page: Page, options: MockOptions = {}) {
+  const requests: Call[] = [];
   await page.route("**/api/admin/*", async (route) => {
-    const method = route.request().url().split("/").pop(),
-      body = route.request().postDataJSON();
+    const method = route.request().url().split("/").pop()!,
+      body: RequestBody = route.request().postDataJSON();
     const headers = route.request().headers();
     expect(body.session_token).toBeUndefined();
     expect(headers.im_session_id).toBeUndefined();
     requests.push({ method, body, headers });
-    let response = {};
-    const responses = {
+    const responses: Record<string, object> = {
       Login: {
         session_token: "test-session",
         account: options.account || account,
@@ -96,8 +127,8 @@ async function mock(page, options = {}) {
       GetServiceConfig: { exists: true, version: 7, json: '{"enabled":true}' },
       PutServiceConfig: { version: 8 },
     };
-    response = responses[method] || {};
-    if (options.override) response = await options.override(method, body, response);
+    const fallback = responses[method] || {};
+    const response = options.override ? await options.override(method, body, fallback) : fallback;
     await route.fulfill({ json: response, ...options.http?.(method, body) });
   });
   return requests;
@@ -119,7 +150,7 @@ const logRow = { _time: traceTime, _msg: "设备推送失败", service: "mqtt", 
   req_id: traceID, call_id: callID, error: "设备离线" };
 
 test("recent traces page by request and retain the current page when opening a waterfall", async ({ page }) => {
-  const rows = Array.from({ length: 50 }, (_, i) => ({
+  const rows: (Partial<Omit<TraceSummary, "entry">> & { entry?: typeof traceSpans[number] })[] = Array.from({ length: 50 }, (_, i) => ({
     request_id: i === 0 ? traceID : "req-" + String(i).padStart(32, "0"),
     last_seen: traceTime, span_count: 6, root_count: 1, error_count: i === 0 ? 1 : 0,
     entry: { ...traceSpans[0], duration_ms: 120 / (i + 1) },
@@ -155,10 +186,10 @@ test("recent traces page by request and retain the current page when opening a w
   await expect(page.locator(".span-row")).toHaveCount(6);
   await expect(page.locator(".request-name")).toContainText(lastID);
   const { start_time, end_time } = pages()[1];
-  expect(requests.find(r => r.method === "QueryRequestTrace").body).toEqual({ request_id: lastID, start_time, end_time });
+  expect(requests.find(r => r.method === "QueryRequestTrace")!.body).toEqual({ request_id: lastID, start_time, end_time });
   await expect(page).toHaveURL(/range=custom/);
   await page.getByRole("button", { name: "返回列表" }).click();
-  await expect(page.locator(".time-range .el-input__inner")).toHaveValue("最近 24 小时");
+  await expect(page.locator(".time-range .el-select__placeholder:visible")).toContainText("最近 24 小时");
   await expect(page.locator(".trace-row.visited")).toBeInViewport();
   await expect(page.locator(".table-footer")).toContainText("第 2 页");
   expect(pages()).toHaveLength(2);
@@ -188,7 +219,7 @@ test("trace time presets, custom interval and probe visibility work with an empt
   await login(page);
   await page.goto("/static/adminweb/#/traces");
   await expect(page.getByText("没有匹配的链路")).toBeVisible();
-  const select = async text => {
+  const select = async (text: string) => {
     await page.locator(".time-range .el-select").click();
     await page.locator(".el-select-dropdown__item:visible").getByText(text, { exact: true }).click();
   };
@@ -212,7 +243,7 @@ test("trace time presets, custom interval and probe visibility work with an empt
   expect(Date.parse(end_time) - Date.parse(start_time)).toBe(5400000);
   await page.locator(".trace-row").click();
   await expect(page.getByText("没有匹配的调用")).toBeVisible();
-  expect(requests.find(r => r.method === "QueryRequestTrace").body).toMatchObject({ request_id: traceID, start_time, end_time });
+  expect(requests.find(r => r.method === "QueryRequestTrace")!.body).toMatchObject({ request_id: traceID, start_time, end_time });
   await page.getByPlaceholder("输入 request_id").fill("");
   await page.getByRole("button", { name: "查询链路" }).click();
   await expect(page.locator(".trace-row")).toBeVisible();
@@ -255,7 +286,7 @@ test("trace filters page on the applied criteria and open the matched downstream
   await expect(page.locator(".span-detail")).toContainText("mqtt.Push");
   await expect(page.locator(".span-row")).toHaveCount(6);
   await expect(page).toHaveURL(new RegExp("call_id=" + callID));
-  expect(requests.find(r => r.method === "QueryRequestTrace").body).toEqual({
+  expect(requests.find(r => r.method === "QueryRequestTrace")!.body).toEqual({
     request_id: "filtered-2", start_time: pages()[1].start_time, end_time: pages()[1].end_time,
   });
   await page.getByRole("button", { name: "返回列表" }).click();
@@ -348,9 +379,9 @@ test("clock alignment is reversible and preserves downstream timing and the node
 });
 
 test("observability links retain the request, selected span and time window", async ({ page }) => {
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  const requests = await mock(page, { override(method, body, r) {
+  const requests = await mock(page, { override(method, _body, r) {
     if (method === "QueryRequestTrace") return { spans: traceSpans };
     if (method === "QueryLogs") return { entries: [{ fields: logRow },
       { fields: { _time: traceTime, level: "info", service: "mqtt", _msg: "清理离线会话" } }] };
@@ -379,7 +410,7 @@ test("observability links retain the request, selected span and time window", as
   await expect(page.getByPlaceholder("输入 request_id")).toHaveValue(traceID);
   await expect(page.getByPlaceholder("输入 call_id")).toHaveValue(callID);
   await expect(page.locator(".message").first()).toContainText("设备推送失败");
-  expect(requests.filter(r => r.method === "QueryLogs").at(-1).body).toMatchObject({
+  expect(requests.filter(r => r.method === "QueryLogs").at(-1)!.body).toMatchObject({
     request_id: traceID, call_id: callID, include_access: false,
   });
   await expect(page.locator(".span-row")).toHaveCount(0);
@@ -392,7 +423,7 @@ test("observability links retain the request, selected span and time window", as
   await page.screenshot({path: "test-results/logs-mobile.png", fullPage: true});
   await page.locator(".records a").click();
   await expect(page.locator(".span-detail")).toContainText(callID);
-  expect(requests.filter(r => r.method === "QueryRequestTrace").at(-1).body.request_id).toBe(traceID);
+  expect(requests.filter(r => r.method === "QueryRequestTrace").at(-1)!.body.request_id).toBe(traceID);
   await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({path: "test-results/traces-mobile.png", fullPage: true});
   await page.reload();
@@ -420,17 +451,17 @@ test("log filters, cursor reset and historical trace link", async ({ page }) => 
   await expect(page.locator(".message")).toContainText("第二页");
   await page.getByPlaceholder("全部服务").fill("mqtt");
   await page.getByPlaceholder("全部实例").fill("mqtt.1");
-  await page.getByPlaceholder("全部级别").click();
+  await page.getByRole("combobox", { name: "日志级别" }).press("Enter");
   await page.getByText("ERROR", {exact:true}).filter({ visible:true }).last().click();
   await page.getByPlaceholder("搜索日志消息或错误").fill("离线");
   await page.getByText("包含 HTTP / RPC 访问日志").click();
   await page.getByRole("button", { name:"查询日志" }).click();
   await expect(page.locator(".message")).toContainText("设备推送失败");
-  const last = requests.filter(r => r.method === "QueryLogs").at(-1).body;
+  const last = requests.filter(r => r.method === "QueryLogs").at(-1)!.body;
   expect(last).toMatchObject({ service:"mqtt", instance:"mqtt.1", level:"error", keyword:"离线", include_access:true, cursor:"" });
   await page.locator(".records a").click();
   await expect(page.getByText(/部分父调用缺失/)).toBeVisible();
-  const trace = requests.filter(r=>r.method==="QueryRequestTrace").at(-1).body;
+  const trace = requests.filter(r=>r.method==="QueryRequestTrace").at(-1)!.body;
   expect(trace).toMatchObject({request_id:traceID, start_time:last.start_time, end_time:last.end_time});
   await page.goBack();
   await expect(page.getByPlaceholder("搜索日志消息或错误")).toHaveValue("离线");
@@ -457,7 +488,7 @@ test("observability distinguishes no data, invalid ID, and permission denial", a
   await expect(page.getByText("没有匹配的调用")).toBeVisible();
   await expect(page.getByText("当前账号没有执行该操作的权限")).toHaveCount(0);
 });
-async function login(page) {
+async function login(page: Page) {
   await page.goto("/static/adminweb/");
   await page.getByPlaceholder("输入管理员账号").fill("root");
   await page
@@ -469,8 +500,8 @@ async function login(page) {
   ).toBeVisible();
 }
 test("slow trace responses cannot replace a newer request and malformed graphs remain inspectable", async ({page}) => {
-  let release;
-  const wait = new Promise(resolve => { release = resolve; });
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
   const requests = await mock(page, { async override(method, body, r) {
     if (method !== "QueryRequestTrace") return r;
     if (body.request_id === "old-request") {
@@ -553,7 +584,7 @@ test("monitor links open directly and preserve node filters on desktop and mobil
 test("login, navigation, cursor pagination and user mutation", async ({
   page,
 }) => {
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const requests = await mock(page);
   await login(page);
@@ -568,7 +599,7 @@ test("login, navigation, cursor pagination and user mutation", async ({
   await expect
     .poll(
       () =>
-        requests.filter((r) => r.method === "ListUsers").at(-1).body.after_id,
+        requests.filter((r) => r.method === "ListUsers").at(-1)!.body.after_id,
     )
     .toBe(101);
   await page.getByRole("button", { name: /编辑/ }).click();
@@ -617,7 +648,7 @@ test("operations, versioned configuration and permission error", async ({
   page,
 }) => {
   const requests = await mock(page, {
-    override: (m, b, r) =>
+    override: (m, _b, r) =>
       m === "PutServiceConfig"
         ? {
             status: {
@@ -650,7 +681,7 @@ test("operations, versioned configuration and permission error", async ({
   await page.getByRole("button", { name: "保存配置" }).click();
   await expect(page.getByText(/version conflict/)).toBeVisible();
   expect(
-    requests.find((r) => r.method === "PutServiceConfig").body.expected_version,
+    requests.find((r) => r.method === "PutServiceConfig")!.body.expected_version,
   ).toBe(7);
   await page.goto("/static/adminweb/#/services");
   await page
@@ -667,7 +698,7 @@ test("mobile navigation, restricted routes and expired sessions", async ({
   let expired = false;
   await mock(page, {
     account: { id: 2, account: "operator", root: false },
-    override: (m, b, r) =>
+    override: (m, _b, r) =>
       expired && m === "ListUsers"
         ? {
             status: {
@@ -715,7 +746,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
     used_at: 1700000100,
     used_by_user_id: 101,
   };
-  const invitations = [];
+  const invitations: Invitation[] = [];
   const requests = await mock(page, {
     override(method, body, response) {
       if (method === "GenerateInvitationCodes") {
@@ -773,7 +804,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
     page.getByRole("heading", { name: "已生成 2 个邀请码" })
   ).toBeVisible();
   expect(
-    requests.find(({ method }) => method === "GenerateInvitationCodes").body
+    requests.find(({ method }) => method === "GenerateInvitationCodes")!.body
   ).toEqual({
     count: 2,
     reason: "内测用户注册",
@@ -786,7 +817,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   await page.getByRole("button", { name: "下一页" }).click();
   await expect(table.getByText(availableCode)).toBeVisible();
   expect(
-    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)!
       .body.after_code
   ).toBe(used.code);
   await page.getByRole("button", { name: "上一页" }).click();
@@ -801,7 +832,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   await expect(status.getByRole("button", { name: "已使用" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
   expect(
-    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)!
       .body.state
   ).toBe("used");
   await page.getByRole("button", { name: "重置" }).click();
@@ -813,7 +844,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   await page.getByRole("button", { name: "查询" }).click();
   await expect(table.getByText(availableCode)).toBeVisible();
   expect(
-    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)!
       .body
   ).toMatchObject({
     code: availableCode,
@@ -824,7 +855,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   await dialog.locator("textarea").fill("邀请已撤回");
   await dialog.getByRole("button", { name: "确认禁用" }).click();
   expect(
-    requests.find(({ method }) => method === "DisableInvitationCode").body
+    requests.find(({ method }) => method === "DisableInvitationCode")!.body
   ).toMatchObject({
     code: availableCode,
     reason: "邀请已撤回",
@@ -842,7 +873,7 @@ test("invitation permission errors are shown and list can recover", async ({
   const denied = { status: { source: "permission", code: 10006 } };
   await mock(page, {
     account: { id: 2, account: "operator", root: false },
-    override(method, body, response) {
+    override(method, _body, response) {
       if (method === "ListInvitationCodes")
         return denyRead ? denied : { invitations: [] };
       if (method === "GenerateInvitationCodes") return denied;
@@ -870,7 +901,7 @@ test("invitation permission errors are shown and list can recover", async ({
   await expect(dialog.locator("textarea")).toHaveValue("内测用户注册");
 });
 
-function results(columns, values, truncated = false) {
+function results(columns: string[], values: (string | null)[][], truncated = false) {
   return {
     database: "database", columns, truncated,
     rows: values.map(row => ({
@@ -879,7 +910,7 @@ function results(columns, values, truncated = false) {
   };
 }
 
-function catalogResponse(method, body, response) {
+function catalogResponse(method: string, body: RequestBody, response: object) {
   if (method !== "ExecuteSQL") return response;
   if (body.sql === "SHOW TABLES;")
     return results(["Table"], [["contacts"], ["users"], ['note"items']]);
@@ -891,7 +922,7 @@ function catalogResponse(method, body, response) {
     [["9007199254740993", null, "", "false"], ["2", "NULL", "<img src=x>", "true"]]);
 }
 
-async function editSQL(page, sql) {
+async function editSQL(page: Page, sql: string) {
   const editor = page.getByRole("textbox", { name: "SQL 语句" });
   await editor.click();
   await editor.press("ControlOrMeta+a");
@@ -900,7 +931,7 @@ async function editSQL(page, sql) {
 }
 
 test("SQL catalog, completion, preview and positional results", async ({ page }) => {
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   const requests = await mock(page, { override: catalogResponse });
   await login(page);
@@ -943,6 +974,7 @@ test("SQL catalog, completion, preview and positional results", async ({ page })
   ]);
   expect(calls.every(c => c.headers.admin_session_id === "test-session" && !c.body.write)).toBe(true);
   expect(errors).toEqual([]);
+  await expect(page.locator(".sql-catalog .db-name .el-icon svg")).toBeVisible();
   await page.screenshot({ path: "test-results/sql-console.png", fullPage: true });
 });
 
@@ -1001,9 +1033,9 @@ test("SQL changes require confirmation and failures keep the draft", async ({ pa
 });
 
 test("SQL ignores stale fields and runs only the selection once", async ({ page }) => {
-  let finishColumns, finishQuery;
-  const slowColumns = new Promise(resolve => { finishColumns = resolve; });
-  const slowQuery = new Promise(resolve => { finishQuery = resolve; });
+  let finishColumns!: () => void, finishQuery!: () => void;
+  const slowColumns = new Promise<void>(resolve => { finishColumns = resolve; });
+  const slowQuery = new Promise<void>(resolve => { finishQuery = resolve; });
   const requests = await mock(page, {
     async override(method, body, response) {
       if (body.sql === 'SHOW COLUMNS FROM "users"') {
@@ -1136,7 +1168,7 @@ test("gateway route filters and versioned limits", async ({ page }) => {
   await page.getByRole("button", { name: "查询" }).click();
   await expect(internalRow).toHaveCount(0);
   expect(
-    requests.filter((r) => r.method === "ListGatewayRoutes").at(-1).body,
+    requests.filter((r) => r.method === "ListGatewayRoutes").at(-1)!.body,
   ).toMatchObject({
     after_route: "",
     service: "message",
@@ -1163,7 +1195,7 @@ test("gateway route filters and versioned limits", async ({ page }) => {
   await expect(messageRow.getByText("600 次/秒 / 800 次")).toBeVisible();
   await expect(messageRow.getByText("已覆盖")).toBeVisible();
   expect(
-    requests.filter((r) => r.method === "UpdateGatewayRateLimit").at(-1).body,
+    requests.filter((r) => r.method === "UpdateGatewayRateLimit").at(-1)!.body,
   ).toEqual({
     route: message.route,
     version: 1,
@@ -1178,7 +1210,7 @@ test("gateway route filters and versioned limits", async ({ page }) => {
   await expect(messageRow.getByText("默认", { exact: true })).toBeVisible();
   await expect(messageRow.getByText("500 次/秒 / 500 次")).toHaveCount(2);
   expect(
-    requests.find((r) => r.method === "ResetGatewayRateLimit").body,
+    requests.find((r) => r.method === "ResetGatewayRateLimit")!.body,
   ).toMatchObject({
     route: message.route,
     version: 2,
@@ -1192,7 +1224,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
   let throttle = true;
   let unavailable = false;
   const requests = await mock(page, {
-    override(method, body, response) {
+    override(method, _body, response) {
       if (method === "ListInvitationCodes" && throttle) {
         return {
           status: {
@@ -1213,7 +1245,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
       }
       return response;
     },
-    http(method) {
+    http(method): Parameters<Route["fulfill"]>[0] {
       if (method === "ListInvitationCodes" && throttle) {
         return {
           status: 429,
@@ -1240,7 +1272,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
   await page.getByRole("button", { name: "刷新列表" }).click();
   await expect(page.getByText("暂无数据", { exact: true })).toBeVisible();
   expect(
-    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
+    requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)!
       .headers.admin_session_id,
   ).toBe("test-session");
 
@@ -1260,7 +1292,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
     page.getByRole("heading", { name: "邀请码", exact: true }),
   ).toBeVisible();
   expect(
-    requests.filter(({ method }) => method === "Me").at(-1).headers.admin_session_id,
+    requests.filter(({ method }) => method === "Me").at(-1)!.headers.admin_session_id,
   ).toBe("test-session");
   expect(requests.filter(({ method }) => method === "Login")).toHaveLength(1);
 });
@@ -1292,8 +1324,8 @@ test("object storage switches new uploads without disclosing credentials", async
   await expect(page.getByText("版本 3")).toBeVisible();
   await expect(page.getByText("全部生效")).toBeVisible();
   const saved = calls.find(r => r.method === "ManageStorage" && r.body.action === "save");
-  expect(saved.body.version).toBe(2);
-  expect(JSON.parse(saved.body.json)).toEqual({routes:{im:"im-cloud",admin:"admin-local"},targets:{}});
+  expect(saved!.body.version).toBe(2);
+  expect(JSON.parse(saved!.body.json)).toEqual({routes:{im:"im-cloud",admin:"admin-local"},targets:{}});
   await page.setViewportSize({width:390,height:844});
   await page.getByRole("button", { name: /新增目标/ }).click();
   await expect(page.locator("#target-secret_key")).toHaveAttribute("type","password");
@@ -1303,7 +1335,7 @@ test("object storage switches new uploads without disclosing credentials", async
 test("cronjob preview, paused manual run, lost response and execution record", async ({
   page,
 }, testInfo) => {
-  const errors = [];
+  const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   const types = [
     {
@@ -1313,7 +1345,7 @@ test("cronjob preview, paused manual run, lost response and execution record", a
       example_params: "{}",
     },
   ];
-  let job, run;
+  let job!: Job, run!: { operation_id: string } & Record<string, unknown>;
   const calls = await mock(page, {
     override(method, body, fallback) {
       if (method !== "ManageCronJobs") return fallback;
@@ -1384,7 +1416,7 @@ test("cronjob preview, paused manual run, lost response and execution record", a
   });
   await login(page);
   await page.getByText("定时任务", { exact: true }).click();
-  const button = (name) => page.getByRole("button", { name, exact: true });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("button", { name: /新建任务/ }).click();
   await page.locator("#job-key").fill("daily-check");
   await page.locator("#job-expr").fill("0 * * * * *");
@@ -1425,7 +1457,7 @@ test("cronjob preview, paused manual run, lost response and execution record", a
   await button("记录").click();
   await expect(page.getByText("run-1", { exact: true })).toBeVisible();
   expect(
-    calls.find((r) => r.body.request?.action === "runs").body.request.job_key,
+    calls.find((r) => r.body.request?.action === "runs")!.body.request.job_key,
   ).toBe(job.job_key);
   await page.getByPlaceholder("开始日期").click();
   const calendar = page.locator(".cron-calendar");
@@ -1440,7 +1472,7 @@ test("cronjob preview, paused manual run, lost response and execution record", a
   await button("查询").click();
   await expect.poll(() => {
     const range = calls.filter(r => r.body.request?.action === "runs").at(-1)?.body.request;
-    return range?.from_ms < range?.to_ms;
+    return !!range && range.from_ms < range.to_ms;
   }).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -1449,7 +1481,7 @@ test("cronjob read-only operators can see history but cannot modify or run", asy
   page,
 }) => {
   await mock(page, {
-    override(method, body, fallback) {
+    override(method, _body, fallback) {
       if (method !== "ManageCronJobs") return fallback;
       return {
         result: {
@@ -1482,13 +1514,13 @@ test("cronjob read-only operators can see history but cannot modify or run", asy
 });
 
 test("public upload refreshes a failed part without sending admin credentials", async ({ page }) => {
-  const put = [];
+  const put: (string | null)[] = [];
   let grants = 0;
   const calls = await mock(page, { override(method, body, response) {
     if (method !== "ManageStorage") return response;
     if (body.action === "apply") {
       grants++;
-      const url = (number) => page.url().split("/static/")[0] +
+      const url = (number: number) => page.url().split("/static/")[0] +
         "/objects/part?X-Amz-Signature=fixture&partNumber=" + number;
       return { json: JSON.stringify({ upload_id: "task", parts: [
         { number: 1, size: 3, ...(grants === 1 ? { upload_url: url(1) } : { uploaded: true, etag: '"first"' }) },
@@ -1520,7 +1552,7 @@ test("public upload refreshes a failed part without sending admin credentials", 
   const applied = calls.filter(r => r.body.action === "apply");
   expect(applied).toHaveLength(2);
   expect(applied[1].body.request_id).toEqual(applied[0].body.request_id);
-  expect(calls.find(r => r.body.action === "confirm").body.etags).toEqual(['"first"', '"second"']);
+  expect(calls.find(r => r.body.action === "confirm")!.body.etags).toEqual(['"first"', '"second"']);
 });
 
 test("recent pages keep log filters and close without affecting the sidebar", async ({ page }) => {
@@ -1572,7 +1604,7 @@ test("invitation details adapt to narrow screens and a lost generation response 
     disabled: i % 5 === 4,
     ...(i % 5 === 1 ? { used_at: 1798080000 - i * 1320, used_by_user_id: 28042 - i } : {}),
   }));
-  await mock(page, { override(method, body, response) {
+  await mock(page, { override(method, _body, response) {
     return method === "ListInvitationCodes" ? { invitations } : response;
   } });
   let attempts = 0;
@@ -1619,27 +1651,31 @@ test("mobile operations show topic partitions and query a user's devices", async
   await page.goto("/static/adminweb/#/queues");
   await page.getByRole("button", { name: "分区统计" }).click();
   await expect(page.getByText("存储 1024 字节")).toBeVisible();
-  expect(calls.find(r => r.method === "GetMQTopicStats").body.topic).toBe("device.events");
+  expect(calls.find(r => r.method === "GetMQTopicStats")!.body.topic).toBe("device.events");
   await page.getByPlaceholder("输入用户 ID").fill("101");
   await page.getByRole("button", { name: "查询设备" }).click();
   await expect(page.getByText("device-01")).toBeVisible();
-  expect(calls.find(r => r.method === "ListMQTTDevices").body.options.user_id).toBe(101);
+  expect(calls.find(r => r.method === "ListMQTTDevices")!.body.options.user_id).toBe(101);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-async function openRoleDropdown(dialog) {
+async function openRoleDropdown(dialog: Locator) {
   const input = dialog.getByLabel("分配角色");
   await input.click();
   const menu = dialog.locator(".el-select-dropdown");
   await expect(menu).toBeVisible();
-  await expect(menu).toHaveCSS("width", await input.evaluate(el => getComputedStyle(el).width));
+  const control = await dialog.locator(".role-select .el-select__wrapper").boundingBox();
+  await expect.poll(async () => {
+    const box = await menu.boundingBox();
+    return !!control && !!box && Math.abs(box.width - control.width) <= 2 && box.x >= 0 && box.x + box.width <= await dialog.page().evaluate(() => innerWidth);
+  }).toBe(true);
 }
 
 test("administrator list shows roles, unassigned accounts and independent retry states", async ({ page }) => {
   let failed = false;
   const calls = await mock(page, { override(method, body, response) {
     if (method === "ListAccounts") return { accounts: [
-      ...response.accounts,
+      ...(response.accounts || []),
       { id: 3, account: "reviewer", disabled: true },
       { id: 4, account: "support" },
       { id: 5, account: "oncall" },
@@ -1652,7 +1688,7 @@ test("administrator list shows roles, unassigned accounts and independent retry 
         return { status: { source: "permission", code: 10006, message: "no access" } };
       }
     }
-    if (method === "ListRoles") return { roles: [...response.roles, { role_id: "audit", name: "审计员" }] };
+    if (method === "ListRoles") return { roles: [...(response.roles || []), { role_id: "audit", name: "审计员" }] };
     return response;
   } });
   await login(page);
@@ -1673,8 +1709,8 @@ test("administrator list shows roles, unassigned accounts and independent retry 
 });
 
 test("administrator list limits background reads and keeps role IDs when names are unavailable", async ({ page }) => {
-  let release;
-  const pending = new Promise(resolve => { release = resolve; });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
   const calls = await mock(page, { async override(method, body, response) {
     if (method === "ListAccounts") {
       if (body.after_id === 9) return { accounts: [{ account: "last", id: 10 }] };
@@ -1700,9 +1736,9 @@ test("administrator list limits background reads and keeps role IDs when names a
 });
 
 test("late administrator role reads cannot overwrite a saved revocation", async ({ page }) => {
-  let release, reads = 0;
-  const waiting = new Promise(resolve => { release = resolve; });
-  const calls = await mock(page, { async override(method, body, response) {
+  let release!: () => void, reads = 0;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const calls = await mock(page, { async override(method, _body, response) {
     if (method === "GetAccountRole" && ++reads === 1) await waiting;
     if (method === "SetAccountRole") return { version: 3 };
     return response;
@@ -1734,7 +1770,7 @@ test("administrator and role actions retain version checks and protected account
       { role_id: "superadmin", name: "超级管理员", builtin: true },
       { role_id: "support", name: "客服专员" },
     ] };
-    return { roles: [{ role_id: "old", name: "历史角色", deleted: true }, ...response.roles], next_after_role_id: "operator" };
+    return { roles: [{ role_id: "old", name: "历史角色", deleted: true }, ...(response.roles || [])], next_after_role_id: "operator" };
   } });
   await login(page);
   await page.goto("/static/adminweb/#/admins");
@@ -1743,18 +1779,18 @@ test("administrator and role actions retain version checks and protected account
   await expect(admins.filter({ hasText: "root" }).getByRole("button")).toHaveCount(0);
   await admins.filter({ hasText: "operator" }).getByRole("button", { name: "设置角色" }).click();
   const select = dialog.getByLabel("分配角色");
-  await expect(select).toHaveValue("运维管理员 · operator");
+  await expect(dialog.locator(".role-select .el-select__placeholder:visible")).toContainText("运维管理员 · operator");
   await openRoleDropdown(dialog);
   await expect(dialog.getByText("客服专员")).toBeVisible();
   await expect(dialog.getByText(/超级管理员|历史角色/)).toHaveCount(0);
   await select.fill("客服");
   await expect(dialog.locator(".role-option:visible")).toHaveCount(1);
   await dialog.getByText("客服专员").click();
-  await expect(select).toHaveValue("客服专员 · support");
+  await expect(dialog.locator(".role-select .el-select__placeholder:visible")).toContainText("客服专员 · support");
   await dialog.getByLabel("变更原因").fill("轮班交接");
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog).toBeHidden();
-  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+  expect(calls.find(r => r.method === "SetAccountRole")!.body).toMatchObject({
     account_id: 2, role_id: "support", expected_version: 2, reason: "轮班交接",
   });
   await expect(admins.last().locator(".current-role")).toContainText("客服专员");
@@ -1767,13 +1803,13 @@ test("administrator and role actions retain version checks and protected account
   await dialog.getByLabel("变更原因").fill("查看邀请码");
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog).toBeHidden();
-  expect(calls.find(r => r.method === "PutRole").body.role).toMatchObject({
+  expect(calls.find(r => r.method === "PutRole")!.body.role).toMatchObject({
     role_id: "operator", expected_version: 1, permissions: ["admin.infra.read", "admin.invitations.read"],
   });
 });
 
 test("administrator role dropdown supports revocation on mobile and preserves edits on conflict", async ({ page }) => {
-  const calls = await mock(page, { override(method, body, response) {
+  const calls = await mock(page, { override(method, _body, response) {
     if (method === "SetAccountRole")
       return { status: { source: "permission", code: 10003, message: "subject changed" } };
     return response;
@@ -1784,7 +1820,6 @@ test("administrator role dropdown supports revocation on mobile and preserves ed
   const button = page.getByRole("button", { name: "设置角色" });
   await button.click();
   const dialog = page.getByRole("dialog");
-  const select = dialog.getByLabel("分配角色");
   await openRoleDropdown(dialog);
   await expect(dialog.getByText("撤销角色授权")).toBeVisible();
   await dialog.getByText("撤销角色授权").click();
@@ -1792,15 +1827,15 @@ test("administrator role dropdown supports revocation on mobile and preserves ed
   await dialog.getByLabel("变更原因").fill("岗位调整");
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog.getByText(/角色或授权已变更/)).toBeVisible();
-  await expect(select).toHaveValue("撤销角色授权");
+  await expect(dialog.locator(".role-select .el-select__placeholder:visible")).toContainText("撤销角色授权");
   await expect(dialog.getByLabel("变更原因")).toHaveValue("岗位调整");
-  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+  expect(calls.find(r => r.method === "SetAccountRole")!.body).toMatchObject({
     account_id: 2, role_id: "", expected_version: 2, reason: "岗位调整",
   });
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(button).toBeFocused();
   await button.click();
-  await expect(select).toHaveValue("运维管理员 · operator");
+  await expect(dialog.locator(".role-select .el-select__placeholder:visible")).toContainText("运维管理员 · operator");
   await dialog.getByRole("button", { name: "取消" }).click();
   expect(calls.filter(r => r.method === "SetAccountRole")).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -1808,7 +1843,7 @@ test("administrator role dropdown supports revocation on mobile and preserves ed
 
 test("administrator role dropdown retries failed reads and never sends typed search text", async ({ page }) => {
   let attempts = 0;
-  const calls = await mock(page, { override(method, body, response) {
+  const calls = await mock(page, { override(method, _body, response) {
     if (method === "GetAccountRole") return { version: 4 };
     if (method === "ListRoles" && ++attempts === 1)
       return { status: { source: "permission", code: 10006, message: "no access" } };
@@ -1838,7 +1873,7 @@ test("administrator role dropdown retries failed reads and never sends typed sea
   await dialog.getByText("运维管理员").click();
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog).toBeHidden();
-  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+  expect(calls.find(r => r.method === "SetAccountRole")!.body).toMatchObject({
     account_id: 2, role_id: "operator", expected_version: 4, reason: "补充授权",
   });
   await expect(page.locator(".current-role").last()).toContainText("运维管理员");
@@ -1878,7 +1913,7 @@ test("role permission menu selects groups and searches across groups without sub
   expect(calls.some(r => r.method === "PutRole")).toBe(false);
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog).toBeHidden();
-  expect(calls.find(r => r.method === "PutRole").body).toMatchObject({
+  expect(calls.find(r => r.method === "PutRole")!.body).toMatchObject({
     reason: "客服轮岗",
     role: { role_id: "support", name: "客服", expected_version: 0, permissions: ["admin.bots.retry", "admin.invitations.read"] },
   });
@@ -1937,7 +1972,7 @@ test("role permissions remain read-only for non-root administrators", async ({ p
   await expect(page.getByRole("button", { name: /新建角色|编辑|删除|恢复/ })).toHaveCount(0);
 });
 
-async function newAdminForm(page) {
+async function newAdminForm(page: Page) {
   await login(page);
   await page.goto("/static/adminweb/#/admins");
   await page.getByRole("button", { name: "新建管理员" }).click();
@@ -1948,7 +1983,7 @@ async function newAdminForm(page) {
 }
 
 test("new administrator validates the grant before creation and uses the returned account ID", async ({ page }) => {
-  let created;
+  let created: Account | undefined;
   const calls = await mock(page, { override(method, body, response) {
     if (method === "ListAccounts") return { accounts: created ? [account, created] : [account] };
     if (method === "CreateAccount") {
@@ -1956,7 +1991,7 @@ test("new administrator validates the grant before creation and uses the returne
       return { account: created };
     }
     if (method === "ListRoles") return { roles: [
-      ...response.roles, { role_id: "superadmin", name: "超级管理员" },
+      ...(response.roles || []), { role_id: "superadmin", name: "超级管理员" },
       { role_id: "retired", name: "已删除", deleted: true },
     ] };
     return response;
@@ -2029,7 +2064,7 @@ test("new administrator retries only the failed grant and checks for an already 
   await expect(dialog.getByText(/账号已创建/)).toBeVisible();
   await expect(dialog.getByLabel("临时密码")).toHaveCount(0);
   await expect(dialog.getByLabel("授权原因")).toHaveValue("临时值班");
-  await expect(dialog.getByLabel("分配角色")).toHaveValue("运维管理员 · operator");
+  await expect(dialog.locator(".role-select .el-select__placeholder:visible")).toContainText("运维管理员 · operator");
   const retry = dialog.getByRole("button", { name: "重试授权" });
   await retry.click();
   await expect.poll(() => writes).toBe(2);
@@ -2041,7 +2076,7 @@ test("new administrator retries only the failed grant and checks for an already 
 });
 
 test("new administrator never grants a role when creation is rejected", async ({ page }) => {
-  const calls = await mock(page, { override(method, body, response) {
+  const calls = await mock(page, { override(method, _body, response) {
     if (method === "CreateAccount") return { status: { source: "admin", code: 10005, message: "already exists" } };
     return response;
   } });

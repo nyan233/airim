@@ -1,5 +1,5 @@
 <template>
-  <section class="data-table" :aria-label="title || $attrs['aria-label']">
+  <section class="data-table" :aria-label="title || ($attrs['aria-label'] as string)">
     <div class="list-toolbar">
       <slot name="filters">
         <div class="list-heading">
@@ -11,7 +11,7 @@
         <slot name="tools" />
         <el-button
           class="refresh-button"
-          icon="el-icon-refresh"
+          :icon="Refresh"
           aria-label="刷新列表"
           title="刷新列表"
           :loading="busy"
@@ -23,7 +23,7 @@
       <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
       <div v-loading="busy" :aria-busy="busy">
         <slot
-          v-if="$scopedSlots.results"
+          v-if="$slots.results"
           name="results"
           :rows="rows"
           :busy="busy"
@@ -39,7 +39,7 @@
       <div v-if="paginated" class="toolbar">
         <el-button
           :disabled="!history.length || busy"
-          icon="el-icon-arrow-left"
+          :icon="ArrowLeft"
           aria-label="上一页"
           title="上一页"
           @click="previous"
@@ -47,7 +47,7 @@
         <span>第 {{ history.length + 1 }} 页</span>
         <el-button
           :disabled="!next || busy"
-          icon="el-icon-arrow-right"
+          :icon="ArrowRight"
           aria-label="下一页"
           title="下一页"
           @click="forward"
@@ -56,22 +56,30 @@
     </div>
   </section>
 </template>
-<script>
-export default {
+<script lang="ts">
+import { asError } from "../api";
+import { ArrowLeft, ArrowRight, Refresh } from "@element-plus/icons-vue";
+import { type PropType, defineComponent } from "vue";
+type Cursor = string | number;
+interface Page { rows?: unknown[]; next?: Cursor; warning?: string }
+type Load = (cursor: Cursor, paging: boolean) => Promise<Page>;
+
+export default defineComponent({
+  setup: () => ({ ArrowLeft, ArrowRight, Refresh }),
   props: {
     title: String,
     subtitle: String,
     filtered: Boolean,
-    load: Function,
-    paginated: { default: true },
-    first: { default: 0 },
+    load: { type: Function as PropType<Load>, required: true },
+    paginated: { type: Boolean, default: true },
+    first: { type: [String, Number], default: 0 },
   },
   data() {
     return {
-      rows: [],
+      rows: [] as unknown[],
       cursor: this.first,
-      next: null,
-      history: [],
+      next: null as Cursor | null,
+      history: [] as Cursor[],
       busy: false,
       error: "",
       warning: "",
@@ -88,7 +96,7 @@ export default {
   mounted() {
     this.refresh();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.generation++;
   },
   methods: {
@@ -105,9 +113,10 @@ export default {
         const result = await this.load(this.cursor, paging);
         if (seq !== this.generation) return;
         this.rows = result.rows || [];
-        this.next = result.next;
+        this.next = result.next ?? null;
         this.warning = result.warning || "";
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (seq === this.generation) {
           this.error = e.message;
           this.rows = [];
@@ -118,14 +127,15 @@ export default {
       }
     },
     forward() {
+      if (this.next == null) return;
       this.history.push(this.cursor);
       this.cursor = this.next;
       this.refresh(false, true);
     },
     previous() {
-      this.cursor = this.history.pop();
+      this.cursor = this.history.pop() ?? this.first;
       this.refresh(false, true);
     },
   },
-};
+});
 </script>

@@ -152,7 +152,7 @@ flowchart LR
 
 ### 管理台页面
 
-[查看对象存储交互原型](storage-admin.html)（本地打开，示例数据，仅演示操作）。[实现入口](../service/adminweb/src/views/Storage.vue)为「系统运维 → 对象存储」。root 可管理全部配置，其他管理员按 `admin.storage.read`、`admin.storage.write`、`admin.storage.upload` 和 `admin.media.read` 分别授权。生产页面复用 Vue 2、Element UI、`DataTable` 和 `EditDialog`。
+[查看对象存储交互原型](storage-admin.html)（本地打开，示例数据，仅演示操作）。[实现入口](../service/adminweb/src/views/Storage.vue)为「系统运维 → 对象存储」。root 可管理全部配置，其他管理员按 `admin.storage.read`、`admin.storage.write`、`admin.storage.upload` 和 `admin.media.read` 分别授权。生产页面复用 Vue 3、Element Plus、`DataTable` 和 `EditDialog`。
 
 - **业务写入目标。** 分别展示 IM 与管理后台的当前后端、地域、桶、配置版本和副本同步状态。“切换存储”只列出与业务匹配的目标，确认前展示旧值、新值、影响范围和变更原因。
 - **存储目标。** 支持新增、编辑为新版本、测试连接和查看历史引用。表单按厂商显示地域、端点、Bucket 和凭据字段。已使用的目标保留，独立标识“用于新上传”“仅历史引用”和“可切换”。

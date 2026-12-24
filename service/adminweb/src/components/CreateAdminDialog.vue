@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     :title="created ? '分配角色 · ' + form.account : '新建管理员'"
-    :visible.sync="visible"
+    v-model="visible"
     width="480px"
     :close-on-click-modal="false"
     :close-on-press-escape="!busy"
@@ -9,7 +9,7 @@
     @opened="focusAccount"
     @closed="closed"
   >
-    <el-form v-if="visible" label-position="top" @submit.native.prevent="submit">
+    <el-form v-if="visible" label-position="top" @submit.prevent="submit">
       <template v-if="!created">
         <el-form-item label="账号" for="new-admin-account" required>
           <el-input id="new-admin-account" ref="account" v-model="form.account" :disabled="busy" required />
@@ -29,7 +29,7 @@
           :disabled="busy || loading || !roles.length" />
         <span v-if="loadError" class="hint">
           {{ loadError }}
-          <el-button type="text" :disabled="busy" @click="loadRoles">重新加载</el-button>
+          <el-button link type="primary" :disabled="busy" @click="loadRoles">重新加载</el-button>
           <span v-if="!created">也可先创建账号。</span>
         </span>
         <span v-else-if="!loading && !roles.length" class="hint">暂无可分配角色</span>
@@ -51,28 +51,38 @@
   </el-dialog>
 </template>
 
-<script>
-import { api } from "../api";
+<script lang="ts">
+import type { Account, RoleOption } from "../types";
+import { ElMessage, type InputInstance } from "element-plus";
+import { useTemplateRef, defineComponent } from "vue";
+import { api, asError } from "../api";
 import { listAssignableRoles } from "../adminRoles";
 import RoleSelect from "./RoleSelect.vue";
 
 const blankForm = () => ({ account: "", password: "", role: "", reason: "" });
 
-export default {
+export default defineComponent({
+  emits: ["created"],
+  setup: () => ({
+    accountRef: useTemplateRef<InputInstance>("account"),
+    passwordRef: useTemplateRef<InputInstance>("password"),
+    reasonRef: useTemplateRef<InputInstance>("reason"),
+  }),
   components: { RoleSelect },
   data: () => ({
     visible: false,
     busy: false,
     form: blankForm(),
-    roles: [],
+    roles: [] as RoleOption[],
     loading: false,
     loadError: "",
-    created: null,
+    created: null as Partial<Account> | null,
+    trigger: null as HTMLElement | null,
     error: "",
   }),
   methods: {
     open() {
-      this.trigger = document.activeElement;
+      this.trigger = document.activeElement as HTMLElement | null;
       this.form = blankForm();
       this.created = null;
       this.error = "";
@@ -81,7 +91,7 @@ export default {
       this.loadRoles();
     },
     focusAccount() {
-      if (!this.$el.contains(document.activeElement)) this.$refs.account?.focus();
+      this.accountRef?.focus();
     },
     closed() {
       this.form.password = "";
@@ -96,7 +106,8 @@ export default {
         if (draft !== this.form) return;
         this.roles = roles;
         if (!roles.some(role => role.id === draft.role)) draft.role = "";
-      } catch (e) {
+      } catch (cause) {
+        const e = asError(cause);
         if (draft === this.form) this.loadError = "角色列表加载失败，" + e.message;
       } finally {
         if (draft === this.form) this.loading = false;
@@ -104,29 +115,29 @@ export default {
     },
     validate() {
       const { account, password, role, reason } = this.form;
-      const bytes = value => new TextEncoder().encode(value).length;
+      const bytes = (value: string) => new TextEncoder().encode(value).length;
       if (!this.created) {
         if (!/^[A-Za-z0-9_]{3,32}$/.test(account)) {
-          this.$refs.account.focus();
+          this.accountRef?.focus();
           throw Error("账号格式不正确");
         }
         const size = bytes(password);
         if (!password.trim() || size < 12 || size > 72) {
-          this.$refs.password.focus();
+          this.passwordRef?.focus();
           throw Error("密码须为 12–72 字节且不能全为空格");
         }
       }
       if (role || this.created) {
         if (!this.roles.some(item => item.id === role)) throw Error("请选择有效角色");
         if (!reason.trim() || bytes(reason.trim()) > 512) {
-          this.$refs.reason.focus();
+          this.reasonRef?.focus();
           throw Error("请填写授权原因，不能超过 512 字节");
         }
       }
     },
-    async assign(retry) {
+    async assign(retry: boolean) {
       const { role, reason } = this.form;
-      const id = this.created.id;
+      const id = this.created?.id;
       if (!id) throw Error("未返回新账号 ID，请在管理员列表中核对授权");
       // A lost response may already have applied the grant. Never overwrite another change.
       if (retry) {
@@ -154,8 +165,9 @@ export default {
         }
         if (this.form.role) await this.assign(retry);
         this.visible = false;
-        this.$message.success(this.form.role ? "管理员已创建并授权" : "管理员已创建");
-      } catch (e) {
+        ElMessage.success(this.form.role ? "管理员已创建并授权" : "管理员已创建");
+      } catch (cause) {
+        const e = asError(cause);
         this.error = this.created ? "未能确认角色授权。" + e.message : e.message;
         if (this.created && e.source === "permission" && e.code === 10002) {
           this.error = "所选角色已不可用，请重新选择";
@@ -167,7 +179,7 @@ export default {
       }
     },
   },
-};
+});
 </script>
 <style scoped>
 .created-notice { margin-bottom: 16px; }
