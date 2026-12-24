@@ -1936,3 +1936,140 @@ test("role permissions remain read-only for non-root administrators", async ({ p
   await expect(page.getByText("查看服务、队列、设备和监控")).toBeVisible();
   await expect(page.getByRole("button", { name: /新建角色|编辑|删除|恢复/ })).toHaveCount(0);
 });
+
+async function newAdminForm(page) {
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  await page.getByRole("button", { name: "新建管理员" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("账号").fill("new_admin");
+  await dialog.getByLabel("临时密码").fill("a-test-password");
+  return dialog;
+}
+
+test("new administrator validates the grant before creation and uses the returned account ID", async ({ page }) => {
+  let created;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "ListAccounts") return { accounts: created ? [account, created] : [account] };
+    if (method === "CreateAccount") {
+      created = { id: 42, account: body.account, must_change_password: true };
+      return { account: created };
+    }
+    if (method === "ListRoles") return { roles: [
+      ...response.roles, { role_id: "superadmin", name: "超级管理员" },
+      { role_id: "retired", name: "已删除", deleted: true },
+    ] };
+    return response;
+  } });
+  const dialog = await newAdminForm(page);
+  await expect(dialog.getByLabel("授权原因")).toHaveCount(0);
+  await openRoleDropdown(dialog);
+  await expect(dialog.getByText(/超级管理员|已删除|撤销角色授权/)).toHaveCount(0);
+  await dialog.getByLabel("分配角色").fill("运维");
+  await dialog.getByText("运维管理员").click();
+  const reason = dialog.getByLabel("授权原因");
+  const submit = dialog.getByRole("button", { name: "创建并授权" });
+  await reason.fill("岗".repeat(171));
+  await submit.click();
+  await expect(dialog.getByText(/不能超过 512 字节/)).toBeVisible();
+  expect(calls.some(r => r.method === "CreateAccount")).toBe(false);
+  await reason.fill("值班轮换");
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  const writes = calls.filter(r => ["CreateAccount", "SetAccountRole"].includes(r.method));
+  expect(writes.map(r => r.method)).toEqual(["CreateAccount", "SetAccountRole"]);
+  expect(Object.keys(writes[0].body).sort()).toEqual(["account", "password"]);
+  expect(writes[1].body).toEqual({ account_id: 42, role_id: "operator", expected_version: 0, reason: "值班轮换" });
+  await expect(page.locator(".admin-table tr").filter({ hasText: "new_admin" })).toContainText("运维管理员");
+});
+
+test("new administrator can skip roles and recover from an unavailable role list", async ({ page }) => {
+  let loads = 0;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "ListAccounts") return { accounts: [account] };
+    if (method === "ListRoles" && ++loads === 1)
+      return { status: { source: "permission", code: 10006, message: "no access" } };
+    if (method === "CreateAccount") return { account: { id: 55, account: body.account } };
+    return response;
+  } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const dialog = await newAdminForm(page);
+  await expect(dialog.getByLabel("分配角色")).toBeDisabled();
+  await dialog.getByRole("button", { name: "重新加载" }).click();
+  await openRoleDropdown(dialog);
+  await dialog.getByText("运维管理员").click();
+  await expect(dialog.getByLabel("授权原因")).toBeVisible();
+  await openRoleDropdown(dialog);
+  await dialog.getByText("暂不分配角色").click();
+  await expect(dialog.getByLabel("授权原因")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "创建", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.filter(r => r.method === "CreateAccount")).toHaveLength(1);
+  expect(calls.some(r => r.method === "SetAccountRole")).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("new administrator retries only the failed grant and checks for an already applied role", async ({ page }) => {
+  let writes = 0;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "ListAccounts") return { accounts: [account] };
+    if (method === "CreateAccount") return { account: { id: 91, account: body.account } };
+    if (method === "SetAccountRole") {
+      writes++;
+      return { status: { source: "gateway", code: 10005, message: "unavailable" } };
+    }
+    if (method === "GetAccountRole") return writes === 1 ? {} : { role_id: "operator", version: 1 };
+    return response;
+  } });
+  const dialog = await newAdminForm(page);
+  await openRoleDropdown(dialog);
+  await dialog.getByText("运维管理员").click();
+  await dialog.getByLabel("授权原因").fill("临时值班");
+  await dialog.getByRole("button", { name: "创建并授权" }).click();
+  await expect(dialog.getByText(/账号已创建/)).toBeVisible();
+  await expect(dialog.getByLabel("临时密码")).toHaveCount(0);
+  await expect(dialog.getByLabel("授权原因")).toHaveValue("临时值班");
+  await expect(dialog.getByLabel("分配角色")).toHaveValue("运维管理员 · operator");
+  const retry = dialog.getByRole("button", { name: "重试授权" });
+  await retry.click();
+  await expect.poll(() => writes).toBe(2);
+  await retry.click();
+  await expect(dialog).toBeHidden();
+  expect(calls.filter(r => r.method === "CreateAccount")).toHaveLength(1);
+  expect(calls.filter(r => r.method === "GetAccountRole").map(r => r.body.account_id)).toEqual([91, 91]);
+  expect(writes).toBe(2);
+});
+
+test("new administrator never grants a role when creation is rejected", async ({ page }) => {
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "CreateAccount") return { status: { source: "admin", code: 10005, message: "already exists" } };
+    return response;
+  } });
+  const dialog = await newAdminForm(page);
+  await openRoleDropdown(dialog);
+  await dialog.getByText("运维管理员").click();
+  await dialog.getByLabel("授权原因").fill("交接");
+  await dialog.getByRole("button", { name: "创建并授权" }).click();
+  await expect(dialog.getByText(/already exists/)).toBeVisible();
+  await expect(dialog.getByLabel("账号")).toHaveValue("new_admin");
+  expect(calls.some(r => r.method === "SetAccountRole")).toBe(false);
+});
+
+test("new administrator retry does not overwrite a concurrent role change", async ({ page }) => {
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "ListAccounts") return { accounts: [account] };
+    if (method === "CreateAccount") return { account: { id: 90, account: body.account } };
+    if (method === "SetAccountRole") return { status: { source: "permission", code: 10003, message: "conflict" } };
+    if (method === "GetAccountRole") return { role_id: "support", version: 1 };
+    return response;
+  } });
+  const dialog = await newAdminForm(page);
+  await openRoleDropdown(dialog);
+  await dialog.getByText("运维管理员").click();
+  await dialog.getByLabel("授权原因").fill("临时值班");
+  await dialog.getByRole("button", { name: "创建并授权" }).click();
+  await dialog.getByRole("button", { name: "重试授权" }).click();
+  await expect(dialog.getByText(/角色授权已变更/)).toBeVisible();
+  expect(calls.filter(r => r.method === "CreateAccount")).toHaveLength(1);
+  expect(calls.filter(r => r.method === "SetAccountRole")).toHaveLength(1);
+});

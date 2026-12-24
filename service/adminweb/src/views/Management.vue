@@ -2,7 +2,7 @@
   <div class="management">
     <page-header>
       <el-button v-if="root && page !== 'users'" type="primary" icon="el-icon-plus"
-        @click="page === 'admins' ? createAdmin() : editRole()">
+        @click="page === 'admins' ? $refs.creator.open() : editRole()">
         {{ page === "admins" ? "新建管理员" : "新建角色" }}
       </el-button>
     </page-header>
@@ -113,6 +113,7 @@
         </table>
       </template>
     </data-table>
+    <create-admin-dialog v-if="page === 'admins'" ref="creator" @created="refresh" />
     <edit-dialog ref="editor">
       <template #assignment="{ values, field, disabled }">
         <role-select v-model="values.assignment" :roles="field.roles" :disabled="disabled"
@@ -137,6 +138,7 @@ import { api } from "../api";
 import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
+import CreateAdminDialog from "../components/CreateAdminDialog.vue";
 import RoleSelect from "../components/RoleSelect.vue";
 import PermissionPicker from "../components/PermissionPicker.vue";
 import { permissionName } from "../rolePermissions";
@@ -151,7 +153,7 @@ const reason = {
   placeholder: "说明本次操作的原因，记录到审计日志",
 };
 export default {
-  components: { DataTable, EditDialog, ExactSearch, PermissionPicker, RoleSelect },
+  components: { DataTable, EditDialog, ExactSearch, PermissionPicker, RoleSelect, CreateAdminDialog },
   props: { page: String },
   data: () => ({
     account: "",
@@ -241,35 +243,6 @@ export default {
         this.$message.error(e.message);
       }
     },
-    createAdmin() {
-      this.$refs.editor.open(
-        "新建管理员",
-        [
-          {
-            key: "account",
-            label: "账号",
-            required: true,
-            hint: "3–32 位字母、数字或下划线",
-          },
-          {
-            key: "password",
-            label: "临时密码",
-            type: "password",
-            required: true,
-            hint: "12–72 字节，首次登录必须改密",
-          },
-        ],
-        async (v) => {
-          if (!/^[A-Za-z0-9_]{3,32}$/.test(v.account))
-            throw Error("账号格式不正确");
-          const n = new TextEncoder().encode(v.password).length;
-          if (n < 12 || n > 72) throw Error("密码须为 12–72 字节");
-          await api("CreateAccount", v);
-          this.refresh();
-        },
-        "创建",
-      );
-    },
     toggleAdmin(a) {
       this.$refs.editor.open(
         `${a.disabled ? "恢复" : "禁用"}管理员 · ${a.account}`,
@@ -299,7 +272,7 @@ export default {
           api("GetAccountRole", { account_id: a.id }),
           listAssignableRoles(),
         ]);
-        if (!trigger.isConnected || this.$refs.editor?.visible) return;
+        if (!trigger.isConnected || this.$refs.editor?.visible || this.$refs.creator?.visible) return;
         const current = binding.role_id || "";
         a.role = accountRole(current, roles);
         if (!roles.length && !current) {
