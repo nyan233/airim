@@ -8,11 +8,9 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"runtime"
 	"runtime/debug"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -29,9 +27,7 @@ var pendingListeners sync.Map
 
 type readyServer struct {
 	transport.ServerEngine
-	transport.EventDriveInter
-	ready    chan struct{}
-	stopping atomic.Bool
+	ready chan struct{}
 }
 
 func (s *readyServer) Start() error {
@@ -42,32 +38,21 @@ func (s *readyServer) Start() error {
 	return nil
 }
 
-func (s *readyServer) Stop() error {
-	s.stopping.Store(true)
-	return s.ServerEngine.Stop()
+// Wrap only Start so LittleRPC can bind its native ddio read handler.
+type readyBuilder struct {
+	transport.ServerBuilder
+	ready chan struct{}
 }
 
-func (s *readyServer) OnClose(handle func(transport.ConnAdapter, error)) {
-	s.EventDriveInter.OnClose(func(conn transport.ConnAdapter, err error) {
-		// nbio's Windows read loop can still be populating the net.OpError
-		// when Stop closes the socket. Don't format that object in onClose.
-		if runtime.GOOS == "windows" && s.stopping.Load() && err != nil {
-			err = net.ErrClosed
-		}
-		handle(conn, err)
-	})
+func (b readyBuilder) Server() transport.ServerEngine {
+	return &readyServer{ServerEngine: b.ServerBuilder.Server(), ready: b.ready}
 }
-
-type readyBuilder struct{ engine *readyServer }
-
-func (b readyBuilder) Server() transport.ServerEngine             { return b.engine }
-func (b readyBuilder) EventDriveInter() transport.EventDriveInter { return b.engine }
 
 func init() {
 	transport.Manager.RegisterServerEngine(listenNetwork, func(config transport.NetworkServerConfig) transport.ServerBuilder {
 		ready, _ := pendingListeners.Load(config.Addrs[0])
-		builder := transport.NewNBioBaseServer("tcp", config)
-		return readyBuilder{engine: &readyServer{ServerEngine: builder.Server(), EventDriveInter: builder.EventDriveInter(), ready: ready.(chan struct{})}}
+		builder := transport.Manager.GetServerEngine(transport.DDIOTCP)(config)
+		return readyBuilder{ServerBuilder: builder, ready: ready.(chan struct{})}
 	})
 }
 
@@ -163,6 +148,8 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	if _, loaded := pendingListeners.LoadOrStore(bind, ready); loaded {
 		return fmt.Errorf("already creating an RPC listener on %s", bind)
 	}
+	// LittleRPC constructs the transport in Service, after registration.
+	defer pendingListeners.Delete(bind)
 	active := newDrain()
 	options := []server.Option{
 		server.WithNetwork(listenNetwork),
@@ -186,7 +173,6 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 		server.WithLogger(logging.NewLittlerpcLogger()),
 	)
 	s := server.New(options...)
-	pendingListeners.Delete(bind)
 	rpcHandler := handler
 	if wrapper, ok := handler.(interface{ RPCHandler() any }); ok {
 		rpcHandler = wrapper.RPCHandler()
