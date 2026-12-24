@@ -1,6 +1,6 @@
 # IM 客户端核心库设计
 
-Go 核心库负责网关请求、连接、事件、消息同步和设备密钥协议。运行时只在内存中维护协议状态，设备数据由各客户端自行管理。Go TUI 直接导入核心库。Flutter 原生端通过 C 接口交换 PB 字节，浏览器通过 WASM 使用同一套 PB 契约。
+Go 核心库负责网关请求、连接、事件、消息同步和设备密钥协议。运行时只在内存中维护协议状态，设备数据由各客户端自行管理。Go TUI 直接导入核心库。Flutter 原生端通过 C 接口交换 PB 字节，[IM Web](../client/web/src/core/core.ts) 用 TypeScript 实现同一套消息、通知和会话 PB 契约。其他宿主可以单独构建 Go WASM 绑定。
 
 Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打包 arm64-v8a / x86_64 的 `libairim.so`；iOS 将 Go 静态库链接到应用，从进程解析相同的 C ABI。移动端以生命周期事件调用 `runtime/SetActive`，回到前台自动恢复连接和同步；尚未接入 APNs / FCM 后台推送。平台构建、系统选择器和设备连接方式见 [移动客户端说明](../client/mobile/README.md)。
 
@@ -35,7 +35,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 | --- | --- |
 | [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立的 Dart isolate 中操作 SQLite。`device_state` 和 `failed_messages` 在同一事务中更新。首次打开旧设备时导入原 PB 文件并复用失败记录，保留旧文件。 |
 | [Go TUI](../client/internal/statefile/file.go) | 使用独立的私有 PB 文件，`-state ""` 可关闭持久化。 |
-| [浏览器](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |
+| [IM Web](../client/web/src/core/vault.ts) | Web Crypto 加密会话和待发队列，存入 IndexedDB。 |
+| [独立 WASM 绑定](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |
 | 其他宿主 | 可只处理请求和事件，也可用宿主已有的存储系统恢复会话。 |
 
 具体接入方式见 [Go、C ABI 与 WASM 示例](../client/README.md#go-库)。
@@ -111,7 +112,7 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 
 `runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心通过 `user/ApplyAvatarUpload` 获取 `media` 预留的头像 ID、写入凭证和加密参数，在本地加密后向 `storage` 发起 PUT。成功后调用 `user/SetAvatar` 提交 `avatar_file_id`，更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，文件请求不携带会话令牌，不跟随重定向。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG，GIF 保留全部原始帧。资料中的 `avatar_url` 指向公开的静态 JPEG 缩略图。带 `avatar_user_id` 和 `resource_id` 访问 `media/Get` 可取得当前头像原件的下载及解密参数。
 
-`local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。Flutter 和 TUI 通过 `Runtime.Invoke` 调用 `media/PreUpload`，IM Web 也使用同一入口。Go 核心保管预上传返回的凭证和普通附件的 AES 参数，向宿主返回文件 ID、上传 ID、截止时间与续传帧号。宿主按 `next_chunk` 继续调用 `media/UploadChunk`。核心组合加密帧，按分片签名 URL 上传并保存 ETag，在 `media/CompleteUpload` 一次交还回执。
+`local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。Flutter 和 TUI 通过 `Runtime.Invoke` 调用 `media/PreUpload`，[IM Web](../client/web/src/core/transfer.ts) 直接请求相同的媒体授权，用 Web Crypto 实现相同的分帧格式。Go 核心保管预上传返回的凭证和普通附件的 AES 参数，向宿主返回文件 ID、上传 ID、截止时间与续传帧号。宿主按 `next_chunk` 继续调用 `media/UploadChunk`。核心组合加密帧，按分片签名 URL 上传并保存 ETag，在 `media/CompleteUpload` 一次交还回执。
 
 下载时先按消息、动态或头像上下文调用 `media/Get`。`media/DownloadChunk` 是宿主到 Go 核心的本地调用。核心用短时预签名 URL 发送 Range 请求，过期后带原上下文重新申请并校验文件身份，保留分片进度和摘要。默认对象域为 `https://objects.<IM 域名后缀>`，使用私有 IPv4 的默认 HTTPS 入口时，对象地址为同一 IP 的 HTTPS 9443 端口。自定义域使用 `RuntimeOptions.ObjectOrigin`。Web 从站点配置读取对象域。详见[文件传输](STORAGE.md)。
 

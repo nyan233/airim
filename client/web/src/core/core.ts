@@ -1,0 +1,431 @@
+import {
+  create,
+  equals,
+  fromBinary,
+  type DescMessage,
+  type DescMethodUnary,
+  type MessageInitShape,
+} from '@bufbuild/protobuf'
+import {
+  ConversationStateSchema,
+  GreetingDismissalSchema,
+  GreetingSchema,
+  PendingApplicationSchema,
+  PendingSendSchema,
+  RuntimeStateSchema,
+  type ConversationState,
+  type PendingSend,
+  type RuntimeState,
+} from '../generated/client/runtime_pb'
+import { contact, State, type Contact } from '../generated/contact/api_pb'
+import { group } from '../generated/group/api_pb'
+import { message, NotificationHintSchema, type Entry } from '../generated/message/api_pb'
+import { user } from '../generated/user/api_pb'
+import { request, RpcError } from './client'
+import { hex, subscribe } from './network'
+import { persist, type Resume } from './vault'
+
+type Target = { peerId?: bigint; groupId?: string }
+const id = () => hex(crypto.getRandomValues(new Uint8Array(16)))
+const now = () => BigInt(Math.floor(Date.now() / 1000))
+
+// The view reads the current state. Only the core mutates messages and durable queues.
+export class Core {
+  readonly state: RuntimeState
+  private readonly lifetime = new AbortController()
+  readonly signal = this.lifetime.signal
+  private readonly save: ReturnType<typeof persist>
+  private tail = Promise.resolve()
+  private dirty = new Map<string, { target: Target; check: boolean }>()
+  private flush?: ReturnType<typeof setTimeout>
+  onChange?: () => void
+  onTemporary?: () => void
+  onConnection?: (online: boolean) => void
+  onGroups?: () => void
+  onError?: (error: unknown) => void
+  onFailed?: (pending: PendingSend, error: unknown) => void
+
+  constructor(sessionId: string, saved?: Resume) {
+    this.state =
+      saved?.state ?? create(RuntimeStateSchema, { gatewayEndpoint: location.origin, deviceInstanceId: id() })
+    this.save = persist(sessionId, () => this.onTemporary?.(), saved?.bytes)
+  }
+
+  rpc<I extends DescMessage, O extends DescMessage>(
+    method: DescMethodUnary<I, O>,
+    input: MessageInitShape<I>,
+  ) {
+    return request(method, input, this.state.session?.sessionToken ?? '', this.signal)
+  }
+
+  private serial<T>(run: () => Promise<T>) {
+    const next = this.tail.then(() => {
+      this.signal.throwIfAborted()
+      return run()
+    })
+    this.tail = next.then(
+      () => {},
+      () => {},
+    )
+    return next
+  }
+
+  async login(account: string, password: string) {
+    const session = await this.rpc(user.method.login, {
+      account,
+      password,
+      deviceInstanceId: this.state.deviceInstanceId,
+    })
+    if (
+      !session.sessionToken ||
+      !session.profile ||
+      session.profile.id <= 0n ||
+      !session.deviceId ||
+      !session.deviceKey ||
+      !session.mqttTopic ||
+      !session.mqttUrl ||
+      session.expiresAt <= now()
+    )
+      throw new Error('登录响应缺少设备信息')
+    this.state.session = session
+    this.state.ownerId = session.profile.id
+    await this.save(this.state)
+  }
+
+  start() {
+    const session = this.state.session!
+    let bindTimer: ReturnType<typeof setTimeout>
+    let delay = 1000
+    const refresh = () => {
+      void this.contacts().catch(this.onError)
+      void this.sync().catch(this.onError)
+    }
+    let connection = 0
+    const bind = async (version: number) => {
+      try {
+        await this.rpc(group.method.bindSubscriptions, {})
+        if (version === connection && !this.signal.aborted) refresh()
+      } catch (e) {
+        if (version !== connection || this.signal.aborted) return
+        this.onError?.(e)
+        bindTimer = setTimeout(() => bind(version), delay)
+        delay = Math.min(delay * 2, 30000)
+      }
+    }
+    subscribe(
+      session,
+      this.signal,
+      (online) => {
+        this.onConnection?.(online)
+        clearTimeout(bindTimer)
+        connection++
+        if (online) {
+          delay = 1000
+          void bind(connection)
+        }
+      },
+      ({ eventType, schemaVersion, payload }) => {
+        if (schemaVersion !== 1) return
+        if (eventType.startsWith('contact.')) void this.contacts().catch(this.onError)
+        if (eventType === 'group.membership.changed') {
+          this.onGroups?.()
+          void this.sync().catch(this.onError)
+        }
+        if (eventType.startsWith('message.')) {
+          const hint = fromBinary(NotificationHintSchema, payload)
+          const targets: Target[] = hint.updates.length ? hint.updates : [hint]
+          for (const target of targets) {
+            if (!target.peerId && !target.groupId) continue
+            const key = target.groupId ? 'g:' + target.groupId : String(target.peerId)
+            const check = eventType === 'message.revoked' || !!this.dirty.get(key)?.check
+            this.dirty.set(key, { target, check })
+          }
+          // Merge bursts while waiting for an active sync, without losing a revocation.
+          this.flush ??= setTimeout(() => {
+            void this.serial(async () => {
+              this.flush = undefined
+              const chats = [...this.dirty.values()]
+              this.dirty.clear()
+              for (const { target, check } of chats) await this.pull(target, check).catch(this.onError)
+            }).catch(this.onError)
+          }, 25)
+        }
+      },
+    )
+    const timer = setInterval(refresh, 60000)
+    this.signal.addEventListener(
+      'abort',
+      () => {
+        clearInterval(timer)
+        clearTimeout(this.flush)
+        clearTimeout(bindTimer)
+      },
+      { once: true },
+    )
+  }
+
+  close() {
+    this.lifetime.abort()
+    return this.tail
+  }
+
+  async logout() {
+    try {
+      await this.rpc(user.method.logout, {})
+    } finally {
+      await this.close()
+    }
+  }
+
+  applyContact(contactId: bigint) {
+    return this.serial(async () => {
+      const queue = this.state.pendingApplications
+      let pending = queue.find((p) => p.contactId === contactId)
+      if (!pending) {
+        pending = create(PendingApplicationSchema, { contactId, requestId: id() })
+        queue.push(pending)
+        await this.save(this.state)
+      }
+      let rejection: RpcError | undefined
+      try {
+        await this.rpc(contact.method.apply, { contactId, requestId: pending.requestId })
+      } catch (e) {
+        if (
+          !(e instanceof RpcError) ||
+          !['user', 'contact'].includes(e.status.source) ||
+          e.status.code < 10000 ||
+          e.status.code > 20000
+        )
+          throw e
+        rejection = e
+      }
+      queue.splice(queue.indexOf(pending), 1)
+      await this.save(this.state)
+      if (rejection) throw rejection
+    })
+  }
+
+  private async list(state: State) {
+    const rows: Contact[] = []
+    let afterPeerId = 0n
+    for (;;) {
+      const page = await this.rpc(contact.method.list, { state, afterPeerId, limit: 100 })
+      rows.push(...page.contacts)
+      if (!page.nextPeerId) return rows
+      if (page.nextPeerId <= afterPeerId) throw new Error('通讯录分页异常')
+      afterPeerId = page.nextPeerId
+    }
+  }
+
+  contacts() {
+    return this.serial(async () => {
+      const [contacts, applications] = await Promise.all([
+        this.list(State.ACCEPTED),
+        this.list(State.PENDING),
+      ])
+      const { ownerId, dismissedGreetings } = this.state
+      const greetings = []
+      for (const c of contacts) {
+        const { peerId, applicationVersion, acceptedAtMs } = c
+        if (
+          !c.canGreet ||
+          c.requestedBy !== ownerId ||
+          c.state !== State.ACCEPTED ||
+          !applicationVersion ||
+          !acceptedAtMs ||
+          dismissedGreetings.some(
+            (d) => d.ownerId === ownerId && d.peerId === peerId && d.applicationVersion >= applicationVersion,
+          )
+        )
+          continue
+        const { preferences } = await this.rpc(user.method.getConversationPreferences, { peerId })
+        if (preferences?.hidden || preferences?.blocked) continue
+        const { profile } = await this.rpc(user.method.getProfile, { userId: peerId })
+        if (profile && !profile.isBot)
+          greetings.push(create(GreetingSchema, { peerId, applicationVersion, acceptedAtMs }))
+      }
+      Object.assign(this.state, { contacts, applications, greetings })
+      for (const g of greetings) {
+        const chat = this.state.conversations.find((c) => c.peerId === g.peerId)
+        if (chat?.messages.some((m) => m.sentAtMs >= g.acceptedAtMs)) this.dismiss(g.peerId)
+      }
+      await this.save(this.state)
+      this.onChange?.()
+    })
+  }
+
+  private dismiss(peerId: bigint) {
+    const { greetings, dismissedGreetings, ownerId } = this.state
+    const greeting = greetings.find((g) => g.peerId === peerId)
+    if (!greeting) return
+    this.state.greetings = greetings.filter((g) => g !== greeting)
+    const prior = dismissedGreetings.find((d) => d.peerId === peerId && d.ownerId === ownerId)
+    if (prior) prior.applicationVersion = greeting.applicationVersion
+    else
+      dismissedGreetings.push(
+        create(GreetingDismissalSchema, { ownerId, peerId, applicationVersion: greeting.applicationVersion }),
+      )
+  }
+
+  openPrivate(peerId: bigint) {
+    return this.serial(async () => {
+      this.dismiss(peerId)
+      await this.save(this.state)
+      this.onChange?.()
+    })
+  }
+
+  private chat({ peerId = 0n, groupId = '' }: Target) {
+    if (peerId > 0n === !!groupId || peerId < 0n) throw new Error('会话目标无效')
+    const chats = this.state.conversations
+    const existing = chats.find((c) => c.peerId === peerId && c.groupId === groupId)
+    if (existing) return existing
+    const row = create(ConversationStateSchema, { peerId, groupId })
+    chats.push(row)
+    return row
+  }
+
+  private merge(chat: ConversationState, entry: Entry) {
+    const rows = chat.messages
+    let i = rows.length
+    while (i > 0 && rows[i - 1].msgId >= entry.msgId) i--
+    if (rows[i]?.msgId !== entry.msgId) rows.splice(i, 0, entry)
+    else if (!rows[i].revokedAtMs || entry.revokedAtMs) rows[i] = entry
+    if (
+      chat.peerId &&
+      this.state.greetings.some((g) => g.peerId === chat.peerId && entry.sentAtMs >= g.acceptedAtMs)
+    )
+      this.dismiss(chat.peerId)
+  }
+
+  send(value: MessageInitShape<typeof PendingSendSchema>, once: boolean) {
+    return this.serial(async () => {
+      const pending = create(PendingSendSchema, value)
+      const queue = this.state.pendingSends
+      const prior = queue.find(
+        (p) =>
+          p.clientMsgId === pending.clientMsgId &&
+          p.peerId === pending.peerId &&
+          p.groupId === pending.groupId,
+      )
+      if (prior && (once || !equals(PendingSendSchema, prior, pending))) throw new Error('消息标识冲突')
+      if (!prior && !once) {
+        queue.push(pending)
+        await this.save(this.state)
+      }
+      await this.deliver(prior ?? pending)
+    })
+  }
+
+  private async deliver(pending: PendingSend) {
+    const { peerId, groupId, clientMsgId, kind, content } = pending
+    let rejection: RpcError | undefined
+    try {
+      const reply = await this.rpc(message.method.send, { peerId, groupId, clientMsgId, kind, content })
+      if (!reply.message || reply.message.msgId <= 0n || reply.message.clientMsgId !== clientMsgId)
+        throw new Error('消息确认无效')
+      this.merge(this.chat(pending), reply.message)
+    } catch (e) {
+      if (!(e instanceof RpcError) || e.expired || !e.definitive) throw e
+      rejection = e
+    }
+    this.state.pendingSends = this.state.pendingSends.filter((p) => p !== pending)
+    await this.save(this.state)
+    if (rejection) {
+      this.onFailed?.(pending, rejection)
+      throw rejection
+    }
+    this.onChange?.()
+  }
+
+  revoke(target: Target, msgId: bigint) {
+    return this.serial(async () => {
+      const reply = await this.rpc(message.method.revoke, { ...target, msgId })
+      if (reply.message?.msgId !== msgId || !reply.message.revokedAtMs || reply.message.content)
+        throw new Error('撤回确认无效')
+      this.merge(this.chat(target), reply.message)
+    })
+  }
+
+  sync() {
+    return this.serial(async () => {
+      for (const pending of [...this.state.pendingSends]) {
+        try {
+          await this.deliver(pending)
+        } catch (e) {
+          this.onError?.(e)
+          this.signal.throwIfAborted()
+        }
+      }
+      const targets: Target[] = []
+      let afterConversationId = 0n
+      for (;;) {
+        const page = await this.rpc(message.method.listConversations, { afterConversationId, limit: 50 })
+        targets.push(...page.conversations)
+        if (!page.nextConversationId) break
+        if (page.nextConversationId <= afterConversationId) throw new Error('会话分页异常')
+        afterConversationId = page.nextConversationId
+      }
+      let afterGroupId = ''
+      for (;;) {
+        const page = await this.rpc(message.method.listGroupConversations, { afterGroupId, limit: 50 })
+        targets.push(...page.conversations)
+        if (!page.nextGroupId) break
+        if (page.nextGroupId <= afterGroupId) throw new Error('群会话分页异常')
+        afterGroupId = page.nextGroupId
+      }
+      for (const target of targets) {
+        try {
+          await this.pull(target)
+        } catch (e) {
+          this.onError?.(e)
+          this.signal.throwIfAborted()
+        }
+      }
+    })
+  }
+
+  private async pull(key: Target, check = true) {
+    const chat = this.chat(key)
+    const target = { peerId: chat.peerId, groupId: chat.groupId }
+    for (;;) {
+      if (chat.confirmedCursor < chat.cursor) {
+        const ack = await this.rpc(message.method.confirmSync, { ...target, syncedThrough: chat.cursor })
+        if (ack.syncedThrough < chat.cursor) throw new Error('会话确认游标异常')
+        chat.confirmedCursor = chat.cursor
+      }
+      const page = await this.rpc(message.method.sync, { ...target, after: chat.cursor, limit: 50 })
+      if (!page.messages.length && !page.hasMore) break
+      let last = chat.cursor
+      for (const row of page.messages) {
+        if (row.msgId <= last) throw new Error('消息顺序异常')
+        last = row.msgId
+      }
+      if (last === chat.cursor || page.cursor !== last) throw new Error('会话同步游标异常')
+      for (const row of page.messages) this.merge(chat, row)
+      chat.cursor = last
+      await this.save(this.state)
+      this.onChange?.()
+    }
+    if (check) await this.checkRevocations(chat, target)
+    const read = await this.rpc(message.method.getReadState, target)
+    chat.ownRead = read.own
+    chat.peerRead = read.peer
+    this.onChange?.()
+  }
+
+  private async checkRevocations(chat: ConversationState, target: Target) {
+    const ids = chat.messages.filter((m) => !m.revokedAtMs).map((m) => m.msgId)
+    for (let i = 0; i < ids.length; i += 100) {
+      const reply = await this.rpc(message.method.checkStatus, { ...target, msgIds: ids.slice(i, i + 100) })
+      for (const status of reply.messages) {
+        if (!status.revokedAtMs) continue
+        const row = chat.messages.find((m) => m.msgId === status.msgId)
+        if (row) {
+          row.revokedAtMs = status.revokedAtMs
+          row.content = undefined
+        }
+      }
+    }
+  }
+}

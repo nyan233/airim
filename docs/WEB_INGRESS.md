@@ -65,7 +65,7 @@ Traefik 到各上游的箭头都经过对应的 [Swarm VIP](https://docs.docker.
 
 **为什么还要排除管理前缀。** [admin](../pb/admin/api.proto) 也有 `biz/external` 方法。若 IM 域放行整个 `/api/`，管理请求就能绕过运维网段限制。入口只隔离这一个命名空间。普通方法由 [gateway](../infra/service/gateway/gateway.go) 检查 HTTP 方法、[PB 目录与可见性](../infra/service/gateway/catalog.go)和凭据。未知、内部、基础设施方法和仅绑定专用路径的 Raw 方法在 gateway 被拒绝。新增普通业务服务无需维护 Traefik 服务名单。
 
-**客户端地址。** [IM Worker](../client/web/src/core/worker.ts) 以 `location.origin` 为网关根地址，原生端、TUI 和机器人可使用 `https://im.example.com`。[管理台](../service/adminweb/src/api.js) 访问同源 `/api/admin/` 和 `/grafana/`。Dashboard、内部 RPC 和 Grafana 直连端口均不对外开放。
+**客户端地址。** [IM Web](../client/web/src/core/client.ts) 以 `location.origin` 为网关根地址，原生端、TUI 和机器人可使用 `https://im.example.com`。[管理台](../service/adminweb/src/api.js) 访问同源 `/api/admin/` 和 `/grafana/`。Dashboard、内部 RPC 和 Grafana 直连端口均不对外开放。
 
 ## 存储管理与文件传输
 
@@ -306,23 +306,23 @@ host = "admin.example.com"
 redirect_from = ["/"]
 ```
 
-**路径分发。** Traefik 将域名根路径和 `/static/` 下的请求原样转给 `web`。`web` 先按 Host 限定可用站点，再按完整路径段选择站点，去掉前缀后只在该站点目录内查找。例如 `/static/imweb/runtime/airim.wasm` 对应 `/srv/web/imweb/runtime/airim.wasm`。站点根路径返回自己的 `index.html`。仅域名根路径和缺少末尾斜杠的站点入口跳转到规范路径，保留查询串，Location 不附带片段，以[保留原有 hash 书签](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.2)。
+**路径分发。** Traefik 将域名根路径和 `/static/` 下的请求原样转给 `web`。`web` 先按 Host 限定可用站点，再按完整路径段选择站点，去掉前缀后只在该站点目录内查找。例如 `/static/imweb/index.html` 对应 `/srv/web/imweb/index.html`。站点根路径返回自己的 `index.html`。仅域名根路径和缺少末尾斜杠的站点入口跳转到规范路径，保留查询串，Location 不附带片段，以[保留原有 hash 书签](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.2)。
 
 **增加站点。** 例如在 IM 域添加 `/static/docs/`，将产物放到独立目录，在 `web.toml` 追加 `[[sites]]` 并发布 `web`。Traefik 无需改动。每个域名最多指定一个根路径跳转目标。IM 与管理台继续分域，因为[仅路径不同的页面仍然同源](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy)。在 IM 域请求 `/static/adminweb/`，`web` 找不到该 Host 下的站点，返回 404。
 
 ### 站点构建
 
-两个前端独立构建，按站点设置 [Vite base](https://vite.dev/guide/build.html#public-base-path)。构建上下文使用干净的输出目录，最终将两份产物打包到同一 `web` 镜像。下表是 Vite 构建阶段的参数，IM 需先准备 Go WASM 和生成代码。
+两个前端独立构建，按站点设置 [Vite base](https://vite.dev/guide/build.html#public-base-path)。构建上下文使用干净的输出目录，最终将两份产物打包到同一 `web` 镜像。下表是 Vite 构建阶段的参数，IM 在构建前从 PB 生成 TypeScript 类型。
 
 | 项目 | 生产构建参数 | 镜像内目录 |
 | --- | --- | --- |
-| [IM Web](../client/web/vite.config.ts) | `vite build --base=/static/imweb/` | `client/web/dist/` → `/srv/web/imweb/` |
+| [IM Web](../client/web/vite.config.ts) | `npm run build -- --base=/static/imweb/` | `client/web/dist/` → `/srv/web/imweb/` |
 | [管理台](../service/adminweb/vite.config.js) | `vite build --base=/static/adminweb/` | `service/adminweb/dist/` → `/srv/web/adminweb/` |
 
-- **IM 启动。** [构建脚本](../client/web/scripts/build-core.mjs)用同一 Go 工具链生成 `airim.wasm` 和 `wasm_exec.js`。[Worker](../client/web/src/core/worker.ts) 通过 `import.meta.env.BASE_URL` 加载 `/static/imweb/runtime/<版本>/` 下的文件。WASM 返回 [`application/wasm`](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/instantiateStreaming_static)。页面允许同源 Worker 和 `blob:` 图片预览，[Worker 自身的 CSP](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy) 允许 [WASM 编译](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src#allowing_webassembly_execution)、同源 API、文件域和显式的 WSS 地址。
+- [IM 通信核心](../client/web/src/core/core.ts) 随登录页加载，通过同源 API 登录后按需加载 MQTT。CSP 允许同源脚本、API、配置的对象存储和 WebSocket 地址以及本地预览所需的图片来源。
 - **管理台。** 保留[管理台的安全响应头](../infra/cmd/webserver/main.go)，仅在管理台启用监控时给其首页注入 `airim-monitor` 标记，供[监控菜单](../service/adminweb/src/monitor.js)读取。按站点配置 CSP，支持[后台文件操作](../service/adminweb/src/views/Storage.vue)。切换后 Grafana 不依赖 Node 代理。
 - **静态文件。** 只接受 GET 和 HEAD。配置中重叠的前缀、同域重复入口和缺少首页的站点在启动时拒绝加载。按完整路径段匹配，禁止目录列表和跨目录访问。未登记的站点、错误的 Host 和缺失的资源返回 404，禁止回退到其他站点。内部 `/healthz` 检查各站点首页和关键资源。容器不持有证书、会话密钥或 RPC 凭据。
-- **缓存与发布。** 支持 ETag、304、预压缩和 `Vary: Accept-Encoding`。首页和未版本化的运行时每次重新验证，仅不可变资源长缓存。多副本发布前让 Worker 引用 `/static/imweb/runtime/<版本>/` 下的配套文件。当前镜像仅带当次产物。跨版本滚动时，来自不同副本的首页和资源可能不匹配。要求无中断时需先分发两个版本的资源，或将整批新副本就绪后再切换流量。
+- **缓存与发布。** 支持 ETag、304、预压缩和 `Vary: Accept-Encoding`。IM 的 JS 和 CSS 提供 Brotli 和 gzip 版本。首页每次重新验证，文件名含内容哈希的资源长缓存。当前镜像仅带当次产物。跨版本滚动时，来自不同副本的首页和资源可能不匹配。要求无中断时需先分发两个版本的资源，或将整批新副本就绪后再切换流量。
 
 ## 代理契约与部署
 
@@ -367,13 +367,13 @@ AIRIM_GRAFANA_PUBLIC_URL=https://admin.example.com/grafana/
 
 - 两站分别登录、刷新和退出。IM 域不能访问管理 API、管理页面和 Grafana。非运维网不能打开管理域。内部 RPC 保持不可达，401、429、503 及请求 ID 原样可见。
 - 在不修改 Traefik 配置的情况下，同域增加静态站点、登记一个普通业务 RPC 并读取一种新对象。核对站点由 `web` 选择、方法由 gateway 选择、对象由 S3 Gateway 授权。
-- 验证 `/static/imweb`、`/static/adminweb` 和两个站点根路径跳转。检查资源路径、WASM、管理台字体及两站 CSP。错误域名、相似前缀、越界路径和缺失资源均不得返回站点内容。
+- 验证 `/static/imweb`、`/static/adminweb` 和两个站点根路径跳转。检查资源路径、压缩协商、管理台字体及两站 CSP。错误域名、相似前缀、越界路径和缺失资源均不得返回站点内容。
 - 对 Raw 方法验证空请求、XML、重复查询参数、含空白的签名 JSON、非 UTF-8 二进制和多值头。校验大小限制、非法响应、混合版本注册和默认 API 路径拒绝。确认普通 JSON 方法保留原有会话校验和错误契约。
 - 登录成功的同一响应包含原 JSON 与监控 Cookie。登录失败即使 HTTP 为 200 也不发新 Cookie。跨站请求不能写入或清除 Cookie。检查 Cookie 只发往管理域的 `/grafana/`，改密成功后旧凭据失效，退出登录时清除 Cookie。
 - 登录与改密分别验证 24 小时有效期。Cookie 和原 Session 的 `expires_at` 一致，访问看板不延长截止时间，到期后返回 401。
 - 点击看板只触发直接导航，URL 不含会话凭据。看板首次加载、资源和数据查询全部先鉴权。验证普通管理 API 不接受监控 Cookie，回调身份头只传给 Grafana。覆盖同一浏览器多标签页换账号的情形。
 - 在 IM 域和管理域请求 `/internal/grafana/auth` 均无匹配路由。对象域的任何路径都不能到达 gateway。IM 域的 `/api/admin/` 在入口被排除。管理域的 `/api/admin/GrafanaAuth` 在 gateway 被拒绝，不能触发 RPC。gateway 拒绝非入口网络直接调用回调。外部提交的用户、角色或组织头不能改变身份。非入口容器即使能连到 Grafana，也不能凭这些头登录。
-- 看板打开期间退出管理台，下一次查询应返回 401。验证无 Cookie、过期、禁用、撤权、业务失败却返回 HTTP 200、身份缺失、限流和鉴权超时均不放行。将 Editor 降级为 Viewer，下一次请求应只读。管理员可按角色查看看板和日志。IM 冷启动能加载 Worker 和 WASM，跨版本刷新无资源 404。
+- 看板打开期间退出管理台，下一次查询应返回 401。验证无 Cookie、过期、禁用、撤权、业务失败却返回 HTTP 200、身份缺失、限流和鉴权超时均不放行。将 Editor 降级为 Viewer，下一次请求应只读。管理员可按角色查看看板和日志。IM 冷启动能登录并建立 MQTT 连接，跨版本刷新无资源 404。
 - 两账号使用 WSS 收发、断线补拉。持续连接期间滚动更新 `web` 并回滚，原 WSS 连接保持在线，各副本均可提供两个站点。另测入口节点下线后的重连峰值、补拉结果与消息延迟。
 - 两站实测 CORS 预检、小文件单片上传与超过 6 MiB 的多片上传。覆盖断点续传、错片、缺片、过期重签、确认后重放上传地址、Range 下载及公开资源只读。核对浏览器能读取 ETag，未确认文件不可公开读取。
 - 外部无法直连 5538、8333、8080、17748 或 3000。storage 不监听 8081，gateway 拒绝 `/api/storage/*`。私有对象缺签名、过期或更换对象键均失败，业务撤权后拒绝续签。确认预检成功后匿名 PUT 仍被拒绝，桶级操作与覆盖写入不可用。核对私有响应的 `Cache-Control`，日志不含签名。
@@ -384,4 +384,4 @@ AIRIM_GRAFANA_PUBLIC_URL=https://admin.example.com/grafana/
 
 [启动配置](../infra/deploy/traefik/traefik.toml)声明 443、内部健康检查和 File Provider。[动态配置](../infra/deploy/traefik/routes.toml)集中定义七条路由、五个上游、证书和中间件。域名及运维网段由 Traefik 进程环境变量渲染。配置文件与证书的变更通过更新 `AIRIM_CONFIG_REVISION` 发布。
 
-[Web 镜像](../infra/deploy/web.Dockerfile)打包两套页面和配套的 Go WASM。[本地开发](../infra/deploy/traefik/local.toml)在回环地址提供静态页面和 API，叠加 [S3 配置](../infra/deploy/compose.s3.yaml) 后还提供对象入口。域名、证书、监控和对象签名配置见[部署说明](../infra/deploy/README.md)。
+[Web 镜像](../infra/deploy/web.Dockerfile)打包两套页面和配套静态资源。[本地开发](../infra/deploy/traefik/local.toml)在回环地址提供静态页面和 API，叠加 [S3 配置](../infra/deploy/compose.s3.yaml) 后还提供对象入口。域名、证书、监控和对象签名配置见[部署说明](../infra/deploy/README.md)。

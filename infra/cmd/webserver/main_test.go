@@ -11,7 +11,7 @@ func TestSites(t *testing.T) {
 	var s sites
 	for _, host := range []string{"im", "admin"} {
 		dir := t.TempDir()
-		for name, data := range map[string]string{"index.html": "<head></head>" + host, "x.js": "source", "x.js.br": "compressed", "x.wasm": "wasm"} {
+		for name, data := range map[string]string{"index.html": "<head></head>" + host, "x.js": "source", "x.js.br": "compressed", "x.wasm": "wasm", "x.wasm.gz": "legacy", "x.js.gz": "gzipped"} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0644); err != nil {
 				t.Fatal(err)
 			}
@@ -48,6 +48,18 @@ func TestSites(t *testing.T) {
 	}
 	if w := req("im", "HEAD", "/static/im/x.wasm"); w.Header().Get("Content-Type") != "application/wasm" || w.Body.Len() != 0 {
 		t.Fatal(w)
+	}
+	for _, test := range []struct{ path, accept, want, body string }{
+		{"x.js", "gzip, deflate, br, zstd", "br", "compressed"},
+		{"x.js", "br;q=0.4, gzip", "gzip", "gzipped"},
+		{"x.js", "gzip;q=0, br;q=0", "", "source"},
+		{"x.wasm", "br, gzip;q=0.5", "gzip", "legacy"},
+		{"x.wasm", "br, gzip;q=0", "", "wasm"},
+	} {
+		w := req("im", "GET", "/static/im/"+test.path, "Accept-Encoding", test.accept)
+		if w.Header().Get("Content-Encoding") != test.want || w.Body.String() != test.body || w.Header().Get("Vary") != "Accept-Encoding" {
+			t.Errorf("%s with %q: %v", test.path, test.accept, w)
+		}
 	}
 	w := req("im", "GET", "/static/im/x.js", "Accept-Encoding", "br")
 	if w.Header().Get("Content-Encoding") != "br" || w.Body.String() != "compressed" {

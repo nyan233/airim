@@ -40,7 +40,7 @@ for service in metakv mq mqtt storage permission cronjob user contact timeline g
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
 done
 docker buildx build --platform linux/amd64 --push \
-  --build-arg VITE_RUNTIME_VERSION="$AIRIM_VERSION" -f infra/deploy/web.Dockerfile -t "${AIRIM_IMAGE_PREFIX}web:${AIRIM_VERSION}" .
+  -f infra/deploy/web.Dockerfile -t "${AIRIM_IMAGE_PREFIX}web:${AIRIM_VERSION}" .
 docker buildx build --platform linux/amd64 --push \
   -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
 

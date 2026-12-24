@@ -1,6 +1,6 @@
 # 聊天与状态
 
-先对照[核心库契约](../../../../docs/CLIENT_CORE.md)找出事件、快照和错误来源。Flutter 端查看 [ChatModel](../../../../client/desktop/lib/core/chat_model.dart) 和[聊天面板](../../../../client/desktop/lib/ui/conversation_pane.dart)，浏览器端查看 [Worker 与页面状态](web.md)。Go 核心维护通信和持久状态，界面管理输入与导航。界面沿用现有 PB 与事件通道，避免另建一条 HTTP 或 MQTT 数据流。
+先对照[核心库契约](../../../../docs/CLIENT_CORE.md)找出事件、快照和错误来源。Flutter 端查看 [ChatModel](../../../../client/desktop/lib/core/chat_model.dart) 和[聊天面板](../../../../client/desktop/lib/ui/conversation_pane.dart)，浏览器端查看 [Web 核心与页面状态](web.md)。各端核心维护通信和持久状态，界面管理输入与导航。界面沿用现有 PB 与事件通道，避免另建一条 HTTP 或 MQTT 数据流。
 
 ## 收发与恢复
 

@@ -1,9 +1,29 @@
-import { defineConfig, loadEnv } from 'vite'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
+const compress: Plugin = {
+  name: 'airim-compress',
+  apply: 'build',
+  writeBundle({ dir }, bundle) {
+    for (const name of Object.keys(bundle)) {
+      if (!dir || !/\.(js|css)$/.test(name)) continue
+      const path = join(dir, name)
+      const data = readFileSync(path)
+      writeFileSync(path + '.gz', gzipSync(data, { level: 9 }))
+      writeFileSync(
+        path + '.br',
+        brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 10 } }),
+      )
+    }
+  },
+}
+
 export default defineConfig(({ mode }) => ({
-  publicDir: mode === 'offline' ? false : 'public',
+  publicDir: false,
   server: {
     proxy: {
       '^/api/(?!admin/)': {
@@ -12,5 +32,5 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [vue(), mode === 'offline' && viteSingleFile()],
+  plugins: [vue(), mode === 'offline' ? viteSingleFile() : compress],
 }))

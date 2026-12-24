@@ -1,22 +1,23 @@
 import {
   create,
-  fromBinary,
-  toBinary,
+  fromJson,
+  toJson,
+  ScalarType,
   type DescMessage,
+  type DescMethodUnary,
+  type JsonObject,
   type MessageInitShape,
   type MessageShape,
 } from '@bufbuild/protobuf'
-import { anyPack, anyUnpack, EmptySchema } from '@bufbuild/protobuf/wkt'
-import { InvokeRequestSchema, InvokeResponseSchema, type ServiceError } from '../generated/client/protocol_pb'
-import { RuntimeEventSchema, RuntimeStateSchema, type RuntimeEvent } from '../generated/client/runtime_pb'
-import { RuntimeCredentialsSchema } from '../generated/client/bindings_pb'
+import { parse, stringify } from 'lossless-json'
+import { ServiceErrorSchema, type ServiceError } from '../generated/client/protocol_pb'
 import { ErrorCode as UserError } from '../generated/user/api_pb'
 import { ErrorCode as MessageError } from '../generated/message/api_pb'
 import { ErrorCode as MediaError } from '../generated/media/api_pb'
 import { ErrorCode as GatewayError } from '../generated/infra/gateway/api_pb'
 
 export class RpcError extends Error {
-  constructor(readonly status: ServiceError) {
+  constructor(readonly status: ServiceError, readonly definitive = true) {
     super(status.message)
   }
   get expired() {
@@ -36,7 +37,8 @@ export function explain(error: unknown, login = false) {
     return retryAfter ? '操作频繁，请在 ' + retryAfter + ' 秒后重试' : '操作频繁，请稍后重试'
   if (source === 'user' && code === UserError.USER_ACCOUNT_DISABLED) return '此账号已停用'
   if (source === 'media') {
-    if (code === MediaError.MEDIA_FORBIDDEN || code === MediaError.MEDIA_NOT_FOUND) return '附件不可用或已被撤回'
+    if (code === MediaError.MEDIA_FORBIDDEN || code === MediaError.MEDIA_NOT_FOUND)
+      return '附件不可用或已被撤回'
     if (code === MediaError.MEDIA_UNAVAILABLE) return '媒体服务暂不可用，请稍后重试'
     if (code === MediaError.MEDIA_INVALID_ARGUMENT) return '文件名、类型或大小不符合要求'
     if (code === MediaError.MEDIA_CONFLICT) return '文件上传进度不一致，请重试'
@@ -48,81 +50,95 @@ export function explain(error: unknown, login = false) {
   return message || '请求失败（' + source + ' ' + code + '）'
 }
 
-type Pending = { resolve: (result: Uint8Array) => void; reject: (e: Error) => void }
-
-export class Client {
-  private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-  private sequence = 0
-  private pending = new Map<number, Pending>()
-  private stopped = false
-  onEvent?: (event: RuntimeEvent) => void
-  onFailure?: () => void
-  onTemporary?: () => void
-
-  constructor(sessionId: string, initialState?: Uint8Array) {
-    this.worker.onmessage = ({ data }) => {
-      if (data.temporary) return this.onTemporary?.()
-      if (data.event) return this.onEvent?.(fromBinary(RuntimeEventSchema, data.event))
-      if (data.failed && !data.id) return this.stop(true)
-      const call = this.pending.get(data.id)
-      this.pending.delete(data.id)
-      if (data.failed) call?.reject(new Error('通信核心调用失败'))
-      else call?.resolve(data.result)
+// Proto JSON represents int64s as strings. The Go HTTP gateway requires
+// unquoted decimal numbers, including IDs larger than Number.MAX_SAFE_INTEGER.
+function wire(schema: DescMessage, json: JsonObject): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  for (const f of schema.fields) {
+    const v = json[f.name]
+    if (v === undefined || f.name === 'session_token') continue
+    const convert = (item: unknown): unknown => {
+      if (f.message) return wire(f.message, item as JsonObject)
+      return f.scalar === ScalarType.INT64 || f.scalar === ScalarType.UINT64 ? BigInt(String(item)) : item
     }
-    this.worker.onerror = () => this.stop(true)
-    const objectOrigin = document.querySelector<HTMLMetaElement>('meta[name="airim-objects"]')?.content
-    this.worker.postMessage({ sessionId, initialState, objectOrigin })
+    result[f.name] = Array.isArray(v) ? v.map(convert) : convert(v)
   }
-  private request(bytes?: Uint8Array) {
-    return new Promise<Uint8Array>((resolve, reject) => {
-      if (this.stopped) return reject(new Error('无法启动通信核心，请刷新页面重试'))
-      const id = ++this.sequence
-      this.pending.set(id, { resolve, reject })
-      this.worker.postMessage({ id, bytes }, bytes ? [bytes.buffer] : [])
+  return result
+}
+
+export async function readBody(response: Response, limit: number) {
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('响应内容为空')
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > limit) {
+      void reader.cancel().catch(() => {})
+      throw new Error('响应内容超出限制')
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+export async function request<I extends DescMessage, O extends DescMessage>(
+  method: DescMethodUnary<I, O>,
+  value: MessageInitShape<I>,
+  token: string,
+  signal: AbortSignal,
+): Promise<MessageShape<O>> {
+  const input = toJson(method.input, create(method.input, value), {
+    useProtoFieldName: true,
+    enumAsInteger: true,
+  })
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (token && method.input.fields.some((f) => f.name === 'session_token'))
+    headers.set('IM_SESSION_ID', token)
+  const body = stringify(wire(method.input, input as JsonObject))
+  let response: Response
+  try {
+    response = await fetch('/api/' + method.parent.name + '/' + method.name, {
+      method: 'POST',
+      headers,
+      body,
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     })
+  } catch {
+    throw new Error('连接服务失败，请检查网络或网关配置')
   }
-  private stop(failed = false) {
-    if (this.stopped) return
-    this.stopped = true
-    this.worker.terminate()
-    for (const call of this.pending.values()) call.reject(new Error('通信核心已关闭，请重新登录'))
-    this.pending.clear()
-    if (failed) this.onFailure?.()
+  let data: JsonObject = {}
+  try {
+    const bytes = await readBody(response, response.status === 200 ? 32 << 20 : 64 << 10)
+    const decoded = parse(new TextDecoder().decode(bytes), null, (raw) =>
+      Number.isSafeInteger(Number(raw)) ? Number(raw) : raw,
+    )
+    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) throw new Error()
+    data = decoded as JsonObject
+  } catch {
+    if (response.status === 200) throw new Error('无法读取网关响应')
   }
-  async close() {
-    this.onEvent = undefined
-    this.onFailure = undefined
-    const timeout = setTimeout(() => this.stop(), 2000)
-    try {
-      await this.request()
-    } catch {
-      /* Worker has already exited. */
-    } finally {
-      clearTimeout(timeout)
-      this.stop()
+  signal.throwIfAborted()
+  const status = fromJson(ServiceErrorSchema, data.status ?? {}, { ignoreUnknownFields: true })
+  if (response.status !== 200 || status.code) {
+    const definitive = !!status.source && status.code !== 0
+    if (response.status !== 200) {
+      status.source ||= 'gateway'
+      status.httpStatus = response.status
+      status.requestId = response.headers.get('X-Request-ID') ?? ''
+      status.retryAfter = response.headers.get('Retry-After') ?? ''
     }
+    throw new RpcError(status, definitive)
   }
-  async call<I extends DescMessage, O extends DescMessage>(
-    route: string,
-    input: I,
-    value: MessageInitShape<I>,
-    output: O,
-  ): Promise<MessageShape<O>> {
-    const request = anyPack(input, create(input, value))
-    const bytes = toBinary(InvokeRequestSchema, create(InvokeRequestSchema, { route, request }))
-    const { result } = fromBinary(InvokeResponseSchema, await this.request(bytes))
-    if (result.case === 'error') throw new RpcError(result.value)
-    const response = result.case === 'response' && anyUnpack(result.value, output)
-    if (!response) throw new Error('通信核心返回了未识别的响应')
-    return response
-  }
-  login(account: string, password: string) {
-    return this.call('runtime/Login', RuntimeCredentialsSchema, { account, password }, EmptySchema)
-  }
-  snapshot() {
-    return this.call('runtime/Snapshot', EmptySchema, {}, RuntimeStateSchema)
-  }
-  run(route: 'runtime/RefreshContacts' | 'runtime/Sync' | 'runtime/Logout') {
-    return this.call(route, EmptySchema, {}, EmptySchema)
-  }
+  return fromJson(method.output, data, { ignoreUnknownFields: true })
 }

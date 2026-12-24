@@ -57,4 +57,4 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 
 [Web 入口](docs/WEB_INGRESS.md) 由 Traefik 分流，`ddio/http` 托管 [IM Web](client/web/) 与 [adminweb](service/adminweb/)。网关处理业务请求，storage 通过内部 RPC 管理文件，终端按授权直接访问 S3。
 
-Windows、macOS 和 Linux 图形客户端使用 Flutter。桌面端、移动端、浏览器和 Go TUI 共用 Go 通信核心，接口及事件边界见 [客户端核心库设计](docs/CLIENT_CORE.md)。
+Windows、macOS 和 Linux 图形客户端使用 Flutter。桌面端、移动端和 Go TUI 共用 Go 通信核心，浏览器使用 [TypeScript 核心](client/web/src/core/core.ts)，各端共用 PB 契约，接口及事件边界见 [客户端核心库设计](docs/CLIENT_CORE.md)。

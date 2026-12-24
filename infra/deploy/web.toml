@@ -4,8 +4,7 @@ prefix = "/static/imweb/"
 root = "/srv/web/imweb"
 redirect_from = ["/"]
 objects_origin = "${AIRIM_OBJECTS_ORIGIN}"
-health = ["runtime/${VITE_RUNTIME_VERSION}/airim.wasm", "runtime/${VITE_RUNTIME_VERSION}/wasm_exec.js"]
-csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ${AIRIM_OBJECTS_ORIGIN} ${AIRIM_RT_ORIGIN}; img-src 'self' data: blob: ${AIRIM_OBJECTS_ORIGIN}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${AIRIM_OBJECTS_ORIGIN} ${AIRIM_RT_ORIGIN}; img-src 'self' data: blob: ${AIRIM_OBJECTS_ORIGIN}; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 
 [[sites]]
 host = "${AIRIM_ADMIN_HOST}"

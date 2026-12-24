@@ -49,7 +49,7 @@ MQTT 承载实时投递，`message` 对业务消息的持久化、排序、投�
 
 首版交互客户端是 Go TUI，可在两个终端里体验实际收发。TUI 和后续客户端的源码都放在本仓库。Windows、macOS 和 Linux 桌面图形客户端采用 Flutter。
 
-各端共用一个 Go 核心库，由它负责与服务端通信。TUI 直接导入 Go 包。Flutter 原生端通过 C ABI 接入，浏览器通过 JavaScript 加载 WASM。各端负责界面、输入和平台存储适配，连接、消息重试和同步逻辑在核心库中维护。[核心库设计与验收](CLIENT_CORE.md)
+Go TUI 直接导入 Go 核心库，Flutter 原生端通过 C ABI 接入。浏览器使用 [TypeScript 核心](../client/web/src/core/core.ts)，与 Go 核心共用 PB 协议。各端负责界面、输入和平台存储适配，连接、消息重试和同步逻辑在核心库中维护。[核心库设计与验收](CLIENT_CORE.md)
 
 核心库通过网关调用业务接口，通过 MQTT over WebSocket 接收实时通知。一次逻辑发送的 `client_msg_id` 在首次请求前生成并保存，超时重试沿用同一标识。恢复连接后按本设备的同步游标补拉，合并重复到达的消息；本机成功保存对应消息后才推进游标。跨语言接口应保留服务端返回的源服务、错误码和说明，Go 调用方可通过 `errors.As` 提取类型化服务错误。
 

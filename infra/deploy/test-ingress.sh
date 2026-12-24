@@ -49,9 +49,8 @@ for attempt in {1..25}; do
   sleep 1
 done
 port=$(docker port "$name-proxy" 443/tcp)
-version=$(docker exec "$name-web" printenv VITE_RUNTIME_VERSION)
-python3 - "${port##*:}" "$version" <<'PY'
-import http.client,ssl,sys
+python3 - "${port##*:}" <<'PY'
+import http.client,re,ssl,sys
 failed=0
 def check(sub,path,code=200,expect=None,verb='GET',**headers):
  global failed
@@ -62,6 +61,11 @@ def check(sub,path,code=200,expect=None,verb='GET',**headers):
  if r.status!=code or expect and expect.encode() not in body: failed+=1;print('failed',sub,path,r.status,body[:110])
  else:print('pass',sub,path,r.status)
  conn.close()
+ if sub=='im' and path=='/static/imweb/':
+  assert b'.wasm' not in body and 'wasm-unsafe-eval' not in r.getheader('Content-Security-Policy','')
+  entry=re.search(rb'src="(/static/imweb/assets/[^"]+\.js)"',body)
+  assert entry
+  check('im',entry[1].decode(),verb='HEAD')
  return r
 check('im','/',308)
 check('im','/static/imweb/',expect='/static/imweb/assets/')
@@ -70,7 +74,7 @@ check('im','/static/adminweb/',404)
 check('admin','/static/imweb/',404)
 check('admin','/api/user/Login',404)
 check('admin','/grafana/session',403,verb='POST')
-check('im',f'/static/imweb/runtime/{sys.argv[2]}/airim.wasm',verb='HEAD')
+check('im','/static/imweb/runtime/airim.wasm',404,verb='HEAD')
 check('im','/api/admin/Login',404)
 check('admin','/api/admin/Login',expect='8080|/api/admin/Login',verb='POST')
 check('admin','/internal/grafana/auth',404)

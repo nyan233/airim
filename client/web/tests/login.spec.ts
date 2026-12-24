@@ -3,16 +3,21 @@ import { expect, test } from '@playwright/test'
 import { ErrorCode as UserError } from '../src/generated/user/api_pb'
 import { ErrorCode as GatewayError } from '../src/generated/infra/gateway/api_pb'
 
-test('正式入口经 WASM 登录，失败后清空密码且不显示演示会话', async ({ page, context }) => {
+test('正式入口经 Web 核心登录，失败后清空密码且不显示演示会话', async ({ page, context }) => {
   const failures = [
     { source: 'user', code: UserError.USER_UNAUTHENTICATED, hint: '账号或密码不正确' },
     { source: 'gateway', code: GatewayError.GATEWAY_RATE_LIMITED, hint: '操作频繁' },
+    { source: 'gateway', code: GatewayError.GATEWAY_RATE_LIMITED, hint: '请在 17 秒后重试', http: 429 },
   ]
   let attempt = 0
-  // Only the HTTP boundary is substituted. The real worker loads the Go runtime on each attempt.
+  // Only the HTTP boundary is substituted.
   await context.route('**/api/user/Login', async (route) => {
-    const { source, code } = failures[attempt++]
-    await route.fulfill({ json: { status: { source, code, message: 'rejected' } } })
+    const { source, code, http } = failures[attempt++]
+    await route.fulfill({
+      status: http ?? 200,
+      headers: http ? { 'Retry-After': '17' } : {},
+      json: { status: { source, code, message: 'rejected' } },
+    })
   })
   await page.goto('/')
   const account = page.getByLabel('账号', { exact: true })
@@ -26,7 +31,7 @@ test('正式入口经 WASM 登录，失败后清空密码且不显示演示会�
     await expect(account).toHaveValue('web_test')
     await expect(page.locator('.chat-item')).toHaveCount(0)
   }
-  expect(attempt).toBe(2)
+  expect(attempt).toBe(failures.length)
 })
 
 test('本地会话损坏后清除旧记录并允许重新登录', async ({ page }) => {

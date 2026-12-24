@@ -6,7 +6,7 @@
 
 | 请求 | 上游与检查点 |
 | --- | --- |
-| IM 或管理域的 `/`、`/static/` | Traefik 交给 [ddio/http Web 进程](../../../../infra/cmd/webserver/main.go)。按站点确认根跳转、`/static/imweb/` 或 `/static/adminweb/`、版本化 WASM 与资源缓存。增加静态站先查站点表和镜像内容 |
+| IM 或管理域的 `/`、`/static/` | Traefik 交给 [ddio/http Web 进程](../../../../infra/cmd/webserver/main.go)。按站点确认根跳转、`/static/imweb/` 或 `/static/adminweb/`、JS 压缩与资源缓存。增加静态站先查站点表和镜像内容 |
 | IM 域 `/api/`、管理域 `/api/admin/` | Traefik 按域和前缀隔离。gateway 从 PB 目录选择方法，普通 RPC 使用 `POST` 和 JSON 对象。Raw HTTP 另查[绑定规则](rpc.md) |
 | 实时域 `/mqtt` | WebSocket 到 MQTT VIP。检查登录返回的 WSS 地址、Upgrade 和设备 CONNECT。内部 RPC 仍发现具体实例 |
 | 对象域 | 直达 S3 Gateway。核对签名时的 Host、端口、原始路径、查询串、分片回执及 CORS。storage 只提供内部 RPC |

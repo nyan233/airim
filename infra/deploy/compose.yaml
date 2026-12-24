@@ -462,8 +462,6 @@ services:
     build:
       context: ../..
       dockerfile: infra/deploy/web.Dockerfile
-      args:
-        VITE_RUNTIME_VERSION: ${AIRIM_VERSION:-dev}
     restart: unless-stopped
     environment:
       AIRIM_IM_HOST: localhost

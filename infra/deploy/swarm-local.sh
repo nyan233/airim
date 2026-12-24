@@ -28,7 +28,7 @@ case "${1:-status}" in
       docker build "${proxy_args[@]}" --build-arg SERVICE="$service" -f infra/deploy/Dockerfile \
         -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" .
     done
-    docker build "${proxy_args[@]}" --build-arg VITE_RUNTIME_VERSION="${AIRIM_VERSION}" -f infra/deploy/web.Dockerfile -t "${AIRIM_IMAGE_PREFIX}web:${AIRIM_VERSION}" .
+    docker build "${proxy_args[@]}" -f infra/deploy/web.Dockerfile -t "${AIRIM_IMAGE_PREFIX}web:${AIRIM_VERSION}" .
     docker build "${proxy_args[@]}" -t "${AIRIM_IMAGE_PREFIX}grafana:${AIRIM_VERSION}" infra/deploy/grafana
     docker build "${proxy_args[@]}" --build-arg SERVICE=rpc-metrics -f infra/deploy/Dockerfile \
       -t "${AIRIM_IMAGE_PREFIX}rpc-metrics:${AIRIM_VERSION}" .

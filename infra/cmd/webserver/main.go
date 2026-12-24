@@ -140,23 +140,40 @@ func (s *sites) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
-func encoding(header string) string {
-	var best string
-	var weight float64
+func (v *site) variant(name, header string) (string, string) {
+	var br, gzip float64
 	for _, field := range strings.Split(header, ",") {
-		name, params, _ := strings.Cut(strings.TrimSpace(field), ";")
-		if name != "br" && name != "gzip" {
-			continue
-		}
+		coding, params, _ := strings.Cut(strings.TrimSpace(field), ";")
 		q := 1.0
 		if param, ok := strings.CutPrefix(strings.TrimSpace(params), "q="); ok {
 			q, _ = strconv.ParseFloat(param, 64)
 		}
-		if q > weight && q <= 1 {
-			best, weight = name, q
+		if !(q > 0 && q <= 1) {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(coding)) {
+		case "br":
+			br = q
+		case "gzip":
+			gzip = q
 		}
 	}
-	return best
+	// Prefer Brotli on ties, but older releases may only have gzip.
+	choices := []struct {
+		coding, suffix string
+		q              float64
+	}{{"br", ".br", br}, {"gzip", ".gz", gzip}}
+	if gzip > br {
+		choices[0], choices[1] = choices[1], choices[0]
+	}
+	for _, c := range choices {
+		if c.q > 0 {
+			if info, err := v.dir.Stat(name + c.suffix); err == nil && info.Mode().IsRegular() {
+				return name + c.suffix, c.coding
+			}
+		}
+	}
+	return name, ""
 }
 
 func (v *site) serve(w http.ResponseWriter, r *http.Request, name string) {
@@ -180,19 +197,9 @@ func (v *site) serve(w http.ResponseWriter, r *http.Request, name string) {
 			meta += `<meta name="airim-objects" content="` + html.EscapeString(v.Objects) + `">`
 		}
 	}
-	selected := name
-	enc := ""
+	selected, enc := name, ""
 	if meta == "" {
-		if e := encoding(r.Header.Get("Accept-Encoding")); e != "" {
-			suffix := ".gz"
-			if e == "br" {
-				suffix = ".br"
-			}
-			if info, err := v.dir.Stat(name + suffix); err == nil && info.Mode().IsRegular() {
-				selected += suffix
-				enc = e
-			}
-		}
+		selected, enc = v.variant(name, r.Header.Get("Accept-Encoding"))
 	}
 	f, err := v.dir.Open(selected)
 	if err != nil {

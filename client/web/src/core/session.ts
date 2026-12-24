@@ -9,20 +9,23 @@ import {
   type Person,
   type Message,
 } from '../chat'
-import { RuntimeContactTargetSchema } from '../generated/client/bindings_pb'
-import { EventKind, type RuntimeState, type RuntimeEvent } from '../generated/client/runtime_pb'
-import * as user from '../generated/user/api_pb'
-import * as contact from '../generated/contact/api_pb'
-import * as group from '../generated/group/api_pb'
+import { type RuntimeState } from '../generated/client/runtime_pb'
+import { user, type Profile } from '../generated/user/api_pb'
+import { contact, type Contact } from '../generated/contact/api_pb'
+import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
-import { EmptySchema } from '@bufbuild/protobuf/wkt'
-import { Client, RpcError, explain } from './client'
+import { Core } from './core'
+import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
 import { acquireDevice, forget, resume, type Resume } from './vault'
 
-function person(profile: user.Profile): Person {
-  return { name: profile.name || '用户 ' + profile.id, signature: profile.signature, avatar: profile.avatarUrl }
+function person(profile: Profile): Person {
+  return {
+    name: profile.name || '用户 ' + profile.id,
+    signature: profile.signature,
+    avatar: profile.avatarUrl,
+  }
 }
 function target(c: Chat) {
   return c.groupId ? { groupId: c.groupId } : { peerId: BigInt(c.id) }
@@ -35,14 +38,14 @@ export class LiveSession {
   readonly state = reactive({
     people: {} as Record<string, Person>,
     chats: [] as Chat[],
-    requests: [] as contact.Contact[],
+    requests: [] as Contact[],
     connected: false,
     syncing: false,
     issue: '',
     owner: 0n,
     temporary: false,
   })
-  private readonly core: Client
+  private readonly core: Core
   readonly media: MediaTransfer
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('airim-session')
@@ -52,7 +55,6 @@ export class LiveSession {
   private stopped = false
   private refreshTimer?: ReturnType<typeof setTimeout>
   private loadingGroups?: Promise<void>
-  private snapshotVersion = 0
   private expiry?: ReturnType<typeof setTimeout>
   private groupRequest?: { key: string; requestId: string }
 
@@ -61,7 +63,7 @@ export class LiveSession {
     const release = await acquireDevice(id, takeOver)
     if (!release) return
     try {
-      // Read the encrypted queue only after the previous worker has closed.
+      // Read the encrypted queue only after the previous session has closed.
       const latest = savedId ? await resume() : undefined
       if (savedId && !latest) throw new Error('登录已失效，请重新登录')
       if (latest && latest.id !== id) throw new Error('登录状态已变化，请刷新页面')
@@ -77,7 +79,7 @@ export class LiveSession {
     private readonly releaseDevice: () => void,
     saved?: Resume,
   ) {
-    this.core = new Client(this.id, saved?.bytes)
+    this.core = new Core(this.id, saved)
     this.media = new MediaTransfer(this.core, (e) => this.actionError(e))
     this.channel?.addEventListener('message', (e) => {
       if (!this.stopped && e.data === this.id) this.end('其他页面已退出或切换账号')
@@ -86,21 +88,34 @@ export class LiveSession {
     this.core.onTemporary = () => {
       this.state.temporary = true
     }
-    this.core.onEvent = (e) => this.event(e)
-    this.core.onFailure = () => this.end('通信核心启动失败或已停止，请重新登录')
+    this.core.onChange = () => {
+      if (!this.stopped && this.refreshTimer === undefined) {
+        this.refreshTimer = setTimeout(() => {
+          this.refreshTimer = undefined
+          this.refresh()
+        }, 30)
+      }
+    }
+    this.core.onConnection = (online) => {
+      this.state.connected = online
+      if (online) this.core.onGroups?.()
+    }
+    this.core.onGroups = () => void this.groups().catch(this.report)
+    this.core.onError = this.report
+    this.core.onFailed = (pending, error) => {
+      const chat = this.state.chats.find((c) => c.id === chatId(pending))
+      if (!chat || this.stopped) return
+      const row = this.failed(chat, pending.clientMsgId, body(pending), error)
+      if (row) attachMedia(row, pending)
+    }
   }
   async login(account: string, password: string) {
     await this.core.login(account, password)
-    this.activate(await this.core.snapshot())
+    this.activate(this.core.state)
   }
   async restore() {
-    const snapshot = await this.core.snapshot()
-    const current = await this.core.call(
-      'user/GetMyProfile',
-      user.GetMyProfileRequestSchema,
-      {},
-      user.MyProfileResponseSchema,
-    )
+    const snapshot = this.core.state
+    const current = await this.core.rpc(user.method.getMyProfile, {})
     if (!snapshot.session || !current.profile || current.profile.id !== snapshot.ownerId)
       throw new Error('无法确认账号身份')
     snapshot.session.profile = current.profile
@@ -121,6 +136,7 @@ export class LiveSession {
     checkExpiry()
     if (this.stopped) return
     this.apply(snapshot)
+    this.core.start()
     window.addEventListener('online', this.sync)
     document.addEventListener('visibilitychange', this.visible)
     void this.sync()
@@ -131,7 +147,7 @@ export class LiveSession {
     this.media.close()
     let warning = ''
     try {
-      await this.core.run('runtime/Logout')
+      await this.core.logout()
     } catch {
       warning = '已退出本页，服务器未确认注销'
     }
@@ -178,52 +194,16 @@ export class LiveSession {
     this.state.issue = ''
     this.state.syncing = true
     try {
-      await Promise.all([this.core.run('runtime/RefreshContacts'), this.groups(), this.core.run('runtime/Sync')])
-      await this.refresh()
+      await Promise.all([this.core.contacts(), this.groups(), this.core.sync()])
+      this.refresh()
     } catch (e) {
       this.report(e)
     } finally {
       this.state.syncing = false
     }
   }
-  private event(event: RuntimeEvent) {
-    if (this.stopped) return
-    const { kind, error } = event
-    if (kind === EventKind.CONNECTED) this.state.connected = true
-    if (kind === EventKind.DISCONNECTED) this.state.connected = false
-    if (!this.state.owner) return
-    if (kind === EventKind.ERROR) {
-      if (error && new RpcError(error).expired) this.report(new RpcError(error))
-      return
-    }
-    if (kind === EventKind.SEND_FAILED && event.send) {
-      const pending = event.send
-      const c = this.state.chats.find((c) => c.id === chatId(pending))
-      if (c) {
-        const row = this.failed(
-          c,
-          pending.clientMsgId,
-          body(pending),
-          error ? new RpcError(error) : new Error('发送失败'),
-        )
-        if (row) attachMedia(row, pending)
-      }
-    }
-    if (kind === EventKind.CONNECTED || event.notification?.eventType === 'group.membership.changed') {
-      void this.groups().catch(this.report)
-    }
-    if (this.refreshTimer === undefined) {
-      this.refreshTimer = setTimeout(() => {
-        this.refreshTimer = undefined
-        void this.refresh().catch(this.report)
-      }, 30)
-    }
-  }
-  private async refresh() {
-    const version = ++this.snapshotVersion
-    const snapshot = await this.core.snapshot()
-    if (!this.stopped && version === this.snapshotVersion && snapshot.ownerId === this.state.owner)
-      this.apply(snapshot)
+  private refresh() {
+    if (!this.stopped && this.core.state.ownerId === this.state.owner) this.apply(this.core.state)
   }
   private apply(snapshot: RuntimeState) {
     if (!snapshot.session) {
@@ -283,7 +263,7 @@ export class LiveSession {
     }
     return directory[id]
   }
-  // Keep at most one lookup queued on the runtime so large groups do not block sends.
+  // Resolve one profile at a time to bound requests for large groups.
   private async resolveProfiles() {
     if (this.resolvingProfiles) return
     this.resolvingProfiles = true
@@ -291,12 +271,7 @@ export class LiveSession {
       while (!this.stopped && this.profileQueue.length) {
         const id = this.profileQueue.shift()!
         try {
-          const { profile } = await this.core.call(
-            'user/GetProfile',
-            user.GetProfileRequestSchema,
-            { userId: BigInt(id) },
-            user.ProfileResponseSchema,
-          )
+          const { profile } = await this.core.rpc(user.method.getProfile, { userId: BigInt(id) })
           if (!profile || this.stopped) continue
           const target = this.state.people[id]
           const previous = target.name
@@ -330,12 +305,7 @@ export class LiveSession {
   }
 
   async search(name: string) {
-    const result = await this.core.call(
-      'user/SearchProfiles',
-      user.SearchProfilesRequestSchema,
-      { name, limit: 20 },
-      user.SearchProfilesResponseSchema,
-    )
+    const result = await this.core.rpc(user.method.searchProfiles, { name, limit: 20 })
     const matches = result.profiles.filter((p) => p.id !== this.state.owner && !p.isBot)
     for (const profile of matches) {
       const id = String(profile.id)
@@ -345,40 +315,22 @@ export class LiveSession {
     return matches.map((p) => String(p.id))
   }
   async add(id: string) {
-    await this.core.call(
-      'runtime/ApplyContact',
-      RuntimeContactTargetSchema,
-      { ownerId: this.state.owner, peerId: BigInt(id) },
-      contact.ContactResponseSchema,
-    )
+    await this.core.applyContact(BigInt(id))
     await this.contacts()
   }
-  async respond(request: contact.Contact, accept: boolean) {
+  async respond(request: Contact, accept: boolean) {
     const { peerId, applicationVersion } = request
-    await this.core.call(
-      'contact/Respond',
-      contact.RespondRequestSchema,
-      { peerId, applicationVersion, accept },
-      contact.ContactResponseSchema,
-    )
+    await this.core.rpc(contact.method.respond, { peerId, applicationVersion, accept })
     await this.contacts()
   }
   private async contacts() {
-    await this.core.run('runtime/RefreshContacts')
-    await this.refresh()
+    await this.core.contacts()
+    this.refresh()
   }
   opened(chat: Chat) {
     chat.opened = true
     if (chat.groupId) void this.members(chat).catch(this.report)
-    else if (chat.greeting)
-      void this.core
-        .call(
-          'runtime/OpenPrivateChat',
-          RuntimeContactTargetSchema,
-          { ownerId: this.state.owner, peerId: BigInt(chat.id) },
-          EmptySchema,
-        )
-        .catch(this.report)
+    else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
   }
   private async groups() {
     // Membership can change while paging. Serialize refreshes so a stale page
@@ -399,12 +351,7 @@ export class LiveSession {
     let afterGroupId = ''
     const chats: Chat[] = []
     do {
-      const page = await this.core.call(
-        'group/ListMyGroups',
-        group.ListMyGroupsRequestSchema,
-        { afterGroupId, limit: 50 },
-        group.GroupsResponseSchema,
-      )
+      const page = await this.core.rpc(group.method.listMyGroups, { afterGroupId, limit: 50 })
       if (this.stopped) return
       for (const g of page.groups) {
         const id = 'g:' + g.groupId
@@ -424,18 +371,17 @@ export class LiveSession {
       }
     }
     this.state.chats = [...this.state.chats.filter((c) => !c.groupId), ...chats]
-    await this.refresh()
+    this.refresh()
   }
   private async members(chat: Chat) {
     const ids = ['me']
     let afterUserId = 0n
     do {
-      const page = await this.core.call(
-        'group/ListMembers',
-        group.ListMembersRequestSchema,
-        { groupId: chat.groupId, afterUserId, limit: 100 },
-        group.MembersResponseSchema,
-      )
+      const page = await this.core.rpc(group.method.listMembers, {
+        groupId: chat.groupId,
+        afterUserId,
+        limit: 100,
+      })
       if (this.stopped) return
       for (const member of page.members)
         if (member.userId !== this.state.owner) {
@@ -452,23 +398,13 @@ export class LiveSession {
   async createGroup(name: string, ids: string[]) {
     const key = JSON.stringify([name, ...ids])
     if (this.groupRequest?.key !== key) this.groupRequest = { key, requestId: crypto.randomUUID() }
-    const result = await this.core.call(
-      'group/Create',
-      group.CreateRequestSchema,
-      { name, requestId: this.groupRequest.requestId },
-      group.GroupResponseSchema,
-    )
+    const result = await this.core.rpc(group.method.create, { name, requestId: this.groupRequest.requestId })
     const groupId = result.group?.groupId
     if (!groupId) throw new Error('未能取得群聊信息')
     const failed: string[] = []
     for (const id of ids) {
       try {
-        await this.core.call(
-          'group/AddMember',
-          group.MemberRequestSchema,
-          { groupId, userId: BigInt(id) },
-          group.MemberResponseSchema,
-        )
+        await this.core.rpc(group.method.addMember, { groupId, userId: BigInt(id) })
       } catch {
         failed.push(this.state.people[id].name)
       }
@@ -510,9 +446,7 @@ export class LiveSession {
     local.failure = undefined
     if (!retry) c.messages.push(local)
     try {
-      await this.core.call(
-        retry ? 'runtime/SendOnce' : 'runtime/Send',
-        msg.SendRequestSchema,
+      await this.core.send(
         {
           ...target(c),
           clientMsgId: nonce,
@@ -523,17 +457,17 @@ export class LiveSession {
               : { case: 'text', value: { text } },
           },
         },
-        msg.MessageResponseSchema,
+        !!retry,
       )
-      await this.refresh()
+      this.refresh()
     } catch (e) {
       if (e instanceof RpcError && e.expired) {
         this.report(e)
         return
       }
       this.failed(c, nonce, text, e)
-      // The snapshot wins for ambiguous failures retained in Go's resend queue.
-      await this.refresh().catch(this.report)
+      // The snapshot wins for ambiguous failures retained in the resend queue.
+      this.refresh()
     } finally {
       c.submitting = undefined
     }
@@ -552,13 +486,8 @@ export class LiveSession {
   async recall(c: Chat, m: Message) {
     if (!m.remoteId) return
     try {
-      await this.core.call(
-        'message/Revoke',
-        msg.MessageRequestSchema,
-        { ...target(c), msgId: m.remoteId },
-        msg.MessageResponseSchema,
-      )
-      await this.refresh()
+      await this.core.revoke(target(c), m.remoteId)
+      this.refresh()
     } catch (e) {
       this.report(e)
     }
@@ -570,16 +499,11 @@ export class LiveSession {
     c.localRead = last
     c.unread = 0
     try {
-      await this.core.call(
-        'message/MarkRead',
-        msg.MarkReadRequestSchema,
-        { ...target(c), readThrough: last },
-        msg.ReadResponseSchema,
-      )
+      await this.core.rpc(msg.message.method.markRead, { ...target(c), readThrough: last })
     } catch (e) {
       if (c.localRead === last) c.localRead = before
       this.report(e)
-      await this.refresh().catch(this.report)
+      this.refresh()
     }
   }
 }

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page, type Locator } from '@playwright/test'
 
 // Opt-in only. Registers two new users on the explicitly selected test server.
-test('Go WASM 双端登录、好友申请、私聊与群聊实时收发、断线恢复', async ({ browser, request, baseURL }) => {
+test('Web 双端登录、好友申请、私聊与群聊实时收发、断线恢复', async ({ browser, request, baseURL }) => {
   test.skip(process.env.AIRIM_WEB_LIVE !== '1', '需要独立联调服务及两个未使用的邀请码')
   test.setTimeout(120000)
   const codes = process.env.AIRIM_TEST_INVITATION_CODES?.split(',') ?? []

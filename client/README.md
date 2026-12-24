@@ -2,7 +2,7 @@
 
 客户端 Go 模块位于 `client/`。Go 程序、原生 C ABI 和浏览器 WebAssembly 都使用同一个 Go 运行时处理设备会话、待发送队列、消息补拉和实时事件。
 
-[网页客户端](web/README.md) 使用 Vue 3 和 TypeScript，在 Web Worker 中运行 Go WASM 核心。支持登录状态恢复、通讯录，以及私聊与群聊的文字、图片和文件收发。独立的演示模式可构建为单个离线 HTML 文件。
+[网页客户端](web/README.md) 使用 Vue 3 和 TypeScript，由 [core.ts](web/src/core/core.ts) 实现浏览器通信，复用相同的 PB 契约。支持登录状态恢复、通讯录，以及私聊与群聊的文字、图片和文件收发。独立的演示模式可构建为单个离线 HTML 文件。
 
 ## 在 TUI 体验机器人
 
@@ -161,10 +161,10 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 
 ### 浏览器 WebAssembly
 
-从 `client/` 构建 WASM，并复制来自同一 Go 工具链的 JavaScript 运行时。
+以下命令用于需要完整 Go 绑定的独立宿主。IM Web 直接使用 TypeScript，无需这一步。从 `client/` 构建 WASM，并复制同一 Go 工具链的 JavaScript 运行时。
 
 ```sh
-GOOS=js GOARCH=wasm go build -o airim.wasm ./cmd/airim-wasm
+GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -ldflags="-s -w" -o airim.wasm ./cmd/airim-wasm
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
 ```
 

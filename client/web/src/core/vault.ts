@@ -1,10 +1,10 @@
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
-import { RuntimeStateSchema } from '../generated/client/runtime_pb'
+import { RuntimeStateSchema, type RuntimeState } from '../generated/client/runtime_pb'
 
 const table = 'session'
 const slot = 'current'
 type Sealed = { id: string; key: CryptoKey; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer }
-export type Resume = { id: string; bytes: Uint8Array }
+export type Resume = { id: string; bytes: Uint8Array; state: RuntimeState }
 
 // All credential changes are conditional on the previous login. A late callback
 // from a closed tab cannot resurrect a signed-out account or erase a new login.
@@ -53,7 +53,7 @@ function notify(id: string | { take: string }) {
   channel.postMessage(id)
   channel.close()
 }
-// MQTT identifies a connection by device ID. Never run two workers for one saved device.
+// MQTT identifies a connection by device ID. Never run two connections for one saved device.
 export function acquireDevice(id: string, takeOver: boolean): Promise<(() => void) | undefined> {
   if (!navigator.locks) return Promise.resolve(() => {})
   if (takeOver) notify({ take: id })
@@ -81,26 +81,20 @@ export async function resume(): Promise<Resume | undefined> {
       state.ownerId === state.session.profile?.id &&
       state.session.expiresAt > BigInt(Math.floor(Date.now() / 1000))
     )
-      return { id: entry.id, bytes }
+      return { id: entry.id, bytes, state }
   } catch {
     // Expired and unreadable records both require a fresh login.
   }
   await forget(entry.id)
 }
 
-// Runs inside the Go worker. No password, history, contact list or file bytes are saved.
-export function persist(id: string, initial?: Uint8Array) {
+// No password, history, contact list or file bytes are saved.
+export function persist(id: string, temporary: () => void, initial?: Uint8Array) {
   let previous = initial
   let enabled = true
   let key: CryptoKey | undefined
-  return async (bytes: Uint8Array) => {
-    const state = fromBinary(RuntimeStateSchema, bytes)
-    if (!state.session) {
-      if (previous) await forget(id)
-      previous = undefined
-      return
-    }
-    if (!enabled) return
+  return async (state: RuntimeState) => {
+    if (!state.session || !enabled) return
     const {
       session,
       ownerId,
@@ -137,7 +131,7 @@ export function persist(id: string, initial?: Uint8Array) {
       previous = next
     } catch {
       enabled = false
-      self.postMessage({ temporary: true })
+      temporary()
     }
   }
 }

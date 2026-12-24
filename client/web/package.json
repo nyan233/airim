@@ -8,7 +8,7 @@
     "predev": "node scripts/build-core.mjs",
     "prebuild": "node scripts/build-core.mjs",
     "pretest": "node scripts/build-core.mjs",
-    "prebuild:offline": "node scripts/build-core.mjs --proto-only",
+    "prebuild:offline": "node scripts/build-core.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "vue-tsc --noEmit && vite build",
     "build:offline": "vue-tsc --noEmit && vite build --mode offline --outDir dist/offline",
@@ -18,16 +18,21 @@
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@lucide/vue": "^1.94.0",
+    "lossless-json": "4.3.4",
+    "mqtt": "5.18.1",
     "vue": "^3.5.25"
   },
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.19.5",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-vue": "^6.0.3",
+    "mqtt-packet": "9.0.2",
     "typescript": "~5.9.3",
     "vite": "^7.3.1",
     "vite-plugin-singlefile": "^2.3.4",
-    "vue-tsc": "^3.2.1"
+    "vue-tsc": "^3.2.1",
+    "ws": "8.23.4"
   }
 }
