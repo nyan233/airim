@@ -124,7 +124,7 @@ func (l *load) run(phase string, size int, duration time.Duration) result {
 			for pass := 0; ; pass++ {
 				for i := w; i < len(l.peers); i += l.workers {
 					p := &l.peers[i]
-					if duration == 0 {
+					if duration == 0 && p.conn == nil {
 						c, err := l.open(i)
 						if err != nil {
 							dialErr.Do(func() { log.Print(err) })
@@ -132,7 +132,7 @@ func (l *load) run(phase string, size int, duration time.Duration) result {
 							continue
 						}
 						p.conn = c
-					} else if !time.Now().Before(end) {
+					} else if duration > 0 && !time.Now().Before(end) {
 						break
 					}
 					if pass == 0 {
@@ -221,7 +221,15 @@ func main() {
 		}
 		l.peers[i].token = input.Text()
 	}
-	ok := l.run("connect", 256, 0).OK == *n
+	// Explicit port binding slows as the Windows socket table fills. Check
+	// the first two thirds again before opening the final third so early
+	// sockets do not expire during a long ramp. Use the same split every run.
+	firstBatch := l
+	firstBatch.peers = l.peers[:2*len(l.peers)/3]
+	ok := firstBatch.run("ramp", 256, 0).OK == len(firstBatch.peers)
+	if ok {
+		ok = l.run("connect", 256, 0).OK == *n
+	}
 	if ok {
 		for _, size := range payloads {
 			if l.run("warm", size, *warm).Failed != 0 {
