@@ -259,7 +259,9 @@ MQ 恢复持久化状态并启动监听后就绪，正常下线先排空，再�
 
 ## HTTP gateway
 
-普通 JSON 接口使用 `POST /api/{service}/{method}`，支持 HTTP/2（TLS / h2c）和 HTTP/1.1。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`；网关读取 Valkey 会话并通过[签名 RPC 头](../docs/GATEWAY.md#读取-rpc-身份)传递业务主键、权限主体和角色。请求体不提供凭据。[Traefik](../docs/WEB_INGRESS.md) 将站点请求交给 web，API 请求交给 gateway。Raw HTTP 按独立路径绑定并用 PB 传递原文。gateway 创建专用于转发 JSON 请求的 littlerpc 客户端时，传入 `client.WithCodec("json")`。gateway 和接收这些调用的服务在启动时为 `json` 注册基于 `jjs-go` 的编解码器。下游在同一 RPC 端口上按请求的 codec 解码参数，并用该 codec 编码响应。服务间的普通 RPC 调用默认使用 PB。
+普通 JSON 接口使用 `POST /api/{service}/{method}`。[Traefik](../docs/WEB_INGRESS.md) 终止 TLS 和 HTTP/2，把站点请求交给 web，把 API 请求通过 HTTP/1.1 交给 gateway 的 `ddio/http` 监听器。IM 会话使用 `IM_SESSION_ID` Header，admin 使用 `ADMIN_SESSION_ID`。网关读取 Valkey 会话并通过[签名 RPC 头](../docs/GATEWAY.md#读取-rpc-身份)传递业务主键、权限主体和角色。请求体不提供凭据。
+
+gateway 校验 JSON 对象并移除顶层会话字段，再用 LittleRPC 的 `PostWithBytes` 按 `json` 编解码器转发。业务服务在同一 RPC 端口上用 `jjs-go` 解码请求和编码响应。服务间的普通 RPC 调用默认使用 PB。Raw HTTP 按独立路径绑定并用 PB 传递原文。
 
 以 `POST /api/profile/GetUser` 为例：
 

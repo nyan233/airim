@@ -2,17 +2,19 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
 	metakv "github.com/nyan233/airim/infra/service/metakv/client"
 	"github.com/nyan233/airim/infra/session"
+	"github.com/nyan233/ddio"
+	dhttp "github.com/nyan233/ddio/http"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -71,18 +73,10 @@ func run(ctx context.Context) error {
 	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {
 		handler = proxy.monitoredHandler(ctx)
 	}
-	server := &http.Server{
-		Addr:              net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port)),
-		Handler:           handler,
-		Protocols:         gatewayProtocols(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       time.Minute,
-	}
+	addr := net.JoinHostPort(os.Getenv("AIRIM_BIND_HOST"), strconv.Itoa(port))
 	group, serveCtx := errgroup.WithContext(ctx)
 	group.Go(func() error { return serve(serveCtx, &Server{catalog: catalog}) })
-	group.Go(func() error { return serveHTTP(serveCtx, server) })
+	group.Go(func() error { return serveHTTP(serveCtx, addr, handler) })
 	group.Go(func() error {
 		catalog.refresh(serveCtx)
 		return nil
@@ -108,32 +102,69 @@ func (c *catalog) refresh(ctx context.Context) {
 	}
 }
 
-func serveHTTP(ctx context.Context, server *http.Server) error {
-	errs := make(chan error, 1)
-	cert, key := os.Getenv("AIRIM_GATEWAY_TLS_CERT"), os.Getenv("AIRIM_GATEWAY_TLS_KEY")
-	if (cert == "") != (key == "") {
-		return errors.New("both AIRIM_GATEWAY_TLS_CERT and AIRIM_GATEWAY_TLS_KEY are required")
+// ddio.Stop closes active sockets. Stop admitting work first so an in-flight
+// RPC can finish before the HTTP transport and the Valkey clients go away.
+type drainingHandler struct {
+	handler http.Handler
+	mu      sync.Mutex
+	active  int
+	drained chan struct{}
+}
+
+func (h *drainingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	if h.drained != nil {
+		h.mu.Unlock()
+		w.Header().Set("Connection", "close")
+		writeError(w, http.StatusServiceUnavailable, "gateway is shutting down")
+		return
 	}
-	go func() {
-		if cert != "" {
-			errs <- server.ListenAndServeTLS(cert, key)
-		} else {
-			errs <- server.ListenAndServe()
+	h.active++
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.active--
+		if h.drained != nil && h.active == 0 {
+			close(h.drained)
 		}
+		h.mu.Unlock()
 	}()
-	select {
-	case err := <-errs:
-		return err
-	case <-ctx.Done():
-		drainCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if err := server.Shutdown(drainCtx); err != nil {
-			return errors.Join(err, server.Close())
+	h.handler.ServeHTTP(w, r)
+}
+
+func (h *drainingHandler) drain() {
+	h.mu.Lock()
+	h.drained = make(chan struct{})
+	active := h.active
+	h.mu.Unlock()
+	if active > 0 {
+		select {
+		case <-h.drained:
+		case <-time.After(15 * time.Second):
 		}
-		err := <-errs
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
+	}
+}
+
+func listenHTTP(addr string, handler http.Handler) (*dhttp.Server, error) {
+	return dhttp.NewServer(dhttp.ServerConfig{
+		Engine:         ddio.EngineConfig{MultiAddr: []string{addr}},
+		Handler:        handler,
+		MaxHeaderBytes: 64 << 10,
+		RequestTimeout: 30 * time.Second,
+		IdleTimeout:    time.Minute,
+	})
+}
+
+func serveHTTP(ctx context.Context, addr string, handler http.Handler) error {
+	h := &drainingHandler{handler: handler}
+	server, err := listenHTTP(addr, h)
+	if err != nil {
 		return err
 	}
+	stop := context.AfterFunc(ctx, func() {
+		h.drain()
+		server.Stop()
+	})
+	defer stop()
+	return server.Wait()
 }

@@ -148,9 +148,12 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadRequest, "could not read request body")
 		return
 	}
-	if binding == nil && !json.Valid(body) {
-		writeError(responder, http.StatusBadRequest, "request body must be valid JSON")
-		return
+	if binding == nil {
+		body, err = sessionBody(body)
+		if err != nil {
+			writeError(responder, http.StatusBadRequest, "request body must be a valid JSON object")
+			return
+		}
 	}
 	headers := r.Header
 	if binding != nil && binding.monitor {
@@ -172,13 +175,6 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logErr = err
 		writeGatewayStatus(responder, http.StatusServiceUnavailable, gatewaypb.ErrorCode_GATEWAY_LIMITER_UNAVAILABLE, "rate limit identity unavailable")
-		return
-	}
-	if binding == nil {
-		body, err = sessionBody(body)
-	}
-	if err != nil {
-		writeError(responder, http.StatusBadRequest, "request must be a JSON object")
 		return
 	}
 	retry, err := g.limiter.take(callCtx, route, subject, record)
@@ -236,6 +232,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	responder.Header().Set("Content-Type", "application/json")
+	responder.Header().Set("Content-Length", strconv.Itoa(len(response)))
 	// A successful HTTP exchange can carry an unsuccessful business result.
 	if bytes.Contains(response, []byte(`"status"`)) {
 		var envelope struct {

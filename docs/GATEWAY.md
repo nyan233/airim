@@ -116,6 +116,8 @@ Traefik 把 IM 的 `/api/` 和管理域的 `/api/admin/` 路由到 gateway。IM 
 
 HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的各外部方法用 PB 元数据指定凭据域。网关移除请求体顶层的会话字段，缺失 Header 时不会回退到请求体。登录响应继续使用 `session_token`，RPC/FFI PB 无需变更。
 
-Traefik 终止外部 TLS 和 HTTP/2，内部使用 HTTP/1.1 连接 gateway。gateway 仍支持 h2c。
+Traefik 终止外部 TLS 和 HTTP/2。gateway 使用 `ddio/http`，只在可信内网接收明文 HTTP/1.1。直接调用 gateway 的工具也要使用 HTTP/1.1。旧的 TLS 证书和私钥配置已移除，不再接受 h2c。请求头上限 64 KiB，从首字节到响应写队列排空的时限为 30 秒，空闲连接保留 60 秒。下游 RPC 仍使用 10 秒超时。
+
+普通 JSON 请求必须是合法对象。网关移除顶层的 `session_token` 和 `sessionToken`，包括大小写变体及转义键名。无需移除字段时保留原始字节。向下游调用 LittleRPC 的 `PostWithBytes` 时仍指定 JSON 编解码器，由业务服务解码请求并编码响应。网关检查响应 JSON、业务状态和监控登录结果。独立绑定的 Raw HTTP 继续使用 PB。
 
 Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。

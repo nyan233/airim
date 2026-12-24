@@ -1,23 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
+	"regexp"
 	"strings"
 
 	jsoncodec "github.com/nyan233/jjs-go"
 )
-
-// gatewayProtocols enables TLS h2 and prior-knowledge h2c, retaining HTTP/1.1.
-func gatewayProtocols() *http.Protocols {
-	p := new(http.Protocols)
-	p.SetHTTP1(true)
-	p.SetHTTP2(true)
-	p.SetUnencryptedHTTP2(true)
-	return p
-}
 
 // HTTP credentials come only from the route's designated header. Prefixes
 // belong to existing wire protocols and are not part of the session ID.
@@ -65,18 +58,30 @@ func readCredential(service, domain string, headers http.Header) (credential, er
 	return c, nil
 }
 
-// The HTTP body is never a credential source. Preserve business fields such
-// as a target user_id or an administrative role, but never inject a bearer token.
+var sessionKey = regexp.MustCompile(`(?i)"session_?token"`)
+
+// The HTTP body is never a credential source. Most objects can be forwarded
+// verbatim. Escapes can disguise a key, so check decoded keys in that case.
 func sessionBody(body []byte) ([]byte, error) {
+	if !json.Valid(body) {
+		return nil, errors.New("request body must be valid JSON")
+	}
+	if bytes.TrimSpace(body)[0] != '{' {
+		return nil, errors.New("request body must be a JSON object")
+	}
+	if !bytes.ContainsRune(body, '\\') && !sessionKey.Match(body) {
+		return body, nil
+	}
 	var input map[string]json.RawMessage
 	if err := jsoncodec.Unmarshal(body, &input); err != nil {
-		return nil, err
+		return nil, errors.New("request body must be a JSON object")
 	}
-	if input == nil {
-		return nil, errors.New("expected JSON object")
-	}
+	n := len(input)
 	maps.DeleteFunc(input, func(key string, _ json.RawMessage) bool {
 		return strings.EqualFold(key, "session_token") || strings.EqualFold(key, "sessionToken")
 	})
+	if len(input) == n {
+		return body, nil
+	}
 	return jsoncodec.Marshal(input)
 }
