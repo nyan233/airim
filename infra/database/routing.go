@@ -151,6 +151,12 @@ func (r tableRoute) physical(table string, insert, update []assignment, where []
 			if err := accept(c.Column, c.Value); err != nil {
 				return "", err
 			}
+		} else if values, ok := c.Value.(inValues); ok && c.Column == r.prefix {
+			for _, value := range values {
+				if err := accept(c.Column, value); err != nil {
+					return "", err
+				}
+			}
 		}
 	}
 	for _, a := range update {

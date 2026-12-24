@@ -64,7 +64,7 @@ type Where struct {
 
 type inValues []any
 
-// In binds a non-empty set of IDs. It cannot select a shard by itself.
+// In binds a non-empty set of IDs. A sharded composite key must have one common prefix.
 func In[T int64 | string](column string, ids []T) Where {
 	values := make(inValues, len(ids))
 	for i, id := range ids {

@@ -53,6 +53,25 @@ func TestLogicalMessageRoutes(t *testing.T) {
 	}
 }
 
+func TestPayloadBatchRequiresOneConversation(t *testing.T) {
+	routes, err := readRoutes("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const table = "message_payloads"
+	route := routes[table]
+	batch := In("record_key", []string{"-1:10", "-1:20"})
+	if got, err := route.physical(table, nil, nil, []Where{batch}); err != nil || got != "message_payloads_028" {
+		t.Fatalf("batch routed to %q: %v", got, err)
+	}
+	// -1 and 910 share physical shard 028 but belong to different conversations.
+	for _, keys := range [][]string{nil, {"-1:10", "910:20"}, {"-1:10", "-01:20"}, {"-1:10", "-1:"}} {
+		if _, err := route.physical(table, nil, nil, []Where{In("record_key", keys)}); err == nil {
+			t.Fatalf("accepted invalid batch %v", keys)
+		}
+	}
+}
+
 func TestInvalidRoutingConfiguration(t *testing.T) {
 	const config = "[[pool]]\nname='db'\ntables=['t_001']\n[[pool.shard]]\ntables=['t']\n"
 	for _, rule := range []string{
