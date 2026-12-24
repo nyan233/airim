@@ -1596,3 +1596,18 @@ test("invitation details adapt to narrow screens and a lost generation response 
   await expect(generate).toBeFocused();
   expect(attempts).toBe(1);
 });
+
+test("mobile operations show topic partitions and query a user's devices", async ({ page }) => {
+  const calls = await mock(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/static/adminweb/#/queues");
+  await page.getByRole("button", { name: "分区统计" }).click();
+  await expect(page.getByText("存储 1024 字节")).toBeVisible();
+  expect(calls.find(r => r.method === "GetMQTopicStats").body.topic).toBe("device.events");
+  await page.getByPlaceholder("输入用户 ID").fill("101");
+  await page.getByRole("button", { name: "查询设备" }).click();
+  await expect(page.getByText("device-01")).toBeVisible();
+  expect(calls.find(r => r.method === "ListMQTTDevices").body.options.user_id).toBe(101);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
