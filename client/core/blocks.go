@@ -94,13 +94,10 @@ func (r *Runtime) ReadBlocks(ctx context.Context, peer int64, group string, id i
 		}
 		chat := conversationFor(state, key)
 		entry := &msg.Entry{MsgId: id}
-		for _, e := range chat.Messages {
-			if e.MsgId == id {
-				if e.RevokedAtMs > 0 {
-					return errors.New("revoked message")
-				}
-				entry = e
-				break
+		if i, found := messageIndex(chat, id); found {
+			entry = chat.Messages[i]
+			if entry.RevokedAtMs > 0 {
+				return errors.New("revoked message")
 			}
 		}
 		if err = r.syncBlocks(ctx, state, token, chat, entry); err != nil {

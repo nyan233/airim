@@ -45,10 +45,8 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 					id = fmt.Sprintf("%s-%d", id, u.ConversationId)
 				}
 				notification := &clientpb.RuntimeEvent{Kind: event.Kind, EventId: id, Notification: event.Notification, PeerId: u.PeerId, MessageId: u.LastMsgId}
-				for _, entry := range chat.Messages {
-					if entry.MsgId != u.LastMsgId {
-						continue
-					}
+				if i, found := messageIndex(chat, u.LastMsgId); found {
+					entry := chat.Messages[i]
 					if entry.Kind == msg.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
 						if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
 							return err
@@ -56,7 +54,6 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 						notification.Blocks = MessageBlocks(chat, entry.MsgId)
 					}
 					notification.Message = entry
-					break
 				}
 				events = append(events, notification)
 			}

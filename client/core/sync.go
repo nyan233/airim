@@ -34,29 +34,48 @@ func conversationFor(state *clientpb.RuntimeState, key conversationKey) *clientp
 	return conversation
 }
 
-func mergeEntries(conversation *clientpb.ConversationState, entries ...*messagepb.Entry) {
-	byID := make(map[int64]*messagepb.Entry, len(conversation.Messages)+len(entries))
-	for _, entry := range conversation.Messages {
-		byID[entry.GetMsgId()] = entry
+// Host snapshots must also satisfy the strict ordering used for binary search.
+func restoreMessages(chat *clientpb.ConversationState) {
+	var last int64
+	for _, entry := range chat.GetMessages() {
+		if entry.GetMsgId() <= last {
+			entries := chat.Messages
+			slices.SortStableFunc(entries, func(a, b *messagepb.Entry) int { return cmp.Compare(a.GetMsgId(), b.GetMsgId()) })
+			chat.Messages = nil
+			mergeEntries(chat, entries...)
+			return
+		}
+		last = entry.MsgId
 	}
+}
+
+func messageIndex(chat *clientpb.ConversationState, id int64) (int, bool) {
+	if n := len(chat.Messages); n == 0 || id > chat.Messages[n-1].MsgId {
+		return n, false
+	}
+	return slices.BinarySearchFunc(chat.Messages, id, func(e *messagepb.Entry, id int64) int {
+		return cmp.Compare(e.MsgId, id)
+	})
+}
+
+func mergeEntries(chat *clientpb.ConversationState, entries ...*messagepb.Entry) {
 	for _, entry := range entries {
-		if entry.GetMsgId() > 0 {
-			previous := byID[entry.GetMsgId()]
+		if entry.GetMsgId() <= 0 {
+			continue
+		}
+		i, found := messageIndex(chat, entry.MsgId)
+		if !found {
+			chat.Messages = slices.Insert(chat.Messages, i, entry)
+		} else if chat.Messages[i].RevokedAtMs > 0 && entry.RevokedAtMs == 0 {
 			// A delayed response must never resurrect a revoked message.
-			if previous.GetRevokedAtMs() > 0 && entry.GetRevokedAtMs() == 0 {
-				continue
-			}
-			byID[entry.GetMsgId()] = entry
-			if entry.RevokedAtMs > 0 {
-				forgetBlocks(conversation, entry.MsgId)
-			}
+			continue
+		} else {
+			chat.Messages[i] = entry
+		}
+		if entry.RevokedAtMs > 0 {
+			forgetBlocks(chat, entry.MsgId)
 		}
 	}
-	conversation.Messages = conversation.Messages[:0]
-	for _, entry := range byID {
-		conversation.Messages = append(conversation.Messages, entry)
-	}
-	slices.SortFunc(conversation.Messages, func(a, b *messagepb.Entry) int { return cmp.Compare(a.GetMsgId(), b.GetMsgId()) })
 }
 
 func (r *Runtime) Send(ctx context.Context, receiverID int64, content string) error {

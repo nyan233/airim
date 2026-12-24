@@ -327,27 +327,27 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 					return err
 				}
 			}
-			for _, entry := range chat.Messages {
-				if entry.GetMsgId() == event.MessageId {
-					if event.Kind == clientpb.EventKind_MESSAGE_REVOKED {
-						if err := r.checkRevocations(ctx, state, token, key, []*messagepb.Entry{entry}); err != nil {
-							return err
-						}
-					}
-					if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
-						cached := MessageBlocks(chat, entry.MsgId)
-						if (event.Kind == clientpb.EventKind_MESSAGE_NEW && len(cached) > 0) || (event.Kind == clientpb.EventKind_MESSAGE_BLOCK_WRITTEN && int64(len(cached)) > hint.GetBlockId()) {
-							return nil
-						}
-						if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
-							return err
-						}
-						event.Blocks = MessageBlocks(chat, entry.MsgId)
-					}
-					event.Message = entry
-					break
+			i, found := messageIndex(chat, event.MessageId)
+			if !found {
+				return nil
+			}
+			entry := chat.Messages[i]
+			if event.Kind == clientpb.EventKind_MESSAGE_REVOKED {
+				if err := r.checkRevocations(ctx, state, token, key, []*messagepb.Entry{entry}); err != nil {
+					return err
 				}
 			}
+			if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+				cached := MessageBlocks(chat, entry.MsgId)
+				if (event.Kind == clientpb.EventKind_MESSAGE_NEW && len(cached) > 0) || (event.Kind == clientpb.EventKind_MESSAGE_BLOCK_WRITTEN && int64(len(cached)) > hint.GetBlockId()) {
+					return nil
+				}
+				if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
+					return err
+				}
+				event.Blocks = MessageBlocks(chat, entry.MsgId)
+			}
+			event.Message = entry
 		default:
 			return r.pullRead(ctx, state, token, key)
 		}

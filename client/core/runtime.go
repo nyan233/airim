@@ -96,6 +96,9 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 			return nil, ErrStateGateway
 		}
 		state = proto.CloneOf(options.Initial)
+		for _, chat := range state.Conversations {
+			restoreMessages(chat)
+		}
 		// Only revalidated data can be shown after resuming a session.
 		state.Greetings = nil
 		if state.Timeline != nil {
