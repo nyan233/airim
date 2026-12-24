@@ -796,12 +796,9 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(used.code);
 
-  await page.getByPlaceholder("全部状态").click();
-  await page
-    .locator(".el-select-dropdown")
-    .getByText("已使用", { exact: true })
-    .click();
-  await page.getByRole("button", { name: "查询" }).click();
+  const status = page.getByRole("group", { name: "按状态筛选" });
+  await status.getByRole("button", { name: "已使用" }).click();
+  await expect(status.getByRole("button", { name: "已使用" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
   expect(
     requests.filter(({ method }) => method === "ListInvitationCodes").at(-1)
@@ -1551,4 +1548,51 @@ test("recent pages keep log filters and close without affecting the sidebar", as
   await page.getByText("退出登录", { exact: true }).click();
   await expect(page.getByPlaceholder("输入管理员账号")).toBeVisible();
   expect(calls.filter(r => r.method === "Logout")).toHaveLength(1);
+});
+
+test("invitation details adapt to narrow screens and a lost generation response preserves the form", async ({ page }) => {
+  const invitations = Array.from({ length: 20 }, (_, i) => ({
+    code: (0x9a78ca3e21d8bf60n - BigInt(i) * 0x1656868ea7a01n).toString(16),
+    created_at: 1798079896 - i * 1320,
+    disabled: i % 5 === 4,
+    ...(i % 5 === 1 ? { used_at: 1798080000 - i * 1320, used_by_user_id: 28042 - i } : {}),
+  }));
+  await mock(page, { override(method, body, response) {
+    return method === "ListInvitationCodes" ? { invitations } : response;
+  } });
+  let attempts = 0;
+  await page.route("**/api/admin/GenerateInvitationCodes", route => {
+    attempts++;
+    return route.abort();
+  });
+  await login(page);
+  await page.goto("/static/adminweb/#/invitations");
+  const rows = page.locator(".code-table tbody tr");
+  await expect(rows).toHaveCount(invitations.length);
+  for (const [width, height, minRows] of [[1440, 1000, 14], [1366, 768, 10], [390, 844, 6]]) {
+    await page.setViewportSize({ width, height });
+    const count = await rows.evaluateAll(items => items.filter(el => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    }).length);
+    expect(count).toBeGreaterThanOrEqual(minRows);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width !== 1366) await page.screenshot({ path: "test-results/invitations-" + width + ".png" });
+  }
+  const used = rows.nth(1);
+  await expect(used.getByText("28041")).toBeHidden();
+  await used.getByRole("button", { name: "使用详情" }).click();
+  await expect(used.getByText("28041")).toBeVisible();
+  await used.getByRole("button", { name: "收起" }).click();
+  await expect(used.getByText("28041")).toBeHidden();
+  const generate = page.getByRole("button", { name: "生成邀请码" });
+  await generate.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("变更原因").fill("内部测试");
+  await dialog.getByRole("button", { name: "生成", exact: true }).click();
+  await expect(dialog.getByText(/请先刷新列表核对/)).toBeVisible();
+  await expect(dialog.getByLabel("变更原因")).toHaveValue("内部测试");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(generate).toBeFocused();
+  expect(attempts).toBe(1);
 });
