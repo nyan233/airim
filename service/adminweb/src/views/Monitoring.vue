@@ -44,8 +44,10 @@ export default {
 .boards h2 { font-size: 15px; margin: 0 0 14px; }
 .boards section + section { margin-top: 28px; }
 .board-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
-.board { display: flex; align-items: center; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.board { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .board > i { color: var(--accent); background: var(--accent-soft); padding: 10px; border-radius: 8px; font-size: 21px; }
-.board .el-button { padding: 3px 0; font-size: 15px; font-weight: 600; }
-.board p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.board:hover, .board:focus-within { border-color: #b6caf9; background: var(--canvas); }
+.board .el-button::after { content: ""; position: absolute; inset: 0; }
+.board .el-button { position: static; padding: 3px 0; min-height: 0; font-size: 15px; font-weight: 600; }
+.board p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 </style>

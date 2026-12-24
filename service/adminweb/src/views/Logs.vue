@@ -31,7 +31,7 @@
           <el-checkbox v-model="form.include_access">包含 HTTP / RPC 访问日志</el-checkbox>
           <div>
             <el-button @click="reset">重置</el-button>
-            <el-button type="primary" icon="el-icon-search" native-type="submit">查询日志</el-button>
+            <el-button type="primary" icon="el-icon-search" aria-label="查询日志" native-type="submit">查询日志</el-button>
           </div>
         </div>
         <el-alert v-if="validation" :title="validation" type="error" :closable="false" />
@@ -192,7 +192,7 @@ export default {
 form, .filters, .filters label { display: grid; gap: 16px; }
 .filters { grid-template-columns: auto 1fr 1fr minmax(120px, .7fr); }
 .filters:has(.wide), .identifiers { grid-template-columns: 1fr 1fr 1fr; }
-.filters label { gap: 7px; font-size: 12px; color: #4d5e70; min-width: 0; }
+.filters label { gap: 7px; font-size: 12px; color: var(--secondary); min-width: 0; }
 .wide { grid-column: 1 / -1; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .actions .el-checkbox { margin: 0; }
@@ -203,25 +203,25 @@ form, .filters, .filters label { display: grid; gap: 16px; }
   align-items: center; gap: 12px; padding: 12px 20px; font-size: 13px;
   border-bottom: 1px solid var(--line); line-height: 1.5;
 }
-.record-head { color: #526373; background: #f5f7f9; font-weight: 600; }
+.record-head { color: var(--secondary); background: var(--canvas); font-weight: 500; }
 .record-head span:first-child { padding-left: 20px; }
 .record-grid > * { min-width: 0; }
-article:hover, .opened { background: #f6f9fe; }
+article:hover, .opened { background: var(--canvas); }
 button.when, button.message { text-align: left; border: 0; background: none; padding: 0; color: inherit; }
-button.when { color: #526373; font: 12px Consolas, monospace; }
+button.when { color: var(--secondary); font: 12px var(--mono); }
 .when i { margin-right: 4px; color: var(--muted); }
-.level { font-size: 11px; font-weight: 600; text-transform: uppercase; background: #edf1f6; color: #526373; padding: 2px 7px; border-radius: 4px; justify-self: start; }
-.level[data-level="error"] { background: #fdf0f0; color: #aa333b; }
+.level { font-size: 11px; font-weight: 600; text-transform: uppercase; background: var(--soft); color: var(--secondary); padding: 2px 7px; border-radius: 6px; justify-self: start; }
+.level[data-level="error"] { background: #fdf0f0; color: var(--danger); }
 .level[data-level="warn"] { background: #fff4dd; color: #895000; }
-.level[data-level="info"] { background: #eaf4f1; color: #206e59; }
+.level[data-level="info"] { background: #eaf4f1; color: var(--success); }
 .origin strong, small, .message span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 small { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .trace-link { color: var(--accent); font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .trace-link:hover span, .message:hover span { text-decoration: underline; }
 .correlation { overflow: hidden; }
-.trace-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px Consolas, monospace; }
+.trace-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); }
 .detail { padding: 0 20px 14px; }
-.detail pre { margin: 0; padding: 15px 18px; color: #d9e7f7; background: #1d2d3c; border-radius: 6px; font: 12px/1.7 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+.detail pre { margin: 0; padding: 15px 18px; color: #d9e7f7; background: var(--navy); border-radius: 6px; font: 12px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
 @media (max-width: 1080px) {
   .record-head { display: none; }
   .record-grid { grid-template-columns: 1fr auto; gap: 8px; }
@@ -233,7 +233,7 @@ small { font-size: 12px; color: var(--muted); margin-top: 3px; }
 @media (max-width: 600px) {
   .filters, .filters:has(.wide) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters.identifiers { grid-template-columns: minmax(0, 1fr); }
-  .filters { gap: 12px; }
+  form, .filters, .actions { gap: 10px; }
   .filters label { gap: 5px; }
   .filters .time-range { min-width: 0; }
   .actions > div { display: flex; width: 100%; }

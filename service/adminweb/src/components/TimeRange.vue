@@ -31,12 +31,12 @@ export default {
 </script>
 <style scoped>
 .time-range { display: flex; flex-wrap: wrap; gap: 14px; }
-label { display: grid; gap: 7px; color: #4d5e70; font-size: 12px; min-width: 0; }
+label { display: grid; gap: 7px; color: var(--secondary); font-size: 12px; min-width: 0; }
 .el-select { width: 154px; }
-input { padding: 0 9px; height: 32px; border-radius: 6px; background: white; color: var(--ink); border: 1px solid #d5dde5; min-width: 0; }
+input { padding: 0 9px; height: var(--control); border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid #d5dde5; min-width: 0; }
 input:focus-visible { outline: 2px solid var(--accent); }
 @media (max-width: 600px) {
   .time-range, label, .el-select { width: 100%; }
-  input { height: 36px; }
+  input { width: 100%; font-size: 15px; }
 }
 </style>
