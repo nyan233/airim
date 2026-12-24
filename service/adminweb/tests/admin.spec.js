@@ -1626,3 +1626,96 @@ test("mobile operations show topic partitions and query a user's devices", async
   expect(calls.find(r => r.method === "ListMQTTDevices").body.options.user_id).toBe(101);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("role permission menu selects groups and searches across groups without submitting", async ({ page }) => {
+  const calls = await mock(page);
+  await login(page);
+  await page.goto("/static/adminweb/#/roles");
+  await page.getByRole("button", { name: "新建角色" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("角色 ID").fill("support");
+  await dialog.getByLabel("显示名称").fill("客服");
+  await dialog.getByLabel("变更原因").fill("客服轮岗");
+  const group = dialog.getByRole("checkbox", { name: "全选本组" });
+  await expect(dialog.getByText("已选 0 项")).toBeVisible();
+  await group.check();
+  await expect(dialog.getByText("已选 5 项")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "查看邀请码" }).uncheck();
+  await expect(group).toHaveJSProperty("indeterminate", true);
+  await group.check();
+  await group.uncheck();
+  await expect(dialog.getByText("已选 0 项")).toBeVisible();
+  const search = dialog.getByLabel("搜索权限");
+  await search.fill("ADMIN.");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(22);
+  await search.fill("重试");
+  await search.press("Enter");
+  await dialog.getByRole("checkbox", { name: "重试机器人投递" }).check();
+  await search.fill("admin.invitations.read");
+  await dialog.getByRole("checkbox", { name: "查看邀请码" }).check();
+  await search.fill("无此权限");
+  await expect(dialog.getByText(/没有匹配的权限/)).toBeVisible();
+  await search.press("Escape");
+  await expect(dialog.getByRole("checkbox", { name: "查看邀请码" })).toBeChecked();
+  await expect(dialog.getByText("已选 2 项")).toBeVisible();
+  expect(calls.some(r => r.method === "PutRole")).toBe(false);
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find(r => r.method === "PutRole").body).toMatchObject({
+    reason: "客服轮岗",
+    role: { role_id: "support", name: "客服", expected_version: 0, permissions: ["admin.bots.retry", "admin.invitations.read"] },
+  });
+});
+
+test("role permission drafts preserve unlisted grants on mobile and can be cleared explicitly", async ({ page }) => {
+  const calls = await mock(page, { override(method, body, response) {
+    if (method !== "ListRoles") return response;
+    return { roles: [
+      { role_id: "superadmin", name: "超级管理员", permissions: ["*"], version: 1 },
+      { role_id: "legacy", name: "原有角色", permissions: ["custom.read", "admin.infra.read"], version: 7 },
+      { role_id: "archived", name: "已归档", permissions: ["admin.users.read"], version: 9, deleted: true },
+    ].filter(role => body.options.include_deleted || !role.deleted) };
+  } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/static/adminweb/#/roles");
+  await expect(page.getByText("全部权限")).toBeVisible();
+  const edit = page.getByRole("button", { name: "编辑", exact: true });
+  await edit.click();
+  const dialog = page.getByRole("dialog");
+  const other = dialog.getByRole("button", { name: /其他权限/ });
+  const custom = dialog.getByRole("checkbox", { name: "custom.read" });
+  await expect(dialog.getByText("已选 2 项")).toBeVisible();
+  await other.click();
+  await custom.uncheck();
+  await expect(custom).not.toBeChecked();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(dialog).toBeHidden();
+  await edit.click();
+  await expect(dialog.getByRole("checkbox", { name: "查看服务、队列、设备和监控" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "查看服务、队列、设备和监控" }).uncheck();
+  await other.click();
+  await expect(custom).toBeChecked();
+  await dialog.getByLabel("变更原因").fill("只保留已有自定义权限");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByText("含已删除").click();
+  await page.getByRole("button", { name: "恢复", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "查看 IM 用户" }).uncheck();
+  await dialog.getByLabel("变更原因").fill("仅恢复角色");
+  await dialog.getByRole("button", { name: "确认恢复" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.filter(r => r.method === "PutRole").map(r => r.body.role)).toEqual([
+    { role_id: "legacy", name: "原有角色", expected_version: 7, permissions: ["custom.read"] },
+    { role_id: "archived", name: "已归档", expected_version: 9, permissions: [] },
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("role permissions remain read-only for non-root administrators", async ({ page }) => {
+  await mock(page, { account: { id: 2, account: "operator", root: false } });
+  await login(page);
+  await page.goto("/static/adminweb/#/roles");
+  await expect(page.getByText("查看服务、队列、设备和监控")).toBeVisible();
+  await expect(page.getByRole("button", { name: /新建角色|编辑|删除|恢复/ })).toHaveCount(0);
+});

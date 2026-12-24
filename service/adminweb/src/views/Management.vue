@@ -75,7 +75,7 @@
               <td class="record-name"><strong>{{ role.name }}</strong><small>{{ role.role_id }}</small></td>
               <td class="permissions">
                 <el-tag v-for="p in role.permissions" :key="p" :title="p" size="mini" type="info">
-                  {{ p }}
+                  {{ permissionName(p) }}
                 </el-tag>
                 <span v-if="!role.permissions?.length" class="subtle">暂无权限</span>
               </td>
@@ -98,7 +98,11 @@
         </table>
       </template>
     </data-table>
-    <edit-dialog ref="editor" />
+    <edit-dialog ref="editor">
+      <template #permissions="{ values, disabled }">
+        <permission-picker v-model="values.permissions" :disabled="disabled" />
+      </template>
+    </edit-dialog>
   </div>
 </template>
 <script>
@@ -106,6 +110,8 @@ import { api } from "../api";
 import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
+import PermissionPicker from "../components/PermissionPicker.vue";
+import { permissionName } from "../rolePermissions";
 
 const reason = {
   key: "reason",
@@ -116,7 +122,7 @@ const reason = {
   placeholder: "说明本次操作的原因，记录到审计日志",
 };
 export default {
-  components: { DataTable, EditDialog, ExactSearch },
+  components: { DataTable, EditDialog, ExactSearch, PermissionPicker },
   props: { page: String },
   data: () => ({
     account: "",
@@ -129,6 +135,7 @@ export default {
     },
   },
   methods: {
+    permissionName,
     reset() {
       this.account = "";
       this.$refs.list.refresh(true);
@@ -267,7 +274,7 @@ export default {
     },
     editRole(role) {
       this.$refs.editor.open(
-        role ? `编辑角色 · ${role.role_id}` : "新建角色",
+        role ? `${role.deleted ? "恢复" : "编辑"}角色 · ${role.role_id}` : "新建角色",
         [
           {
             key: "role_id",
@@ -277,13 +284,7 @@ export default {
             disabled: !!role,
           },
           { key: "name", label: "显示名称", value: role?.name, required: true },
-          {
-            key: "permissions",
-            label: "权限，每行一项",
-            type: "textarea",
-            value: (role?.permissions || []).join("\n"),
-            placeholder: "admin.users.read\nadmin.infra.read",
-          },
+          { key: "permissions", value: [...(role?.permissions || [])] },
           reason,
         ],
         async (v) => {
@@ -295,11 +296,13 @@ export default {
               role_id: v.role_id,
               name: v.name,
               expected_version: role?.version || 0,
-              permissions: v.permissions.split(/\s+/).filter(Boolean),
+              permissions: v.permissions,
             },
           });
           this.refresh();
         },
+        role?.deleted ? "确认恢复" : "保存",
+        { width: "760px", dialogClass: "role-editor" },
       );
     },
     removeRole(role) {
@@ -321,6 +324,34 @@ export default {
 };
 </script>
 <style scoped>
+.management ::v-deep .role-editor {
+  margin: clamp(4vh, (100vh - 720px) / 2, 12vh) auto 4vh !important;
+  max-height: 92vh;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+.management ::v-deep .role-editor .el-dialog__body {
+  overflow-y: auto;
+  scroll-padding-bottom: 70px;
+  padding-bottom: 0;
+}
+.management ::v-deep .role-editor .el-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.management ::v-deep .role-editor .el-form-item { margin-bottom: 14px; }
+.management ::v-deep .role-editor .el-form > :nth-child(n+3) { grid-column: 1 / -1; }
+.management ::v-deep .role-editor .dialog-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+  margin: 0;
+  z-index: 2;
+}
 .permission-note { margin-right: auto; }
 .permission-note:not(:first-child) { margin-left: auto; margin-right: 0; }
 .person-cell { display: flex; gap: 12px; align-items: center; }
