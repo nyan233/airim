@@ -23,6 +23,143 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'api.pbenum.dart';
 
+class BindSubscriptionsRequest extends $pb.GeneratedMessage {
+  factory BindSubscriptionsRequest({
+    $core.String? sessionToken,
+  }) {
+    final result = BindSubscriptionsRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    return result;
+  }
+
+  BindSubscriptionsRequest._();
+
+  factory BindSubscriptionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BindSubscriptionsRequest()..mergeFromBuffer(data, registry);
+  factory BindSubscriptionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BindSubscriptionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BindSubscriptionsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: BindSubscriptionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BindSubscriptionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BindSubscriptionsRequest copyWith(
+          void Function(BindSubscriptionsRequest) updates) =>
+      super.copyWith((message) => updates(message as BindSubscriptionsRequest))
+          as BindSubscriptionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BindSubscriptionsRequest() / BindSubscriptionsRequest.new instead')
+  static BindSubscriptionsRequest create() => BindSubscriptionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BindSubscriptionsRequest._();
+  @$core.override
+  BindSubscriptionsRequest createEmptyInstance() =>
+      BindSubscriptionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BindSubscriptionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BindSubscriptionsRequest>(
+          BindSubscriptionsRequest.$_createMessage);
+  static BindSubscriptionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+}
+
+class BindSubscriptionsResponse extends $pb.GeneratedMessage {
+  factory BindSubscriptionsResponse({
+    $0.Status? status,
+    $fixnum.Int64? version,
+  }) {
+    final result = BindSubscriptionsResponse._();
+    if (status != null) result.status = status;
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  BindSubscriptionsResponse._();
+
+  factory BindSubscriptionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BindSubscriptionsResponse()..mergeFromBuffer(data, registry);
+  factory BindSubscriptionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BindSubscriptionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BindSubscriptionsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: BindSubscriptionsResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BindSubscriptionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BindSubscriptionsResponse copyWith(
+          void Function(BindSubscriptionsResponse) updates) =>
+      super.copyWith((message) => updates(message as BindSubscriptionsResponse))
+          as BindSubscriptionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BindSubscriptionsResponse() / BindSubscriptionsResponse.new instead')
+  static BindSubscriptionsResponse create() => BindSubscriptionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      BindSubscriptionsResponse._();
+  @$core.override
+  BindSubscriptionsResponse createEmptyInstance() =>
+      BindSubscriptionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BindSubscriptionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BindSubscriptionsResponse>(
+          BindSubscriptionsResponse.$_createMessage);
+  static BindSubscriptionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get version => $_getI64(1);
+  @$pb.TagNumber(2)
+  set version($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+}
+
 class Group extends $pb.GeneratedMessage {
   factory Group({
     $core.String? groupId,
@@ -1318,6 +1455,204 @@ class AccessResponse extends $pb.GeneratedMessage {
   void clearRole() => $_clearField(4);
 }
 
+class PushTargetsRequest extends $pb.GeneratedMessage {
+  factory PushTargetsRequest({
+    $core.Iterable<$core.String>? groupIds,
+  }) {
+    final result = PushTargetsRequest._();
+    if (groupIds != null) result.groupIds.addAll(groupIds);
+    return result;
+  }
+
+  PushTargetsRequest._();
+
+  factory PushTargetsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTargetsRequest()..mergeFromBuffer(data, registry);
+  factory PushTargetsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTargetsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PushTargetsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: PushTargetsRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'groupIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTargetsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTargetsRequest copyWith(void Function(PushTargetsRequest) updates) =>
+      super.copyWith((message) => updates(message as PushTargetsRequest))
+          as PushTargetsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PushTargetsRequest() / PushTargetsRequest.new instead')
+  static PushTargetsRequest create() => PushTargetsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PushTargetsRequest._();
+  @$core.override
+  PushTargetsRequest createEmptyInstance() => PushTargetsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PushTargetsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PushTargetsRequest>(
+          PushTargetsRequest.$_createMessage);
+  static PushTargetsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get groupIds => $_getList(0);
+}
+
+class PushTarget extends $pb.GeneratedMessage {
+  factory PushTarget({
+    $core.bool? subscription,
+    $core.Iterable<$fixnum.Int64>? userIds,
+    $core.bool? paginated,
+  }) {
+    final result = PushTarget._();
+    if (subscription != null) result.subscription = subscription;
+    if (userIds != null) result.userIds.addAll(userIds);
+    if (paginated != null) result.paginated = paginated;
+    return result;
+  }
+
+  PushTarget._();
+
+  factory PushTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTarget()..mergeFromBuffer(data, registry);
+  factory PushTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PushTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: PushTarget.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'subscription')
+    ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'userIds', $pb.PbFieldType.K6)
+    ..aOB(3, _omitFieldNames ? '' : 'paginated')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTarget copyWith(void Function(PushTarget) updates) =>
+      super.copyWith((message) => updates(message as PushTarget)) as PushTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PushTarget() / PushTarget.new instead')
+  static PushTarget create() => PushTarget._();
+  static $pb.GeneratedMessage $_createMessage() => PushTarget._();
+  @$core.override
+  PushTarget createEmptyInstance() => PushTarget._();
+  @$core.pragma('dart2js:noInline')
+  static PushTarget getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PushTarget>(PushTarget.$_createMessage);
+  static PushTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get subscription => $_getBF(0);
+  @$pb.TagNumber(1)
+  set subscription($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubscription() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubscription() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$fixnum.Int64> get userIds => $_getList(1);
+
+  /// During promotion the roster may exceed one batch. Read it via ListDeliveryMembers.
+  @$pb.TagNumber(3)
+  $core.bool get paginated => $_getBF(2);
+  @$pb.TagNumber(3)
+  set paginated($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPaginated() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPaginated() => $_clearField(3);
+}
+
+class PushTargetsResponse extends $pb.GeneratedMessage {
+  factory PushTargetsResponse({
+    $0.Status? status,
+    $core.Iterable<$core.MapEntry<$core.String, PushTarget>>? groups,
+  }) {
+    final result = PushTargetsResponse._();
+    if (status != null) result.status = status;
+    if (groups != null) result.groups.addEntries(groups);
+    return result;
+  }
+
+  PushTargetsResponse._();
+
+  factory PushTargetsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTargetsResponse()..mergeFromBuffer(data, registry);
+  factory PushTargetsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushTargetsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PushTargetsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: PushTargetsResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..m<$core.String, PushTarget>(2, _omitFieldNames ? '' : 'groups',
+        entryClassName: 'PushTargetsResponse.GroupsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OM,
+        valueCreator: PushTarget.$_createMessage,
+        valueDefaultOrMaker: PushTarget.getDefault,
+        packageName: const $pb.PackageName('airim.group'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTargetsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushTargetsResponse copyWith(void Function(PushTargetsResponse) updates) =>
+      super.copyWith((message) => updates(message as PushTargetsResponse))
+          as PushTargetsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use PushTargetsResponse() / PushTargetsResponse.new instead')
+  static PushTargetsResponse create() => PushTargetsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PushTargetsResponse._();
+  @$core.override
+  PushTargetsResponse createEmptyInstance() => PushTargetsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PushTargetsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PushTargetsResponse>(
+          PushTargetsResponse.$_createMessage);
+  static PushTargetsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbMap<$core.String, PushTarget> get groups => $_getMap(1);
+}
+
 class DeliveryRequest extends $pb.GeneratedMessage {
   factory DeliveryRequest({
     $core.String? groupId,
@@ -1482,6 +1817,10 @@ class groupApi {
 
   groupApi(this._client);
 
+  $async.Future<BindSubscriptionsResponse> bindSubscriptions(
+          $pb.ClientContext? ctx, BindSubscriptionsRequest request) =>
+      _client.invoke<BindSubscriptionsResponse>(ctx, 'group',
+          'BindSubscriptions', request, BindSubscriptionsResponse());
   $async.Future<GroupResponse> create_(
           $pb.ClientContext? ctx, CreateRequest request) =>
       _client.invoke<GroupResponse>(
@@ -1518,6 +1857,12 @@ class groupApi {
           $pb.ClientContext? ctx, AccessRequest request) =>
       _client.invoke<AccessResponse>(
           ctx, 'group', 'CheckAccess', request, AccessResponse());
+
+  /// Resolve once per MQ batch. Large groups expose no member list.
+  $async.Future<PushTargetsResponse> resolvePushTargets(
+          $pb.ClientContext? ctx, PushTargetsRequest request) =>
+      _client.invoke<PushTargetsResponse>(
+          ctx, 'group', 'ResolvePushTargets', request, PushTargetsResponse());
   $async.Future<DeliveryResponse> listDeliveryMembers(
           $pb.ClientContext? ctx, DeliveryRequest request) =>
       _client.invoke<DeliveryResponse>(

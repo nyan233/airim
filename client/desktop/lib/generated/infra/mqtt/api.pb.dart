@@ -1499,6 +1499,449 @@ class BatchPublishResponse extends $pb.GeneratedMessage {
   $pb.PbList<PublishResponse> get items => $_getList(1);
 }
 
+/// A snapshot applies to this user's local connections in one namespace.
+/// Only an explicit, current connection can activate a new binding.
+class SetSubscriptionsRequest extends $pb.GeneratedMessage {
+  factory SetSubscriptionsRequest({
+    $core.String? nodeId,
+    $fixnum.Int64? userId,
+    $core.String? namespace,
+    $fixnum.Int64? version,
+    $core.Iterable<$core.String>? topics,
+    $1.ConnectionRef? connection,
+    $fixnum.Int64? authExpiresAt,
+  }) {
+    final result = SetSubscriptionsRequest._();
+    if (nodeId != null) result.nodeId = nodeId;
+    if (userId != null) result.userId = userId;
+    if (namespace != null) result.namespace = namespace;
+    if (version != null) result.version = version;
+    if (topics != null) result.topics.addAll(topics);
+    if (connection != null) result.connection = connection;
+    if (authExpiresAt != null) result.authExpiresAt = authExpiresAt;
+    return result;
+  }
+
+  SetSubscriptionsRequest._();
+
+  factory SetSubscriptionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSubscriptionsRequest()..mergeFromBuffer(data, registry);
+  factory SetSubscriptionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSubscriptionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetSubscriptionsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: SetSubscriptionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nodeId')
+    ..aInt64(2, _omitFieldNames ? '' : 'userId')
+    ..aOS(3, _omitFieldNames ? '' : 'namespace')
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPS(5, _omitFieldNames ? '' : 'topics')
+    ..aOM<$1.ConnectionRef>(6, _omitFieldNames ? '' : 'connection',
+        subBuilder: $1.ConnectionRef.$_createMessage)
+    ..aInt64(7, _omitFieldNames ? '' : 'authExpiresAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSubscriptionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSubscriptionsRequest copyWith(
+          void Function(SetSubscriptionsRequest) updates) =>
+      super.copyWith((message) => updates(message as SetSubscriptionsRequest))
+          as SetSubscriptionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetSubscriptionsRequest() / SetSubscriptionsRequest.new instead')
+  static SetSubscriptionsRequest create() => SetSubscriptionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetSubscriptionsRequest._();
+  @$core.override
+  SetSubscriptionsRequest createEmptyInstance() => SetSubscriptionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetSubscriptionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSubscriptionsRequest>(
+          SetSubscriptionsRequest.$_createMessage);
+  static SetSubscriptionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get nodeId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nodeId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNodeId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNodeId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get userId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set userId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get namespace => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set namespace($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNamespace() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNamespace() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get version => $_getI64(3);
+  @$pb.TagNumber(4)
+  set version($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVersion() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVersion() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get topics => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $1.ConnectionRef get connection => $_getN(5);
+  @$pb.TagNumber(6)
+  set connection($1.ConnectionRef value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasConnection() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearConnection() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $1.ConnectionRef ensureConnection() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get authExpiresAt => $_getI64(6);
+  @$pb.TagNumber(7)
+  set authExpiresAt($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAuthExpiresAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAuthExpiresAt() => $_clearField(7);
+}
+
+class SetSubscriptionsResponse extends $pb.GeneratedMessage {
+  factory SetSubscriptionsResponse({
+    $0.Status? status,
+    $fixnum.Int64? version,
+  }) {
+    final result = SetSubscriptionsResponse._();
+    if (status != null) result.status = status;
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  SetSubscriptionsResponse._();
+
+  factory SetSubscriptionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSubscriptionsResponse()..mergeFromBuffer(data, registry);
+  factory SetSubscriptionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSubscriptionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetSubscriptionsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: SetSubscriptionsResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSubscriptionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSubscriptionsResponse copyWith(
+          void Function(SetSubscriptionsResponse) updates) =>
+      super.copyWith((message) => updates(message as SetSubscriptionsResponse))
+          as SetSubscriptionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetSubscriptionsResponse() / SetSubscriptionsResponse.new instead')
+  static SetSubscriptionsResponse create() => SetSubscriptionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetSubscriptionsResponse._();
+  @$core.override
+  SetSubscriptionsResponse createEmptyInstance() =>
+      SetSubscriptionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetSubscriptionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSubscriptionsResponse>(
+          SetSubscriptionsResponse.$_createMessage);
+  static SetSubscriptionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get version => $_getI64(1);
+  @$pb.TagNumber(2)
+  set version($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+}
+
+class PublishSubscriptionRequest extends $pb.GeneratedMessage {
+  factory PublishSubscriptionRequest({
+    $core.String? nodeId,
+    $core.String? namespace,
+    $core.String? topic,
+    Notification? notification,
+    $core.String? overrideDeviceId,
+    Notification? overrideNotification,
+  }) {
+    final result = PublishSubscriptionRequest._();
+    if (nodeId != null) result.nodeId = nodeId;
+    if (namespace != null) result.namespace = namespace;
+    if (topic != null) result.topic = topic;
+    if (notification != null) result.notification = notification;
+    if (overrideDeviceId != null) result.overrideDeviceId = overrideDeviceId;
+    if (overrideNotification != null)
+      result.overrideNotification = overrideNotification;
+    return result;
+  }
+
+  PublishSubscriptionRequest._();
+
+  factory PublishSubscriptionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishSubscriptionRequest()..mergeFromBuffer(data, registry);
+  factory PublishSubscriptionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishSubscriptionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PublishSubscriptionRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: PublishSubscriptionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'nodeId')
+    ..aOS(2, _omitFieldNames ? '' : 'namespace')
+    ..aOS(3, _omitFieldNames ? '' : 'topic')
+    ..aOM<Notification>(4, _omitFieldNames ? '' : 'notification',
+        subBuilder: Notification.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'overrideDeviceId')
+    ..aOM<Notification>(6, _omitFieldNames ? '' : 'overrideNotification',
+        subBuilder: Notification.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishSubscriptionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishSubscriptionRequest copyWith(
+          void Function(PublishSubscriptionRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as PublishSubscriptionRequest))
+          as PublishSubscriptionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PublishSubscriptionRequest() / PublishSubscriptionRequest.new instead')
+  static PublishSubscriptionRequest create() => PublishSubscriptionRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PublishSubscriptionRequest._();
+  @$core.override
+  PublishSubscriptionRequest createEmptyInstance() =>
+      PublishSubscriptionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PublishSubscriptionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PublishSubscriptionRequest>(
+          PublishSubscriptionRequest.$_createMessage);
+  static PublishSubscriptionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get nodeId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set nodeId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNodeId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNodeId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get namespace => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set namespace($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNamespace() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNamespace() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get topic => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set topic($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTopic() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTopic() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  Notification get notification => $_getN(3);
+  @$pb.TagNumber(4)
+  set notification(Notification value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNotification() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNotification() => $_clearField(4);
+  @$pb.TagNumber(4)
+  Notification ensureNotification() => $_ensure(3);
+
+  /// Omit the override notification to suppress echo on this device.
+  @$pb.TagNumber(5)
+  $core.String get overrideDeviceId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set overrideDeviceId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOverrideDeviceId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOverrideDeviceId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  Notification get overrideNotification => $_getN(5);
+  @$pb.TagNumber(6)
+  set overrideNotification(Notification value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasOverrideNotification() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearOverrideNotification() => $_clearField(6);
+  @$pb.TagNumber(6)
+  Notification ensureOverrideNotification() => $_ensure(5);
+}
+
+class PublishSubscriptionResponse extends $pb.GeneratedMessage {
+  factory PublishSubscriptionResponse({
+    $0.Status? status,
+    $core.int? matched,
+    $core.int? published,
+    $core.int? failed,
+  }) {
+    final result = PublishSubscriptionResponse._();
+    if (status != null) result.status = status;
+    if (matched != null) result.matched = matched;
+    if (published != null) result.published = published;
+    if (failed != null) result.failed = failed;
+    return result;
+  }
+
+  PublishSubscriptionResponse._();
+
+  factory PublishSubscriptionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishSubscriptionResponse()..mergeFromBuffer(data, registry);
+  factory PublishSubscriptionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PublishSubscriptionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PublishSubscriptionResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'airim.infra.mqtt'),
+      createEmptyInstance: PublishSubscriptionResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'matched', fieldType: $pb.PbFieldType.OU3)
+    ..aI(3, _omitFieldNames ? '' : 'published', fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'failed', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishSubscriptionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PublishSubscriptionResponse copyWith(
+          void Function(PublishSubscriptionResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as PublishSubscriptionResponse))
+          as PublishSubscriptionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PublishSubscriptionResponse() / PublishSubscriptionResponse.new instead')
+  static PublishSubscriptionResponse create() =>
+      PublishSubscriptionResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PublishSubscriptionResponse._();
+  @$core.override
+  PublishSubscriptionResponse createEmptyInstance() =>
+      PublishSubscriptionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PublishSubscriptionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PublishSubscriptionResponse>(
+          PublishSubscriptionResponse.$_createMessage);
+  static PublishSubscriptionResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.int get matched => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set matched($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMatched() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMatched() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get published => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set published($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPublished() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPublished() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get failed => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set failed($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFailed() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFailed() => $_clearField(4);
+}
+
 class NodeStatusRequest extends $pb.GeneratedMessage {
   factory NodeStatusRequest() => NodeStatusRequest._();
 
@@ -1645,6 +2088,14 @@ class mqttApi {
 
   mqttApi(this._client);
 
+  $async.Future<SetSubscriptionsResponse> setSubscriptions(
+          $pb.ClientContext? ctx, SetSubscriptionsRequest request) =>
+      _client.invoke<SetSubscriptionsResponse>(
+          ctx, 'mqtt', 'SetSubscriptions', request, SetSubscriptionsResponse());
+  $async.Future<PublishSubscriptionResponse> publishSubscription(
+          $pb.ClientContext? ctx, PublishSubscriptionRequest request) =>
+      _client.invoke<PublishSubscriptionResponse>(ctx, 'mqtt',
+          'PublishSubscription', request, PublishSubscriptionResponse());
   $async.Future<RegisterResponse> register(
           $pb.ClientContext? ctx, RegisterRequest request) =>
       _client.invoke<RegisterResponse>(
