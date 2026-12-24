@@ -19,64 +19,44 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" native-type="submit" icon="el-icon-search"
-            >查询</el-button
-          >
+          <el-button type="primary" native-type="submit" icon="el-icon-search" aria-label="查询">查询</el-button>
           <el-button @click="resetSearch">重置</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
-    <data-table ref="list" title="网关接口" :load="load" first="">
-      <el-table-column label="服务 / 方法" min-width="220">
-        <template slot-scope="{ row }">
-          <span class="route-name">{{ row.route }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="类型" width="96">
-        <template slot-scope="{ row }">{{
-          serviceKinds[row.kind] || "—"
-        }}</template>
-      </el-table-column>
-      <el-table-column label="可见性" width="96">
-        <template slot-scope="{ row }">{{
-          visibilities[row.visibility] || "—"
-        }}</template>
-      </el-table-column>
-      <el-table-column label="默认速率 / 突发" min-width="150">
-        <template slot-scope="{ row }">{{
-          formatLimit(row.default_limit)
-        }}</template>
-      </el-table-column>
-      <el-table-column label="生效速率 / 突发" min-width="150">
-        <template slot-scope="{ row }">{{
-          formatLimit(row.effective_limit)
-        }}</template>
-      </el-table-column>
-      <el-table-column label="限流配置" min-width="115">
-        <template slot-scope="{ row }">
-          <el-tag
-            size="mini"
-            effect="plain"
-            :type="row.overridden ? 'warning' : 'info'"
-            >{{ row.overridden ? "已覆盖" : "默认" }}</el-tag
-          >
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" min-width="145">
-        <template slot-scope="{ row }">
-          <template v-if="canEdit(row)">
-            <el-button type="text" @click="edit(row)">编辑</el-button>
-            <el-button
-              v-if="row.overridden"
-              type="text"
-              @click="resetLimit(row)"
-              >恢复默认</el-button
-            >
-          </template>
-          <span v-else class="subtle">—</span>
-        </template>
-      </el-table-column>
+    <data-table ref="list" title="网关接口" :filtered="!!(filters.service || filters.method)" :load="load" first="">
+      <template #records="{ rows }">
+        <table class="record-table detail-table">
+          <thead>
+            <tr>
+              <th>服务 / 方法</th><th>类型</th><th>可见性</th><th>默认速率 / 突发</th>
+              <th>生效速率 / 突发</th><th>限流配置</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.route">
+              <td class="record-name"><code>{{ row.route }}</code></td>
+              <td data-label="类型">{{ serviceKinds[row.kind] || "—" }}</td>
+              <td data-label="可见性">{{ visibilities[row.visibility] || "—" }}</td>
+              <td data-label="默认速率 / 突发">{{ formatLimit(row.default_limit) }}</td>
+              <td data-label="生效速率 / 突发" :class="{ overridden: row.overridden }">
+                {{ formatLimit(row.effective_limit) }}
+              </td>
+              <td class="record-status">
+                <el-tag :type="row.overridden ? 'warning' : 'info'">{{ row.overridden ? "已覆盖" : "默认" }}</el-tag>
+              </td>
+              <td class="record-actions">
+                <template v-if="canEdit(row)">
+                  <el-button type="text" @click="edit(row)">编辑</el-button>
+                  <el-button v-if="row.overridden" type="text" @click="resetLimit(row)">恢复默认</el-button>
+                </template>
+                <span v-else class="wide-only subtle">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
     </data-table>
 
     <edit-dialog ref="editor" />
@@ -92,6 +72,7 @@ const BIZ = 2;
 const EXTERNAL = 2;
 const gatewayConflict = 10003;
 const maximum = 1000000;
+const saved = { success: "限流配置已保存，各网关将陆续同步" };
 const reason = {
   key: "reason",
   label: "变更原因",
@@ -186,6 +167,8 @@ export default {
             reason: values.reason.trim(),
           });
         },
+        "保存",
+        saved,
       );
     },
     resetLimit(row) {
@@ -204,6 +187,7 @@ export default {
             reason: values.reason.trim(),
           }),
         "确认恢复",
+        saved,
       );
     },
   },
@@ -211,7 +195,5 @@ export default {
 </script>
 
 <style scoped>
-.route-name {
-  overflow-wrap: anywhere;
-}
+.overridden { color: var(--accent-text); font-weight: 600; }
 </style>
