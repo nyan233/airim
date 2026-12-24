@@ -1,38 +1,39 @@
 <template>
-  <el-form label-position="top" @submit.native.prevent="submit"
-    ><el-form-item label="当前密码"
-      ><el-input
+  <el-form label-position="top" @submit.native.prevent="submit">
+    <el-form-item label="当前密码" for="current_password">
+      <el-input
+        id="current_password"
         v-model="form.current_password"
         type="password"
         show-password
         autocomplete="current-password"
-        required /></el-form-item
-    ><el-form-item label="新密码"
-      ><el-input
+        required
+      />
+    </el-form-item>
+    <el-form-item label="新密码" for="new_password">
+      <el-input
+        id="new_password"
         v-model="form.new_password"
         type="password"
         show-password
         autocomplete="new-password"
         required
-      /><span class="hint"
-        >12–72 字节，改密后其他管理会话将失效</span
-      ></el-form-item
-    ><el-form-item label="确认新密码"
-      ><el-input
+      />
+      <span class="hint">12–72 字节，改密后其他管理会话将失效</span>
+    </el-form-item>
+    <el-form-item label="确认新密码" for="confirm">
+      <el-input
+        id="confirm"
         v-model="confirm"
         type="password"
         show-password
         autocomplete="new-password"
-        required /></el-form-item
-    ><el-alert
-      v-if="error"
-      :title="error"
-      type="error"
-      :closable="false"
-    /><el-button type="primary" native-type="submit" :loading="busy"
-      >保存新密码</el-button
-    ></el-form
-  >
+        required
+      />
+    </el-form-item>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" />
+    <el-button type="primary" native-type="submit" :loading="busy">保存新密码</el-button>
+  </el-form>
 </template>
 <script>
 import { api } from "../api";
@@ -59,8 +60,7 @@ export default {
       this.busy = true;
       try {
         const session = await api("ChangePassword", this.form);
-        if (!session.session_token || !session.account)
-          throw Error("管理服务未返回新会话");
+        if (!session.session_token || !session.account) throw Error("管理服务未返回新会话");
         this.$store.commit("session", {
           token: session.session_token,
           account: session.account,

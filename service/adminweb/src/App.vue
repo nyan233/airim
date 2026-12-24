@@ -4,78 +4,54 @@
       <el-alert :title="sessionError" type="error" :closable="false" show-icon />
       <el-button @click="restoreSession">重新验证</el-button>
     </div>
-    <template v-else><i class="el-icon-loading" /> 正在验证管理会话…</template>
+    <template v-else>
+      <i class="el-icon-loading" />
+      正在验证管理会话…
+    </template>
   </div>
-  <div v-else-if="!account || account.must_change_password" class="auth-page">
-    <section class="auth-story">
-      <a class="brand" href="#/overview"
-        ><span class="brand-symbol">a</span> airim
-        <span class="brand-caption">CONSOLE</span></a
-      >
-      <div class="story-copy">
-        <span class="eyebrow">AIRIM / ADMINISTRATION</span>
-        <h1>消息有序，<br />管理从容。</h1>
-        <p>一个工作台，掌握用户、服务与消息的运行状态。</p>
-        <div class="network-art" aria-hidden="true">
-          <span class="orbit one"></span><span class="orbit two"></span
-          ><b class="network-center">a</b
-          ><i class="node n1 el-icon-chat-dot-round"></i
-          ><i class="node n2 el-icon-user"></i
-          ><i class="node n3 el-icon-connection"></i>
-        </div>
-      </div>
-      <small>airim · 开源即时通讯管理平台</small>
+  <main v-else-if="!account || account.must_change_password" class="auth-page">
+    <section class="auth-box">
+      <a class="brand" href="#/overview">
+        <img :src="logo" alt="" />
+        airim
+      </a>
+      <h1>{{ account ? "设置新密码" : "欢迎回来" }}</h1>
+      <p class="auth-intro">
+        {{ account ? "首次登录，请先更新管理员密码。" : "使用管理员账号登录管理控制台" }}
+      </p>
+      <password-form v-if="account" @done="home" />
+      <el-form v-else label-position="top" @submit.native.prevent="login">
+        <el-form-item label="管理员账号" for="admin-account">
+          <el-input
+            id="admin-account"
+            v-model.trim="credentials.account"
+            prefix-icon="el-icon-user"
+            autocomplete="username"
+            placeholder="输入管理员账号"
+            required
+          />
+        </el-form-item>
+        <el-form-item label="密码" for="admin-password">
+          <el-input
+            id="admin-password"
+            v-model="credentials.password"
+            prefix-icon="el-icon-lock"
+            type="password"
+            show-password
+            autocomplete="current-password"
+            placeholder="输入密码"
+            required
+          />
+        </el-form-item>
+        <el-alert v-if="error" :title="error" type="error" :closable="false" />
+        <el-button class="login-button" type="primary" native-type="submit" :loading="busy">
+          登录工作台
+          <i class="el-icon-right" />
+        </el-button>
+      </el-form>
+      <el-button v-if="account" type="text" @click="logout">退出登录</el-button>
     </section>
-    <section class="auth-panel">
-      <div class="auth-box">
-        <span class="eyebrow">ADMIN WORKSPACE</span>
-        <h2>{{ account ? "设置新密码" : "欢迎回来" }}</h2>
-        <p class="subtle">
-          {{
-            account
-              ? "首次登录，请先更新管理员密码。"
-              : "登录你的 airim 管理工作台"
-          }}
-        </p>
-        <password-form v-if="account" @done="home" /><el-form
-          v-else
-          label-position="top"
-          @submit.native.prevent="login"
-          ><el-form-item label="管理员账号"
-            ><el-input
-              v-model.trim="credentials.account"
-              prefix-icon="el-icon-user"
-              autocomplete="username"
-              placeholder="输入管理员账号"
-              required /></el-form-item
-          ><el-form-item label="密码"
-            ><el-input
-              v-model="credentials.password"
-              prefix-icon="el-icon-lock"
-              type="password"
-              show-password
-              autocomplete="current-password"
-              placeholder="输入密码"
-              required /></el-form-item
-          ><el-alert
-            v-if="error"
-            :title="error"
-            type="error"
-            :closable="false" /><el-button
-            class="login-button"
-            type="primary"
-            native-type="submit"
-            :loading="busy"
-            >登录工作台 <i class="el-icon-right" /></el-button></el-form
-        ><el-button v-if="account" type="text" @click="logout"
-          >退出登录</el-button
-        >
-        <p class="auth-note">
-          <i class="el-icon-lock" /> 使用独立管理员账号登录
-        </p>
-      </div>
-    </section>
-  </div>
+  </main>
   <div v-else class="app-wrapper" :class="{ collapsed }">
     <button
       v-if="mobileOpen"
@@ -188,6 +164,7 @@
 import { api } from "./api";
 import { pages } from "./router";
 import Hamburger from "./components/Hamburger.vue";
+import logo from "./console.svg?inline";
 import PasswordForm from "./components/PasswordForm.vue";
 export default {
   components: { Hamburger, PasswordForm },
@@ -196,6 +173,7 @@ export default {
     error: "",
     sessionError: "",
     busy: false,
+    logo,
     mobileOpen: false,
     visited: [pages[0]],
   }),
