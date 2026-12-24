@@ -133,12 +133,12 @@ export default {
 .sql-editor kbd { font-family: inherit; font-size: 12px; margin-left: 8px; opacity: .9; }
 .sql-editor .cm-editor { height: clamp(170px, 22vh, 320px); font-size: 14px; }
 .sql-editor .cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: -2px; }
-.sql-editor .cm-scroller { font-family: Consolas, "SFMono-Regular", monospace; line-height: 1.8; }
+.sql-editor .cm-scroller { font-family: var(--mono); line-height: 1.8; }
 .sql-editor .cm-content { padding: 12px 0; }
 .sql-editor .cm-line { padding: 0 14px; }
-.sql-editor .cm-gutters { background: #f8fafc; border-color: var(--line); color: var(--muted); }
+.sql-editor .cm-gutters { background: var(--canvas); border-color: var(--line); color: var(--muted); }
 .sql-editor .cm-lineNumbers .cm-gutterElement { min-width: 44px; padding-right: 12px; }
-.sql-editor .cm-activeLine { background: #3267d609; }
+.sql-editor .cm-activeLine { background: var(--accent-soft); }
 .sql-editor footer {
   display: flex;
   justify-content: space-between;

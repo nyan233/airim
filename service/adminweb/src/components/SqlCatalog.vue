@@ -126,11 +126,12 @@ header { height: 59px; padding: 0 18px; border-bottom: 1px solid var(--line); }
 header .el-button { font-size: 17px; color: var(--muted); }
 .db-name, .table-name, button { display: flex; align-items: center; }
 .db-name { padding: 18px 16px 0; gap: 8px; }
+.db-name { overflow-wrap: anywhere; }
 .db-name i { font-size: 18px; color: var(--accent); }
 .db-name .subtle, small { margin-left: auto; color: var(--muted); }
 .catalog-filter { padding: 14px; }
-.table-list { max-height: max(320px, calc(100vh - 414px)); overflow-y: auto; padding: 0 8px 10px; }
-.table-name, button { border-radius: 5px; }
+.table-list { max-height: max(320px, calc(100vh - 296px)); overflow-y: auto; padding: 0 8px 10px; }
+.table-name, button { border-radius: 7px; }
 button {
   background: transparent;
   border: 0;

@@ -70,7 +70,7 @@ export default {
 <style scoped>
 header { padding: 16px 18px; }
 .summary { display: flex; align-items: center; gap: 7px; font-size: 12px; }
-.summary i { font-size: 15px; color: #20835d; }
+.summary i { font-size: 15px; color: var(--success); }
 .summary span { padding-left: 8px; color: var(--muted); }
 .statement {
   display: flex;
@@ -95,9 +95,9 @@ th, td {
   border-right: 1px solid var(--line);
 }
 th:last-child, td:last-child { border-right: 0; }
-thead th { position: sticky; top: 0; background: #f5f7f9; white-space: nowrap; color: #526373; }
+thead th { position: sticky; top: 0; background: var(--canvas); white-space: nowrap; color: var(--secondary); font-weight: 500; }
 tr > th:first-child { width: 44px; font-weight: 400; text-align: right; color: var(--muted); }
-tbody tr:hover { background: #f3f7fd; }
+tbody tr:hover { background: var(--canvas); }
 td div {
   width: max-content;
   max-width: min(340px, 64vw);

@@ -110,6 +110,7 @@ export default {
           return this.execute(statement, { reason: reason.trim() });
         },
         "确认执行",
+        { danger: true },
       );
     },
     async execute(statement, { reason = "", preview = false } = {}) {
@@ -155,6 +156,7 @@ export default {
 .sql-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; }
 .sql-console section {
   min-width: 0;
+  border: 1px solid var(--line);
   background: var(--surface);
   border-radius: var(--radius);
   overflow: hidden;
