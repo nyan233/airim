@@ -73,6 +73,56 @@ func TestLoopbackPBAndJSON(t *testing.T) {
 	if err != nil || !bytes.Equal(result, body) {
 		t.Fatalf("JSON echo = %s, %v; want %s", result, err, body)
 	}
+	// A typed call can also select JSON. It still uses the codec, and
+	// recycling its reply must not invalidate the previous byte response.
+	reply := new(wrapperspb.UInt64Value)
+	if err := CallWithCodec(ctx, addr, "loopback", "Echo", wrapperspb.UInt64(42), reply, "json"); err != nil || reply.Value != 42 || !bytes.Equal(result, body) {
+		t.Fatalf("typed JSON echo = %v, %v; previous reply = %s", reply, err, result)
+	}
+}
+
+type blockingRPC struct {
+	loopbackRPC
+	started chan struct{}
+	release chan struct{}
+}
+
+func (s *blockingRPC) Wait(ctx *lrpcctx.Context, req *emptypb.Empty) (*emptypb.Empty, error) {
+	close(s.started)
+	select {
+	case <-ctx.Done():
+	case <-s.release:
+	}
+	return req, nil
+}
+
+func TestCancelInFlightJSON(t *testing.T) {
+	s := &blockingRPC{started: make(chan struct{}), release: make(chan struct{})}
+	base, addr := startLoopback(t, s)
+	defer close(s.release)
+	ctx, cancel := context.WithCancel(base)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := CallJSON(ctx, addr, "loopback", "Wait", []byte("{}"))
+		done <- err
+	}()
+	select {
+	case <-s.started:
+		cancel()
+	case err := <-done:
+		t.Fatalf("call returned before reaching the server: %v", err)
+	case <-base.Done():
+		t.Fatal("call did not reach the server")
+	}
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled JSON call returned %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("JSON call waited for a reply after cancellation")
+	}
 }
 
 func TestMetricsRPCUsesExistingListener(t *testing.T) {

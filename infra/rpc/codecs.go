@@ -2,7 +2,6 @@ package rpc
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 
 	jsoncodec "github.com/nyan233/jjs-go"
@@ -44,26 +43,15 @@ func (protobufCodec) Unmarshal(data []byte, value any) error {
 	return proto.Unmarshal(data, msg)
 }
 
-type rawJSON []byte
 type jjsCodec struct{}
 
 func (jjsCodec) Scheme() string { return "json" }
 
 func (jjsCodec) Marshal(value any) ([]byte, error) {
-	if raw, ok := value.(rawJSON); ok {
-		return raw, nil
-	}
 	return jsoncodec.Marshal(value)
 }
 
 func (jjsCodec) Unmarshal(data []byte, value any) error {
-	if raw, ok := value.(*rawJSON); ok {
-		if raw == nil {
-			return errors.New("nil raw JSON destination")
-		}
-		*raw = bytes.Clone(data)
-		return nil
-	}
 	return jsoncodec.Unmarshal(data, value)
 }
 

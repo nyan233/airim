@@ -1,7 +1,6 @@
 package rpc
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -49,8 +48,12 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 	}
 	ctx, cancel := callContext(ctx)
 	defer cancel()
+	call, err := prepareCall(ctx, addr, service, method, scheme, req)
+	if err != nil {
+		return err
+	}
 	reply := resp.ProtoReflect().New().Interface()
-	if err := post(ctx, addr, service, method, scheme, proto.Clone(req), reply); err != nil {
+	if err := call.client.Post(call.method, call.opts, call.wire, req, reply); err != nil {
 		return err
 	}
 	proto.Reset(resp)
@@ -66,11 +69,11 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 func CallJSON(ctx context.Context, addr, service, method string, body []byte) ([]byte, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	var reply rawJSON
-	if err := post(ctx, addr, service, method, "json", rawJSON(bytes.Clone(body)), &reply); err != nil {
+	call, err := prepareCall(ctx, addr, service, method, "json", body)
+	if err != nil {
 		return nil, err
 	}
-	return []byte(reply), nil
+	return call.client.PostWithBytes(call.method, call.opts, call.wire, body)
 }
 
 func callContext(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -80,9 +83,18 @@ func callContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, defaultCallTimeout)
 }
 
-func post(ctx context.Context, addr, service, method, scheme string, req, resp any) error {
+type outboundCall struct {
+	client *client.Client
+	method string
+	opts   []client.CallOption
+	wire   *lrpcctx.Context
+}
+
+// LittleRPC v0.5.1 observes cancellation during dialing and while waiting for
+// a reply. Both entry points can now borrow the request until the call returns.
+func prepareCall(ctx context.Context, addr, service, method, scheme string, req any) (outboundCall, error) {
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return outboundCall{}, ctx.Err()
 	}
 	cf := pbClient
 	if scheme == "json" {
@@ -90,14 +102,13 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	}
 	c, err := cf()
 	if err != nil {
-		return err
+		return outboundCall{}, err
 	}
 	opts := []client.CallOption{client.WithCallCodec(scheme)}
 	if addr == "" {
-		var err error
 		addr, err = discovery.callAddress(ctx, service)
 		if err != nil {
-			return &DiscoveryError{Service: service, Cause: err}
+			return outboundCall{}, &DiscoveryError{Service: service, Cause: err}
 		}
 	}
 	if addr != "" {
@@ -108,22 +119,11 @@ func post(ctx context.Context, addr, service, method, scheme string, req, resp a
 	if deadline, ok := ctx.Deadline(); ok {
 		wireCtx.Header.Store(deadlineHeader, strconv.FormatInt(deadline.UnixNano(), 10))
 	}
-	if err := writeIdentity(ctx, wireCtx, service+"."+method, req); err != nil {
-		return err
+	fullMethod := service + "." + method
+	if err := writeIdentity(ctx, wireCtx, fullMethod, req); err != nil {
+		return outboundCall{}, err
 	}
-	done := make(chan error, 1)
-	go func() {
-		done <- c.Post(service+"."+method, opts, wireCtx, req, resp)
-	}()
-	select {
-	case err := <-done:
-		if err != nil && ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return err
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return outboundCall{client: c, method: fullMethod, opts: opts, wire: wireCtx}, nil
 }
 
 // The pinned littlerpc's ns cache writes with LoadOrStore, so its update
