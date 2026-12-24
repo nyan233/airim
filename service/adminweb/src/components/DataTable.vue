@@ -1,62 +1,68 @@
 <template>
-  <el-card shadow="never" class="table-card"
-    ><div slot="header" class="card-heading">
-      <div>
-        <h3>{{ title }}</h3>
-        <span v-if="subtitle" class="subtle">{{ subtitle }}</span>
-      </div>
+  <section class="data-table" :aria-label="title || $attrs['aria-label']">
+    <div class="list-toolbar">
+      <slot name="filters">
+        <div class="list-heading">
+          <h3 v-if="title">{{ title }}</h3>
+          <span v-if="subtitle" class="subtle">{{ subtitle }}</span>
+        </div>
+      </slot>
       <div class="toolbar">
-        <slot name="tools" /><el-button
+        <slot name="tools" />
+        <el-button
+          class="refresh-button"
           icon="el-icon-refresh"
-          circle
           aria-label="刷新列表"
+          title="刷新列表"
           :loading="busy"
           @click="refresh()"
         />
       </div>
     </div>
-    <el-alert
-      v-if="error"
-      :title="error"
-      type="error"
-      show-icon
-      :closable="false" />
-    <div v-if="$scopedSlots.results" v-loading="busy" :aria-busy="busy">
-      <slot name="results" :rows="rows" :busy="busy" :error="error" :warning="warning" />
+    <div class="table-card">
+      <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+      <div v-loading="busy" :aria-busy="busy">
+        <slot
+          v-if="$scopedSlots.results"
+          name="results"
+          :rows="rows"
+          :busy="busy"
+          :error="error"
+          :warning="warning"
+        />
+        <el-table v-else-if="!$scopedSlots.records" :data="rows" :empty-text="empty"><slot /></el-table>
+        <slot v-else-if="rows.length" name="records" :rows="rows" />
+        <p v-else class="list-empty" role="status">{{ empty }}</p>
+      </div>
     </div>
-    <template v-else>
-      <el-table
-        v-loading="busy"
-        :data="rows"
-        :empty-text="error ? '数据加载失败，请重试' : '暂无数据'"
-        style="width: 100%">
-        <slot />
-      </el-table>
-      <p class="table-scroll-hint"><i class="el-icon-sort" /> 左右滑动查看完整表格</p>
-    </template>
     <div class="table-footer">
-      <span
-        >本页 {{ rows.length }} 条<span v-if="paginated">
-          · 第 {{ history.length + 1 }} 页</span
-        ></span
-      >
-      <div v-if="paginated">
+      <span role="status">本页 {{ rows.length }} 条</span>
+      <div v-if="paginated" class="toolbar">
         <el-button
           :disabled="!history.length || busy"
           icon="el-icon-arrow-left"
+          aria-label="上一页"
+          title="上一页"
           @click="previous"
-          >上一页</el-button
-        ><el-button :disabled="!next || busy" @click="forward"
-          >下一页 <i class="el-icon-arrow-right"
-        /></el-button>
-      </div></div
-  ></el-card>
+        />
+        <span>第 {{ history.length + 1 }} 页</span>
+        <el-button
+          :disabled="!next || busy"
+          icon="el-icon-arrow-right"
+          aria-label="下一页"
+          title="下一页"
+          @click="forward"
+        />
+      </div>
+    </div>
+  </section>
 </template>
 <script>
 export default {
   props: {
     title: String,
     subtitle: String,
+    filtered: Boolean,
     load: Function,
     paginated: { default: true },
     first: { default: 0 },
@@ -72,6 +78,13 @@ export default {
       warning: "",
       generation: 0,
     };
+  },
+  computed: {
+    empty() {
+      if (this.busy) return "正在加载…";
+      if (this.error) return "数据加载失败，请重试";
+      return this.filtered ? "当前筛选条件下暂无数据，请调整筛选条件" : "暂无数据";
+    },
   },
   mounted() {
     this.refresh();
