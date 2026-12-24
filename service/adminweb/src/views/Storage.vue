@@ -1,5 +1,8 @@
 <template>
   <div class="storage" v-loading="loading">
+    <page-header>
+      <el-button icon="el-icon-refresh" :disabled="!!busy" @click="load">重新加载</el-button>
+    </page-header>
     <el-alert
       v-if="error"
       :title="error"
@@ -8,7 +11,7 @@
       show-icon
     />
     <el-card shadow="never">
-      <div slot="header" class="card-heading">
+      <div slot="header" class="card-heading storage-heading">
         <h3>新上传的存储位置</h3>
         <span class="subtle">版本 {{ version }}</span>
         <el-tooltip v-if="version" :content="syncDetail" placement="bottom">
@@ -16,11 +19,8 @@
             syncText
           }}</el-tag>
         </el-tooltip>
-        <el-button icon="el-icon-refresh" :disabled="!!busy" @click="load"
-          >重新加载</el-button
-        >
       </div>
-      <p class="subtle">
+      <p class="subtle storage-tip">
         切换只影响新申请的上传。已有文件、续传和下载仍使用原来的存储目标。请保留原目标的云端凭据，停用后会影响旧文件访问。
       </p>
       <div class="routes">
@@ -42,7 +42,7 @@
           <div class="subtle selection">{{ summary(routes[scope]) }}</div>
         </section>
       </div>
-      <div class="card-heading">
+      <div class="card-heading targets-heading">
         <h3>存储目标</h3>
         <el-button
           type="primary"
@@ -53,54 +53,38 @@
           >新增目标</el-button
         >
       </div>
-      <el-table
-        :data="all"
-        empty-text="请先为 IM 和后台公开资源各添加一个独立的桶"
-      >
-        <el-table-column prop="id" label="目标 ID" min-width="155" />
-        <el-table-column label="业务" min-width="125"
-          ><template slot-scope="{ row }">{{
-            scopes[row.scope]
-          }}</template></el-table-column
-        >
-        <el-table-column label="服务商 / 区域" min-width="180">
-          <template slot-scope="{ row }"
-            >{{ providers[row.provider] }}<br /><span class="subtle">{{
-              row.region
-            }}</span></template
-          >
-        </el-table-column>
-        <el-table-column prop="bucket" label="Bucket" min-width="155" />
-        <el-table-column label="凭据" min-width="100">
-          <template slot-scope="{ row }">{{
-            draft[row.id] ? "待保存" : "已配置"
-          }}</template>
-        </el-table-column>
-        <el-table-column label="用途" min-width="115">
-          <template slot-scope="{ row }"
-            ><el-tag
-              :type="routes[row.scope] === row.id ? 'success' : 'info'"
-              >{{
-                routes[row.scope] === row.id ? "用于新上传" : "保留目标"
-              }}</el-tag
-            ></template
-          >
-        </el-table-column>
-        <el-table-column label="操作" min-width="118">
-          <template slot-scope="{ row }">
-            <el-button
-              v-if="draft[row.id]"
-              type="text"
-              :disabled="!!busy"
-              @click="discard(row)"
-              >移除草稿</el-button
-            >
-            <el-button v-else type="text" :disabled="!!busy" @click="edit(row)"
-              >新建版本</el-button
-            >
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="table-card">
+        <table v-if="all.length" class="record-table detail-table targets">
+          <thead>
+            <tr>
+              <th>目标 ID</th><th>业务</th><th>服务商 / 区域</th><th>Bucket</th>
+              <th>凭据</th><th>用途</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in all" :key="row.id">
+              <td class="record-name"><strong>{{ row.id }}</strong></td>
+              <td data-label="业务">{{ scopes[row.scope] }}</td>
+              <td data-label="服务商 / 区域">
+                <div>{{ providers[row.provider] }} <span class="subtle">{{ row.region }}</span></div>
+              </td>
+              <td data-label="Bucket"><code>{{ row.bucket }}</code></td>
+              <td data-label="凭据">{{ draft[row.id] ? "待保存" : "已配置" }}</td>
+              <td class="record-status">
+                <el-tag :type="routes[row.scope] === row.id ? 'success' : 'info'">
+                  {{ routes[row.scope] === row.id ? "用于新上传" : "保留目标" }}
+                </el-tag>
+              </td>
+              <td class="record-actions">
+                <el-button v-if="draft[row.id]" type="text" class="danger-text" :disabled="!!busy"
+                  @click="discard(row)">移除草稿</el-button>
+                <el-button v-else type="text" :disabled="!!busy" @click="edit(row)">新建版本</el-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="list-empty">请先为 IM 和后台公开资源各添加一个独立的桶</p>
+      </div>
       <el-form label-position="top" @submit.native.prevent="send('save')">
         <el-form-item label="变更原因" for="storage-reason">
           <el-input
@@ -129,7 +113,7 @@
       </el-form>
     </el-card>
     <el-card shadow="never">
-      <div slot="header"><h3>后台公开文件</h3></div>
+      <div slot="header"><h3><i class="el-icon-upload2" /> 后台公开文件</h3></div>
       <p class="subtle">
         直接上传到后台专用桶。任何获得链接的人都能读取，请勿上传私密文件。
       </p>
@@ -150,7 +134,7 @@
       />
     </el-card>
     <el-card shadow="never">
-      <div slot="header"><h3>IM 文件审计</h3></div>
+      <div slot="header"><h3><i class="el-icon-document-checked" /> IM 文件审计</h3></div>
       <p class="subtle">
         每次读取都会登记操作者、文件 ID
         和访问原因。端到端加密文件仅可查看密文属性。
@@ -670,6 +654,29 @@ export default {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.storage .page-heading { margin-bottom: -16px; }
+.storage-heading { justify-content: flex-start; }
+.storage-heading h3 { margin-right: auto; }
+.storage h3 i { color: var(--accent); margin-right: 5px; }
+.storage-tip { line-height: 1.8; }
+.targets-heading { margin-bottom: 12px; }
+.routes section {
+  min-width: 0;
+  background: var(--canvas);
+  border: 1px solid var(--fine);
+  border-radius: 10px;
+  padding: 16px;
+}
+.storage input[type="file"] { display: block; margin-top: 16px; color: var(--secondary); }
+.storage input::file-selector-button {
+  border: 1px solid var(--line);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 9px 14px;
+  margin-right: 12px;
+  cursor: pointer;
+}
 .storage h3,
 .storage h4 {
   margin: 0;
@@ -699,8 +706,10 @@ export default {
   margin-top: 16px;
 }
 .storage input[type="file"] {
+  display: block;
+  color: var(--secondary);
   max-width: 100%;
-  margin-bottom: 16px;
+  margin: 16px 0;
 }
 .storage ::v-deep .el-dialog {
   max-width: calc(100vw - 36px);
