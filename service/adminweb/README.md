@@ -1,8 +1,10 @@
 # adminweb 管理台前端
 
-管理台基于 vue-element-admin 的 Vue 2 / Element UI 技术体系与布局模式实现，使用 Vue Router、Vuex 和 Vite 构建。页面包含工作台、IM 用户、邀请码、管理员、角色权限、可观测性、服务节点、队列与设备和服务配置。保留独立管理员会话、首次登录改密、服务端授权、变更原因及版本校验。
+管理台使用 Vue 2、Element UI、Vue Router、Vuex 和 Vite。侧栏按账号与权限、可观测性和系统运维分组，底部账号菜单提供修改密码和退出登录。桌面端可收起侧栏，手机端点击页首菜单展开导航。页首的「最近访问」可以切换或关闭已访问的页面，保留 Traces 与 Logs 的查询参数，退出后清空。
 
-「账号与权限 → 邀请码」支持每次生成 1–100 个一次性邀请码、批量复制、精确查询、按未使用/已使用/已禁用筛选，以及禁用未使用的邀请码。生成和禁用需要填写审计原因。权限分别为 `admin.invitations.read` 与 `admin.invitations.write`，由服务端验证。
+账号管理和运维列表在窄屏上按记录分行展示。SQL 结果和调用时间轴可在各自的区域内滚动。独立管理员会话、首次登录改密、服务端授权、变更原因及版本校验沿用管理服务的规则。
+
+「账号与权限 → 邀请码」支持每次生成 1–100 个一次性邀请码、批量复制、精确查询、按未使用/已使用/已禁用筛选，以及禁用未使用的邀请码。切换状态会立即查询。手机上可点「使用详情」查看使用时间和使用者 ID。生成和禁用需要填写审计原因。权限分别为 `admin.invitations.read` 与 `admin.invitations.write`，由服务端验证。
 
 ## 定时任务
 
@@ -75,7 +77,7 @@ npm test
 
 ## 上游与维护
 
-参考 [vue-element-admin](https://github.com/PanJiaChen/vue-element-admin) 4.4.0 的 Sidebar / Navbar / TagsView / AppMain 组织方式，复用并适配其 Hamburger 组件；按 airim 业务重写页面和 API 层。上游 MIT 许可保存在 `LICENSE.vue-element-admin`。为兼容当前 Node 环境，构建采用 Vite，未引入上游演示页面、Mock 服务与旧版 Vue CLI 工具链。Vue 统一解析到同一 runtime；关闭 Rollup tree-shaking 以保留 Element UI 响应式表格的初始化副作用，保留代码压缩。生产构建的浏览器测试用于防止表格空白回归。
+布局参考 [vue-element-admin](https://github.com/PanJiaChen/vue-element-admin) 4.4.0，复用并适配其 Hamburger 组件。页面和 API 层按 airim 业务实现。上游 MIT 许可保存在 `LICENSE.vue-element-admin`。为兼容当前 Node 环境，构建采用 Vite，未引入上游演示页面、Mock 服务与旧版 Vue CLI 工具链。Vue 统一解析到同一 runtime；关闭 Rollup tree-shaking 以保留 Element UI 响应式表格的初始化副作用，保留代码压缩。生产构建的浏览器测试用于防止表格空白回归。
 
 Vue 2 已结束官方维护；这里遵循指定框架，使用 Vue 2.7.16 与 Element UI 2.15.14。后续升级 Vue 3 / Element Plus 需要单独迁移组件与状态管理。
 

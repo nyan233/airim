@@ -1,180 +1,112 @@
 <template>
-  <div>
-    <el-card v-if="page === 'users'" shadow="never" class="filter-card"
-      ><el-form inline @submit.native.prevent="$refs.list.refresh(true)"
-        ><el-form-item label="账号"
-          ><el-input
-            v-model.trim="account"
-            placeholder="输入完整账号"
-            clearable /></el-form-item
-        ><el-form-item
-          ><el-button type="primary" native-type="submit" icon="el-icon-search"
-            >查询</el-button
-          ><el-button
-            @click="
-              account = '';
-              $refs.list.refresh(true);
-            "
-            >重置</el-button
-          ></el-form-item
-        ></el-form
-      ></el-card
-    >
-    <data-table
-      ref="list"
-      :title="titles[page]"
-      :load="load"
-      :first="page === 'roles' ? '' : 0"
-      subtitle="所有变更均由服务端校验权限"
-    >
-      <template slot="tools"
-        ><el-switch
-          v-if="page === 'roles'"
-          v-model="deleted"
-          active-text="含已删除"
-          @change="$refs.list.refresh(true)"
-        /><el-button
-          v-if="root && page !== 'users'"
-          type="primary"
-          icon="el-icon-plus"
-          @click="page === 'admins' ? createAdmin() : editRole()"
-          >{{ page === "admins" ? "新建管理员" : "新建角色" }}</el-button
-        ></template
-      >
-      <template v-if="page === 'users'"
-        ><el-table-column label="用户" min-width="210"
-          ><template slot-scope="s"
-            ><div class="person-cell">
-              <span class="table-avatar">{{
-                (s.row.profile.name || s.row.account).slice(0, 1)
-              }}</span>
-              <div>
-                <strong>{{ s.row.profile.name || "未设置昵称" }}</strong
-                ><small>{{ s.row.account }}</small>
-              </div>
-            </div></template
-          ></el-table-column
-        ><el-table-column
-          prop="profile.id"
-          label="用户 ID"
-          min-width="140"
-        /><el-table-column label="账号状态" min-width="120"
-          ><template slot-scope="s"
-            ><el-tag
-              :type="s.row.disabled ? 'danger' : 'success'"
-              size="mini"
-              effect="plain"
-              >{{ s.row.disabled ? "已禁用" : "正常" }}</el-tag
-            ></template
-          ></el-table-column
-        ><el-table-column label="操作" width="110"
-          ><template slot-scope="s"
-            ><el-button type="text" icon="el-icon-edit" @click="editUser(s.row)"
-              >编辑</el-button
-            ></template
-          ></el-table-column
-        ></template
-      >
-      <template v-if="page === 'admins'"
-        ><el-table-column
-          prop="account"
-          label="管理员账号"
-          min-width="170"
-        /><el-table-column
-          prop="id"
-          label="ID"
-          min-width="130"
-        /><el-table-column label="状态" min-width="130"
-          ><template slot-scope="s"
-            ><el-tag
-              :type="
-                s.row.disabled
-                  ? 'danger'
-                  : s.row.must_change_password
-                    ? 'warning'
-                    : 'success'
-              "
-              size="mini"
-              >{{
-                s.row.disabled
-                  ? "已禁用"
-                  : s.row.must_change_password
-                    ? "需改密"
-                    : "正常"
-              }}</el-tag
-            ><el-tag v-if="s.row.root" size="mini">根管理员</el-tag></template
-          ></el-table-column
-        ><el-table-column label="操作" min-width="160"
-          ><template slot-scope="s"
-            ><template v-if="!s.row.root"
-              ><el-button type="text" @click="bindRole(s.row)"
-                >设置角色</el-button
-              ><el-button
-                type="text"
-                :class="{ 'danger-text': !s.row.disabled }"
-                @click="toggleAdmin(s.row)"
-                >{{ s.row.disabled ? "恢复" : "禁用" }}</el-button
-              ></template
-            ><span v-else class="subtle">受保护账号</span></template
-          ></el-table-column
-        ></template
-      >
-      <template v-if="page === 'roles'"
-        ><el-table-column
-          prop="name"
-          label="角色名称"
-          min-width="150"
-        /><el-table-column
-          prop="role_id"
-          label="角色 ID"
-          min-width="140"
-        /><el-table-column label="权限" min-width="260"
-          ><template slot-scope="s"
-            ><el-tag
-              v-for="p in s.row.permissions"
-              :key="p"
-              size="mini"
-              type="info"
-              class="permission-tag"
-              >{{ p }}</el-tag
-            ><span v-if="!(s.row.permissions || []).length" class="subtle"
-              >暂无权限</span
-            ></template
-          ></el-table-column
-        ><el-table-column
-          prop="version"
-          label="版本"
-          width="80"
-        /><el-table-column label="状态" width="100"
-          ><template slot-scope="s"
-            ><el-tag :type="s.row.deleted ? 'info' : 'success'" size="mini">{{
-              s.row.deleted ? "已删除" : "有效"
-            }}</el-tag></template
-          ></el-table-column
-        ><el-table-column v-if="root" label="操作" width="130"
-          ><template slot-scope="s"
-            ><template v-if="s.row.role_id !== 'superadmin'"
-              ><el-button type="text" @click="editRole(s.row)">{{
-                s.row.deleted ? "恢复" : "编辑"
-              }}</el-button
-              ><el-button
-                v-if="!s.row.builtin && !s.row.deleted"
-                type="text"
-                class="danger-text"
-                @click="removeRole(s.row)"
-                >删除</el-button
-              ></template
-            ></template
-          ></el-table-column
-        ></template
-      > </data-table
-    ><edit-dialog ref="editor" />
+  <div class="management">
+    <page-header>
+      <el-button v-if="root && page !== 'users'" type="primary" icon="el-icon-plus"
+        @click="page === 'admins' ? createAdmin() : editRole()">
+        {{ page === "admins" ? "新建管理员" : "新建角色" }}
+      </el-button>
+    </page-header>
+    <data-table ref="list" :title="titles[page]" :load="load" :first="page === 'roles' ? '' : 0"
+      :filtered="page === 'users' && !!account">
+      <template #filters>
+        <exact-search v-if="page === 'users'" v-model="account" placeholder="输入完整账号"
+          @search="$refs.list.refresh(true)" @clear="reset" />
+        <el-switch v-else-if="page === 'roles'" v-model="deleted" active-text="含已删除"
+          @change="$refs.list.refresh(true)" />
+        <span class="subtle permission-note">所有变更均由服务端校验权限</span>
+      </template>
+      <template #tools>
+        <el-button v-if="page === 'users' && account" type="text" @click="reset">重置</el-button>
+      </template>
+      <template #records="{ rows }">
+        <table v-if="page === 'users'" class="record-table">
+          <thead><tr><th>用户</th><th>用户 ID</th><th>账号状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr v-for="user in rows" :key="user.profile.id">
+              <td class="record-name">
+                <div class="person-cell">
+                  <span class="table-avatar" aria-hidden="true">{{ Array.from(user.profile.name || user.account)[0] }}</span>
+                  <div>
+                    <strong>{{ user.profile.name || "未设置昵称" }}</strong>
+                    <small>{{ user.account }}</small>
+                  </div>
+                </div>
+              </td>
+              <td class="record-meta"><span class="narrow-only">用户 ID　</span>{{ user.profile.id }}</td>
+              <td class="record-status">
+                <el-tag :type="user.disabled ? 'danger' : 'success'" size="mini">
+                  <i class="small-dot" />{{ user.disabled ? "已禁用" : "正常" }}
+                </el-tag>
+              </td>
+              <td class="record-actions"><el-button type="text" @click="editUser(user)">编辑</el-button></td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else-if="page === 'admins'" class="record-table">
+          <thead><tr><th>管理员账号</th><th>ID</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr v-for="admin in rows" :key="admin.id">
+              <td class="record-name"><strong>{{ admin.account }}</strong></td>
+              <td class="record-meta"><span class="narrow-only">ID　</span>{{ admin.id }}</td>
+              <td class="record-status">
+                <el-tag :type="admin.disabled ? 'danger' : admin.must_change_password ? 'warning' : 'success'" size="mini">
+                  <i class="small-dot" />{{ admin.disabled ? "已禁用" : admin.must_change_password ? "需改密" : "正常" }}
+                </el-tag>
+                <el-tag v-if="admin.root" size="mini">根管理员</el-tag>
+              </td>
+              <td class="record-actions">
+                <template v-if="!admin.root">
+                  <el-button type="text" @click="bindRole(admin)">设置角色</el-button>
+                  <el-button type="text" :class="{ 'danger-text': !admin.disabled }" @click="toggleAdmin(admin)">
+                    {{ admin.disabled ? "恢复" : "禁用" }}
+                  </el-button>
+                </template>
+                <span v-else class="subtle">受保护账号</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else class="record-table role-table">
+          <thead><tr>
+            <th>角色名称 / 角色 ID</th><th>权限</th><th>版本</th><th>状态</th><th v-if="root">操作</th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="role in rows" :key="role.role_id">
+              <td class="record-name"><strong>{{ role.name }}</strong><small>{{ role.role_id }}</small></td>
+              <td class="permissions">
+                <el-tag v-for="p in role.permissions" :key="p" :title="p" size="mini" type="info">
+                  {{ p }}
+                </el-tag>
+                <span v-if="!role.permissions?.length" class="subtle">暂无权限</span>
+              </td>
+              <td class="record-meta"><span class="narrow-only">版本　</span>{{ role.version }}</td>
+              <td class="record-status">
+                <el-tag :type="role.deleted ? 'info' : 'success'" size="mini">
+                  <i class="small-dot" />{{ role.deleted ? "已删除" : "有效" }}
+                </el-tag>
+              </td>
+              <td v-if="root" class="record-actions">
+                <template v-if="role.role_id !== 'superadmin'">
+                  <el-button type="text" @click="editRole(role)">{{ role.deleted ? "恢复" : "编辑" }}</el-button>
+                  <el-button v-if="!role.builtin && !role.deleted" type="text" class="danger-text"
+                    @click="removeRole(role)">删除</el-button>
+                </template>
+                <span v-else class="subtle">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+    </data-table>
+    <edit-dialog ref="editor" />
   </div>
 </template>
 <script>
 import { api } from "../api";
+import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
+
 const reason = {
   key: "reason",
   label: "变更原因",
@@ -184,7 +116,7 @@ const reason = {
   placeholder: "说明本次操作的原因，记录到审计日志",
 };
 export default {
-  components: { DataTable, EditDialog },
+  components: { DataTable, EditDialog, ExactSearch },
   props: { page: String },
   data: () => ({
     account: "",
@@ -197,12 +129,16 @@ export default {
     },
   },
   methods: {
+    reset() {
+      this.account = "";
+      this.$refs.list.refresh(true);
+    },
     async load(after) {
       if (this.page === "users") {
         const r = await api("ListUsers", {
           after_id: after,
           limit: 25,
-          account: this.account,
+          account: this.account.trim(),
         });
         return { rows: r.users, next: r.next_after_id };
       }
@@ -299,7 +235,8 @@ export default {
           });
           this.refresh();
         },
-        "确认",
+        a.disabled ? "确认恢复" : "确认禁用",
+        { danger: !a.disabled },
       );
     },
     async bindRole(a) {
@@ -377,8 +314,43 @@ export default {
           this.refresh();
         },
         "确认删除",
+        { danger: true },
       );
     },
   },
 };
 </script>
+<style scoped>
+.permission-note { margin-right: auto; }
+.permission-note:not(:first-child) { margin-left: auto; margin-right: 0; }
+.person-cell { display: flex; gap: 12px; align-items: center; }
+.table-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #34539d;
+  background: #dfe8ff;
+}
+tr:nth-child(4n+2) .table-avatar { background: #def5ed; color: #22755c; }
+tr:nth-child(4n+3) .table-avatar { background: #f3e5fd; color: #8152ae; }
+tr:nth-child(4n) .table-avatar { background: #fcebd8; color: #976132; }
+.record-name strong { font-weight: 500; font-size: 14px; }
+.record-name small { color: var(--secondary); display: block; margin-top: 3px; font-size: 12px; }
+.permissions { width: 43%; }
+.permissions .el-tag {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  margin: 2px 5px 2px 0;
+  padding-block: 3px;
+  line-height: 1.45;
+  border-radius: 6px;
+}
+@media (max-width: 700px) {
+  .exact-search + .permission-note { display: none; }
+  .permissions { grid-column: 1 / -1; width: auto; }
+  .record-name { min-width: 0; }
+}
+</style>

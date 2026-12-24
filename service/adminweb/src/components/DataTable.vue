@@ -30,7 +30,6 @@
           :error="error"
           :warning="warning"
         />
-        <el-table v-else-if="!$scopedSlots.records" :data="rows" :empty-text="empty"><slot /></el-table>
         <slot v-else-if="rows.length" name="records" :rows="rows" />
         <p v-else class="list-empty" role="status">{{ empty }}</p>
       </div>

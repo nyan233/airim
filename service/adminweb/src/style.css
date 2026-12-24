@@ -198,31 +198,3 @@ button:focus-visible, a:focus-visible, .el-button:focus-visible, .el-dropdown:fo
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-
-.person-cell {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.table-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: #edf2fc;
-  color: #5d7db8;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-}
-.person-cell strong {
-  font-weight: 500;
-  color: #35465c;
-}
-.person-cell small {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-}
-.permission-tag {
-  margin: 3px !important;
-}
