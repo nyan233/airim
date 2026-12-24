@@ -9,6 +9,30 @@ import (
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 )
 
+func TestScreenBrandKeepsTitleOnNarrowTerminals(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	view := chatScreen{screen: screen, header: " AirIM"}
+	screen.SetSize(9, 5)
+	view.draw()
+	if got := screenLine(screen, 0); got != " a  AirIM" {
+		t.Fatalf("branded header = %q", got)
+	}
+	_, _, style, _ := screen.GetContent(1, 0)
+	fg, bg, attr := style.Decompose()
+	if fg != tcell.ColorWhite || bg != tcell.NewHexColor(0x3bc28a) || attr&tcell.AttrItalic == 0 {
+		t.Fatalf("unexpected brand style: %v", style)
+	}
+	screen.SetSize(6, 5)
+	view.draw()
+	if got := screenLine(screen, 0); got != " AirIM" {
+		t.Fatalf("narrow header = %q", got)
+	}
+}
+
 func TestScreenKeepsMaskedDraftDuringIncomingMessage(t *testing.T) {
 	screen := tcell.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {

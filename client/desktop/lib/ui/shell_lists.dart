@@ -10,6 +10,26 @@ import 'contact_profile.dart';
 import 'theme.dart';
 import 'timeline.dart';
 
+Widget listTitle(
+  String label, {
+  required bool showBrand,
+  required double fontSize,
+}) {
+  final title = Text(
+    label,
+    style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+  );
+  if (!showBrand) return title;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Brand(size: 28),
+      const SizedBox(width: 8),
+      Flexible(child: title),
+    ],
+  );
+}
+
 Widget listPlaceholder(String label) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
   child: Align(

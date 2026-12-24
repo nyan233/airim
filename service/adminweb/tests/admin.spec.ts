@@ -391,7 +391,7 @@ test("observability links retain the request, selected span and time window", as
   const menu = page.locator(".sidebar-container");
   await expect(menu.getByText("可观测性")).toBeVisible();
   await expect(menu.getByText("Metrics")).toHaveCount(0);
-  await menu.getByText("Traces").click();
+  await openMenuPage(page, "可观测性", "Traces");
   await expect(page.getByText("最近链路", { exact: true })).toBeVisible();
   await page.getByPlaceholder("输入 request_id").fill(traceID);
   await page.getByRole("button", { name: "查询链路" }).click();
@@ -499,6 +499,51 @@ async function login(page: Page) {
     page.getByRole("heading", { name: "工作台", exact: true }),
   ).toBeVisible();
 }
+
+async function openMenuPage(page: Page, group: string, title: string) {
+  const nav = page.getByRole("navigation", { name: "管理导航" });
+  await nav.getByRole("button", { name: group, exact: true }).click();
+  await nav.getByRole("link", { name: title, exact: true }).click();
+}
+
+test("sidebar groups toggle by keyboard and follow shortcuts, reloads and history", async ({ page }) => {
+  await mock(page);
+  await login(page);
+  const nav = page.getByRole("navigation", { name: "管理导航" });
+  const accounts = nav.getByRole("button", { name: "账号与权限" });
+  const services = nav.getByRole("button", { name: "服务管理" });
+  const nodes = nav.getByRole("link", { name: "服务节点" });
+  await expect(nav.getByRole("button")).toHaveText(["账号与权限", "服务管理", "可观测性", "系统运维"]);
+  await expect(nav.getByRole("link")).toHaveText(["工作台"]);
+
+  await accounts.press("Enter");
+  await expect(accounts).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "IM 用户" })).toBeFocused();
+  await services.press("Space");
+  await expect(accounts).toHaveAttribute("aria-expanded", "false");
+  await expect(nodes).toBeVisible();
+  await services.click();
+  await expect(nodes).toBeHidden();
+  await expect(page).toHaveURL(/#\/overview$/);
+
+  await page.getByRole("link", { name: "全部服务" }).click();
+  await expect(services).toHaveAttribute("aria-expanded", "true");
+  await expect(nodes).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(nodes).toBeVisible();
+  await expect(page.getByText("database", { exact: true })).toBeVisible();
+  await expect(page.locator(".el-loading-mask:visible")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/sidebar-services.png", animations: "disabled" });
+  await services.click();
+  await expect(services).toHaveAttribute("aria-current", "true");
+  await openMenuPage(page, "账号与权限", "IM 用户");
+  await expect(nav.getByRole("link", { name: "IM 用户" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(nodes).toHaveAttribute("aria-current", "page");
+  await expect(accounts).toHaveAttribute("aria-expanded", "false");
+});
+
 test("slow trace responses cannot replace a newer request and malformed graphs remain inspectable", async ({page}) => {
   let release!: () => void;
   const wait = new Promise<void>(resolve => { release = resolve; });
@@ -545,7 +590,7 @@ test("monitor links open directly and preserve node filters on desktop and mobil
     return route.fulfill({ contentType: "text/html", body: "<h1>Grafana</h1>" });
   });
   await login(page);
-  await page.getByText("Metrics", {exact: true}).click();
+  await openMenuPage(page, "可观测性", "Metrics");
   await expect(page).toHaveURL(/#\/metrics$/);
   await page.goto("/static/adminweb/#/monitor");
   await expect(page).toHaveURL(/#\/metrics$/);
@@ -554,6 +599,8 @@ test("monitor links open directly and preserve node filters on desktop and mobil
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height: width === 390 ? 844 : 1000});
     await expect.poll(() => page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const icon = await page.locator(".board > i svg").first().boundingBox();
+    expect(icon?.width).toBeGreaterThanOrEqual(16);
     const link = page.getByRole("button", {name: width === 390 ? "文件存储" : "PostgreSQL"});
     const target = page.context().waitForEvent("page");
     await link.click();
@@ -590,10 +637,7 @@ test("login, navigation, cursor pagination and user mutation", async ({
   await login(page);
   await expect(page.locator(".metric-number").nth(1)).toHaveText("42");
   await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
-  await page
-    .locator(".sidebar-container")
-    .getByText("IM 用户", { exact: true })
-    .click();
+  await openMenuPage(page, "账号与权限", "IM 用户");
   await expect(page.getByText("Alice", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "下一页" }).click();
   await expect
@@ -606,6 +650,7 @@ test("login, navigation, cursor pagination and user mutation", async ({
   const dialog = page.getByRole("dialog");
   await dialog.locator("input").first().fill("Alice New");
   await dialog.locator("textarea").fill("更新昵称");
+  await page.screenshot({ path: "test-results/user-dialog.png", animations: "disabled" });
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await expect
     .poll(() =>
@@ -713,16 +758,20 @@ test("mobile navigation, restricted routes and expired sessions", async ({
   await login(page);
   await page.getByRole("button", { name: "切换导航" }).click();
   await expect(page.locator(".sidebar-container")).toHaveClass(/mobile-open/);
-  await expect(
-    page.locator(".sidebar-container").getByText("服务配置"),
-  ).toHaveCount(0);
-  await page
-    .locator(".sidebar-container")
-    .getByText("IM 用户", { exact: true })
-    .click();
-  await expect(page.locator(".sidebar-container")).not.toHaveClass(
-    /mobile-open/,
-  );
+  const nav = page.getByRole("navigation", { name: "管理导航" });
+  await nav.getByRole("button", { name: "服务管理" }).click();
+  await expect(nav.getByRole("link", { name: "服务节点" })).toBeVisible();
+  await expect(nav.getByText("服务配置")).toHaveCount(0);
+  await nav.getByRole("button", { name: "账号与权限" }).click();
+  await expect(nav.getByRole("link", { name: "服务节点" })).toBeHidden();
+  await expect(nav.getByText("管理员", { exact: true })).toHaveCount(0);
+  await nav.getByRole("link", { name: "IM 用户" }).click();
+  await expect(page.locator(".sidebar-container")).not.toHaveClass(/mobile-open/);
+  await expect(page.getByText("Alice", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "切换导航" }).click();
+  await expect(nav.getByRole("link", { name: "IM 用户" })).toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: "test-results/mobile-nav.png", animations: "disabled" });
+  await page.keyboard.press("Escape");
   await page.goto("/static/adminweb/#/config");
   await expect(page.getByText("此页面仅根管理员可访问")).toBeVisible();
   expired = true;
@@ -777,7 +826,7 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await login(page);
-  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await openMenuPage(page, "账号与权限", "邀请码");
   await expect(
     page.getByRole("heading", { name: "邀请码", exact: true })
   ).toBeVisible();
@@ -883,7 +932,7 @@ test("invitation permission errors are shown and list can recover", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.getByRole("button", { name: "切换导航" }).click();
-  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await openMenuPage(page, "账号与权限", "邀请码");
   await expect(page.getByText("当前账号没有执行该操作的权限")).toBeVisible();
   await expect(page.getByText("数据加载失败，请重试")).toBeVisible();
 
@@ -935,7 +984,7 @@ test("SQL catalog, completion, preview and positional results", async ({ page })
   page.on("pageerror", e => errors.push(e.message));
   const requests = await mock(page, { override: catalogResponse });
   await login(page);
-  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  await openMenuPage(page, "系统运维", "SQL 控制台");
   const catalog = page.getByRole("region", { name: "数据库目录" });
   await expect(catalog.getByText("database")).toBeVisible();
   await catalog.getByPlaceholder("筛选表名").fill("USER");
@@ -997,7 +1046,7 @@ test("SQL changes require confirmation and failures keep the draft", async ({ pa
     },
   });
   await login(page);
-  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  await openMenuPage(page, "系统运维", "SQL 控制台");
   const sql = "/* test */ INSERT INTO users (id) VALUES (1)";
   const editor = await editSQL(page, sql);
   await editor.press("ControlOrMeta+Enter");
@@ -1052,7 +1101,7 @@ test("SQL ignores stale fields and runs only the selection once", async ({ page 
     },
   });
   await login(page);
-  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  await openMenuPage(page, "系统运维", "SQL 控制台");
   const catalog = page.getByRole("region", { name: "数据库目录" });
   await catalog.getByRole("button", { name: "users", exact: true }).click();
   await expect(catalog.getByText("正在读取字段…")).toBeVisible();
@@ -1096,7 +1145,7 @@ test("SQL mobile catalog recovery and wide results", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.getByRole("button", { name: "切换导航" }).click();
-  await page.locator(".sidebar-container").getByText("SQL 控制台").click();
+  await openMenuPage(page, "系统运维", "SQL 控制台");
   await expect(page.getByText(/业务网关暂不可用/)).toBeVisible();
   offline = false;
   await page.getByRole("button", { name: "重新加载" }).click();
@@ -1151,7 +1200,7 @@ test("gateway route filters and versioned limits", async ({ page }) => {
     },
   });
   await login(page);
-  await page.locator(".sidebar-container").getByText("接口限流").click();
+  await openMenuPage(page, "服务管理", "接口限流");
   await expect(page.getByText(infra.route, { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "编辑", exact: true }),
@@ -1258,7 +1307,7 @@ test("gateway throttling and temporary errors preserve the admin session", async
     },
   });
   await login(page);
-  await page.locator(".sidebar-container").getByText("邀请码").click();
+  await openMenuPage(page, "账号与权限", "邀请码");
   await expect(
     page.getByText("请求过于频繁，请等待 2 秒后重试 · 请求 limited-request"),
   ).toBeVisible();
@@ -1415,7 +1464,7 @@ test("cronjob preview, paused manual run, lost response and execution record", a
     },
   });
   await login(page);
-  await page.getByText("定时任务", { exact: true }).click();
+  await openMenuPage(page, "系统运维", "定时任务");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("button", { name: /新建任务/ }).click();
   await page.locator("#job-key").fill("daily-check");
@@ -1562,6 +1611,12 @@ test("recent pages keep log filters and close without affecting the sidebar", as
   await expect(page.getByPlaceholder("全部服务")).toHaveValue("mqtt");
   await page.getByRole("button", { name: "收起导航" }).click();
   const nav = page.getByRole("navigation", { name: "管理导航" });
+  await expect(nav.getByRole("button")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "切换导航" }).click();
+  await expect(nav.getByRole("button", { name: "可观测性" })).toHaveAttribute("aria-expanded", "true");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(nav.getByRole("button")).toHaveCount(0);
   await nav.getByRole("link", { name: "IM 用户" }).click();
   await expect(page.getByText("alice", { exact: true })).toBeVisible();
   const recent = page.getByRole("navigation", { name: "已访问页面" });
@@ -1624,7 +1679,7 @@ test("invitation details adapt to narrow screens and a lost generation response 
     }).length);
     expect(count).toBeGreaterThanOrEqual(minRows);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    if (width !== 1366) await page.screenshot({ path: "test-results/invitations-" + width + ".png" });
+    if (width !== 1366) await page.screenshot({ path: "test-results/invitations-" + width + ".png", animations: "disabled" });
   }
   const used = rows.nth(1);
   await expect(used.getByText("28041")).toBeHidden();

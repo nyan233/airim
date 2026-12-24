@@ -4,6 +4,12 @@
 
 [网页客户端](web/README.md) 使用 Vue 3 和 TypeScript，由 [core.ts](web/src/core/core.ts) 实现浏览器通信，复用相同的 PB 契约。支持登录状态恢复、通讯录，以及私聊与群聊的文字、图片和文件收发。独立的演示模式可构建为单个离线 HTML 文件。
 
+## 客户端图标
+
+AirIM 气泡标志的源文件是 [web/src/airim.svg](web/src/airim.svg)。修改后，在装好 Web 开发依赖和 Playwright Chromium 的环境中，从仓库根目录运行 `npm --prefix client/web run icons`。也可以用 `AIRIM_BROWSER_CHANNEL=chrome` 指定本机 Chrome。
+
+[生成脚本](web/scripts/generate-icons.mjs) 会同步管理台 SVG、两个网站的主屏幕图标、Flutter 界面资源和各平台应用图标。将生成结果与源文件一起提交，各客户端仍可独立构建。交互式 TUI 用白色斜体 `a` 表示这个标识，改色时同步更新 [终端标题栏](cmd/airim-tui/screen.go) 的底色。
+
 ## 在 TUI 体验机器人
 
 先按[机器人接入指南](../service/bot/README.md)运行演示回调。登录后输入 `/bots` 查看公开机器人。`/bot-add <bot_id> all` 确认授权并打开私聊，`/bot-invite <code>` 可预览未上架的机器人。文本流会原位更新，`/stop <msg_id>` 停止自己发起的生成，`/history` 补拉并查看完整内容。

@@ -32,9 +32,9 @@ export default defineComponent({ props: { kind: String } });
 </script>
 <style scoped>
 svg { width: min(39%, 128px); position: absolute; bottom: 6px; right: 4px; opacity: .9; }
-.services { color: var(--accent-text); }
-.devices { color: var(--success); }
-.permissions { color: #8061df; }
+.services { color: var(--accent); }
+.devices { color: #0b9180; }
+.permissions { color: var(--mint); }
 @media (max-width: 1100px) { svg { width: 34%; bottom: 13px; } }
 @media (max-width: 700px) { svg { width: 68px; bottom: 5px; right: 10px; } }
 @media (max-width: 375px) { svg { width: 51px; bottom: 11px; } }

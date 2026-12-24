@@ -430,12 +430,9 @@ export default defineComponent({
   flex: 0 0 34px;
   height: 34px;
   border-radius: 10px;
-  color: #34539d;
-  background: #dfe8ff;
+  color: var(--accent-text);
+  background: var(--accent-selected);
 }
-tr:nth-child(4n+2) .table-avatar { background: #def5ed; color: #22755c; }
-tr:nth-child(4n+3) .table-avatar { background: #f3e5fd; color: #8152ae; }
-tr:nth-child(4n) .table-avatar { background: #fcebd8; color: #976132; }
 .record-name strong { font-weight: 500; font-size: 14px; }
 .record-name small { color: var(--secondary); display: block; margin-top: 3px; font-size: 12px; }
 .permissions { width: 43%; }

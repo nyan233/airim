@@ -172,7 +172,13 @@ func (v *chatScreen) draw() {
 	}
 	plain := tcell.StyleDefault
 	banner := plain.Foreground(tcell.ColorWhite).Background(tcell.ColorNavy).Bold(true)
-	drawText(v.screen, 0, 0, w, v.header+strings.Repeat(" ", w), banner)
+	// Keep the full title on narrow terminals. The text UI uses a one-line monogram.
+	left := 0
+	if w >= 9 {
+		drawText(v.screen, 0, 0, 3, " a ", banner.Background(tcell.NewHexColor(0x3bc28a)).Italic(true))
+		left = 3
+	}
+	drawText(v.screen, left, 0, w-left, v.header+strings.Repeat(" ", w-left), banner)
 
 	area := h - 3
 	rows := make([]string, 0, len(v.messages))

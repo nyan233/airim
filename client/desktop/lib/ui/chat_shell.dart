@@ -325,14 +325,12 @@ class _ChatShellState extends State<_DesktopChatShell>
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: Text(
+                                    child: listTitle(
                                       tab == 0
                                           ? context.l10n.chats
                                           : context.l10n.contacts,
-                                      style: const TextStyle(
-                                        fontSize: 21,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                      showBrand: tab == 0,
+                                      fontSize: 21,
                                     ),
                                   ),
                                   PopupMenuButton<String>(
@@ -457,11 +455,10 @@ class _ChatShellState extends State<_DesktopChatShell>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            tab == 0 ? Icons.forum_outlined : Icons.people_outline,
-            size: 36,
-            color: muted,
-          ),
+          if (tab == 0)
+            const Brand()
+          else
+            const Icon(Icons.people_outline, size: 36, color: muted),
           const SizedBox(height: 14),
           Text(
             tab == 0 ? context.l10n.selectChat : context.l10n.contacts,

@@ -120,11 +120,11 @@ export default defineComponent({
 code, time, .elapsed { font: 13px var(--mono); }
 code, .el-icon { color: var(--muted); }
 .match { color: var(--accent); font-size: 12px; }
-.meter { height: 4px; border-radius: 2px; background: #e7eef8; }
+.meter { height: 4px; border-radius: 2px; background: var(--soft); }
 .meter > span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--accent); }
 .state { display: flex; gap: 7px; align-items: center; }
-.state::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: #8996a4; }
-.state.ok::before { background: #218674; }
+.state::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.state.ok::before { background: var(--success); }
 .failed .state { color: var(--danger); }
 .failed .state::before, .failed .meter > span { background: #c85054; }
 .count > span { display: none; }

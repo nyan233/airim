@@ -12,7 +12,7 @@
   height: var(--control);
   padding: 0 4px 0 11px;
   border-radius: 8px;
-  border: 1px solid #d6deea;
+  border: 1px solid var(--el-border-color);
   gap: 3px;
   color: var(--muted);
   width: clamp(235px, 21vw, 310px);
@@ -71,7 +71,7 @@
   overflow-wrap: anywhere;
 }
 .record-table .el-button.is-link { vertical-align: middle; }
-.record-table tbody tr:hover { background: var(--canvas); }
+.record-table tbody tr:hover { background: var(--mint-tint); }
 .record-table tbody tr:last-child td { border-bottom: 0; }
 .list-empty { color: var(--muted); font-size: 13px; min-height: 160px; display: grid; place-items: center; text-align: center; padding: 16px; }
 .record-table:has(.record-actions) th:last-child, .record-actions { white-space: nowrap; text-align: right; }

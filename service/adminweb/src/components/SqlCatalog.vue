@@ -155,7 +155,7 @@ button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button:focus-visible { outline-offset: -2px; }
 .table-name > button:first-child { flex: 1; }
 .table-name i:first-child { font-size: 11px; }
-.table-name .el-icon { color: #7790aa; font-size: 15px; }
+.table-name .el-icon { color: var(--muted); font-size: 15px; }
 .preview { color: var(--muted); padding: 0 10px; }
 .preview .el-icon { font-size: 16px; }
 .preview:disabled { opacity: .5; cursor: wait; }

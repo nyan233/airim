@@ -47,8 +47,8 @@ export default defineComponent({
 .boards section + section { margin-top: 28px; }
 .board-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
 .board { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.board > i { color: var(--accent); background: var(--accent-soft); padding: 10px; border-radius: 8px; font-size: 21px; }
-.board:hover, .board:focus-within { border-color: #b6caf9; background: var(--canvas); }
+.board > i { flex: none; width: 40px; height: 40px; color: var(--accent); background: var(--accent-soft); border-radius: 8px; font-size: 21px; }
+.board:hover, .board:focus-within { border-color: var(--accent-border); background: var(--mint-tint); }
 .board .el-button::after { content: ""; position: absolute; inset: 0; }
 .board .el-button { position: static; padding: 3px 0; min-height: 0; font-size: 15px; font-weight: 600; }
 .board p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }

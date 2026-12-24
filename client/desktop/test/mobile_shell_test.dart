@@ -163,6 +163,7 @@ void main() {
   ) async {
     final core = _MobileCore();
     final model = await _start(tester, core);
+    expect(find.image(const AssetImage('assets/airim.png')), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(tester.widget<Badge>(find.byKey(_chatBadge)).isLabelVisible, isTrue);
     expect(

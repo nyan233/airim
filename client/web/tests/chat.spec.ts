@@ -102,6 +102,10 @@ for (const [width, height] of [
   test('窄屏 ' + width + ' 下打开默认会话、保留草稿和返回', async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.reload()
+    const logo = page.locator('.index .brand img')
+    await expect(logo).toBeVisible()
+    await expect(logo).toHaveJSProperty('complete', true)
+    expect(await logo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
     await expect(page.locator('.conversation')).toHaveCount(0)
     await page.locator('.chat-item').first().click()
     const input = page.getByRole('textbox', { name: '输入消息' })

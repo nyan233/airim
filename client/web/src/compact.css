@@ -58,7 +58,7 @@
 @media (max-width: 720px) {
   body main { --avatar: 34px; --space: 14px; --bar-height: 64px; --row-gap: 17px; --photo-width: min(76vw, 350px); flex-direction: column }
   body main .mobile { display: inline-flex }
-  .resizer, .rail .profile, .rail-foot, .index .brand img, .index kbd, .index .presence, .index .profile .presence { display: none }
+  .resizer, .rail .profile, .rail-foot, .index kbd, .index .presence, .index .profile .presence { display: none }
   .rail { order: 3; width: 100%; height: auto; border-top: 1px solid var(--outline); border-right: 0; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: var(--surface); flex-direction: row }
   .rail-main { width: 100%; margin-top: 0; flex-direction: row; justify-content: space-around; gap: 0 }
   .rail-btn { flex-direction: column; gap: 4px; height: 49px; width: 19%; border-radius: 8px }
@@ -69,6 +69,7 @@
   .index .profile { --avatar: 34px }
   .index .portrait .presence { display: block }
   .index .brand { font-size: 22px }
+  .index .brand img { width: 28px; height: 28px }
   .index .chat-item { --avatar: 48px; padding: 12px; gap: 12px }
   .chat-item.current { background: transparent }
   .chat-item.current .presence { border-color: var(--surface) }

@@ -2,11 +2,19 @@ import { createRouter, createWebHashHistory } from "vue-router";
 import Workspace from "./views/Workspace.vue";
 import { monitoring } from "./monitor";
 
+export const menuGroups = [
+  { name: "总览", icon: null },
+  { name: "账号与权限", icon: "users" },
+  { name: "服务管理", icon: "services" },
+  { name: "可观测性", icon: "metrics" },
+  { name: "系统运维", icon: "config" },
+] as const;
+
 declare module "vue-router" {
   interface RouteMeta {
     id: string;
     title: string;
-    group: string;
+    group: (typeof menuGroups)[number]["name"] | "账号";
     root?: boolean;
     hidden?: boolean;
     description?: string;
@@ -44,10 +52,28 @@ export const pages: import("vue-router").RouteMeta[] = [
     group: "账号与权限",
     description: "查看和维护角色的精确权限集合",
   },
+  {
+    id: "services",
+    title: "服务节点",
+    group: "服务管理",
+    description: "发现服务节点，查看端口与运行指标",
+  },
+  {
+    id: "rate-limits",
+    title: "接口限流",
+    group: "服务管理",
+  },
+  {
+    id: "config",
+    title: "服务配置",
+    group: "服务管理",
+    root: true,
+    description: "读取和维护服务配置，记录每一次变更",
+  },
   ...(monitoring ? [{
     id: "metrics",
     title: "Metrics",
-    group: "可观测性",
+    group: "可观测性" as const,
     description: "指标监控",
   }] : []),
   {
@@ -63,12 +89,6 @@ export const pages: import("vue-router").RouteMeta[] = [
     description: "日志检索",
   },
   {
-    id: "services",
-    title: "服务节点",
-    group: "系统运维",
-    description: "发现服务节点，查看端口与运行指标",
-  },
-  {
     id: "queues",
     title: "队列与设备",
     group: "系统运维",
@@ -81,11 +101,6 @@ export const pages: import("vue-router").RouteMeta[] = [
     description: "维护分钟级计划、手动运行并查看执行记录",
   },
   {
-    id: "rate-limits",
-    title: "接口限流",
-    group: "系统运维",
-  },
-  {
     id: "sql",
     title: "SQL 控制台",
     group: "系统运维",
@@ -96,13 +111,6 @@ export const pages: import("vue-router").RouteMeta[] = [
     title: "对象存储",
     group: "系统运维",
     description: "配置上传目标和公开资源",
-  },
-  {
-    id: "config",
-    title: "服务配置",
-    group: "系统运维",
-    root: true,
-    description: "读取和维护服务配置，记录每一次变更",
   },
   {
     id: "password",

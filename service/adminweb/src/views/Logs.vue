@@ -85,7 +85,7 @@
               </div>
             </div>
             <div v-if="expanded === i" class="detail">
-              <pre tabindex="0">{{ JSON.stringify(row, null, 2) }}</pre>
+              <pre class="code-block" tabindex="0">{{ JSON.stringify(row, null, 2) }}</pre>
             </div>
           </article>
         </div>
@@ -220,7 +220,7 @@ button.when { color: var(--secondary); font: 12px var(--mono); }
 .level { font-size: 11px; font-weight: 600; text-transform: uppercase; background: var(--soft); color: var(--secondary); padding: 2px 7px; border-radius: 6px; justify-self: start; }
 .level[data-level="error"] { background: #fdf0f0; color: var(--danger); }
 .level[data-level="warn"] { background: #fff4dd; color: #895000; }
-.level[data-level="info"] { background: #eaf4f1; color: var(--success); }
+.level[data-level="info"] { background: var(--accent-soft); color: var(--success); }
 .origin strong, small, .message span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 small { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .trace-link { color: var(--accent); font-size: 13px; display: flex; align-items: center; gap: 6px; }
@@ -228,7 +228,7 @@ small { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .correlation { overflow: hidden; }
 .trace-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); }
 .detail { padding: 0 20px 14px; }
-.detail pre { margin: 0; padding: 15px 18px; color: #d9e7f7; background: var(--navy); border-radius: 6px; font: 12px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+.detail pre { margin: 0; padding: 15px 18px; background: var(--surface); font-size: 12px; max-height: 360px; }
 @media (max-width: 1080px) {
   .record-head { display: none; }
   .record-grid { grid-template-columns: 1fr auto; gap: 8px; }

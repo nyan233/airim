@@ -5,6 +5,15 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
+// Vite keeps HTML icon links as external files unless explicitly inlined.
+const offlineIcons: Plugin = {
+  name: 'airim-offline-icons',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: html => html.replace('/src/apple-touch-icon.png', '/src/apple-touch-icon.png?inline'),
+  },
+}
+
 const compress: Plugin = {
   name: 'airim-compress',
   apply: 'build',
@@ -32,5 +41,5 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  plugins: [vue(), mode === 'offline' ? viteSingleFile() : compress],
+  plugins: [vue(), mode === 'offline' ? [offlineIcons, viteSingleFile()] : compress],
 }))

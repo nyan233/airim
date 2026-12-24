@@ -64,23 +64,7 @@
           <console-icon name="sidebar" />
         </button>
       </div>
-      <nav class="side-menu" aria-label="管理导航">
-        <section v-for="group in groups" :key="group" :aria-label="group">
-          <div v-if="group !== '总览'" class="menu-group">{{ group }}</div>
-          <router-link
-            v-for="page in available.filter((p) => p.group === group)"
-            :key="page.id"
-            :to="'/' + page.id"
-            :class="{ active: page.id === $route.meta.id }"
-            :title="collapsed ? page.title : undefined"
-            :aria-label="page.title"
-            @click="closeNav"
-          >
-            <console-icon :name="page.id" />
-            <span>{{ page.title }}</span>
-          </router-link>
-        </section>
-      </nav>
+      <side-menu @navigate="closeNav" />
       <el-dropdown class="sidebar-account" placement="top-start" trigger="click" @command="accountCommand">
         <button class="account-button" :aria-label="account.account + ' 账号菜单'">
           <span class="avatar">{{ account.account.slice(0, 1).toUpperCase() }}</span>
@@ -117,15 +101,15 @@ import { ElMessage } from "element-plus";
 import { useTemplateRef, defineComponent } from "vue";
 import { state, setSession, visit } from "./store";
 import { api, asError } from "./api";
-import { pages } from "./router";
 import logo from "./console.svg?inline";
 import PasswordForm from "./components/PasswordForm.vue";
+import SideMenu from "./components/SideMenu.vue";
 export default defineComponent({
   setup: () => ({
     Lock, SwitchButton, User,
     collapseRef: useTemplateRef<HTMLButtonElement>("collapse"),
   }),
-  components: { ArrowUp, Loading, Right, PasswordForm },
+  components: { ArrowUp, Loading, Right, PasswordForm, SideMenu },
   data: () => ({
     mobile: window.matchMedia("(max-width: 850px)"),
     credentials: { account: "", password: "" },
@@ -146,12 +130,6 @@ export default defineComponent({
     },
     collapsed() {
       return state.collapsed;
-    },
-    available() {
-      return pages.filter((p) => !p.hidden && (!p.root || this.account?.root));
-    },
-    groups() {
-      return [...new Set(this.available.map((p) => p.group))];
     },
   },
   watch: {

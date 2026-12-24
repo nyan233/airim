@@ -129,9 +129,11 @@ void main() {
     final core = FakeCore();
     final model = ChatModel(core, secretStore: TestSecrets());
     await tester.pumpWidget(AirimApp(model: model, locale: const Locale('zh')));
+    expect(find.image(const AssetImage('assets/airim.png')), findsOneWidget);
     await tester.tap(find.text('还没有账号？立即注册'));
     await tester.pumpAndSettle();
     expect(find.text('创建你的账号'), findsOneWidget);
+    expect(find.image(const AssetImage('assets/airim.png')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(model.shutdown);
@@ -335,6 +337,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.image(const AssetImage('assets/airim.png')), findsOneWidget);
     await capture(tester, 'chat');
     final input = find.byType(TextField).last;
     await tester.enterText(input, '测试发送');

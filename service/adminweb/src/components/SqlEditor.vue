@@ -150,6 +150,7 @@ export default defineComponent({
 .sql-editor .cm-gutters { background: var(--canvas); border-color: var(--line); color: var(--muted); }
 .sql-editor .cm-lineNumbers .cm-gutterElement { min-width: 44px; padding-right: 12px; }
 .sql-editor .cm-activeLine { background: var(--accent-soft); }
+.sql-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent); color: var(--surface); }
 .sql-editor footer {
   display: flex;
   justify-content: space-between;

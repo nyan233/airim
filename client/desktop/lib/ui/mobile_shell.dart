@@ -177,17 +177,15 @@ class _MobileHomeState extends State<_MobileHome> {
           ? null
           : AppBar(
               backgroundColor: listSurface,
-              title: Text(
+              title: listTitle(
                 [
                   context.l10n.chats,
                   context.l10n.contacts,
                   context.l10n.moments,
                   context.l10n.me,
                 ][tab],
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
+                showBrand: tab == 0,
+                fontSize: 22,
               ),
               actions: [
                 if (tab < 2)

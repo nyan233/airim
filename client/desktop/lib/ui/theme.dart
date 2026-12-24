@@ -153,14 +153,11 @@ class Brand extends StatelessWidget {
   final double size;
   const Brand({super.key, this.size = 56});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Image.asset(
+    'assets/airim.png',
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      color: green,
-      borderRadius: BorderRadius.circular(size * .25),
-    ),
-    child: Icon(Icons.forum_rounded, size: size * .53, color: Colors.white),
+    excludeFromSemantics: true,
   );
 }
 

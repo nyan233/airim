@@ -158,7 +158,7 @@ export default defineComponent({
     list: null as ReturnType<typeof traceListSearch> | null, filters: traceFilters(), filtersOpen: false,
     sequence: 0, busy: false, error: "", validation: "", collapsed: [] as string[],
     rawSpans: [] as Span[], rawTime: false, truncated: false, skipped: 0,
-    colors: ["#366ac9", "#198674", "#8754ba", "#bc6c19", "#2181a6", "#ac4778", "#577842"],
+    colors: ["var(--accent)", "#2181a6", "#8754ba", "#bc6c19", "#577842", "#ac4778", "#74634e"],
   }),
   computed: {
     filterCount() {
@@ -405,7 +405,7 @@ dd { margin-top: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-num
 .span-row button { border: 0; padding: 0; background: none; color: inherit; }
 .fold, .leaf { flex: 0 0 20px; color: var(--muted); }
 .fold { height: 28px; border-radius: 5px; }
-.fold:hover { background: #dee8f5; }
+.fold:hover { background: var(--accent-selected); }
 .operation { text-align: left; min-width: 0; }
 .operation > * { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .operation strong { font-size: 13px; }
@@ -413,11 +413,11 @@ dd { margin-top: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-num
 .operation span { font: 12px/1.5 var(--mono); margin-top: 3px; color: var(--muted); }
 .failed, .orphan { flex-shrink: 0; font-size: 11px; padding: 3px 6px; background: #fff4dd; color: #895000; border-radius: 4px; }
 .failed { color: #ac2934; background: #ffeaed; }
-.span-row .track { position: relative; width: 100%; height: 100%; min-height: 32px; background: linear-gradient(90deg, #dee5ee 1px, transparent 1px) 0 0 / 25% 100%; border-right: 1px solid #dee5ee; }
+.span-row .track { position: relative; width: 100%; height: 100%; min-height: 32px; background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 25% 100%; border-right: 1px solid var(--line); }
 .bar { position: absolute; display: block; height: 16px; top: calc(50% - 8px); min-width: 2px; max-width: 100%; background: var(--service-color); border-radius: 3px; opacity: .83; }
 .selected .bar, .track:hover .bar { opacity: 1; }
 .elapsed { font: 13px var(--mono); }
-.span-detail { font-size: 13px; padding: 16px 24px 20px 50px; border-top: 1px solid #dde8fa; }
+.span-detail { font-size: 13px; padding: 16px 24px 20px 50px; border-top: 1px solid var(--line); }
 .detail-title strong { overflow-wrap: anywhere; }
 .span-detail dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
 .span-detail dd { font-family: var(--mono); }

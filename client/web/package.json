@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "core": "node scripts/build-core.mjs",
+    "icons": "node scripts/generate-icons.mjs",
     "predev": "node scripts/build-core.mjs",
     "prebuild": "node scripts/build-core.mjs",
     "pretest": "node scripts/build-core.mjs",
@@ -29,6 +30,7 @@
     "@types/ws": "8.18.2",
     "@vitejs/plugin-vue": "^6.0.3",
     "mqtt-packet": "9.0.2",
+    "pngjs": "7.0.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.1",
     "vite-plugin-singlefile": "^2.3.4",

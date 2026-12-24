@@ -311,7 +311,7 @@ export default defineComponent({
   font-weight: 600;
   color: var(--accent-text);
   background: var(--surface);
-  box-shadow: 0 1px 4px #101c3820;
+  box-shadow: 0 1px 4px #102d2320;
 }
 .code-table .record-meta, .code-table .usage { color: var(--secondary); }
 @media (max-width: 700px) {
