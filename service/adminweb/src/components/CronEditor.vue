@@ -388,7 +388,7 @@ export default {
   margin-bottom: 8px;
 }
 .cron-preview .problem {
-  color: #b42318;
+  color: var(--danger);
 }
 .times {
   gap: 6px;

@@ -1427,6 +1427,21 @@ test("cronjob preview, paused manual run, lost response and execution record", a
   expect(
     calls.find((r) => r.body.request?.action === "runs").body.request.job_key,
   ).toBe(job.job_key);
+  await page.getByPlaceholder("开始日期").click();
+  const calendar = page.locator(".cron-calendar");
+  await expect(calendar).toBeVisible();
+  await expect.poll(() => calendar.evaluate(el => {
+    const { left, right } = el.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  await calendar.locator(".is-left td.available").nth(1).click();
+  await calendar.locator(".is-right td.available").nth(3).click();
+  await expect(calendar).toBeHidden();
+  await button("查询").click();
+  await expect.poll(() => {
+    const range = calls.filter(r => r.body.request?.action === "runs").at(-1)?.body.request;
+    return range?.from_ms < range?.to_ms;
+  }).toBe(true);
   expect(errors).toEqual([]);
 });
 

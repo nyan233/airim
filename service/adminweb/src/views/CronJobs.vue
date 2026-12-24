@@ -1,5 +1,9 @@
 <template>
   <div class="cronjobs">
+    <page-header>
+      <el-button v-if="tab === 'jobs' && canWrite" type="primary" icon="el-icon-plus" aria-label="新建任务"
+        @click="edit('create')">新建任务</el-button>
+    </page-header>
     <el-tabs v-model="tab">
       <el-tab-pane name="jobs" label="任务配置" />
       <el-tab-pane name="runs" label="执行记录" />
@@ -69,16 +73,16 @@
             <el-date-picker
               v-model="filters.range"
               type="daterange"
+              popper-class="cron-calendar"
               start-placeholder="开始日期"
               end-placeholder="结束日期"
             />
           </el-form-item>
         </template>
-        <el-form-item
-          ><el-button native-type="submit" type="primary" icon="el-icon-search"
-            >查询</el-button
-          ><el-button @click="reset">重置</el-button></el-form-item
-        >
+        <el-form-item>
+          <el-button type="primary" native-type="submit" icon="el-icon-search" aria-label="查询">查询</el-button>
+          <el-button @click="reset">重置</el-button>
+        </el-form-item>
       </el-form>
     </el-card>
 
@@ -86,142 +90,89 @@
       v-if="tab === 'jobs'"
       key="jobs"
       ref="table"
-      title="任务配置"
+      aria-label="任务配置"
       :load="loadJobs"
+      :filtered="filtered"
       first=""
       subtitle="按任务时区调度，最小周期为 1 分钟"
     >
-      <template slot="tools">
-        <el-button
-          v-if="canWrite"
-          type="primary"
-          icon="el-icon-plus"
-          @click="edit('create')"
-          >新建任务</el-button
-        >
+      <template #records="{ rows }">
+        <table class="record-table detail-table jobs">
+          <thead>
+            <tr>
+              <th>任务标识 / 类型</th><th>状态</th><th>计划 / 时区</th><th>执行器</th>
+              <th>下次计划时间</th><th>最近运行</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.job_key">
+              <td class="record-name">
+                <strong>{{ row.job_key }}</strong>
+                <div class="subtle">{{ row.job_type }}</div>
+              </td>
+              <td class="record-status">
+                <el-tag :type="row.enabled ? 'success' : 'info'">
+                  {{ row.archived ? "已归档" : row.enabled ? "已启用" : "已暂停" }}
+                </el-tag>
+              </td>
+              <td data-label="计划 / 时区">
+                <div><code>{{ row.cron_expr }}</code><span class="subtle zone">{{ row.time_zone }}</span></div>
+              </td>
+              <td data-label="执行器">{{ row.executor_count }}</td>
+              <td data-label="下次计划时间">{{ localTime(row.next_run_at_ms, row.time_zone) }}</td>
+              <td data-label="最近运行">
+                <div>
+                  <el-button v-if="row.last_run_id" type="text" @click="detailId = row.last_run_id">
+                    {{ states[row.last_run_state]?.[0] || "查看结果" }}
+                  </el-button>
+                  <span v-else class="subtle">暂无</span>
+                  <div v-if="row.active_run_id && row.active_run_id !== row.last_run_id">
+                    <el-button type="text" @click="detailId = row.active_run_id">未结束的运行</el-button>
+                  </div>
+                </div>
+              </td>
+              <td class="record-actions">
+                <el-button type="text" @click="edit(canWrite && !row.archived ? 'edit' : 'view', row)">
+                  {{ canWrite && !row.archived ? "编辑" : "查看" }}
+                </el-button>
+                <el-button v-if="canRun && !row.archived" type="text" :disabled="!!row.active_run_id"
+                  @click="edit('run', row)">运行一次</el-button>
+                <el-button type="text" @click="history(row)">记录</el-button>
+                <el-button v-if="canWrite && !row.archived" type="text" class="danger-text"
+                  @click="edit('archive', row)">归档</el-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </template>
-      <el-table-column label="任务标识 / 类型" min-width="200">
-        <template slot-scope="{ row }"
-          ><strong>{{ row.job_key }}</strong>
-          <div class="subtle">{{ row.job_type }}</div></template
-        >
-      </el-table-column>
-      <el-table-column label="状态" width="98">
-        <template slot-scope="{ row }">
-          <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{
-            row.archived ? "已归档" : row.enabled ? "已启用" : "已暂停"
-          }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="计划 / 时区" min-width="155">
-        <template slot-scope="{ row }"
-          ><code>{{ row.cron_expr }}</code>
-          <div class="subtle">{{ row.time_zone }}</div></template
-        >
-      </el-table-column>
-      <el-table-column
-        label="执行器"
-        prop="executor_count"
-        width="80"
-        align="center"
-      />
-      <el-table-column label="下次计划时间" min-width="174">
-        <template slot-scope="{ row }">{{
-          localTime(row.next_run_at_ms, row.time_zone)
-        }}</template>
-      </el-table-column>
-      <el-table-column label="最近运行" width="112">
-        <template slot-scope="{ row }">
-          <el-button
-            v-if="row.last_run_id"
-            type="text"
-            @click="detailId = row.last_run_id"
-            >{{ states[row.last_run_state]?.[0] || "查看结果" }}</el-button
-          >
-          <span v-else class="subtle">暂无</span>
-          <div
-            v-if="row.active_run_id && row.active_run_id !== row.last_run_id"
-          >
-            <el-button type="text" @click="detailId = row.active_run_id"
-              >未结束的运行</el-button
-            >
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" min-width="234">
-        <template slot-scope="{ row }">
-          <el-button
-            type="text"
-            @click="edit(canWrite && !row.archived ? 'edit' : 'view', row)"
-            >{{ canWrite && !row.archived ? "编辑" : "查看" }}</el-button
-          >
-          <el-button
-            v-if="canRun && !row.archived"
-            type="text"
-            :disabled="!!row.active_run_id"
-            @click="edit('run', row)"
-            >运行一次</el-button
-          >
-          <el-button type="text" @click="history(row)">记录</el-button>
-          <el-button
-            v-if="canWrite && !row.archived"
-            type="text"
-            @click="edit('archive', row)"
-            >归档</el-button
-          >
-        </template>
-      </el-table-column>
     </data-table>
 
-    <data-table
-      v-else
-      key="runs"
-      ref="table"
-      title="执行记录"
-      :load="loadRuns"
-      first=""
-      subtitle="按受理时间倒序，时间使用浏览器时区"
-    >
-      <el-table-column label="任务 / 运行编号" min-width="270">
-        <template slot-scope="{ row }"
-          ><strong>{{ row.job.job_key }}</strong>
-          <div class="subtle">{{ row.run_id }}</div></template
-        >
-      </el-table-column>
-      <el-table-column label="触发方式" width="98"
-        ><template slot-scope="{ row }">{{
-          row.trigger === "manual" ? "手动" : "计划"
-        }}</template></el-table-column
-      >
-      <el-table-column label="受理时间" min-width="174"
-        ><template slot-scope="{ row }">{{
-          localTime(row.created_at_ms)
-        }}</template></el-table-column
-      >
-      <el-table-column label="开始时间" min-width="174"
-        ><template slot-scope="{ row }">{{
-          localTime(row.started_at_ms)
-        }}</template></el-table-column
-      >
-      <el-table-column label="状态" width="110"
-        ><template slot-scope="{ row }"
-          ><el-tag :type="states[row.state][1]" size="small">{{
-            states[row.state][0]
-          }}</el-tag></template
-        ></el-table-column
-      >
-      <el-table-column label="成功分片" width="100"
-        ><template slot-scope="{ row }"
-          >{{ row.succeeded || 0 }} / {{ row.job.executor_count }}</template
-        ></el-table-column
-      >
-      <el-table-column label="操作" width="85"
-        ><template slot-scope="{ row }"
-          ><el-button type="text" @click="detailId = row.run_id"
-            >详情</el-button
-          ></template
-        ></el-table-column
-      >
+    <data-table v-else key="runs" ref="table" aria-label="执行记录"
+      :load="loadRuns" :filtered="filtered" first="" subtitle="按受理时间倒序，时间使用浏览器时区">
+      <template #records="{ rows }">
+        <table class="record-table detail-table runs">
+          <thead>
+            <tr>
+              <th>任务 / 运行编号</th><th>触发方式</th><th>受理时间</th>
+              <th>开始时间</th><th>状态</th><th>成功分片</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.run_id">
+              <td class="record-name">
+                <strong>{{ row.job.job_key }}</strong>
+                <div class="subtle">{{ row.run_id }}</div>
+              </td>
+              <td data-label="触发方式">{{ row.trigger === "manual" ? "手动" : "计划" }}</td>
+              <td data-label="受理时间">{{ localTime(row.created_at_ms) }}</td>
+              <td data-label="开始时间">{{ localTime(row.started_at_ms) }}</td>
+              <td class="record-status"><el-tag :type="states[row.state][1]">{{ states[row.state][0] }}</el-tag></td>
+              <td data-label="成功分片">{{ row.succeeded || 0 }} / {{ row.job.executor_count }}</td>
+              <td class="record-actions"><el-button type="text" @click="detailId = row.run_id">详情</el-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
     </data-table>
 
     <cron-editor
@@ -268,6 +219,7 @@ export default {
     loadId: 0,
   }),
   computed: {
+    filtered() { return Object.values(this.query).some(Boolean); },
     choices() {
       return this.tab === "jobs"
         ? { enabled: "已启用", paused: "已暂停", archived: "已归档" }
@@ -337,6 +289,22 @@ export default {
 };
 </script>
 <style>
+.cronjobs .el-tabs__header { margin-bottom: 16px; }
+.cronjobs .el-tabs__item { font-size: 14px; }
+.cronjobs .filter-card .el-input { width: 180px; max-width: 100%; }
+.cronjobs .filter-card .el-select .el-input { width: 100%; }
+.cronjobs .filter-card .el-date-editor { width: 278px; }
+@media (max-width: 680px) {
+  .cron-calendar.el-date-range-picker {
+    width: min(342px, calc(100vw - 20px));
+    max-height: min(460px, 63vh);
+    overflow: auto;
+  }
+  .cron-calendar .el-picker-panel__body { min-width: 0; }
+  .cron-calendar .el-date-range-picker__content { width: 100%; padding: 10px; }
+  .cron-calendar .el-date-range-picker__content.is-left { border: 0; border-bottom: 1px solid var(--line); }
+  .cron-calendar .el-date-range-picker__header .el-picker-panel__icon-btn { padding: 5px; margin: 0; }
+}
 .cronjobs .el-dialog {
   display: flex;
   flex-direction: column;
@@ -353,6 +321,7 @@ export default {
 }
 </style>
 <style scoped>
+.zone { display: block; }
 .cronjobs code {
   font-size: 13px;
   font-weight: 600;
@@ -369,8 +338,9 @@ export default {
 .cronjobs .el-select {
   width: 170px;
 }
-@media (max-width: 600px) {
-  .cronjobs .el-select {
+@media (max-width: 700px) {
+  .zone { display: inline; margin-left: 8px; }
+  .cronjobs .el-select, .cronjobs .filter-card ::v-deep .el-input {
     width: 100%;
   }
 }

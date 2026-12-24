@@ -218,12 +218,13 @@ article {
 pre {
   white-space: pre-wrap;
   background: var(--canvas);
+  overflow-wrap: anywhere;
 }
 h4 {
   margin: 20px 0 8px;
 }
 .failure {
-  color: #b42318;
+  color: var(--danger);
 }
 .el-input {
   margin: 10px 0;
