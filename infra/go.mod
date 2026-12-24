@@ -17,7 +17,7 @@ require (
 	github.com/lesismal/fib v1.13.0
 	github.com/nyan233/ddio v0.2.1
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
-	github.com/nyan233/littlerpc v0.5.0
+	github.com/nyan233/littlerpc v0.5.1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
 	github.com/pelletier/go-toml/v2 v2.3.1
 	github.com/prometheus/client_golang v1.23.2

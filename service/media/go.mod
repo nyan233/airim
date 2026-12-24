@@ -9,7 +9,7 @@ require (
 	github.com/nyan233/airim/service/message v0.0.0
 	github.com/nyan233/airim/service/timeline v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
-	github.com/nyan233/littlerpc v0.5.0
+	github.com/nyan233/littlerpc v0.5.1
 	golang.org/x/image v0.30.0
 	google.golang.org/protobuf v1.36.8
 )

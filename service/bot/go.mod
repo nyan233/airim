@@ -12,7 +12,7 @@ require (
 	github.com/nyan233/airim/service/message v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
-	github.com/nyan233/littlerpc v0.5.0
+	github.com/nyan233/littlerpc v0.5.1
 	github.com/prometheus/client_golang v1.23.2
 	github.com/spaolacci/murmur3 v1.1.0
 	github.com/valkey-io/valkey-go v1.0.69

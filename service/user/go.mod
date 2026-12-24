@@ -9,7 +9,7 @@ require (
 	github.com/nyan233/airim/service/group v0.0.0
 	github.com/nyan233/airim/service/media v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
-	github.com/nyan233/littlerpc v0.5.0
+	github.com/nyan233/littlerpc v0.5.1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
 	github.com/nyan233/sokv/sql v0.0.0-20261211113428-86bb2139134f
 	golang.org/x/crypto v0.41.0

@@ -8,7 +8,7 @@ require (
 	github.com/nyan233/airim/infra v0.0.0
 	github.com/nyan233/airim/service/contact v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
-	github.com/nyan233/littlerpc v0.5.0
+	github.com/nyan233/littlerpc v0.5.1
 	google.golang.org/protobuf v1.36.8
 )
 
