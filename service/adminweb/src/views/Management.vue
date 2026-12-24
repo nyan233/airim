@@ -56,7 +56,8 @@
               </td>
               <td class="record-actions">
                 <template v-if="!admin.root">
-                  <el-button type="text" @click="bindRole(admin)">设置角色</el-button>
+                  <el-button type="text" :loading="loadingRoleFor === admin.id" :disabled="loadingRoleFor !== null"
+                    @click="bindRole(admin, $event.currentTarget)">设置角色</el-button>
                   <el-button type="text" :class="{ 'danger-text': !admin.disabled }" @click="toggleAdmin(admin)">
                     {{ admin.disabled ? "恢复" : "禁用" }}
                   </el-button>
@@ -99,6 +100,18 @@
       </template>
     </data-table>
     <edit-dialog ref="editor">
+      <template #assignment="{ values, field, disabled }">
+        <role-select v-model="values.assignment" :roles="field.roles" :disabled="disabled"
+          :can-revoke="!!field.value" />
+        <span v-if="field.value && !values.assignment" class="hint danger-text">
+          保存后将撤销该账号的「{{ field.current }}」角色授权。
+        </span>
+        <span v-else-if="field.value && values.assignment !== field.value" class="hint">
+          保存后将替换当前角色「{{ field.current }}」。
+        </span>
+        <span v-else-if="field.unavailable" class="hint">当前角色已不可用，请重新选择或撤销授权。</span>
+        <span v-else class="hint">可按角色名称或 ID 搜索，每个管理员只能分配一个角色。</span>
+      </template>
       <template #permissions="{ values, disabled }">
         <permission-picker v-model="values.permissions" :disabled="disabled" />
       </template>
@@ -110,8 +123,10 @@ import { api } from "../api";
 import ExactSearch from "../components/ExactSearch.vue";
 import DataTable from "../components/DataTable.vue";
 import EditDialog from "../components/EditDialog.vue";
+import RoleSelect from "../components/RoleSelect.vue";
 import PermissionPicker from "../components/PermissionPicker.vue";
 import { permissionName } from "../rolePermissions";
+import { accountRole, listAssignableRoles } from "../adminRoles";
 
 const reason = {
   key: "reason",
@@ -122,11 +137,12 @@ const reason = {
   placeholder: "说明本次操作的原因，记录到审计日志",
 };
 export default {
-  components: { DataTable, EditDialog, ExactSearch, PermissionPicker },
+  components: { DataTable, EditDialog, ExactSearch, PermissionPicker, RoleSelect },
   props: { page: String },
   data: () => ({
     account: "",
     deleted: false,
+    loadingRoleFor: null,
     titles: { users: "用户列表", admins: "管理员账号", roles: "角色列表" },
   }),
   computed: {
@@ -246,30 +262,58 @@ export default {
         { danger: !a.disabled },
       );
     },
-    async bindRole(a) {
+    async bindRole(a, trigger) {
+      if (this.loadingRoleFor !== null) return;
+      this.loadingRoleFor = a.id;
       try {
-        const r = await api("GetAccountRole", { account_id: a.id });
+        const [binding, roles] = await Promise.all([
+          api("GetAccountRole", { account_id: a.id }),
+          listAssignableRoles(),
+        ]);
+        if (!trigger.isConnected || this.$refs.editor?.visible) return;
+        const current = binding.role_id || "";
+        const selected = accountRole(current, roles);
+        if (!roles.length && !current) {
+          this.$message.info("暂无可分配角色，请先在「角色权限」中创建角色");
+          return;
+        }
         this.$refs.editor.open(
           `设置角色 · ${a.account}`,
           [
             {
-              key: "role_id",
-              label: "角色 ID",
-              value: r.role_id || "",
-              hint: "留空可撤销角色授权",
+              key: "assignment",
+              label: "分配角色",
+              value: current,
+              roles,
+              current: selected.label || current,
+              unavailable: !!current && !selected.label,
             },
             reason,
           ],
-          (v) =>
-            api("SetAccountRole", {
-              account_id: a.id,
-              role_id: v.role_id.trim(),
-              expected_version: r.version || 0,
-              reason: v.reason,
-            }),
+          async (v) => {
+            if (v.assignment === current)
+              throw Error(current ? "请选择其他角色或撤销角色授权" : "请选择要分配的角色");
+            try {
+              await api("SetAccountRole", {
+                account_id: a.id,
+                role_id: v.assignment,
+                expected_version: binding.version || 0,
+                reason: v.reason,
+              });
+            } catch (e) {
+              if (e.source === "permission" && (e.code === 10003 || e.code === 10002)) {
+                throw Error("角色或授权已变更，请重新打开「设置角色」核对后再保存");
+              }
+              throw e;
+            }
+          },
+          "保存",
+          { trigger },
         );
       } catch (e) {
-        this.$message.error(e.message);
+        if (trigger.isConnected) this.$message.error(e.message);
+      } finally {
+        this.loadingRoleFor = null;
       }
     },
     editRole(role) {
@@ -324,6 +368,7 @@ export default {
 };
 </script>
 <style scoped>
+.role-select + .hint { margin-top: 10px; }
 .management ::v-deep .role-editor {
   margin: clamp(4vh, (100vh - 720px) / 2, 12vh) auto 4vh !important;
   max-height: 92vh;

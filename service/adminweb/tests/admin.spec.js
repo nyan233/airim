@@ -1627,6 +1627,130 @@ test("mobile operations show topic partitions and query a user's devices", async
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+async function openRoleDropdown(dialog) {
+  const input = dialog.getByLabel("分配角色");
+  await input.click();
+  const menu = dialog.locator(".el-select-dropdown");
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("width", await input.evaluate(el => getComputedStyle(el).width));
+}
+
+test("administrator and role actions retain version checks and protected accounts", async ({ page }) => {
+  const calls = await mock(page, { override(method, body, response) {
+    if (method !== "ListRoles") return response;
+    if (body.options.after_role_id === "operator") return { roles: [
+      { role_id: "superadmin", name: "超级管理员", builtin: true },
+      { role_id: "support", name: "客服专员" },
+    ] };
+    return { roles: [{ role_id: "old", name: "历史角色", deleted: true }, ...response.roles], next_after_role_id: "operator" };
+  } });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const dialog = page.getByRole("dialog");
+  const admins = page.locator("tbody tr");
+  await expect(admins.filter({ hasText: "root" }).getByRole("button")).toHaveCount(0);
+  await admins.filter({ hasText: "operator" }).getByRole("button", { name: "设置角色" }).click();
+  const select = dialog.getByLabel("分配角色");
+  await expect(select).toHaveValue("运维管理员 · operator");
+  await openRoleDropdown(dialog);
+  await expect(dialog.getByText("客服专员")).toBeVisible();
+  await expect(dialog.getByText(/超级管理员|历史角色/)).toHaveCount(0);
+  await select.fill("客服");
+  await expect(dialog.locator(".role-option:visible")).toHaveCount(1);
+  await dialog.getByText("客服专员").click();
+  await expect(select).toHaveValue("客服专员 · support");
+  await dialog.getByLabel("变更原因").fill("轮班交接");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+    account_id: 2, role_id: "support", expected_version: 2, reason: "轮班交接",
+  });
+  await page.goto("/static/adminweb/#/roles");
+  await page.getByRole("button", { name: "编辑" }).click();
+  await expect(dialog.getByLabel("角色 ID")).toBeDisabled();
+  await expect(dialog.getByRole("checkbox", { name: "查看服务、队列、设备和监控" })).toBeChecked();
+  await dialog.getByRole("button", { name: /账号与权限/ }).click();
+  await dialog.getByRole("checkbox", { name: "查看邀请码" }).check();
+  await dialog.getByLabel("变更原因").fill("查看邀请码");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find(r => r.method === "PutRole").body.role).toMatchObject({
+    role_id: "operator", expected_version: 1, permissions: ["admin.infra.read", "admin.invitations.read"],
+  });
+});
+
+test("administrator role dropdown supports revocation on mobile and preserves edits on conflict", async ({ page }) => {
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "SetAccountRole")
+      return { status: { source: "permission", code: 10003, message: "subject changed" } };
+    return response;
+  } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const button = page.getByRole("button", { name: "设置角色" });
+  await button.click();
+  const dialog = page.getByRole("dialog");
+  const select = dialog.getByLabel("分配角色");
+  await openRoleDropdown(dialog);
+  await expect(dialog.getByText("撤销角色授权")).toBeVisible();
+  await dialog.getByText("撤销角色授权").click();
+  await expect(dialog.getByText(/保存后将撤销/)).toBeVisible();
+  await dialog.getByLabel("变更原因").fill("岗位调整");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog.getByText(/角色或授权已变更/)).toBeVisible();
+  await expect(select).toHaveValue("撤销角色授权");
+  await expect(dialog.getByLabel("变更原因")).toHaveValue("岗位调整");
+  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+    account_id: 2, role_id: "", expected_version: 2, reason: "岗位调整",
+  });
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect(select).toHaveValue("运维管理员 · operator");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  expect(calls.filter(r => r.method === "SetAccountRole")).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("administrator role dropdown retries failed reads and never sends typed search text", async ({ page }) => {
+  let attempts = 0;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "GetAccountRole") return { version: 4 };
+    if (method === "ListRoles" && ++attempts === 1)
+      return { status: { source: "permission", code: 10006, message: "no access" } };
+    return response;
+  } });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const button = page.getByRole("button", { name: "设置角色" });
+  await button.click();
+  await expect(page.getByText("当前账号没有执行该操作的权限")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeHidden();
+  await button.click();
+  const select = dialog.getByLabel("分配角色");
+  await expect(select).toHaveValue("");
+  await select.click();
+  await expect(dialog.getByText("撤销角色授权")).toHaveCount(0);
+  await select.fill("unlisted");
+  await expect(dialog.getByText("没有匹配的角色")).toBeVisible();
+  await select.press("Enter");
+  await dialog.getByLabel("变更原因").fill("补充授权");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog.getByText("请选择要分配的角色")).toBeVisible();
+  expect(calls.some(r => r.method === "SetAccountRole")).toBe(false);
+  await select.click();
+  await select.fill("OPERATOR");
+  await dialog.getByText("运维管理员").click();
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
+    account_id: 2, role_id: "operator", expected_version: 4, reason: "补充授权",
+  });
+
+});
+
 test("role permission menu selects groups and searches across groups without submitting", async ({ page }) => {
   const calls = await mock(page);
   await login(page);
