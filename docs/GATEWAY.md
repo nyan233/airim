@@ -121,3 +121,5 @@ Traefik 终止外部 TLS 和 HTTP/2。gateway 使用 `ddio/http`，只在可信�
 普通 JSON 请求必须是合法对象。网关移除顶层的 `session_token` 和 `sessionToken`，包括大小写变体及转义键名。无需移除字段时保留原始字节。向下游调用 LittleRPC 的 `PostWithBytes` 时仍指定 JSON 编解码器，由业务服务解码请求并编码响应。网关检查响应 JSON、业务状态和监控登录结果。独立绑定的 Raw HTTP 继续使用 PB。
 
 Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。
+
+单网关的跨机测试、吞吐与尾延迟见 [10 万条 HTTP/1.1 长连接对照](GATEWAY_BENCH_35.md)。
