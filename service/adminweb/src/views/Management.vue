@@ -42,12 +42,26 @@
             </tr>
           </tbody>
         </table>
-        <table v-else-if="page === 'admins'" class="record-table">
-          <thead><tr><th>管理员账号</th><th>ID</th><th>状态</th><th>操作</th></tr></thead>
+        <table v-else-if="page === 'admins'" class="record-table admin-table">
+          <thead><tr><th>管理员账号</th><th>ID</th><th>当前角色</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="admin in rows" :key="admin.id">
               <td class="record-name"><strong>{{ admin.account }}</strong></td>
               <td class="record-meta"><span class="narrow-only">ID　</span>{{ admin.id }}</td>
+              <td class="current-role">
+                <span class="narrow-only subtle">当前角色</span>
+                <span v-if="!admin.role" class="subtle">读取中…</span>
+                <span v-else-if="admin.role.error" :title="admin.role.error">
+                  <span class="danger-text">读取失败</span>
+                  <el-button type="text" @click="retryRole(admin)">重试</el-button>
+                </span>
+                <span v-else-if="!admin.role.id" class="subtle">未分配角色</span>
+                <span v-else class="role-label">
+                  <console-icon :name="admin.root ? 'admins' : 'roles'" />
+                  <span v-if="admin.role.name">{{ admin.role.name }}</span>
+                  <code>{{ admin.role.id }}</code>
+                </span>
+              </td>
               <td class="record-status">
                 <el-tag :type="admin.disabled ? 'danger' : admin.must_change_password ? 'warning' : 'success'" size="mini">
                   <i class="small-dot" />{{ admin.disabled ? "已禁用" : admin.must_change_password ? "需改密" : "正常" }}
@@ -126,7 +140,7 @@ import EditDialog from "../components/EditDialog.vue";
 import RoleSelect from "../components/RoleSelect.vue";
 import PermissionPicker from "../components/PermissionPicker.vue";
 import { permissionName } from "../rolePermissions";
-import { accountRole, listAssignableRoles } from "../adminRoles";
+import { accountRole, listAssignableRoles, loadAccountRoles } from "../adminRoles";
 
 const reason = {
   key: "reason",
@@ -142,9 +156,13 @@ export default {
   data: () => ({
     account: "",
     deleted: false,
+    adminPage: 0,
     loadingRoleFor: null,
     titles: { users: "用户列表", admins: "管理员账号", roles: "角色列表" },
   }),
+  beforeDestroy() {
+    this.adminPage++;
+  },
   computed: {
     root() {
       return this.$store.state.account.root;
@@ -166,8 +184,14 @@ export default {
         return { rows: r.users, next: r.next_after_id };
       }
       if (this.page === "admins") {
+        const page = ++this.adminPage;
         const r = await api("ListAccounts", { after_id: after, limit: 25 });
-        return { rows: r.accounts, next: r.next_after_id };
+        const rows = (r.accounts || []).map(admin => ({
+          ...admin,
+          role: admin.root ? { id: "superadmin", name: "超级管理员" } : null,
+        }));
+        loadAccountRoles(rows, () => page === this.adminPage);
+        return { rows, next: r.next_after_id };
       }
       const r = await api("ListRoles", {
         options: {
@@ -262,6 +286,11 @@ export default {
         { danger: !a.disabled },
       );
     },
+    retryRole(admin) {
+      const page = this.adminPage;
+      admin.role = null;
+      loadAccountRoles([admin], () => page === this.adminPage);
+    },
     async bindRole(a, trigger) {
       if (this.loadingRoleFor !== null) return;
       this.loadingRoleFor = a.id;
@@ -272,7 +301,7 @@ export default {
         ]);
         if (!trigger.isConnected || this.$refs.editor?.visible) return;
         const current = binding.role_id || "";
-        const selected = accountRole(current, roles);
+        a.role = accountRole(current, roles);
         if (!roles.length && !current) {
           this.$message.info("暂无可分配角色，请先在「角色权限」中创建角色");
           return;
@@ -285,8 +314,8 @@ export default {
               label: "分配角色",
               value: current,
               roles,
-              current: selected.label || current,
-              unavailable: !!current && !selected.label,
+              current: a.role.label || current,
+              unavailable: !!current && !a.role.label,
             },
             reason,
           ],
@@ -294,14 +323,16 @@ export default {
             if (v.assignment === current)
               throw Error(current ? "请选择其他角色或撤销角色授权" : "请选择要分配的角色");
             try {
-              await api("SetAccountRole", {
+              const saved = await api("SetAccountRole", {
                 account_id: a.id,
                 role_id: v.assignment,
                 expected_version: binding.version || 0,
                 reason: v.reason,
               });
+              a.role = accountRole(saved.role_id ?? v.assignment, roles);
             } catch (e) {
               if (e.source === "permission" && (e.code === 10003 || e.code === 10002)) {
+                this.retryRole(a);
                 throw Error("角色或授权已变更，请重新打开「设置角色」核对后再保存");
               }
               throw e;
@@ -368,6 +399,11 @@ export default {
 };
 </script>
 <style scoped>
+.current-role { width: 30%; }
+.role-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.role-label .console-icon { width: 15px; height: 15px; color: var(--accent-text); }
+.role-label code { color: var(--muted); font-size: 12px; }
+.current-role .el-button { margin-left: 8px; }
 .role-select + .hint { margin-top: 10px; }
 .management ::v-deep .role-editor {
   margin: clamp(4vh, (100vh - 720px) / 2, 12vh) auto 4vh !important;
@@ -425,6 +461,16 @@ tr:nth-child(4n) .table-avatar { background: #fcebd8; color: #976132; }
   border-radius: 6px;
 }
 @media (max-width: 700px) {
+  .admin-table .current-role {
+    grid-area: 2 / 1 / 3 / -1;
+    width: auto;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin-block: 5px;
+  }
+  .current-role .narrow-only { flex-shrink: 0; }
+  .admin-table .record-meta, .admin-table .record-actions { grid-row: 3; }
   .exact-search + .permission-note { display: none; }
   .permissions { grid-column: 1 / -1; width: auto; }
   .record-name { min-width: 0; }

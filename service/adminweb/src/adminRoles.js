@@ -22,3 +22,29 @@ export async function listAssignableRoles() {
 export function accountRole(id, roles) {
   return roles.find(role => role.id === id) || { id: id || "" };
 }
+
+// ListAccounts has no bindings. Share one role list across the visible page, and
+// keep the account table usable while individual bindings are still loading.
+export async function loadAccountRoles(rows, isCurrent) {
+  const pending = rows.filter(row => !row.root);
+  let catalog;
+  async function readNext() {
+    while (pending.length && isCurrent()) {
+      const row = pending.shift();
+      if (row.role) continue;
+      let role;
+      try {
+        const { role_id: id } = await api("GetAccountRole", { account_id: row.id });
+        if (!isCurrent() || row.role) continue;
+        // The binding remains useful by ID even if its display name is unavailable.
+        if (id && !catalog) catalog = listAssignableRoles().catch(() => []);
+        role = accountRole(id, id ? await catalog : []);
+      } catch (e) {
+        role = { error: e.message };
+      }
+      // Opening or saving the editor may have supplied a newer role meanwhile.
+      if (!row.role && isCurrent()) row.role = role;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, pending.length) }, readNext));
+}

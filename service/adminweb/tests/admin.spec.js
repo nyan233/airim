@@ -1635,6 +1635,98 @@ async function openRoleDropdown(dialog) {
   await expect(menu).toHaveCSS("width", await input.evaluate(el => getComputedStyle(el).width));
 }
 
+test("administrator list shows roles, unassigned accounts and independent retry states", async ({ page }) => {
+  let failed = false;
+  const calls = await mock(page, { override(method, body, response) {
+    if (method === "ListAccounts") return { accounts: [
+      ...response.accounts,
+      { id: 3, account: "reviewer", disabled: true },
+      { id: 4, account: "support" },
+      { id: 5, account: "oncall" },
+    ] };
+    if (method === "GetAccountRole") {
+      if (body.account_id === 3) return { role_id: "audit" };
+      if (body.account_id === 4) return {};
+      if (body.account_id === 5 && !failed) {
+        failed = true;
+        return { status: { source: "permission", code: 10006, message: "no access" } };
+      }
+    }
+    if (method === "ListRoles") return { roles: [...response.roles, { role_id: "audit", name: "审计员" }] };
+    return response;
+  } });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const rows = page.locator(".admin-table tbody tr");
+  const roles = rows.locator(".current-role");
+  await expect(page.getByRole("columnheader", { name: "当前角色" })).toBeVisible();
+  await expect(roles).toHaveText([/超级管理员.*superadmin/, /运维管理员.*operator/, /审计员.*audit/, /未分配角色/, /读取失败/]);
+  expect(calls.filter(r => r.method === "GetAccountRole").map(r => r.body.account_id).sort()).toEqual([2, 3, 4, 5]);
+  expect(calls.filter(r => r.method === "ListRoles")).toHaveLength(1);
+  await roles.last().getByRole("button", { name: "重试" }).click();
+  await expect(roles.last()).toContainText("运维管理员");
+  expect(calls.filter(r => r.method === "ListAccounts")).toHaveLength(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(roles.nth(1).getByText("当前角色")).toBeVisible();
+  await expect(roles.nth(1).getByText("运维管理员")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("administrator list limits background reads and keeps role IDs when names are unavailable", async ({ page }) => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const calls = await mock(page, { async override(method, body, response) {
+    if (method === "ListAccounts") {
+      if (body.after_id === 9) return { accounts: [{ account: "last", id: 10 }] };
+      return { accounts: Array.from({ length: 8 }, (_, i) => ({ account: "user" + i, id: i + 2 })), next_after_id: 9 };
+    }
+    if (method === "GetAccountRole") {
+      if (body.account_id === 10) return { role_id: "support" };
+      await pending;
+    }
+    if (method === "ListRoles") return { status: { source: "permission", code: 10006, message: "no access" } };
+    return response;
+  } });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const requests = () => calls.filter(r => r.method === "GetAccountRole");
+  await expect.poll(() => requests().length).toBe(4);
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.locator(".current-role code")).toHaveText("support");
+  release();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".current-role code")).toHaveText("support");
+  expect(requests()).toHaveLength(5);
+});
+
+test("late administrator role reads cannot overwrite a saved revocation", async ({ page }) => {
+  let release, reads = 0;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const calls = await mock(page, { async override(method, body, response) {
+    if (method === "GetAccountRole" && ++reads === 1) await waiting;
+    if (method === "SetAccountRole") return { version: 3 };
+    return response;
+  } });
+  await login(page);
+  await page.goto("/static/adminweb/#/admins");
+  const row = page.locator(".admin-table tbody tr").last();
+  await expect(row.locator(".current-role")).toContainText("读取中");
+  await expect.poll(() => reads).toBe(1);
+  await row.getByRole("button", { name: "设置角色" }).click();
+  const dialog = page.getByRole("dialog");
+  await openRoleDropdown(dialog);
+  await dialog.getByText("撤销角色授权").click();
+  await dialog.getByLabel("变更原因").fill("岗位调整");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.locator(".current-role")).toContainText("未分配角色");
+  const late = page.waitForResponse("**/api/admin/GetAccountRole");
+  release();
+  await (await late).finished();
+  await expect(row.locator(".current-role")).toContainText("未分配角色");
+  expect(calls.filter(r => r.method === "ListAccounts")).toHaveLength(1);
+});
+
 test("administrator and role actions retain version checks and protected accounts", async ({ page }) => {
   const calls = await mock(page, { override(method, body, response) {
     if (method !== "ListRoles") return response;
@@ -1665,6 +1757,7 @@ test("administrator and role actions retain version checks and protected account
   expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
     account_id: 2, role_id: "support", expected_version: 2, reason: "轮班交接",
   });
+  await expect(admins.last().locator(".current-role")).toContainText("客服专员");
   await page.goto("/static/adminweb/#/roles");
   await page.getByRole("button", { name: "编辑" }).click();
   await expect(dialog.getByLabel("角色 ID")).toBeDisabled();
@@ -1748,7 +1841,7 @@ test("administrator role dropdown retries failed reads and never sends typed sea
   expect(calls.find(r => r.method === "SetAccountRole").body).toMatchObject({
     account_id: 2, role_id: "operator", expected_version: 4, reason: "补充授权",
   });
-
+  await expect(page.locator(".current-role").last()).toContainText("运维管理员");
 });
 
 test("role permission menu selects groups and searches across groups without submitting", async ({ page }) => {
