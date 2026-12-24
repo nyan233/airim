@@ -232,24 +232,33 @@ func (s *Server) ListMyGroups(ctx context.Context, req *pb.ListMyGroupsRequest) 
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
 		var rows []model.Member
 		size := limit + 1
-		err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{eq("user_id", user),
-			{Column: "group_id", Comparison: db.Greater, Value: after}}, Order: []db.Order{{Column: "group_id"}}, Limit: &size})
-		if err != nil {
+		err := tx.Select(ctx, &rows, db.Query{
+			Columns: []string{"group_id"},
+			Where:   []db.Where{eq("user_id", user), {Column: "group_id", Comparison: db.Greater, Value: after}},
+			Order:   []db.Order{{Column: "group_id"}}, Limit: &size,
+		})
+		if err != nil || len(rows) == 0 {
 			return err
 		}
 		if len(rows) > int(limit) {
 			rows = rows[:limit]
 			res.NextGroupId = rows[limit-1].GroupId
 		}
-		for _, row := range rows {
-			g, err := db.First[model.Group](ctx, tx, eq("id", row.GroupId))
-			if err != nil {
-				return err
-			}
-			if g == nil {
-				return reject(pb.ErrorCode_GROUP_NOT_FOUND, "group not found")
-			}
-			res.Groups = append(res.Groups, view(g))
+		ids := make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.GroupId
+		}
+		var groups []*model.Group
+		if err := tx.Select(ctx, &groups, db.Query{
+			Where: []db.Where{db.In("id", ids)}, Order: []db.Order{{Column: "id"}},
+		}); err != nil {
+			return err
+		}
+		if len(groups) != len(ids) {
+			return reject(pb.ErrorCode_GROUP_NOT_FOUND, "group not found")
+		}
+		for _, group := range groups {
+			res.Groups = append(res.Groups, view(group))
 		}
 		return nil
 	})

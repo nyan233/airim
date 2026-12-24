@@ -3,13 +3,50 @@
 package group
 
 import (
+	"errors"
 	"testing"
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/database/dbtest"
+	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/group/client/model"
 	"github.com/nyan233/airim/service/group/client/pb"
 )
+
+func TestListMyGroupsPage(t *testing.T) {
+	dbtest.Isolate(t)
+	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "1"})
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	const first = "g_00000000000000000000000000000001"
+	const second = "g_00000000000000000000000000000002"
+	const missing = "g_00000000000000000000000000000003"
+	for _, id := range []string{second, first, missing} {
+		if _, err := s.db.Insert(ctx, model.Member{Key: memberKey(id, 1), UserId: 1, GroupId: id}); err != nil {
+			t.Fatal(err)
+		}
+		if id != missing {
+			if _, err := s.db.Insert(ctx, model.Group{Id: id, OwnerId: 1, RequestId: id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	page, err := s.ListMyGroups(ctx, &pb.ListMyGroupsRequest{Limit: 2})
+	if err != nil || len(page.GetGroups()) != 2 || page.Groups[0].GroupId != first || page.Groups[1].GroupId != second || page.NextGroupId != second {
+		t.Fatalf("page: %v, %v", page, err)
+	}
+	var remote *rpc.RemoteError
+	if _, err := s.ListMyGroups(ctx, &pb.ListMyGroupsRequest{AfterGroupId: second}); !errors.As(err, &remote) || remote.Code != int32(pb.ErrorCode_GROUP_NOT_FOUND) {
+		t.Fatalf("missing group: %v", err)
+	}
+	other := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "2"})
+	if page, err := s.ListMyGroups(other, &pb.ListMyGroupsRequest{}); err != nil || len(page.GetGroups()) != 0 {
+		t.Fatalf("unexpected membership: %v, %v", page, err)
+	}
+}
 
 func TestGroupPushPromotion(t *testing.T) {
 	dbtest.Isolate(t)

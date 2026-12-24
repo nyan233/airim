@@ -20,6 +20,7 @@ import (
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	botpb "github.com/nyan233/airim/service/bot/client/pb"
 	contactpb "github.com/nyan233/airim/service/contact/client/pb"
+	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
 	userpb "github.com/nyan233/airim/service/user/client/pb"
@@ -62,6 +63,10 @@ func (b *concurrentBus) PublishBatch(ctx context.Context, req *mqpb.PublishBatch
 
 func (p *privateChecks) CheckRelationship(_ *lrpcctx.Context, _ *contactpb.RelationshipRequest) (*contactpb.RelationshipResponse, error) {
 	return &contactpb.RelationshipResponse{Status: &contactpb.Status{}, Accepted: !p.revoked.Load()}, nil
+}
+
+func (*privateChecks) ListMyGroups(_ *lrpcctx.Context, _ *grouppb.ListMyGroupsRequest) (*grouppb.GroupsResponse, error) {
+	return &grouppb.GroupsResponse{Status: &grouppb.Status{}, Groups: []*grouppb.Group{{GroupId: "empty"}, {GroupId: "room"}}, NextGroupId: "room"}, nil
 }
 
 func (*privateChecks) GetChatPolicy(_ *lrpcctx.Context, req *userpb.ChatPolicyRequest) (*userpb.ChatPolicyResponse, error) {

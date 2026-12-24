@@ -10,6 +10,7 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 func rangeWhere(column string, comparison db.Comparison, value int64) db.Where {
@@ -98,6 +99,10 @@ func readPage(ctx context.Context, tx *db.Tx, target conversationTarget, c *stre
 			position = previous.SyncedThrough
 		}
 	}
+	res.Cursor = position
+	if !history && position == c.latest {
+		return nil
+	}
 	where := []db.Where{eq("conversation_id", c.id)}
 	if history {
 		if position > 0 {
@@ -109,10 +114,10 @@ func readPage(ctx context.Context, tx *db.Tx, target conversationTarget, c *stre
 		}
 		where = append(where, rangeWhere("msg_id", db.Greater, position))
 	}
-	res.Cursor = position
-	var rows []model.Meta
+	var rows []*model.Meta
 	if err := tx.Select(ctx, &rows, db.Query{
-		Where: where, Limit: &size, Order: []db.Order{{Column: "msg_id", Descending: history}},
+		Columns: []string{"record_key", "msg_id", "sender_id", "sent_at_ms", "revoked_at_ms", "client_msg_id", "kind", "last_block_id"},
+		Where:   where, Limit: &size, Order: []db.Order{{Column: "msg_id", Descending: history}},
 	}); err != nil {
 		return err
 	}
@@ -120,14 +125,15 @@ func readPage(ctx context.Context, tx *db.Tx, target conversationTarget, c *stre
 		res.HasMore = true
 		rows = rows[:limit]
 	}
-	for i := range rows {
-		entry, err := getEntry(ctx, tx, target.owner, target.device, &rows[i])
-		if err != nil {
-			return err
-		}
-		res.Messages = append(res.Messages, entry)
-		res.Cursor = rows[i].MsgId
+	if len(rows) == 0 {
+		return nil
 	}
+	entries, err := getEntries(ctx, tx, target.owner, target.device, rows)
+	if err != nil {
+		return err
+	}
+	res.Messages = entries
+	res.Cursor = rows[len(rows)-1].MsgId
 	return nil
 }
 
@@ -174,15 +180,24 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 		if c == nil {
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
 		}
+		var rows []*model.Meta
+		if err := tx.Select(ctx, &rows, db.Query{
+			Columns: []string{"msg_id", "revoked_at_ms"},
+			Where:   []db.Where{eq("conversation_id", c.id), db.In("msg_id", req.MsgIds)},
+		}); err != nil {
+			return err
+		}
+		revokedAt := make(map[int64]int64, len(rows))
+		for _, row := range rows {
+			revokedAt[row.MsgId] = row.RevokedAtMs
+		}
+		// IN does not preserve request order or repeated IDs.
 		for _, id := range req.MsgIds {
-			row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.id, id)))
-			if err != nil {
-				return err
-			}
-			if row == nil {
+			at, ok := revokedAt[id]
+			if !ok {
 				return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
 			}
-			res.Messages = append(res.Messages, &pb.EntryStatus{MsgId: id, RevokedAtMs: row.RevokedAtMs})
+			res.Messages = append(res.Messages, &pb.EntryStatus{MsgId: id, RevokedAtMs: at})
 		}
 		return nil
 	})
@@ -220,30 +235,48 @@ func (s *Server) ListConversations(ctx context.Context, req *pb.ListRequest) (*p
 			rows = rows[:limit]
 			res.NextConversationId = rows[limit-1].Id
 		}
+		byID := make(map[int64]*pb.Conversation, len(rows))
 		for _, row := range rows {
 			peer := row.LowId
 			if peer == identity.UserId {
 				peer = row.HighId
 			}
-			c := &pb.Conversation{Id: row.Id, PeerId: peer, LatestMsgId: row.LatestMsgId}
-			c.OwnRead, _, err = readState(ctx, tx, row.Id, identity.UserId)
-			if err != nil {
-				return err
-			}
-			if identity.DeviceId != "" {
-				synced, err := cursor(ctx, tx, row.Id, identity.UserId, identity.DeviceId)
-				if err != nil {
-					return err
-				}
-				if synced != nil {
-					c.SyncedThrough = synced.SyncedThrough
-				}
-			}
+			c := &pb.Conversation{Id: row.Id, PeerId: peer, LatestMsgId: row.LatestMsgId, OwnRead: &pb.ReadState{}}
+			byID[row.Id] = c
 			res.Conversations = append(res.Conversations, c)
 		}
-		return nil
+		return loadProgress(ctx, tx, identity.UserId, identity.DeviceId, byID)
 	})
 	return res, err
+}
+
+// Read state is account-wide, but sync cursors belong to a particular device.
+func loadProgress(ctx context.Context, tx *db.Tx, owner int64, device string, chats map[int64]*pb.Conversation) error {
+	reads := make(map[string]*pb.ReadState, len(chats))
+	cursors := make(map[string]*pb.Conversation, len(chats))
+	for id, chat := range chats {
+		reads[key(id, owner)] = chat.OwnRead
+		if device != "" {
+			cursors[cursorKey(id, owner, device)] = chat
+		}
+	}
+	states, err := selectByKeys[model.Read](ctx, tx, "record_key", reads)
+	if err != nil {
+		return err
+	}
+	for _, row := range states {
+		if err := proto.Unmarshal(row.State, reads[row.Key]); err != nil {
+			return err
+		}
+	}
+	positions, err := selectByKeys[model.Cursor](ctx, tx, "record_key", cursors)
+	if err != nil {
+		return err
+	}
+	for _, row := range positions {
+		cursors[row.Key].SyncedThrough = row.SyncedThrough
+	}
+	return nil
 }
 
 func confirmPosition(ctx context.Context, tx *db.Tx, target conversationTarget, c *stream, position int64, res *pb.CursorResponse) error {

@@ -139,6 +139,10 @@ message ContactCardContent {
 | `message/Revoke`、`message/CheckStatus` | 发送者可在五分钟内撤回，历史保留占位。客户端可查询消息的撤回状态及服务端检查时间。 |
 | `message/MarkRead`、`message/GetReadState` | 账号多个设备共享自己的连续已读前缀和跳读区间。私聊双方均开启公开已读时可查看对方进度。 |
 
+单个会话的同步页和历史页先按序取消息头，再在同一事务内批量取本页正文，跳过撤回占位和多块消息。同步游标已到最新时直接返回空页。`CheckStatus` 一次查同一会话的 1 至 100 个序号，按请求顺序返回，保留重复项。任一序号不存在时返回 `MESSAGE_NOT_FOUND`。
+
+会话列表按页批量读取当前账号的已读位置和当前设备的保存游标。群聊列表以 `group.ListMyGroups` 返回的成员关系和顺序为准。尚无消息的群也会出现在列表里，群流内部 ID 不返回客户端。
+
 补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。MQTT 通知携带会话目标和可选 `msg_id`，设备按通知补拉，按 `event_id` 和消息 ID 合并。推送调度在 Message 进程内运行。[定向推送](../user/client/notify.go)用 `mqtt.BatchListDevices` 和 `user.ListActiveSessionDevices` 分别向数据所属服务查询在线设备与有效登录。同批次的通知按节点合并，定向调用 `mqtt.BatchPublish`。遇到连接代次变更时，仅刷新并重投失败的设备和事件。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
 
 密文消息保持与普通消息相同的排序和游标。信封使用设备 ID 和对应密钥包版本，初次提交时选中的对端设备均须在线。拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，由客户端实现加解密与指纹核验。

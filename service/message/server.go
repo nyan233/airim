@@ -55,6 +55,19 @@ func eq(column string, value any) db.Where {
 
 func key(conversationID, id int64) string { return fmt.Sprintf("%d:%d", conversationID, id) }
 
+func selectByKeys[Row db.Model, V any](ctx context.Context, tx *db.Tx, column string, byKey map[string]V) ([]Row, error) {
+	if len(byKey) == 0 {
+		return nil, nil
+	}
+	keys := make([]string, 0, len(byKey))
+	for k := range byKey {
+		keys = append(keys, k)
+	}
+	var rows []Row
+	err := tx.Select(ctx, &rows, db.Query{Where: []db.Where{db.In(column, keys)}})
+	return rows, err
+}
+
 func findConversation(ctx context.Context, dbRead db.Selector, a, b int64) (*model.Conversation, error) {
 	return db.First[model.Conversation](ctx, dbRead, eq("low_id", min(a, b)), eq("high_id", max(a, b)))
 }
@@ -71,31 +84,49 @@ func (s *Server) identity(ctx context.Context, token string, peer int64) (*userp
 }
 
 func getEntry(ctx context.Context, tx *db.Tx, viewer int64, device string, row *model.Meta) (*pb.Entry, error) {
-	entry := &pb.Entry{
-		MsgId: row.MsgId, SenderId: row.SenderId, SentAtMs: row.SentAtMs, RevokedAtMs: row.RevokedAtMs,
-	}
-	if viewer == row.SenderId {
-		entry.ClientMsgId = row.ClientMsgId
-	}
-	if row.RevokedAtMs != 0 {
-		return entry, nil
-	}
-	if pb.Kind(row.Kind) == pb.Kind_KIND_MULTI_BLOCK {
-		entry.Kind = pb.Kind_KIND_MULTI_BLOCK
-		entry.LastBlockId = row.LastBlockId
-		return entry, nil
-	}
-	body, err := db.First[model.Payload](ctx, tx, eq("record_key", row.Key))
+	entries, err := getEntries(ctx, tx, viewer, device, []*model.Meta{row})
 	if err != nil {
 		return nil, err
 	}
-	if body == nil {
-		return nil, fmt.Errorf("message %s has no content", row.Key)
+	return entries[0], nil
+}
+
+// Preserve the metadata order for both forward sync and reverse history.
+func getEntries(ctx context.Context, tx *db.Tx, viewer int64, device string, rows []*model.Meta) ([]*pb.Entry, error) {
+	entries := make([]*pb.Entry, len(rows))
+	pending := make(map[string]*pb.Entry, len(rows))
+	for i, row := range rows {
+		entry := &pb.Entry{
+			MsgId: row.MsgId, SenderId: row.SenderId, SentAtMs: row.SentAtMs, RevokedAtMs: row.RevokedAtMs,
+		}
+		entries[i] = entry
+		if viewer == row.SenderId {
+			entry.ClientMsgId = row.ClientMsgId
+		}
+		if row.RevokedAtMs != 0 {
+			continue
+		}
+		entry.Kind = pb.Kind(row.Kind)
+		if entry.Kind == pb.Kind_KIND_MULTI_BLOCK {
+			entry.LastBlockId = row.LastBlockId
+			continue
+		}
+		pending[row.Key] = entry
 	}
-	content := &pb.MessageContent{}
-	if err := proto.Unmarshal(body.Data, content); err != nil {
-		return nil, fmt.Errorf("decode message %s: %w", row.Key, err)
+	bodies, err := selectByKeys[model.Payload](ctx, tx, "record_key", pending)
+	if err != nil {
+		return nil, err
 	}
-	entry.Kind, entry.Content = pb.Kind(row.Kind), contentForDevice(content, device)
-	return entry, nil
+	for _, body := range bodies {
+		content := &pb.MessageContent{}
+		if err := proto.Unmarshal(body.Data, content); err != nil {
+			return nil, fmt.Errorf("decode message %s: %w", body.Key, err)
+		}
+		pending[body.Key].Content = contentForDevice(content, device)
+		delete(pending, body.Key)
+	}
+	for key := range pending {
+		return nil, fmt.Errorf("message %s has no content", key)
+	}
+	return entries, nil
 }

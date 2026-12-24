@@ -4,6 +4,7 @@ package message
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
@@ -196,6 +197,119 @@ func TestMessageStoreMigration(t *testing.T) {
 	}
 }
 
+func TestBatchedMessageReads(t *testing.T) {
+	dbtest.Isolate(t)
+	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "7", DeviceID: "phone"})
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	insert := func(row db.Model) {
+		t.Helper()
+		if _, err := s.db.Insert(ctx, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(model.Conversation{Id: 42, LowId: 1, HighId: 7, LatestMsgId: 4})
+	insert(model.Meta{Key: "42:1", ConversationId: 42, MsgId: 1, SenderId: 7, ClientMsgId: "mine", Kind: int64(pb.Kind_KIND_TEXT)})
+	insert(model.Meta{Key: "42:2", ConversationId: 42, MsgId: 2, SenderId: 1, ClientMsgId: "gone", RevokedAtMs: 123})
+	insert(model.Meta{Key: "42:3", ConversationId: 42, MsgId: 3, SenderId: 1, ClientMsgId: "stream", Kind: int64(pb.Kind_KIND_MULTI_BLOCK), LastBlockId: 5})
+	insert(model.Meta{Key: "42:4", ConversationId: 42, MsgId: 4, SenderId: 1, ClientMsgId: "theirs", Kind: int64(pb.Kind_KIND_ENCRYPTED)})
+	text := &pb.MessageContent{Body: &pb.MessageContent_Text{Text: &pb.TextContent{Text: "first"}}}
+	sealed := &pb.MessageContent{Body: &pb.MessageContent_Encrypted{Encrypted: &pb.EncryptedContent{
+		Envelopes: []*pb.DeviceEnvelope{{DeviceId: "desktop"}, {DeviceId: "phone"}},
+	}}}
+	for k, content := range map[string]*pb.MessageContent{"42:1": text, "42:4": sealed} {
+		data, err := proto.Marshal(content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		insert(model.Payload{Key: k, Data: data})
+	}
+	page, err := s.History(ctx, &pb.HistoryRequest{PeerId: 1})
+	if err != nil || page.GetCursor() != 1 || len(page.Messages) != 4 {
+		t.Fatalf("history: %v, %v", page, err)
+	}
+	m := page.Messages
+	if m[0].MsgId != 4 || m[0].ClientMsgId != "" || !proto.Equal(m[0].Content, contentForDevice(sealed, "phone")) ||
+		m[1].Kind != pb.Kind_KIND_MULTI_BLOCK || m[1].LastBlockId != 5 || m[1].Content != nil ||
+		m[2].RevokedAtMs != 123 || m[2].Content != nil || m[3].ClientMsgId != "mine" || !proto.Equal(m[3].Content, text) {
+		t.Fatalf("mixed history: %v", m)
+	}
+	status, err := s.CheckStatus(ctx, &pb.CheckStatusRequest{PeerId: 1, MsgIds: []int64{2, 1, 2}})
+	if err != nil || len(status.GetMessages()) != 3 || status.Messages[0].RevokedAtMs != 123 ||
+		status.Messages[1].MsgId != 1 || status.Messages[1].RevokedAtMs != 0 || !proto.Equal(status.Messages[0], status.Messages[2]) {
+		t.Fatalf("status order or duplicates: %v, %v", status, err)
+	}
+	var remote *rpc.RemoteError
+	if _, err := s.CheckStatus(ctx, &pb.CheckStatusRequest{PeerId: 1, MsgIds: []int64{1, 5}}); !errors.As(err, &remote) || remote.Code != int32(pb.ErrorCode_MESSAGE_NOT_FOUND) {
+		t.Fatalf("missing status: %v", err)
+	}
+	if page, err := s.Sync(ctx, &pb.SyncRequest{PeerId: 1, After: proto.Int64(5)}); !errors.As(err, &remote) || remote.Code != int32(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT) {
+		t.Fatalf("cursor beyond latest: %v, %v", page, err)
+	}
+	if _, err := s.db.Delete(ctx, model.Payload{}, eq("record_key", "42:4")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Sync(ctx, &pb.SyncRequest{PeerId: 1}); err == nil || !strings.Contains(err.Error(), "42:4 has no content") {
+		t.Fatalf("missing payload: %v", err)
+	}
+}
+
+func TestConversationListProgress(t *testing.T) {
+	dbtest.Isolate(t)
+	t.Setenv("AIRIM_RPC_IDENTITY_KEY", rand.Text()+rand.Text())
+	new(privateChecks).serve(t, "group", "AIRIM_GROUP_ADDR")
+	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "7", RBACKey: "im:7", DeviceID: "phone"})
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	state, err := proto.Marshal(&pb.ReadState{ReadThrough: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []db.Model{
+		model.Conversation{Id: 42, LowId: 1, HighId: 7, LatestMsgId: 10},
+		model.Conversation{Id: 43, LowId: 7, HighId: 9, LatestMsgId: 8},
+		model.GroupStream{Id: 42, GroupId: "room", LatestMsgId: 9},
+		model.GroupStream{Id: 43, GroupId: "not-a-member", LatestMsgId: 1},
+		model.Read{Key: "42:7", State: state}, model.Read{Key: "43:9", State: state},
+		model.Cursor{Key: "42:7:phone", SyncedThrough: 5}, model.Cursor{Key: "43:7:desktop", SyncedThrough: 6},
+		model.Cursor{Key: "-42:7:phone", SyncedThrough: 8},
+	} {
+		if _, err := s.db.Insert(ctx, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := s.ListConversations(ctx, &pb.ListRequest{})
+	if err != nil || len(list.GetConversations()) != 2 {
+		t.Fatal(list, err)
+	}
+	a, b := list.Conversations[0], list.Conversations[1]
+	if a.PeerId != 1 || a.OwnRead.GetReadThrough() != 3 || a.SyncedThrough != 5 ||
+		b.PeerId != 9 || b.OwnRead == nil || b.OwnRead.ReadThrough != 0 || b.SyncedThrough != 0 {
+		t.Fatalf("wrong user or device: %v", list)
+	}
+	account := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "7", RBACKey: "im:7"})
+	page, err := s.ListConversations(account, &pb.ListRequest{Limit: 1})
+	if err != nil || page.GetNextConversationId() != 42 || len(page.Conversations) != 1 ||
+		page.Conversations[0].SyncedThrough != 0 || page.Conversations[0].OwnRead.GetReadThrough() != 3 {
+		t.Fatalf("account without device: %v, %v", page, err)
+	}
+	groups, err := s.ListGroupConversations(ctx, &pb.ListGroupConversationsRequest{})
+	if err != nil || len(groups.GetConversations()) != 2 || groups.NextGroupId != "room" {
+		t.Fatal(groups, err)
+	}
+	empty, room := groups.Conversations[0], groups.Conversations[1]
+	if empty.GroupId != "empty" || empty.OwnRead == nil || empty.LatestMsgId != 0 ||
+		room.GroupId != "room" || room.Id != 0 || room.LatestMsgId != 9 || room.SyncedThrough != 8 || room.OwnRead.ReadThrough != 0 {
+		t.Fatalf("wrong group progress: %v", groups)
+	}
+}
+
 func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 	ctx := t.Context()
 	dbtest.Isolate(t)
@@ -346,6 +460,10 @@ func TestPrivateMQRecoveryAndBatchSync(t *testing.T) {
 		original, err := s.Sync(ctx, &pb.SyncRequest{PeerId: p.PeerId})
 		if err != nil || !proto.Equal(original, p.Page) {
 			t.Fatal("wrong acknowledgement", err, original)
+		}
+		past, err := s.Sync(ctx, &pb.SyncRequest{PeerId: p.PeerId, After: &p.Page.Cursor})
+		if err != nil || past.GetCursor() != p.Page.Cursor || past.HasMore || len(past.Messages) != 0 {
+			t.Fatal("invalid caught-up page", past, err)
 		}
 	}
 }

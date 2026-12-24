@@ -139,33 +139,24 @@ func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupCo
 		return nil, err
 	}
 	res := &pb.ListGroupConversationsResponse{NextGroupId: page.NextGroupId}
+	byGroup := make(map[string]*pb.Conversation, len(page.Groups))
+	for _, group := range page.Groups {
+		entry := &pb.Conversation{GroupId: group.GroupId, OwnRead: &pb.ReadState{}}
+		byGroup[group.GroupId] = entry
+		res.Conversations = append(res.Conversations, entry)
+	}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
-		for _, group := range page.Groups {
-			target := conversationTarget{owner: identity.UserId, device: identity.DeviceId, group: group.GroupId}
-			conversation, err := target.find(ctx, tx)
-			if err != nil {
-				return err
-			}
-			entry := &pb.Conversation{GroupId: group.GroupId, OwnRead: &pb.ReadState{}}
-			if conversation != nil {
-				entry.LatestMsgId = conversation.latest
-				entry.OwnRead, _, err = readState(ctx, tx, conversation.id, target.owner)
-				if err != nil {
-					return err
-				}
-				if target.device != "" {
-					synced, err := cursor(ctx, tx, conversation.id, target.owner, target.device)
-					if err != nil {
-						return err
-					}
-					if synced != nil {
-						entry.SyncedThrough = synced.SyncedThrough
-					}
-				}
-			}
-			res.Conversations = append(res.Conversations, entry)
+		streams, err := selectByKeys[model.GroupStream](ctx, tx, "group_id", byGroup)
+		if err != nil {
+			return err
 		}
-		return nil
+		byID := make(map[int64]*pb.Conversation, len(streams))
+		for _, row := range streams {
+			entry := byGroup[row.GroupId]
+			entry.LatestMsgId = row.LatestMsgId
+			byID[-row.Id] = entry
+		}
+		return loadProgress(ctx, tx, identity.UserId, identity.DeviceId, byID)
 	})
 	return res, err
 }
