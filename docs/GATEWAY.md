@@ -122,4 +122,4 @@ Traefik 终止外部 TLS 和 HTTP/2。gateway 使用 `ddio/http`，只在可信�
 
 Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。
 
-单网关的跨机测试、吞吐与尾延迟见 [10 万条 HTTP/1.1 长连接对照](GATEWAY_BENCH_35.md)。
+单网关的跨机测试见 [10 万条 HTTP/1.1 长连接对照](GATEWAY_BENCH_35.md)和 [ddio 首请求与尾延迟复测](GATEWAY_BENCH_DDIO.md)。
