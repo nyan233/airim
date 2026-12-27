@@ -142,6 +142,36 @@ service profile {
 	if read(moved) != implementation || strings.Contains(read(bindings), "func (m *rpcHandlers) Get(") {
 		t.Fatal("dropping the RPC failed to preserve the implementation and remove the registration")
 	}
+	const watch = `rpc Watch(Query) returns (stream Reply) { option (airim.visibility) = METHOD_VISIBILITY_INTERNAL; }`
+	writeMethods(second + watch)
+	gen()
+	if !strings.Contains(read(bindings), "Watch(ctx *lrpcctx.Context, out *stream.Sender[pb.Reply], req *pb.Query) error") ||
+		!strings.Contains(read("service/profile/client/client_gen.go"), `rpc.OpenServerStream[pb.Reply](ctx, c.addr, "profile", "Watch", req, c.codec)`) ||
+		!strings.Contains(read("service/profile/server.go"), "Watch(ctx context.Context, req *pb.Query, send func(*pb.Reply) error) error") {
+		t.Fatal("missing typed server stream bindings")
+	}
+	before = snapshot()
+	gen()
+	if !maps.Equal(before, snapshot()) {
+		t.Fatal("regenerating a server stream changed files")
+	}
+	for _, invalid := range []struct{ change, want string }{
+		{strings.Replace(watch, "stream Reply", "stream Other", 1), "conflicts with Server.Watch"},
+		{strings.Replace(watch, "stream Reply", "Reply", 1), "conflicts with Server.Watch"},
+		{strings.Replace(watch, "INTERNAL", "EXTERNAL", 1), "server streams must be internal"},
+		{strings.Replace(watch, "(Query)", "(stream Query)", 1), "client streaming"},
+		{"option (airim.map_status_errors) = true;" + watch, "map_status_errors"},
+	} {
+		writeMethods(second + invalid.change)
+		before = snapshot()
+		if err := generate(root, []string{input}); err == nil || !strings.Contains(err.Error(), invalid.want) {
+			t.Fatalf("expected %q, got %v", invalid.want, err)
+		}
+		if !maps.Equal(before, snapshot()) {
+			t.Fatal("invalid stream declaration left partial output")
+		}
+	}
+	writeMethods(second)
 	valid := read("pb/" + input)
 	for _, invalid := range []struct {
 		old, replacement, want string

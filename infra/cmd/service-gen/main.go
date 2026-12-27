@@ -48,6 +48,7 @@ type method struct {
 	credential     string
 	allowAnonymous bool
 	rawHTTP        bool
+	serverStream   bool
 	rate           uint32
 	burst          uint32
 }
@@ -243,8 +244,8 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 		for _, m := range s.Methods {
 			location := file.Desc.SourceLocations().ByDescriptor(m.Desc)
 			where := fmt.Sprintf("pb/%s:%d:%d (%s)", name, location.StartLine+1, location.StartColumn+1, m.Desc.FullName())
-			if m.Desc.IsStreamingClient() || m.Desc.IsStreamingServer() {
-				return nil, fmt.Errorf("%s: only unary RPC methods are supported", where)
+			if m.Desc.IsStreamingClient() {
+				return nil, fmt.Errorf("%s: client streaming is not supported", where)
 			}
 			if !token.IsExported(m.GoName) {
 				return nil, fmt.Errorf("%s: Go method name %q must be exported", where, m.GoName)
@@ -271,6 +272,14 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			default:
 				return nil, fmt.Errorf("%s: method must declare a valid airim.visibility", where)
 			}
+			if m.Desc.IsStreamingServer() {
+				if visibility != options.MethodVisibility_METHOD_VISIBILITY_INTERNAL {
+					return nil, fmt.Errorf("%s: server streams must be internal", where)
+				}
+				if def.mapErrors {
+					return nil, fmt.Errorf("%s: airim.map_status_errors requires unary responses", where)
+				}
+			}
 			rawHTTP := proto.GetExtension(methodOpts, options.E_RawHttp).(bool)
 			rawIn := m.Input.Desc.FullName() == "airim.common.RawReq"
 			rawOut := m.Output.Desc.FullName() == "airim.common.RawRsp"
@@ -293,7 +302,8 @@ func identifyServices(plugin *protogen.Plugin, selected []string) ([]serviceDefi
 			def.methods = append(def.methods, method{
 				name: m.GoName, location: where, implFile: impl,
 				input: typeOf(plugin, m.Input), output: typeOf(plugin, m.Output),
-				credential: credential, allowAnonymous: anonymous, rawHTTP: rawHTTP, visibility: visibility, rate: rate, burst: burst,
+				serverStream: m.Desc.IsStreamingServer(),
+				credential:   credential, allowAnonymous: anonymous, rawHTTP: rawHTTP, visibility: visibility, rate: rate, burst: burst,
 			})
 		}
 		definitions = append(definitions, def)

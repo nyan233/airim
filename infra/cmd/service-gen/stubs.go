@@ -84,6 +84,10 @@ func planStubs(plan *writePlan, service serviceDefinition, packages map[string]s
 	for _, m := range service.methods {
 		if existing, ok := methods[m.name]; ok {
 			if !matchingSignature(existing, m, packages) {
+				if m.serverStream {
+					return fmt.Errorf("%s conflicts with Server.%s at %v; expected func(context.Context, *%s.%s, func(*%s.%s) error) error",
+						m.location, m.name, fset.Position(existing.funcDecl.Pos()), m.input.packageName, m.input.name, m.output.packageName, m.output.name)
+				}
 				return fmt.Errorf("%s conflicts with Server.%s at %v; expected func(context.Context, *%s.%s) (*%s.%s, error)",
 					m.location, m.name, fset.Position(existing.funcDecl.Pos()), m.input.packageName, m.input.name, m.output.packageName, m.output.name)
 			}
@@ -134,10 +138,23 @@ func matchingSignature(decl declaration, m method, packages map[string]string) b
 	aliases := importAliases(decl.file.ast, packages)
 	params := flattenFields(decl.funcDecl.Type.Params)
 	results := flattenFields(decl.funcDecl.Type.Results)
-	return len(params) == 2 && len(results) == 2 &&
-		matchesType(params[0], goType{"Context", "context", "context"}, aliases) &&
-		matchesPointer(params[1], m.input, aliases) && matchesPointer(results[0], m.output, aliases) &&
-		exprName(results[1]) == "error"
+	if len(params) < 2 || !matchesType(params[0], goType{"Context", "context", "context"}, aliases) ||
+		!matchesPointer(params[1], m.input, aliases) {
+		return false
+	}
+	if !m.serverStream {
+		return len(params) == 2 && len(results) == 2 &&
+			matchesPointer(results[0], m.output, aliases) && exprName(results[1]) == "error"
+	}
+	if len(params) != 3 || len(results) != 1 || exprName(results[0]) != "error" {
+		return false
+	}
+	send, ok := params[2].(*ast.FuncType)
+	if !ok {
+		return false
+	}
+	in, out := flattenFields(send.Params), flattenFields(send.Results)
+	return len(in) == 1 && matchesPointer(in[0], m.output, aliases) && len(out) == 1 && exprName(out[0]) == "error"
 }
 
 func importAliases(file *ast.File, packages map[string]string) map[string]string {
@@ -210,7 +227,11 @@ func appendStubs(plan *writePlan, fset *token.FileSet, file *sourceFile, names m
 		if err != nil {
 			return fmt.Errorf("%s: %w", file.name, err)
 		}
-		fmt.Fprintf(&body, "\nfunc (s *Server) %s(ctx %s, req *%s) (*%s, error) {\n\treturn nil, ErrUnimplemented\n}\n", m.name, ctx, input, output)
+		if m.serverStream {
+			fmt.Fprintf(&body, "\nfunc (s *Server) %s(ctx %s, req *%s, send func(*%s) error) error {\n\treturn ErrUnimplemented\n}\n", m.name, ctx, input, output)
+		} else {
+			fmt.Fprintf(&body, "\nfunc (s *Server) %s(ctx %s, req *%s) (*%s, error) {\n\treturn nil, ErrUnimplemented\n}\n", m.name, ctx, input, output)
+		}
 	}
 	data := file.data
 	if block := imports.block(); block != "" {

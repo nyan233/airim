@@ -18,6 +18,7 @@ const (
 	sourceMarker    = "// source: "
 	rpcImport       = infra + "/rpc"
 	rpcContext      = "github.com/nyan233/littlerpc/core/common/context"
+	rpcStream       = "github.com/nyan233/littlerpc/core/stream"
 )
 
 func planService(plan *writePlan, service serviceDefinition, packages map[string]string, dependencies []string) error {
@@ -115,6 +116,16 @@ func NewClient(addr string, options ...Option) *Client {
 	for _, m := range service.methods {
 		input := qualify(imports, m.input)
 		output := qualify(imports, m.output)
+		if m.serverStream {
+			streamPkg := imports.use(rpcStream, "stream")
+			fmt.Fprintf(&body, `
+// %s opens a server stream. Close the receiver when done.
+func (c *Client) %s(ctx context.Context, req *%s) (*%s.Receiver[%s], error) {
+	return %s.OpenServerStream[%s](ctx, c.addr, %q, %q, req, c.codec)
+}
+`, m.name, m.name, input, streamPkg, output, rpcPkg, output, service.name, m.name)
+			continue
+		}
 		fmt.Fprintf(&body, `
 func (c *Client) %s(ctx context.Context, req *%s) (*%s, error) {
 	response := new(%s)
@@ -182,6 +193,15 @@ func (m *rpcMethods) GatewayMetadata() *%[1]s.ServiceMetadata {
 	}
 	body.WriteString("\t\t},\n\t}\n}\n")
 	for _, m := range service.methods {
+		if m.serverStream {
+			streamPkg := imports.use(rpcStream, "stream")
+			fmt.Fprintf(&body, `
+func (m *rpcHandlers) %s(ctx *lrpcctx.Context, out *%s.Sender[%s], req *%s) error {
+	return rpc.ServeStream(ctx, out, req, m.server.%s)
+}
+`, m.name, streamPkg, qualify(imports, m.output), qualify(imports, m.input), m.name)
+			continue
+		}
 		call := fmt.Sprintf("return m.server.%s(ctx, req)", m.name)
 		if service.mapErrors {
 			call = fmt.Sprintf("response, err := m.server.%s(ctx, req)\n\treturn rpcResult(ctx, response, err)", m.name)
