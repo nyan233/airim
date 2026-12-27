@@ -98,6 +98,7 @@ func (c *Config[T]) watchMetaKV(ctx context.Context, client *metakv.Client, path
 			return
 		}
 		opts.report(ctx, path, fmt.Errorf("watch metakv config %q: %w", path, err))
+		compacted := errors.Is(err, metakv.ErrCompacted)
 		// Following compaction or a broken subscription, re-read the key before
 		// subscribing again so the cursor never skips a new write.
 		for ctx.Err() == nil {
@@ -112,7 +113,9 @@ func (c *Config[T]) watchMetaKV(ctx context.Context, client *metakv.Client, path
 				return
 			}
 		}
-		if !pause(ctx) {
+		// A compacted stream has a fresh resume point. Reopen it immediately
+		// so a busy key does not lose another history window while sleeping.
+		if !compacted && !pause(ctx) {
 			return
 		}
 	}

@@ -7,6 +7,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,48 +17,76 @@ import (
 	"github.com/nyan233/airim/infra/service/metakv/client/pb"
 )
 
-func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
+// The process-wide RPC discovery cache reads a service's port once. Reuse
+// its address when the suite runs multiple times in the same test binary.
+var loopbackAddress = sync.OnceValues(func() (*net.TCPAddr, error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	return listener.Addr().(*net.TCPAddr), listener.Close()
+})
+
+func metaKVLoopback(t *testing.T) (*Server, string) {
+	t.Helper()
 	dir := t.TempDir()
 	server, err := openServer(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer server.db.Close()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	t.Cleanup(func() { _ = server.db.Close() })
+	addr, err := loopbackAddress()
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	addr := listener.Addr().String()
-	_ = listener.Close()
 	registry := filepath.Join(dir, "services.json")
-	if err := os.WriteFile(registry, fmt.Appendf(nil, `[{"service":"metakv","ports":[{"kind":"rpc","port":%d}]}]`, port), 0600); err != nil {
+	if err := os.WriteFile(registry, fmt.Appendf(nil, `[{"service":"metakv","ports":[{"kind":"rpc","port":%d}]}]`, addr.Port), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("AIRIM_SERVICES_FILE", registry)
 	t.Setenv("AIRIM_BIND_HOST", "127.0.0.1")
 	t.Setenv("AIRIM_METAKV_HOST", "127.0.0.1")
-	ctx, stop := context.WithTimeout(context.Background(), 15*time.Second)
+	t.Setenv("AIRIM_DISCOVERY_MODE", "local")
+	t.Setenv("AIRIM_METAKV_RPC_ADDRS", "")
+	return server, addr.String()
+}
+
+func startMetaKVRPC(t *testing.T, parent context.Context, server *Server, addr string) func() {
+	t.Helper()
+	ctx, stop := context.WithCancel(parent)
 	done := make(chan error, 1)
 	go func() { done <- serve(ctx, server) }()
-	defer func() {
+	shutdown := sync.OnceFunc(func() {
 		stop()
-		if err := <-done; err != nil {
-			t.Error(err)
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("metakv did not drain its streams")
 		}
-	}()
-
-	const path = "config/example/limits"
+	})
+	t.Cleanup(shutdown)
 	client := kvclient.NewClient(addr)
 	for {
-		if _, err := client.Get(ctx, &pb.GetRequest{Key: path}); err == nil {
-			break
+		if _, err := client.Get(ctx, &pb.GetRequest{Key: "ready"}); err == nil {
+			return shutdown
 		}
 		if ctx.Err() != nil {
 			t.Fatalf("metakv did not start: %v", ctx.Err())
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
+	server, addr := metaKVLoopback(t)
+	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
+	defer stop()
+	startMetaKVRPC(t, ctx, server, addr)
+	const path = "config/example/limits"
+	client := kvclient.NewClient(addr)
 
 	type settings struct {
 		Limit int `json:"limit"`
@@ -64,7 +94,9 @@ func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
 	gate := make(chan struct{})
 	compacted := make(chan struct{}, 1)
 	rejected := make(chan struct{}, 1)
-	cfg, err := config.NewJsonConfig(ctx, "example", "limits", config.Options[settings]{
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	defer cancelWatch()
+	cfg, err := config.NewJsonConfig(watchCtx, "example", "limits", config.Options[settings]{
 		OnError: func(err error) {
 			if errors.Is(err, kvclient.ErrCompacted) {
 				compacted <- struct{}{}
@@ -103,8 +135,14 @@ func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
 		}
 		t.Fatalf("snapshot = %+v, want %+v", cfg.Load(), want)
 	}
-	version := put(`{"limit":10}`)
+	// Exercise a full-size document, larger than both a DATA frame and the
+	// stream's receive window. Validation must see only the complete object.
+	const document = `{"limit":10}`
+	version := put(strings.Repeat(" ", config.MaxDocumentBytes-len(document)) + document)
 	waitSnapshot(version, true, 10)
+	if server.watchStreams.Load() != 1 || len(server.watchSlots) != 0 {
+		t.Fatal("config did not use the streaming watch")
+	}
 	put(`{"limit":"invalid"}`)
 	select {
 	case <-rejected:
@@ -114,7 +152,8 @@ func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
 	if cfg.Load().Version != version {
 		t.Fatal("invalid JSON replaced the valid snapshot")
 	}
-	for range historyLimit {
+	// A stream can already have frames in flight and a read batch in hand.
+	for range 2 * historyLimit {
 		put(`{"limit":15}`)
 	}
 	version = put(`{"limit":20}`)
@@ -131,4 +170,13 @@ func TestConfigReloadThroughMetaKVRPC(t *testing.T) {
 	}
 	waitSnapshot(deleted.Version, false, 0)
 	waitSnapshot(put(`{"limit":30}`), true, 30)
+	cancelWatch()
+	for server.watchStreams.Load() != 0 && ctx.Err() == nil {
+		time.Sleep(time.Millisecond)
+	}
+	server.mu.Lock()
+	defer server.mu.Unlock()
+	if len(server.signals) != 0 || server.watchStreams.Load() != 0 {
+		t.Fatal("canceling config left a watch registered")
+	}
 }
