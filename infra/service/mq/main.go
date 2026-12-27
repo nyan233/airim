@@ -88,8 +88,8 @@ func (s *Server) watchCatalog(ctx context.Context, store *metaStore) error {
 		if !errors.Is(err, metaclient.ErrCompacted) {
 			return err
 		}
-		pollCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		catalog, newVersion, loadErr := store.Load(pollCtx)
+		loadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		catalog, newVersion, loadErr := store.Load(loadCtx)
 		cancel()
 		if loadErr != nil {
 			return loadErr

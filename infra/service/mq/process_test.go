@@ -16,6 +16,7 @@ import (
 
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/rpc/rpcerror"
+	metaclient "github.com/nyan233/airim/infra/service/metakv/client"
 	mqclient "github.com/nyan233/airim/infra/service/mq/client"
 	"github.com/nyan233/airim/infra/service/mq/client/pb"
 	jjs "github.com/nyan233/jjs-go"
@@ -24,9 +25,10 @@ import (
 )
 
 type smokeConsumer struct {
-	mu       sync.Mutex
-	calls    []string
-	failures []string
+	mu         sync.Mutex
+	calls      []string
+	batchCalls []string
+	failures   []string
 }
 
 func (c *smokeConsumer) Handle(ctx *lrpcctx.Context, req *pb.DeliveryRequest) (*pb.DeliveryResponse, error) {
@@ -51,6 +53,17 @@ func (c *smokeConsumer) Handle(ctx *lrpcctx.Context, req *pb.DeliveryRequest) (*
 		return &pb.DeliveryResponse{Status: status(pb.ErrorCode_MQ_BUSY, "temporary failure"), Retryable: true}, nil
 	}
 	return &pb.DeliveryResponse{Status: status(rpcerror.Success, "")}, nil
+}
+
+func (c *smokeConsumer) HandleBatch(_ *lrpcctx.Context, req *pb.DeliveryBatchRequest) (*pb.DeliveryBatchResponse, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	reply := &pb.DeliveryBatchResponse{Status: status(rpcerror.Success, "")}
+	for _, item := range req.Items {
+		c.batchCalls = append(c.batchCalls, item.Message.EventId)
+		reply.Results = append(reply.Results, &pb.DeliveryResponse{Status: status(rpcerror.Success, "")})
+	}
+	return reply, nil
 }
 
 type smokeProcess struct {
@@ -203,6 +216,12 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 		t.Fatalf("MQ not ready: %v\n%s", lastErr, broker.output.String())
 	}
 	waitReady()
+	// Wait for MQ to open its catalog watch before changing the catalog.
+	metaAddr := fmt.Sprintf("127.0.0.1:%d", ports["metakv"])
+	waitFor(t, func() bool {
+		data, err := rpc.FetchMetrics(ctx, metaAddr)
+		return err == nil && strings.Contains(string(data), "airim_metakv_active_watches 1\n")
+	})
 	publishCtx, err := rpc.RestoreHeaders(ctx, []rpc.HeaderValue{{Key: "req_id", Value: "smoke-root"}, {Key: "call_id", Value: "101"}, {Key: "from_service", Value: "publisher"}, {Key: "future-header", Value: "smoke-value"}})
 	if err != nil {
 		t.Fatal(err)
@@ -215,6 +234,23 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Write outside the broker so only its metakv watch can install this target.
+	store := &metaStore{client: metaclient.NewClient("")}
+	catalog, version, err := store.Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.Subscriptions = append(catalog.Subscriptions, &pb.Subscription{
+		Id: "batch", Topic: "events", TargetService: "mqconsumer", TargetMethod: "HandleBatch",
+		BatchSize: 2, TimeoutMs: 1000, RetryIntervalMs: 10, Version: 1,
+	})
+	if _, err = store.Save(ctx, catalog, version); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		reply, err := client.GetSubscription(ctx, &pb.AdminRequest{SubscriptionId: "batch"})
+		return err == nil && len(reply.Subscriptions) == 1 && reply.Subscriptions[0].TargetMethod == "HandleBatch"
+	})
 	for _, id := range []string{"A", "B"} {
 		publisher := client
 		if id == "A" {
@@ -224,16 +260,19 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, func() bool {
-		reply, err := client.GetSubscriptionStats(publishCtx, &pb.AdminRequest{SubscriptionId: "business"})
-		return err == nil && len(reply.Partitions) == 1 && reply.Partitions[0].Pending == 0 && reply.Partitions[0].HasCompleted
-	})
+	for _, id := range []string{"business", "batch"} {
+		waitFor(t, func() bool {
+			reply, err := client.GetSubscriptionStats(publishCtx, &pb.AdminRequest{SubscriptionId: id})
+			return err == nil && len(reply.Partitions) == 1 && reply.Partitions[0].Pending == 0 && reply.Partitions[0].HasCompleted
+		})
+	}
 	consumer.mu.Lock()
 	calls := append([]string(nil), consumer.calls...)
+	batchCalls := append([]string(nil), consumer.batchCalls...)
 	failures := append([]string(nil), consumer.failures...)
 	consumer.mu.Unlock()
-	if fmt.Sprint(calls) != "[A A B]" || len(failures) != 0 {
-		t.Fatalf("delivery order or headers: calls=%v failures=%v", calls, failures)
+	if fmt.Sprint(calls) != "[A A B]" || fmt.Sprint(batchCalls) != "[A B]" || len(failures) != 0 {
+		t.Fatalf("delivery order or headers: calls=%v batch=%v failures=%v", calls, batchCalls, failures)
 	}
 	// Every RPC, including readiness and administration, shares the infra perm
 	// plugin. The empty environment deny list above cannot disable MQ's gateway
@@ -284,6 +323,13 @@ func TestProcessDiscoveryDeliveryRestartAndCLI(t *testing.T) {
 		}
 	}
 	stop(broker, "drain-one", epoch)
+	// The stream's RPC completion counter is recorded when the broker drains.
+	waitFor(t, func() bool {
+		data, err := rpc.FetchMetrics(ctx, metaAddr)
+		return err == nil && strings.Contains(string(data), "airim_metakv_active_watches 0\n") &&
+			strings.Contains(string(data), `airim_rpc_requests_total{method="metakv.WatchStream",`) &&
+			!strings.Contains(string(data), `airim_rpc_requests_total{method="metakv.Watch",`)
+	})
 	broker = startSmoke(t, ctx, filepath.Join(bin, "mq"+ext), mqEnv)
 	waitReady()
 	duplicate, err := client.Publish(publishCtx, &pb.PublishRequest{Message: &pb.Message{EventId: "A", Topic: "events"}})
