@@ -150,7 +150,7 @@ func serveWithLifecycle(ctx context.Context, bind, service string, handler any, 
 	}
 	// LittleRPC constructs the transport in Service, after registration.
 	defer pendingListeners.Delete(bind)
-	active := newDrain()
+	active := newDrain(ctx)
 	options := []server.Option{
 		server.WithNetwork(listenNetwork),
 		server.WithAddressServer(bind),

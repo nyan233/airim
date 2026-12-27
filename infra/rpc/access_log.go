@@ -99,6 +99,10 @@ func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming
 	if !ok {
 		return nil
 	}
+	if serverStreamContext(args) != nil {
+		pctx = callCtx
+		args = args[1:] // Skip the injected sender when recording the request.
+	}
 	logger := slog.Default()
 	if !logger.Enabled(callCtx, slog.LevelInfo) && !logger.Enabled(callCtx, slog.LevelError) {
 		return nil
@@ -116,7 +120,10 @@ func (a *accessLog) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming
 	return nil
 }
 
-func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value, callErr rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+func (a *accessLog) AfterCall4S(ctx *lrpcctx.Context, args, results []reflect.Value, callErr rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+	if call := serverStreamContext(args); call != nil {
+		ctx = call
+	}
 	if ctx == nil {
 		return nil
 	}
@@ -193,7 +200,7 @@ func payloadOmission(method string, args []reflect.Value) string {
 	case "admin.ManageStorage", "user.ApplyAvatarUpload", "media.PreUpload",
 		"media.InspectFile", "media.Get", "media.CompleteUpload":
 		return "file_credentials"
-	case "metakv.Get", "metakv.Put", "metakv.Watch":
+	case "metakv.Get", "metakv.Put", "metakv.Watch", "metakv.WatchStream":
 		for _, arg := range args {
 			if arg.IsValid() && arg.CanInterface() {
 				if req, ok := arg.Interface().(interface{ GetKey() string }); ok && req.GetKey() == "config/storage/object_storage" {
@@ -218,7 +225,7 @@ func omitSensitivePayload(method string, args []reflect.Value) bool {
 		return true
 	}
 	switch method {
-	case "metakv.Get", "metakv.Put":
+	case "metakv.Get", "metakv.Put", "metakv.Watch", "metakv.WatchStream":
 		for _, arg := range args {
 			if arg.IsValid() && arg.CanInterface() {
 				if req, ok := arg.Interface().(interface{ GetKey() string }); ok && strings.HasPrefix(req.GetKey(), "bot/private/") {

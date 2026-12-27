@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"io"
 	"reflect"
 	"strconv"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/nyan233/littlerpc/core/middle/plugin"
 	rpcerror "github.com/nyan233/littlerpc/core/protocol/error"
 	"github.com/nyan233/littlerpc/core/protocol/message"
+	"github.com/nyan233/littlerpc/core/stream"
 )
 
 type drain struct {
@@ -19,11 +21,28 @@ type drain struct {
 	active  int
 	closing bool
 	closed  chan struct{}
+	server  context.Context
 }
 
 type activeCall struct{}
+type streamDrain struct{}
 
-func newDrain() *drain { return &drain{closed: make(chan struct{})} }
+func newDrain(ctx context.Context) *drain {
+	return &drain{server: ctx, closed: make(chan struct{})}
+}
+
+// Generated server streams have (ctx, sender, req). Keep per-stream state
+// on this fresh context, not on a pooled plugin context that can be reused
+// without an AfterCall4S callback if the peer cancels during the handshake.
+func serverStreamContext(args []reflect.Value) *lrpcctx.Context {
+	if len(args) != 3 {
+		return nil
+	}
+	if _, ok := args[1].Interface().(io.Closer); !ok {
+		return nil
+	}
+	return args[0].Interface().(*lrpcctx.Context)
+}
 
 func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
 	if incoming != nil {
@@ -36,22 +55,56 @@ func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpc
 	if err := readHeaders(call); err != nil {
 		return rpcerror.LNewStdError(rpcerror.ServerError, err.Error())
 	}
-	d.mu.Lock()
-	if d.closing {
-		d.mu.Unlock()
+	// LittleRPC can abandon an OPEN after Call4S without calling AfterCall4S
+	// or sending a reply. Count only streams that actually enter the handler.
+	if serverStreamContext(args) != nil {
+		call.SetValue(streamDrain{}, d)
+		return nil
+	}
+	if !d.begin() {
 		return rpcerror.LNewStdError(rpcerror.ServerError, "RPC server is shutting down")
 	}
-	d.active++
-	d.mu.Unlock()
+	pctx.SetValue(activeCall{}, applyDeadline(call))
+	return nil
+}
 
-	cancel := func() {}
+func applyDeadline(call *lrpcctx.Context) func() {
 	if raw := call.Header.Load(deadlineHeader); raw != "" {
 		if unixNano, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			var cancel context.CancelFunc
 			call.OriginCtx, cancel = context.WithDeadline(call.OriginCtx, time.Unix(0, unixNano))
+			return cancel
 		}
 	}
-	pctx.SetValue(activeCall{}, cancel)
-	return nil
+	return func() {}
+}
+
+// ServeStream bridges a generated handler to the service implementation.
+// Cancellation can suppress the terminal reply, so finish in the handler.
+func ServeStream[Req, Resp any](ctx *lrpcctx.Context, out *stream.Sender[Resp], req *Req, handle func(context.Context, *Req, func(*Resp) error) error) error {
+	d := ctx.Value(streamDrain{}).(*drain)
+	if !d.begin() {
+		return nil // A watcher reconnects on EOF.
+	}
+	defer d.end()
+	cancelDeadline := applyDeadline(ctx)
+	defer cancelDeadline()
+	run, cancel := context.WithCancel(ctx.OriginCtx)
+	ctx.OriginCtx = run
+	defer cancel()
+	stop := context.AfterFunc(d.server, cancel)
+	defer stop()
+	return handle(ctx, req, out.Send)
+}
+
+func (d *drain) begin() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closing {
+		return false
+	}
+	d.active++
+	return true
 }
 
 func (d *drain) AfterCall4S(ctx *lrpcctx.Context, _, _ []reflect.Value, err rpcerror.LErrorDesc) rpcerror.LErrorDesc {
@@ -80,6 +133,10 @@ func (d *drain) complete(ctx *lrpcctx.Context) {
 	}
 	ctx.SetValue(activeCall{}, nil)
 	cancel()
+	d.end()
+}
+
+func (d *drain) end() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.active--

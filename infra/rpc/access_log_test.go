@@ -271,7 +271,7 @@ type logKey string
 func (k logKey) GetKey() string { return string(k) }
 
 func TestRPCFilePayloadsAreNeverLogged(t *testing.T) {
-	for _, method := range []string{"storage.ManageStorage", "storage.ApplyUpload", "storage.ConfirmUpload", "admin.ManageStorage", "media.PreUpload", "media.InspectFile", "media.Get", "media.CompleteUpload", "storage.PresignDownload", "user.ApplyAvatarUpload", "metakv.Get", "metakv.Put", "metakv.Watch"} {
+	for _, method := range []string{"storage.ManageStorage", "storage.ApplyUpload", "storage.ConfirmUpload", "admin.ManageStorage", "media.PreUpload", "media.InspectFile", "media.Get", "media.CompleteUpload", "storage.PresignDownload", "user.ApplyAvatarUpload", "metakv.Get", "metakv.Put", "metakv.Watch", "metakv.WatchStream"} {
 		t.Run(method, func(t *testing.T) {
 			buf := captureLogs(t)
 			ctx := lrpcctx.NewContext(t.Context())

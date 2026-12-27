@@ -13,6 +13,7 @@ import (
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	"github.com/nyan233/littlerpc/core/common/logger"
 	"github.com/nyan233/littlerpc/core/middle/codec"
+	"github.com/nyan233/littlerpc/core/stream"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -23,13 +24,20 @@ const (
 
 var (
 	ErrNoNodes = errors.New("no service node available")
-	pbClient   = sync.OnceValues(func() (*client.Client, error) { return newClient("pb") })
-	jsonClient = sync.OnceValues(func() (*client.Client, error) { return newClient("json") })
+	pbClient   = sharedClient("pb")
+	jsonClient = sharedClient("json")
+	// A silent stream has no reply deadline. Probe its connection even when
+	// there are no changes, without adding heartbeats to unary-only traffic.
+	streamClient = sharedClient("pb", client.WithKeepAlive(20*time.Second))
 )
 
-func newClient(scheme string) (*client.Client, error) {
-	return client.New(client.WithCodec(scheme), client.WithCustomLogger(logger.NilLogger{}),
-		client.WithNsStorage(discovery), client.WithNsSchemeRandom())
+type clientPool func() (*client.Client, error)
+
+func sharedClient(scheme string, options ...client.Option) clientPool {
+	return sync.OnceValues(func() (*client.Client, error) {
+		return client.New(append(options, client.WithCodec(scheme), client.WithCustomLogger(logger.NilLogger{}),
+			client.WithNsStorage(discovery), client.WithNsSchemeRandom())...)
+	})
 }
 
 func Call(ctx context.Context, addr, service, method string, req, resp proto.Message) error {
@@ -37,18 +45,16 @@ func Call(ctx context.Context, addr, service, method string, req, resp proto.Mes
 }
 
 func CallWithCodec(ctx context.Context, addr, service, method string, req, resp proto.Message, scheme string) error {
-	if scheme == "" {
-		scheme = "pb"
-	}
-	if codec.Get(scheme) == nil {
-		return fmt.Errorf("unregistered RPC codec %q", scheme)
-	}
 	if req == nil || resp == nil || !req.ProtoReflect().IsValid() || !resp.ProtoReflect().IsValid() {
 		return errors.New("RPC request and response must be non-nil protobuf messages")
 	}
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	call, err := prepareCall(ctx, addr, service, method, scheme, req)
+	pool := pbClient
+	if scheme == "json" {
+		pool = jsonClient
+	}
+	call, err := pool.prepareCall(ctx, addr, service, method, scheme, req)
 	if err != nil {
 		return err
 	}
@@ -64,12 +70,29 @@ func CallWithCodec(ctx context.Context, addr, service, method string, req, resp 
 	return nil
 }
 
+// OpenServerStream uses the caller's lifetime, without the unary reply timeout.
+// Close the receiver on every exit, including early returns from a consumer.
+func OpenServerStream[T any](ctx context.Context, addr, service, method string, req proto.Message, scheme string) (*stream.Receiver[T], error) {
+	if req == nil || !req.ProtoReflect().IsValid() {
+		return nil, errors.New("RPC stream request must be a non-nil protobuf message")
+	}
+	call, err := streamClient.prepareCall(ctx, addr, service, method, scheme, req)
+	if err != nil {
+		return nil, err
+	}
+	receiver := new(stream.Receiver[T])
+	if err := call.client.OpenStream(call.method, call.opts, call.wire, req, receiver); err != nil {
+		return nil, err
+	}
+	return receiver, nil
+}
+
 // CallJSON forwards one already encoded JSON argument and returns the encoded
 // response directly, preserving integer precision and object representation.
 func CallJSON(ctx context.Context, addr, service, method string, body []byte) ([]byte, error) {
 	ctx, cancel := callContext(ctx)
 	defer cancel()
-	call, err := prepareCall(ctx, addr, service, method, "json", body)
+	call, err := jsonClient.prepareCall(ctx, addr, service, method, "json", body)
 	if err != nil {
 		return nil, err
 	}
@@ -90,17 +113,17 @@ type outboundCall struct {
 	wire   *lrpcctx.Context
 }
 
-// LittleRPC v0.5.1 observes cancellation during dialing and while waiting for
-// a reply. Both entry points can now borrow the request until the call returns.
-func prepareCall(ctx context.Context, addr, service, method, scheme string, req any) (outboundCall, error) {
+func (pool clientPool) prepareCall(ctx context.Context, addr, service, method, scheme string, req any) (outboundCall, error) {
 	if ctx.Err() != nil {
 		return outboundCall{}, ctx.Err()
 	}
-	cf := pbClient
-	if scheme == "json" {
-		cf = jsonClient
+	if scheme == "" {
+		scheme = "pb"
 	}
-	c, err := cf()
+	if codec.Get(scheme) == nil {
+		return outboundCall{}, fmt.Errorf("unregistered RPC codec %q", scheme)
+	}
+	c, err := pool()
 	if err != nil {
 		return outboundCall{}, err
 	}

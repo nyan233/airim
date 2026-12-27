@@ -64,24 +64,35 @@ func newRPCMetrics() *rpcMetrics {
 
 type metricsStarted struct{}
 
-func (m *rpcMetrics) Call4S(ctx *lrpcctx.Context, _ []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+func (m *rpcMetrics) Call4S(ctx *lrpcctx.Context, args []reflect.Value, incoming rpcerror.LErrorDesc) rpcerror.LErrorDesc {
 	if incoming == nil && ctx != nil && ctx.ServiceName != metricsRPC && ctx.ServiceName != nodeService+".Identity" {
-		ctx.SetValue(metricsStarted{}, time.Now())
 		m.active.Inc()
+		if call := serverStreamContext(args); call != nil {
+			// Even an OPEN canceled before the handler starts ends this context.
+			context.AfterFunc(call.OriginCtx, m.active.Dec)
+			ctx = call
+		}
+		ctx.SetValue(metricsStarted{}, time.Now())
 	}
 	return nil
 }
 
-func (m *rpcMetrics) AfterCall4S(ctx *lrpcctx.Context, _, results []reflect.Value, callErr rpcerror.LErrorDesc) rpcerror.LErrorDesc {
+func (m *rpcMetrics) AfterCall4S(ctx *lrpcctx.Context, args, results []reflect.Value, callErr rpcerror.LErrorDesc) rpcerror.LErrorDesc {
 	if ctx == nil {
 		return nil
+	}
+	call := serverStreamContext(args)
+	if call != nil {
+		ctx = call
 	}
 	started, ok := ctx.Value(metricsStarted{}).(time.Time)
 	if !ok {
 		return nil
 	}
 	ctx.SetValue(metricsStarted{}, nil)
-	m.active.Dec()
+	if call == nil {
+		m.active.Dec()
+	}
 	m.latency.WithLabelValues(ctx.ServiceName).Observe(time.Since(started).Seconds())
 	result := "ok"
 	if callFailure(results, callErr) != nil {

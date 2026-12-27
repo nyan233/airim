@@ -10,6 +10,7 @@ import (
 
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
 	rpcerror "github.com/nyan233/littlerpc/core/protocol/error"
+	"github.com/nyan233/littlerpc/core/stream"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
@@ -78,6 +79,44 @@ func TestLoopbackPBAndJSON(t *testing.T) {
 	reply := new(wrapperspb.UInt64Value)
 	if err := CallWithCodec(ctx, addr, "loopback", "Echo", wrapperspb.UInt64(42), reply, "json"); err != nil || reply.Value != 42 || !bytes.Equal(result, body) {
 		t.Fatalf("typed JSON echo = %v, %v; previous reply = %s", reply, err, result)
+	}
+}
+
+func (s *loopbackRPC) Watch(ctx *lrpcctx.Context, out *stream.Sender[wrapperspb.StringValue], req *emptypb.Empty) error {
+	return ServeStream(ctx, out, req, func(ctx context.Context, req *emptypb.Empty, send func(*wrapperspb.StringValue) error) error {
+		if req == nil {
+			return errors.New("empty request lost")
+		}
+		if _, ok := ctx.Deadline(); ok {
+			return errors.New("stream inherited a unary deadline")
+		}
+		if err := send(wrapperspb.String(HeadersFromContext(ctx).ReqID)); err != nil {
+			return err
+		}
+		<-ctx.Done()
+		return nil
+	})
+}
+
+func TestServerStreamSharesHeadersAndDrainsOnShutdown(t *testing.T) {
+	_, addr := startLoopback(t, &loopbackRPC{})
+	ctx := WithHeaders(context.Background(), Headers{ReqID: "watch-trace"})
+	for _, scheme := range []string{"", "json"} {
+		receiver, err := OpenServerStream[wrapperspb.StringValue](ctx, addr, "loopback", "Watch", &emptypb.Empty{}, scheme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop := time.AfterFunc(5*time.Second, func() { _ = receiver.Close() })
+		got, err := receiver.Recv()
+		stop.Stop()
+		if err != nil || got.GetValue() != "watch-trace" {
+			t.Fatalf("stream %q response = %v, %v", scheme, got, err)
+		}
+		if scheme == "" {
+			_ = receiver.Close()
+		}
+		// Leave the JSON watch active. Server shutdown must cancel the
+		// handler without waiting for the client to close first.
 	}
 }
 
