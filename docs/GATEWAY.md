@@ -118,8 +118,12 @@ HTTP 凭据由请求头提供，见[限流与身份](#限流与身份)。bot 的
 
 Traefik 终止外部 TLS 和 HTTP/2。gateway 使用 `ddio/http`，只在可信内网接收明文 HTTP/1.1。直接调用 gateway 的工具也要使用 HTTP/1.1。旧的 TLS 证书和私钥配置已移除，不再接受 h2c。请求头上限 64 KiB，从首字节到响应写队列排空的时限为 30 秒，空闲连接保留 60 秒。下游 RPC 仍使用 10 秒超时。
 
+[HTTP 入口](../infra/service/gateway/main.go)使用 ddio v0.3.1 的普通模式，reactor 数为 `max(1, runtime.NumCPU()/2)`。ddio 收齐请求体后为每个请求启动独立的 goroutine。同一连接上的请求按序执行。当前发布版只允许固定 worker 使用 `EpollOneShot`，普通模式保持关闭。
+
+[转发处理](../infra/service/gateway/gateway.go)在回调内借用 `Ctx.Body()`，调用结束前用 `Ctx.Reply` 一次提交响应。业务正文上限为 1 MiB。HTTP 解析器额外接收一个字节用于判断越界，超过解析上限的请求由 ddio 直接返回 413 并关闭连接，可能没有网关生成的 JSON 错误体和请求 ID。
+
 普通 JSON 请求必须是合法对象。网关移除顶层的 `session_token` 和 `sessionToken`，包括大小写变体及转义键名。无需移除字段时保留原始字节。向下游调用 LittleRPC 的 `PostWithBytes` 时仍指定 JSON 编解码器，由业务服务解码请求并编码响应。网关检查响应 JSON、业务状态和监控登录结果。独立绑定的 Raw HTTP 继续使用 PB。
 
 Header 名在 HTTP/2 线上小写，语义大小写不敏感。外部反向代理必须允许带下划线的请求头，并保留对应的会话 Header。HTTP/2 不改变接口属性、鉴权、共享限流或错误码。
 
-单网关的跨机测试见 [10 万条 HTTP/1.1 长连接对照](GATEWAY_BENCH_35.md)和 [ddio 首请求与尾延迟复测](GATEWAY_BENCH_DDIO.md)。
+单网关的跨机测试见 [新版普通模式和 OneShot 实验](GATEWAY_BENCH_NATIVE.md)、[10 万条 HTTP/1.1 长连接对照](GATEWAY_BENCH_35.md)和 [ddio 首请求与尾延迟复测](GATEWAY_BENCH_DDIO.md)。
