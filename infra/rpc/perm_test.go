@@ -23,6 +23,7 @@ func TestGatewayCatalogPermissionScope(t *testing.T) {
 		{"metakv.Put", "gateway/route-catalog/v1/extra", "gateway", false},
 		{"metakv.Delete", "gateway/route-catalog/v1", "gateway", false},
 		{"metakv.Watch", "gateway/route-catalog/v1", "gateway", false},
+		{"metakv.WatchStream", "gateway/route-catalog/v1", "gateway", false},
 		{"database.Get", "gateway/route-catalog/v1", "gateway", false},
 		{"metakv.Get", "gateway/route-catalog/v1", "blocked", false},
 	} {
@@ -46,6 +47,12 @@ func TestPermissionRejectsDeniedCaller(t *testing.T) {
 	if err := Call(denied, addr, "loopback", "Echo", &wrapperspb.UInt64Value{Value: 1}, new(wrapperspb.UInt64Value)); err == nil ||
 		!strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("denied caller error = %v", err)
+	}
+	if receiver, err := OpenServerStream[wrapperspb.StringValue](denied, addr, "loopback", "Watch", &emptypb.Empty{}, "pb"); err == nil {
+		_ = receiver.Close()
+		t.Fatal("denied caller opened a stream")
+	} else if !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("denied stream error = %v", err)
 	}
 
 	allowed := WithHeaders(base, Headers{FromService: "user"})

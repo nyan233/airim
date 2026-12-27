@@ -60,7 +60,7 @@ func newDNSStorage(resolve func(context.Context, string) ([]string, error)) *dns
 
 func (s *dnsStorage) Start() error { return nil } // Lazy, one watcher per used service.
 
-// PB and JSON have separate littlerpc caches. Keep both subscribed.
+// Unary PB, unary JSON and streaming clients each cache their own node list.
 func (s *dnsStorage) SetUpdateCallback(fn func(string, int, []ns.Node)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

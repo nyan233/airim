@@ -18,18 +18,18 @@ import (
 type drain struct {
 	plugin.AbstractServer
 	mu      sync.Mutex
-	active  int
 	closing bool
-	closed  chan struct{}
-	server  context.Context
+	unary   pendingCalls
+	streams pendingCalls
+}
+
+type pendingCalls struct {
+	active int
+	done   chan struct{}
 }
 
 type activeCall struct{}
 type streamDrain struct{}
-
-func newDrain(ctx context.Context) *drain {
-	return &drain{server: ctx, closed: make(chan struct{})}
-}
 
 // Generated server streams have (ctx, sender, req). Keep per-stream state
 // on this fresh context, not on a pooled plugin context that can be reused
@@ -61,7 +61,7 @@ func (d *drain) Call4S(pctx *lrpcctx.Context, args []reflect.Value, incoming rpc
 		call.SetValue(streamDrain{}, d)
 		return nil
 	}
-	if !d.begin() {
+	if !d.begin(&d.unary) {
 		return rpcerror.LNewStdError(rpcerror.ServerError, "RPC server is shutting down")
 	}
 	pctx.SetValue(activeCall{}, applyDeadline(call))
@@ -83,27 +83,22 @@ func applyDeadline(call *lrpcctx.Context) func() {
 // Cancellation can suppress the terminal reply, so finish in the handler.
 func ServeStream[Req, Resp any](ctx *lrpcctx.Context, out *stream.Sender[Resp], req *Req, handle func(context.Context, *Req, func(*Resp) error) error) error {
 	d := ctx.Value(streamDrain{}).(*drain)
-	if !d.begin() {
-		return nil // A watcher reconnects on EOF.
+	if !d.begin(&d.streams) {
+		return rpcerror.LNewStdError(rpcerror.ConnectionErr, "RPC server is shutting down")
 	}
-	defer d.end()
+	defer d.end(&d.streams)
 	cancelDeadline := applyDeadline(ctx)
 	defer cancelDeadline()
-	run, cancel := context.WithCancel(ctx.OriginCtx)
-	ctx.OriginCtx = run
-	defer cancel()
-	stop := context.AfterFunc(d.server, cancel)
-	defer stop()
 	return handle(ctx, req, out.Send)
 }
 
-func (d *drain) begin() bool {
+func (d *drain) begin(group *pendingCalls) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closing {
 		return false
 	}
-	d.active++
+	group.active++
 	return true
 }
 
@@ -133,29 +128,41 @@ func (d *drain) complete(ctx *lrpcctx.Context) {
 	}
 	ctx.SetValue(activeCall{}, nil)
 	cancel()
-	d.end()
+	d.end(&d.unary)
 }
 
-func (d *drain) end() {
+func (d *drain) end(group *pendingCalls) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.active--
-	if d.closing && d.active == 0 {
-		close(d.closed)
+	group.active--
+	if d.closing && group.active == 0 {
+		close(group.done)
 	}
 }
 
-func (d *drain) wait(limit time.Duration) {
+// Let unary calls send their replies before stopping the transport. Closing
+// the connections cancels idle streams and unblocks Send waiting for credit.
+// Wait for their handlers before the service closes its underlying stores.
+func (d *drain) shutdown(limit time.Duration, stop func() error) error {
 	d.mu.Lock()
 	d.closing = true
-	if d.active == 0 {
-		close(d.closed)
+	for _, group := range []*pendingCalls{&d.unary, &d.streams} {
+		group.done = make(chan struct{})
+		if group.active == 0 {
+			close(group.done)
+		}
 	}
 	d.mu.Unlock()
-	timer := time.NewTimer(limit)
-	defer timer.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
 	select {
-	case <-d.closed:
-	case <-timer.C:
+	case <-d.unary.done:
+	case <-ctx.Done():
 	}
+	err := stop()
+	select {
+	case <-d.streams.done:
+	case <-ctx.Done():
+	}
+	return err
 }
