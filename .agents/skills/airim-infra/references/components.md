@@ -20,7 +20,7 @@
 | `configctl -expected-version`、permission 资源变更 | 操作者读到的当前版本 | 冲突后重读，重新判断变更是否仍成立 |
 | admin 调整 gateway 限流 | 该路由的 `version` | 重新获取路由，保留其他人的修改。目录 KV 版本会因续租变化，不能代替路由版本 |
 
-- [metakv 订阅](../../../../infra/service/metakv/client/watch.go) 先 Get，再从该版本 Subscribe。回调成功才推进游标。`errors.Is(err, client.ErrCompacted)` 表示事件缺口。只关心最新状态时重新 Get 并续订，需要完整历史的业务应显式处理缺口。
+- [metakv 订阅](../../../../infra/service/metakv/client/watch.go) 先 Get，再从该版本 Subscribe。Subscribe 通过 WatchStream 收取完整事件，回调成功才推进游标，临时断线自动续订。`errors.Is(err, client.ErrCompacted)` 表示事件缺口。只关心最新状态时重新 Get 并续订，需要完整历史的业务应显式处理缺口。
 - [配置库](../../../../infra/config/README.md) 用 `NewTomlConfig` 或 `NewJsonConfig`。metakv 的配置 key 是 `config/<service>/<name>`。每次业务操作只 Load 一次快照，内部 map 和 slice 只读。运行时非法更新保留上个有效值，删除后检查 `Present`。
 - `infra/rpc/discovery.go` 按需解析 DNS。Swarm 使用 `tasks.<service>`。普通 RPC 随机选址，按节点 ID 定向时使用 `rpc.Discover` 确认任务身份。参见 `infra/rpc/discovery_test.go`。
 

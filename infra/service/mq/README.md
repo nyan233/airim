@@ -38,7 +38,7 @@ mqctl -data '{"operation_id":"pause-device-handler"}' operation get
 
 JSON 使用 jjs-go，enum 数值 `mode=1` 表示 ordered，`mode=2` 表示 concurrent。较大的请求通过 `-file request.json` 或 `-file -` 输入。`mqctl -h` 列出命令别名，也可以直接使用 PB 中的方法名。列表返回不透明 next_page_token，下次原样作为 page_token 传入；单次最多 200 项，消息列表另有 4 MiB 响应预算。
 
-配置、配置审计和配置操作幂等记录统一保存在 metakv 的单个 `/airim/mq/catalog` key，通过版本 CAS 原子提交，客户端使用长轮询追踪变化并在历史截断时重新读取。这样避免依赖 metakv 尚未提供的跨 key 事务及前缀 watch。目录归属保存在 `/airim/mq/owner`；独立数据目录无法加入同一部署，以免不同本地队列被随机负载均衡。
+配置、配置审计和配置操作幂等记录统一保存在 metakv 的单个 `/airim/mq/catalog` key，通过版本 CAS 原子提交。客户端使用 `WatchStream` 追踪变化，短暂断线后按版本续订，历史截断时重新读取。这样避免依赖 metakv 尚未提供的跨 key 事务及前缀 watch。目录归属保存在 `/airim/mq/owner`。独立数据目录无法加入同一部署，以免不同本地队列被随机负载均衡。
 
 ## 逻辑分片、写入和确认
 

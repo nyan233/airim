@@ -18,7 +18,7 @@ remote, err := config.NewJsonConfig[Settings](ctx, ServiceName, "limits")
 | 来源 | 更新和失败行为 |
 | --- | --- |
 | TOML 文件 | 每秒检查内容，支持编辑器整文件替换。首次读取失败返回错误。运行中读取失败、文件被移除、TOML 格式错误、未知字段或业务校验失败时保留最近有效快照。 |
-| metakv | 先 Get，再从同一版本 Watch，历史压缩后重新 Get。格式或校验错误保留最近有效快照，继续处理后续版本。key 尚未创建或被删除时，`Load().Present` 为 false，`Value` 为零值。服务可以据此使用自己的默认值。 |
+| metakv | 先 `Get`，再从快照版本通过 [WatchStream](../README.md#通过-watchstream-订阅变更) 持续接收完整文档。短暂断线时按版本续订，历史截断后重新 `Get` 并立即续订。格式或校验错误保留最近有效快照，继续处理后续版本。key 尚未创建或被删除时，`Load().Present` 为 false，`Value` 为零值。服务可以据此使用自己的默认值。 |
 
 文件配置默认放在各服务的 `config/config.toml`。生成器补齐缺失文件，重复生成保留已有内容。各服务可以选择启用哪种来源及配置类型。这两个来源独立加载，由调用方决定是否组合。文档大小上限为 1 MiB。
 

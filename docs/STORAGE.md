@@ -78,7 +78,7 @@ flowchart LR
     G --> A[admin]
     A -->|内部 RPC 查询、检查、保存| S[storage]
     S -->|带预期版本写入 JSON| K[(metakv)]
-    K -->|Get + Watch| J[每个 storage 副本的 JsonConfig]
+    K -->|Get + WatchStream| J[每个 storage 副本的 JsonConfig]
     J -->|新建上传时 Load| U[ApplyUpload]
     U -->|绑定 target_id 与物理位置| P[(storage_uploads)]
     F[签名与确认 RPC] -->|按任务 ID 查询| P
@@ -135,7 +135,7 @@ flowchart LR
 
 1. 页面调用 `admin.ManageStorage(action=get)` 获取已保存版本、脱敏目标和当前路由。编辑、测试和保存经 `admin` 代理至 `storage` 的内部 RPC。`storage` 服务端重新校验变更，不能信任页面的测试结果。使用 `jjs-go` 编解码并遵守[配置库](../infra/config/README.md)的 1 MiB 限制。
 2. 保存提交 `version`、变更内容和变更原因。`storage` 基于当前版本生成完整 JSON，使用 metakv 条件写入（`PutRequest.Version = version + 1`）。冲突时保留服务端新值并提示重新核对。结果不确定时先核对已保存版本和目标，避免重复创建。审计仅记录操作 ID、操作者、变更原因、目标、版本、时间和结果。
-3. 每个副本用 `config.NewJsonConfig[ObjectStorageConfig](ctx, "storage", "object_storage", opts)` 先 Get 再 Watch。`Options.Validate` 校验完整配置，运行中收到无效版本时保留上次有效快照，配置库记录不含配置正文的告警。订阅断开或历史压缩后由库重新读取。`Load().Present == false` 时禁止创建新任务，管理入口可初始化配置。若首次加载已有配置时校验失败，服务拒绝启动，先核对封装密钥和已保存的配置。
+3. 每个副本用 `config.NewJsonConfig[ObjectStorageConfig](ctx, "storage", "object_storage", opts)` 先 `Get` 再通过 `WatchStream` 接收变更。`Options.Validate` 校验完整配置，运行中收到无效版本时保留上次有效快照，配置库记录不含配置正文的告警。短暂断线后按版本续订，历史截断后由配置库重新读取。`Load().Present == false` 时禁止创建新任务，管理入口可初始化配置。若首次加载已有配置时校验失败，服务拒绝启动，先核对封装密钥和已保存的配置。
 4. 条件写入成功代表版本已保存。各副本报告已加载版本，管理台分别显示“已保存”“同步中”和“全部生效”。同步期间按各副本实际读取的版本分配新任务并记录版本，所有在用副本加载完成后再宣告切换完成。未加载目标的副本先等待配置追上，失败则返回可重试错误，绝不改用当前默认桶。
 
 ### 只影响新上传

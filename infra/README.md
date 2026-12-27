@@ -98,7 +98,9 @@ reply, err := client.GetUser(ctx, request)
 
 ## service-gen
 
-`service-gen` 按 proto 声明的服务名定位目录、注册 RPC 和构造客户端。一个 proto 最多声明一个服务，可包含多个一元 RPC。导入 `options/method.proto` 后，服务须显式声明 `airim.service_kind`，每个方法须显式声明 `airim.visibility`。infra 的方法只能标为 internal。参见[接口声明示例](../docs/GATEWAY.md#pb-定义)。
+`service-gen` 按 proto 声明的服务名定位目录、注册 RPC 和构造客户端。一个 proto 最多声明一个服务，可包含一元 RPC 和内部服务端流。导入 `options/method.proto` 后，服务须显式声明 `airim.service_kind`，每个方法须显式声明 `airim.visibility`。infra 的方法只能标为 internal。参见[接口声明示例](../docs/GATEWAY.md#pb-定义)。
+
+内部服务端流在 PB 中声明为 `rpc WatchStream(WatchRequest) returns (stream WatchFrame)`，参见 [metakv 契约](../pb/infra/metakv/api.proto)。手写方法接收 `ctx, req, send`，逐次调用 `send(*pb.WatchFrame)`，检查发送错误并在 context 取消时退出。生成的 Go 客户端返回类型化的 LittleRPC Receiver，调用方应在打开成功后立即安排 `defer receiver.Close()`，循环调用 `Recv()`。流沿用调用方的 context，不加一元请求默认的 5 秒超时。当前生成器拒绝外部流、客户端流、双向流以及对流应用一元响应的 `map_status_errors`。
 
 从仓库根目录可直接执行 `go -C infra run ./cmd/service-gen ../pb/infra/gateway` 生成指定服务，或执行 `go -C infra install ./cmd/service-gen ./cmd/orm-model-gen ./cmd/metakvctl` 安装命令。代码生成需要在 PATH 中提供 `protoc` 和 `protoc-gen-go`。仓库中已有生成物使用的版本不完全相同，生成前检查目标 `*.pb.go` 的版本头，避免无关的工具链差异。
 
@@ -195,21 +197,20 @@ metakv 直接使用 sokv 保存 key、value 和该 key 的版本，通过 little
 
 版本校验按 key 进行。携带版本的写请求只有在新版本等于当前版本加一时才能成功。例如，当前版本为 10，只接受版本 11。校验与写入在同一个 sokv 写事务中完成；两个并发的版本 11 请求最多成功一个。冲突时返回版本冲突，保留已提交的数据。建议新 key 从版本 1 开始，未携带版本的普通写入由服务端原子分配下一版本。
 
-### Watch 如何通过 littlerpc 通知客户端
+### 通过 WatchStream 订阅变更
 
-现阶段，metakv Watch 采用客户端长轮询。客户端调用一次 `Watch(key, after_version, max_wait)`，服务端可以延迟应答，每次调用只返回一个 PB 响应。例如，`Get(k)` 读到版本 10 后，客户端立即调用 `Watch(k, 10, …)`。如果版本 11 已提交，就立即返回事件；如果版本仍为 10，就等写入提交后用这次调用的响应返回事件。客户端处理到版本 11 后发起下一次 `Watch(k, 11, …)`。所有网络调用都由客户端发起。
+[`Client.Subscribe(ctx, key, after, receive)`](service/metakv/client/watch.go) 使用 LittleRPC v0.6.0 的服务端流。配置库、MQ 目录和 `metakvctl watch` 共用这条路径。先用 `Get` 取得快照和版本，例如读到版本 10 后从 10 订阅。服务端会补发在读取和建流之间已经提交的版本 11，之后沿用同一条流推送新事件。空闲时仅有连接级心跳。
 
-| 服务端看到的状态 | 本次响应 | 客户端下一步 |
-| --- | --- | --- |
-| 游标之后有连续的已提交事件 | 按版本升序返回一批事件，批量大小有上限 | 按序处理，从最后处理成功的版本继续 |
-| 等到本轮等待期限仍无变更 | 成功返回空批次 | 沿用原游标发起下一轮 |
-| 所需的下一版已超出历史保留范围 | 返回历史已截断（建议错误码 `Compacted`） | 向订阅方报告缺口。只关心最新状态的订阅方可重新 `Get`，再从快照版本继续 |
+| 情况 | 订阅行为 |
+| --- | --- |
+| 写入或删除 | 按版本顺序交给回调。删除保留版本，下一次重建继续递增。空值写入和删除由 `Deleted` 区分。 |
+| 短暂断线、流量控制超时或达到流数量上限 | 从 50 毫秒开始退避，上限 2 秒。从上次回调成功的版本重连，丢弃未收全的分片和已处理的重复版本。 |
+| 历史截断 | 每个 key 保留最近 128 个事件。`compacted_before` 给出最早可读版本。需要完整历史的调用方检查 `errors.Is(err, client.ErrCompacted)` 并处理缺口。配置库和 MQ 重新读取快照并续订。 |
+| 回调失败或取消 context | 关闭流并返回错误。后续操作由调用方决定。 |
 
-**保存事件。** 在同一个 sokv 写事务内更新 key 的状态、递增版本并追加事件。Put 事件携带新值，Delete 事件携带删除后的版本。删除保留版本记录，例如版本 10 的 key 删除后为 11，重建后为 12。`Get` 一次读取存在标志、值和版本，从未写入的 key 返回不存在和版本 0。首版每个 key 保留最近 128 个事件，每次 Watch 最多返回 32 个事件，单轮最长等待 15 秒。若历史已截断，响应中的 `compacted_before` 给出最早可补读的版本，Go 订阅方可用 `errors.Is(err, client.ErrCompacted)` 识别。
+[服务端](service/metakv/watch.go) 在同一笔 sokv 事务中保存状态和事件，提交成功后唤醒该 key 的所有等待者。读者先取通知信号再打开读快照，每批最多读取 32 个版本，追上最新版本后等待通知。等待期间和向慢客户端发送时都已结束读事务。每个 `WatchFrame` 至多携带 16 KiB 原始值，为 LittleRPC 的 32 KiB 数据帧留出编码空间。客户端核对版本、总长度和偏移，组装完整后才调用回调。
 
-**等待与唤醒。** 服务端先取得该 key 当前的进程内唤醒信号，再用新的读快照查询事件。若没有新事件，结束读事务后等待该信号。写事务提交成功后，在同一把通知锁下广播并换用下一轮信号，例如关闭旧的 Go channel 并创建新 channel。这样，即使写入发生在「查完」和「开始等待」之间，旧信号也已就绪。等待者醒来后重新读取已提交的事件。RPC 取消或等待期限到达时释放等待资源，并为写请求预留处理能力，避免等待中的 Watch 占满服务端。
-
-**客户端与 CLI。** Go 客户端封装上述循环，`metakvctl watch` 复用它。RPC deadline 应长于本轮服务端等待上限；临时断线后退避重试，沿用最后处理成功的版本。重复收到的事件可按 key 和版本识别。取消 context 或退出 CLI 即停止续发请求，服务端等待最迟在本轮上限到达时结束。
+**升级顺序**　先升级 metakv，再升级订阅方。旧客户端仍可调用一元 `Watch`，其 `max_wait_ms` 和忙碌响应保持原语义。新版 `Subscribe` 需要服务端提供 `WatchStream`。
 
 ## cronjob 与 master
 

@@ -8,7 +8,9 @@
 | 业务服务 | `pb/<name>/` | `service/<name>/` 下的服务包及 `cmd/main.go`，独立模块 |
 | 跨服务共用类型 | 已有定义的 `.proto` 与 `go_package` | 导入原类型。修改公共 options 时找出所有使用方重新生成 |
 
-用 `git grep -n -E '^service |^import |^option go_package' -- 'pb/*.proto'` 确认归属。生成器按 proto 中的服务名落盘，一个文件最多一个服务，只支持一元 RPC。不要把业务包反向引入 infra 来获取调用方类型。
+用 `git grep -n -E '^service |^import |^option go_package' -- 'pb/*.proto'` 确认归属。生成器按 proto 中的服务名落盘，一个文件最多一个服务，支持一元 RPC 和内部服务端流。不要把业务包反向引入 infra 来获取调用方类型。
+
+内部服务端流参考 [WatchStream 契约](../../../../pb/infra/metakv/api.proto) 和 [手写实现](../../../../infra/service/metakv/watch.go)。服务方法接收 `ctx, req, send`，检查取消和每次发送的错误。生成的客户端返回 Receiver，打开成功后用 `defer receiver.Close()` 释放，按调用方 context 控制寿命。LittleRPC v0.6.0 的 DATA 帧上限为 32 KiB，按编码后的大小设计分片。当前不支持流经 HTTP 网关、客户端流、双向流或一元 `map_status_errors` 应用于流。
 
 ## 定义与生成
 

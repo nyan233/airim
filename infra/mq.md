@@ -34,7 +34,7 @@ flowchart TB
         E --> Q["保留历史的磁盘队列"]
         E --> J["PB 状态日志：完成记录与进度原子提交"]
     end
-    API <-->|配置 CAS / 长轮询| MK["metakv"]
+    API <-->|配置 CAS / WatchStream| MK["metakv"]
     API -.->|查询任务地址| DNS["Swarm DNS"]
     D -.->|查询消费者任务地址| DNS
     D -->|littlerpc / headers 透传| C["业务消费者"]
@@ -76,7 +76,7 @@ Topic 决定物理日志数量、写入策略和投递模式。订阅指定目�
 | Subscription | `subscription_id`、`topic`、`target_service`、`target_method`、`timeout_ms`、重试退避、启用状态 |
 | 配置状态 | `desired_version`、各节点 `applied_version`、应用状态和失败原因 |
 
-配置通过 MQ 管理 RPC 写入 metakv，工具和管理平台不直接修改底层 key。首版将 topic、订阅、配置审计和操作幂等记录保存在同一个 `/airim/mq/catalog` key，使用单 key CAS 和长轮询，避免依赖前缀 watch 或跨 key 事务。以后若按资源拆成多个 key，需要设计配置目录及可恢复协调流程。名称规范化并拒绝路径分隔符注入。
+配置通过 MQ 管理 RPC 写入 metakv，工具和管理平台不直接修改底层 key。首版将 topic、订阅、配置审计和操作幂等记录保存在同一个 `/airim/mq/catalog` key，使用单 key CAS 和流式订阅，避免依赖前缀 watch 或跨 key 事务。以后若按资源拆成多个 key，需要设计配置目录及可恢复协调流程。名称规范化并拒绝路径分隔符注入。
 
 更新和删除携带 `expected_version`，由 MQ 按 metakv 的下一版本规则执行条件写，冲突返回当前版本。配置持久化成功表示期望配置已保存，响应与查询分别给出应用进度，不能把保存成功等同于所有投递节点已应用。重启重新读取配置；watch 历史截断后重新读取快照。
 
