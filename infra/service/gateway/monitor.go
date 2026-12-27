@@ -111,7 +111,7 @@ func (m *monitorAccess) validCallback(r *http.Request) bool {
 	return single(h, "Origin") == "https://"+m.host
 }
 
-func (m *monitorAccess) onResponse(w http.ResponseWriter, r *http.Request, method string, data []byte, now time.Time) {
+func (m *monitorAccess) onResponse(headers http.Header, r *http.Request, method string, data []byte, now time.Time) {
 	if method != "Login" && method != "ChangePassword" && method != "Logout" {
 		return
 	}
@@ -140,7 +140,7 @@ func (m *monitorAccess) onResponse(w http.ResponseWriter, r *http.Request, metho
 		c.Value = base64.RawURLEncoding.EncodeToString(m.seal.Seal(nil, nil, plain, []byte(m.host)))
 		c.MaxAge = int(result.Expires - now.Unix())
 	}
-	http.SetCookie(w, c)
+	headers.Add("Set-Cookie", c.String())
 }
 
 func (m *monitorAccess) session(r *http.Request, now time.Time) string {

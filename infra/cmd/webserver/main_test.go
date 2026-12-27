@@ -1,11 +1,71 @@
 package main
 
 import (
+	"bytes"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+func TestSiteListener(t *testing.T) {
+	dir := t.TempDir()
+	data := bytes.Repeat([]byte("static content\n"), 12000)
+	for name, body := range map[string][]byte{"index.html": data, "app.js": data, "app.js.br": []byte("brotli")} {
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := sites{Sites: []*site{{Host: "im", Prefix: "/static/im/", Root: dir}}}
+	defer s.close()
+	if err := s.validate(); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := listenSites("127.0.0.1:0", &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true, MaxConnsPerHost: 1}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	fetch := func(method, path string, headers http.Header, status int, body []byte) http.Header {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), method, "http://"+srv.Addrs()[0].String()+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "im"
+		if headers != nil {
+			req.Header = headers
+		}
+		rsp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rsp.Body.Close()
+		got, err := io.ReadAll(rsp.Body)
+		if err != nil || rsp.StatusCode != status || !bytes.Equal(got, body) {
+			t.Fatalf("%s %s: status=%d bytes=%d error=%v", method, path, rsp.StatusCode, len(got), err)
+		}
+		return rsp.Header
+	}
+	const path = "/static/im/app.js?v=1"
+	h := fetch("GET", path, nil, 200, data)
+	if h.Get("ETag") == "" || h.Get("Content-Type") != "text/javascript; charset=utf-8" {
+		t.Fatal(h)
+	}
+	fetch("HEAD", path, nil, 200, nil)
+	fetch("GET", path, http.Header{"If-None-Match": {h.Get("ETag")}}, 304, nil)
+	fetch("GET", path, http.Header{"Range": {"bytes=8-21"}}, 206, data[8:22])
+	h = fetch("GET", path, http.Header{"Accept-Encoding": {"br"}}, 200, []byte("brotli"))
+	if h.Get("Content-Encoding") != "br" {
+		t.Fatal(h)
+	}
+	fetch("GET", "/healthz", nil, 204, nil)
+}
 
 func TestSites(t *testing.T) {
 	var s sites

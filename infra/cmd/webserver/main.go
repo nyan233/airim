@@ -21,8 +21,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nyan233/ddio"
-	dhttp "github.com/nyan233/ddio/http"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -257,7 +255,7 @@ func run() error {
 	if err = handler.validate(); err != nil {
 		return err
 	}
-	server, err := dhttp.NewServer(dhttp.ServerConfig{Engine: ddio.EngineConfig{MultiAddr: []string{*addr}}, Handler: &handler, IdleTimeout: time.Minute})
+	server, err := listenSites(*addr, &handler)
 	if err != nil {
 		return err
 	}

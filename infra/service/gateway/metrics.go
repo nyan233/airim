@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/nyan233/airim/infra/metrics"
+	dhttp "github.com/nyan233/ddio/http"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -30,21 +32,22 @@ func (m *gatewayMetrics) observe(route string, status int, duration time.Duratio
 	}
 }
 
-func (g *gateway) monitoredHandler(ctx context.Context) http.Handler {
+func (g *gateway) monitoredHandler(ctx context.Context) dhttp.Handler {
 	registry := metrics.Registry(ctx)
 	if registry == nil {
-		return g
+		return g.handle
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-		data, err := metrics.Text(registry)
-		if err != nil {
-			http.Error(w, "cannot gather metrics", http.StatusInternalServerError)
+	return func(c *dhttp.Ctx) {
+		path, _, _ := bytes.Cut(c.Target(), []byte("?"))
+		if string(path) != "/metrics" || (string(c.Method()) != http.MethodGet && string(c.Method()) != http.MethodHead) {
+			g.handle(c)
 			return
 		}
-		w.Header().Set("Content-Type", metrics.ContentType)
-		_, _ = w.Write(data)
-	})
-	mux.Handle("/", g)
-	return mux
+		data, err := metrics.Text(registry)
+		if err != nil {
+			_ = c.Reply(http.StatusInternalServerError, "text/plain; charset=utf-8", []byte("cannot gather metrics\n"))
+			return
+		}
+		_ = c.Reply(http.StatusOK, metrics.ContentType, data)
+	}
 }

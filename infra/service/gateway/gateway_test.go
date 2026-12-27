@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,24 @@ import (
 )
 
 type limiterFunc func(context.Context, string, string, routeRecord) (time.Duration, error)
+
+// Route unit tests use httptest requests. The listener tests exercise the
+// native ddio framing, borrowed buffers and actual network responses.
+func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		panic(err)
+	}
+	var out gatewayResponse
+	g.route(&out, r, body)
+	for k, values := range out.header {
+		w.Header()[k] = values
+	}
+	w.WriteHeader(out.status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(out.body)
+	}
+}
 
 func (f limiterFunc) take(ctx context.Context, route, subject string, record routeRecord) (time.Duration, error) {
 	return f(ctx, route, subject, record)

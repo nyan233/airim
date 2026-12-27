@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	randv2 "math/rand/v2"
 	"net/http"
@@ -19,9 +18,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nyan233/airim/infra/internal/httpentry"
 	"github.com/nyan233/airim/infra/rpc"
 	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
 	"github.com/nyan233/airim/infra/session"
+	dhttp "github.com/nyan233/ddio/http"
 	jsoncodec "github.com/nyan233/jjs-go"
 )
 
@@ -64,13 +65,30 @@ func newGateway(methods string, catalog *catalog, limiter requestLimiter, discov
 	return g, nil
 }
 
-func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (g *gateway) handle(c *dhttp.Ctx) {
+	r, err := httpentry.Request(c)
+	if err != nil {
+		_ = c.Reply(http.StatusBadRequest, "", nil)
+		return
+	}
+	// Keep the borrowed body in this callback through the synchronous RPC.
+	var out gatewayResponse
+	g.route(&out, r, c.Body())
+	if err := httpentry.AddHeaders(c, out.header); err != nil {
+		_ = c.Reply(http.StatusInternalServerError, "", nil)
+		return
+	}
+	_ = c.Reply(out.status, out.header.Get("Content-Type"), out.body)
+}
+
+func (g *gateway) route(responder *gatewayResponse, r *http.Request, body []byte) {
 	started := time.Now()
-	responder := &statusWriter{ResponseWriter: w}
+	responder.header = make(http.Header)
+	responder.status = http.StatusOK
 	requestID := requestID(r)
-	responder.Header().Set("X-Request-ID", requestID)
+	responder.header.Set("X-Request-ID", requestID)
 	// RPC responses can contain session tokens, file grants and decryption keys.
-	responder.Header().Set("Cache-Control", "no-store")
+	responder.header.Set("Cache-Control", "no-store")
 	ctx, err := rpc.StartRootCall(r.Context(), ServiceName, requestID)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "start gateway trace", "req_id", requestID, "error", err)
@@ -83,12 +101,12 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var logErr error
 	defer func() {
 		elapsed := time.Since(started)
-		g.metrics.observe(metricRoute, responder.statusCode(), elapsed)
+		g.metrics.observe(metricRoute, responder.status, elapsed)
 		attrs := []any{
 			"module", "http",
 			"http_method", r.Method,
 			"http_path", r.URL.Path,
-			"http_status", responder.statusCode(),
+			"http_status", responder.status,
 			"start_time", started.UTC().Format(time.RFC3339Nano),
 			"duration_ms", float64(elapsed) / float64(time.Millisecond),
 			"remote_addr", r.RemoteAddr,
@@ -128,24 +146,18 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	metricRoute = route
 	if binding != nil {
 		if r.Method != binding.Method {
-			responder.Header().Set("Allow", binding.Method)
+			responder.header.Set("Allow", binding.Method)
 			writeError(responder, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 	} else if r.Method != http.MethodPost {
-		responder.Header().Set("Allow", http.MethodPost)
+		responder.header.Set("Allow", http.MethodPost)
 		writeError(responder, http.StatusMethodNotAllowed, "method must be POST")
 		return
 	}
 	service, method, _ = strings.Cut(route, "/")
-	body, err := io.ReadAll(http.MaxBytesReader(responder, r.Body, maxRequestBody))
-	if err != nil {
-		var limitErr *http.MaxBytesError
-		if errors.As(err, &limitErr) {
-			writeError(responder, http.StatusRequestEntityTooLarge, "request body is too large")
-			return
-		}
-		writeError(responder, http.StatusBadRequest, "could not read request body")
+	if len(body) > maxRequestBody {
+		writeError(responder, http.StatusRequestEntityTooLarge, "request body is too large")
 		return
 	}
 	if binding == nil {
@@ -185,7 +197,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if retry > 0 {
 		seconds := (retry + time.Second - 1) / time.Second
-		responder.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+		responder.header.Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
 		writeGatewayStatus(responder, http.StatusTooManyRequests, gatewaypb.ErrorCode_GATEWAY_RATE_LIMITED, "rate limit exceeded")
 		return
 	}
@@ -231,8 +243,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(responder, http.StatusBadGateway, "upstream request failed")
 		return
 	}
-	responder.Header().Set("Content-Type", "application/json")
-	responder.Header().Set("Content-Length", strconv.Itoa(len(response)))
+	responder.header.Set("Content-Type", "application/json")
 	// A successful HTTP exchange can carry an unsuccessful business result.
 	if bytes.Contains(response, []byte(`"status"`)) {
 		var envelope struct {
@@ -243,9 +254,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if g.monitor != nil && service == "admin" && responder.errorCode == 0 {
-		g.monitor.onResponse(responder, r, method, response, time.Now())
+		g.monitor.onResponse(responder.header, r, method, response, time.Now())
 	}
-	_, _ = responder.Write(response)
+	responder.body = response
 }
 
 func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot, service string) (string, error) {
@@ -266,34 +277,13 @@ func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot
 	return addresses[randv2.IntN(len(addresses))], nil
 }
 
-// statusWriter records the status code for the access log while delegating to
-// the real ResponseWriter.
-type statusWriter struct {
-	http.ResponseWriter
+// gatewayResponse is submitted once, after routing and any cookie updates.
+type gatewayResponse struct {
+	header      http.Header
+	body        []byte
 	status      int
 	errorSource string
 	errorCode   int32
-}
-
-func (w *statusWriter) WriteHeader(status int) {
-	if w.status == 0 {
-		w.status = status
-	}
-	w.ResponseWriter.WriteHeader(status)
-}
-
-func (w *statusWriter) Write(body []byte) (int, error) {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
-	return w.ResponseWriter.Write(body)
-}
-
-func (w *statusWriter) statusCode() int {
-	if w.status == 0 {
-		return http.StatusOK
-	}
-	return w.status
 }
 
 // requestID reuses a well-formed inbound X-Request-ID, or generates one so a
@@ -309,7 +299,7 @@ func requestID(r *http.Request) string {
 	return strconv.FormatInt(time.Now().UnixNano(), 16)
 }
 
-func writeError(w http.ResponseWriter, status int, message string) {
+func writeError(w *gatewayResponse, status int, message string) {
 	body, err := jsoncodec.Marshal(struct {
 		Error string `json:"error"`
 	}{Error: message})
@@ -317,12 +307,11 @@ func writeError(w http.ResponseWriter, status int, message string) {
 		body = []byte(`{"error":"gateway error"}`)
 		status = http.StatusInternalServerError
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
+	w.header.Set("Content-Type", "application/json")
+	w.status, w.body = status, body
 }
 
-func writeGatewayStatus(w *statusWriter, status int, code gatewaypb.ErrorCode, message string) {
+func writeGatewayStatus(w *gatewayResponse, status int, code gatewaypb.ErrorCode, message string) {
 	w.errorSource, w.errorCode = ServiceName, int32(code)
 	body, err := jsoncodec.Marshal(struct {
 		Status *gatewaypb.Status `json:"status"`
@@ -331,7 +320,6 @@ func writeGatewayStatus(w *statusWriter, status int, code gatewaypb.ErrorCode, m
 		writeError(w, http.StatusInternalServerError, "gateway error")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
+	w.header.Set("Content-Type", "application/json")
+	w.status, w.body = status, body
 }

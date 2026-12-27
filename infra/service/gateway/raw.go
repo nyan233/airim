@@ -163,7 +163,7 @@ func rawResponseHeaders(b *httpBinding, r *rawhttp.RawRsp) (http.Header, bool) {
 	return h, true
 }
 
-func (g *gateway) forwardRaw(ctx context.Context, w *statusWriter, r *http.Request, b *httpBinding, address, service, method string, body []byte) {
+func (g *gateway) forwardRaw(ctx context.Context, w *gatewayResponse, r *http.Request, b *httpBinding, address, service, method string, body []byte) {
 	req, err := rawRequest(r, b, body)
 	if err != nil {
 		writeError(w, 400, "invalid HTTP metadata")
@@ -198,10 +198,7 @@ func (g *gateway) forwardRaw(ctx context.Context, w *statusWriter, r *http.Reque
 		}
 	}
 	for key, values := range h {
-		w.Header()[key] = values
+		w.header[key] = values
 	}
-	w.WriteHeader(int(out.HttpCode))
-	if len(out.Body) > 0 && r.Method != http.MethodHead {
-		_, _ = w.Write(out.Body)
-	}
+	w.status, w.body = int(out.HttpCode), out.Body
 }

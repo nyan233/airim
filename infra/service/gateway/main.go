@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -69,7 +69,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	proxy.registerMetrics(ctx)
-	var handler http.Handler = proxy
+	handler := proxy.handle
 	if os.Getenv("AIRIM_GATEWAY_METRICS") == "1" {
 		handler = proxy.monitoredHandler(ctx)
 	}
@@ -105,18 +105,17 @@ func (c *catalog) refresh(ctx context.Context) {
 // ddio.Stop closes active sockets. Stop admitting work first so an in-flight
 // RPC can finish before the HTTP transport and the Valkey clients go away.
 type drainingHandler struct {
-	handler http.Handler
+	handler dhttp.Handler
 	mu      sync.Mutex
 	active  int
 	drained chan struct{}
 }
 
-func (h *drainingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *drainingHandler) handle(c *dhttp.Ctx) {
 	h.mu.Lock()
 	if h.drained != nil {
 		h.mu.Unlock()
-		w.Header().Set("Connection", "close")
-		writeError(w, http.StatusServiceUnavailable, "gateway is shutting down")
+		_ = c.Reply(503, "application/json", []byte(`{"error":"gateway is shutting down"}`))
 		return
 	}
 	h.active++
@@ -129,7 +128,7 @@ func (h *drainingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		h.mu.Unlock()
 	}()
-	h.handler.ServeHTTP(w, r)
+	h.handler(c)
 }
 
 func (h *drainingHandler) drain() {
@@ -145,19 +144,27 @@ func (h *drainingHandler) drain() {
 	}
 }
 
-func listenHTTP(addr string, handler http.Handler) (*dhttp.Server, error) {
+func listenHTTP(addr string, handler dhttp.Handler) (*dhttp.Server, error) {
 	return dhttp.NewServer(dhttp.ServerConfig{
-		Engine:         ddio.EngineConfig{MultiAddr: []string{addr}},
+		// ddio/http dispatches each local request in its own goroutine.
+		// v0.3.1 limits EpollOneShot to the incompatible OnData worker mode.
+		Engine: ddio.EngineConfig{
+			MultiAddr: []string{addr},
+			Reactors:  max(1, runtime.NumCPU()/2),
+		},
 		Handler:        handler,
 		MaxHeaderBytes: 64 << 10,
+		// Keep one overflow byte for the gateway's JSON 413 response.
+		// Larger bodies are rejected by ddio before dispatch.
+		MaxBodyBytes:   maxRequestBody + 1,
 		RequestTimeout: 30 * time.Second,
 		IdleTimeout:    time.Minute,
 	})
 }
 
-func serveHTTP(ctx context.Context, addr string, handler http.Handler) error {
+func serveHTTP(ctx context.Context, addr string, handler dhttp.Handler) error {
 	h := &drainingHandler{handler: handler}
-	server, err := listenHTTP(addr, h)
+	server, err := listenHTTP(addr, h.handle)
 	if err != nil {
 		return err
 	}

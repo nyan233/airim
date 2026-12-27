@@ -61,7 +61,7 @@ func TestRawHTTPBinding(t *testing.T) {
 		r.Headers = []*rawhttp.RawHeader{{Name: "Set-Cookie", Value: "a=1"}, {Name: "Set-Cookie", Value: "b=2"}}
 		return nil
 	}
-	srv, err := listenHTTP("127.0.0.1:0", g)
+	srv, err := listenHTTP("127.0.0.1:0", g.handle)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestMonitorLoginAndForwardAuth(t *testing.T) {
 	login.Header.Set("X-Forwarded-Proto", "https")
 	respond := func(method, data string) []*http.Cookie {
 		w := httptest.NewRecorder()
-		g.monitor.onResponse(w, login, method, []byte(data), now)
+		g.monitor.onResponse(w.Header(), login, method, []byte(data), now)
 		return w.Result().Cookies()
 	}
 	if len(respond("Login", `{"status":{"code":10001}}`)) != 0 {

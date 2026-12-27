@@ -15,7 +15,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.7.5
 	github.com/lesismal/fib v1.13.0
-	github.com/nyan233/ddio v0.2.1
+	github.com/nyan233/ddio v0.3.1
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.5.1
 	github.com/nyan233/sokv v0.0.0-20261211113428-86bb2139134f
