@@ -10,6 +10,7 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/metakv/client/pb"
 	lrpcctx "github.com/nyan233/littlerpc/core/common/context"
+	"github.com/nyan233/littlerpc/core/stream"
 )
 
 // ServiceName is the service name declared in protobuf.
@@ -42,6 +43,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Put", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Delete", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Watch", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "WatchStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -60,4 +62,8 @@ func (m *rpcHandlers) Delete(ctx *lrpcctx.Context, req *pb.DeleteRequest) (*pb.W
 
 func (m *rpcHandlers) Watch(ctx *lrpcctx.Context, req *pb.WatchRequest) (*pb.WatchResponse, error) {
 	return m.server.Watch(ctx, req)
+}
+
+func (m *rpcHandlers) WatchStream(ctx *lrpcctx.Context, out *stream.Sender[pb.WatchFrame], req *pb.WatchRequest) error {
+	return rpc.ServeStream(ctx, out, req, m.server.WatchStream)
 }

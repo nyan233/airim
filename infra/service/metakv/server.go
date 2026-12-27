@@ -33,6 +33,7 @@ type Server struct {
 	db             *sokv.DB
 	writes         chan struct{}
 	watchSlots     chan struct{}
+	watchStreams   atomic.Int64
 	writeConflicts atomic.Uint64
 	watchBusy      atomic.Uint64
 	mu             sync.Mutex
@@ -149,31 +150,13 @@ func (s *Server) Watch(ctx context.Context, req *pb.WatchRequest) (*pb.WatchResp
 		return s.eventsAfter(ctx, key, req.GetAfterVersion())
 	}
 
-	s.mu.Lock()
-	entry := s.signals[key]
-	if entry == nil {
-		entry = &notification{changed: make(chan struct{})}
-		s.signals[key] = entry
-	}
-	entry.readers++
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		entry.readers--
-		if entry.readers == 0 {
-			delete(s.signals, key)
-		}
-	}()
-
+	entry, release := s.observe(key)
+	defer release()
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	var waiting bool
 	for {
-		s.mu.Lock()
-		changed := entry.changed
-		s.mu.Unlock()
-
+		changed := s.changed(entry)
 		result, err := s.eventsAfter(ctx, key, req.GetAfterVersion())
 		if err != nil || result.CompactedBefore != 0 || len(result.Events) != 0 {
 			return result, err
@@ -196,6 +179,33 @@ func (s *Server) Watch(ctx context.Context, req *pb.WatchRequest) (*pb.WatchResp
 			return nil, ctx.Err()
 		}
 	}
+}
+
+func (s *Server) observe(key string) (*notification, func()) {
+	s.mu.Lock()
+	entry := s.signals[key]
+	if entry == nil {
+		entry = &notification{changed: make(chan struct{})}
+		s.signals[key] = entry
+	}
+	entry.readers++
+	s.mu.Unlock()
+	return entry, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		entry.readers--
+		if entry.readers == 0 {
+			delete(s.signals, key)
+		}
+	}
+}
+
+// Capture the signal before opening the read snapshot. A later commit is
+// either visible in that snapshot or closes the captured channel.
+func (s *Server) changed(entry *notification) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return entry.changed
 }
 
 func (s *Server) signal(key string) {
