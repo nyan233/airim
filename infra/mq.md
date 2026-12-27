@@ -37,7 +37,7 @@ flowchart TB
     API <-->|配置 CAS / WatchStream| MK["metakv"]
     API -.->|查询任务地址| DNS["Swarm DNS"]
     D -.->|查询消费者任务地址| DNS
-    D -->|littlerpc / headers 透传| C["业务消费者"]
+    D -->|普通 RPC 单条或批量投递 / headers 透传| C["业务消费者"]
     Q --> V[("MQ 数据卷")]
     J --> V
 ```
