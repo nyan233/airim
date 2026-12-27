@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package airim.metakv;
 
+import "common/error.proto";
 import "options/method.proto";
 
 option go_package = "github.com/nyan233/airim/infra/service/metakv/client/pb";
@@ -17,8 +18,14 @@ service metakv {
   rpc Delete(DeleteRequest) returns (WriteResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
+  // One batch for existing unary callers. New subscriptions use WatchStream.
   rpc Watch(WatchRequest) returns (WatchResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+  }
+  // Replay from after_version, then push committed changes until canceled.
+  rpc WatchStream(WatchRequest) returns (stream WatchFrame) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "watch.go";
   }
 }
 
@@ -52,6 +59,7 @@ message WriteResponse {
 message WatchRequest {
   string key = 1;
   uint64 after_version = 2;
+  // Only applies to the unary Watch method.
   uint32 max_wait_ms = 3;
 }
 
@@ -67,4 +75,15 @@ message WatchResponse {
   uint64 compacted_before = 2;
   // Retry after a delay if all long-poll slots are currently occupied.
   bool busy = 3;
+}
+
+message WatchFrame {
+  // A non-success status or a nonzero compacted_before terminates the stream.
+  airim.common.Status status = 1;
+  uint64 compacted_before = 2;
+  // Consecutive fragments of one version carry slices of event.value.
+  // Empty puts and deletes each take one frame with both lengths zero.
+  Event event = 3;
+  uint32 value_size = 4;
+  uint32 offset = 5;
 }

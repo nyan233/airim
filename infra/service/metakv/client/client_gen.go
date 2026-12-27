@@ -7,6 +7,7 @@ import (
 	"context"
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/infra/service/metakv/client/pb"
+	"github.com/nyan233/littlerpc/core/stream"
 )
 
 // Client calls the service at the given address or via service discovery.
@@ -61,4 +62,9 @@ func (c *Client) Watch(ctx context.Context, req *pb.WatchRequest) (*pb.WatchResp
 		return nil, err
 	}
 	return response, nil
+}
+
+// WatchStream opens a server stream. Close the receiver when done.
+func (c *Client) WatchStream(ctx context.Context, req *pb.WatchRequest) (*stream.Receiver[pb.WatchFrame], error) {
+	return rpc.OpenServerStream[pb.WatchFrame](ctx, c.addr, "metakv", "WatchStream", req, c.codec)
 }
