@@ -114,7 +114,7 @@ class ShellConversationList extends StatelessWidget {
                         child: Avatar(
                           m.title(c, context.l10n),
                           group: c.groupId.isNotEmpty,
-                          size: 40,
+                          size: 52,
                           url:
                               greeting?.avatarUrl ??
                               m.profiles['${c.peerId}']?.avatarUrl,
@@ -327,7 +327,7 @@ class ShellContactList extends StatelessWidget {
         child: Avatar(
           m.title(c, context.l10n),
           group: c.groupId.isNotEmpty,
-          size: 36,
+          size: mobile ? 48 : 44,
           url: m.profiles['${c.peerId}']?.avatarUrl,
         ),
       ),

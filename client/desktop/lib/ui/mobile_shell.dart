@@ -319,15 +319,22 @@ class _MobileHomeState extends State<_MobileHome> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         children: [
           ListTile(
-            leading: Avatar(
-              model.myName,
-              url: model.state.session.profile.avatarUrl,
-              size: 52,
-            ),
-            title: Text(
-              model.myName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            title: Row(
+              children: [
+                Avatar(
+                  model.myName,
+                  url: model.state.session.profile.avatarUrl,
+                  size: 68,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    model.myName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showUserSettings(context, model),

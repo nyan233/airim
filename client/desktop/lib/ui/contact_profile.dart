@@ -165,7 +165,7 @@ class _ProfileState extends State<_Profile> {
               children: [
                 Row(
                   children: [
-                    Avatar(p.name, url: p.avatarUrl, size: 64),
+                    Avatar(p.name, url: p.avatarUrl, size: 80),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(

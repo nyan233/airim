@@ -206,13 +206,13 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 tooltip: context.l10n.changeAvatar,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 52,
-                  height: 52,
+                  width: 84,
+                  height: 84,
                 ),
                 onPressed: loading || saving || editingAvatar
                     ? null
                     : editAvatar,
-                icon: Avatar(widget.model.myName, url: avatarUrl, size: 48),
+                icon: Avatar(widget.model.myName, url: avatarUrl, size: 80),
               ),
               const SizedBox(width: 16),
               Expanded(

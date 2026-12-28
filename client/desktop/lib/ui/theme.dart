@@ -170,7 +170,7 @@ class Avatar extends StatelessWidget {
     this.name, {
     super.key,
     this.group = false,
-    this.size = 44,
+    this.size = 48,
     this.url,
   });
   @override

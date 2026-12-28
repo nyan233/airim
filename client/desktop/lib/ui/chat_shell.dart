@@ -188,10 +188,11 @@ class _ChatShellState extends State<_DesktopChatShell>
                         const SizedBox(height: 20),
                         IconButton(
                           tooltip: context.l10n.editProfile,
+                          padding: const EdgeInsets.all(4),
                           onPressed: () => showUserSettings(context, m),
                           icon: Avatar(
                             m.myName,
-                            size: 38,
+                            size: 48,
                             url: m.state.session.profile.avatarUrl,
                           ),
                         ),

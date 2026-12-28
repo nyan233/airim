@@ -293,7 +293,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     child: Avatar(
                       m.title(c, context.l10n),
                       group: c.groupId.isNotEmpty,
-                      size: widget.mobile ? 32 : 36,
+                      size: 44,
                       url: m.profiles['${c.peerId}']?.avatarUrl,
                     ),
                   ),
@@ -818,7 +818,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
                   : context.l10n.userId(e.senderId));
-    final avatarSize = widget.mobile ? 28.0 : 33.0;
+    const avatarSize = 44.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
     final content = GestureDetector(
       onSecondaryTapUp: (details) => messageActions(e, details.globalPosition),

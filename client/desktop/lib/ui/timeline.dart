@@ -619,7 +619,7 @@ class _TimelinePageState extends State<TimelinePage> {
         children: [
           InkWell(
             onTap: allowOpen ? person : null,
-            child: Avatar(name, url: api.avatar(p.authorId), size: 40),
+            child: Avatar(name, url: api.avatar(p.authorId), size: 48),
           ),
           const SizedBox(width: 12),
           Expanded(
