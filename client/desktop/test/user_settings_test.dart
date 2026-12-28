@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:airim_desktop/ui/user_settings.dart';
 import 'package:file_selector/file_selector.dart';
@@ -104,6 +105,46 @@ void main() {
       expect(model.state.session.profile.name, '原昵称');
     },
   );
+
+  testWidgets('English profile fits a 320dp phone with the default test font', (
+    tester,
+  ) async {
+    final model = SettingsModel();
+    addTearDown(model.shutdown);
+    var picked = false;
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ProfileEditor(
+              model: model,
+              pickAvatar: () async {
+                picked = true;
+                return null;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(Avatar)), const Size.square(80));
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(
+      tester.getSize(find.text(en.accountLabel('demo'))).width,
+      greaterThan(0),
+    );
+    await tester.tap(find.text(en.changeAvatar));
+    await tester.pumpAndSettle();
+    expect(picked, isTrue);
+  });
 
   testWidgets('Profile save failure retains edits and can retry', (
     tester,

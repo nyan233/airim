@@ -216,18 +216,26 @@ class _ProfileEditorState extends State<ProfileEditor> {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Text(
-                  context.l10n.accountLabel(account),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.accountLabel(account),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 13),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onPressed: loading || saving || editingAvatar
+                          ? null
+                          : editAvatar,
+                      child: Text(context.l10n.changeAvatar),
+                    ),
+                  ],
                 ),
-              ),
-              TextButton(
-                onPressed: loading || saving || editingAvatar
-                    ? null
-                    : editAvatar,
-                child: Text(context.l10n.changeAvatar),
               ),
             ],
           ),
