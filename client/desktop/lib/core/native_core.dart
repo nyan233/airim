@@ -55,6 +55,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
   final StateHost _host;
   final String _library;
   late final int _handle;
+  late final String httpDNSImageOrigin;
   NativeCore._(this._host, this._library);
 
   @override
@@ -93,8 +94,12 @@ class NativeCore implements ClientCore, FailedMessageSource {
     String gateway,
     String state, {
     String proxyAddress = '',
+    String tencentHTTPDNSToken = '',
   }) async {
-    if (proxyAddress.contains('\u0000')) throw const FormatException();
+    if (proxyAddress.contains('\u0000') ||
+        tencentHTTPDNSToken.contains('\u0000')) {
+      throw const FormatException();
+    }
     final (host, callback, initial) = await StateHost.open(library, state);
     final core = NativeCore._(host, library);
     final ready = Completer<void>();
@@ -103,6 +108,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
       if (m[0] == 'ready') {
         core._worker = m[1] as SendPort;
         core._handle = m[2] as int;
+        core.httpDNSImageOrigin = m[3] as String;
         ready.complete();
       } else if (m[0] == 'openError') {
         ready.completeError(StateError(m[1] as String));
@@ -126,6 +132,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
         initial,
         callback,
         proxyAddress,
+        tencentHTTPDNSToken.trim(),
       ]);
       await ready.future;
       // A slow history or upload invocation must not block incoming calls.
@@ -190,7 +197,7 @@ class NativeCore implements ClientCore, FailedMessageSource {
         _handle,
         data,
       ),
-      'runtime/ProxyAvatar' => await _avatarCall(data),
+      'runtime/ProxyAvatar' || 'runtime/PublicImage' => await _avatarCall(data),
       'runtime/TestProxy' ||
       'runtime/SetProxy' => await _independentCall(_library, _handle, data),
       _ => await _send('call', data) as List<int>,
@@ -255,6 +262,32 @@ typedef _ProxyOpenN =
     );
 typedef _ProxyOpenD =
     int Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint8>,
+      int,
+      Pointer<NativeFunction<StateCallback>>,
+      int,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _NetworkOpenN =
+    Int32 Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<NativeFunction<StateCallback>>,
+      UintPtr,
+      Pointer<Uint64>,
+      Pointer<Pointer<Uint8>>,
+      Pointer<Size>,
+    );
+typedef _NetworkOpenD =
+    int Function(
+      Pointer<Utf8>,
       Pointer<Utf8>,
       Pointer<Utf8>,
       Pointer<Uint8>,
@@ -390,6 +423,10 @@ void _nativeWorker(List<Object> args) {
     final proxy = proxyAddress.isEmpty
         ? nullptr.cast<Utf8>()
         : proxyAddress.toNativeUtf8();
+    final dnsToken = args[6] as String;
+    final token = dnsToken.isEmpty
+        ? nullptr.cast<Utf8>()
+        : dnsToken.toNativeUtf8();
     final gateway = (args[2] as String).toNativeUtf8();
     final initial = args[3] as Uint8List;
     final state = initial.isEmpty
@@ -403,9 +440,26 @@ void _nativeWorker(List<Object> args) {
     );
     final handlePointer = calloc<Uint64>();
     late int handle;
+    late String imageOrigin;
     try {
-      output(
-        (out, size) => proxy == nullptr
+      final response = output((out, size) {
+        if (token != nullptr) {
+          return lib.lookupFunction<_NetworkOpenN, _NetworkOpenD>(
+            'AirimOpenWithNetwork',
+          )(
+            gateway,
+            proxy,
+            token,
+            state,
+            initial.length,
+            callback,
+            0,
+            handlePointer,
+            out,
+            size,
+          );
+        }
+        return proxy == nullptr
             ? open(
                 gateway,
                 state,
@@ -428,12 +482,14 @@ void _nativeWorker(List<Object> args) {
                 handlePointer,
                 out,
                 size,
-              ),
-      );
+              );
+      });
+      imageOrigin = utf8.decode(response);
       handle = handlePointer.value;
     } finally {
       calloc.free(gateway);
       if (proxy != nullptr) calloc.free(proxy);
+      if (token != nullptr) calloc.free(token);
       if (state != nullptr) {
         calloc.free(state);
       }
@@ -458,7 +514,7 @@ void _nativeWorker(List<Object> args) {
         parent.send(['error', m[1], e.toString()]);
       }
     });
-    parent.send(['ready', commands.sendPort, handle]);
+    parent.send(['ready', commands.sendPort, handle, imageOrigin]);
   } catch (e) {
     parent.send(['openError', e.toString()]);
   }

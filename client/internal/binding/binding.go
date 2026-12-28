@@ -47,6 +47,10 @@ func (c *Client) Close() error {
 	return c.runtime.Close()
 }
 
+func (c *Client) HTTPDNSImageOrigin() string {
+	return c.runtime.HTTPDNSImageOrigin()
+}
+
 func (c *Client) Call(data []byte) ([]byte, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -132,12 +136,16 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 			return &emptypb.Empty{}, c.runtime.TestProxy(ctx, input.Address)
 		}
 		return &emptypb.Empty{}, c.runtime.SetProxy(input.Address)
-	case "runtime/ProxyAvatar":
+	case "runtime/ProxyAvatar", "runtime/PublicImage":
 		input := new(pb.RuntimeAvatarRequest)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {
 			return nil, err
 		}
-		data, err := c.runtime.ProxyAvatar(ctx, input.Url)
+		download := c.runtime.ProxyAvatar
+		if route == "runtime/PublicImage" {
+			download = c.runtime.PublicImage
+		}
+		data, err := download(ctx, input.Url)
 		return &pb.RuntimeAvatarResponse{Data: data}, err
 	case "runtime/SetActive":
 		input := new(pb.RuntimeActive)

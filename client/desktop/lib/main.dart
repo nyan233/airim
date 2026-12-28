@@ -180,6 +180,9 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         gateway,
         state,
         proxyAddress: proxy?.value.address ?? '',
+        tencentHTTPDNSToken: const String.fromEnvironment(
+          'AIRIM_TENCENT_HTTPDNS_TOKEN',
+        ),
       );
       final next = ChatModel(core, callSettings: callSettings);
       pending = next;

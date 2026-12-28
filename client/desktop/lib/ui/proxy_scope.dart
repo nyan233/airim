@@ -17,14 +17,33 @@ class ProxyScope extends InheritedNotifier<DesktopProxy> {
     required super.child,
   });
 
+  static bool get _desktop =>
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
+
   static ProxyScope? of(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.windows &&
-        defaultTargetPlatform != TargetPlatform.macOS &&
-        defaultTargetPlatform != TargetPlatform.linux) {
-      return null;
-    }
+    if (!_desktop) return null;
     final scope = context.dependOnInheritedWidgetOfExactType<ProxyScope>();
     return scope?.notifier == null ? null : scope;
+  }
+
+  // The mobile host has a core but no desktop proxy settings.
+  static ImageProvider? publicImage(BuildContext context, String url, Uri uri) {
+    final scope = context.dependOnInheritedWidgetOfExactType<ProxyScope>();
+    final core = scope?.core;
+    final address = _desktop ? scope?.notifier?.value.address ?? '' : '';
+    if (address.isNotEmpty) {
+      return core == null ? null : ProxyAvatarImage(core, address, url);
+    }
+    if (core is NativeCore &&
+        core.httpDNSImageOrigin.isNotEmpty &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.origin == core.httpDNSImageOrigin) {
+      return ProxyAvatarImage(core, '', url);
+    }
+    return NetworkImage(url);
   }
 
   @override
@@ -56,7 +75,7 @@ class ProxyAvatarImage extends ImageProvider<ProxyAvatarKey> {
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
       final bytes = await core.invoke(
-        'runtime/ProxyAvatar',
+        address.isEmpty ? 'runtime/PublicImage' : 'runtime/ProxyAvatar',
         RuntimeAvatarRequest(url: url),
       );
       final image = RuntimeAvatarResponse.fromBuffer(bytes);

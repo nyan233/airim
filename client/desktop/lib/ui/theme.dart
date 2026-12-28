@@ -210,12 +210,8 @@ class Avatar extends StatelessWidget {
     if (!group &&
         uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https')) {
-      final proxy = ProxyScope.of(context);
-      final address = proxy?.notifier?.value.address ?? '';
-      if (address.isNotEmpty && proxy?.core == null) return fallback;
-      final ImageProvider provider = address.isEmpty
-          ? NetworkImage(url!)
-          : ProxyAvatarImage(proxy!.core!, address, url!);
+      final provider = ProxyScope.publicImage(context, url!, uri);
+      if (provider == null) return fallback;
       // Share decoded thumbnails between rows instead of caching 4 MiB per
       // 1024px avatar. Keep extra pixels for high-density profile views.
       final pixels = size * MediaQuery.devicePixelRatioOf(context);

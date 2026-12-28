@@ -32,7 +32,30 @@ Future<void> main(List<String> args) async {
       await core.close();
     }
   }
+  // No network access is needed to check the opt-in and restored device.
+  for (final token in ['', 'fixture-only', '']) {
+    final core = await NativeCore.open(
+      library,
+      'https://im.example.com',
+      '${directory.path}/network.pb',
+      tencentHTTPDNSToken: token,
+    );
+    try {
+      final expected = token.isEmpty ? '' : 'https://objects.example.com';
+      if (core.httpDNSImageOrigin != expected) {
+        throw StateError('Unexpected HTTPDNS image origin');
+      }
+      final state = RuntimeState.fromBuffer(
+        await core.invoke('runtime/Snapshot', Empty()),
+      );
+      if (state.gatewayEndpoint != 'https://im.example.com') {
+        throw StateError('HTTPDNS changed the gateway identity');
+      }
+    } finally {
+      await core.close();
+    }
+  }
   stdout.writeln(
-    'PASS: native library load, concurrent requests, persisted device and clean close',
+    'PASS: native library load, concurrent requests, persisted device, HTTPDNS opt-in and clean close',
   );
 }

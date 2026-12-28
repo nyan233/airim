@@ -474,20 +474,15 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   ImageProvider? thumbnail(Attachment a) {
     if (a.key != null || a.thumbnailUrl.isEmpty) return null;
     final uri = Uri.tryParse(a.thumbnailUrl);
-    final proxy = ProxyScope.of(context);
-    final address = proxy?.notifier?.value.address ?? '';
     if (uri == null ||
         !['https', 'http'].contains(uri.scheme) ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
-        uri.hasFragment ||
-        (address.isNotEmpty && proxy?.core == null)) {
+        uri.hasFragment) {
       return null;
     }
-    return address.isEmpty
-        ? NetworkImage(a.thumbnailUrl)
-        : ProxyAvatarImage(proxy!.core!, address, a.thumbnailUrl);
+    return ProxyScope.publicImage(context, a.thumbnailUrl, uri);
   }
 
   Widget videoThumbnail(Attachment a) {
