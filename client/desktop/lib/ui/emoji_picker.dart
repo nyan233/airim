@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
@@ -77,7 +78,7 @@ class EmojiPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: context.l10n.emoji,
-    icon: const Icon(Icons.sentiment_satisfied_alt_outlined),
+    icon: const Icon(LucideIcons.smile),
     onPressed: () async {
       final value = mobile
           ? await showModalBottomSheet<String>(
