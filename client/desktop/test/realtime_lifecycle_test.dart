@@ -1,5 +1,8 @@
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
+import 'package:airim_desktop/generated/common/error.pbenum.dart' as common;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
@@ -7,8 +10,23 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/protobuf.dart';
 
 import 'widget_test.dart' show FakeCore, TestSecrets;
+
+class _SyncCore extends FakeCore {
+  String? failingRoute;
+  VoidCallback? duringSync;
+
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route == 'runtime/Sync') duringSync?.call();
+    if (route == failingRoute) {
+      throw CoreException('user', common.ErrorCode.SYSTEM_ERROR.value, '');
+    }
+    return super.invoke(route, input);
+  }
+}
 
 Future<void> lifecycle(WidgetTester tester, AppLifecycleState state) async {
   tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -20,6 +38,95 @@ Future<void> lifecycle(WidgetTester tester, AppLifecycleState state) async {
 }
 
 void main() {
+  testWidgets(
+    'the next full sync clears only the recovered sync banner',
+    (tester) async {
+      final core = _SyncCore();
+      core.snapshot = RuntimeState(
+        session: user.AuthResponse(
+          sessionToken: 'fixture',
+          profile: user.Profile(id: Int64(7)),
+        ),
+      );
+      final model = ChatModel(core, secretStore: TestSecrets())
+        ..state = core.snapshot.deepCopy();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(model.shutdown);
+        model.dispose();
+      });
+      await tester.pumpWidget(
+        AirimApp(model: model, locale: const Locale('zh')),
+      );
+      await tester.pumpAndSettle();
+      final banner = find.text('服务暂时不可用，请稍后重试。');
+      Future<void> tick() async {
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pumpAndSettle();
+      }
+
+      core.failingRoute = 'runtime/Sync';
+      await tick();
+      expect(banner, findsOneWidget);
+      await model.refresh();
+      await tester.pump();
+      expect(banner, findsOneWidget);
+      core.failingRoute = 'runtime/RefreshContacts';
+      await tick();
+      expect(banner, findsOneWidget);
+      core.failingRoute = null;
+      await tick();
+      expect(banner, findsNothing);
+
+      for (final route in ['runtime/Sync', 'runtime/RefreshContacts', '']) {
+        core.controller.add(
+          RuntimeEvent(
+            kind: EventKind.ERROR,
+            failedRoute: route,
+            error: ServiceError(
+              source: 'user',
+              code: common.ErrorCode.SYSTEM_ERROR.value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(banner, findsOneWidget);
+        await tick();
+        expect(banner, route.isEmpty ? findsOneWidget : findsNothing);
+      }
+      model.dismissError();
+      core.failingRoute = 'runtime/Sync';
+      await tick();
+      core.failingRoute = null;
+      final original = model.error;
+      core.duringSync = () => core.controller.add(
+        RuntimeEvent(
+          kind: EventKind.ERROR,
+          failedRoute: 'runtime/Sync',
+          error: ServiceError(
+            source: 'user',
+            code: common.ErrorCode.SYSTEM_ERROR.value,
+          ),
+        ),
+      );
+      await tick();
+      expect(banner, findsOneWidget);
+      expect(model.error, isNot(same(original)));
+      final newer = CoreException(
+        'user',
+        common.ErrorCode.SYSTEM_ERROR.value,
+        '',
+      );
+      core.duringSync = () => model.reportError(newer);
+      await tick();
+      expect(model.error, same(newer));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets(
     'desktop blur keeps MQTT subscribed but defers marking messages read',
     (tester) async {

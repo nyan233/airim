@@ -147,7 +147,9 @@ class ChatModel extends ChangeNotifier {
   final Map<String, bool> historyMore = {};
   final Map<String, String> _groupRequests = {};
   String? selected;
-  Object? error;
+  Object? _error;
+  Object? _syncError;
+  Object? get error => _error ?? _syncError;
   bool busy = false;
   bool online = false;
   bool disposed = false;
@@ -166,7 +168,7 @@ class ChatModel extends ChangeNotifier {
     media = MediaTransfers(core, () => state, getApplicationSupportDirectory);
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
     _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (loggedIn) unawaited(run(sync));
+      if (loggedIn) unawaited(sync());
     });
     _events = core.events.listen((event) {
       if (event.hasNotification() &&
@@ -182,9 +184,15 @@ class ChatModel extends ChangeNotifier {
       if (event.kind == EventKind.CONNECTED) online = true;
       if (event.kind == EventKind.DISCONNECTED) online = false;
       if (event.kind == EventKind.ERROR) {
-        error = event.hasError()
+        final failure = event.hasError()
             ? CoreException.fromStatus(event.error)
             : StateError(event.detail);
+        if (event.failedRoute == 'runtime/Sync' ||
+            event.failedRoute == 'runtime/RefreshContacts') {
+          _syncError = failure;
+        } else {
+          _error = failure;
+        }
       }
       _directoryDirty =
           _directoryDirty ||
@@ -194,7 +202,7 @@ class ChatModel extends ChangeNotifier {
         _refreshTimer = null;
         final directory = _directoryDirty;
         _directoryDirty = false;
-        unawaited(run(() => refresh(directory: directory)));
+        unawaited(refreshInBackground(directory: directory));
       });
       _notify();
     });
@@ -210,7 +218,8 @@ class ChatModel extends ChangeNotifier {
   void dismissError() => reportError(null);
 
   void reportError(Object? value) {
-    error = value;
+    _error = value;
+    if (value == null) _syncError = null;
     _notify();
   }
 
@@ -276,6 +285,7 @@ class ChatModel extends ChangeNotifier {
       preferences.clear();
     }
     if (before != state.session.sessionToken) {
+      _syncError = null;
       timelineSession = Object();
       invalidateTimeline();
     }
@@ -377,7 +387,7 @@ class ChatModel extends ChangeNotifier {
     _checkSession(token);
     if (!result.hasDefaults()) throw ClientIssue.invalidMetadata;
     _applyChatDefaults(result.defaults);
-    if (share != null) unawaited(run(sync));
+    if (share != null) unawaited(sync());
   }
 
   void _applyChatDefaults(user.ChatDefaults defaults) {
@@ -437,7 +447,7 @@ class ChatModel extends ChangeNotifier {
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
     preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
     _notify();
-    if (share != null || inheritShare) unawaited(run(sync));
+    if (share != null || inheritShare) unawaited(sync());
   }
 
   Future<void> authenticate(
@@ -448,7 +458,7 @@ class ChatModel extends ChangeNotifier {
     String? invitationCode,
   }) async {
     busy = true;
-    error = null;
+    _error = _syncError = null;
     _notify();
     try {
       await core.invoke(
@@ -474,6 +484,7 @@ class ChatModel extends ChangeNotifier {
     await core.invoke('runtime/Logout', Empty());
     calls.bind(Int64.ZERO, '');
     state = RuntimeState();
+    _error = _syncError = null;
     failedSends = const [];
     invalidateTimeline();
     selected = null;
@@ -853,23 +864,39 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void>? _syncing;
-  Future<void> sync() async {
-    if (_syncing != null) {
-      await _syncing;
+  Future<void> sync() => _syncing ??= _backgroundRefresh(
+    syncMessages: true,
+    directory: true,
+  ).whenComplete(() => _syncing = null);
+
+  Future<void> refreshInBackground({required bool directory}) =>
+      _backgroundRefresh(syncMessages: false, directory: directory);
+
+  Future<void> _backgroundRefresh({
+    required bool syncMessages,
+    required bool directory,
+  }) async {
+    final token = state.session.sessionToken;
+    final previous = _syncError;
+    try {
+      if (syncMessages) await core.invoke('runtime/Sync', Empty());
+      await refresh(directory: directory);
+    } catch (e) {
+      if (token == state.session.sessionToken && !disposed) {
+        _syncError = e;
+        _notify();
+      }
       return;
     }
-    final operation = _sync();
-    _syncing = operation;
-    try {
-      await operation;
-    } finally {
-      _syncing = null;
+    // A snapshot alone cannot confirm recovery. Keep errors that arrived
+    // during this attempt, even if they have the same service and code.
+    if (syncMessages &&
+        previous != null &&
+        identical(previous, _syncError) &&
+        token == state.session.sessionToken) {
+      _syncError = null;
+      _notify();
     }
-  }
-
-  Future<void> _sync() async {
-    await core.invoke('runtime/Sync', Empty());
-    await refresh(directory: true);
   }
 
   Future<void> history(ConversationState c) async {
@@ -1073,7 +1100,7 @@ class ChatModel extends ChangeNotifier {
     invalidateTimeline();
     if (active && loggedIn) {
       calls.sync();
-      unawaited(run(sync));
+      unawaited(sync());
     }
     // Losing desktop focus hides the feed and pauses read receipts, but the
     // Go runtime must keep its MQTT subscription until logout or shutdown.

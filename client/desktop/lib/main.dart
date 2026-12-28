@@ -212,7 +212,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       final next = ChatModel(core, callSettings: callSettings);
       pending = next;
       await next.refresh();
-      if (next.loggedIn) await next.run(() => next.refresh(directory: true));
+      if (next.loggedIn) await next.refreshInBackground(directory: true);
       if (!mounted || closing) return;
       setState(() => model = next);
       pending = null;

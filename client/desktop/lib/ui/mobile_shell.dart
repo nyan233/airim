@@ -366,7 +366,7 @@ class _MobileHomeState extends State<_MobileHome> {
             subtitle: Text(
               model.online ? context.l10n.online : context.l10n.offline,
             ),
-            onTap: () => model.run(model.sync),
+            onTap: model.sync,
           ),
           ListTile(
             leading: const Icon(LucideIcons.video),

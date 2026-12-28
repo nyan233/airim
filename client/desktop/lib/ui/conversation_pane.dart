@@ -554,7 +554,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => m.run(m.sync),
+                      onPressed: m.sync,
                       child: Text(context.l10n.retry),
                     ),
                   ],

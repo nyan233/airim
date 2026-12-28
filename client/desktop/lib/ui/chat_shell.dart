@@ -270,7 +270,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 } else if (value == 'language') {
                                   chooseLanguage(context);
                                 } else if (value == 'sync') {
-                                  m.run(m.sync);
+                                  m.sync();
                                 } else if (value == 'switch') {
                                   widget.switchAccount?.call();
                                 } else if (value == 'profile' ||
