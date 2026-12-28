@@ -68,7 +68,7 @@ function wire(schema: DescMessage, json: JsonObject): Record<string, unknown> {
   return result
 }
 
-export async function readBody(response: Response, limit: number) {
+export async function readBody(response: Response, limit: number, onBytes?: (size: number) => boolean) {
   const reader = response.body?.getReader()
   if (!reader) throw new Error('响应内容为空')
   const chunks: Uint8Array[] = []
@@ -80,6 +80,10 @@ export async function readBody(response: Response, limit: number) {
     if (size > limit) {
       void reader.cancel().catch(() => {})
       throw new Error('响应内容超出限制')
+    }
+    if (onBytes && !onBytes(size)) {
+      void reader.cancel().catch(() => {})
+      throw new DOMException('传输已取消', 'AbortError')
     }
     chunks.push(value)
   }

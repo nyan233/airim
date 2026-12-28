@@ -1,9 +1,10 @@
 import type { Core } from './core'
-import { upload, download, metadata, maxSize } from './transfer'
+import { upload, download, metadata, maxSize, publicThumbnail } from './transfer'
+import type { imageCache } from './vault'
 import type { Attachment, Chat, Message } from '../chat'
 
 export { maxSize } from './transfer'
-const autoImageLimit = 8 * 1024 * 1024
+const autoImageLimit = 5 * 1024 * 1024
 const safeImage = /^image\/(png|jpeg|gif|webp|bmp|avif)$/i
 
 export function draft(file: File): Attachment {
@@ -28,7 +29,11 @@ function safeName(name: string) {
 }
 export class MediaTransfer {
   private closed = false
-  constructor(private readonly core: Core, private readonly error: (e: unknown) => string) {}
+  constructor(
+    private readonly core: Core,
+    private readonly error: (e: unknown) => string,
+    private readonly cache: ReturnType<typeof imageCache>,
+  ) {}
   close() {
     this.closed = true
   }
@@ -72,7 +77,7 @@ export class MediaTransfer {
       item.progress !== undefined
     )
       return
-    if (!manual && (item.error || item.url || (!item.image && item.size))) return
+    if (item.url || (!manual && (item.error || item.size))) return
     const resource = {
       resourceId: item.resourceId,
       msgId: row.remoteId,
@@ -88,11 +93,36 @@ export class MediaTransfer {
       item.size = Number(asset.size)
       item.mediaType = asset.mediaType
       item.image = item.image && safeImage.test(asset.mediaType)
-      if (!manual && (!item.image || item.size > autoImageLimit)) return
-      const bytes = await download(this.core, resource, asset, (done) => {
-        item.progress = Math.floor((done * 100) / item.size)
-        return !cancelled()
-      })
+      if (!manual && !item.image) return
+      let bytes: Uint8Array<ArrayBuffer> | undefined
+      if (item.image) {
+        const cached = await this.cache.read(resource.resourceId).catch(() => undefined)
+        if (cancelled()) return
+        if (cached) {
+          try {
+            bytes = await download(this.core, resource, asset, () => !cancelled(), { cached })
+          } catch {
+            // A damaged cache entry is a miss, not permission to fetch a large image.
+            await this.cache.write(resource.resourceId, undefined).catch(() => {})
+          }
+          if (cancelled()) return
+        }
+        if (!bytes) {
+          item.thumbnailUrl = publicThumbnail(asset.thumbnailUrl)
+          if (!manual && item.size >= autoImageLimit) return
+        }
+      }
+      if (!bytes) {
+        const progress = (done: number) => {
+          if (cancelled()) return false
+          item.progress = Math.min(99, Math.floor((done * 100) / item.size))
+          return true
+        }
+        const save = (ciphertext: Blob) => {
+          if (!cancelled()) void this.cache.write(resource.resourceId, ciphertext).catch(() => {})
+        }
+        bytes = await download(this.core, resource, asset, progress, item.image ? { save } : undefined)
+      }
       if (!bytes || cancelled()) return
       const url = URL.createObjectURL(
         new Blob([bytes], { type: item.image ? asset.mediaType : 'application/octet-stream' }),

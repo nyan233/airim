@@ -22,6 +22,7 @@ export interface Attachment {
   name: string
   size: number
   url: string
+  thumbnailUrl?: string
   image: boolean
   file?: File
   requestId?: string
@@ -36,6 +37,7 @@ export function release(file?: Attachment) {
   if (!file) return
   if (file.url.startsWith('blob:')) URL.revokeObjectURL(file.url)
   file.url = ''
+  file.thumbnailUrl = undefined
   file.file = undefined
   file.removed = true
 }

@@ -70,7 +70,7 @@ export function objectOrigin(
   return source?.replace(/\/$/, '') || (site.host.startsWith('im.') ? 'https://objects.' + site.host.slice(3) : '')
 }
 
-function objectURL(link: string, upload: boolean) {
+function storageURL(link: string) {
   const url = new URL(link)
   const local = (host: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(host)
   const dev =
@@ -93,6 +93,21 @@ function objectURL(link: string, upload: boolean) {
     (origin && origin !== url.origin)
   )
     throw new Error('文件服务域名不匹配')
+  return url
+}
+
+export function publicThumbnail(link: string) {
+  if (!link) return
+  try {
+    const url = storageURL(link)
+    if (!url.search) return url.href
+  } catch {
+    // A missing or invalid public preview must not block the original.
+  }
+}
+
+function objectURL(link: string, upload: boolean) {
+  const url = storageURL(link)
   const q = url.searchParams
   if (
     !q.get('X-Amz-Signature') ||
@@ -237,14 +252,22 @@ export async function metadata(core: Core, resource: Resource) {
   return asset
 }
 
-export async function download(core: Core, resource: Resource, asset: Asset, progress: Progress) {
+export async function download(
+  core: Core,
+  resource: Resource,
+  asset: Asset,
+  progress: Progress,
+  image?: { cached?: Blob; save?: (ciphertext: Blob) => void },
+) {
   const size = Number(asset.size)
   const total = encryptedSize(size)
+  if (image?.cached && image.cached.size !== total) throw new Error('图片缓存不完整')
   const decrypt = await frames(asset.decryptKey, asset.encryption, size, 'decrypt')
   const data = new Uint8Array(size)
+  const parts: Blob[] = []
   let grant = asset
-  for (let start = 0; start < total; start += partSize) {
-    const end = Math.min(start + partSize, total)
+  async function part(start: number, end: number) {
+    if (image?.cached) return new Uint8Array(await image.cached.slice(start, end).arrayBuffer())
     const get = () =>
       fetch(objectURL(grant.fileUrl, false), {
         ...options(core),
@@ -271,16 +294,27 @@ export async function download(core: Core, resource: Resource, asset: Asset, pro
       response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (end - 1) + '/' + total
     )
       throw new Error('文件分段无效')
-    const bytes = await readBody(response, end - start)
+    // Most automatic downloads fit in a single Range. Report the incoming
+    // stream instead of waiting for all of it before updating the ring.
+    return readBody(response, end - start, (received) =>
+      progress(((start + received) * size) / total),
+    )
+  }
+  for (let start = 0; start < total; start += partSize) {
+    const end = Math.min(start + partSize, total)
+    const bytes = await part(start, end)
     if (bytes.length !== end - start) throw new Error('附件分块不完整，请重试')
+    if (image?.save) parts.push(new Blob([bytes]))
     for (let offset = 0; offset < bytes.length; offset += cipherChunk) {
       const index = (start + offset) / cipherChunk
       const frame = await decrypt(index, bytes.subarray(offset, offset + cipherChunk))
       data.set(frame, index * plainChunk)
-      if (!progress(index * plainChunk + frame.length)) return
+      if (core.signal.aborted) return
     }
+    if (!progress((end * size) / total)) return
   }
   if (hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))) !== asset.fileSha256)
     throw new Error('文件摘要不匹配')
+  image?.save?.(new Blob(parts))
   return data
 }
