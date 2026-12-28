@@ -33,15 +33,23 @@ Future<void> main(List<String> args) async {
     }
   }
   // No network access is needed to check the opt-in and restored device.
-  for (final token in ['', 'fixture-only', '']) {
+  for (final (token, dohUrl) in [
+    ('', ''),
+    ('fixture-only', ''),
+    ('', 'https://resolver.example.org/dns-query'),
+    ('', ''),
+  ]) {
     final core = await NativeCore.open(
       library,
       'https://im.example.com',
       '${directory.path}/network.pb',
       tencentHTTPDNSToken: token,
+      dohUrl: dohUrl,
     );
     try {
-      final expected = token.isEmpty ? '' : 'https://objects.example.com';
+      final expected = token.isEmpty && dohUrl.isEmpty
+          ? ''
+          : 'https://objects.example.com';
       if (core.httpDNSImageOrigin != expected) {
         throw StateError('Unexpected HTTPDNS image origin');
       }
@@ -55,7 +63,20 @@ Future<void> main(List<String> args) async {
       await core.close();
     }
   }
+  try {
+    final conflicting = await NativeCore.open(
+      library,
+      'https://im.example.com',
+      '',
+      tencentHTTPDNSToken: 'fixture-only',
+      dohUrl: 'https://resolver.example.org/dns-query',
+    );
+    await conflicting.close();
+    throw StateError('Conflicting DNS settings were accepted');
+  } on FormatException {
+    // Invalid combinations must fail before opening the host or native library.
+  }
   stdout.writeln(
-    'PASS: native library load, concurrent requests, persisted device, HTTPDNS opt-in and clean close',
+    'PASS: native library load, concurrent requests, persisted device, HTTPDNS and DoH opt-in, clean close',
   );
 }

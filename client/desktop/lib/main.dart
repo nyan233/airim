@@ -180,6 +180,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         gateway,
         state,
         proxyAddress: proxy?.value.address ?? '',
+        dohUrl: const String.fromEnvironment('AIRIM_DOH_URL'),
         tencentHTTPDNSToken: const String.fromEnvironment(
           'AIRIM_TENCENT_HTTPDNS_TOKEN',
         ),

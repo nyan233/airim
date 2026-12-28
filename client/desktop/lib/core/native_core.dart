@@ -95,10 +95,19 @@ class NativeCore implements ClientCore, FailedMessageSource {
     String state, {
     String proxyAddress = '',
     String tencentHTTPDNSToken = '',
+    String dohUrl = '',
   }) async {
     if (proxyAddress.contains('\u0000') ||
-        tencentHTTPDNSToken.contains('\u0000')) {
+        tencentHTTPDNSToken.contains('\u0000') ||
+        dohUrl.contains('\u0000')) {
       throw const FormatException();
+    }
+    final endpoint = dohUrl.trim();
+    final token = tencentHTTPDNSToken.trim();
+    if (endpoint.isNotEmpty && token.isNotEmpty) {
+      throw const FormatException(
+        'Configure only one of DoH and Tencent HTTPDNS',
+      );
     }
     final (host, callback, initial) = await StateHost.open(library, state);
     final core = NativeCore._(host, library);
@@ -132,7 +141,8 @@ class NativeCore implements ClientCore, FailedMessageSource {
         initial,
         callback,
         proxyAddress,
-        tencentHTTPDNSToken.trim(),
+        token,
+        endpoint,
       ]);
       await ready.future;
       // A slow history or upload invocation must not block incoming calls.
@@ -423,10 +433,11 @@ void _nativeWorker(List<Object> args) {
     final proxy = proxyAddress.isEmpty
         ? nullptr.cast<Utf8>()
         : proxyAddress.toNativeUtf8();
-    final dnsToken = args[6] as String;
-    final token = dnsToken.isEmpty
+    final dohUrl = args[7] as String;
+    final resolver = dohUrl.isNotEmpty ? dohUrl : args[6] as String;
+    final dnsConfig = resolver.isEmpty
         ? nullptr.cast<Utf8>()
-        : dnsToken.toNativeUtf8();
+        : resolver.toNativeUtf8();
     final gateway = (args[2] as String).toNativeUtf8();
     final initial = args[3] as Uint8List;
     final state = initial.isEmpty
@@ -443,13 +454,13 @@ void _nativeWorker(List<Object> args) {
     late String imageOrigin;
     try {
       final response = output((out, size) {
-        if (token != nullptr) {
+        if (dnsConfig != nullptr) {
           return lib.lookupFunction<_NetworkOpenN, _NetworkOpenD>(
-            'AirimOpenWithNetwork',
+            dohUrl.isNotEmpty ? 'AirimOpenWithDoH' : 'AirimOpenWithNetwork',
           )(
             gateway,
             proxy,
-            token,
+            dnsConfig,
             state,
             initial.length,
             callback,
@@ -489,7 +500,7 @@ void _nativeWorker(List<Object> args) {
     } finally {
       calloc.free(gateway);
       if (proxy != nullptr) calloc.free(proxy);
-      if (token != nullptr) calloc.free(token);
+      if (dnsConfig != nullptr) calloc.free(dnsConfig);
       if (state != nullptr) {
         calloc.free(state);
       }

@@ -30,32 +30,41 @@ void main() {
     expect(core.httpDNSImageOrigin, isEmpty);
   }, skip: !Platform.isAndroid && !Platform.isIOS);
 
-  testWidgets(
-    'HTTPDNS routes only AirIM public images through the native core',
-    (tester) async {
-      final core = await NativeCore.open(
-        Platform.isIOS ? '' : 'libairim.so',
-        'https://im.example.com',
-        '',
-        tencentHTTPDNSToken: 'fixture-only',
-      );
-      addTearDown(core.close);
-      expect(core.httpDNSImageOrigin, 'https://objects.example.com');
-      await tester.pumpWidget(
-        ProxyScope(notifier: null, core: core, child: const SizedBox()),
-      );
-      final context = tester.element(find.byType(SizedBox));
-      ImageProvider? image(String url) =>
-          ProxyScope.publicImage(context, url, Uri.parse(url));
-      expect(
-        image('https://objects.example.com/avatar'),
-        isA<ProxyAvatarImage>(),
-      );
-      expect(image('https://external.example.com/avatar'), isA<NetworkImage>());
-      expect(ProxyScope.of(context), isNull);
-    },
-    skip: !Platform.isAndroid && !Platform.isIOS,
-  );
+  for (final (name, token, dohUrl) in [
+    ('Tencent HTTPDNS', 'fixture-only', ''),
+    ('DoH', '', 'https://resolver.example.org/dns-query'),
+  ]) {
+    testWidgets(
+      '$name routes only AirIM public images through the native core',
+      (tester) async {
+        final core = await NativeCore.open(
+          Platform.isIOS ? '' : 'libairim.so',
+          'https://im.example.com',
+          '',
+          tencentHTTPDNSToken: token,
+          dohUrl: dohUrl,
+        );
+        addTearDown(core.close);
+        expect(core.httpDNSImageOrigin, 'https://objects.example.com');
+        await tester.pumpWidget(
+          ProxyScope(notifier: null, core: core, child: const SizedBox()),
+        );
+        final context = tester.element(find.byType(SizedBox));
+        ImageProvider? image(String url) =>
+            ProxyScope.publicImage(context, url, Uri.parse(url));
+        expect(
+          image('https://objects.example.com/avatar'),
+          isA<ProxyAvatarImage>(),
+        );
+        expect(
+          image('https://external.example.com/avatar'),
+          isA<NetworkImage>(),
+        );
+        expect(ProxyScope.of(context), isNull);
+      },
+      skip: !Platform.isAndroid && !Platform.isIOS,
+    );
+  }
 
   testWidgets('Mobile bootstrap opens its state and reaches the application', (
     tester,

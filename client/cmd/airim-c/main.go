@@ -93,6 +93,25 @@ func AirimOpenWithProxy(gatewayURL, proxyAddress *C.char, initial *C.uint8_t, in
 //
 //export AirimOpenWithNetwork
 func AirimOpenWithNetwork(gatewayURL, proxyAddress, tencentHTTPDNSToken *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
+	opts := &core.RuntimeOptions{}
+	if tencentHTTPDNSToken != nil {
+		opts.TencentHTTPDNSToken = C.GoString(tencentHTTPDNSToken)
+	}
+	return openWithOptions(opts, gatewayURL, proxyAddress, initial, initialSize, callback, tag, handle, output, outputSize)
+}
+
+// AirimOpenWithDoH accepts an RFC 8484 endpoint in place of a Tencent token.
+//
+//export AirimOpenWithDoH
+func AirimOpenWithDoH(gatewayURL, proxyAddress, dohURL *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
+	opts := &core.RuntimeOptions{}
+	if dohURL != nil {
+		opts.DoHURL = C.GoString(dohURL)
+	}
+	return openWithOptions(opts, gatewayURL, proxyAddress, initial, initialSize, callback, tag, handle, output, outputSize)
+}
+
+func openWithOptions(opts *core.RuntimeOptions, gatewayURL, proxyAddress *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
 	if !initOutput(output, outputSize) || handle == nil {
 		return -1
 	}
@@ -100,12 +119,8 @@ func AirimOpenWithNetwork(gatewayURL, proxyAddress, tencentHTTPDNSToken *C.char,
 	if gatewayURL == nil {
 		return result(nil, errors.New("gateway URL is required"), output, outputSize)
 	}
-	opts := &core.RuntimeOptions{}
 	if proxyAddress != nil {
 		opts.ProxyAddress = C.GoString(proxyAddress)
-	}
-	if tencentHTTPDNSToken != nil {
-		opts.TencentHTTPDNSToken = C.GoString(tencentHTTPDNSToken)
 	}
 	if initialSize > 0 {
 		if initial == nil || initialSize > 1<<31-1 {

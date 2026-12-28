@@ -15,6 +15,7 @@ def check_library(path):
     callback = c.CFUNCTYPE(None, size, handle, buf, size)
     lib.AirimOpenWithState.argtypes = [c.c_char_p, buf, size, callback, size, c.POINTER(handle), *output]
     lib.AirimOpenWithNetwork.argtypes = [c.c_char_p, c.c_char_p, *lib.AirimOpenWithState.argtypes]
+    lib.AirimOpenWithDoH.argtypes = lib.AirimOpenWithNetwork.argtypes
     lib.AirimAckState.argtypes = [handle, c.c_int]
     lib.AirimCall.argtypes = [handle, c.c_char_p, size, *output]
     lib.AirimNextEvent.argtypes = [handle, c.c_uint32, *output]
@@ -71,16 +72,26 @@ def check_library(path):
     invoke(lib.AirimOpen, gateway, None, c.byref(instance))
     invoke(lib.AirimClose, instance)
 
-    # Opening offline should neither query the resolver nor persist its token.
-    for token, expected in [(None, b""), (b"fixture-only", b"https://objects.example.com")]:
-        origin = invoke(lib.AirimOpenWithNetwork, b"https://im.example.com", None, token,
+    # Opening offline should neither query the resolver nor persist its configuration.
+    for open_network, setting in [
+        (lib.AirimOpenWithNetwork, None),
+        (lib.AirimOpenWithNetwork, b"fixture-only"),
+        (lib.AirimOpenWithDoH, None),
+        (lib.AirimOpenWithDoH, b"https://fixture-only.example.org/dns-query"),
+    ]:
+        origin = invoke(open_network, b"https://im.example.com", None, setting,
                         None, 0, observe, 71, c.byref(instance))
         try:
-            assert origin == expected
+            assert origin == (b"https://objects.example.com" if setting else b"")
             assert b"fixture-only" not in accepted[-1]
             assert b"fixture-only" not in invoke(lib.AirimCall, instance, request, len(request))
         finally:
             invoke(lib.AirimClose, instance)
+
+    changes = len(accepted)
+    err = invoke(lib.AirimOpenWithDoH, b"https://im.example.com", None, b"http://fixture-only.example.org",
+                 None, 0, observe, 71, c.byref(instance), expected=-1)
+    assert instance.value == 0 and len(accepted) == changes and b"fixture-only" not in err
 
     @callback
     def reject(tag, ticket, ptr, length):
