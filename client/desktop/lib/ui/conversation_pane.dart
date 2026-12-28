@@ -279,9 +279,9 @@ class _ConversationPaneState extends State<ConversationPane> {
               padding: widget.mobile
                   ? const EdgeInsets.symmetric(horizontal: 4)
                   : EdgeInsets.symmetric(horizontal: horizontalPadding),
-              decoration: const BoxDecoration(
-                color: listSurface,
-                border: Border(bottom: BorderSide(color: chromeLine)),
+              decoration: BoxDecoration(
+                color: context.air.surface,
+                border: Border(bottom: BorderSide(color: context.air.line)),
               ),
               child: Row(
                 children: [
@@ -337,7 +337,10 @@ class _ConversationPaneState extends State<ConversationPane> {
                               : context.l10n.directChat,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: muted, fontSize: 12),
+                          style: TextStyle(
+                            color: context.air.muted,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -397,7 +400,10 @@ class _ConversationPaneState extends State<ConversationPane> {
                   ? Center(
                       child: Text(
                         context.l10n.greet,
-                        style: TextStyle(color: muted, fontSize: 13),
+                        style: TextStyle(
+                          color: context.air.muted,
+                          fontSize: 13,
+                        ),
                       ),
                     )
                   : ListView.builder(
@@ -465,7 +471,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               ),
             if (pending.isNotEmpty)
               Container(
-                color: const Color(0xfffff5df),
+                color: context.air.warning,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 18,
                   vertical: 6,
@@ -553,9 +559,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     ];
     return Container(
       height: widget.mobile ? null : 156,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: chromeLine)),
+      decoration: BoxDecoration(
+        color: context.air.surface,
+        border: Border(top: BorderSide(color: context.air.line)),
       ),
       padding: widget.mobile
           ? const EdgeInsets.symmetric(horizontal: 6, vertical: 6)
@@ -603,9 +609,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                               context.l10n.keyboardHint,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: muted,
+                                color: context.air.muted,
                               ),
                             ),
                     ),
@@ -624,8 +630,8 @@ class _ConversationPaneState extends State<ConversationPane> {
     child: TextButton.icon(
       key: const ValueKey('privacy-mode-toggle'),
       style: TextButton.styleFrom(
-        foregroundColor: privateSend ? const Color(0xff086344) : muted,
-        backgroundColor: privateSend ? mintSelection : chatSurface,
+        foregroundColor: privateSend ? context.air.brand : context.air.muted,
+        backgroundColor: privateSend ? context.air.selected : context.air.chat,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         minimumSize: const Size(0, 30),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -668,9 +674,9 @@ class _ConversationPaneState extends State<ConversationPane> {
       filled: widget.mobile,
       constraints: widget.mobile ? const BoxConstraints(minHeight: 48) : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: chromeLine),
+        borderSide: BorderSide(color: context.air.line),
       ),
     ),
   );
@@ -834,7 +840,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         child: Center(
           child: Text(
             mine ? context.l10n.youRecalled : context.l10n.theyRecalled,
-            style: const TextStyle(color: muted, fontSize: 11),
+            style: TextStyle(color: context.air.muted, fontSize: 11),
           ),
         ),
       );
@@ -871,9 +877,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: mine ? outgoingSurface : Colors.white,
+                    color: mine ? context.air.outgoing : context.air.bubble,
                     borderRadius: BorderRadius.circular(10),
-                    border: mine ? null : Border.all(color: chromeLine),
+                    border: mine ? null : Border.all(color: context.air.line),
                   ),
                   child: child,
                 ),
@@ -892,7 +898,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               '$name · ${timeLabel(context, e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · ${context.l10n.privateLabel}' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: muted, fontSize: 11),
+              style: TextStyle(color: context.air.muted, fontSize: 11),
             ),
           ),
           if (failure == null)
@@ -930,7 +936,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                         )
                     ? context.l10n.readReceipt
                     : context.l10n.sent,
-                style: const TextStyle(color: muted, fontSize: 11),
+                style: TextStyle(color: context.air.muted, fontSize: 11),
               ),
             ),
         ],

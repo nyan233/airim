@@ -36,9 +36,9 @@ Widget _empty(BuildContext context, String text, VoidCallback retry) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
   child: Column(
     children: [
-      const Icon(Icons.camera_outlined, color: muted, size: 38),
+      Icon(Icons.camera_outlined, color: context.air.muted, size: 38),
       const SizedBox(height: 16),
-      Text(text, style: const TextStyle(color: muted)),
+      Text(text, style: TextStyle(color: context.air.muted)),
       TextButton.icon(
         onPressed: retry,
         icon: const Icon(Icons.refresh, size: 18),
@@ -200,7 +200,7 @@ class _SettingsState extends State<_Settings> {
                     title: Text(option.value),
                     selected: settings!.visibilityWindow == option.key,
                     trailing: settings!.visibilityWindow == option.key
-                        ? const Icon(Icons.check, color: green)
+                        ? Icon(Icons.check, color: context.air.brand)
                         : null,
                     onTap: () => settings!.visibilityWindow == option.key
                         ? Navigator.pop(context)
@@ -208,7 +208,7 @@ class _SettingsState extends State<_Settings> {
                   ),
                 Text(
                   context.l10n.visibilityHint,
-                  style: TextStyle(color: muted, fontSize: 13),
+                  style: TextStyle(color: context.air.muted, fontSize: 13),
                 ),
               ],
             )

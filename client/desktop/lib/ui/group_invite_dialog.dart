@@ -186,7 +186,10 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                               ? context.l10n.noMatchingFriends
                               : context.l10n.noInvitees,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: muted, fontSize: 13),
+                          style: TextStyle(
+                            color: context.air.muted,
+                            fontSize: 13,
+                          ),
                         ),
                       )
                     : ListView.builder(
@@ -211,8 +214,8 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                             ),
                             subtitle: Text(
                               'ID ${f.peerId}',
-                              style: const TextStyle(
-                                color: muted,
+                              style: TextStyle(
+                                color: context.air.muted,
                                 fontSize: 12,
                               ),
                             ),

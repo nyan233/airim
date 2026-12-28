@@ -193,7 +193,7 @@ class _ProfileState extends State<_Profile> {
                                       ? context.l10n.incomingFriend
                                       : context.l10n.waitingForFriend)
                                 : context.l10n.notFriends,
-                            style: const TextStyle(color: green),
+                            style: TextStyle(color: context.air.brand),
                           ),
                         ],
                       ),
@@ -240,7 +240,7 @@ class _ProfileState extends State<_Profile> {
       children: [
         SizedBox(
           width: 64,
-          child: Text(label, style: const TextStyle(color: muted)),
+          child: Text(label, style: TextStyle(color: context.air.muted)),
         ),
         Expanded(child: Text(value)),
       ],

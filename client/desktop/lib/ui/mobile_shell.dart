@@ -173,11 +173,11 @@ class _MobileHomeState extends State<_MobileHome> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: model,
     builder: (context, _) => Scaffold(
-      backgroundColor: listSurface,
+      backgroundColor: context.air.surface,
       appBar: tab == 2
           ? null
           : AppBar(
-              backgroundColor: listSurface,
+              backgroundColor: context.air.surface,
               title: listTitle(
                 [
                   context.l10n.chats,
@@ -247,8 +247,8 @@ class _MobileHomeState extends State<_MobileHome> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: railSurface,
-        indicatorColor: mintSelection,
+        backgroundColor: context.air.rail,
+        indicatorColor: context.air.selected,
         selectedIndex: tab,
         onDestinationSelected: (index) {
           if (tab == index) return;
@@ -353,7 +353,7 @@ class _MobileHomeState extends State<_MobileHome> {
           ListTile(
             leading: Icon(
               Icons.sync,
-              color: model.online ? green : const Color(0xffaa681d),
+              color: model.online ? context.air.brand : const Color(0xffaa681d),
             ),
             title: Text(context.l10n.reconnect),
             subtitle: Text(
@@ -498,7 +498,7 @@ class _MobileConversationState extends State<_MobileConversation> {
       if (!model.loggedIn) return const SizedBox.shrink();
       final current = conversation;
       return Scaffold(
-        backgroundColor: chatSurface,
+        backgroundColor: context.air.chat,
         body: SafeArea(
           child: Column(
             children: [
@@ -537,7 +537,7 @@ class _MobileError extends StatelessWidget {
     final error = model.error;
     if (error == null) return const SizedBox.shrink();
     return Material(
-      color: const Color(0xfffff0eb),
+      color: Theme.of(context).colorScheme.errorContainer,
       child: Padding(
         padding: const EdgeInsets.only(left: 16),
         child: Row(

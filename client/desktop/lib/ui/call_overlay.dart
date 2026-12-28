@@ -69,7 +69,7 @@ class CallOverlay extends StatelessWidget {
                       padding: const EdgeInsets.all(16),
                       child: Material(
                         elevation: 4,
-                        color: ink,
+                        color: const Color(0xff1a2426),
                         borderRadius: BorderRadius.circular(12),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -338,7 +338,7 @@ class _CallViewState extends State<_CallView> {
                           l.callPickUp,
                           Icons.call,
                           ctl.waiting ? null : ctl.accept,
-                          color: green,
+                          color: AirColors.primary,
                         ),
                     ],
                   ),
@@ -365,7 +365,7 @@ class _CallViewState extends State<_CallView> {
       style: IconButton.styleFrom(
         minimumSize: const Size.square(52),
         backgroundColor: color ?? (selected ? Colors.white : Colors.white24),
-        foregroundColor: selected ? ink : Colors.white,
+        foregroundColor: selected ? const Color(0xff1a2426) : Colors.white,
       ),
     );
   }

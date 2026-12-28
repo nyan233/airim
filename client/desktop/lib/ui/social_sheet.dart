@@ -24,7 +24,7 @@ class SocialSheet extends StatelessWidget {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: Dialog(
-      backgroundColor: listSurface,
+      backgroundColor: context.air.surface,
       insetPadding: const EdgeInsets.all(14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       clipBehavior: Clip.antiAlias,
@@ -107,12 +107,12 @@ class SocialHint extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: muted, size: 32),
+          Icon(icon, color: context.air.muted, size: 32),
           const SizedBox(height: 12),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: muted, height: 1.55),
+            style: TextStyle(color: context.air.muted, height: 1.55),
           ),
         ],
       ),

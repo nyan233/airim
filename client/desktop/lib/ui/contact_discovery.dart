@@ -235,7 +235,10 @@ class _DiscoveryState extends State<_Discovery> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                        trailing: const Icon(Icons.chevron_right, color: muted),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          color: context.air.muted,
+                        ),
                         onTap: () => preview(p.id),
                       ),
                     if (cursor.isNotEmpty)
@@ -410,7 +413,7 @@ class _MyQRState extends State<_MyQR> {
                     ),
                   ),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: context.air.muted, fontSize: 12),
                 ),
               ],
             ),

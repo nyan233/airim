@@ -21,6 +21,7 @@ class AirimApp extends StatelessWidget {
   final GlobalKey<ScaffoldMessengerState>? messengerKey;
   final Future<void> Function()? switchAccount;
   final Locale? locale;
+  final ThemeMode themeMode;
   final DesktopProxy? proxy;
   final ValueChanged<Locale?>? onLocaleChanged;
 
@@ -32,6 +33,7 @@ class AirimApp extends StatelessWidget {
     this.messengerKey,
     this.switchAccount,
     this.locale,
+    this.themeMode = ThemeMode.system,
     this.proxy,
     this.onLocaleChanged,
   }) : assert(model != null || startup != null);
@@ -51,6 +53,8 @@ class AirimApp extends StatelessWidget {
           title: 'AirIM',
           debugShowCheckedModeBanner: false,
           theme: airimTheme(),
+          darkTheme: airimTheme(brightness: Brightness.dark),
+          themeMode: themeMode,
           locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

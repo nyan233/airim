@@ -287,12 +287,12 @@ class _AvatarEditorState extends State<AvatarEditor> {
                     child: AspectRatio(
                       aspectRatio: 1,
                       child: preview == null
-                          ? const ColoredBox(
-                              color: chatSurface,
+                          ? ColoredBox(
+                              color: context.air.chat,
                               child: Icon(
                                 Icons.person_outline,
                                 size: 46,
-                                color: muted,
+                                color: context.air.muted,
                               ),
                             )
                           : Image.memory(
@@ -308,7 +308,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
                     Text(
                       context.l10n.gifPreview,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: context.air.muted, fontSize: 12),
                     ),
                   ],
                 ],

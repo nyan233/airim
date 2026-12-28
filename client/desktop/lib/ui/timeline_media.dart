@@ -43,7 +43,7 @@ class PostBody extends StatelessWidget {
         if (body.hasLink())
           Container(
             decoration: BoxDecoration(
-              color: chatSurface,
+              color: context.air.chat,
               borderRadius: BorderRadius.circular(8),
             ),
             padding: const EdgeInsets.all(12),
@@ -176,7 +176,7 @@ class _PhotoState extends State<_Photo> {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(5),
     child: ColoredBox(
-      color: railSurface,
+      color: context.air.rail,
       child: FutureBuilder<Uint8List>(
         future: data,
         builder: (_, s) {

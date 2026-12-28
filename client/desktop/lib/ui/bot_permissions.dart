@@ -112,7 +112,7 @@ class _BotPermissionsState extends State<BotPermissions> {
                     ),
                     Text(
                       '@${b.username} · ${b.merchant}',
-                      style: const TextStyle(color: muted),
+                      style: TextStyle(color: context.air.muted),
                     ),
                   ],
                 ),
@@ -134,7 +134,7 @@ class _BotPermissionsState extends State<BotPermissions> {
           const SizedBox(height: 6),
           Text(
             context.l10n.botPrivacy(b.merchant),
-            style: const TextStyle(color: muted, fontSize: 13),
+            style: TextStyle(color: context.air.muted, fontSize: 13),
           ),
           const SizedBox(height: 8),
           RadioGroup<bot.ReceiveMode>(
@@ -168,7 +168,7 @@ class _BotPermissionsState extends State<BotPermissions> {
           if (widget.group.isNotEmpty)
             Text(
               context.l10n.groupBotAdmins,
-              style: TextStyle(color: muted, fontSize: 12),
+              style: TextStyle(color: context.air.muted, fontSize: 12),
             ),
         ],
       ),

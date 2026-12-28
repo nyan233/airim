@@ -223,7 +223,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                       context.l10n.accountLabel(account),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: muted, fontSize: 13),
+                      style: TextStyle(color: context.air.muted, fontSize: 13),
                     ),
                     TextButton(
                       style: TextButton.styleFrom(
@@ -295,7 +295,10 @@ class _ProfileEditorState extends State<ProfileEditor> {
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(notice!, style: const TextStyle(color: green)),
+                child: Text(
+                  notice!,
+                  style: TextStyle(color: context.air.brand),
+                ),
               ),
             ),
           const SizedBox(height: 16),
@@ -479,7 +482,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
               loading
                   ? context.l10n.loadingBlocked
                   : context.l10n.blockedCount(blocked.length),
-              style: const TextStyle(color: muted, fontSize: 13),
+              style: TextStyle(color: context.air.muted, fontSize: 13),
             ),
           ),
           TextButton.icon(
@@ -513,7 +516,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
                   error == null
                       ? context.l10n.noneBlocked
                       : context.l10n.blockedListFailed,
-                  style: const TextStyle(color: muted),
+                  style: TextStyle(color: context.air.muted),
                 ),
               )
             : ListView.builder(

@@ -331,7 +331,7 @@ class _TimelinePageState extends State<TimelinePage> {
           children: [
             for (final k in PostKind.values)
               ListTile(
-                leading: Icon(k.icon, color: green),
+                leading: Icon(k.icon, color: context.air.brand),
                 title: Text(k.label(context)),
                 onTap: () => Navigator.pop(ctx, k),
               ),
@@ -374,9 +374,9 @@ class _TimelinePageState extends State<TimelinePage> {
         ? context.l10n.myMoments
         : context.l10n.authorMoments(api.name(widget.author!, context.l10n));
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.air.surface,
       appBar: AppBar(
-        backgroundColor: listSurface,
+        backgroundColor: context.air.surface,
         scrolledUnderElevation: 0,
         title: Text(
           title,
@@ -512,7 +512,7 @@ class _TimelinePageState extends State<TimelinePage> {
                                     child: Text(
                                       context.l10n.endOfFeed,
                                       style: TextStyle(
-                                        color: muted,
+                                        color: context.air.muted,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -569,7 +569,7 @@ class _TimelinePageState extends State<TimelinePage> {
     if (usesMobileLayout(context)) {
       return IconButton(
         tooltip: context.l10n.newPost,
-        icon: const Icon(Icons.add_box_outlined, color: green),
+        icon: Icon(Icons.add_box_outlined, color: context.air.brand),
         onPressed: compose,
       );
     }
@@ -585,7 +585,7 @@ class _TimelinePageState extends State<TimelinePage> {
             value: kind,
             child: Row(
               children: [
-                Icon(kind.icon, size: 19, color: green),
+                Icon(kind.icon, size: 19, color: context.air.brand),
                 const SizedBox(width: 12),
                 Text(kind.label(context)),
               ],
@@ -594,7 +594,7 @@ class _TimelinePageState extends State<TimelinePage> {
       ],
       child: Ink(
         decoration: BoxDecoration(
-          color: green,
+          color: AirColors.primary,
           borderRadius: BorderRadius.circular(8),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -623,8 +623,8 @@ class _TimelinePageState extends State<TimelinePage> {
     return Container(
       key: ValueKey(p.postId),
       padding: const EdgeInsets.fromLTRB(16, 18, 12, 6),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: chromeLine)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.air.line)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,21 +645,21 @@ class _TimelinePageState extends State<TimelinePage> {
                         onTap: allowOpen ? person : null,
                         child: Text(
                           name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: green,
+                            color: context.air.brand,
                           ),
                         ),
                       ),
                     ),
                     Text(
                       timeLabel(context, p.publishedAtMs),
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: context.air.muted, fontSize: 12),
                     ),
                     if (p.authorId == api.owner)
                       PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_horiz, color: muted),
+                        icon: Icon(Icons.more_horiz, color: context.air.muted),
                         padding: EdgeInsets.zero,
                         tooltip: context.l10n.postActions,
                         onSelected: (_) => revoke(p),
@@ -685,7 +685,7 @@ class _TimelinePageState extends State<TimelinePage> {
                       icon: Icon(
                         p.liked ? Icons.favorite : Icons.favorite_border,
                         size: 19,
-                        color: p.liked ? Colors.redAccent : muted,
+                        color: p.liked ? Colors.redAccent : context.air.muted,
                       ),
                       label: Text(
                         '${p.liked ? context.l10n.liked : context.l10n.like}${p.likeCount > Int64.ZERO ? " ${p.likeCount}" : ""}',
@@ -693,10 +693,10 @@ class _TimelinePageState extends State<TimelinePage> {
                     ),
                     TextButton.icon(
                       onPressed: () => showPost(p, comment: true),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.chat_bubble_outline,
                         size: 17,
-                        color: muted,
+                        color: context.air.muted,
                       ),
                       label: Text(
                         '${context.l10n.comment}${p.commentCount > Int64.ZERO ? " ${p.commentCount}" : ""}',
@@ -706,7 +706,10 @@ class _TimelinePageState extends State<TimelinePage> {
                       IconButton(
                         tooltip: context.l10n.postDetails,
                         onPressed: () => showPost(p),
-                        icon: const Icon(Icons.chevron_right, color: muted),
+                        icon: Icon(
+                          Icons.chevron_right,
+                          color: context.air.muted,
+                        ),
                       ),
                   ],
                 ),
@@ -727,14 +730,14 @@ class _TimelinePageState extends State<TimelinePage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.favorite_border, size: 18, color: green),
+              Icon(Icons.favorite_border, size: 18, color: context.air.brand),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   likes
                       .map((e) => api.name(e.actorId, context.l10n))
                       .join(context.l10n.localeName == 'zh' ? '、' : ', '),
-                  style: const TextStyle(color: green),
+                  style: TextStyle(color: context.air.brand),
                 ),
               ),
             ],
@@ -746,7 +749,10 @@ class _TimelinePageState extends State<TimelinePage> {
           ),
         const SizedBox(height: 12),
         if (comments.isEmpty)
-          Text(context.l10n.noComments, style: TextStyle(color: muted)),
+          Text(
+            context.l10n.noComments,
+            style: TextStyle(color: context.air.muted),
+          ),
         for (final item in comments)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -758,15 +764,15 @@ class _TimelinePageState extends State<TimelinePage> {
                     Expanded(
                       child: Text(
                         api.name(item.actorId, context.l10n),
-                        style: const TextStyle(
-                          color: green,
+                        style: TextStyle(
+                          color: context.air.brand,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     Text(
                       timeLabel(context, item.createdAtMs),
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: context.air.muted, fontSize: 12),
                     ),
                   ],
                 ),

@@ -30,14 +30,14 @@ Widget listTitle(
   );
 }
 
-Widget listPlaceholder(String label) => Padding(
+Widget listPlaceholder(BuildContext context, String label) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
   child: Align(
     alignment: Alignment.topCenter,
     child: Text(
       label,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: muted, height: 1.7, fontSize: 12),
+      style: TextStyle(color: context.air.muted, height: 1.7, fontSize: 12),
     ),
   ),
 );
@@ -62,6 +62,7 @@ class ShellConversationList extends StatelessWidget {
         .toList();
     if (rows.isEmpty) {
       return listPlaceholder(
+        context,
         query.isNotEmpty ? context.l10n.noMatchingChats : context.l10n.noChats,
       );
     }
@@ -96,7 +97,7 @@ class ShellConversationList extends StatelessWidget {
           child: Semantics(
             selected: selected,
             child: Material(
-              color: selected ? mintSelection : Colors.transparent,
+              color: selected ? context.air.selected : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
               child: InkWell(
                 borderRadius: BorderRadius.circular(9),
@@ -149,8 +150,8 @@ class ShellConversationList extends StatelessWidget {
                                           : greeting?.acceptedAtMs ??
                                                 last!.sentAtMs,
                                     ),
-                                    style: const TextStyle(
-                                      color: muted,
+                                    style: TextStyle(
+                                      color: context.air.muted,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -165,7 +166,7 @@ class ShellConversationList extends StatelessWidget {
                               style: TextStyle(
                                 color: failed
                                     ? Theme.of(context).colorScheme.error
-                                    : muted,
+                                    : context.air.muted,
                                 fontSize: 13,
                               ),
                             ),
@@ -221,6 +222,7 @@ class ShellContactList extends StatelessWidget {
     ];
     if (requests.isEmpty && rows.isEmpty) {
       return listPlaceholder(
+        context,
         query.isNotEmpty
             ? context.l10n.noMatchingContacts
             : context.l10n.addContactHint,
@@ -230,12 +232,13 @@ class ShellContactList extends StatelessWidget {
       key: const PageStorageKey('contacts'),
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       children: [
-        if (requests.isNotEmpty) sectionLabel(context.l10n.friendRequests),
+        if (requests.isNotEmpty)
+          sectionLabel(context, context.l10n.friendRequests),
         for (final c in requests)
           Card(
             elevation: 0,
             margin: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            color: railSurface,
+            color: context.air.rail,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Column(
@@ -256,7 +259,11 @@ class ShellContactList extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
-                        const Icon(Icons.chevron_right, color: muted, size: 20),
+                        Icon(
+                          Icons.chevron_right,
+                          color: context.air.muted,
+                          size: 20,
+                        ),
                       ],
                     ),
                   ),
@@ -265,7 +272,10 @@ class ShellContactList extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: 5),
                       child: Text(
                         context.l10n.waitingForFriend,
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(
+                          color: context.air.muted,
+                          fontSize: 12,
+                        ),
                       ),
                     )
                   else
@@ -286,23 +296,23 @@ class ShellContactList extends StatelessWidget {
             ),
           ),
         if (rows.any((c) => c.groupId.isEmpty))
-          sectionLabel(context.l10n.people),
+          sectionLabel(context, context.l10n.people),
         for (final c in rows.where((c) => c.groupId.isEmpty))
           contactRow(context, c),
         if (rows.any((c) => c.groupId.isNotEmpty))
-          sectionLabel(context.l10n.groupChat),
+          sectionLabel(context, context.l10n.groupChat),
         for (final c in rows.where((c) => c.groupId.isNotEmpty))
           contactRow(context, c),
       ],
     );
   }
 
-  Widget sectionLabel(String label) => Padding(
+  Widget sectionLabel(BuildContext context, String label) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 10, 10, 5),
     child: Text(
       label,
-      style: const TextStyle(
-        color: muted,
+      style: TextStyle(
+        color: context.air.muted,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
@@ -338,12 +348,16 @@ class ShellContactList extends StatelessWidget {
         style: const TextStyle(fontSize: 14),
       ),
       trailing: m.profiles['${c.peerId}']?.isBot == true
-          ? const Icon(Icons.smart_toy_outlined, color: muted, size: 20)
+          ? Icon(Icons.smart_toy_outlined, color: context.air.muted, size: 20)
           : c.groupId.isNotEmpty
           ? null
           : IconButton(
               tooltip: context.l10n.friendMoments,
-              icon: const Icon(Icons.camera_outlined, size: 21, color: muted),
+              icon: Icon(
+                Icons.camera_outlined,
+                size: 21,
+                color: context.air.muted,
+              ),
               onPressed: () => openFriendTimeline(context, m, c.peerId),
             ),
       onTap: () => onOpen(c),

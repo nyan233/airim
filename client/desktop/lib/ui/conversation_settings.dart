@@ -167,7 +167,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       l.chatDefaultsHint,
-                      style: const TextStyle(color: muted),
+                      style: TextStyle(color: context.air.muted),
                     ),
                   ),
                 if (loading) ProgressRing(label: l.loading),
@@ -243,7 +243,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                   const SizedBox(height: 8),
                   Text(
                     context.l10n.privateHint,
-                    style: TextStyle(color: muted, fontSize: 12),
+                    style: TextStyle(color: context.air.muted, fontSize: 12),
                   ),
                   if (widget.selected.isNotEmpty && encrypted == true)
                     TextButton(
@@ -261,7 +261,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                     Container(
                       margin: const EdgeInsets.only(top: 12),
                       decoration: BoxDecoration(
-                        border: Border.all(color: chromeLine),
+                        border: Border.all(color: context.air.line),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Column(
@@ -295,7 +295,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                                 fontSize: 11,
                                 color: m.privacy.changed(device)
                                     ? Colors.red
-                                    : muted,
+                                    : context.air.muted,
                               ),
                             ),
                           ),

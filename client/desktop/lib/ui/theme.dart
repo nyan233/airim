@@ -5,22 +5,39 @@ import 'package:material_ui/material_ui.dart';
 
 import 'proxy_scope.dart';
 
-const green = Color(0xff07875b);
-const ink = Color(0xff202a26);
-const muted = Color(0xff54645c);
+// Semantic colours mirror the two palettes in client/web/src/style.css.
+class AirColors {
+  final bool dark;
+  const AirColors(this.dark);
+  static const primary = Color(0xff079d74);
+  static const unread = Color(0xfff56562);
+  Color get surface => Color(dark ? 0xff202729 : 0xffffffff);
+  Color get rail => Color(dark ? 0xff182021 : 0xfff1f5f4);
+  Color get chat => Color(dark ? 0xff151c1d : 0xfff5f7f7);
+  Color get ink => Color(dark ? 0xffecf3f1 : 0xff1a2426);
+  Color get secondary => Color(dark ? 0xffb2bfbe : 0xff59656a);
+  Color get muted => Color(dark ? 0xff9baba9 : 0xff717e83);
+  Color get quiet => Color(dark ? 0xff91a2a1 : 0xff7a858b);
+  Color get line => Color(dark ? 0xff323d3e : 0xffe8edec);
+  Color get soft => Color(dark ? 0xff2c3537 : 0xfff3f5f6);
+  Color get hover => Color(dark ? 0xff334141 : 0xffeef2f2);
+  Color get brand => Color(dark ? 0xff5addad : 0xff07865f);
+  Color get selected => Color(dark ? 0xff21463d : 0xffe0f4eb);
+  Color get mint => Color(dark ? 0xff20483d : 0xffd5f0e6);
+  Color get outgoing => Color(dark ? 0xff205d4c : 0xffccf4e0);
+  Color get bubble => Color(dark ? 0xff283235 : 0xffffffff);
+  Color get warning => Color(dark ? 0xff493922 : 0xfffff5df);
+}
 
-const railSurface = Color(0xffedf1ee);
-const listSurface = Color(0xfffafbf9);
-const chatSurface = Color(0xfff5f7f5);
-const chromeLine = Color(0xffdde5df);
-const mintSelection = Color(0xffdeeee5);
-const outgoingSurface = Color(0xffdcefe2);
+extension AirTheme on BuildContext {
+  AirColors get air => AirColors(Theme.of(this).brightness == Brightness.dark);
+}
 
 // Use native families so Chinese text is available offline from first launch.
 const _fontFallback = [
-  'Noto Sans SC',
-  'PingFang SC',
   'Microsoft YaHei UI',
+  'PingFang SC',
+  'Noto Sans SC',
   'Noto Sans CJK SC',
   'Microsoft YaHei',
   'Segoe UI Emoji',
@@ -30,47 +47,57 @@ const _fontFallback = [
 ];
 
 String get _fontFamily => switch (defaultTargetPlatform) {
-  TargetPlatform.windows => 'Noto Sans SC',
+  TargetPlatform.windows => 'Segoe UI',
   TargetPlatform.iOS || TargetPlatform.macOS => 'PingFang SC',
   _ => 'Noto Sans CJK SC',
 };
 
-ThemeData airimTheme() {
+ThemeData airimTheme({Brightness brightness = Brightness.light}) {
+  final palette = AirColors(brightness == Brightness.dark);
+  final green = palette.brand;
+  final ink = palette.ink;
+  final muted = palette.muted;
+  final chromeLine = palette.line;
   final scheme = ColorScheme.fromSeed(
+    brightness: brightness,
     seedColor: green,
     primary: green,
-    onPrimary: Colors.white,
-    surface: Colors.white,
+    onPrimary: palette.dark ? palette.chat : Colors.white,
+    surface: palette.surface,
+    surfaceContainer: palette.surface,
+    surfaceContainerLow: palette.soft,
+    surfaceContainerHighest: palette.hover,
+    surfaceTint: Colors.transparent,
     onSurface: ink,
     onSurfaceVariant: muted,
     outlineVariant: chromeLine,
   );
   final inputShape = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(8),
-    borderSide: const BorderSide(color: chromeLine),
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: chromeLine),
   );
   return ThemeData(
     useMaterial3: true,
     fontFamily: _fontFamily,
     fontFamilyFallback: _fontFallback,
     colorScheme: scheme,
-    scaffoldBackgroundColor: chatSurface,
-    textTheme: const TextTheme(
+    scaffoldBackgroundColor: palette.chat,
+    textTheme: TextTheme(
       bodyLarge: TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         letterSpacing: 0,
       ),
       bodyMedium: TextStyle(
         fontSize: 15,
         color: ink,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         letterSpacing: 0,
         height: 1.45,
       ),
       bodySmall: TextStyle(
         fontSize: 13,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w400,
         letterSpacing: 0,
       ),
       titleMedium: TextStyle(
@@ -85,36 +112,82 @@ ThemeData airimTheme() {
       ),
     ),
     dividerColor: chromeLine,
-    dividerTheme: const DividerThemeData(color: chromeLine, thickness: 1),
+    dividerTheme: DividerThemeData(color: chromeLine, thickness: 1),
     focusColor: green.withValues(alpha: .16),
-    hoverColor: green.withValues(alpha: .07),
+    hoverColor: palette.hover,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: ink,
+      elevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: AirColors.unread,
+      textColor: Colors.white,
+      largeSize: 18,
+      textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      elevation: 0,
+      height: 66,
+      backgroundColor: palette.surface,
+      indicatorColor: Colors.transparent,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 24,
+          color: states.contains(WidgetState.selected)
+              ? green
+              : palette.secondary,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 11,
+          color: states.contains(WidgetState.selected)
+              ? green
+              : palette.secondary,
+        ),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: chatSurface,
+      fillColor: palette.soft,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: inputShape,
       enabledBorder: inputShape,
       focusedBorder: inputShape.copyWith(
-        borderSide: const BorderSide(color: green, width: 1.5),
+        borderSide: BorderSide(color: green, width: 1.5),
       ),
-      hintStyle: const TextStyle(color: muted, fontWeight: FontWeight.w500),
+      hintStyle: TextStyle(color: muted, fontWeight: FontWeight.w400),
       errorMaxLines: 3,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: green,
+        backgroundColor: AirColors.primary,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         minimumSize: const Size(64, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: muted, iconSize: 20),
+      style: IconButton.styleFrom(
+        foregroundColor: palette.secondary,
+        iconSize: 21,
+      ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       titleTextStyle: TextStyle(
@@ -126,11 +199,11 @@ ThemeData airimTheme() {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: Colors.white,
+      color: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: chromeLine),
+        side: BorderSide(color: chromeLine),
       ),
     ),
     tooltipTheme: TooltipThemeData(
@@ -142,7 +215,7 @@ ThemeData airimTheme() {
       textStyle: TextStyle(
         fontFamily: _fontFamily,
         fontFamilyFallback: _fontFallback,
-        color: Colors.white,
+        color: palette.surface,
         fontSize: 12,
       ),
     ),
@@ -175,36 +248,27 @@ class Avatar extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    const colors = [
-      Color(0xffdcebe3),
-      Color(0xffe5e8f4),
-      Color(0xfff0e5d6),
-      Color(0xffe5e0ee),
-      Color(0xffdce9ed),
-    ];
-    final color = colors[name.runes.fold(0, (a, b) => a + b) % colors.length];
+    final radius = BorderRadius.circular(size * .2);
     final fallback = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(9),
-      ),
       alignment: Alignment.center,
-      child: group
-          ? Icon(
-              Icons.people_alt_rounded,
-              size: size * .48,
-              color: const Color(0xff5a7665),
-            )
-          : Text(
-              name.isEmpty ? '?' : name.characters.first,
-              style: TextStyle(
-                fontSize: size * .4,
-                color: const Color(0xff496052),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+      decoration: BoxDecoration(
+        color: group ? const Color(0xff5778af) : const Color(0xff12896c),
+        borderRadius: radius,
+      ),
+      child: ExcludeSemantics(
+        child: Text(
+          name.trim().characters.firstOrNull ?? '?',
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: size * .45,
+            color: Colors.white,
+            height: 1.15,
+          ),
+        ),
+      ),
     );
     final uri = Uri.tryParse(url ?? '');
     if (!group &&
@@ -217,7 +281,7 @@ class Avatar extends StatelessWidget {
       final pixels = size * MediaQuery.devicePixelRatioOf(context);
       final cacheEdge = pixels <= 256 ? 256 : 512;
       return ClipRRect(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: radius,
         child: Image(
           image: ResizeImage(
             provider,

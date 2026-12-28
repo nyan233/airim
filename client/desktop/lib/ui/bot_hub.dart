@@ -198,7 +198,11 @@ class _BotHubState extends State<_BotHub> {
               padding: const EdgeInsets.fromLTRB(16, 10, 10, 6),
               child: Row(
                 children: [
-                  const Icon(Icons.chat_bubble_outline, size: 17, color: muted),
+                  Icon(
+                    Icons.chat_bubble_outline,
+                    size: 17,
+                    color: context.air.muted,
+                  ),
                   const SizedBox(width: 9),
                   Expanded(
                     child: widget.chat != null
@@ -323,7 +327,7 @@ class _BotHubState extends State<_BotHub> {
                   const SizedBox(height: 14),
                   Text(
                     context.l10n.botCodeHint,
-                    style: TextStyle(color: muted),
+                    style: TextStyle(color: context.air.muted),
                   ),
                   const SizedBox(height: 20),
                   FilledButton(
@@ -414,7 +418,7 @@ class _BotHubState extends State<_BotHub> {
                         existing == null
                             ? context.l10n.view
                             : context.l10n.installedBots,
-                        style: const TextStyle(color: green),
+                        style: TextStyle(color: context.air.brand),
                       ),
                       onTap: () => preview(listed: b, current: existing),
                     );
@@ -548,7 +552,7 @@ class _InstalledBotState extends State<_InstalledBot> {
                       '@${b.username} · ${b.merchant}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: muted),
+                      style: TextStyle(color: context.air.muted),
                     ),
                   ],
                 ),
@@ -578,7 +582,7 @@ class _InstalledBotState extends State<_InstalledBot> {
             b.disabled
                 ? context.l10n.botDisabled
                 : '${receiveLabel(context, item.receiveMode)}${item.canSendMessage ? ' · ${context.l10n.canInitiate}' : ''}',
-            style: const TextStyle(color: muted, fontSize: 13),
+            style: TextStyle(color: context.air.muted, fontSize: 13),
           ),
           Wrap(
             children: [
@@ -609,10 +613,13 @@ class _InstalledBotState extends State<_InstalledBot> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (notice != null)
-            Text(notice!, style: const TextStyle(color: green)),
+            Text(notice!, style: TextStyle(color: context.air.brand)),
           if (enabled && data != null) ...[
             if (data.commands.isEmpty && data.menu.isEmpty)
-              Text(context.l10n.noCommands, style: TextStyle(color: muted)),
+              Text(
+                context.l10n.noCommands,
+                style: TextStyle(color: context.air.muted),
+              ),
             for (final command in data.commands)
               ListTile(
                 contentPadding: EdgeInsets.zero,

@@ -291,7 +291,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                     Expanded(
                       child: Text(
                         context.l10n.preparingAttachment,
-                        style: const TextStyle(color: muted),
+                        style: TextStyle(color: context.air.muted),
                       ),
                     ),
                   ],
@@ -319,7 +319,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                 const SizedBox(height: 4),
                 Text(
                   fileSize(task!.size),
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: context.air.muted, fontSize: 12),
                 ),
                 if (widget.devices == null && task!.kind == msg.Kind.KIND_VIDEO)
                   Row(
@@ -362,7 +362,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
                       context.l10n.encryptedAttachment,
-                      style: TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: context.air.muted, fontSize: 12),
                     ),
                   ),
               ],
@@ -384,7 +384,10 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                                 (progress * 100).floor(),
                               )
                             : context.l10n.sendingMessage,
-                        style: const TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(
+                          color: context.air.muted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],

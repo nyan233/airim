@@ -183,11 +183,11 @@ class _AvatarCropViewState extends State<AvatarCropView> {
         Text(
           context.l10n.cropPreview,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: muted, fontSize: 12),
+          style: TextStyle(color: context.air.muted, fontSize: 12),
         ),
         Row(
           children: [
-            const Icon(Icons.zoom_in, color: muted, size: 20),
+            Icon(Icons.zoom_in, color: context.air.muted, size: 20),
             Expanded(
               child: Semantics(
                 label: context.l10n.avatarZoom,

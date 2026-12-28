@@ -291,7 +291,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
         ? context.l10n.shareLink
         : context.l10n.newPost;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.air.surface,
       appBar: AppBar(
         title: Text(title),
         actions: [
@@ -355,7 +355,7 @@ class _TimelineComposerState extends State<TimelineComposer> {
                   ),
                   Text(
                     context.l10n.previewPrivacy,
-                    style: TextStyle(color: muted, fontSize: 12),
+                    style: TextStyle(color: context.air.muted, fontSize: 12),
                   ),
                   if (preview case final info?)
                     Padding(
@@ -374,9 +374,9 @@ class _TimelineComposerState extends State<TimelineComposer> {
                     if (video != null)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.play_circle_outline,
-                          color: green,
+                          color: context.air.brand,
                           size: 36,
                         ),
                         title: Text(
@@ -415,16 +415,16 @@ class _TimelineComposerState extends State<TimelineComposer> {
                         SizedBox.square(
                           dimension: 108,
                           child: Material(
-                            color: chatSurface,
+                            color: context.air.chat,
                             borderRadius: BorderRadius.circular(10),
                             child: InkWell(
                               onTap: frozen ? null : pick,
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.add_photo_alternate_outlined,
-                                    color: green,
+                                    color: context.air.brand,
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
@@ -445,7 +445,10 @@ class _TimelineComposerState extends State<TimelineComposer> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
                         context.l10n.reorderPhotos(images.length),
-                        style: const TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(
+                          color: context.air.muted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                 ],

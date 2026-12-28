@@ -174,7 +174,7 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
       if (popped) stop();
     },
     child: Dialog(
-      backgroundColor: listSurface,
+      backgroundColor: context.air.surface,
       insetPadding: const EdgeInsets.all(14),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -201,9 +201,9 @@ class _ScannerState extends State<_Scanner> with WidgetsBindingObserver {
                         padding: const EdgeInsets.all(20),
                         child: Column(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.no_photography_outlined,
-                              color: muted,
+                              color: context.air.muted,
                               size: 38,
                             ),
                             const SizedBox(height: 16),

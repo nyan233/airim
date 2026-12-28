@@ -123,9 +123,9 @@ class _ProxyDialogState extends State<_ProxyDialog> {
       _Status.failed => text.proxySaveFailed,
     };
     final color = status == _Status.reached
-        ? green
+        ? context.air.brand
         : busy
-        ? muted
+        ? context.air.muted
         : Theme.of(context).colorScheme.error;
     return PopScope(
       canPop: status != _Status.saving,
@@ -156,7 +156,7 @@ class _ProxyDialogState extends State<_ProxyDialog> {
                 ),
                 Text(
                   text.proxyHint,
-                  style: const TextStyle(color: muted, fontSize: 14),
+                  style: TextStyle(color: context.air.muted, fontSize: 14),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -219,7 +219,7 @@ class _ProxyDialogState extends State<_ProxyDialog> {
                               ? Icons.check_circle_outline
                               : Icons.error_outline,
                           size: 18,
-                          color: feedback == null ? muted : color,
+                          color: feedback == null ? context.air.muted : color,
                         ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -227,7 +227,7 @@ class _ProxyDialogState extends State<_ProxyDialog> {
                           feedback ?? text.proxyAuthHint,
                           style: TextStyle(
                             fontSize: 13,
-                            color: feedback == null ? muted : color,
+                            color: feedback == null ? context.air.muted : color,
                           ),
                         ),
                       ),

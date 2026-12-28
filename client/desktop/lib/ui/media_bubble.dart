@@ -140,8 +140,8 @@ class RichMessage extends StatelessWidget {
                               card.userSign,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: muted,
+                              style: TextStyle(
+                                color: context.air.muted,
                                 fontSize: 12,
                               ),
                             ),
@@ -153,14 +153,22 @@ class RichMessage extends StatelessWidget {
                 const Divider(height: 18),
                 Row(
                   children: [
-                    Icon(Icons.badge_outlined, size: 15, color: muted),
+                    Icon(
+                      Icons.badge_outlined,
+                      size: 15,
+                      color: context.air.muted,
+                    ),
                     SizedBox(width: 6),
                     Text(
                       context.l10n.contactCard,
-                      style: TextStyle(color: muted, fontSize: 12),
+                      style: TextStyle(color: context.air.muted, fontSize: 12),
                     ),
                     Spacer(),
-                    Icon(Icons.chevron_right, size: 16, color: muted),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 16,
+                      color: context.air.muted,
+                    ),
                   ],
                 ),
               ],
@@ -231,8 +239,11 @@ class LinkBubble extends StatelessWidget {
                       Uint8List.fromList(link.logoPng),
                       height: 32,
                       width: 32,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.language, size: 28, color: green),
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.language,
+                        size: 28,
+                        color: context.air.brand,
+                      ),
                     )
                   else
                     const Icon(Icons.language, size: 32),
@@ -262,7 +273,7 @@ class LinkBubble extends StatelessWidget {
                 uri?.host ?? link.url,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: 12, color: context.air.muted),
               ),
             ],
           ),
@@ -543,10 +554,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         ),
       ),
     );
-    const fallback = SizedBox(
+    final fallback = SizedBox(
       width: 96,
       height: 88,
-      child: Icon(Icons.broken_image_outlined, color: muted),
+      child: Icon(Icons.broken_image_outlined, color: context.air.muted),
     );
     final child = Column(
       mainAxisSize: MainAxisSize.min,
@@ -574,7 +585,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           a.thumbnailUrl.isEmpty
                               ? Icons.image_outlined
                               : Icons.broken_image_outlined,
-                          color: muted,
+                          color: context.air.muted,
                           size: 32,
                         ),
                       )
@@ -675,7 +686,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                         ? Icons.movie_outlined
                         : Icons.insert_drive_file_outlined,
                     size: 27,
-                    color: green,
+                    color: context.air.brand,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -699,7 +710,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                         '${a.durationMs ~/ 60000}:${((a.durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}',
                       if (a.key != null) context.l10n.encrypted,
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: muted),
+                    style: TextStyle(fontSize: 12, color: context.air.muted),
                   ),
                 ),
                 if (busy)
@@ -1024,7 +1035,7 @@ class _StreamBubbleState extends State<_StreamBubble> {
                   : loading
                   ? context.l10n.loadingHistory
                   : context.l10n.generating,
-              style: const TextStyle(fontSize: 12, color: muted),
+              style: TextStyle(fontSize: 12, color: context.air.muted),
             ),
             if (blocks.isNotEmpty)
               TextButton(
@@ -1040,7 +1051,10 @@ class _StreamBubbleState extends State<_StreamBubble> {
       );
       if (error != null) {
         children.add(
-          Text(error!, style: const TextStyle(fontSize: 12, color: muted)),
+          Text(
+            error!,
+            style: TextStyle(fontSize: 12, color: context.air.muted),
+          ),
         );
       }
     }

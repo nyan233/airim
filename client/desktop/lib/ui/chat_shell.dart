@@ -150,7 +150,7 @@ class _ChatShellState extends State<_DesktopChatShell>
         children: [
           if (m.error != null)
             Material(
-              color: const Color(0xfffff0eb),
+              color: Theme.of(context).colorScheme.errorContainer,
               child: Padding(
                 padding: const EdgeInsets.only(left: 18),
                 child: Row(
@@ -182,7 +182,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                 children: [
                   Container(
                     width: context.l10n.localeName == 'en' ? 78 : 66,
-                    color: railSurface,
+                    color: context.air.rail,
                     child: Column(
                       children: [
                         const SizedBox(height: 20),
@@ -219,7 +219,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 Icons.circle,
                                 size: 8,
                                 color: m.online
-                                    ? green
+                                    ? context.air.brand
                                     : const Color(0xffaa681d),
                               ),
                               const SizedBox(height: 5),
@@ -227,8 +227,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 m.online
                                     ? context.l10n.online
                                     : context.l10n.offline,
-                                style: const TextStyle(
-                                  color: muted,
+                                style: TextStyle(
+                                  color: context.air.muted,
                                   fontSize: 11,
                                 ),
                               ),
@@ -322,9 +322,11 @@ class _ChatShellState extends State<_DesktopChatShell>
                     SizedBox(
                       width: constraints.maxWidth < 900 ? 228 : 280,
                       child: Container(
-                        decoration: const BoxDecoration(
-                          color: listSurface,
-                          border: Border(right: BorderSide(color: chromeLine)),
+                        decoration: BoxDecoration(
+                          color: context.air.surface,
+                          border: Border(
+                            right: BorderSide(color: context.air.line),
+                          ),
                         ),
                         child: Column(
                           children: [
@@ -466,7 +468,7 @@ class _ChatShellState extends State<_DesktopChatShell>
           if (tab == 0)
             const Brand()
           else
-            const Icon(Icons.people_outline, size: 36, color: muted),
+            Icon(Icons.people_outline, size: 36, color: context.air.muted),
           const SizedBox(height: 14),
           Text(
             tab == 0 ? context.l10n.selectChat : context.l10n.contacts,
@@ -476,7 +478,7 @@ class _ChatShellState extends State<_DesktopChatShell>
           Text(
             tab == 0 ? context.l10n.openFromList : context.l10n.chooseContact,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: muted, fontSize: 13),
+            style: TextStyle(color: context.air.muted, fontSize: 13),
           ),
         ],
       ),
@@ -510,9 +512,9 @@ class _ChatShellState extends State<_DesktopChatShell>
         tooltip: label,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         style: IconButton.styleFrom(
-          foregroundColor: selected ? const Color(0xff086344) : muted,
+          foregroundColor: selected ? context.air.brand : context.air.muted,
           minimumSize: const Size(50, 48),
-          backgroundColor: selected ? mintSelection : Colors.transparent,
+          backgroundColor: selected ? context.air.selected : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),

@@ -70,7 +70,7 @@ class _LoginPageState extends State<LoginPage> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  border: Border.all(color: chromeLine),
+                  border: Border.all(color: context.air.line),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Padding(
