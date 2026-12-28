@@ -9,6 +9,7 @@ import (
 	"image/gif"
 	"image/png"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -72,6 +73,18 @@ func TestUploadAvatarPersistsProfileWithoutChangingCredentials(t *testing.T) {
 	t.Run("PNG", func(t *testing.T) {
 		testUploadAvatar(t, avatarPNG(t, 512, 512), "image/png")
 	})
+	t.Run("1024px PNG across multiple frames", func(t *testing.T) {
+		src := image.NewGray(image.Rect(0, 0, 1024, 1024))
+		rng := rand.New(rand.NewPCG(1, 2))
+		for i := range src.Pix {
+			src.Pix[i] = byte(rng.Uint32())
+		}
+		var data bytes.Buffer
+		if err := png.Encode(&data, src); err != nil || data.Len() <= filetransfer.PlainChunk {
+			t.Fatal("expected a multi-frame PNG", err)
+		}
+		testUploadAvatar(t, data.Bytes(), "image/png")
+	})
 	t.Run("animated GIF with timing looping transparency and local palette", func(t *testing.T) {
 		testUploadAvatar(t, avatarGIF(t, 2, 2, 2), "image/gif")
 	})
@@ -88,9 +101,18 @@ func testUploadAvatar(t *testing.T, data []byte, mediaType string) {
 			t.Error("credentials leaked to storage")
 		}
 		body, err := io.ReadAll(req.Body)
-		plain, e := k.Transform(int64(len(data)), 0, body, true)
-		if err != nil || e != nil || !bytes.Equal(plain, data) || bytes.Equal(body, data) {
+		if err != nil || int64(len(body)) != filetransfer.CipherSize(int64(len(data))) {
 			t.Error("invalid encrypted avatar")
+			return
+		}
+		for offset := 0; offset < len(body); offset += filetransfer.CipherChunk {
+			i := offset / filetransfer.CipherChunk
+			frame := body[offset:min(offset+filetransfer.CipherChunk, len(body))]
+			plain, err := k.Transform(int64(len(data)), uint32(i), frame, true)
+			start := i * filetransfer.PlainChunk
+			if err != nil || !bytes.Equal(plain, data[start:min(start+filetransfer.PlainChunk, len(data))]) {
+				t.Errorf("invalid avatar frame %d", i)
+			}
 		}
 		w.Header().Set("ETag", "avatar")
 		w.WriteHeader(http.StatusOK)
