@@ -8,11 +8,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'avatar_crop.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 
 const _maxSourceBytes = 20 * 1024 * 1024;
-const _avatarSize = 512;
 const _maxGifBytes = 5 * 1024 * 1024;
 const _maxGifEdge = 1024;
 const _maxGifFrames = 500;
@@ -64,8 +64,19 @@ Future<XFile?> pickAvatarImage(BuildContext context) async {
   };
 }
 
-Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
-  final l10n = strings ?? defaultStrings;
+class _Avatar {
+  final AvatarCrop? photo;
+  final Uint8List? gif;
+  _Avatar.photo(this.photo) : gif = null;
+  _Avatar.gif(this.gif) : photo = null;
+
+  Future<Uint8List> encode(AppLocalizations l10n) async =>
+      gif ?? await photo!.encode(l10n);
+
+  void dispose() => photo?.dispose();
+}
+
+Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
   if (await file.length() > _maxSourceBytes) {
     throw ValidationError(l10n.avatarTooLarge);
   }
@@ -88,8 +99,6 @@ Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
   final buffer = await ui.ImmutableBuffer.fromUint8List(source);
   ui.ImageDescriptor? descriptor;
   ui.Codec? codec;
-  ui.Image? frame, avatar;
-  ui.Picture? picture;
   try {
     descriptor = await ui.ImageDescriptor.encoded(buffer);
     if (gif) {
@@ -107,7 +116,7 @@ Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
         final decoded = await codec.getNextFrame();
         decoded.image.dispose();
       }
-      return source;
+      return _Avatar.gif(source);
     }
 
     if (descriptor.width > 10000 ||
@@ -115,7 +124,7 @@ Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
         descriptor.width * descriptor.height > 32 * 1000 * 1000) {
       throw ValidationError(l10n.imageResolution);
     }
-    const decodeLimit = 2048;
+    const decodeLimit = 4096;
     codec = await descriptor.instantiateCodec(
       targetWidth: descriptor.width >= descriptor.height
           ? math.min(decodeLimit, descriptor.width)
@@ -124,43 +133,25 @@ Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
           ? math.min(decodeLimit, descriptor.height)
           : null,
     );
-    frame = (await codec.getNextFrame()).image;
-    final edge = math.min(frame.width, frame.height).toDouble();
-    final crop = ui.Rect.fromLTWH(
-      (frame.width - edge) / 2,
-      (frame.height - edge) / 2,
-      edge,
-      edge,
-    );
-    final bounds = ui.Rect.fromLTWH(
-      0,
-      0,
-      _avatarSize.toDouble(),
-      _avatarSize.toDouble(),
-    );
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawImageRect(
-      frame,
-      crop,
-      bounds,
-      ui.Paint()..filterQuality = ui.FilterQuality.high,
-    );
-    picture = recorder.endRecording();
-    avatar = await picture.toImage(_avatarSize, _avatarSize);
-    final png = await avatar.toByteData(format: ui.ImageByteFormat.png);
-    if (png == null) throw ValidationError(l10n.avatarEncode);
-    return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+    return _Avatar.photo(AvatarCrop((await codec.getNextFrame()).image));
   } on ValidationError {
     rethrow;
   } catch (_) {
     throw ValidationError(l10n.avatarDecode);
   } finally {
-    avatar?.dispose();
-    picture?.dispose();
-    frame?.dispose();
     codec?.dispose();
     descriptor?.dispose();
     buffer.dispose();
+  }
+}
+
+Future<Uint8List> prepareAvatar(XFile file, [AppLocalizations? strings]) async {
+  final l10n = strings ?? defaultStrings;
+  final source = await _readAvatar(file, l10n);
+  try {
+    return await source.encode(l10n);
+  } finally {
+    source.dispose();
   }
 }
 
@@ -208,11 +199,17 @@ class AvatarEditor extends StatefulWidget {
 }
 
 class _AvatarEditorState extends State<AvatarEditor> {
-  Uint8List? preview;
+  _Avatar? preview;
   String? error;
   bool loading = true, saving = false;
 
   bool started = false;
+  @override
+  void dispose() {
+    preview?.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -226,13 +223,16 @@ class _AvatarEditorState extends State<AvatarEditor> {
     try {
       final file = initialFile ?? await widget.pick();
       if (file == null || !mounted) return;
-      final data = await prepareAvatar(file, context.l10n);
-      if (mounted) {
-        setState(() {
-          preview = data;
-          error = null;
-        });
+      final data = await _readAvatar(file, context.l10n);
+      if (!mounted) {
+        data.dispose();
+        return;
       }
+      preview?.dispose();
+      setState(() {
+        preview = data;
+        error = null;
+      });
     } on ValidationError catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (e) {
@@ -243,13 +243,16 @@ class _AvatarEditorState extends State<AvatarEditor> {
   }
 
   Future<void> save() async {
-    if (saving || loading || preview == null) return;
+    final source = preview;
+    if (saving || loading || source == null) return;
     setState(() {
       saving = true;
       error = null;
     });
     try {
-      await widget.save(preview!);
+      final bytes = await source.encode(context.l10n);
+      if (!mounted) return;
+      await widget.save(bytes);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -264,46 +267,50 @@ class _AvatarEditorState extends State<AvatarEditor> {
   @override
   Widget build(BuildContext context) {
     final busy = loading || saving;
+    final edge = (MediaQuery.sizeOf(context).height - 300).clamp(176.0, 352.0);
     return PopScope(
       canPop: !saving,
       child: AdaptiveDialog(
         title: Text(context.l10n.changeAvatar),
         content: SizedBox(
-          width: 320,
+          width: 352,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: SizedBox.square(
-                    dimension: 144,
-                    child: preview == null
-                        ? const ColoredBox(
-                            color: chatSurface,
-                            child: Icon(
-                              Icons.person_outline,
-                              size: 46,
-                              color: muted,
+                if (preview?.photo case final photo?)
+                  AvatarCropView(crop: photo, edge: edge, enabled: !busy)
+                else ...[
+                  SizedBox(
+                    width: edge,
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: preview == null
+                          ? const ColoredBox(
+                              color: chatSurface,
+                              child: Icon(
+                                Icons.person_outline,
+                                size: 46,
+                                color: muted,
+                              ),
+                            )
+                          : Image.memory(
+                              preview!.gif!,
+                              key: const ValueKey('avatar-preview'),
+                              fit: BoxFit.cover,
+                              semanticLabel: context.l10n.avatarPreview,
                             ),
-                          )
-                        : Image.memory(
-                            preview!,
-                            key: const ValueKey('avatar-preview'),
-                            fit: BoxFit.cover,
-                            semanticLabel: context.l10n.avatarPreview,
-                          ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                if (preview != null)
-                  Text(
-                    _isGif(preview!)
-                        ? context.l10n.gifPreview
-                        : context.l10n.cropPreview,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: muted, fontSize: 12),
-                  ),
+                  if (preview != null) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      context.l10n.gifPreview,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                  ],
+                ],
                 if (busy) ...[
                   const SizedBox(height: 14),
                   LinearProgressIndicator(

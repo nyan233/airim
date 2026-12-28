@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:airim_desktop/ui/avatar_crop.dart';
 import 'package:airim_desktop/ui/avatar_editor.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -159,20 +161,32 @@ Future<void> expectGifFrameAdvance(WidgetTester tester) async {
   }
 }
 
+Future<void> savePhoto(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    await tester.tap(find.text('保存头像'));
+    await tester.pump();
+    for (var i = 0; i < 100 && find.text('正在保存…').evaluate().isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await tester.pump();
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Avatar is a center-cropped 512x512 PNG', () async {
+  test('Default avatar is a center-cropped 1024x1024 PNG', () async {
     final image = XFile.fromData(await avatarSource(), name: 'avatar.png');
     final png = await prepareAvatar(image);
     final codec = await ui.instantiateImageCodec(png);
     try {
       final frame = (await codec.getNextFrame()).image;
       try {
-        expect(frame.width, 512);
-        expect(frame.height, 512);
+        expect(frame.width, 1024);
+        expect(frame.height, 1024);
         final pixels = (await frame.toByteData())!;
-        final offset = (256 * 512 + 32) * 4;
+        final offset = (512 * 1024 + 128) * 4;
         expect(pixels.getUint8(offset + 1), greaterThan(100));
         expect(pixels.getUint8(offset), lessThan(30));
       } finally {
@@ -181,6 +195,109 @@ void main() {
     } finally {
       codec.dispose();
     }
+  });
+
+  test(
+    'Portrait crop keeps the focal point and clamps all four edges',
+    () async {
+      final picture = ui.PictureRecorder();
+      ui.Canvas(picture).drawColor(Colors.green, ui.BlendMode.src);
+      final drawing = picture.endRecording();
+      final crop = AvatarCrop(await drawing.toImage(60, 120));
+      drawing.dispose();
+      addTearDown(crop.dispose);
+      expect(crop.rect, const Rect.fromLTWH(0, 30, 60, 60));
+      crop.adjust(2, focal: const Offset(.25, .75));
+      expect(crop.rect, const Rect.fromLTWH(7.5, 52.5, 30, 30));
+      crop.adjust(8, delta: const Offset(5, 5));
+      expect(crop.rect, const Rect.fromLTWH(0, 0, 15, 15));
+      crop.adjust(4, delta: const Offset(-10, -10));
+      expect(crop.rect, const Rect.fromLTWH(45, 105, 15, 15));
+      crop.adjust(.5);
+      expect(crop.rect, const Rect.fromLTWH(0, 60, 60, 60));
+    },
+  );
+
+  testWidgets('Square editor pans, zooms and resets on mobile and desktop', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    final source = await tester.runAsync(avatarSource);
+    Uint8List? sent;
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: airimTheme(),
+          home: AvatarEditor(
+            initialFile: XFile.fromData(source!),
+            pick: () async => null,
+            save: (bytes) async => sent = bytes,
+          ),
+        ),
+      );
+      for (var i = 0; i < 100 && find.byType(Slider).evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('avatar-preview'));
+    final crop = tester
+        .widget<AvatarCropView>(find.byType(AvatarCropView))
+        .crop;
+    expect(tester.getSize(preview), const Size.square(288));
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    expect(crop.zoom, closeTo(2.5, .05));
+    await tester.drag(preview, const Offset(140, 80));
+    await tester.pump();
+    expect(crop.rect.center.dx, lessThan(18));
+    expect(crop.rect.center.dy, lessThan(6));
+    expect(sent, isNull);
+    await tester.tap(find.text('重置'));
+    await tester.pumpAndSettle();
+    expect(crop.rect, const Rect.fromLTWH(12, 0, 12, 12));
+    final midpoint = tester.getCenter(preview);
+    final left = await tester.startGesture(midpoint - const Offset(35, 0));
+    final right = await tester.startGesture(midpoint + const Offset(35, 0));
+    for (var i = 0; i < 4; i++) {
+      await left.moveBy(const Offset(-16, 0));
+      await right.moveBy(const Offset(16, 0));
+      await tester.pump();
+    }
+    await left.up();
+    await right.up();
+    expect(crop.zoom, greaterThan(1.5));
+    await tester.tap(find.text('重置'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(760, 560);
+    await tester.pumpAndSettle();
+    final center = tester.getCenter(preview);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, -400)),
+    );
+    await tester.pump();
+    expect(crop.zoom, closeTo(2, .01));
+    await tester.drag(preview, const Offset(800, 0));
+    await tester.pumpAndSettle();
+    expect(crop.rect.left, 0);
+    await savePhoto(tester);
+    expect(sent, isNotNull);
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(sent!);
+      final frame = (await codec.getNextFrame()).image;
+      try {
+        expect(frame.width, 1024);
+        expect(frame.height, 1024);
+        final pixel = (await frame.toByteData())!;
+        expect(pixel.getUint8((512 * 1024 + 512) * 4), greaterThan(240));
+      } finally {
+        frame.dispose();
+        codec.dispose();
+      }
+    });
   });
 
   test('GIF keeps original bytes, loop, frame durations and pixels', () async {
@@ -247,6 +364,7 @@ void main() {
       ),
     );
     expect(find.text('保留完整 GIF，头像将居中显示。'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
     await expectGifFrameAdvance(tester);
     await tester.tap(find.text('保存头像'));
     await tester.pump();

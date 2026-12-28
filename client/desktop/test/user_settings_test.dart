@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
-import 'avatar_editor_test.dart' show avatarSource;
+import 'avatar_editor_test.dart' show avatarSource, savePhoto;
 import 'widget_test.dart' show FakeCore, TestSecrets;
 
 class AvatarCore extends FakeCore {
@@ -184,18 +184,21 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(preview, findsOneWidget);
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    final zoom = tester.widget<Slider>(find.byType(Slider)).value;
+    expect(zoom, greaterThan(1));
     await tester.tap(find.text('换一张'));
     await tester.pumpAndSettle();
     expect(preview, findsOneWidget);
-    await tester.tap(find.text('保存头像'));
-    await tester.pumpAndSettle();
+    await savePhoto(tester);
     expect(find.textContaining('头像保存失败'), findsOneWidget);
     expect(find.textContaining('测试上传失败'), findsNothing);
     expect(preview, findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, zoom);
     expect(model.avatarUploads, 1);
     model.fail = false;
-    await tester.tap(find.text('保存头像'));
-    await tester.pumpAndSettle();
+    await savePhoto(tester);
     expect(preview, findsNothing);
     expect(model.avatarUploads, 2);
     expect(model.uploadedAvatar, isNotNull);
