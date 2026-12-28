@@ -12,6 +12,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 
@@ -282,16 +283,19 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (preparing) ...[
-                Text(
-                  context.l10n.preparingAttachment,
-                  style: TextStyle(color: muted),
+              if (preparing)
+                Row(
+                  children: [
+                    ProgressRing(label: context.l10n.prepareAttachment),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.l10n.preparingAttachment,
+                        style: const TextStyle(color: muted),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  semanticsLabel: context.l10n.prepareAttachment,
-                ),
-              ],
               if (task != null) ...[
                 if (task!.kind == msg.Kind.KIND_IMAGE)
                   Padding(
@@ -364,16 +368,26 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
               ],
               if (busy) ...[
                 const SizedBox(height: 16),
-                LinearProgressIndicator(
-                  value: progress,
-                  semanticsLabel: context.l10n.uploadProgress,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  progress < 1
-                      ? context.l10n.uploadPercent((progress * 100).round())
-                      : context.l10n.sendingMessage,
-                  style: const TextStyle(color: muted, fontSize: 12),
+                Row(
+                  children: [
+                    ProgressRing(
+                      value: progress < 1 ? progress : null,
+                      label: progress < 1
+                          ? context.l10n.uploadProgress
+                          : context.l10n.sendingMessage,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        progress < 1
+                            ? context.l10n.uploadPercent(
+                                (progress * 100).floor(),
+                              )
+                            : context.l10n.sendingMessage,
+                        style: const TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (error != null)
@@ -588,8 +602,8 @@ class _LinkComposerState extends State<LinkComposer> {
               ),
               if (busy || error != null) const SizedBox(height: 12),
               if (busy)
-                LinearProgressIndicator(
-                  semanticsLabel: fetchingPreview
+                ProgressRing(
+                  label: fetchingPreview
                       ? context.l10n.loadPreview
                       : context.l10n.sendingLink,
                 ),

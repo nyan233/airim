@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/media_transfers.dart';
 import '../l10n/strings.dart';
+import 'progress_ring.dart';
 import 'platform_media.dart';
 
 class ChatImageViewer extends StatefulWidget {
@@ -104,32 +105,35 @@ class _ChatImageViewerState extends State<ChatImageViewer> {
               ),
             ),
             Expanded(
-              child: SizedBox.expand(
-                child: provider == null
-                    ? const SizedBox.shrink()
-                    : InteractiveViewer(
-                        maxScale: 8,
-                        child: Image(
-                          image: provider,
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => Center(
-                            child: Text(
-                              original == null
-                                  ? l.cannotShowImage
-                                  : l.imageDecodeFailed,
-                              style: const TextStyle(color: Colors.white70),
-                            ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (provider != null)
+                    InteractiveViewer(
+                      maxScale: 8,
+                      child: Image(
+                        image: provider,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Text(
+                            original == null
+                                ? l.cannotShowImage
+                                : l.imageDecodeFailed,
+                            style: const TextStyle(color: Colors.white70),
                           ),
                         ),
                       ),
+                    ),
+                  if (busy)
+                    ProgressRing(
+                      label: l.downloadProgress,
+                      value: progress,
+                      onImage: true,
+                    ),
+                ],
               ),
             ),
-            if (busy)
-              LinearProgressIndicator(
-                value: progress,
-                semanticsLabel: l.downloadProgress,
-              ),
             if (feedback != null)
               Padding(
                 padding: const EdgeInsets.all(8),

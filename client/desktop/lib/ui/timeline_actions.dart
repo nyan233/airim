@@ -187,7 +187,9 @@ class _SettingsState extends State<_Settings> {
               ],
             )
           : busy || settings == null && permission == null
-          ? const LinearProgressIndicator()
+          ? ProgressRing(
+              label: busy ? context.l10n.saving : context.l10n.loading,
+            )
           : peer == null
           ? Column(
               mainAxisSize: MainAxisSize.min,
@@ -339,7 +341,9 @@ class _InboxState extends State<_Inbox> {
         IconButton(
           tooltip: context.l10n.refresh,
           onPressed: () => load(),
-          icon: const Icon(Icons.refresh),
+          icon: loading
+              ? ProgressRing(label: context.l10n.loading)
+              : const Icon(Icons.refresh),
         ),
       ],
     ),
@@ -352,7 +356,6 @@ class _InboxState extends State<_Inbox> {
               ? const SizedBox.shrink()
               : ListView(
                   children: [
-                    if (loading) const LinearProgressIndicator(),
                     if (!loading && items.isEmpty)
                       _empty(
                         context,

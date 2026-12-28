@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
 import 'avatar_crop.dart';
+import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 
@@ -313,8 +314,8 @@ class _AvatarEditorState extends State<AvatarEditor> {
                 ],
                 if (busy) ...[
                   const SizedBox(height: 14),
-                  LinearProgressIndicator(
-                    semanticsLabel: saving
+                  ProgressRing(
+                    label: saving
                         ? context.l10n.savingAvatar
                         : context.l10n.preparingAvatar,
                   ),

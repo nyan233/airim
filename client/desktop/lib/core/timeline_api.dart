@@ -111,8 +111,9 @@ class TimelineApi {
   Future<Uint8List> download(
     String postId,
     String resourceId,
-    bool Function() mounted,
-  ) async {
+    bool Function() mounted, {
+    void Function(double)? onProgress,
+  }) async {
     final generation = revision;
     void check() {
       if (!mounted() || !active || revision != generation) {
@@ -157,6 +158,7 @@ class TimelineApi {
         throw ClientIssue.incompleteFile;
       }
       bytes.setRange(offset, offset + chunk.data.length, chunk.data);
+      onProgress?.call((offset + chunk.data.length) / size);
     }
     return bytes;
   }

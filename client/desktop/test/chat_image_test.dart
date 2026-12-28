@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -11,8 +12,10 @@ import 'package:airim_desktop/generated/group/api.pb.dart' as group;
 import 'package:airim_desktop/generated/media/api.pb.dart' as media;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_desktop/ui/chat_image_viewer.dart';
 import 'package:airim_desktop/ui/conversation_pane.dart';
 import 'package:airim_desktop/ui/media_bubble.dart';
+import 'package:airim_desktop/ui/progress_ring.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
@@ -192,6 +195,104 @@ Future<_ImageCore> _mount(
 void main() {
   final photo = find.image(_thumbnail);
   final message = find.ancestor(of: photo, matching: find.byType(RichMessage));
+  testWidgets('Reduced motion uses the measured value without spinning', (
+    t,
+  ) async {
+    Future<void> show(double? value) => t.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [ProgressRing(label: '附件下载进度', value: value)],
+          ),
+        ),
+      ),
+    );
+    await show(null);
+    expect(find.byIcon(Icons.pending_outlined), findsOneWidget);
+    await show(.25);
+    await t.pumpAndSettle();
+    final ring = find.byType(CircularProgressIndicator);
+    expect(t.getSize(ring), const Size.square(20));
+    await show(.75);
+    expect(t.widget<CircularProgressIndicator>(ring).value, .75);
+  });
+
+  for (final mobile in [false, true]) {
+    final layout = mobile ? 'mobile' : 'desktop';
+    testWidgets(
+      'Original download fills a ring without moving the $layout preview',
+      (t) async {
+        await _mount(t, mobile: mobile);
+        late ValueChanged<double> report;
+        late Completer<File> pending;
+        unawaited(
+          showDialog<void>(
+            context: t.element(photo),
+            builder: (_) => ChatImageViewer(
+              attachment: Attachment(
+                resourceId: _resource,
+                filename: '山间日落.png',
+                mime: 'image/png',
+                size: 1258291,
+                kind: msg.Kind.KIND_IMAGE,
+              ),
+              preview: _thumbnail,
+              showOriginal: false,
+              download: (onProgress) {
+                report = onProgress;
+                pending = Completer<File>();
+                return pending.future;
+              },
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final viewer = find.byType(InteractiveViewer);
+        final frame = t.getRect(viewer);
+        final button = find.text('查看原图');
+        final toolbar = t.getRect(button);
+        final ring = find.descendant(
+          of: find.byType(ChatImageViewer),
+          matching: find.byType(CircularProgressIndicator),
+        );
+        CircularProgressIndicator indicator() => t.widget(ring);
+        await t.tap(button);
+        await t.pump();
+        expect(indicator().value, isNull);
+        report(.5);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 80));
+        expect(indicator().value, allOf(greaterThan(0), lessThan(.5)));
+        await t.pump(const Duration(milliseconds: 100));
+        expect(indicator().value, .5);
+        expect(indicator().semanticsValue, '50%');
+        expect(find.text('50%'), findsOneWidget);
+        expect(t.getCenter(ring), frame.center);
+        expect(t.getRect(viewer), frame);
+        expect(t.getRect(button), toolbar);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        await capture(t, 'chat-image-progress-$layout');
+        pending.completeError(ClientIssue.downloadIncomplete);
+        await t.pumpAndSettle();
+        expect(ring, findsNothing);
+        expect(find.text('附件下载不完整'), findsOneWidget);
+        await t.tap(button);
+        await t.pump();
+        expect(indicator().value, isNull);
+        expect(find.text('50%'), findsNothing);
+        await t.tap(find.byTooltip('关闭'));
+        await t.pumpAndSettle();
+        report(.9);
+        pending.completeError(ClientIssue.chatClosed);
+        await t.pump();
+        expect(ring, findsNothing);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('Portrait hugs the image; preview and menu defer the original', (
     t,
   ) async {

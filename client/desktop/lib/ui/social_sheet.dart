@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
+import 'progress_ring.dart';
 import 'theme.dart';
 
 class SocialSheet extends StatelessWidget {
@@ -47,6 +48,7 @@ class SocialSheet extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (busy) ProgressRing(label: context.l10n.loading),
                   IconButton(
                     tooltip: context.l10n.close,
                     icon: const Icon(Icons.close, size: 20),
@@ -55,10 +57,7 @@ class SocialSheet extends StatelessWidget {
                 ],
               ),
             ),
-            if (busy)
-              const LinearProgressIndicator(minHeight: 2)
-            else
-              const Divider(height: 2),
+            const Divider(height: 2),
             Expanded(
               child: IgnorePointer(ignoring: busy, child: child),
             ),

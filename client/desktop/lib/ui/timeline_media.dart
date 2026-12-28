@@ -11,6 +11,7 @@ import '../generated/message/api.pb.dart' as msg;
 import '../generated/timeline/api.pb.dart' as pb;
 import '../l10n/strings.dart';
 import 'media_bubble.dart';
+import 'progress_ring.dart';
 import 'platform_playback.dart';
 import 'theme.dart';
 
@@ -154,14 +155,23 @@ class _Photo extends StatefulWidget {
 
 class _PhotoState extends State<_Photo> {
   late Future<Uint8List> data;
+  double? progress;
   @override
   void initState() {
     super.initState();
     data = read();
   }
 
-  Future<Uint8List> read() =>
-      widget.api.download(widget.postId, widget.id, () => mounted);
+  Future<Uint8List> read() {
+    progress = null;
+    return widget.api.download(
+      widget.postId,
+      widget.id,
+      () => mounted,
+      onProgress: (value) => setState(() => progress = value),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(5),
@@ -180,10 +190,10 @@ class _PhotoState extends State<_Photo> {
             );
           }
           if (!s.hasData) {
-            return const Center(
-              child: SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+            return Center(
+              child: ProgressRing(
+                label: context.l10n.downloadProgress,
+                value: progress,
               ),
             );
           }
@@ -229,6 +239,7 @@ class _Viewer extends StatefulWidget {
 
 class _ViewerState extends State<_Viewer> {
   File? video;
+  double? progress;
   bool ready = false;
   String? error;
   Timer? timer, expiry;
@@ -292,6 +303,7 @@ class _ViewerState extends State<_Viewer> {
           widget.postId,
           v.videoId,
           () => mounted && error == null,
+          onProgress: (value) => setState(() => progress = value),
         );
         final dir = await Directory.systemTemp.createTemp('airim-moment-');
         try {
@@ -342,7 +354,12 @@ class _ViewerState extends State<_Viewer> {
   Widget build(BuildContext context) {
     if (!ready) {
       return AlertDialog(
-        content: error != null ? Text(error!) : const LinearProgressIndicator(),
+        content: error != null
+            ? Text(error!)
+            : ProgressRing(
+                label: context.l10n.downloadProgress,
+                value: progress,
+              ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

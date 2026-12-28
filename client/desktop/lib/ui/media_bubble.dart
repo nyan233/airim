@@ -17,6 +17,7 @@ import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'chat_image_viewer.dart';
 import 'contact_profile.dart';
+import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
 import 'proxy_scope.dart';
@@ -294,7 +295,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   File? file;
   Uint8List? image;
   bool loading = true, busy = false;
-  double progress = 0;
+  double? progress;
   String? error;
   DialogRoute<void>? viewer;
   @override
@@ -329,6 +330,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   Future<void> load() async {
     setState(() {
       loading = true;
+      progress = null;
       error = null;
     });
     try {
@@ -398,7 +400,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     setState(() {
       busy = true;
       error = null;
-      progress = 0;
+      progress = null;
     });
     try {
       if (save) {
@@ -525,12 +527,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       width: 96,
       height: 88,
       child: Center(
-        child: SizedBox.square(
-          dimension: 20,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            semanticsLabel: context.l10n.loadingAttachment,
-          ),
+        child: ProgressRing(
+          label: loading && progress != null
+              ? context.l10n.downloadProgress
+              : context.l10n.loadingAttachment,
+          value: loading ? progress : null,
         ),
       ),
     );
@@ -586,15 +587,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                       ),
                     if (busy && viewer == null)
                       Positioned.fill(
-                        child: ColoredBox(
-                          color: Colors.black38,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              value: progress > 0 ? progress : null,
-                              color: Colors.white,
-                              semanticsLabel: context.l10n.downloadProgress,
-                            ),
-                          ),
+                        child: ProgressRing(
+                          label: context.l10n.downloadProgress,
+                          value: progress,
+                          onImage: true,
                         ),
                       ),
                   ],
@@ -641,9 +637,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           if (loading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: LinearProgressIndicator(
-                semanticsLabel: context.l10n.loadingAttachment,
-              ),
+              child: ProgressRing(label: context.l10n.loadingAttachment),
             ),
           if (a != null) ...[
             if (a.thumbnailUrl.isNotEmpty &&
@@ -674,23 +668,26 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                 ],
               ),
             const SizedBox(height: 8),
-            Text(
-              [
-                fileSize(a.size),
-                if (a.durationMs > 0)
-                  '${a.durationMs ~/ 60000}:${((a.durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}',
-                if (a.key != null) context.l10n.encrypted,
-              ].join(' · '),
-              style: const TextStyle(fontSize: 12, color: muted),
-            ),
-            if (busy)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  semanticsLabel: context.l10n.downloadProgress,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    [
+                      fileSize(a.size),
+                      if (a.durationMs > 0)
+                        '${a.durationMs ~/ 60000}:${((a.durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}',
+                      if (a.key != null) context.l10n.encrypted,
+                    ].join(' · '),
+                    style: const TextStyle(fontSize: 12, color: muted),
+                  ),
                 ),
-              ),
+                if (busy)
+                  ProgressRing(
+                    value: progress,
+                    label: context.l10n.downloadProgress,
+                  ),
+              ],
+            ),
             Wrap(
               spacing: 8,
               children: [

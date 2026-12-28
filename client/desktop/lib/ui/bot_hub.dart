@@ -8,6 +8,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'bot_permissions.dart';
+import 'progress_ring.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
 
@@ -552,6 +553,7 @@ class _InstalledBotState extends State<_InstalledBot> {
                   ],
                 ),
               ),
+              if (busy) ProgressRing(label: context.l10n.loading),
               PopupMenuButton<String>(
                 enabled: !busy,
                 tooltip: context.l10n.manageBot,
@@ -601,7 +603,6 @@ class _InstalledBotState extends State<_InstalledBot> {
                 ),
             ],
           ),
-          if (busy) const LinearProgressIndicator(minHeight: 2),
           if (error != null)
             Text(
               error!,

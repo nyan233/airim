@@ -9,6 +9,7 @@ import '../core/timeline_api.dart';
 import '../generated/timeline/api.pb.dart' as pb;
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'progress_ring.dart';
 import 'theme.dart';
 import 'timeline_compose.dart';
 import 'timeline_media.dart';
@@ -62,6 +63,7 @@ class _TimelinePageState extends State<TimelinePage> {
   String cursor = '', likeCursor = '', commentCursor = '';
   String? error;
   bool loading = true, more = false, newer = false;
+  bool pulling = false;
   Timer? timer, debounce;
   int fetch = 0;
   bool get detail => widget.postId != null;
@@ -464,7 +466,14 @@ class _TimelinePageState extends State<TimelinePage> {
                         child: Offstage(
                           offstage: hidden,
                           child: RefreshIndicator(
-                            onRefresh: refresh,
+                            onRefresh: () async {
+                              pulling = true;
+                              try {
+                                await refresh();
+                              } finally {
+                                pulling = false;
+                              }
+                            },
                             child: ListView.builder(
                               controller: scroll,
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -514,7 +523,10 @@ class _TimelinePageState extends State<TimelinePage> {
                           ),
                         ),
                       ),
-                      if (loading) const LinearProgressIndicator(minHeight: 2),
+                      if (loading && !pulling)
+                        Center(
+                          child: ProgressRing(label: context.l10n.loading),
+                        ),
                     ],
                   ),
                 ),

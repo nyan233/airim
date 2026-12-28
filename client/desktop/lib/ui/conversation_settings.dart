@@ -6,6 +6,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'progress_ring.dart';
 import 'theme.dart';
 
 Future<void> showChatDefaults(BuildContext context, ChatModel model) =>
@@ -169,7 +170,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                       style: const TextStyle(color: muted),
                     ),
                   ),
-                if (loading) const LinearProgressIndicator(),
+                if (loading) ProgressRing(label: l.loading),
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),

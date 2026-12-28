@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../l10n/strings.dart';
+import 'progress_ring.dart';
 
 bool get usesMobilePlayback => Platform.isAndroid || Platform.isIOS;
 
@@ -147,9 +148,7 @@ class _MobilePlaybackDialogState extends State<MobilePlaybackDialog> {
                       ),
                     )
                   else if (!value.isInitialized || value.isBuffering)
-                    LinearProgressIndicator(
-                      semanticsLabel: context.l10n.loadingMedia,
-                    ),
+                    ProgressRing(label: context.l10n.loadingMedia),
                   Slider(
                     value: position.clamp(0, total).toDouble(),
                     max: total > 0 ? total.toDouble() : 1,

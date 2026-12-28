@@ -10,6 +10,7 @@ import '../generated/message/api.pb.dart' as msg;
 import '../generated/timeline/api.pb.dart' as pb;
 import '../l10n/strings.dart';
 import 'media_bubble.dart';
+import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'theme.dart';
 import 'timeline_media.dart';
@@ -449,11 +450,18 @@ class _TimelineComposerState extends State<TimelineComposer> {
                     ),
                 ],
                 const SizedBox(height: 18),
-                if (stage != null) ...[
-                  Text(stage!),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(value: progress),
-                ],
+                if (stage != null)
+                  Row(
+                    children: [
+                      ProgressRing(
+                        key: ValueKey(stage),
+                        label: stage!,
+                        value: progress,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(stage!)),
+                    ],
+                  ),
                 if (error != null)
                   Text(
                     error!,
