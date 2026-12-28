@@ -58,6 +58,18 @@ async function frames(
   }
 }
 
+// A shared HTML entry point can carry the LAN origin even on the public site.
+// Choose one trusted origin before inspecting the grant, including the port.
+export function objectOrigin(
+  site: Pick<Location, 'origin' | 'host'>,
+  configured?: string,
+  publicIM?: string,
+  publicObjects?: string,
+) {
+  const source = site.origin === publicIM && publicObjects ? publicObjects : configured
+  return source?.replace(/\/$/, '') || (site.host.startsWith('im.') ? 'https://objects.' + site.host.slice(3) : '')
+}
+
 function objectURL(link: string, upload: boolean) {
   const url = new URL(link)
   const local = (host: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(host)
@@ -66,10 +78,12 @@ function objectURL(link: string, upload: boolean) {
     local(url.hostname) &&
     location.protocol === 'http:' &&
     url.protocol === 'http:'
-  const configured = document.querySelector<HTMLMetaElement>('meta[name="airim-objects"]')?.content
-  const origin =
-    configured?.replace(/\/$/, '') ||
-    (location.host.startsWith('im.') ? 'https://objects.' + location.host.slice(3) : '')
+  const origin = objectOrigin(
+    location,
+    document.querySelector<HTMLMetaElement>('meta[name="airim-objects"]')?.content,
+    import.meta.env.VITE_AIRIM_PUBLIC_IM_ORIGIN,
+    import.meta.env.VITE_AIRIM_PUBLIC_OBJECTS_ORIGIN,
+  )
   if (
     url.username ||
     url.password ||

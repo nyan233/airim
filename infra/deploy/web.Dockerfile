@@ -18,6 +18,8 @@ COPY client/web/package*.json ./
 RUN npm ci
 COPY pb/ /src/pb/
 COPY client/web/ ./
+ARG VITE_AIRIM_PUBLIC_IM_ORIGIN
+ARG VITE_AIRIM_PUBLIC_OBJECTS_ORIGIN
 RUN npm run build -- --base=/static/imweb/
 
 FROM alpine:3.22

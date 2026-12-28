@@ -6,7 +6,21 @@ import { generate, parser } from 'mqtt-packet'
 import { WebSocketServer } from 'ws'
 import { NotificationSchema } from '../src/generated/infra/mqtt/api_pb'
 import { request } from '../src/core/client'
+import { objectOrigin } from '../src/core/transfer'
 import { message } from '../src/generated/message/api_pb'
+
+test('头像上传按网页来源选择唯一的对象地址，区分内网、公网和端口', () => {
+  const lan = 'https://192.0.2.1:9443'
+  const site = 'https://im.example.test:35443'
+  const objects = 'https://s3.example.test:35443'
+  const origin = (url: string) => objectOrigin(new URL(url), lan, site, objects)
+  expect(origin(site + '/static/imweb/')).toBe(objects)
+  expect(origin('https://192.0.2.1/')).toBe(lan)
+  expect(origin('https://im.example.test/')).toBe(lan)
+  expect(origin('https://im.example.test.other.test:35443/')).toBe(lan)
+  expect(objectOrigin(new URL(site), lan + '/')).toBe(lan)
+  expect(objectOrigin(new URL(site))).toBe('https://objects.example.test:35443')
+})
 
 test('网关保留 64 位消息 ID、显式零游标和消息联合类型', async () => {
   const original = globalThis.fetch

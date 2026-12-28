@@ -17,6 +17,8 @@ npm run dev
 
 `npm run build` 检查类型并生成 `dist/`。生产镜像用 `npm run build -- --base=/static/imweb/`。部署时使用 HTTPS，由同源反向代理转发业务 `/api/` 路由到 gateway，并让服务端下发浏览器可达的 `wss://` 地址。JS 和 CSS 随包提供 Brotli 与 gzip 副本，静态服务按浏览器支持的编码返回。Vite 的开发代理配置不会写入静态站点。
 
+如果内外网共用同一份网页，但公网网关会把头像和附件的签名地址改为公网地址，构建时同时设置 `VITE_AIRIM_PUBLIC_IM_ORIGIN` 和 `VITE_AIRIM_PUBLIC_OBJECTS_ORIGIN`。例如分别设置为 `https://im.example.com:35443` 和 `https://s3.example.com:35443`，不带路径或末尾斜杠。使用 Web 镜像构建时可通过同名的 `--build-arg` 传入。只有网页的协议、主机和端口完全匹配时才使用该公网对象地址，其他入口仍沿用页面的 `airim-objects` 配置。公网入口的 CSP 和对象服务的跨域配置也要允许对应地址。
+
 ## 登录和聊天
 
 - 用已有账号登录。在「通讯录」中打开「添加朋友与好友申请」，按名字搜索、发送申请。对方可在同一入口同意或拒绝。点击好友开始私聊。
