@@ -59,9 +59,14 @@ async function open(e: MouseEvent) {
   await live?.media.load(props.chat, props.row, true)
   if (root.value && item === file.value && !item.removed && item.image && item.url) emit('preview', item)
 }
-function invalidImage() {
+function invalidImage(event: Event) {
   const item = file.value
   if (!item || item.removed) return
+  const failed = (event.target as HTMLImageElement).currentSrc
+  if (failed === item.thumbnailUrl || !item.url) {
+    item.thumbnailUrl = undefined
+    return
+  }
   URL.revokeObjectURL(item.url)
   item.url = ''
   item.image = false
@@ -87,6 +92,7 @@ const label = computed(() => {
       v-if="file.image"
       class="photo"
       :aria-label="label"
+      :aria-busy="file.progress !== undefined"
       @click="open"
       @pointerdown="startPress"
       @pointerup="cancelPress"
@@ -95,9 +101,10 @@ const label = computed(() => {
       @touchend="finishTouch"
     >
       <img
-        v-if="file.url"
-        :src="file.url"
+        v-if="file.url || file.thumbnailUrl"
+        :src="file.url || file.thumbnailUrl"
         :alt="file.name"
+        referrerpolicy="no-referrer"
         draggable="false"
         @load="emit('resized')"
         @error="invalidImage"
@@ -111,6 +118,18 @@ const label = computed(() => {
         <RotateCw v-else-if="file.error" :size="20" />
         <Image v-else :size="20" />
         {{ status }}
+      </span>
+      <span
+        v-if="file.thumbnailUrl && !file.url && (file.progress !== undefined || file.error)"
+        class="photo-overlay"
+      >
+        <span class="photo-transfer">
+          <RotateCw v-if="file.error" :size="20" />
+          <template v-else>
+            <MediaProgressRing label="图片下载进度" :value="file.progress || undefined" />
+            <span v-if="file.progress" aria-hidden="true">{{ file.progress }}%</span>
+          </template>
+        </span>
       </span>
     </button>
     <button
@@ -145,4 +164,17 @@ const label = computed(() => {
 
 <style scoped>
 .document[aria-busy="true"] { opacity: 1; cursor: progress }
+.photo { position: relative }
+.photo[aria-busy="true"] { cursor: progress }
+.photo-overlay {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  container-type: size; pointer-events: none;
+}
+.photo-transfer {
+  display: grid; place-items: center; width: min(60px, 94cqmin); aspect-ratio: 1;
+  border-radius: 50%; background: rgb(0 0 0 / 65%); color: #fff;
+  font-size: min(12px, 19cqmin); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.photo-transfer > * { grid-area: 1 / 1 }
+.photo-transfer .media-ring { width: 80%; height: 80%; color: inherit; stroke-width: 1.8 }
 </style>

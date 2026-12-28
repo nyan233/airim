@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <main id="fixture"></main>
+  <script type="module">
+    import { createApp, h, reactive, ref } from 'vue'
+    import { create } from '@bufbuild/protobuf'
+    import { Mode, media } from '/src/generated/media/api_pb.ts'
+    import { RuntimeStateSchema } from '/src/generated/client/runtime_pb.ts'
+    import { liveKey } from '/src/context.ts'
+    import { message, newGroup, release } from '/src/chat.ts'
+    import { MediaTransfer } from '/src/core/media.ts'
+    import { upload } from '/src/core/transfer.ts'
+    import { hex } from '/src/core/network.ts'
+    import { forget, imageCache, persist } from '/src/core/vault.ts'
+    import AttachmentView from '/src/AttachmentView.vue'
+    import '/src/style.css'
+
+    const query = new URLSearchParams(location.search)
+    const size = 5 * 1024 * 1024 + Number(query.get('delta'))
+    const chunk = 192 * 1024 - 16
+    const total = size + 16 * Math.ceil(size / chunk)
+    const preview = location.origin + '/src/demo/meadow.jpg'
+    const original = await (await fetch(preview)).blob()
+    const file = new File([original, new Uint8Array(size - original.size)], '山间.jpg')
+    const fileUrl = location.origin + '/test-range?X-Amz-Signature=test&X-Amz-Algorithm=AWS4-HMAC-SHA256'
+    const resourceId = 'photo-' + size
+    const asset = {
+      resourceId, fileUrl, size: BigInt(size), filename: file.name, mediaType: 'image/jpeg',
+      fileSha256: hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))),
+      ready: false, mode: Mode.SERVER_ENCRYPTED, chunkSize: BigInt(chunk), expiresAt: 4102444800n,
+      thumbnailUrl: preview, decryptKey: new Uint8Array(32),
+      encryption: { version: 1, plaintextChunkSize: BigInt(chunk), noncePrefix: new Uint8Array(8), contextId: new Uint8Array(16) },
+    }
+    const storage = imageCache('fixture')
+    await persist('fixture', () => {})(create(RuntimeStateSchema, { session: {} }))
+    const requests = ref(0)
+    const core = {
+      signal: new AbortController().signal,
+      async rpc(method) {
+        if (method === media.method.preUpload) return {
+          asset, aesKey: asset.decryptKey, encryption: asset.encryption, uploadId: 'item',
+          expiresAt: asset.expiresAt, uploadDeadline: asset.expiresAt,
+          parts: [{ number: 1, size: BigInt(total), uploadUrl: fileUrl + '&uploadId=item&partNumber=1' }],
+        }
+        if (method === media.method.get && query.has('denied')) throw new Error('附件不可用')
+        asset.ready = true
+        return { asset }
+      },
+    }
+    // Use the actual upload framing, but hold the second half of the GET in memory.
+    const realFetch = window.fetch
+    let encrypted, finish
+    window.fetch = async (url, init) => {
+      if (!String(url).startsWith(fileUrl)) return realFetch(url, init)
+      if (init.method === 'PUT') {
+        encrypted = init.body
+        return new Response(null, { headers: { ETag: 'fixture' } })
+      }
+      requests.value++
+      return new Response(new ReadableStream({
+        start(controller) {
+          const half = Math.ceil(total / 2)
+          controller.enqueue(encrypted.slice(0, half))
+          finish = (failed) => {
+            if (!failed) controller.enqueue(encrypted.slice(half))
+            controller.close()
+          }
+        },
+      }), { status: 206, headers: { 'Content-Range': 'bytes 0-' + (total - 1) + '/' + total } })
+    }
+    await upload(core, file, 'fixture', asset.mediaType, () => true)
+    const chat = newGroup('trip', '周末出游', [])
+    chat.groupId = 'trip'
+    const row = reactive(message('xia', '12:00', '', {
+      remoteId: 1n, attachment: { image: true, resourceId, name: '图片', url: '', size: 0 },
+    }))
+    const transfer = new MediaTransfer(core, (e) => e.message, storage)
+    const button = (label, onClick) => h('button', { onClick }, label)
+    const app = createApp(() => h('div', [
+      h(AttachmentView, { chat, row }),
+      h('output', String(requests.value)),
+      button('完成', () => finish(false)), button('中断', () => finish(true)),
+      button('撤回', () => { row.recalled = true; release(row.attachment) }),
+    ]))
+    app.provide(liveKey, { media: transfer, state: { people: {} } })
+    app.mount('#fixture')
+    window.checkCache = async (action) => {
+      if (action === 'corrupt') await storage.write(resourceId, new Blob([new Uint8Array(total)]))
+      if (action === 'logout') await forget('fixture')
+      return (await storage.read(resourceId))?.size ?? 0
+    }
+  </script>
+</html>
