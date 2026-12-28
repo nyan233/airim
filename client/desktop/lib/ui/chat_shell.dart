@@ -10,6 +10,7 @@ import 'bot_hub.dart';
 import 'call_settings_dialog.dart';
 import 'contact_discovery.dart';
 import 'conversation_pane.dart';
+import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
 import 'language.dart';
 import 'mobile_shell.dart';
@@ -245,6 +246,8 @@ class _ChatShellState extends State<_DesktopChatShell>
                               showProxySettings(context);
                             } else if (value == 'videoSettings') {
                               showCallSettings(context, m.calls.settings);
+                            } else if (value == 'chatDefaults') {
+                              showChatDefaults(context, m);
                             } else if (value == 'language') {
                               chooseLanguage(context);
                             } else if (value == 'sync') {
@@ -270,6 +273,10 @@ class _ChatShellState extends State<_DesktopChatShell>
                             PopupMenuItem(
                               value: 'profile',
                               child: Text(context.l10n.profile),
+                            ),
+                            PopupMenuItem(
+                              value: 'chatDefaults',
+                              child: Text(context.l10n.chatDefaults),
                             ),
                             PopupMenuItem(
                               value: 'blacklist',

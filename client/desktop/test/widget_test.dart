@@ -37,6 +37,9 @@ class FakeCore implements ClientCore {
   RuntimeState snapshot = RuntimeState();
   bool fail = false;
   bool share = false;
+  bool defaultE2ee = false;
+  final receiptOverrides = <Int64, bool>{};
+  final encryptionOverrides = <Int64, bool>{};
   @override
   Stream<RuntimeEvent> get events => controller.stream;
   @override
@@ -51,15 +54,45 @@ class FakeCore implements ClientCore {
       if (error != null) throw error;
     }
     if (fail) throw CoreException('message', 10002, '无法发送消息');
-    if (route == 'user/GetConversationPreferences') {
-      return user.PreferencesResponse(
-        preferences: user.ConversationPreferences(shareReadReceipts: share),
+    if (route == 'user/SetChatDefaults') {
+      final r = input as user.SetChatDefaultsRequest;
+      if (r.hasE2ee()) defaultE2ee = r.e2ee;
+      if (r.hasShareReadReceipts()) share = r.shareReadReceipts;
+    }
+    if (route == 'user/GetChatDefaults' || route == 'user/SetChatDefaults') {
+      return user.ChatDefaultsResponse(
+        defaults: user.ChatDefaults(
+          shareReadReceipts: share,
+          e2ee: defaultE2ee,
+        ),
       ).writeToBuffer();
     }
     if (route == 'user/SetConversationPreferences') {
-      share = user.SetConversationPreferencesRequest.fromBuffer(
-        input.writeToBuffer(),
-      ).shareReadReceipts;
+      final r = input as user.SetConversationPreferencesRequest;
+      if (r.hasShareReadReceipts()) {
+        receiptOverrides[r.peerId] = r.shareReadReceipts;
+      }
+      if (r.hasE2ee()) encryptionOverrides[r.peerId] = r.e2ee;
+      if (r.inheritShareReadReceipts || receiptOverrides[r.peerId] == share) {
+        receiptOverrides.remove(r.peerId);
+      }
+      if (r.inheritE2ee || encryptionOverrides[r.peerId] == defaultE2ee) {
+        encryptionOverrides.remove(r.peerId);
+      }
+    }
+    if (route == 'user/GetConversationPreferences' ||
+        route == 'user/SetConversationPreferences') {
+      final peer = input is user.GetConversationPreferencesRequest
+          ? input.peerId
+          : (input as user.SetConversationPreferencesRequest).peerId;
+      return user.PreferencesResponse(
+        preferences: user.ConversationPreferences(
+          shareReadReceipts: receiptOverrides[peer] ?? share,
+          e2ee: encryptionOverrides[peer] ?? defaultE2ee,
+          shareReadReceiptsOverridden: receiptOverrides.containsKey(peer),
+          e2eeOverridden: encryptionOverrides.containsKey(peer),
+        ),
+      ).writeToBuffer();
     }
     if (route == 'runtime/Snapshot') return snapshot.writeToBuffer();
     return [];
@@ -449,7 +482,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('read-receipts-switch')));
     await tester.pumpAndSettle();
-    expect(core.share, isTrue);
+    expect(core.receiptOverrides[c.peerId], isTrue);
     expect(
       tester
           .widget<SwitchListTile>(

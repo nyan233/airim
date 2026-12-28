@@ -135,6 +135,7 @@ extension ErrorMessages on AppLocalizations {
         msg.ErrorCode.MESSAGE_IDEMPOTENCY_CONFLICT => differentRequest,
         msg.ErrorCode.MESSAGE_REVOKE_EXPIRED => recallExpired,
         msg.ErrorCode.MESSAGE_DEVICE_REQUIRED => deviceRequired,
+        msg.ErrorCode.MESSAGE_E2EE_REQUIRED => privateRequired,
         msg.ErrorCode.MESSAGE_STREAM_CLOSED => streamClosed,
         msg.ErrorCode.MESSAGE_BLOCK_CONFLICT => conflict,
         _ => unknown,

@@ -349,6 +349,43 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
+  testWidgets(
+    'Chat defaults update the open chat and overrides reset independently',
+    (tester) async {
+      final core = await _mount(tester, compact: true);
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip('设置'));
+      await tap(find.text('私聊默认设置'));
+      await tap(_key('read-receipts-switch'));
+      await tap(_key('e2ee-switch'));
+      expect(core.share, isTrue);
+      expect(core.defaultE2ee, isTrue);
+      expect(core.routes, isNot(contains('user/SetConversationPreferences')));
+      await capture(tester, 'oil-ui/chat-defaults');
+      await tap(find.text('关闭'));
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+      await tap(find.byTooltip('会话与隐私'));
+      await tap(_key('read-receipts-switch'));
+      await tap(_key('e2ee-switch'));
+      expect(core.receiptOverrides[_peer], isFalse);
+      expect(core.encryptionOverrides[_peer], isFalse);
+      await tap(_key('inherit-e2ee'));
+      expect(core.encryptionOverrides, isEmpty);
+      expect(core.receiptOverrides[_peer], isFalse);
+      await tap(_key('inherit-receipts'));
+      await tap(find.text('关闭'));
+      expect(core.receiptOverrides, isEmpty);
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets('Private settings show online and offline devices', (
     tester,
   ) async {

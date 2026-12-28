@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/key/api.pb.dart' as keys;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
@@ -25,9 +26,16 @@ final _send = find.byKey(const ValueKey('send-message'));
 
 class _MobileCore extends FakeCore {
   bool recipientOnline = true;
+  int fingerprint = 1;
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route == 'local/SealText') {
+      final request = input as SealTextRequest;
+      return SealedText(
+        envelopes: [for (final _ in request.recipients) SealedEnvelope()],
+      ).writeToBuffer();
+    }
     if (route == 'key/List' &&
         (input as keys.ListRequest).userId == Int64(42)) {
       return keys.ListResponse(
@@ -36,7 +44,9 @@ class _MobileCore extends FakeCore {
             userId: Int64(42),
             deviceId: 'peer-phone',
             online: recipientOnline,
+            fingerprint: [fingerprint],
           ),
+          keys.Bundle(userId: Int64(42), deviceId: 'offline'),
         ],
       ).writeToBuffer();
     }
@@ -273,6 +283,66 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'inherited E2EE sends only to online devices and keeps failed drafts',
+    (tester) async {
+      final fixture = _ChatFixture();
+      fixture.core.defaultE2ee = true;
+      await fixture.mount(tester, width: 320);
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+      expect(
+        fixture.core.routes,
+        isNot(contains('user/SetConversationPreferences')),
+      );
+      await tester.enterText(_input, '仅在线设备');
+      await tester.pumpAndSettle();
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      final sent = fixture.core.sends.single;
+      expect(sent.kind, msg.Kind.KIND_ENCRYPTED);
+      expect(sent.content.encrypted.envelopes.map((v) => v.deviceId), [
+        '',
+        'peer-phone',
+      ]);
+      fixture.core.recipientOnline = false;
+      await tester.enterText(_input, '保持加密');
+      await tester.pumpAndSettle();
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(fixture.core.sends, hasLength(1));
+      expect(fixture.model.error, ClientIssue.privateOffline);
+      expect(fixture.draft.text, '保持加密');
+      fixture.core.recipientOnline = true;
+      fixture.core.fingerprint++;
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(fixture.core.sends, hasLength(1));
+      expect(fixture.model.error, ClientIssue.verifyAgain);
+      expect(fixture.draft.text, '保持加密');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('privacy read failure never sends a regular message', (
+    tester,
+  ) async {
+    final fixture = _ChatFixture();
+    fixture.core.fail = true;
+    fixture.core.defaultE2ee = true;
+    await fixture.mount(tester, width: 390);
+    await tester.enterText(_input, '草稿');
+    await tester.pumpAndSettle();
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(fixture.core.sends, isEmpty);
+    expect(fixture.draft.text, '草稿');
+    fixture.core.fail = false;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('单聊 · 私密发送'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'private drafts stay private when the selected device goes offline',

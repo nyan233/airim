@@ -25,7 +25,6 @@ import 'theme.dart';
 
 class ConversationDraftController extends TextEditingController {
   bool _sending = false;
-  bool _privateSend = false;
   Set<String> _selectedDevices = {};
   bot.Installation? _mention;
   ({String text, Set<String>? devices, String? mention, String id})? _retry;
@@ -69,10 +68,61 @@ class _ConversationPaneState extends State<ConversationPane> {
       widget.draftController ?? _localDraft;
   final focus = FocusNode();
   bool get sending => draft._sending;
-  bool get privateSend => draft._privateSend;
+  bool loadingPrivacy = false, privacyFailed = false;
+  bool get direct => c.groupId.isEmpty && !isBot;
+  bool get privacyReady => !direct || (!loadingPrivacy && !privacyFailed);
+  bool get privateSend =>
+      direct && m.preferences[conversationKey(c.peerId, '')]?.e2ee == true;
   Set<String> get selectedDevices => draft._selectedDevices;
   bool get isBot =>
       c.groupId.isEmpty && m.profiles['${c.peerId}']?.isBot == true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(loadPrivacy());
+  }
+
+  @override
+  void didUpdateWidget(ConversationPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.model != m ||
+        oldWidget.conversation.peerId != c.peerId ||
+        oldWidget.conversation.groupId != c.groupId) {
+      unawaited(loadPrivacy());
+    }
+  }
+
+  Future<void> loadPrivacy() async {
+    if (!direct) return;
+    final model = m, peer = c.peerId;
+    loadingPrivacy = true;
+    privacyFailed = false;
+    bool failed = false;
+    try {
+      await model.loadPreferences(c);
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted || m != model || peer != c.peerId) return;
+    setState(() {
+      loadingPrivacy = false;
+      privacyFailed = failed;
+    });
+  }
+
+  Future<void> regular() async {
+    if (sending || !privacyReady || !privateSend) return;
+    final activeDraft = draft;
+    setState(() => loadingPrivacy = true);
+    final ok = await m.run(() => m.setChatPrivacy(c, e2ee: false));
+    if (!mounted || !identical(activeDraft, draft)) return;
+    setState(() {
+      loadingPrivacy = false;
+      if (ok) draft._selectedDevices.clear();
+    });
+  }
+
   Future<void> _dial(bool video) async {
     if (privateSend || isBot || c.groupId.isNotEmpty) return;
     final peer = c.peerId, calls = m.calls;
@@ -114,6 +164,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> settings() async {
+    if (sending || loadingPrivacy) return;
     final activeDraft = draft;
     final devices = await showConversationSettings(
       context,
@@ -122,11 +173,12 @@ class _ConversationPaneState extends State<ConversationPane> {
       selectedDevices,
       useRootNavigator: !widget.mobile,
     );
-    if (devices != null && mounted && identical(draft, activeDraft)) {
+    if (mounted && identical(draft, activeDraft)) {
       setState(() {
-        draft._selectedDevices = devices;
-        draft._privateSend = true;
+        if (devices != null) draft._selectedDevices = devices;
+        if (!privateSend) draft._selectedDevices.clear();
       });
+      if (privacyFailed) await loadPrivacy();
     }
   }
 
@@ -143,7 +195,16 @@ class _ConversationPaneState extends State<ConversationPane> {
   Future<void> send() async {
     final activeDraft = draft;
     final text = activeDraft.text;
-    if (sending || text.trim().isEmpty) return;
+    if (sending || loadingPrivacy || text.trim().isEmpty) return;
+    if (direct && privacyFailed) {
+      await loadPrivacy();
+      if (!mounted ||
+          !privacyReady ||
+          !identical(activeDraft, draft) ||
+          activeDraft.text != text) {
+        return;
+      }
+    }
     final devices = privateSend ? {...selectedDevices} : null;
     final mention = activeDraft._mention;
     if (mention != null && devices != null) return;
@@ -260,6 +321,10 @@ class _ConversationPaneState extends State<ConversationPane> {
                               ? context.l10n.groupChat
                               : isBot
                               ? context.l10n.botHint
+                              : !privacyReady
+                              ? (loadingPrivacy
+                                    ? context.l10n.loading
+                                    : context.l10n.privacyLoadFailed)
                               : privateSend
                               ? context.l10n.privateChat
                               : context.l10n.directChat,
@@ -307,7 +372,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     ),
                   if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     IconButton(
-                      onPressed: settings,
+                      onPressed: loadingPrivacy || sending ? null : settings,
                       tooltip: context.l10n.chatPrivacy,
                       icon: const Icon(Icons.tune_rounded, size: 21),
                     ),
@@ -369,6 +434,14 @@ class _ConversationPaneState extends State<ConversationPane> {
                       },
                     ),
             ),
+            if (direct && privacyFailed)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  unawaited(loadPrivacy());
+                }),
+                icon: const Icon(Icons.refresh),
+                label: Text(context.l10n.retry),
+              ),
             if (draft._mention != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -430,7 +503,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         case 'settings':
           unawaited(settings());
         case 'ordinary':
-          setState(() => draft._privateSend = false);
+          unawaited(regular());
       }
     },
     itemBuilder: (_) => [
@@ -452,7 +525,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         PopupMenuItem(value: 'profile', child: Text(context.l10n.viewProfile)),
         PopupMenuItem(
           value: 'settings',
-          enabled: !sending,
+          enabled: !sending && !loadingPrivacy,
           child: Text(context.l10n.chatPrivacy),
         ),
         if (privateSend)
@@ -549,18 +622,22 @@ class _ConversationPaneState extends State<ConversationPane> {
         minimumSize: const Size(0, 30),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      onPressed: sending
+      onPressed: sending || !privacyReady
           ? null
           : () {
               if (privateSend) {
-                setState(() => draft._privateSend = false);
+                unawaited(regular());
               } else {
                 unawaited(settings());
               }
             },
       icon: Icon(privateSend ? Icons.lock : Icons.lock_open, size: 16),
       label: Text(
-        privateSend ? context.l10n.privateMode : context.l10n.regularMode,
+        !privacyReady
+            ? context.l10n.chatPrivacy
+            : privateSend
+            ? context.l10n.privateMode
+            : context.l10n.regularMode,
         style: const TextStyle(fontSize: 12),
       ),
     ),
@@ -592,7 +669,9 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   Widget sendButton() => FilledButton(
     key: const ValueKey('send-message'),
-    onPressed: sending || draft.text.trim().isEmpty ? null : send,
+    onPressed: sending || loadingPrivacy || draft.text.trim().isEmpty
+        ? null
+        : send,
     style: widget.mobile
         ? FilledButton.styleFrom(
             minimumSize: const Size(48, 48),
@@ -624,10 +703,11 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   Widget mediaMenu() => PopupMenuButton<String>(
     key: const ValueKey('media-menu'),
-    enabled: !sending,
+    enabled: !sending && privacyReady,
     tooltip: context.l10n.attach,
     icon: const Icon(Icons.attach_file, size: 20),
     onSelected: (value) {
+      if (!privacyReady) return;
       final devices = privateSend ? {...selectedDevices} : null;
       if (value == 'card') {
         if (devices == null) shareContact(context, m, c);

@@ -158,6 +158,33 @@ void _seedScreenshots(_MobileCore core, ChatModel model) {
 }
 
 void main() {
+  testWidgets('phone chat defaults apply without writing a friend preference', (
+    tester,
+  ) async {
+    await tester.runAsync(loadFonts);
+    final core = _MobileCore();
+    await _start(tester, core, width: 320);
+    await tester.tap(find.widgetWithText(NavigationDestination, '我'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('私聊默认设置'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('read-receipts-switch')), findsOneWidget);
+    final toggle = find.byKey(const ValueKey('e2ee-switch'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(core.defaultE2ee, isTrue);
+    await capture(tester, 'mobile/chat-defaults-320');
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, '聊天'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('消息 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('单聊 · 私密发送'), findsOneWidget);
+    expect(core.routes, isNot(contains('user/SetConversationPreferences')));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Mobile list badges, visible conversation and saved draft', (
     tester,
   ) async {

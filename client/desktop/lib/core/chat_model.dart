@@ -18,6 +18,7 @@ import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
 import 'call_settings.dart';
 import 'calls.dart';
+import 'client_issue.dart';
 import 'failed_messages.dart';
 import 'media_transfers.dart';
 import 'native_core.dart';
@@ -75,6 +76,7 @@ class ChatModel extends ChangeNotifier {
   late final PrivacyController privacy;
   Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
+  user.ChatDefaults? chatDefaults;
   late final Timer _autoTimer;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
@@ -267,7 +269,12 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> _load(bool directory) async {
     final before = state.session.sessionToken;
+    final previousOwner = myId;
     await _snapshot();
+    if (previousOwner != myId || !loggedIn) {
+      chatDefaults = null;
+      preferences.clear();
+    }
     if (before != state.session.sessionToken) {
       timelineSession = Object();
       invalidateTimeline();
@@ -338,28 +345,99 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
+  void _checkSession(String token) {
+    if (disposed || token != state.session.sessionToken) {
+      throw ClientIssue.accountSwitched;
+    }
+  }
+
+  Future<void> loadChatDefaults() async {
+    final token = state.session.sessionToken;
+    final result = await call(
+      'user/GetChatDefaults',
+      user.GetChatDefaultsRequest(sessionToken: token),
+      user.ChatDefaultsResponse.fromBuffer,
+    );
+    _checkSession(token);
+    if (!result.hasDefaults()) throw ClientIssue.invalidMetadata;
+    _applyChatDefaults(result.defaults);
+  }
+
+  Future<void> setChatDefaults({bool? share, bool? e2ee}) async {
+    final token = state.session.sessionToken;
+    final result = await call(
+      'user/SetChatDefaults',
+      user.SetChatDefaultsRequest(
+        sessionToken: token,
+        shareReadReceipts: share,
+        e2ee: e2ee,
+      ),
+      user.ChatDefaultsResponse.fromBuffer,
+    );
+    _checkSession(token);
+    if (!result.hasDefaults()) throw ClientIssue.invalidMetadata;
+    _applyChatDefaults(result.defaults);
+    if (share != null) unawaited(run(sync));
+  }
+
+  void _applyChatDefaults(user.ChatDefaults defaults) {
+    chatDefaults = defaults;
+    for (final entry in preferences.entries) {
+      if (!entry.key.startsWith('p:') ||
+          profiles[entry.key.substring(2)]?.isBot == true) {
+        continue;
+      }
+      final p = entry.value;
+      if (!p.shareReadReceiptsOverridden) {
+        p.shareReadReceipts = defaults.shareReadReceipts;
+      }
+      if (!p.e2eeOverridden) p.e2ee = defaults.e2ee;
+    }
+    _notify();
+  }
+
   Future<void> loadPreferences(ConversationState c) async {
-    preferences[conversationKey(c.peerId, c.groupId)] = (await call(
+    final token = state.session.sessionToken;
+    final result = await call(
       'user/GetConversationPreferences',
       user.GetConversationPreferencesRequest(
+        sessionToken: token,
         peerId: c.peerId,
         groupId: c.groupId,
       ),
       user.PreferencesResponse.fromBuffer,
-    )).preferences;
+    );
+    _checkSession(token);
+    if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
+    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
     _notify();
   }
 
-  Future<void> shareReceipts(ConversationState c, bool share) async {
-    await core.invoke(
+  Future<void> setChatPrivacy(
+    ConversationState c, {
+    bool? share,
+    bool? e2ee,
+    bool inheritShare = false,
+    bool inheritE2ee = false,
+  }) async {
+    final token = state.session.sessionToken;
+    final result = await call(
       'user/SetConversationPreferences',
       user.SetConversationPreferencesRequest(
+        sessionToken: token,
         peerId: c.peerId,
         shareReadReceipts: share,
+        e2ee: e2ee,
+        inheritShareReadReceipts: inheritShare,
+        inheritE2ee: inheritE2ee,
       ),
+      user.PreferencesResponse.fromBuffer,
     );
-    await loadPreferences(c);
-    await sync();
+    _checkSession(token);
+    if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
+    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
+    _notify();
+    if (share != null || inheritShare) unawaited(run(sync));
   }
 
   Future<void> authenticate(
@@ -403,6 +481,7 @@ class ChatModel extends ChangeNotifier {
     groups = [];
     profiles.clear();
     privacy.clear();
+    chatDefaults = null;
     preferences.clear();
     privacyProblem = null;
     _groupRequests.clear();
@@ -646,6 +725,12 @@ class ChatModel extends ChangeNotifier {
           request,
         );
       } on CoreException catch (error) {
+        if (error.source == 'message' &&
+            error.code == msg.ErrorCode.MESSAGE_E2EE_REQUIRED.value &&
+            token == state.session.sessionToken) {
+          await loadPreferences(ConversationState(peerId: request.peerId));
+          rethrow;
+        }
         if (!retrying &&
             (error.source != 'message' ||
                 error.code != msg.ErrorCode.MESSAGE_FORBIDDEN.value)) {
@@ -692,6 +777,18 @@ class ChatModel extends ChangeNotifier {
       return Map<String, dynamic>.from(jsonDecode(text) as Map);
     } catch (_) {
       return null;
+    }
+  }
+
+  // Check the current policy before uploading any unencrypted file bytes.
+  Future<void> ensureRegularUpload(ConversationState c) async {
+    await loadPreferences(c);
+    if (preferences[conversationKey(c.peerId, c.groupId)]!.e2ee) {
+      throw CoreException(
+        'message',
+        msg.ErrorCode.MESSAGE_E2EE_REQUIRED.value,
+        '',
+      );
     }
   }
 

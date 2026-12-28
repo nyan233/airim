@@ -181,6 +181,29 @@ class PrivacyController {
     await save();
   }
 
+  // An empty selection in private mode means automatic delivery to online
+  // devices. Never widen an explicit selection if a device goes offline.
+  Future<List<k.Bundle>> recipientsFor(
+    RuntimeState state,
+    Int64 peer,
+    Set<String> selected,
+  ) async {
+    final choices = await devices(state, peer);
+    final recipients = choices
+        .where(
+          (b) => selected.isEmpty ? b.online : selected.contains(b.deviceId),
+        )
+        .toList();
+    if (selected.isNotEmpty && recipients.length != selected.length) {
+      throw ClientIssue.chooseValidDevices;
+    }
+    if (recipients.any(changed)) throw ClientIssue.verifyAgain;
+    if (recipients.isEmpty || recipients.any((b) => !b.online)) {
+      throw ClientIssue.privateOffline;
+    }
+    return recipients;
+  }
+
   Future<m.SendRequest> seal(
     RuntimeState state,
     Int64 peer,
@@ -211,17 +234,7 @@ class PrivacyController {
       }
       return m.SendRequest.fromBuffer(base64Decode(cached as String));
     }
-    final choices = await devices(state, peer);
-    final recipients = choices
-        .where((b) => selected.contains(b.deviceId))
-        .toList();
-    if (recipients.isEmpty || recipients.length != selected.length) {
-      throw ClientIssue.chooseValidDevices;
-    }
-    if (recipients.any(changed)) throw ClientIssue.verifyAgain;
-    if (recipients.any((b) => !b.online)) {
-      throw ClientIssue.privateOffline;
-    }
+    final recipients = await recipientsFor(state, peer, selected);
     final all = [local!, ...recipients];
     final sealed = SealedText.fromBuffer(
       await core.invoke(

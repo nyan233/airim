@@ -218,21 +218,13 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
     });
     try {
       if (widget.devices != null) {
-        final online = await widget.model.privacy.devices(
+        await widget.model.privacy.recipientsFor(
           widget.model.state,
           widget.conversation.peerId,
+          widget.devices!,
         );
-        if (widget.devices!.isEmpty ||
-            widget.devices!.any(
-              (id) => !online.any(
-                (d) =>
-                    d.deviceId == id &&
-                    d.online &&
-                    !widget.model.privacy.changed(d),
-              ),
-            )) {
-          throw ClientIssue.checkDevice;
-        }
+      } else if (widget.conversation.groupId.isEmpty) {
+        await widget.model.ensureRegularUpload(widget.conversation);
       }
       if (!mounted || widget.model.disposed) return;
       final selected = cover;
