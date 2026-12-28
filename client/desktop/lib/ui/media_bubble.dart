@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -186,7 +187,7 @@ class RichMessage extends StatelessWidget {
     }
     if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
     final text = model.displayText(conversation, entry, context.l10n);
-    const style = TextStyle(fontSize: 15, height: 1.5);
+    const style = TextStyle(fontSize: 15, height: 1.56);
     return selectable
         ? SelectableText(text, style: style)
         : Text(text, style: style);
@@ -529,6 +530,12 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Widget photo(Attachment? a) {
+    final screen = MediaQuery.sizeOf(context);
+    final width = screen.width < 650
+        ? (screen.width * .76).clamp(210.0, 320.0)
+        : screen.height <= 750
+        ? 255.0
+        : (screen.height * .55 - 145).clamp(270.0, 400.0);
     final local = a == null ? null : originalProvider(a);
     final provider = local != null
         ? ResizeImage(
@@ -591,9 +598,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                       )
                     else
                       ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 280,
-                          maxHeight: 220,
+                        constraints: BoxConstraints(
+                          maxWidth: width,
+                          maxHeight: screen.height > 860 ? 260 : 220,
                         ),
                         child: Image(
                           image: provider,
@@ -653,6 +660,72 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         child;
   }
 
+  Widget fileCard(Attachment file) {
+    final details = [
+      fileSize(file.size),
+      if (file.key != null) context.l10n.encrypted,
+    ].join(' · ');
+    return Row(
+      children: [
+        _FileGlyph(file.filename),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: file.filename,
+                child: Text(
+                  file.filename,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, height: 1.42),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                details,
+                style: TextStyle(color: context.air.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        if (busy)
+          SizedBox.square(
+            dimension: 44,
+            child: Center(
+              child: ProgressRing(
+                value: progress,
+                label: context.l10n.downloadProgress,
+              ),
+            ),
+          )
+        else
+          Builder(
+            builder: (anchor) => IconButton(
+              tooltip: saveLabel(context),
+              style: IconButton.styleFrom(
+                backgroundColor: context.air.soft,
+                minimumSize: const Size.square(44),
+                visualDensity: VisualDensity.standard,
+                iconSize: 18,
+              ),
+              onPressed: loading
+                  ? null
+                  : () => open(save: true, shareAnchor: anchor),
+              icon: Icon(
+                usesMobileMediaPicker
+                    ? LucideIcons.share
+                    : LucideIcons.download,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = attachment;
@@ -661,7 +734,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       return photo(a);
     }
     final child = SizedBox(
-      width: 280,
+      width: a?.kind == msg.Kind.KIND_FILE ? 258 : 280,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -671,7 +744,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: ProgressRing(label: context.l10n.loadingAttachment),
             ),
-          if (a != null) ...[
+          if (a != null && a.kind == msg.Kind.KIND_FILE)
+            fileCard(a)
+          else if (a != null) ...[
             if (a.thumbnailUrl.isNotEmpty &&
                 a.key == null &&
                 a.kind == msg.Kind.KIND_VIDEO)
@@ -723,12 +798,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
             Wrap(
               spacing: 8,
               children: [
-                if (a.kind != msg.Kind.KIND_FILE)
-                  TextButton.icon(
-                    onPressed: busy || loading ? null : () => open(),
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(context.l10n.play),
-                  ),
+                TextButton.icon(
+                  onPressed: busy || loading ? null : () => open(),
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(context.l10n.play),
+                ),
                 Builder(
                   builder: (anchor) => TextButton.icon(
                     onPressed: busy || loading
@@ -761,6 +835,47 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       ),
     );
     return widget.frame?.call(child) ?? child;
+  }
+}
+
+class _FileGlyph extends StatelessWidget {
+  const _FileGlyph(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final suffix = name.contains('.') ? name.split('.').last.toUpperCase() : '';
+    final color = switch (suffix) {
+      'PDF' || 'PPT' || 'PPTX' => const Color(0xfffa625d),
+      'DOC' || 'DOCX' || 'TXT' => const Color(0xff538ceb),
+      'ZIP' || 'RAR' || '7Z' => const Color(0xffcb8833),
+      _ => const Color(0xff1ba57d),
+    };
+    return Container(
+      width: 35,
+      height: 41,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: RegExp(r'^[A-Z0-9]{1,4}$').hasMatch(suffix)
+          ? Padding(
+              padding: const EdgeInsets.all(3),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  suffix,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          : const Icon(LucideIcons.fileText, size: 21, color: Colors.white),
+    );
   }
 }
 
@@ -982,7 +1097,7 @@ class _StreamBubbleState extends State<_StreamBubble> {
     final text = StringBuffer();
     void flush() {
       if (text.isEmpty) return;
-      const style = TextStyle(fontSize: 15, height: 1.5);
+      const style = TextStyle(fontSize: 15, height: 1.56);
       children.add(
         widget.selectable
             ? SelectableText(text.toString(), style: style)

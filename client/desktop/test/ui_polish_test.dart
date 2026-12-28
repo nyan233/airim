@@ -312,7 +312,7 @@ void main() {
   ) async {
     final core = await _mount(tester, compact: true);
     expect(find.text(_filename), findsOneWidget);
-    expect(find.text('另存为'), findsOneWidget);
+    expect(find.byTooltip('另存为').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await capture(tester, 'oil-ui/chat-compact');
 
