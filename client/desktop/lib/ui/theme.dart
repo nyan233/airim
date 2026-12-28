@@ -308,7 +308,7 @@ String timeLabel(BuildContext context, Int64 millis) {
       Localizations.localeOf(context).toString(),
     ).format(date);
   }
-  return TimeOfDay.fromDateTime(date).format(context);
+  return DateFormat.Hm(Localizations.localeOf(context).toString()).format(date);
 }
 
 String dateTimeLabel(BuildContext context, DateTime date) =>

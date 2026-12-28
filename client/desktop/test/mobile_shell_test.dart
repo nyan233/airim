@@ -221,6 +221,8 @@ void main() {
     expect(tester.widget<Badge>(find.byKey(_chatBadge)).isLabelVisible, isTrue);
     expect(core.markCalls, 1);
 
+    expect(find.textContaining('[草稿]'), findsOneWidget);
+    expect(find.text('等会儿继续编辑'), findsNothing);
     await tester.tap(find.text('用户 9'));
     await tester.pumpAndSettle();
     expect(find.text('等会儿继续编辑'), findsOneWidget);

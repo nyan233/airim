@@ -94,6 +94,7 @@ class _MobileChatShellState extends State<MobileChatShell>
           key: navigator,
           onGenerateRoute: (_) => MaterialPageRoute<void>(
             builder: (_) => _MobileHome(
+              drafts: drafts,
               model: model,
               onOpen: openConversation,
               switchAccount: widget.switchAccount,
@@ -120,10 +121,12 @@ class _SessionVisibility extends InheritedWidget {
 
 class _MobileHome extends StatefulWidget {
   final ChatModel model;
-  final ValueChanged<ConversationState> onOpen;
+  final Future<void> Function(ConversationState) onOpen;
   final Future<void> Function()? switchAccount;
 
+  final Map<String, ConversationDraftController> drafts;
   const _MobileHome({
+    required this.drafts,
     required this.model,
     required this.onOpen,
     this.switchAccount,
@@ -304,9 +307,13 @@ class _MobileHomeState extends State<_MobileHome> {
     final query = search.text.trim().toLowerCase();
     return switch (tab) {
       0 => ShellConversationList(
+        hasDraft: (key) => widget.drafts[key]?.text.trim().isNotEmpty ?? false,
         m: model,
         query: query,
-        onOpen: widget.onOpen,
+        onOpen: (chat) async {
+          await widget.onOpen(chat);
+          if (mounted) setState(() {});
+        },
         mobile: true,
       ),
       1 => ShellContactList(

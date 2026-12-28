@@ -1,4 +1,5 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -42,145 +43,334 @@ Widget listPlaceholder(BuildContext context, String label) => Padding(
   ),
 );
 
-class ShellConversationList extends StatelessWidget {
+enum _ChatFilter { all, unread, groups }
+
+class ShellConversationList extends StatefulWidget {
   final ChatModel m;
   final String query;
   final ValueChanged<ConversationState> onOpen;
   final bool mobile;
+  final bool Function(String key)? hasDraft;
 
   const ShellConversationList({
     super.key,
     required this.m,
     required this.query,
     required this.onOpen,
+    this.hasDraft,
     this.mobile = false,
   });
+
+  @override
+  State<ShellConversationList> createState() => _ShellConversationListState();
+}
+
+class _ShellConversationListState extends State<ShellConversationList> {
+  _ChatFilter filter = _ChatFilter.all;
+  bool pinnedOnly = false;
+  ChatModel get m => widget.m;
+  bool get mobile => widget.mobile;
+
   @override
   Widget build(BuildContext context) {
-    final rows = m.conversations
-        .where((c) => m.title(c, context.l10n).toLowerCase().contains(query))
-        .toList();
-    if (rows.isEmpty) {
-      return listPlaceholder(
-        context,
-        query.isNotEmpty ? context.l10n.noMatchingChats : context.l10n.noChats,
-      );
-    }
-    return ListView.builder(
-      key: const PageStorageKey('conversations'),
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      itemCount: rows.length,
-      itemBuilder: (_, index) {
-        final c = rows[index];
-        final greeting = m.greeting(c);
-        final latest = m.chatRows(c).lastOrNull;
-        final last = latest?.entry;
-        final failed = latest?.failure != null;
-        final String preview;
-        if (!failed && greeting != null) {
-          preview = context.l10n.greeting;
-        } else if (last == null) {
-          preview = context.l10n.noMessages;
-        } else {
-          final summary =
-              last.kind == msg.Kind.KIND_ENCRYPTED &&
-                  last.revokedAtMs == Int64.ZERO
-              ? context.l10n.privatePreview
-              : m.displayText(c, last, context.l10n).replaceAll('\n', ' ');
-          preview = failed ? context.l10n.failedPreview(summary) : summary;
-        }
-        final unread = m.unread(c);
-        final selected =
-            !mobile && m.selected == conversationKey(c.peerId, c.groupId);
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 3),
-          child: Semantics(
-            selected: selected,
-            child: Material(
-              color: selected ? context.air.selected : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(9),
-                onTap: () => onOpen(c),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 11,
-                  ),
-                  child: Row(
-                    children: [
-                      Badge(
-                        isLabelVisible: unread > 0,
-                        label: Text(unread > 99 ? '99+' : '$unread'),
-                        child: Avatar(
-                          m.title(c, context.l10n),
-                          group: c.groupId.isNotEmpty,
-                          size: 52,
-                          url:
-                              greeting?.avatarUrl ??
-                              m.profiles['${c.peerId}']?.avatarUrl,
+    final query = widget.query;
+    final chats = m.conversations;
+    final unread = {
+      for (final c in chats)
+        if (m.unread(c) > 0) conversationKey(c.peerId, c.groupId),
+    };
+    final rows = chats.where((c) {
+      if (query.isNotEmpty) {
+        return m.title(c, context.l10n).toLowerCase().contains(query);
+      }
+      if (pinnedOnly && !m.pinned(c)) return false;
+      return switch (filter) {
+        _ChatFilter.all => true,
+        _ChatFilter.unread => unread.contains(
+          conversationKey(c.peerId, c.groupId),
+        ),
+        _ChatFilter.groups => c.groupId.isNotEmpty,
+      };
+    }).toList();
+    final compact = !mobile && MediaQuery.sizeOf(context).width <= 980;
+    final inset = mobile
+        ? 8.0
+        : compact
+        ? 6.0
+        : 10.0;
+    return Column(
+      children: [
+        if (query.isEmpty) filters(context, unread.length, compact),
+        Expanded(
+          child: rows.isEmpty
+              ? listPlaceholder(
+                  context,
+                  query.isNotEmpty
+                      ? context.l10n.noMatchingChats
+                      : chats.isEmpty
+                      ? context.l10n.noChats
+                      : context.l10n.noFilteredChats,
+                )
+              : ListView.builder(
+                  key: const PageStorageKey('conversations'),
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, 12),
+                  itemCount: rows.length,
+                  itemBuilder: (_, index) =>
+                      tile(context, rows[index], compact),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget filters(BuildContext context, int unread, bool compact) {
+    final colors = context.air;
+    final l = context.l10n;
+    final labels = [l.all, l.filterUnread, l.filterGroups];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        compact
+            ? 14
+            : mobile
+            ? 12
+            : 20,
+        mobile ? 3 : 9,
+        compact ? 8 : 12,
+        mobile ? 3 : 7,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in _ChatFilter.values)
+                    Semantics(
+                      selected: item == filter,
+                      child: TextButton(
+                        key: ValueKey('filter-${item.name}'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: item == filter
+                              ? colors.brand
+                              : colors.secondary,
+                          backgroundColor: item == filter
+                              ? colors.selected
+                              : null,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 9 : 11,
+                          ),
+                          minimumSize: Size(0, mobile ? 36 : 29),
+                          tapTargetSize: mobile
+                              ? MaterialTapTargetSize.padded
+                              : MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          textStyle: TextStyle(
+                            fontSize: 13,
+                            fontWeight: item == filter
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        onPressed: () => setState(() => filter = item),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    m.title(c, context.l10n),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: selected || unread > 0
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                if (last != null || greeting != null) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    timeLabel(
-                                      context,
-                                      failed
-                                          ? last!.sentAtMs
-                                          : greeting?.acceptedAtMs ??
-                                                last!.sentAtMs,
-                                    ),
-                                    style: TextStyle(
-                                      color: context.air.muted,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              preview,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: failed
-                                    ? Theme.of(context).colorScheme.error
-                                    : context.air.muted,
-                                fontSize: 13,
+                            Text(labels[item.index]),
+                            if (item == _ChatFilter.unread && unread > 0) ...[
+                              const SizedBox(width: 5),
+                              Text(
+                                '$unread',
+                                style: const TextStyle(fontSize: 12),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
             ),
           ),
-        );
-      },
+          IconButton(
+            tooltip: l.onlyPinned,
+            isSelected: pinnedOnly,
+            style: IconButton.styleFrom(
+              foregroundColor: pinnedOnly ? colors.brand : colors.secondary,
+              backgroundColor: pinnedOnly ? colors.selected : null,
+              minimumSize: Size.square(mobile ? 44 : 34),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => setState(() => pinnedOnly = !pinnedOnly),
+            icon: Icon(
+              pinnedOnly ? LucideIcons.pin : LucideIcons.listFilter,
+              size: 18,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget tile(BuildContext context, ConversationState c, bool compact) {
+    final colors = context.air;
+    final greeting = m.greeting(c);
+    final latest = m.chatRows(c).lastOrNull;
+    final last = latest?.entry;
+    final failed = latest?.failure != null;
+    final key = conversationKey(c.peerId, c.groupId);
+    final selected = !mobile && m.selected == key;
+    final hasDraft = !selected && !failed && widget.hasDraft?.call(key) == true;
+    final String preview;
+    if (!failed && greeting != null) {
+      preview = context.l10n.greeting;
+    } else if (last == null) {
+      preview = context.l10n.noMessages;
+    } else {
+      final summary =
+          last.kind == msg.Kind.KIND_ENCRYPTED && last.revokedAtMs == Int64.ZERO
+          ? context.l10n.privatePreview
+          : m.displayText(c, last, context.l10n).replaceAll('\n', ' ');
+      final sender = last.senderId == m.myId
+          ? context.l10n.me
+          : m.profiles['${last.senderId}']?.name;
+      preview = failed
+          ? context.l10n.failedPreview(summary)
+          : c.groupId.isNotEmpty &&
+                sender != null &&
+                sender.isNotEmpty &&
+                last.revokedAtMs == Int64.ZERO
+          ? '$sender: $summary'
+          : summary;
+    }
+    final unread = m.unread(c);
+    final radius = BorderRadius.circular(12);
+    return Padding(
+      key: ValueKey('chat-$key'),
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: selected ? colors.selected : Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => widget.onOpen(c),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 9 : 12,
+                vertical: mobile ? 12 : 11,
+              ),
+              child: Row(
+                children: [
+                  Avatar(
+                    m.title(c, context.l10n),
+                    group: c.groupId.isNotEmpty,
+                    size: compact ? 48 : 54,
+                    url:
+                        greeting?.avatarUrl ??
+                        m.profiles['${c.peerId}']?.avatarUrl,
+                  ),
+                  SizedBox(width: compact ? 9 : 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      m.title(c, context.l10n),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                  if (m.pinned(c)) ...[
+                                    const SizedBox(width: 6),
+                                    Transform.rotate(
+                                      angle: .64,
+                                      child: Icon(
+                                        LucideIcons.pin,
+                                        size: 14,
+                                        color: colors.brand,
+                                        semanticLabel: context.l10n.pinnedChat,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (last != null || greeting != null) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                timeLabel(
+                                  context,
+                                  failed
+                                      ? last!.sentAtMs
+                                      : greeting?.acceptedAtMs ??
+                                            last!.sentAtMs,
+                                ),
+                                style: TextStyle(
+                                  color: colors.quiet,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            if (hasDraft)
+                              Text(
+                                '${context.l10n.draftLabel} ',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            Expanded(
+                              child: Text(
+                                preview,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: failed
+                                      ? Theme.of(context).colorScheme.error
+                                      : colors.muted,
+                                  fontSize: 13,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                            if (unread > 0) ...[
+                              const SizedBox(width: 6),
+                              Badge(
+                                label: Text(unread > 99 ? '99+' : '$unread'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

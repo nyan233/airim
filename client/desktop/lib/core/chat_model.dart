@@ -506,6 +506,11 @@ class ChatModel extends ChangeNotifier {
         l10n.userId(c.peerId);
   }
 
+  bool pinned(ConversationState c) =>
+      greeting(c)?.pinned ??
+      preferences[conversationKey(c.peerId, c.groupId)]?.pinned ??
+      false;
+
   List<ConversationState> get conversations {
     final values = {
       for (final c in state.conversations)
@@ -550,10 +555,6 @@ class ChatModel extends ChangeNotifier {
       return failed > latest ? failed : latest;
     }
 
-    bool pinned(ConversationState c) =>
-        greeting(c)?.pinned ??
-        preferences[conversationKey(c.peerId, c.groupId)]?.pinned ??
-        false;
     result.sort(
       (a, b) => pinned(a) != pinned(b)
           ? (pinned(a) ? -1 : 1)

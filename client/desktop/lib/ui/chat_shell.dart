@@ -416,6 +416,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                             Expanded(
                               child: tab == 0
                                   ? ShellConversationList(
+                                      hasDraft: (key) =>
+                                          drafts[key]?.text.trim().isNotEmpty ??
+                                          false,
                                       m: m,
                                       query: query,
                                       onOpen: (c) => m.run(() => m.select(c)),

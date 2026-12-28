@@ -213,6 +213,38 @@ Future<_PolishCore> _mount(WidgetTester tester, {bool compact = false}) async {
 Finder _key(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  testWidgets(
+    'Filters use unread conversations and pins without opening or marking chats',
+    (t) async {
+      final core = await _mount(t);
+      final m = t.widget<AirimApp>(find.byType(AirimApp)).model!;
+      m.preferences['g:studio'] = user.ConversationPreferences(pinned: true);
+      await t.tap(_key('filter-unread'));
+      await t.pumpAndSettle();
+      expect(_key('chat-p:42'), findsNothing);
+      expect(_key('chat-p:17'), findsOneWidget);
+      expect(find.text('产品工作室'), findsOneWidget);
+      expect(find.text('周末读书会'), findsNothing);
+      await t.tap(_key('filter-groups'));
+      await t.pumpAndSettle();
+      expect(find.text('周末读书会'), findsOneWidget);
+      expect(find.text('陈柚'), findsNothing);
+      await t.tap(find.byTooltip('只看置顶'));
+      await t.pumpAndSettle();
+      expect(find.text('产品工作室'), findsOneWidget);
+      expect(find.text('周末读书会'), findsNothing);
+      await t.enterText(_key('shell-search'), '陈柚');
+      await t.pumpAndSettle();
+      expect(_key('chat-p:17'), findsOneWidget);
+      expect(core.routes, isNot(contains('message/MarkRead')));
+      expect(m.selected, 'p:42');
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets('Desktop chat search, contacts and keyboard send', (
     tester,
   ) async {
