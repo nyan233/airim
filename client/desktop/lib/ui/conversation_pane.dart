@@ -69,6 +69,7 @@ class _ConversationPaneState extends State<ConversationPane> {
       widget.draftController ?? _localDraft;
   final focus = FocusNode();
   final feed = ScrollController();
+  bool expanded = false;
   bool get sending => draft._sending;
   bool loadingPrivacy = false, privacyFailed = false;
   bool get direct => c.groupId.isEmpty && !isBot;
@@ -553,7 +554,8 @@ class _ConversationPaneState extends State<ConversationPane> {
               ),
             ListenableBuilder(
               listenable: draft,
-              builder: (_, _) => composer(horizontalPadding, box.maxWidth),
+              builder: (_, _) =>
+                  composer(horizontalPadding, box.maxWidth, box.maxHeight),
             ),
           ],
         );
@@ -613,74 +615,181 @@ class _ConversationPaneState extends State<ConversationPane> {
     ],
   );
 
-  Widget composer(double horizontalPadding, double width) {
+  Widget composer(double horizontalPadding, double width, double height) {
+    final mobile = widget.mobile;
+    final tight = height <= 750;
+    // The Scaffold may have already removed the keyboard insets. Keep the
+    // editor mounted in the same row while the IME animates in and out.
+    final keyboard =
+        mobile && (View.of(context).viewInsets.bottom > 0 || height < 450);
+    final inline = mobile || (tight && !expanded);
     final tools = [
-      EmojiPicker(mobile: widget.mobile, onSelected: insertEmoji),
+      EmojiPicker(mobile: mobile, onSelected: insertEmoji),
+      if (!keyboard) ...[
+        IconButton(
+          key: const ValueKey('attach-media'),
+          tooltip: context.l10n.mediaTypes,
+          onPressed: !sending && privacyReady
+              ? () => chooseAttachment('media')
+              : null,
+          icon: const Icon(LucideIcons.image),
+        ),
+        IconButton(
+          key: const ValueKey('attach-file'),
+          tooltip: context.l10n.file,
+          onPressed: !sending && privacyReady
+              ? () => chooseAttachment('file')
+              : null,
+          icon: const Icon(LucideIcons.folderClosed),
+        ),
+      ],
       mediaMenu(),
     ];
-    return Container(
-      height: widget.mobile ? null : 156,
-      decoration: BoxDecoration(
-        color: context.air.surface,
-        border: Border(top: BorderSide(color: context.air.line)),
+    final editor = Focus(
+      onKeyEvent: mobile
+          ? null
+          : (_, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.enter &&
+                  !HardwareKeyboard.instance.isShiftPressed &&
+                  draft.value.composing.isCollapsed) {
+                unawaited(send());
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+      child: messageInput(keyboard: keyboard, height: height),
+    );
+    final inputRow = Row(
+      key: const ValueKey('editor-row'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (keyboard) ...tools,
+        Expanded(key: const ValueKey('draft'), child: editor),
+        if (inline) sendButton(),
+      ],
+    );
+    final padding = mobile ? 10.0 : horizontalPadding;
+    final colors = context.air;
+    final target = mobile
+        ? 46.0
+        : tight
+        ? 34.0
+        : 38.0;
+    return ListenableBuilder(
+      listenable: focus,
+      builder: (_, child) => Container(
+        height: mobile
+            ? null
+            : expanded
+            ? min(280, height * .38)
+            : tight
+            ? 88
+            : 130,
+        margin: EdgeInsets.fromLTRB(
+          padding,
+          0,
+          padding,
+          mobile
+              ? 9
+              : tight
+              ? 11
+              : 16,
+        ),
+        padding: EdgeInsets.fromLTRB(
+          keyboard ? 1 : 8,
+          mobile ? 3 : 4,
+          mobile ? 8 : 12,
+          mobile
+              ? 7
+              : tight
+              ? 6
+              : 9,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border.all(
+            color: focus.hasFocus
+                ? colors.brand.withValues(alpha: .55)
+                : Color(colors.dark ? 0xff3c4a4a : 0xffdce5e3),
+          ),
+          borderRadius: BorderRadius.circular(17),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0b0f3029),
+              blurRadius: 2,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: child,
       ),
-      padding: widget.mobile
-          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 6)
-          : EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 10),
-      child: widget.mobile
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                ...tools,
-                Expanded(child: messageInput()),
-                const SizedBox(width: 6),
-                sendButton(),
-              ],
-            )
-          : Column(
-              children: [
-                Row(
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            minimumSize: Size.square(target),
+            padding: EdgeInsets.zero,
+            foregroundColor: colors.secondary,
+            iconSize: 20,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!keyboard)
+              SizedBox(
+                height: target,
+                child: Row(
                   children: [
                     ...tools,
-                    if (c.groupId.isEmpty && !isBot) privacyToggle(),
-                  ],
-                ),
-                Expanded(
-                  child: Focus(
-                    onKeyEvent: (_, event) {
-                      if (event is KeyDownEvent &&
-                          event.logicalKey == LogicalKeyboardKey.enter &&
-                          !HardwareKeyboard.instance.isShiftPressed &&
-                          draft.value.composing.isCollapsed) {
-                        unawaited(send());
-                        return KeyEventResult.handled;
-                      }
-                      return KeyEventResult.ignored;
-                    },
-                    child: messageInput(),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Row(
-                  children: [
                     Expanded(
-                      child: width < 380
-                          ? const SizedBox.shrink()
-                          : Text(
-                              context.l10n.keyboardHint,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: context.air.muted,
-                              ),
-                            ),
+                      child: direct && !mobile
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: privacyToggle(),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                    sendButton(),
+                    IconButton(
+                      key: const ValueKey('expand-composer'),
+                      tooltip: expanded
+                          ? context.l10n.collapseComposer
+                          : context.l10n.expandComposer,
+                      icon: Icon(
+                        expanded
+                            ? LucideIcons.minimize2
+                            : LucideIcons.maximize2,
+                        size: 18,
+                      ),
+                      onPressed: () => setState(() => expanded = !expanded),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            if (mobile) inputRow else Expanded(child: inputRow),
+            if (!inline)
+              Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: Text(
+                        width < 380 ? '' : context.l10n.keyboardHint,
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: colors.muted),
+                      ),
+                    ),
+                  ),
+                  sendButton(),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -718,51 +827,85 @@ class _ConversationPaneState extends State<ConversationPane> {
     ),
   );
 
-  Widget messageInput() => TextField(
-    key: const ValueKey('message-input'),
-    controller: draft,
-    focusNode: focus,
-    minLines: widget.mobile ? 1 : null,
-    maxLines: widget.mobile ? 4 : null,
-    expands: !widget.mobile,
-    keyboardType: TextInputType.multiline,
-    textInputAction: TextInputAction.newline,
-    textAlignVertical: widget.mobile
-        ? TextAlignVertical.center
-        : TextAlignVertical.top,
-    decoration: InputDecoration(
-      hintText: context.l10n.messageHint,
-      filled: widget.mobile,
-      constraints: widget.mobile ? const BoxConstraints(minHeight: 48) : null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: context.air.line),
-      ),
-    ),
-  );
+  Widget messageInput({required bool keyboard, required double height}) =>
+      TextField(
+        key: const ValueKey('message-input'),
+        controller: draft,
+        focusNode: focus,
+        minLines: widget.mobile
+            ? (expanded && height >= 300 ? (keyboard ? 3 : 5) : 1)
+            : null,
+        maxLines: widget.mobile
+            ? (expanded && height >= 300
+                  ? (keyboard ? 5 : 8)
+                  : height < 240
+                  ? 2
+                  : 4)
+            : null,
+        expands: !widget.mobile,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        style: const TextStyle(fontSize: 15, height: 1.5),
+        textAlignVertical: widget.mobile
+            ? TextAlignVertical.center
+            : TextAlignVertical.top,
+        decoration: InputDecoration(
+          hintText: context.l10n.messageHint,
+          isDense: true,
+          filled: false,
+          constraints: widget.mobile
+              ? const BoxConstraints(minHeight: 44)
+              : null,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: keyboard ? 4 : 9,
+            vertical: widget.mobile ? 10 : 6,
+          ),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+        ),
+      );
 
-  Widget sendButton() => FilledButton(
-    key: const ValueKey('send-message'),
-    onPressed: sending || loadingPrivacy || draft.text.trim().isEmpty
-        ? null
-        : send,
-    style: widget.mobile
-        ? FilledButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-          )
-        : null,
-    child: widget.mobile
-        ? Tooltip(
-            message: sending ? context.l10n.sending : context.l10n.send,
-            child: Icon(
-              sending ? Icons.more_horiz : Icons.send_rounded,
-              size: 20,
+  Widget sendButton() {
+    final mobile = widget.mobile;
+    final keyboard = mobile && View.of(context).viewInsets.bottom > 0;
+    final label = sending ? context.l10n.sending : context.l10n.send;
+    return FilledButton(
+      key: const ValueKey('send-message'),
+      onPressed: sending || loadingPrivacy || draft.text.trim().isEmpty
+          ? null
+          : send,
+      style: FilledButton.styleFrom(
+        minimumSize: mobile ? Size(keyboard ? 44 : 58, 44) : const Size(86, 35),
+        padding: EdgeInsets.symmetric(horizontal: mobile ? 9 : 15),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        disabledBackgroundColor: context.air.mint,
+        disabledForegroundColor: context.air.brand,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(mobile ? 12 : 9),
+        ),
+      ),
+      child: keyboard
+          ? Tooltip(
+              message: label,
+              child: Icon(
+                sending ? LucideIcons.ellipsis : LucideIcons.sendHorizontal,
+                size: 20,
+              ),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label),
+                if (!mobile) ...[
+                  const SizedBox(width: 9),
+                  const Icon(LucideIcons.sendHorizontal, size: 15),
+                ],
+              ],
             ),
-          )
-        : Text(sending ? context.l10n.sending : context.l10n.send),
-  );
+    );
+  }
 
   void insertEmoji(String emoji) {
     if (!mounted) return;
@@ -776,35 +919,38 @@ class _ConversationPaneState extends State<ConversationPane> {
     focus.requestFocus();
   }
 
+  void chooseAttachment(String value) {
+    if (sending || !privacyReady) return;
+    final devices = privateSend ? {...selectedDevices} : null;
+    if (value == 'card') {
+      if (devices == null) shareContact(context, m, c);
+    } else if (value == 'link') {
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        useRootNavigator: !widget.mobile,
+        builder: (_) =>
+            LinkComposer(model: m, conversation: c, devices: devices),
+      );
+    } else {
+      composeAttachment(
+        context,
+        m,
+        c,
+        devices,
+        asFile: value == 'file',
+        useRootNavigator: !widget.mobile,
+      );
+    }
+  }
+
   Widget mediaMenu() => PopupMenuButton<String>(
     key: const ValueKey('media-menu'),
     enabled: !sending && privacyReady,
     tooltip: context.l10n.attach,
-    icon: const Icon(Icons.attach_file, size: 20),
-    onSelected: (value) {
-      if (!privacyReady) return;
-      final devices = privateSend ? {...selectedDevices} : null;
-      if (value == 'card') {
-        if (devices == null) shareContact(context, m, c);
-      } else if (value == 'link') {
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          useRootNavigator: !widget.mobile,
-          builder: (_) =>
-              LinkComposer(model: m, conversation: c, devices: devices),
-        );
-      } else {
-        composeAttachment(
-          context,
-          m,
-          c,
-          devices,
-          asFile: value == 'file',
-          useRootNavigator: !widget.mobile,
-        );
-      }
-    },
+    icon: Icon(LucideIcons.circlePlus, size: 20, color: context.air.secondary),
+    padding: EdgeInsets.zero,
+    onSelected: chooseAttachment,
     itemBuilder: (_) => [
       if (!privateSend && c.groupId.isEmpty && !isBot)
         PopupMenuItem(value: 'card', child: Text(context.l10n.contactCard)),

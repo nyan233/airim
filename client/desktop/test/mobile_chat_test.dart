@@ -242,6 +242,8 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(_input);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(find.byKey(const ValueKey('media-menu')), findsOneWidget);
     expect(field.textInputAction, TextInputAction.newline);
     expect(field.maxLines, 4);
     final singleLineHeight = tester.getSize(_input).height;
@@ -262,6 +264,36 @@ void main() {
     expect(fixture.draft.text, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'expanding the composer preserves the draft and shortcut targets',
+    (tester) async {
+      final fixture = _ChatFixture();
+      await fixture.mount(tester, width: 320);
+      final expand = find.byKey(const ValueKey('expand-composer'));
+      for (final key in [
+        'attach-file',
+        'attach-media',
+        'media-menu',
+        'expand-composer',
+      ]) {
+        expect(
+          tester.getSize(find.byKey(ValueKey(key))).shortestSide,
+          greaterThanOrEqualTo(44),
+        );
+      }
+      await tester.enterText(_input, '编辑中的草稿');
+      final original = tester.getSize(_input);
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_input).height, greaterThan(original.height));
+      expect(tester.widget<TextField>(_input).controller!.text, '编辑中的草稿');
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_input), original);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('390dp chat retains failed draft and request ID on reopening', (
     tester,
