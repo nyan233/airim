@@ -7,6 +7,7 @@ import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +39,62 @@ Future<void> lifecycle(WidgetTester tester, AppLifecycleState state) async {
 }
 
 void main() {
+  testWidgets(
+    'a successful sync retries failed chat settings without sending the draft',
+    (tester) async {
+      final peer = Int64(42);
+      final core = _SyncCore()
+        ..defaultE2ee = true
+        ..failingRoute = 'user/GetConversationPreferences'
+        ..snapshot = RuntimeState(
+          session: user.AuthResponse(
+            sessionToken: 'fixture',
+            profile: user.Profile(id: Int64(7)),
+          ),
+          conversations: [ConversationState(peerId: peer)],
+        );
+      final model = ChatModel(core, secretStore: TestSecrets())
+        ..state = core.snapshot.deepCopy()
+        ..selected = conversationKey(peer, '');
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(model.shutdown);
+        model.dispose();
+      });
+      await tester.pumpWidget(
+        AirimApp(model: model, locale: const Locale('zh')),
+      );
+      await tester.pumpAndSettle();
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await tester.tap(find.text('用户 42'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('重试'), findsOneWidget);
+      final field = find.byKey(const ValueKey('message-input'));
+      await tester.enterText(field, '草稿');
+      core.failingRoute = null;
+      await model.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('重试'), findsOneWidget);
+      await model.sync();
+      await tester.pumpAndSettle();
+      expect(find.text('重试'), findsNothing);
+      expect(find.text('单聊 · 私密发送'), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, '草稿');
+      expect(core.sends, isEmpty);
+      await model.sync();
+      await tester.pumpAndSettle();
+      expect(
+        core.routes.where((r) => r == 'user/GetConversationPreferences'),
+        hasLength(1),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets(
     'the next full sync clears only the recovered sync banner',
     (tester) async {

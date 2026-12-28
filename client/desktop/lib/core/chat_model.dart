@@ -864,6 +864,9 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void>? _syncing;
+  int _syncRevision = 0;
+  int get syncRevision => _syncRevision;
+
   Future<void> sync() => _syncing ??= _backgroundRefresh(
     syncMessages: true,
     directory: true,
@@ -890,13 +893,12 @@ class ChatModel extends ChangeNotifier {
     }
     // A snapshot alone cannot confirm recovery. Keep errors that arrived
     // during this attempt, even if they have the same service and code.
-    if (syncMessages &&
-        previous != null &&
-        identical(previous, _syncError) &&
-        token == state.session.sessionToken) {
-      _syncError = null;
-      _notify();
+    if (!syncMessages || disposed || token != state.session.sessionToken) {
+      return;
     }
+    if (identical(previous, _syncError)) _syncError = null;
+    _syncRevision++;
+    _notify();
   }
 
   Future<void> history(ConversationState c) async {

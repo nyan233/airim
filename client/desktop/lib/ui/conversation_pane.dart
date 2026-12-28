@@ -71,7 +71,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   final feed = ScrollController();
   bool expanded = false;
   bool get sending => draft._sending;
-  bool loadingPrivacy = false, privacyFailed = false;
+  bool loadingPrivacy = false;
+  int? _privacyFailedAt;
+  bool get privacyFailed => _privacyFailedAt != null;
   bool get direct => c.groupId.isEmpty && !isBot;
   bool get privacyReady => !direct || (!loadingPrivacy && !privacyFailed);
   bool get privateSend =>
@@ -91,7 +93,8 @@ class _ConversationPaneState extends State<ConversationPane> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.model != m ||
         oldWidget.conversation.peerId != c.peerId ||
-        oldWidget.conversation.groupId != c.groupId) {
+        oldWidget.conversation.groupId != c.groupId ||
+        (privacyFailed && _privacyFailedAt != m.syncRevision)) {
       unawaited(loadPrivacy());
     }
   }
@@ -100,7 +103,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     if (!direct) return;
     final model = m, peer = c.peerId;
     loadingPrivacy = true;
-    privacyFailed = false;
+    _privacyFailedAt = null;
     bool failed = false;
     try {
       await model.loadPreferences(c);
@@ -110,7 +113,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     if (!mounted || m != model || peer != c.peerId) return;
     setState(() {
       loadingPrivacy = false;
-      privacyFailed = failed;
+      _privacyFailedAt = failed ? model.syncRevision : null;
     });
   }
 
