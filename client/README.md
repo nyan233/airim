@@ -115,18 +115,27 @@ return runtime.Send(ctx, peerID, "你好")
 
 更新已有客户端时，`Status.code` 改用 `int32`。判断公共码用 `rpcerror.Success` 和 `rpcerror.SystemError`，判断业务码先核对来源，再与 `int32(userpb.ErrorCode_USER_UNAUTHENTICATED)` 等比较。PB 字段编号和二进制编码保持不变。
 
-## 腾讯 HTTPDNS
+## 原生客户端 DNS 配置
 
-Android、iOS 和桌面客户端默认使用系统 DNS。需要启用时，在腾讯云移动解析控制台添加网关、实时连接和对象存储使用的域名，获取 [HTTPS Token](https://cloud.tencent.com/document/product/379/95498)。请使用面向客户端分发的解析凭据，勿填写腾讯云账户密钥。构建参数会进入应用包，拿到安装包的人可能提取其中的值。
+Android、iOS 和桌面客户端默认使用系统 DNS，不预设公共 DoH 服务。以下两项最多填写一项，同时填写会导致启动失败。Flutter 在构建时读取配置，Go 宿主在 `NewRuntime` 时传入配置。
 
-在仓库根目录执行 `git check-ignore -v -- env/airim-native.json` 确认文件已忽略，再在本机创建该文件。将示例网关换成自己的地址，在本机填写第二项。省略第二项或留空即可关闭 HTTPDNS。
+| 方式 | Flutter 构建参数 | Go 宿主配置 |
+| --- | --- | --- |
+| 自定义 DoH | `AIRIM_DOH_URL` | `RuntimeOptions.DoHURL` |
+| 腾讯 HTTPDNS | `AIRIM_TENCENT_HTTPDNS_TOKEN` | `RuntimeOptions.TencentHTTPDNSToken` |
+
+DoH 需要支持 [RFC 8484](https://www.rfc-editor.org/rfc/rfc8484.html) 的 HTTPS 端点，使用 POST 和 `application/dns-message`。请填写完整 URL，保留服务商指定的路径和端口。只提供 JSON 的接口或带 `{?dns}` 的 GET 模板无法直接使用。端点域名由系统 DNS 解析，使用 IP 地址时证书必须覆盖该 IP。解析服务可以看到查询的域名，请选用可信且在目标网络可达的服务。
+
+在仓库根目录执行 `git check-ignore -v -- env/airim-native.json` 确认文件已忽略，再在本机创建该文件。下例中的网关和 DoH URL 都是占位地址，需要替换后使用。删除第二项或留空即可恢复系统 DNS。
 
 ```json
 {
   "AIRIM_GATEWAY": "https://im.example.org",
-  "AIRIM_TENCENT_HTTPDNS_TOKEN": ""
+  "AIRIM_DOH_URL": "https://resolver.example.org/dns-query"
 }
 ```
+
+使用腾讯 HTTPDNS 时，在腾讯云移动解析控制台添加网关、实时连接和对象存储域名，获取 [HTTPS Token](https://cloud.tencent.com/document/product/379/95498)。将示例第二项的键改为 `AIRIM_TENCENT_HTTPDNS_TOKEN`，值改为该 Token。构建参数可以从应用包提取，勿填入腾讯云账户密钥或含私密凭据的 DoH URL。
 
 在 `client/desktop/` 下按目标平台选择一条命令。更改配置后需要重新构建客户端。
 
@@ -138,11 +147,11 @@ bash tool/build_ios.sh --release --dart-define-from-file=../../env/airim-native.
 bash tool/build_macos.sh --dart-define-from-file=../../env/airim-native.json
 ```
 
-Go 宿主在 `NewRuntime` 时设置 `RuntimeOptions.TencentHTTPDNSToken`。配置和解析结果只保存在该运行时内，不写进设备快照。
+两种解析方式共用以下连接和缓存策略。解析配置和结果不写进设备快照。
 
 - 启用后，HTTPS 网关、登录返回的 WSS 和配置的 HTTPS 对象域（含公开头像、缩略图）按需查询 A 和 AAAA。只改变 TCP 拨号目标，保留域名、端口、TLS 校验和 S3 签名。IP 入口、localhost、常见局域网后缀、第三方链接预览和 Web 端沿用原路径。使用 SOCKS5 时由代理解析目标域名。
-- 同一域名的并发查询合并。按较短的有效 TTL 缓存，最长 10 分钟。TTL 经过 75% 后，下次建连会在后台刷新。过期结果不再使用，已建立的 MQTT 连接也不会因 TTL 到期而断开。新建连接检测到本机 IPv4 出口源地址变化时清空缓存。不同网络使用相同源地址时，仍依靠 TTL 和拨号失败处理。
-- 解析失败或没有可用结果时回退系统 DNS。候选 IP 均无法建连时使该结果失效，并按原域名拨号。失败重查有短暂退避。腾讯递归缓存仍可能在 DDNS 更新后返回旧地址。
+- 同一域名的并发查询合并。按较短的有效 TTL 缓存，最长 10 分钟。DoH 会考虑 CNAME 链的 TTL 和 HTTP 响应的 `Age`、`Cache-Control`，零 TTL 结果只用于当前查询。TTL 经过 75% 后，下次建连会在后台刷新。已建立的 MQTT 连接不会因 TTL 到期而断开。新建连接检测到本机 IPv4 出口源地址变化时清空缓存。不同网络使用相同源地址时，仍依靠 TTL 和拨号失败处理。
+- 解析超时、没有可用的公网 IP 或候选 IP 均无法建连时，按原域名回退系统 DNS。两种服务不会互相回退。失败重查有短暂退避。上游递归缓存仍可能在 DDNS 更新后返回旧地址。
 
 ## C 和 WebAssembly 的 protobuf 接口
 
@@ -190,7 +199,7 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 
 桌面宿主可在打开时调用 `AirimOpenWithProxy(gateway_url, proxy_address, initial, initial_size, callback, context, &handle, &out, &size)`。它在恢复实时连接前应用 SOCKS5 地址。地址格式为 `host:port`，IPv6 地址加方括号。运行期间用 `runtime/SetProxy` 修改，传空地址恢复默认行为。`runtime/TestProxy` 仅探测经代理连接到网关端口的能力。`runtime/ProxyAvatar` 仅在已启用代理时下载公开头像，不带会话头，也不跟随重定向。详见[桌面代理设置](desktop/README.md#桌面-socks5-代理)。
 
-需要 HTTPDNS 的原生宿主调用 `AirimOpenWithNetwork(gateway_url, proxy_address, tencent_httpdns_token, initial, initial_size, callback, context, &handle, &out, &size)`。两个可选字符串均可传 `NULL`。打开成功时，`out` 返回可交给 `runtime/PublicImage` 的 HTTPS 对象源（UTF-8），没有就返回空。按 `size` 读取，使用 `AirimFree` 释放非空缓冲区。该接口仅下载这个源的无签名公开图片。
+原生宿主可用 `AirimOpenWithDoH(gateway_url, proxy_address, doh_url, initial, initial_size, callback, context, &handle, &out, &size)` 配置 DoH。腾讯 HTTPDNS 使用 `AirimOpenWithNetwork`，第三个参数传 HTTPS Token，其他参数相同。代理地址和解析配置均可传 `NULL`。打开成功时，`out` 返回可交给 `runtime/PublicImage` 的 HTTPS 对象源（UTF-8），没有就返回空。按 `size` 读取，使用 `AirimFree` 释放非空缓冲区。该接口仅下载这个源的无签名公开图片。
 
 用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
 
