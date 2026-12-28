@@ -118,4 +118,7 @@ message RuntimeEvent {
   repeated airim.message.Block blocks = 10;
   // SEND_FAILED carries the exact request without a session credential.
   PendingSend send = 11;
+  // ERROR may identify the local operation that failed in the background.
+  // A successful retry of that operation supersedes the error.
+  string failed_route = 12;
 }

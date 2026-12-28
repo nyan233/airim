@@ -786,7 +786,10 @@ type RuntimeEvent struct {
 	Message      *pb3.Entry             `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
 	Blocks       []*pb3.Block           `protobuf:"bytes,10,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	// SEND_FAILED carries the exact request without a session credential.
-	Send          *PendingSend `protobuf:"bytes,11,opt,name=send,proto3" json:"send,omitempty"`
+	Send *PendingSend `protobuf:"bytes,11,opt,name=send,proto3" json:"send,omitempty"`
+	// ERROR may identify the local operation that failed in the background.
+	// A successful retry of that operation supersedes the error.
+	FailedRoute   string `protobuf:"bytes,12,opt,name=failed_route,json=failedRoute,proto3" json:"failed_route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -898,6 +901,13 @@ func (x *RuntimeEvent) GetSend() *PendingSend {
 	return nil
 }
 
+func (x *RuntimeEvent) GetFailedRoute() string {
+	if x != nil {
+		return x.FailedRoute
+	}
+	return ""
+}
+
 var File_client_runtime_proto protoreflect.FileDescriptor
 
 const file_client_runtime_proto_rawDesc = "" +
@@ -962,7 +972,7 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\acontent\x18\x06 \x01(\v2\x1d.airim.message.MessageContentR\acontentJ\x04\b\x04\x10\x05\"q\n" +
 	"\vStateChange\x120\n" +
 	"\x05state\x18\x01 \x01(\v2\x1a.airim.client.RuntimeStateR\x05state\x120\n" +
-	"\x05event\x18\x02 \x01(\v2\x1a.airim.client.RuntimeEventR\x05event\"\xc4\x03\n" +
+	"\x05event\x18\x02 \x01(\v2\x1a.airim.client.RuntimeEventR\x05event\"\xe7\x03\n" +
 	"\fRuntimeEvent\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.airim.client.EventKindR\x04kind\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
@@ -976,7 +986,8 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\amessage\x18\t \x01(\v2\x14.airim.message.EntryR\amessage\x12,\n" +
 	"\x06blocks\x18\n" +
 	" \x03(\v2\x14.airim.message.BlockR\x06blocks\x12-\n" +
-	"\x04send\x18\v \x01(\v2\x19.airim.client.PendingSendR\x04send*\xfc\x01\n" +
+	"\x04send\x18\v \x01(\v2\x19.airim.client.PendingSendR\x04send\x12!\n" +
+	"\ffailed_route\x18\f \x01(\tR\vfailedRoute*\xfc\x01\n" +
 	"\tEventKind\x12\x15\n" +
 	"\x11EVENT_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05STATE\x10\x01\x12\r\n" +

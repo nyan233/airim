@@ -935,6 +935,7 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     $3.Entry? message,
     $core.Iterable<$3.Block>? blocks,
     PendingSend? send,
+    $core.String? failedRoute,
   }) {
     final result = RuntimeEvent._();
     if (kind != null) result.kind = kind;
@@ -948,6 +949,7 @@ class RuntimeEvent extends $pb.GeneratedMessage {
     if (message != null) result.message = message;
     if (blocks != null) result.blocks.addAll(blocks);
     if (send != null) result.send = send;
+    if (failedRoute != null) result.failedRoute = failedRoute;
     return result;
   }
 
@@ -981,6 +983,7 @@ class RuntimeEvent extends $pb.GeneratedMessage {
         subBuilder: $3.Block.$_createMessage)
     ..aOM<PendingSend>(11, _omitFieldNames ? '' : 'send',
         subBuilder: PendingSend.$_createMessage)
+    ..aOS(12, _omitFieldNames ? '' : 'failedRoute')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1106,6 +1109,17 @@ class RuntimeEvent extends $pb.GeneratedMessage {
   void clearSend() => $_clearField(11);
   @$pb.TagNumber(11)
   PendingSend ensureSend() => $_ensure(10);
+
+  /// ERROR may identify the local operation that failed in the background.
+  /// A successful retry of that operation supersedes the error.
+  @$pb.TagNumber(12)
+  $core.String get failedRoute => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set failedRoute($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasFailedRoute() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearFailedRoute() => $_clearField(12);
 }
 
 const $core.bool _omitFieldNames =
