@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -18,7 +19,7 @@ func TestPreviewJPEGSize(t *testing.T) {
 		{1, 32768, 1, 512},
 	} {
 		src := image.NewGray(image.Rect(0, 0, tc.w, tc.h))
-		got, err := jpeg.DecodeConfig(bytes.NewReader(previewJPEG(src)))
+		got, err := jpeg.DecodeConfig(bytes.NewReader(previewFor("file").jpeg(src)))
 		if err != nil || got.Width != tc.wantW || got.Height != tc.wantH {
 			t.Errorf("%dx%d: got %dx%d, want %dx%d (err %v)", tc.w, tc.h, got.Width, got.Height, tc.wantW, tc.wantH, err)
 		}
@@ -31,7 +32,7 @@ func TestPreviewJPEGFiltersFineLines(t *testing.T) {
 	for i := 1; i < len(src.Pix); i += 2 {
 		src.Pix[i] = 255
 	}
-	got, err := jpeg.Decode(bytes.NewReader(previewJPEG(src)))
+	got, err := jpeg.Decode(bytes.NewReader(previewFor("file").jpeg(src)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,11 +51,38 @@ func TestPreviewJPEGQuality(t *testing.T) {
 			src.SetRGBA(x, y, color.RGBA{R: byte(x * 7), G: byte(y * 5), B: 30, A: 255})
 		}
 	}
-	var want bytes.Buffer
-	if err := jpeg.Encode(&want, src, &jpeg.Options{Quality: 90}); err != nil {
-		t.Fatal(err)
+	for purpose, quality := range map[string]int{"file": 90, "cover": 90, "avatar": 94} {
+		var want bytes.Buffer
+		if err := jpeg.Encode(&want, src, &jpeg.Options{Quality: quality}); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(previewFor(purpose).jpeg(src), want.Bytes()) {
+			t.Errorf("small %s should be encoded unchanged at JPEG quality %d", purpose, quality)
+		}
 	}
-	if !bytes.Equal(previewJPEG(src), want.Bytes()) {
-		t.Error("small image should be encoded unchanged at JPEG quality 90")
+}
+
+func TestAvatarPreview(t *testing.T) {
+	spec := previewFor("avatar")
+	if spec.prefix == previewFor("file").prefix {
+		t.Fatal("avatar retries may reuse an old thumbnail grant")
+	}
+	src := image.NewRGBA(image.Rect(0, 0, 1024, 1024))
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := 0; i < len(src.Pix); i += 4 {
+		n := rng.Uint32()
+		src.Pix[i], src.Pix[i+1], src.Pix[i+2], src.Pix[i+3] = byte(n), byte(n>>8), byte(n>>16), 255
+	}
+	var full bytes.Buffer
+	if err := jpeg.Encode(&full, src, &jpeg.Options{Quality: 94}); err != nil || full.Len() <= 1<<20 {
+		t.Fatal("fixture must exercise the thumbnail size limit", err)
+	}
+	data := spec.jpeg(src)
+	got, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil || got.Width != 1024 || got.Height != 1024 || len(data) > 1<<20 {
+		t.Fatalf("avatar preview: %dx%d, %d bytes, %v", got.Width, got.Height, len(data), err)
+	}
+	if !bytes.Equal(data, spec.jpeg(src)) {
+		t.Fatal("avatar retry produced a different preview")
 	}
 }

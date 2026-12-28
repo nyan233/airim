@@ -187,7 +187,7 @@ func (s *Server) verifyFile(ctx context.Context, row *model.Asset, lease int64, 
 		return nil, reject(pb.ErrorCode_MEDIA_REJECTED, "invalid file content")
 	}
 	if len(thumb) > 0 {
-		row.ThumbnailUrl, e = s.thumbnail(ctx, row.Id, thumb)
+		row.ThumbnailUrl, e = s.thumbnail(ctx, row, thumb)
 		if e != nil {
 			return nil, e
 		}
@@ -300,31 +300,49 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 	if e != nil {
 		return nil, badFile
 	}
-	return previewJPEG(img), nil
+	return previewFor(r.Purpose).jpeg(img), nil
 }
 
-func previewJPEG(im image.Image) []byte {
-	const maxEdge = 512
+// Storage binds a request ID to the byte count. Version each rendition
+// independently so a retry cannot collide with an older, smaller preview.
+type previewSpec struct {
+	maxEdge, quality int
+	prefix           string
+}
+
+func previewFor(purpose string) previewSpec {
+	if purpose == "avatar" {
+		return previewSpec{1024, 94, "avatar-thumb-v1-"}
+	}
+	return previewSpec{512, 90, "thumb-v2-"}
+}
+
+func (p previewSpec) jpeg(im image.Image) []byte {
 	b := im.Bounds()
-	if long := max(b.Dx(), b.Dy()); long > maxEdge {
-		scale := func(n int) int { return max(1, (n*maxEdge+long/2)/long) }
+	if long := max(b.Dx(), b.Dy()); long > p.maxEdge {
+		scale := func(n int) int { return max(1, (n*p.maxEdge+long/2)/long) }
 		out := image.NewRGBA(image.Rect(0, 0, scale(b.Dx()), scale(b.Dy())))
 		draw.CatmullRom.Scale(out, out.Bounds(), im, b, draw.Src, nil)
 		im = out
 	}
+	// Very detailed 1024px photos can exceed storage's 1 MiB thumbnail limit.
 	var buf bytes.Buffer
-	if jpeg.Encode(&buf, im, &jpeg.Options{Quality: 90}) != nil {
-		return nil
+	for quality := p.quality; quality > 0; quality -= 6 {
+		buf.Reset()
+		if jpeg.Encode(&buf, im, &jpeg.Options{Quality: quality}) != nil {
+			return nil
+		}
+		if buf.Len() <= 1<<20 {
+			return buf.Bytes()
+		}
 	}
-	return buf.Bytes()
+	return nil
 }
 
-func (s *Server) thumbnail(ctx context.Context, id string, b []byte) (string, error) {
-	// Storage binds an upload to its byte count. Keep retries stable within
-	// this rendition and leave the old 192px object available at its own URL.
+func (s *Server) thumbnail(ctx context.Context, row *model.Asset, b []byte) (string, error) {
 	g, e := s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{
 		Scope: "im", ApplyToken: s.applyToken, Internal: true, Purpose: "thumbnail",
-		RequestId: "thumb-v2-" + id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg",
+		RequestId: previewFor(row.Purpose).prefix + row.Id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg",
 	})
 	if e != nil {
 		return "", e
