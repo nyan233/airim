@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
@@ -29,6 +30,7 @@ class MediaCore implements ClientCore {
 
   int reads = 0;
   bool authorized = true;
+  Uint8List content = Uint8List.fromList([1, 2, 3]);
   @override
   Stream<RuntimeEvent> get events => const Stream.empty();
   @override
@@ -71,9 +73,10 @@ class MediaCore implements ClientCore {
         asset: media.Asset(
           resourceId: fileId,
           fileId: fileId,
-          fileSize: Int64(3),
-          fileSha256: sha256.convert([1, 2, 3]).toString(),
-          size: Int64(3),
+          fileSize: Int64(content.length),
+          fileSha256: sha256.convert(content).toString(),
+          size: Int64(content.length),
+          thumbnailUrl: 'https://example.test/preview.jpg',
           chunkSize: Int64(MediaTransfers.chunkSize - 16),
           ready: true,
           mode: media.Mode.MODE_SERVER_ENCRYPTED,
@@ -82,13 +85,80 @@ class MediaCore implements ClientCore {
     }
     if (route == 'media/DownloadChunk') {
       reads++;
-      return media.ChunkResponse(data: [1, 2, corrupt ? 5 : 3]).writeToBuffer();
+      const chunk = MediaTransfers.chunkSize - 16;
+      final start =
+          (request as media.DownloadChunkRequest).index.toInt() * chunk;
+      final end = (start + chunk).clamp(0, content.length);
+      return media.ChunkResponse(
+        data: corrupt ? [1, 2, 5] : Uint8List.sublistView(content, start, end),
+      ).writeToBuffer();
     }
     throw StateError(route);
   }
 }
 
 void main() {
+  test(
+    'Chat cache checks the grant, owner and digest even at the 5 MiB limit',
+    () async {
+      const limit = 5 * 1024 * 1024;
+      final core = MediaCore()..content = Uint8List(limit);
+      final dir = await Directory.systemTemp.createTemp('airim-cache-test-');
+      addTearDown(() => dir.delete(recursive: true));
+      final state = RuntimeState();
+      final transfer = MediaTransfers(core, () => state, () async => dir);
+      final conversation = ConversationState(peerId: Int64(2));
+      final entry = msg.Entry(
+        msgId: Int64.ONE,
+        kind: msg.Kind.KIND_IMAGE,
+        content: msg.MessageContent(
+          media: msg.MediaContent(resourceId: fileId),
+        ),
+      );
+      int previews = 0;
+      final progress = <double>[];
+      Future<({Attachment attachment, File? original})> load() =>
+          transfer.loadChatAttachment(
+            conversation,
+            entry,
+            onPreview: (_) => previews++,
+            progress: progress.add,
+          );
+      final initial = await load();
+      expect(initial.original, isNull);
+      expect(core.reads, 0);
+      final saved = await transfer.download(
+        conversation,
+        entry,
+        initial.attachment,
+      );
+      final reads = core.reads;
+      expect((await load()).original?.path, saved.path);
+      expect(core.reads, reads);
+      core.authorized = false;
+      await expectLater(load(), throwsA(isA<CoreException>()));
+      core.authorized = true;
+      state.gatewayEndpoint = 'other';
+      expect((await load()).original, isNull);
+      state.gatewayEndpoint = '';
+      await saved.writeAsBytes(Uint8List(limit)..[0] = 42);
+      expect((await load()).original, isNull);
+      expect(core.reads, reads);
+      expect(previews, 0);
+      expect(progress, isEmpty);
+
+      core.content = Uint8List(limit - 1);
+      final small = await load();
+      expect(await small.original!.length(), limit - 1);
+      expect(progress.first, (MediaTransfers.chunkSize - 16) / (limit - 1));
+      expect(progress.last, 1);
+      final after = core.reads;
+      expect((await load()).original?.path, small.original!.path);
+      expect(core.reads, after);
+      expect(previews, 1);
+    },
+  );
+
   test(
     'Shared download completes; cached data still requires authorization',
     () async {

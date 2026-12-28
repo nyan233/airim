@@ -157,9 +157,11 @@ class MediaTransfers {
   final ClientCore core;
   final RuntimeState Function() state;
   final Future<Directory> Function() directory;
-  final Map<String, Future<File>> _downloads = {};
+  final Map<(_Owner, Int64, String, Int64, String), Future<File>> _downloads =
+      {};
   MediaTransfers(this.core, this.state, this.directory);
   static const chunkSize = 192 * 1024;
+  static const autoImageLimit = 5 * 1024 * 1024;
   _Owner get _owner {
     final s = state();
     return (s.gatewayEndpoint, s.session.profile.id, s.session.deviceId);
@@ -388,14 +390,21 @@ class MediaTransfers {
     ConversationState conversation,
     msg.Entry entry,
   ) async {
+    final req = request(conversation, entry, entry.content.media.resourceId);
+    return (await _describe(req, entry.kind)).attachment;
+  }
+
+  Future<({Attachment attachment, media.Asset asset})> _describe(
+    media.DownloadRequest req,
+    msg.Kind kind,
+  ) async {
+    final owner = _owner;
     final asset = media.AssetResponse.fromBuffer(
-      await core.invoke(
-        'media/Get',
-        request(conversation, entry, entry.content.media.resourceId),
-      ),
+      await core.invoke('media/Get', req),
     ).asset;
+    if (owner != _owner) throw ClientIssue.accountSwitched;
     if (!asset.ready ||
-        asset.fileId != entry.content.media.resourceId ||
+        asset.fileId != req.resourceId ||
         asset.fileSize <= Int64.ZERO ||
         asset.fileSize.toInt() > 100 * 1048576) {
       throw ClientIssue.invalidMetadata;
@@ -403,15 +412,79 @@ class MediaTransfers {
     if (asset.mode != media.Mode.MODE_SERVER_ENCRYPTED) {
       throw ClientIssue.missingFileKey;
     }
-    return Attachment(
+    final a = Attachment(
       resourceId: asset.fileId,
       filename: asset.filename,
       mime: asset.fileContentType,
       size: asset.fileSize.toInt(),
       thumbnailUrl: asset.thumbnailUrl,
       durationMs: asset.duration.toInt(),
-      kind: entry.kind,
+      kind: kind,
     );
+    return (attachment: a, asset: asset);
+  }
+
+  // Resolve an ordinary chat attachment with one fresh, message-scoped grant.
+  // A cache hit skips both the thumbnail request and the download indicator.
+  Future<({Attachment attachment, File? original})> loadChatAttachment(
+    ConversationState conversation,
+    msg.Entry entry, {
+    required void Function(Attachment) onPreview,
+    required void Function(double) progress,
+  }) async {
+    final owner = _owner;
+    final req = request(conversation, entry, entry.content.media.resourceId);
+    final (attachment: a, :asset) = await _describe(req, entry.kind);
+    File? original;
+    if (a.kind == msg.Kind.KIND_IMAGE) {
+      final File file;
+      try {
+        file = await _cacheFile(a, owner);
+      } on FileSystemException {
+        if (owner != _owner) throw ClientIssue.accountSwitched;
+        onPreview(a);
+        rethrow;
+      }
+      if (await _matches(file, a.size, asset.fileSha256)) {
+        original = file;
+      } else if (a.size < autoImageLimit) {
+        if (owner != _owner) throw ClientIssue.accountSwitched;
+        onPreview(a);
+        original = await _shared(
+          req,
+          () =>
+              _download(req, a, progress, prepared: (asset: asset, file: file)),
+        );
+      }
+      if (owner != _owner) throw ClientIssue.accountSwitched;
+    }
+    return (attachment: a, original: original);
+  }
+
+  String _extension(String filename) {
+    final suffix = p.extension(filename).toLowerCase();
+    return RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(suffix) ? suffix : '.bin';
+  }
+
+  Future<File> _cacheFile(Attachment a, _Owner owner) async {
+    if (!RegExp(r'^a_[a-f0-9]{32}$').hasMatch(a.resourceId)) {
+      throw ClientIssue.invalidMetadata;
+    }
+    final scope = sha256
+        .convert(utf8.encode('${owner.$1}/${owner.$2}/${owner.$3}'))
+        .toString();
+    final name = '${a.resourceId}${_extension(a.filename)}';
+    return File(p.join((await directory()).path, 'media-cache', scope, name));
+  }
+
+  Future<bool> _matches(File file, int size, String digest) async {
+    try {
+      return await file.exists() &&
+          await file.length() == size &&
+          (await sha256.bind(file.openRead()).single).toString() == digest;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   Future<File> download(
@@ -420,37 +493,43 @@ class MediaTransfers {
     Attachment attachment, {
     void Function(double)? progress,
   }) {
-    final id =
-        '${state().session.profile.id}/${state().session.deviceId}/${conversation.peerId}/${conversation.groupId}/${entry.msgId}/${attachment.resourceId}';
+    final req = request(conversation, entry, attachment.resourceId);
     // Private plaintext is temporary and never reused between views.
     if (attachment.key != null) {
-      return _download(conversation, entry, attachment, progress);
+      return _download(req, attachment, progress);
     }
+    return _shared(req, () => _download(req, attachment, progress));
+  }
+
+  Future<File> _shared(
+    media.DownloadRequest req,
+    Future<File> Function() start,
+  ) {
+    final id = (_owner, req.peerId, req.groupId, req.msgId, req.resourceId);
     return _downloads.putIfAbsent(
       id,
-      () =>
-          _download(conversation, entry, attachment, progress).whenComplete(() {
-            _downloads.remove(id);
-          }),
+      () => start().whenComplete(() {
+        _downloads.remove(id);
+      }),
     );
   }
 
   Future<File> _download(
-    ConversationState conversation,
-    msg.Entry entry,
+    media.DownloadRequest req,
     Attachment a,
-    void Function(double)? progress,
-  ) async {
+    void Function(double)? progress, {
+    ({media.Asset asset, File file})? prepared,
+  }) async {
     final owner = _owner;
-    final snapshot = state();
     void checkOwner() {
       if (_owner != owner) throw ClientIssue.accountSwitched;
     }
 
-    final req = request(conversation, entry, a.resourceId);
-    final asset = media.AssetResponse.fromBuffer(
-      await core.invoke('media/Get', req),
-    ).asset;
+    final asset =
+        prepared?.asset ??
+        media.AssetResponse.fromBuffer(
+          await core.invoke('media/Get', req),
+        ).asset;
     const plainChunk = chunkSize - 16;
     final chunks = (a.size + plainChunk - 1) ~/ plainChunk;
     final expected = a.size + (a.key != null ? chunks * 16 : 0);
@@ -464,33 +543,21 @@ class MediaTransfers {
         (a.key != null) != (asset.mode == media.Mode.MODE_CLIENT_ENCRYPTED)) {
       throw ClientIssue.invalidMetadata;
     }
-    final base = await directory();
-    final scope = sha256
-        .convert(
-          utf8.encode(
-            '${snapshot.gatewayEndpoint}/${snapshot.session.profile.id}/${snapshot.session.deviceId}',
-          ),
-        )
-        .toString();
-    final folder = a.key != null
-        ? await Directory.systemTemp.createTemp('airim-private-media-')
-        : Directory(p.join(base.path, 'media-cache', scope));
-    await folder.create(recursive: true);
-    final suffix = p.extension(a.filename).toLowerCase();
-    final ext = RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(suffix) ? suffix : '.bin';
-    final file = File(
-      p.join(
-        folder.path,
-        '${a.resourceId}${a.key != null ? '-private-${newMessageId()}' : ''}$ext',
-      ),
-    );
-    if (a.key == null &&
-        await file.exists() &&
-        await file.length() == a.size &&
-        (await sha256.bind(file.openRead()).single).toString() ==
-            asset.fileSha256) {
-      checkOwner();
-      return file;
+    final File file;
+    if (a.key == null) {
+      file = prepared?.file ?? await _cacheFile(a, owner);
+      if (prepared == null && await _matches(file, a.size, asset.fileSha256)) {
+        checkOwner();
+        return file;
+      }
+      await file.parent.create(recursive: true);
+    } else {
+      final folder = await Directory.systemTemp.createTemp(
+        'airim-private-media-',
+      );
+      final name =
+          '${a.resourceId}-private-${newMessageId()}${_extension(a.filename)}';
+      file = File(p.join(folder.path, name));
     }
     final digest = _FileDigest();
     final hasher = sha256.startChunkedConversion(digest);
@@ -531,7 +598,7 @@ class MediaTransfers {
             ).data;
           }
           await handle.writeFrom(data);
-          progress?.call((index + 1) / chunks);
+          progress?.call(min((index + 1) * plainChunk, a.size) / a.size);
         }
         hasher.close();
         if (digest.value.toString() != asset.fileSha256) {
@@ -545,7 +612,9 @@ class MediaTransfers {
       return await pending.rename(file.path);
     } catch (_) {
       if (await pending.exists()) await pending.delete();
-      if (a.key != null && await folder.exists()) await folder.delete();
+      if (a.key != null && await file.parent.exists()) {
+        await file.parent.delete();
+      }
       rethrow;
     }
   }
