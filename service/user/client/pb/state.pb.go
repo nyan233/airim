@@ -82,6 +82,66 @@ func (x *ModelSessionDevice) GetExpiresAt() int64 {
 	return 0
 }
 
+type ModelChatDefaults struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	UserId            int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ShareReadReceipts bool                   `protobuf:"varint,2,opt,name=share_read_receipts,json=shareReadReceipts,proto3" json:"share_read_receipts,omitempty"`
+	E2Ee              bool                   `protobuf:"varint,3,opt,name=e2ee,proto3" json:"e2ee,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ModelChatDefaults) Reset() {
+	*x = ModelChatDefaults{}
+	mi := &file_user_state_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelChatDefaults) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelChatDefaults) ProtoMessage() {}
+
+func (x *ModelChatDefaults) ProtoReflect() protoreflect.Message {
+	mi := &file_user_state_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelChatDefaults.ProtoReflect.Descriptor instead.
+func (*ModelChatDefaults) Descriptor() ([]byte, []int) {
+	return file_user_state_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ModelChatDefaults) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ModelChatDefaults) GetShareReadReceipts() bool {
+	if x != nil {
+		return x.ShareReadReceipts
+	}
+	return false
+}
+
+func (x *ModelChatDefaults) GetE2Ee() bool {
+	if x != nil {
+		return x.E2Ee
+	}
+	return false
+}
+
 type ModelPreference struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Key               string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
@@ -93,13 +153,14 @@ type ModelPreference struct {
 	Blocked           bool                   `protobuf:"varint,7,opt,name=blocked,proto3" json:"blocked,omitempty"`
 	BlockVersion      int64                  `protobuf:"varint,9,opt,name=block_version,json=blockVersion,proto3" json:"block_version,omitempty"`
 	ShareReadReceipts bool                   `protobuf:"varint,8,opt,name=share_read_receipts,json=shareReadReceipts,proto3" json:"share_read_receipts,omitempty"`
+	E2Ee              bool                   `protobuf:"varint,10,opt,name=e2ee,proto3" json:"e2ee,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ModelPreference) Reset() {
 	*x = ModelPreference{}
-	mi := &file_user_state_proto_msgTypes[1]
+	mi := &file_user_state_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -111,7 +172,7 @@ func (x *ModelPreference) String() string {
 func (*ModelPreference) ProtoMessage() {}
 
 func (x *ModelPreference) ProtoReflect() protoreflect.Message {
-	mi := &file_user_state_proto_msgTypes[1]
+	mi := &file_user_state_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -124,7 +185,7 @@ func (x *ModelPreference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPreference.ProtoReflect.Descriptor instead.
 func (*ModelPreference) Descriptor() ([]byte, []int) {
-	return file_user_state_proto_rawDescGZIP(), []int{1}
+	return file_user_state_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ModelPreference) GetKey() string {
@@ -190,6 +251,13 @@ func (x *ModelPreference) GetShareReadReceipts() bool {
 	return false
 }
 
+func (x *ModelPreference) GetE2Ee() bool {
+	if x != nil {
+		return x.E2Ee
+	}
+	return false
+}
+
 type ModelPolicyOutbox struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -201,7 +269,7 @@ type ModelPolicyOutbox struct {
 
 func (x *ModelPolicyOutbox) Reset() {
 	*x = ModelPolicyOutbox{}
-	mi := &file_user_state_proto_msgTypes[2]
+	mi := &file_user_state_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -213,7 +281,7 @@ func (x *ModelPolicyOutbox) String() string {
 func (*ModelPolicyOutbox) ProtoMessage() {}
 
 func (x *ModelPolicyOutbox) ProtoReflect() protoreflect.Message {
-	mi := &file_user_state_proto_msgTypes[2]
+	mi := &file_user_state_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -226,7 +294,7 @@ func (x *ModelPolicyOutbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPolicyOutbox.ProtoReflect.Descriptor instead.
 func (*ModelPolicyOutbox) Descriptor() ([]byte, []int) {
-	return file_user_state_proto_rawDescGZIP(), []int{2}
+	return file_user_state_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ModelPolicyOutbox) GetEventId() string {
@@ -271,7 +339,16 @@ const file_user_state_proto_rawDesc = "" +
 	"\x1buser_session_devices_expiry\x12\n" +
 	"expires_at\x124\n" +
 	"\x1buser_session_devices_active\x12\tdevice_id\x12\n" +
-	"expires_at\"\xc9\x03\n" +
+	"expires_at\"\xc2\x01\n" +
+	"\x11ModelChatDefaults\x12(\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
+	"\auser_id\x18\x01R\x06userId\x12I\n" +
+	"\x13share_read_receipts\x18\x02 \x01(\bB\x19\xda\xf3\x18\x15\n" +
+	"\x13share_read_receiptsR\x11shareReadReceipts\x12\x1e\n" +
+	"\x04e2ee\x18\x03 \x01(\bB\n" +
+	"\xda\xf3\x18\x06\n" +
+	"\x04e2eeR\x04e2ee:\x18\xd2\xf3\x18\x14\n" +
+	"\x12user_chat_defaults\"\xed\x03\n" +
 	"\x0fModelPreference\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
@@ -289,9 +366,12 @@ const file_user_state_proto_rawDesc = "" +
 	"\ablocked\x18\a \x01(\bB\r\xda\xf3\x18\t\n" +
 	"\ablockedR\ablocked\x128\n" +
 	"\rblock_version\x18\t \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
-	"\rblock_versionR\fblockVersion\x12I\n" +
-	"\x13share_read_receipts\x18\b \x01(\bB\x19\xda\xf3\x18\x15\n" +
-	"\x13share_read_receiptsR\x11shareReadReceipts:#\xd2\xf3\x18\x1f\n" +
+	"\rblock_versionR\fblockVersion\x12K\n" +
+	"\x13share_read_receipts\x18\b \x01(\bB\x1b\xda\xf3\x18\x17\n" +
+	"\x13share_read_receipts(\x01R\x11shareReadReceipts\x12 \n" +
+	"\x04e2ee\x18\n" +
+	" \x01(\bB\f\xda\xf3\x18\b\n" +
+	"\x04e2ee(\x01R\x04e2ee:#\xd2\xf3\x18\x1f\n" +
 	"\x1duser_conversation_preferences\"\xaf\x01\n" +
 	"\x11ModelPolicyOutbox\x12+\n" +
 	"\bevent_id\x18\x01 \x01(\tB\x10\xda\xf3\x18\f\n" +
@@ -314,11 +394,12 @@ func file_user_state_proto_rawDescGZIP() []byte {
 	return file_user_state_proto_rawDescData
 }
 
-var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_user_state_proto_goTypes = []any{
 	(*ModelSessionDevice)(nil), // 0: airim.user.ModelSessionDevice
-	(*ModelPreference)(nil),    // 1: airim.user.ModelPreference
-	(*ModelPolicyOutbox)(nil),  // 2: airim.user.ModelPolicyOutbox
+	(*ModelChatDefaults)(nil),  // 1: airim.user.ModelChatDefaults
+	(*ModelPreference)(nil),    // 2: airim.user.ModelPreference
+	(*ModelPolicyOutbox)(nil),  // 3: airim.user.ModelPolicyOutbox
 }
 var file_user_state_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -339,7 +420,7 @@ func file_user_state_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_state_proto_rawDesc), len(file_user_state_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

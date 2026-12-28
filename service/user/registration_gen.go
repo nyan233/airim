@@ -55,6 +55,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "InspectSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListActiveSessionDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RefreshSession", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetChatDefaults", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetChatDefaults", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "SetConversationPreferences", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListBlockedUsers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -147,6 +149,16 @@ func (m *rpcHandlers) ListActiveSessionDevices(ctx *lrpcctx.Context, req *pb.Act
 
 func (m *rpcHandlers) RefreshSession(ctx *lrpcctx.Context, req *pb.RefreshSessionRequest) (*pb.AuthResponse, error) {
 	response, err := m.server.RefreshSession(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetChatDefaults(ctx *lrpcctx.Context, req *pb.GetChatDefaultsRequest) (*pb.ChatDefaultsResponse, error) {
+	response, err := m.server.GetChatDefaults(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetChatDefaults(ctx *lrpcctx.Context, req *pb.SetChatDefaultsRequest) (*pb.ChatDefaultsResponse, error) {
+	response, err := m.server.SetChatDefaults(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

@@ -165,6 +165,23 @@ var tableForSessionDevice = database.Table{
 
 func (SessionDevice) DatabaseTable() *database.Table { return &tableForSessionDevice }
 
+type ChatDefaults struct {
+	UserId            int64
+	ShareReadReceipts bool
+	E2ee              bool
+}
+
+var tableForChatDefaults = database.Table{
+	Name: "user_chat_defaults",
+	Columns: []database.Column{
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "share_read_receipts", Field: "ShareReadReceipts", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "e2ee", Field: "E2ee", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (ChatDefaults) DatabaseTable() *database.Table { return &tableForChatDefaults }
+
 type Preference struct {
 	Key               string
 	UserId            int64
@@ -174,7 +191,8 @@ type Preference struct {
 	Hidden            bool
 	Blocked           bool
 	BlockVersion      int64
-	ShareReadReceipts bool
+	ShareReadReceipts *bool
+	E2ee              *bool
 }
 
 var tableForPreference = database.Table{
@@ -188,7 +206,8 @@ var tableForPreference = database.Table{
 		{Name: "hidden", Field: "Hidden", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "blocked", Field: "Blocked", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "block_version", Field: "BlockVersion", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
-		{Name: "share_read_receipts", Field: "ShareReadReceipts", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "share_read_receipts", Field: "ShareReadReceipts", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: true},
+		{Name: "e2ee", Field: "E2ee", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: true},
 	},
 }
 

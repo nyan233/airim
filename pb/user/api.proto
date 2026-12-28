@@ -68,6 +68,14 @@ service user {
   rpc RefreshSession(RefreshSessionRequest) returns (AuthResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc GetChatDefaults(GetChatDefaultsRequest) returns (ChatDefaultsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "preferences.go";
+  }
+  rpc SetChatDefaults(SetChatDefaultsRequest) returns (ChatDefaultsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "preferences.go";
+  }
   rpc GetConversationPreferences(GetConversationPreferencesRequest) returns (PreferencesResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -245,12 +253,28 @@ message ActiveSessionDevicesResponse {
   repeated string device_ids = 2;
   map<string, int64> expires_at = 3; // Latest active login expiry in Unix seconds, when requested.
 }
+// Defaults apply to the caller's direct chats with other people.
+message ChatDefaults {
+  bool share_read_receipts = 1;
+  bool e2ee = 2;
+}
+message GetChatDefaultsRequest { string session_token = 1; }
+message SetChatDefaultsRequest {
+  string session_token = 1;
+  optional bool share_read_receipts = 2;
+  optional bool e2ee = 3;
+}
+message ChatDefaultsResponse { airim.common.Status status = 1; ChatDefaults defaults = 2; }
 message ConversationPreferences {
   bool pinned = 1;
   bool muted = 2;
   bool hidden = 3;
   bool blocked = 4;
   bool share_read_receipts = 5;
+  // Effective values above and below include the caller's defaults.
+  bool e2ee = 6;
+  bool share_read_receipts_overridden = 7;
+  bool e2ee_overridden = 8;
 }
 message GetConversationPreferencesRequest { string session_token = 1; int64 peer_id = 2; string group_id = 3; }
 message SetConversationPreferencesRequest {
@@ -262,6 +286,10 @@ message SetConversationPreferencesRequest {
   optional bool blocked = 6;
   optional bool share_read_receipts = 7;
   string group_id = 8;
+  optional bool e2ee = 9;
+  // Reset one override even if the account default has changed.
+  bool inherit_share_read_receipts = 10;
+  bool inherit_e2ee = 11;
 }
 message PreferencesResponse { airim.common.Status status = 1; ConversationPreferences preferences = 2; }
 message ChatPolicyRequest { int64 user_id = 1; int64 peer_id = 2; }
@@ -272,6 +300,8 @@ message ChatPolicyResponse {
   int64 block_version = 4;
   // Older User replicas omit this field. An absent value means unknown.
   optional bool peer_is_bot = 5;
+  // Outgoing messages from user_id only. The peer's choice is private.
+  bool require_e2ee = 6;
 }
 
 message ManagedUser { string account = 1; Profile profile = 2; bool disabled = 3; }

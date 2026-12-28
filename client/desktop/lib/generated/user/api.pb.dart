@@ -1751,6 +1751,294 @@ class ActiveSessionDevicesResponse extends $pb.GeneratedMessage {
   $pb.PbMap<$core.String, $fixnum.Int64> get expiresAt => $_getMap(2);
 }
 
+/// Defaults apply to the caller's direct chats with other people.
+class ChatDefaults extends $pb.GeneratedMessage {
+  factory ChatDefaults({
+    $core.bool? shareReadReceipts,
+    $core.bool? e2ee,
+  }) {
+    final result = ChatDefaults._();
+    if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    if (e2ee != null) result.e2ee = e2ee;
+    return result;
+  }
+
+  ChatDefaults._();
+
+  factory ChatDefaults.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatDefaults()..mergeFromBuffer(data, registry);
+  factory ChatDefaults.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatDefaults()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChatDefaults',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ChatDefaults.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..aOB(2, _omitFieldNames ? '' : 'e2ee')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatDefaults clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatDefaults copyWith(void Function(ChatDefaults) updates) =>
+      super.copyWith((message) => updates(message as ChatDefaults))
+          as ChatDefaults;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChatDefaults() / ChatDefaults.new instead')
+  static ChatDefaults create() => ChatDefaults._();
+  static $pb.GeneratedMessage $_createMessage() => ChatDefaults._();
+  @$core.override
+  ChatDefaults createEmptyInstance() => ChatDefaults._();
+  @$core.pragma('dart2js:noInline')
+  static ChatDefaults getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChatDefaults>(
+          ChatDefaults.$_createMessage);
+  static ChatDefaults? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get shareReadReceipts => $_getBF(0);
+  @$pb.TagNumber(1)
+  set shareReadReceipts($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasShareReadReceipts() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearShareReadReceipts() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get e2ee => $_getBF(1);
+  @$pb.TagNumber(2)
+  set e2ee($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasE2ee() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearE2ee() => $_clearField(2);
+}
+
+class GetChatDefaultsRequest extends $pb.GeneratedMessage {
+  factory GetChatDefaultsRequest({
+    $core.String? sessionToken,
+  }) {
+    final result = GetChatDefaultsRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    return result;
+  }
+
+  GetChatDefaultsRequest._();
+
+  factory GetChatDefaultsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatDefaultsRequest()..mergeFromBuffer(data, registry);
+  factory GetChatDefaultsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatDefaultsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetChatDefaultsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: GetChatDefaultsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatDefaultsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatDefaultsRequest copyWith(
+          void Function(GetChatDefaultsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetChatDefaultsRequest))
+          as GetChatDefaultsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetChatDefaultsRequest() / GetChatDefaultsRequest.new instead')
+  static GetChatDefaultsRequest create() => GetChatDefaultsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetChatDefaultsRequest._();
+  @$core.override
+  GetChatDefaultsRequest createEmptyInstance() => GetChatDefaultsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetChatDefaultsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetChatDefaultsRequest>(
+          GetChatDefaultsRequest.$_createMessage);
+  static GetChatDefaultsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+}
+
+class SetChatDefaultsRequest extends $pb.GeneratedMessage {
+  factory SetChatDefaultsRequest({
+    $core.String? sessionToken,
+    $core.bool? shareReadReceipts,
+    $core.bool? e2ee,
+  }) {
+    final result = SetChatDefaultsRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    if (e2ee != null) result.e2ee = e2ee;
+    return result;
+  }
+
+  SetChatDefaultsRequest._();
+
+  factory SetChatDefaultsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetChatDefaultsRequest()..mergeFromBuffer(data, registry);
+  factory SetChatDefaultsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetChatDefaultsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetChatDefaultsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: SetChatDefaultsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOB(2, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..aOB(3, _omitFieldNames ? '' : 'e2ee')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetChatDefaultsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetChatDefaultsRequest copyWith(
+          void Function(SetChatDefaultsRequest) updates) =>
+      super.copyWith((message) => updates(message as SetChatDefaultsRequest))
+          as SetChatDefaultsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetChatDefaultsRequest() / SetChatDefaultsRequest.new instead')
+  static SetChatDefaultsRequest create() => SetChatDefaultsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetChatDefaultsRequest._();
+  @$core.override
+  SetChatDefaultsRequest createEmptyInstance() => SetChatDefaultsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetChatDefaultsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetChatDefaultsRequest>(
+          SetChatDefaultsRequest.$_createMessage);
+  static SetChatDefaultsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get shareReadReceipts => $_getBF(1);
+  @$pb.TagNumber(2)
+  set shareReadReceipts($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasShareReadReceipts() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearShareReadReceipts() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get e2ee => $_getBF(2);
+  @$pb.TagNumber(3)
+  set e2ee($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasE2ee() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearE2ee() => $_clearField(3);
+}
+
+class ChatDefaultsResponse extends $pb.GeneratedMessage {
+  factory ChatDefaultsResponse({
+    $0.Status? status,
+    ChatDefaults? defaults,
+  }) {
+    final result = ChatDefaultsResponse._();
+    if (status != null) result.status = status;
+    if (defaults != null) result.defaults = defaults;
+    return result;
+  }
+
+  ChatDefaultsResponse._();
+
+  factory ChatDefaultsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatDefaultsResponse()..mergeFromBuffer(data, registry);
+  factory ChatDefaultsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatDefaultsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChatDefaultsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ChatDefaultsResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..aOM<ChatDefaults>(2, _omitFieldNames ? '' : 'defaults',
+        subBuilder: ChatDefaults.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatDefaultsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatDefaultsResponse copyWith(void Function(ChatDefaultsResponse) updates) =>
+      super.copyWith((message) => updates(message as ChatDefaultsResponse))
+          as ChatDefaultsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ChatDefaultsResponse() / ChatDefaultsResponse.new instead')
+  static ChatDefaultsResponse create() => ChatDefaultsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChatDefaultsResponse._();
+  @$core.override
+  ChatDefaultsResponse createEmptyInstance() => ChatDefaultsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChatDefaultsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChatDefaultsResponse>(
+          ChatDefaultsResponse.$_createMessage);
+  static ChatDefaultsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  ChatDefaults get defaults => $_getN(1);
+  @$pb.TagNumber(2)
+  set defaults(ChatDefaults value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDefaults() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDefaults() => $_clearField(2);
+  @$pb.TagNumber(2)
+  ChatDefaults ensureDefaults() => $_ensure(1);
+}
+
 class ConversationPreferences extends $pb.GeneratedMessage {
   factory ConversationPreferences({
     $core.bool? pinned,
@@ -1758,6 +2046,9 @@ class ConversationPreferences extends $pb.GeneratedMessage {
     $core.bool? hidden,
     $core.bool? blocked,
     $core.bool? shareReadReceipts,
+    $core.bool? e2ee,
+    $core.bool? shareReadReceiptsOverridden,
+    $core.bool? e2eeOverridden,
   }) {
     final result = ConversationPreferences._();
     if (pinned != null) result.pinned = pinned;
@@ -1765,6 +2056,10 @@ class ConversationPreferences extends $pb.GeneratedMessage {
     if (hidden != null) result.hidden = hidden;
     if (blocked != null) result.blocked = blocked;
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
+    if (e2ee != null) result.e2ee = e2ee;
+    if (shareReadReceiptsOverridden != null)
+      result.shareReadReceiptsOverridden = shareReadReceiptsOverridden;
+    if (e2eeOverridden != null) result.e2eeOverridden = e2eeOverridden;
     return result;
   }
 
@@ -1786,6 +2081,9 @@ class ConversationPreferences extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'hidden')
     ..aOB(4, _omitFieldNames ? '' : 'blocked')
     ..aOB(5, _omitFieldNames ? '' : 'shareReadReceipts')
+    ..aOB(6, _omitFieldNames ? '' : 'e2ee')
+    ..aOB(7, _omitFieldNames ? '' : 'shareReadReceiptsOverridden')
+    ..aOB(8, _omitFieldNames ? '' : 'e2eeOverridden')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1856,6 +2154,34 @@ class ConversationPreferences extends $pb.GeneratedMessage {
   $core.bool hasShareReadReceipts() => $_has(4);
   @$pb.TagNumber(5)
   void clearShareReadReceipts() => $_clearField(5);
+
+  /// Effective values above and below include the caller's defaults.
+  @$pb.TagNumber(6)
+  $core.bool get e2ee => $_getBF(5);
+  @$pb.TagNumber(6)
+  set e2ee($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasE2ee() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearE2ee() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get shareReadReceiptsOverridden => $_getBF(6);
+  @$pb.TagNumber(7)
+  set shareReadReceiptsOverridden($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasShareReadReceiptsOverridden() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearShareReadReceiptsOverridden() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get e2eeOverridden => $_getBF(7);
+  @$pb.TagNumber(8)
+  set e2eeOverridden($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasE2eeOverridden() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearE2eeOverridden() => $_clearField(8);
 }
 
 class GetConversationPreferencesRequest extends $pb.GeneratedMessage {
@@ -1956,6 +2282,9 @@ class SetConversationPreferencesRequest extends $pb.GeneratedMessage {
     $core.bool? blocked,
     $core.bool? shareReadReceipts,
     $core.String? groupId,
+    $core.bool? e2ee,
+    $core.bool? inheritShareReadReceipts,
+    $core.bool? inheritE2ee,
   }) {
     final result = SetConversationPreferencesRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -1966,6 +2295,10 @@ class SetConversationPreferencesRequest extends $pb.GeneratedMessage {
     if (blocked != null) result.blocked = blocked;
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
     if (groupId != null) result.groupId = groupId;
+    if (e2ee != null) result.e2ee = e2ee;
+    if (inheritShareReadReceipts != null)
+      result.inheritShareReadReceipts = inheritShareReadReceipts;
+    if (inheritE2ee != null) result.inheritE2ee = inheritE2ee;
     return result;
   }
 
@@ -1991,6 +2324,9 @@ class SetConversationPreferencesRequest extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'blocked')
     ..aOB(7, _omitFieldNames ? '' : 'shareReadReceipts')
     ..aOS(8, _omitFieldNames ? '' : 'groupId')
+    ..aOB(9, _omitFieldNames ? '' : 'e2ee')
+    ..aOB(10, _omitFieldNames ? '' : 'inheritShareReadReceipts')
+    ..aOB(11, _omitFieldNames ? '' : 'inheritE2ee')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2092,6 +2428,34 @@ class SetConversationPreferencesRequest extends $pb.GeneratedMessage {
   $core.bool hasGroupId() => $_has(7);
   @$pb.TagNumber(8)
   void clearGroupId() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get e2ee => $_getBF(8);
+  @$pb.TagNumber(9)
+  set e2ee($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasE2ee() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearE2ee() => $_clearField(9);
+
+  /// Reset one override even if the account default has changed.
+  @$pb.TagNumber(10)
+  $core.bool get inheritShareReadReceipts => $_getBF(9);
+  @$pb.TagNumber(10)
+  set inheritShareReadReceipts($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasInheritShareReadReceipts() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearInheritShareReadReceipts() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.bool get inheritE2ee => $_getBF(10);
+  @$pb.TagNumber(11)
+  set inheritE2ee($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasInheritE2ee() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearInheritE2ee() => $_clearField(11);
 }
 
 class PreferencesResponse extends $pb.GeneratedMessage {
@@ -2246,6 +2610,7 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     $core.bool? shareReadReceipts,
     $fixnum.Int64? blockVersion,
     $core.bool? peerIsBot,
+    $core.bool? requireE2ee,
   }) {
     final result = ChatPolicyResponse._();
     if (status != null) result.status = status;
@@ -2253,6 +2618,7 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     if (shareReadReceipts != null) result.shareReadReceipts = shareReadReceipts;
     if (blockVersion != null) result.blockVersion = blockVersion;
     if (peerIsBot != null) result.peerIsBot = peerIsBot;
+    if (requireE2ee != null) result.requireE2ee = requireE2ee;
     return result;
   }
 
@@ -2275,6 +2641,7 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'shareReadReceipts')
     ..aInt64(4, _omitFieldNames ? '' : 'blockVersion')
     ..aOB(5, _omitFieldNames ? '' : 'peerIsBot')
+    ..aOB(6, _omitFieldNames ? '' : 'requireE2ee')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2346,6 +2713,16 @@ class ChatPolicyResponse extends $pb.GeneratedMessage {
   $core.bool hasPeerIsBot() => $_has(4);
   @$pb.TagNumber(5)
   void clearPeerIsBot() => $_clearField(5);
+
+  /// Outgoing messages from user_id only. The peer's choice is private.
+  @$pb.TagNumber(6)
+  $core.bool get requireE2ee => $_getBF(5);
+  @$pb.TagNumber(6)
+  set requireE2ee($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRequireE2ee() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRequireE2ee() => $_clearField(6);
 }
 
 class ManagedUser extends $pb.GeneratedMessage {
@@ -4342,6 +4719,14 @@ class userApi {
           $pb.ClientContext? ctx, RefreshSessionRequest request) =>
       _client.invoke<AuthResponse>(
           ctx, 'user', 'RefreshSession', request, AuthResponse());
+  $async.Future<ChatDefaultsResponse> getChatDefaults(
+          $pb.ClientContext? ctx, GetChatDefaultsRequest request) =>
+      _client.invoke<ChatDefaultsResponse>(
+          ctx, 'user', 'GetChatDefaults', request, ChatDefaultsResponse());
+  $async.Future<ChatDefaultsResponse> setChatDefaults(
+          $pb.ClientContext? ctx, SetChatDefaultsRequest request) =>
+      _client.invoke<ChatDefaultsResponse>(
+          ctx, 'user', 'SetChatDefaults', request, ChatDefaultsResponse());
   $async.Future<PreferencesResponse> getConversationPreferences(
           $pb.ClientContext? ctx, GetConversationPreferencesRequest request) =>
       _client.invoke<PreferencesResponse>(ctx, 'user',

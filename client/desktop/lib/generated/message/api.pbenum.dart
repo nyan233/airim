@@ -35,6 +35,8 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10007, _omitEnumNames ? '' : 'MESSAGE_BLOCK_CONFLICT');
   static const ErrorCode MESSAGE_PUSH_RETRY =
       ErrorCode._(10008, _omitEnumNames ? '' : 'MESSAGE_PUSH_RETRY');
+  static const ErrorCode MESSAGE_E2EE_REQUIRED =
+      ErrorCode._(10009, _omitEnumNames ? '' : 'MESSAGE_E2EE_REQUIRED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     MESSAGE_ERROR_CODE_UNSPECIFIED,
@@ -47,6 +49,7 @@ class ErrorCode extends $pb.ProtobufEnum {
     MESSAGE_STREAM_CLOSED,
     MESSAGE_BLOCK_CONFLICT,
     MESSAGE_PUSH_RETRY,
+    MESSAGE_E2EE_REQUIRED,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

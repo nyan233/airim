@@ -160,6 +160,22 @@ func (c *Client) RefreshSession(ctx context.Context, req *pb.RefreshSessionReque
 	return response, nil
 }
 
+func (c *Client) GetChatDefaults(ctx context.Context, req *pb.GetChatDefaultsRequest) (*pb.ChatDefaultsResponse, error) {
+	response := new(pb.ChatDefaultsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetChatDefaults", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SetChatDefaults(ctx context.Context, req *pb.SetChatDefaultsRequest) (*pb.ChatDefaultsResponse, error) {
+	response := new(pb.ChatDefaultsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "SetChatDefaults", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetConversationPreferences(ctx context.Context, req *pb.GetConversationPreferencesRequest) (*pb.PreferencesResponse, error) {
 	response := new(pb.PreferencesResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetConversationPreferences", req, response, c.codec); err != nil {

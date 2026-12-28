@@ -14,6 +14,13 @@ message ModelSessionDevice {
   int64 expires_at = 3 [(airim.orm.column) = { name: "expires_at" }];
 }
 
+message ModelChatDefaults {
+  option (airim.orm.table) = { name: "user_chat_defaults" };
+  int64 user_id = 1 [(airim.orm.column) = { name: "user_id" primary_key: true }];
+  bool share_read_receipts = 2 [(airim.orm.column) = { name: "share_read_receipts" }];
+  bool e2ee = 3 [(airim.orm.column) = { name: "e2ee" }];
+}
+
 message ModelPreference {
   option (airim.orm.table) = {
     name: "user_conversation_preferences"
@@ -27,7 +34,8 @@ message ModelPreference {
   bool hidden = 6 [(airim.orm.column) = { name: "hidden" }];
   bool blocked = 7 [(airim.orm.column) = { name: "blocked" }];
   int64 block_version = 9 [(airim.orm.column) = { name: "block_version" }];
-  bool share_read_receipts = 8 [(airim.orm.column) = { name: "share_read_receipts" }];
+  bool share_read_receipts = 8 [(airim.orm.column) = { name: "share_read_receipts" nullable: true }];
+  bool e2ee = 10 [(airim.orm.column) = { name: "e2ee" nullable: true }];
 }
 
 message ModelPolicyOutbox {
