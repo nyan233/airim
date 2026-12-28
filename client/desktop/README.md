@@ -129,6 +129,8 @@ flutter run -d windows --dart-define=AIRIM_GATEWAY=https://im.example.org
 bash tool/build_macos.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
 ```
 
+桌面端默认使用系统 DNS。可在和网关相同的本机构建配置文件中填写 `AIRIM_TENCENT_HTTPDNS_TOKEN`，按[腾讯 HTTPDNS 配置](../README.md#腾讯-httpdns)重新构建。启用 SOCKS5 后，目标域名仍由代理解析。
+
 登录页和启动失败页均不提供服务器地址输入框，旧版 `settings.json` 中的网关也不会生效。升级时请将原网关地址传给构建命令，以便继续使用该网关下的账号和设备状态。改用另一网关时，原有本地数据会保留并隔离。
 
 界面支持简体中文和英文，默认跟随系统，未匹配时使用英文。可以在登录页、左下角「设置 → 语言」或手机端「我 → 语言」切换，偏好单独存放在应用支持目录下的 `language.txt`。系统权限弹窗和原生菜单跟随系统为应用选择的语言。文字优先使用系统安装的 Noto Sans SC、苹方或 Noto Sans CJK SC，缺字时使用本机后备字体。

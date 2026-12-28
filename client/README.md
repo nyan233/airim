@@ -115,6 +115,35 @@ return runtime.Send(ctx, peerID, "你好")
 
 更新已有客户端时，`Status.code` 改用 `int32`。判断公共码用 `rpcerror.Success` 和 `rpcerror.SystemError`，判断业务码先核对来源，再与 `int32(userpb.ErrorCode_USER_UNAUTHENTICATED)` 等比较。PB 字段编号和二进制编码保持不变。
 
+## 腾讯 HTTPDNS
+
+Android、iOS 和桌面客户端默认使用系统 DNS。需要启用时，在腾讯云移动解析控制台添加网关、实时连接和对象存储使用的域名，获取 [HTTPS Token](https://cloud.tencent.com/document/product/379/95498)。请使用面向客户端分发的解析凭据，勿填写腾讯云账户密钥。构建参数会进入应用包，拿到安装包的人可能提取其中的值。
+
+在仓库根目录执行 `git check-ignore -v -- env/airim-native.json` 确认文件已忽略，再在本机创建该文件。将示例网关换成自己的地址，在本机填写第二项。省略第二项或留空即可关闭 HTTPDNS。
+
+```json
+{
+  "AIRIM_GATEWAY": "https://im.example.org",
+  "AIRIM_TENCENT_HTTPDNS_TOKEN": ""
+}
+```
+
+在 `client/desktop/` 下按目标平台选择一条命令。更改配置后需要重新构建客户端。
+
+```sh
+flutter run --dart-define-from-file=../../env/airim-native.json
+bash tool/build_android.sh --dart-define-from-file=../../env/airim-native.json
+bash tool/build_ios.sh --release --dart-define-from-file=../../env/airim-native.json
+./tool/build_windows.ps1 --dart-define-from-file=../../env/airim-native.json
+bash tool/build_macos.sh --dart-define-from-file=../../env/airim-native.json
+```
+
+Go 宿主在 `NewRuntime` 时设置 `RuntimeOptions.TencentHTTPDNSToken`。配置和解析结果只保存在该运行时内，不写进设备快照。
+
+- 启用后，HTTPS 网关、登录返回的 WSS 和配置的 HTTPS 对象域（含公开头像、缩略图）按需查询 A 和 AAAA。只改变 TCP 拨号目标，保留域名、端口、TLS 校验和 S3 签名。IP 入口、localhost、常见局域网后缀、第三方链接预览和 Web 端沿用原路径。使用 SOCKS5 时由代理解析目标域名。
+- 同一域名的并发查询合并。按较短的有效 TTL 缓存，最长 10 分钟。TTL 经过 75% 后，下次建连会在后台刷新。过期结果不再使用，已建立的 MQTT 连接也不会因 TTL 到期而断开。新建连接检测到本机 IPv4 出口源地址变化时清空缓存。不同网络使用相同源地址时，仍依靠 TTL 和拨号失败处理。
+- 解析失败或没有可用结果时回退系统 DNS。候选 IP 均无法建连时使该结果失效，并按原域名拨号。失败重查有短暂退避。腾讯递归缓存仍可能在 DDNS 更新后返回旧地址。
+
 ## C 和 WebAssembly 的 protobuf 接口
 
 两种绑定都接受 `InvokeRequest`，返回 `InvokeResponse`。请求的 `Any` 包装该方法对应的 PB 类型，成功时解包响应的 `Any`，失败时读取 `ServiceError` 的来源、数值错误码和说明。HTTP 错误可能还包含 `http_status`、`request_id` 和 `retry_after`（原始 HTTP 响应头）。网关限流返回 HTTP 429 和 `GATEWAY_RATE_LIMITED`，需要登录的接口在会话失效时返回 HTTP 401 和 `GATEWAY_UNAUTHENTICATED`。事件接口返回 `RuntimeEvent`。[调用协议](../pb/client/protocol.proto) · [事件协议](../pb/client/runtime.proto)
@@ -134,7 +163,7 @@ protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error
 | `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
 | `runtime/SetProxy`、`runtime/TestProxy` | `airim.client.RuntimeProxy` | `google.protobuf.Empty` |
-| `runtime/ProxyAvatar` | `airim.client.RuntimeAvatarRequest` | `airim.client.RuntimeAvatarResponse` |
+| `runtime/ProxyAvatar`、`runtime/PublicImage` | `airim.client.RuntimeAvatarRequest` | `airim.client.RuntimeAvatarResponse` |
 
 运行时操作的输入定义见 [bindings.proto](../pb/client/bindings.proto)。调用 `runtime/Register` 时填写 `RuntimeCredentials.invitation_code`，调用 `runtime/Login` 时仅需账号和密码。`runtime/Send` 和 `message/Send` 使用当前会话和待确认队列。`runtime/SendOnce` 要求提供 `client_msg_id`，只发送一次，适合手动重试。宿主可用 `SEND_FAILED` 获取原消息和错误信息。其他公开路由使用 `service/Method` 和该服务的 PB 请求类型，例如 [`contact/Apply`](../pb/contact/api.proto)。例如 `local/GenerateDeviceKeys`、`local/BuildPublishRequest`、`local/VerifyBundle` 和 `local/Exchange` 在客户端执行。通过 [protocol.proto](../pb/client/protocol.proto) 为这些本地操作生成绑定，并将私钥材料保存在设备专用的安全存储中。
 
@@ -160,6 +189,8 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 `callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，并在 30 秒内调用一次 `AirimAckState(ticket, 1)` 表示接受，或传 `0` 表示拒绝。用独立线程或 isolate 接收异步回调，避免阻塞等待同一调用返回。参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
 
 桌面宿主可在打开时调用 `AirimOpenWithProxy(gateway_url, proxy_address, initial, initial_size, callback, context, &handle, &out, &size)`。它在恢复实时连接前应用 SOCKS5 地址。地址格式为 `host:port`，IPv6 地址加方括号。运行期间用 `runtime/SetProxy` 修改，传空地址恢复默认行为。`runtime/TestProxy` 仅探测经代理连接到网关端口的能力。`runtime/ProxyAvatar` 仅在已启用代理时下载公开头像，不带会话头，也不跟随重定向。详见[桌面代理设置](desktop/README.md#桌面-socks5-代理)。
+
+需要 HTTPDNS 的原生宿主调用 `AirimOpenWithNetwork(gateway_url, proxy_address, tencent_httpdns_token, initial, initial_size, callback, context, &handle, &out, &size)`。两个可选字符串均可传 `NULL`。打开成功时，`out` 返回可交给 `runtime/PublicImage` 的 HTTPS 对象源（UTF-8），没有就返回空。按 `size` 读取，使用 `AirimFree` 释放非空缓冲区。该接口仅下载这个源的无签名公开图片。
 
 用 `AirimCall(handle, request, request_size, &out, &size)` 执行命令，用 `AirimNextEvent(handle, timeout_ms, &out, &size)` 读取事件。超时范围为 0–60000 毫秒，0 表示立即轮询，成功且长度为 0 表示本次无事件。退出时使用 `AirimClose(handle, &out, &size)`。
 

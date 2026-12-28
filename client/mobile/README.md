@@ -61,6 +61,8 @@ bash tool/build_android.sh --dart-define=AIRIM_GATEWAY=https://im.example.org
 bash tool/build_ios.sh --release --no-codesign --dart-define=AIRIM_GATEWAY=https://im.example.org
 ```
 
+手机和桌面端默认使用系统 DNS。需要启用[腾讯 HTTPDNS](../README.md#腾讯-httpdns) 时，在本机构建配置文件里填写 `AIRIM_TENCENT_HTTPDNS_TOKEN`，使用 `--dart-define-from-file` 构建。
+
 网关可达之外，登录返回的 MQTT 地址及对象域也必须能从设备访问。真机联调建议使用 `https://im.example.org`、`wss://rt.example.org/mqtt` 和 `https://objects.example.org` 这类可访问的同后缀域名。Android 通过 ADB 连接本机测试环境时，也可转发本仓库默认端口：
 
 ```sh
