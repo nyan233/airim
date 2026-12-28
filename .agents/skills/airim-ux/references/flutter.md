@@ -4,7 +4,7 @@
 
 ## 视觉与交互
 
-- 从 [theme.dart](../../../../client/desktop/lib/ui/theme.dart) 的 `airimTheme`、`Avatar`、`green`、`ink`、`muted` 开始。桌面用 `railSurface`、`listSurface`、`chatSurface` 区分三个区域，沿用 `mintSelection` 和 `outgoingSurface`。分组先用留白和对齐，避免为每条消息或列表行再套卡片。
+- 从 [theme.dart](../../../../client/desktop/lib/ui/theme.dart) 的 `airimTheme`、`AirColors` 和 `Avatar` 开始。通过 `context.air` 读取当前外观的颜色。`rail`、`surface`、`chat` 分别用于导航、列表和聊天区，`selected`、`outgoing` 用于选中行和发出的消息。用 [Web 样式](../../../../client/web/src/style.css) 校对浅色、深色和紧凑布局。分组先用留白和对齐，避免为每条消息或列表行再套卡片。
 - 会话行以名称和摘要为主，时间、未读数留稳定位置。用长群名、混排昵称、长链接和大号文字试排。列表摘要可截断，正文可换行并保留选择能力，文件名优先保留扩展名。
 - 纯图标操作提供可读名称、提示和可见焦点。手机发送键与表情格沿用现有测试的 44 逻辑像素最小触控范围。选中与未读各有独立标记，避免只靠颜色区分。动画服务于导航或状态变化，尊重系统减弱动画设置。
 
