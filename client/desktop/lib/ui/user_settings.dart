@@ -23,7 +23,7 @@ Future<void> showUserSettings(
       title: Text(context.l10n.settings),
       content: SizedBox(
         width: 500,
-        height: 440,
+        height: 480,
         child: Column(
           children: [
             TabBar(

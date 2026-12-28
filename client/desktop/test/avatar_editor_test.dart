@@ -274,6 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(760, 560);
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
     final center = tester.getCenter(preview);
     await tester.sendEventToBinding(
       PointerScrollEvent(position: center, scrollDelta: const Offset(0, -400)),
@@ -298,7 +299,7 @@ void main() {
         codec.dispose();
       }
     });
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   test('GIF keeps original bytes, loop, frame durations and pixels', () async {
     final fixture = animatedGif();

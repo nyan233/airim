@@ -213,12 +213,22 @@ class Avatar extends StatelessWidget {
       final proxy = ProxyScope.of(context);
       final address = proxy?.notifier?.value.address ?? '';
       if (address.isNotEmpty && proxy?.core == null) return fallback;
+      final ImageProvider provider = address.isEmpty
+          ? NetworkImage(url!)
+          : ProxyAvatarImage(proxy!.core!, address, url!);
+      // Share decoded thumbnails between rows instead of caching 4 MiB per
+      // 1024px avatar. Keep extra pixels for high-density profile views.
+      final pixels = size * MediaQuery.devicePixelRatioOf(context);
+      final cacheEdge = pixels <= 256 ? 256 : 512;
       return ClipRRect(
         borderRadius: BorderRadius.circular(9),
         child: Image(
-          image: address.isEmpty
-              ? NetworkImage(url!)
-              : ProxyAvatarImage(proxy!.core!, address, url!),
+          image: ResizeImage(
+            provider,
+            width: cacheEdge,
+            height: cacheEdge,
+            policy: ResizeImagePolicy.fit,
+          ),
           width: size,
           height: size,
           fit: BoxFit.cover,

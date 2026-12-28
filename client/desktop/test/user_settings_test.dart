@@ -143,6 +143,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final name = find.byKey(const ValueKey('profile-name'));
+    expect(tester.getSize(find.byType(Avatar)), const Size.square(80));
     await tester.enterText(name, '未保存的昵称');
     await tester.tap(find.text('更换头像'));
     await tester.pumpAndSettle();
