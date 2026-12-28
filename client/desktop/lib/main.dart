@@ -16,6 +16,7 @@ import 'core/native_core.dart';
 import 'core/platform_state.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
+import 'ui/appearance.dart';
 import 'ui/language.dart';
 import 'ui/platform_media.dart';
 import 'ui/proxy_dialog.dart';
@@ -64,6 +65,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   Object? failure;
   Locale? locale;
   LanguagePreference? language;
+  AppearancePreference? appearance;
+  ThemeMode themeMode = ThemeMode.system;
   DesktopProxy? proxy;
   bool opening = false;
   bool closing = false;
@@ -100,6 +103,20 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     }
   }
 
+  Future<void> changeAppearance(ThemeMode next) async {
+    setState(() => themeMode = next);
+    try {
+      await appearance?.save(next);
+    } on FileSystemException {
+      final nav = navigatorKey.currentContext;
+      if (nav != null && nav.mounted) {
+        messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text(nav.l10n.appearanceSaveFailed)),
+        );
+      }
+    }
+  }
+
   Future<void> changeLanguage(Locale? next) async {
     setState(() => locale = next);
     try {
@@ -130,9 +147,14 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       callSettings = CallSettings(support);
       await callSettings.load();
       language = LanguagePreference(support);
+      appearance = AppearancePreference(support);
+      final savedMode = await appearance!.load();
       final saved = await language!.load();
       if (!mounted) return;
-      setState(() => locale = saved);
+      setState(() {
+        locale = saved;
+        themeMode = savedMode;
+      });
       if (Platform.isAndroid) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(checkInterruptedPhotoSelection());
@@ -347,6 +369,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     messengerKey: messengerKey,
     locale: locale,
     onLocaleChanged: changeLanguage,
+    themeMode: themeMode,
+    onThemeChanged: changeAppearance,
     proxy: proxy,
     switchAccount: switchAccount,
     model: model,

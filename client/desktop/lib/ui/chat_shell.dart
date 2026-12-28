@@ -12,6 +12,7 @@ import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
+import 'appearance.dart';
 import 'language.dart';
 import 'mobile_shell.dart';
 import 'proxy_dialog.dart';
@@ -236,6 +237,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                           ),
                         ),
                         const SizedBox(height: 9),
+                        const AppearanceButton(),
                         PopupMenuButton<String>(
                           tooltip: context.l10n.settings,
                           icon: const Icon(

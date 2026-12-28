@@ -9,6 +9,7 @@ import 'contact_discovery.dart';
 import 'conversation_pane.dart';
 import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
+import 'appearance.dart';
 import 'language.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
@@ -340,6 +341,7 @@ class _MobileHomeState extends State<_MobileHome> {
             onTap: () => showUserSettings(context, model),
           ),
           const Divider(),
+          const AppearanceButton(tile: true),
           ListTile(
             leading: const Icon(Icons.lock_outline_rounded),
             title: Text(context.l10n.chatDefaults),

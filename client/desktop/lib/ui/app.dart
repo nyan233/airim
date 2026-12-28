@@ -5,6 +5,7 @@ import '../core/desktop_proxy.dart';
 import '../l10n/strings.dart';
 import 'call_overlay.dart';
 import 'chat_shell.dart';
+import 'appearance.dart';
 import 'language.dart';
 import 'login_page.dart';
 import 'proxy_scope.dart';
@@ -22,6 +23,7 @@ class AirimApp extends StatelessWidget {
   final Future<void> Function()? switchAccount;
   final Locale? locale;
   final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeChanged;
   final DesktopProxy? proxy;
   final ValueChanged<Locale?>? onLocaleChanged;
 
@@ -33,6 +35,7 @@ class AirimApp extends StatelessWidget {
     this.messengerKey,
     this.switchAccount,
     this.locale,
+    this.onThemeChanged,
     this.themeMode = ThemeMode.system,
     this.proxy,
     this.onLocaleChanged,
@@ -47,29 +50,38 @@ class AirimApp extends StatelessWidget {
       child: LanguageScope(
         locale: locale,
         onChanged: onLocaleChanged,
-        child: MaterialApp(
-          navigatorKey: navigatorKey,
-          scaffoldMessengerKey: messengerKey,
-          title: 'AirIM',
-          debugShowCheckedModeBanner: false,
-          theme: airimTheme(),
-          darkTheme: airimTheme(brightness: Brightness.dark),
-          themeMode: themeMode,
-          locale: locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          builder: (context, child) => session == null
-              ? child!
-              : CallOverlay(model: session, child: child!),
-          home: session == null
-              ? Builder(builder: startup!)
-              : AnimatedBuilder(
-                  key: ObjectKey(session),
-                  animation: session,
-                  builder: (_, _) => session.loggedIn
-                      ? ChatShell(model: session, switchAccount: switchAccount)
-                      : LoginPage(model: session, switchAccount: switchAccount),
-                ),
+        child: AppearanceScope(
+          onChanged: onThemeChanged,
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            scaffoldMessengerKey: messengerKey,
+            title: 'AirIM',
+            debugShowCheckedModeBanner: false,
+            theme: airimTheme(),
+            darkTheme: airimTheme(brightness: Brightness.dark),
+            themeMode: themeMode,
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => session == null
+                ? child!
+                : CallOverlay(model: session, child: child!),
+            home: session == null
+                ? Builder(builder: startup!)
+                : AnimatedBuilder(
+                    key: ObjectKey(session),
+                    animation: session,
+                    builder: (_, _) => session.loggedIn
+                        ? ChatShell(
+                            model: session,
+                            switchAccount: switchAccount,
+                          )
+                        : LoginPage(
+                            model: session,
+                            switchAccount: switchAccount,
+                          ),
+                  ),
+          ),
         ),
       ),
     );
