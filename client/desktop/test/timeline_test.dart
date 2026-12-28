@@ -248,7 +248,7 @@ void main() {
           find.byKey(const ValueKey('timeline-unread-badge')),
           findsOneWidget,
         );
-        await t.tap(find.text('朋友圈'));
+        await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
         await t.pumpAndSettle();
         expect(find.text('雨停了，今天沿着河边走了很久。'), findsOneWidget);
         expect(find.text('example.org'), findsOneWidget);
@@ -338,7 +338,7 @@ void main() {
     final core = _Core();
     core.post.content = pb.PostContent(video: pb.Video(videoId: 'image'));
     await _start(t, core, const Size(390, 844));
-    await t.tap(find.text('朋友圈'));
+    await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
     await settle(t);
     await t.tap(find.byIcon(Icons.play_circle_fill_rounded));
     await settle(t);
@@ -352,7 +352,7 @@ void main() {
   testWidgets('only author can confirm revocation', (t) async {
     final core = _Core();
     await _start(t, core, const Size(760, 560));
-    await t.tap(find.text('朋友圈'));
+    await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
     await settle(t);
     await t.tap(find.byTooltip('动态操作'));
     await settle(t);
@@ -369,7 +369,7 @@ void main() {
     (t) async {
       final core = _Core();
       await _start(t, core, const Size(390, 844));
-      await t.tap(find.text('朋友圈'));
+      await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
       await settle(t);
       await t.tap(find.byTooltip('朋友圈设置'));
       await settle(t);
@@ -395,7 +395,7 @@ void main() {
   testWidgets('publish retries with original content and id', (t) async {
     final core = _Core()..timeout = true;
     await _start(t, core, const Size(390, 844));
-    await t.tap(find.text('朋友圈'));
+    await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
     await settle(t);
     await t.tap(find.byTooltip('发布动态'));
     await settle(t);
@@ -414,7 +414,7 @@ void main() {
   testWidgets('inbox acknowledges only the loaded bound', (t) async {
     final core = _Core();
     await _start(t, core, const Size(760, 560));
-    await t.tap(find.text('朋友圈'));
+    await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
     await settle(t);
     await t.tap(find.byTooltip('互动消息'));
     await settle(t);
@@ -446,7 +446,7 @@ void main() {
         throwsA(isA<CoreException>()),
       );
       final wait = core.delayed = Completer<List<int>>();
-      await t.tap(find.text('朋友圈'));
+      await t.tap(find.byKey(const ValueKey('timeline-unread-badge')));
       await t.pump();
       core.delayed = null;
       core.visible = false;

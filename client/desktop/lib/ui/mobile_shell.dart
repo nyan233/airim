@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -182,6 +183,20 @@ class _MobileHomeState extends State<_MobileHome> {
           ? null
           : AppBar(
               backgroundColor: context.air.surface,
+              centerTitle: false,
+              toolbarHeight: 64,
+              leadingWidth: 62,
+              titleSpacing: tab == 0 ? 6 : 17,
+              leading: tab == 0
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: ProfileButton(
+                        model: model,
+                        size: 44,
+                        onPressed: () => showUserSettings(context, model),
+                      ),
+                    )
+                  : null,
               title: listTitle(
                 [
                   context.l10n.chats,
@@ -197,7 +212,7 @@ class _MobileHomeState extends State<_MobileHome> {
                   PopupMenuButton<String>(
                     useRootNavigator: false,
                     tooltip: context.l10n.newContactOrGroup,
-                    icon: const Icon(Icons.add, size: 24),
+                    icon: const NewChatIcon(),
                     onSelected: add,
                     itemBuilder: (_) => [
                       PopupMenuItem(
@@ -223,36 +238,19 @@ class _MobileHomeState extends State<_MobileHome> {
           children: [
             _MobileError(model),
             if (tab < 2)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: TextField(
-                  key: const ValueKey('shell-search'),
-                  controller: search,
-                  focusNode: searchFocus,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: tab == 0
-                        ? context.l10n.searchChats
-                        : context.l10n.searchContacts,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            key: const ValueKey('shell-clear-search'),
-                            tooltip: context.l10n.clearSearch,
-                            onPressed: () => setState(search.clear),
-                            icon: const Icon(Icons.close),
-                          ),
-                  ),
-                ),
+              ShellSearch(
+                controller: search,
+                focus: searchFocus,
+                mobile: true,
+                contacts: tab == 1,
+                onChanged: () => setState(() {}),
               ),
             Expanded(child: buildTab(context)),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: context.air.rail,
-        indicatorColor: context.air.selected,
+        backgroundColor: context.air.surface,
         selectedIndex: tab,
         onDestinationSelected: (index) {
           if (tab == index) return;
@@ -266,7 +264,7 @@ class _MobileHomeState extends State<_MobileHome> {
           NavigationDestination(
             icon: badge(
               'chat-unread-badge',
-              Icons.chat_bubble_outline_rounded,
+              LucideIcons.messageCircleMore,
               model.totalUnread,
             ),
             label: context.l10n.chats,
@@ -274,7 +272,7 @@ class _MobileHomeState extends State<_MobileHome> {
           NavigationDestination(
             icon: badge(
               'contact-unread-badge',
-              Icons.contacts_outlined,
+              LucideIcons.usersRound,
               model.pendingApplications,
             ),
             label: context.l10n.contacts,
@@ -282,13 +280,13 @@ class _MobileHomeState extends State<_MobileHome> {
           NavigationDestination(
             icon: badge(
               'timeline-unread-badge',
-              Icons.camera_outlined,
+              LucideIcons.compass,
               model.timelineUnread,
             ),
             label: context.l10n.moments,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
+            icon: Icon(LucideIcons.userRound, size: 24),
             label: context.l10n.me,
           ),
         ],
@@ -300,7 +298,7 @@ class _MobileHomeState extends State<_MobileHome> {
     key: ValueKey(key),
     isLabelVisible: count > 0,
     label: Text(count > 99 ? '99+' : '$count'),
-    child: Icon(icon),
+    child: Icon(icon, size: 24),
   );
 
   Widget buildTab(BuildContext context) {
@@ -344,18 +342,18 @@ class _MobileHomeState extends State<_MobileHome> {
                 ),
               ],
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(LucideIcons.chevronRight),
             onTap: () => showUserSettings(context, model),
           ),
           const Divider(),
           const AppearanceButton(tile: true),
           ListTile(
-            leading: const Icon(Icons.lock_outline_rounded),
+            leading: const Icon(LucideIcons.lockKeyhole),
             title: Text(context.l10n.chatDefaults),
             onTap: () => showChatDefaults(context, model),
           ),
           ListTile(
-            leading: const Icon(Icons.block_outlined),
+            leading: const Icon(LucideIcons.ban),
             title: Text(context.l10n.blockedContacts),
             onTap: () => showUserSettings(context, model, blacklist: true),
           ),
@@ -371,13 +369,13 @@ class _MobileHomeState extends State<_MobileHome> {
             onTap: () => model.run(model.sync),
           ),
           ListTile(
-            leading: const Icon(Icons.videocam_outlined),
+            leading: const Icon(LucideIcons.video),
             title: Text(context.l10n.callVideoSettings),
             onTap: () => showCallSettings(context, model.calls.settings),
           ),
           if (LanguageScope.of(context)?.onChanged != null)
             ListTile(
-              leading: const Icon(Icons.language_rounded),
+              leading: const Icon(LucideIcons.languages),
               title: Text(context.l10n.language),
               onTap: () => chooseLanguage(context),
             ),
@@ -388,7 +386,7 @@ class _MobileHomeState extends State<_MobileHome> {
               onTap: widget.switchAccount,
             ),
           ListTile(
-            leading: const Icon(Icons.logout),
+            leading: const Icon(LucideIcons.logOut),
             title: Text(context.l10n.signOut),
             onTap: logout,
           ),

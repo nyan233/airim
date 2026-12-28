@@ -254,6 +254,11 @@ void main() {
     await capture(tester, 'oil-ui/chat');
 
     final search = _key('shell-search');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
     await tester.enterText(search, '产品');
     await tester.pumpAndSettle();
     expect(find.text('产品工作室'), findsOneWidget);

@@ -1,4 +1,6 @@
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,20 +13,200 @@ import 'contact_profile.dart';
 import 'theme.dart';
 import 'timeline.dart';
 
+class ShellSearch extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focus;
+  final VoidCallback onChanged;
+  final bool contacts;
+  final bool mobile;
+  const ShellSearch({
+    super.key,
+    required this.controller,
+    required this.focus,
+    required this.onChanged,
+    required this.contacts,
+    this.mobile = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.air;
+    void clear() {
+      controller.clear();
+      onChanged();
+      focus.requestFocus();
+    }
+
+    final side = mobile ? 44.0 : 38.0;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide.none,
+    );
+    return Padding(
+      padding: EdgeInsets.only(
+        left: mobile ? 17 : 0,
+        right: mobile ? 17 : 0,
+        bottom: contacts ? 12 : 0,
+      ),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (!controller.value.composing.isCollapsed) return;
+            if (controller.text.isNotEmpty) {
+              clear();
+            } else {
+              focus.unfocus();
+            }
+          },
+        },
+        child: TextField(
+          key: const ValueKey('shell-search'),
+          controller: controller,
+          focusNode: focus,
+          onChanged: (_) => onChanged(),
+          style: TextStyle(fontSize: mobile ? 16 : 13),
+          decoration: InputDecoration(
+            isDense: true,
+            constraints: BoxConstraints(minHeight: side),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            enabledBorder: border,
+            hintText: contacts
+                ? context.l10n.searchContacts
+                : context.l10n.searchChats,
+            hintStyle: TextStyle(
+              color: colors.quiet,
+              fontSize: mobile ? 14 : 13,
+            ),
+            prefixIcon: Icon(LucideIcons.search, size: 17, color: colors.quiet),
+            prefixIconConstraints: BoxConstraints.tightFor(
+              width: side,
+              height: side,
+            ),
+            suffixIconConstraints: BoxConstraints(
+              minWidth: side,
+              maxHeight: side,
+            ),
+            suffixIcon: controller.text.isNotEmpty
+                ? IconButton(
+                    key: const ValueKey('shell-clear-search'),
+                    onPressed: clear,
+                    tooltip: context.l10n.clearSearch,
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(LucideIcons.x, size: 16),
+                  )
+                : mobile
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: colors.quiet.withValues(alpha: .26),
+                          ),
+                        ),
+                        child: Text(
+                          defaultTargetPlatform == TargetPlatform.macOS
+                              ? '⌘ K'
+                              : 'Ctrl K',
+                          style: TextStyle(fontSize: 11, color: colors.quiet),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ProfileButton extends StatelessWidget {
+  final ChatModel model;
+  final VoidCallback onPressed;
+  final double size;
+  const ProfileButton({
+    super.key,
+    required this.model,
+    required this.onPressed,
+    this.size = 48,
+  });
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: context.l10n.editProfile,
+    padding: const EdgeInsets.all(2),
+    onPressed: onPressed,
+    icon: Stack(
+      children: [
+        Avatar(
+          model.myName,
+          size: size,
+          url: model.state.session.profile.avatarUrl,
+        ),
+        Positioned(
+          bottom: 0,
+          right: 0,
+          child: Tooltip(
+            message: model.online
+                ? context.l10n.connectedLive
+                : context.l10n.waitingLive,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: model.online ? const Color(0xff22c887) : Colors.orange,
+                border: Border.all(color: context.air.surface, width: 2),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class NewChatIcon extends StatelessWidget {
+  const NewChatIcon({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 32,
+    width: 32,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: context.air.soft,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Icon(LucideIcons.plus, size: 21, color: context.air.ink),
+  );
+}
+
 Widget listTitle(
   String label, {
   required bool showBrand,
   required double fontSize,
 }) {
   final title = Text(
-    label,
-    style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+    showBrand ? 'AirIM' : label,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+      letterSpacing: showBrand ? -.8 : 0,
+    ),
   );
   if (!showBrand) return title;
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Brand(size: 28),
+      Brand(size: fontSize >= 24 ? 33 : 28),
       const SizedBox(width: 8),
       Flexible(child: title),
     ],
@@ -450,7 +632,7 @@ class ShellContactList extends StatelessWidget {
                           ),
                         ),
                         Icon(
-                          Icons.chevron_right,
+                          LucideIcons.chevronRight,
                           color: context.air.muted,
                           size: 20,
                         ),
@@ -538,13 +720,13 @@ class ShellContactList extends StatelessWidget {
         style: const TextStyle(fontSize: 14),
       ),
       trailing: m.profiles['${c.peerId}']?.isBot == true
-          ? Icon(Icons.smart_toy_outlined, color: context.air.muted, size: 20)
+          ? Icon(LucideIcons.bot, color: context.air.muted, size: 20)
           : c.groupId.isNotEmpty
           ? null
           : IconButton(
               tooltip: context.l10n.friendMoments,
               icon: Icon(
-                Icons.camera_outlined,
+                LucideIcons.compass,
                 size: 21,
                 color: context.air.muted,
               ),

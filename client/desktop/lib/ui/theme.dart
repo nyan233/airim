@@ -300,6 +300,14 @@ class Avatar extends StatelessWidget {
   }
 }
 
+double desktopBarHeight(double height) => height <= 750
+    ? 62
+    : height <= 860
+    ? 68
+    : height <= 950
+    ? 72
+    : 76;
+
 String timeLabel(BuildContext context, Int64 millis) {
   final date = DateTime.fromMillisecondsSinceEpoch(millis.toInt());
   final now = DateTime.now();

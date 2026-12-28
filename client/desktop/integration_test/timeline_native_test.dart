@@ -30,7 +30,7 @@ void main() {
             AirimApp(model: model, locale: const Locale('zh')),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text('朋友圈'));
+          await tester.tap(find.byKey(const ValueKey('timeline-unread-badge')));
           await tester.pumpAndSettle();
           expect(find.text('来自原生核心'), findsOneWidget);
           await tester.tap(find.byTooltip('发布动态'));

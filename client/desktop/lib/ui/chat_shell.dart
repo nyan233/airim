@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -146,320 +148,317 @@ class _ChatShellState extends State<_DesktopChatShell>
   @override
   Widget build(BuildContext context) {
     final active = m.active;
-    return Scaffold(
-      body: Column(
-        children: [
-          if (m.error != null)
-            Material(
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 18),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.info_outline,
-                      color: Colors.deepOrange,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        context.l10n.errorText(m.error!),
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: m.dismissError,
-                      tooltip: context.l10n.dismiss,
-                      icon: const Icon(Icons.close, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Row(
-                children: [
-                  Container(
-                    width: context.l10n.localeName == 'en' ? 78 : 66,
-                    color: context.air.rail,
-                    child: Column(
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.width <= 980;
+    final gutter = compact ? 14.0 : 20.0;
+    void startSearch() {
+      if (tab == 2) setState(() => tab = 0);
+      searchFocus.requestFocus();
+      search.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: search.text.length,
+      );
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            startSearch,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): startSearch,
+      },
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: Scaffold(
+          body: Column(
+            children: [
+              if (m.error != null)
+                Material(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: Row(
                       children: [
-                        const SizedBox(height: 20),
+                        const Icon(
+                          Icons.info_outline,
+                          color: Colors.deepOrange,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            context.l10n.errorText(m.error!),
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                        ),
                         IconButton(
-                          tooltip: context.l10n.editProfile,
-                          padding: const EdgeInsets.all(4),
-                          onPressed: () => showUserSettings(context, m),
-                          icon: Avatar(
-                            m.myName,
-                            size: 48,
-                            url: m.state.session.profile.avatarUrl,
-                          ),
+                          onPressed: m.dismissError,
+                          tooltip: context.l10n.dismiss,
+                          icon: const Icon(Icons.close, size: 18),
                         ),
-                        const SizedBox(height: 22),
-                        nav(
-                          Icons.chat_bubble_outline_rounded,
-                          context.l10n.chats,
-                          0,
-                        ),
-                        const SizedBox(height: 10),
-                        nav(Icons.contacts_outlined, context.l10n.contacts, 1),
-                        const SizedBox(height: 10),
-                        nav(Icons.camera_outlined, context.l10n.moments, 2),
-                        const SizedBox(height: 10),
-                        nav(Icons.smart_toy_outlined, context.l10n.bots, 3),
-                        const Spacer(),
-                        Tooltip(
-                          message: m.online
-                              ? context.l10n.connectedLive
-                              : context.l10n.waitingLive,
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.circle,
-                                size: 8,
-                                color: m.online
-                                    ? context.air.brand
-                                    : const Color(0xffaa681d),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                m.online
-                                    ? context.l10n.online
-                                    : context.l10n.offline,
-                                style: TextStyle(
-                                  color: context.air.muted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        const AppearanceButton(),
-                        PopupMenuButton<String>(
-                          tooltip: context.l10n.settings,
-                          icon: const Icon(
-                            Icons.menu_rounded,
-                            color: Color(0xff6c7770),
-                          ),
-                          onSelected: (value) {
-                            if (value == 'proxy') {
-                              showProxySettings(context);
-                            } else if (value == 'videoSettings') {
-                              showCallSettings(context, m.calls.settings);
-                            } else if (value == 'chatDefaults') {
-                              showChatDefaults(context, m);
-                            } else if (value == 'language') {
-                              chooseLanguage(context);
-                            } else if (value == 'sync') {
-                              m.run(m.sync);
-                            } else if (value == 'switch') {
-                              widget.switchAccount?.call();
-                            } else if (value == 'profile' ||
-                                value == 'blacklist') {
-                              showUserSettings(
-                                context,
-                                m,
-                                blacklist: value == 'blacklist',
-                              );
-                            } else {
-                              logout();
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              enabled: false,
-                              child: Text(m.myName),
-                            ),
-                            PopupMenuItem(
-                              value: 'profile',
-                              child: Text(context.l10n.profile),
-                            ),
-                            PopupMenuItem(
-                              value: 'chatDefaults',
-                              child: Text(context.l10n.chatDefaults),
-                            ),
-                            PopupMenuItem(
-                              value: 'blacklist',
-                              child: Text(context.l10n.blockedContacts),
-                            ),
-                            PopupMenuItem(
-                              value: 'sync',
-                              child: Text(context.l10n.reconnect),
-                            ),
-                            PopupMenuItem(
-                              value: 'videoSettings',
-                              child: Text(context.l10n.callVideoSettings),
-                            ),
-                            if (ProxyScope.of(context) != null)
-                              PopupMenuItem(
-                                value: 'proxy',
-                                child: Text(context.l10n.proxyTitle),
-                              ),
-                            if (LanguageScope.of(context)?.onChanged != null)
-                              PopupMenuItem(
-                                value: 'language',
-                                child: Text(context.l10n.language),
-                              ),
-                            if (widget.switchAccount != null)
-                              PopupMenuItem(
-                                value: 'switch',
-                                child: Text(context.l10n.switchAccount),
-                              ),
-                            PopupMenuItem(
-                              value: 'logout',
-                              child: Text(context.l10n.signOut),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 15),
                       ],
                     ),
                   ),
-                  if (tab == 2)
-                    Expanded(child: TimelineHost(model: m))
-                  else ...[
-                    SizedBox(
-                      width: constraints.maxWidth < 900 ? 228 : 280,
-                      child: Container(
+                ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      Container(
+                        width: compact ? 62 : 76,
                         decoration: BoxDecoration(
-                          color: context.air.surface,
+                          color: context.air.rail,
                           border: Border(
                             right: BorderSide(color: context.air.line),
                           ),
                         ),
                         child: Column(
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: listTitle(
-                                      tab == 0
-                                          ? context.l10n.chats
-                                          : context.l10n.contacts,
-                                      showBrand: tab == 0,
-                                      fontSize: 21,
-                                    ),
-                                  ),
-                                  PopupMenuButton<String>(
-                                    tooltip: context.l10n.newContactOrGroup,
-                                    icon: const Icon(Icons.add, size: 22),
-                                    onSelected: add,
-                                    itemBuilder: (_) => [
-                                      PopupMenuItem(
-                                        value: 'friend',
-                                        child: Text(context.l10n.addFriend),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'group',
-                                        child: Text(context.l10n.createGroup),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                            const SizedBox(height: 12),
+                            ProfileButton(
+                              model: m,
+                              onPressed: () => showUserSettings(context, m),
                             ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                              child: TextField(
-                                key: const ValueKey('shell-search'),
-                                controller: search,
-                                focusNode: searchFocus,
-                                onChanged: (_) => setState(() {}),
-                                style: const TextStyle(fontSize: 13),
-                                decoration: InputDecoration(
-                                  hintText: tab == 0
-                                      ? context.l10n.searchChats
-                                      : context.l10n.searchContacts,
-                                  prefixIcon: const Icon(
-                                    Icons.search,
-                                    size: 18,
-                                  ),
-                                  prefixIconConstraints: const BoxConstraints(
-                                    minWidth: 36,
-                                  ),
-                                  suffixIconConstraints: const BoxConstraints(
-                                    minWidth: 34,
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 9,
-                                  ),
-                                  suffixIcon: search.text.isEmpty
-                                      ? null
-                                      : IconButton(
-                                          key: const ValueKey(
-                                            'shell-clear-search',
-                                          ),
-                                          onPressed: () {
-                                            setState(search.clear);
-                                            searchFocus.requestFocus();
-                                          },
-                                          constraints:
-                                              const BoxConstraints.tightFor(
-                                                width: 34,
-                                                height: 34,
-                                              ),
-                                          padding: EdgeInsets.zero,
-                                          tooltip: context.l10n.clearSearch,
-                                          icon: const Icon(
-                                            Icons.close,
-                                            size: 16,
-                                          ),
-                                        ),
+                            SizedBox(height: size.height <= 750 ? 12 : 24),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  children: [
+                                    nav(
+                                      LucideIcons.messageCircleMore,
+                                      context.l10n.chats,
+                                      0,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    nav(
+                                      LucideIcons.usersRound,
+                                      context.l10n.contacts,
+                                      1,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    nav(
+                                      LucideIcons.compass,
+                                      context.l10n.moments,
+                                      2,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    nav(LucideIcons.bot, context.l10n.bots, 3),
+                                  ],
                                 ),
                               ),
                             ),
-                            Expanded(
-                              child: tab == 0
-                                  ? ShellConversationList(
-                                      hasDraft: (key) =>
-                                          drafts[key]?.text.trim().isNotEmpty ??
-                                          false,
-                                      m: m,
-                                      query: query,
-                                      onOpen: (c) => m.run(() => m.select(c)),
-                                    )
-                                  : ShellContactList(
-                                      m: m,
-                                      query: query,
-                                      onOpen: openChat,
-                                    ),
+                            if (!m.online)
+                              Tooltip(
+                                message: context.l10n.waitingLive,
+                                child: Icon(
+                                  LucideIcons.cloudOff,
+                                  size: 19,
+                                  color: context.air.muted,
+                                ),
+                              ),
+                            const AppearanceButton(),
+                            PopupMenuButton<String>(
+                              tooltip: context.l10n.settings,
+                              icon: const Icon(LucideIcons.settings, size: 22),
+                              onSelected: (value) {
+                                if (value == 'proxy') {
+                                  showProxySettings(context);
+                                } else if (value == 'videoSettings') {
+                                  showCallSettings(context, m.calls.settings);
+                                } else if (value == 'chatDefaults') {
+                                  showChatDefaults(context, m);
+                                } else if (value == 'language') {
+                                  chooseLanguage(context);
+                                } else if (value == 'sync') {
+                                  m.run(m.sync);
+                                } else if (value == 'switch') {
+                                  widget.switchAccount?.call();
+                                } else if (value == 'profile' ||
+                                    value == 'blacklist') {
+                                  showUserSettings(
+                                    context,
+                                    m,
+                                    blacklist: value == 'blacklist',
+                                  );
+                                } else {
+                                  logout();
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  enabled: false,
+                                  child: Text(m.myName),
+                                ),
+                                PopupMenuItem(
+                                  value: 'profile',
+                                  child: Text(context.l10n.profile),
+                                ),
+                                PopupMenuItem(
+                                  value: 'chatDefaults',
+                                  child: Text(context.l10n.chatDefaults),
+                                ),
+                                PopupMenuItem(
+                                  value: 'blacklist',
+                                  child: Text(context.l10n.blockedContacts),
+                                ),
+                                PopupMenuItem(
+                                  value: 'sync',
+                                  child: Text(context.l10n.reconnect),
+                                ),
+                                PopupMenuItem(
+                                  value: 'videoSettings',
+                                  child: Text(context.l10n.callVideoSettings),
+                                ),
+                                if (ProxyScope.of(context) != null)
+                                  PopupMenuItem(
+                                    value: 'proxy',
+                                    child: Text(context.l10n.proxyTitle),
+                                  ),
+                                if (LanguageScope.of(context)?.onChanged !=
+                                    null)
+                                  PopupMenuItem(
+                                    value: 'language',
+                                    child: Text(context.l10n.language),
+                                  ),
+                                if (widget.switchAccount != null)
+                                  PopupMenuItem(
+                                    value: 'switch',
+                                    child: Text(context.l10n.switchAccount),
+                                  ),
+                                PopupMenuItem(
+                                  value: 'logout',
+                                  child: Text(context.l10n.signOut),
+                                ),
+                              ],
                             ),
+                            const SizedBox(height: 15),
                           ],
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: tab == 0 && active != null
-                          ? ConversationPane(
-                              key: ValueKey(m.selected),
-                              model: m,
-                              conversation: active,
-                              draftController: drafts.putIfAbsent(
-                                m.selected!,
-                                ConversationDraftController.new,
+                      if (tab == 2)
+                        Expanded(child: TimelineHost(model: m))
+                      else ...[
+                        SizedBox(
+                          width: compact
+                              ? 278
+                              : (constraints.maxWidth * .24).clamp(
+                                  308.0,
+                                  360.0,
+                                ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: context.air.surface,
+                              border: Border(
+                                right: BorderSide(color: context.air.line),
                               ),
-                              onInvite: () => showDialog<void>(
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (_) => GroupInviteDialog(
+                            ),
+                            child: Column(
+                              children: [
+                                SizedBox(
+                                  height: desktopBarHeight(size.height),
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      left: gutter,
+                                      right: gutter - 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: listTitle(
+                                            tab == 0
+                                                ? context.l10n.chats
+                                                : context.l10n.contacts,
+                                            showBrand: tab == 0,
+                                            fontSize: 24,
+                                          ),
+                                        ),
+                                        PopupMenuButton<String>(
+                                          tooltip:
+                                              context.l10n.newContactOrGroup,
+                                          icon: const NewChatIcon(),
+                                          onSelected: add,
+                                          itemBuilder: (_) => [
+                                            PopupMenuItem(
+                                              value: 'friend',
+                                              child: Text(
+                                                context.l10n.addFriend,
+                                              ),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'group',
+                                              child: Text(
+                                                context.l10n.createGroup,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: gutter,
+                                  ),
+                                  child: ShellSearch(
+                                    controller: search,
+                                    focus: searchFocus,
+                                    contacts: tab == 1,
+                                    onChanged: () => setState(() {}),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: tab == 0
+                                      ? ShellConversationList(
+                                          hasDraft: (key) =>
+                                              drafts[key]?.text
+                                                  .trim()
+                                                  .isNotEmpty ??
+                                              false,
+                                          m: m,
+                                          query: query,
+                                          onOpen: (c) =>
+                                              m.run(() => m.select(c)),
+                                        )
+                                      : ShellContactList(
+                                          m: m,
+                                          query: query,
+                                          onOpen: openChat,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: tab == 0 && active != null
+                              ? ConversationPane(
+                                  key: ValueKey(m.selected),
                                   model: m,
                                   conversation: active,
-                                ),
-                              ),
-                            )
-                          : shellPlaceholder(),
-                    ),
-                  ],
-                ],
+                                  draftController: drafts.putIfAbsent(
+                                    m.selected!,
+                                    ConversationDraftController.new,
+                                  ),
+                                  onInvite: () => showDialog<void>(
+                                    context: context,
+                                    barrierDismissible: false,
+                                    builder: (_) => GroupInviteDialog(
+                                      model: m,
+                                      conversation: active,
+                                    ),
+                                  ),
+                                )
+                              : shellPlaceholder(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -515,35 +514,28 @@ class _ChatShellState extends State<_DesktopChatShell>
           markVisible();
         },
         tooltip: label,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        padding: const EdgeInsets.all(10),
         style: IconButton.styleFrom(
-          foregroundColor: selected ? context.air.brand : context.air.muted,
-          minimumSize: const Size(50, 48),
-          backgroundColor: selected ? context.air.selected : Colors.transparent,
+          foregroundColor: selected ? context.air.brand : context.air.secondary,
+          minimumSize: const Size.square(46),
+          backgroundColor: selected ? context.air.mint : Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(13),
           ),
         ),
-        icon: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Badge(
-              key: ValueKey(
-                index == 0
-                    ? 'chat-unread-badge'
-                    : index == 1
-                    ? 'contact-unread-badge'
-                    : index == 2
-                    ? 'timeline-unread-badge'
-                    : 'bot-entry',
-              ),
-              isLabelVisible: count > 0,
-              label: Text(count > 99 ? '99+' : '$count'),
-              child: Icon(icon, size: 21),
-            ),
-            const SizedBox(height: 3),
-            Text(label, style: const TextStyle(fontSize: 11)),
-          ],
+        icon: Badge(
+          key: ValueKey(
+            index == 0
+                ? 'chat-unread-badge'
+                : index == 1
+                ? 'contact-unread-badge'
+                : index == 2
+                ? 'timeline-unread-badge'
+                : 'bot-entry',
+          ),
+          isLabelVisible: count > 0,
+          label: Text(count > 99 ? '99+' : '$count'),
+          child: Icon(icon, size: 24),
         ),
       ),
     );
