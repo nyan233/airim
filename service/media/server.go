@@ -66,17 +66,11 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		timeline: timeline.NewClient(os.Getenv("AIRIM_TIMELINE_ADDR")),
 		messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
 	}
-	s.storage = storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
-	if s.applyToken, err = filetransfer.Secret("AIRIM_STORAGE_APPLY_TOKEN"); err != nil {
+	if err = s.configureStorage(); err != nil {
 		return nil, err
 	}
 	if s.inspectToken, err = filetransfer.Secret("AIRIM_MEDIA_INSPECT_TOKEN"); err != nil {
 		return nil, err
-	}
-	if os.Getenv("AIRIM_MEDIA_STORAGE_KEY") != "" || os.Getenv("AIRIM_MEDIA_STORAGE_KEY_FILE") != "" {
-		if s.cipher, err = filetransfer.Envelope("AIRIM_MEDIA_STORAGE_KEY"); err != nil {
-			return nil, err
-		}
 	}
 	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
@@ -93,6 +87,18 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+func (s *Server) configureStorage() error {
+	s.storage = storage.NewClient(os.Getenv("AIRIM_STORAGE_ADDR"))
+	var err error
+	if s.applyToken, err = filetransfer.Secret("AIRIM_STORAGE_APPLY_TOKEN"); err != nil {
+		return err
+	}
+	if os.Getenv("AIRIM_MEDIA_STORAGE_KEY") != "" || os.Getenv("AIRIM_MEDIA_STORAGE_KEY_FILE") != "" {
+		s.cipher, err = filetransfer.Envelope("AIRIM_MEDIA_STORAGE_KEY")
+	}
+	return err
 }
 
 func (s *Server) Close() {

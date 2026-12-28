@@ -20,6 +20,21 @@
 | 头像 | `resource_id` 和 `avatar_user_id` | 核对用户当前头像引用 |
 | 完整封面 | `resource_id`、`parent_file_id` 和原件上下文 | 核对原件授权、封面引用与所有者 |
 
+## 重建历史图片缩略图
+
+升级服务后，新上传的图片使用新版缩略图，历史图片保留原地址。需要更新时，在使用相同数据库路由、存储 RPC 和密钥配置的 media 运行环境中执行独立工具 [rebuild-thumbnails](cmd/rebuild-thumbnails/main.go)。默认按文件 ID 顺序列出一批候选，不下载原件或修改媒体记录。
+
+```sh
+go -C service/media run ./cmd/rebuild-thumbnails -limit 32
+go -C service/media run ./cmd/rebuild-thumbnails -id "$FILE_ID" -apply
+go -C service/media run ./cmd/rebuild-thumbnails -limit 32 -apply
+go -C service/media run ./cmd/rebuild-thumbnails -after "$LAST_FILE_ID" -limit 32 -apply
+```
+
+单批默认 32 张，最多 256 张。`-id` 指定单张，`-after` 从上批最后一个 `file_id` 之后继续。候选限于已有公开缩略图的普通图片附件（`purpose=file`，包括聊天和动态），跳过头像、视频封面和端到端加密文件。旧记录未保存缩略图版本，候选可能包含已更新的图片，重复执行会重新读取原件并复用同一版本的存储任务。
+
+工具逐张解密原件并核对摘要，待 storage 确认新图后，只有原件标识、摘要、就绪状态和旧地址仍匹配时才更新 `thumbnail_url`。客户端下次获取附件信息时会读到新地址。工具不删除旧缩略图，不改原件或消息。失败时停止当前批次，已完成的更新保留，可按日志中的文件 ID 重试。
+
 ## 上传验证和恢复
 
 Media 订阅 `storage.uploads`，收到 `storage.uploaded` 或 `storage.upload_expired` 后按 `upload_id` 定位记录。先持久化恢复时间，再交给本副本的验证线程，队列已满时要求 MQ 重试。文件内容读取独立于 MQ 回调的 10 秒超时。验证和客户端主动确认都向 Storage 调用 `ConfirmUpload`，通过条件更新领取验证租约，避免重复下载。

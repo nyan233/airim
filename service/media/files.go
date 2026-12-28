@@ -220,6 +220,8 @@ func (s *Server) removeRejected(ctx context.Context, r *model.Asset) {
 
 var badFile = errors.New("file integrity failure")
 
+const maxPreviewBytes = 16 << 20
+
 func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]byte, error) {
 	resp, e := transfer(ctx, "GET", link, "", nil)
 	if e != nil {
@@ -240,7 +242,7 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 	var preview bytes.Buffer
 	limit := 512
 	if strings.HasPrefix(r.MediaType, "image/") {
-		limit = 16 << 20
+		limit = maxPreviewBytes
 	}
 	var movie *movieHeader
 	if k.Key != nil && (r.MediaType == "video/mp4" || r.MediaType == "audio/mp4") {
