@@ -16,6 +16,8 @@ func (r *InspectSessionResponse) RPCError() error        { return r.GetStatus().
 func (r *InspectSessionResponse) SetStatus(s *Status)    { r.Status = s }
 func (r *AuthResponse) RPCError() error                  { return r.GetStatus().RPCError() }
 func (r *AuthResponse) SetStatus(s *Status)              { r.Status = s }
+func (r *ChatDefaultsResponse) RPCError() error          { return r.GetStatus().RPCError() }
+func (r *ChatDefaultsResponse) SetStatus(s *Status)      { r.Status = s }
 func (r *PreferencesResponse) RPCError() error           { return r.GetStatus().RPCError() }
 func (r *PreferencesResponse) SetStatus(s *Status)       { r.Status = s }
 func (r *ChatPolicyResponse) RPCError() error            { return r.GetStatus().RPCError() }

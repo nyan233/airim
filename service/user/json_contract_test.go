@@ -13,6 +13,18 @@ import (
 // verbatim and the service decodes it with the jjs-go codec, so enum-like
 // values are plain strings and optional fields stay optional.
 func TestGatewayJSONContract(t *testing.T) {
+	t.Run("chat defaults and overrides distinguish false from omitted", func(t *testing.T) {
+		var defaults pb.SetChatDefaultsRequest
+		if err := jjs.Unmarshal([]byte(`{"e2ee":false}`), &defaults); err != nil || defaults.E2Ee == nil || *defaults.E2Ee || defaults.ShareReadReceipts != nil {
+			t.Fatalf("defaults: %v, %v", &defaults, err)
+		}
+		var chat pb.SetConversationPreferencesRequest
+		if err := jjs.Unmarshal([]byte(`{"peer_id":8,"share_read_receipts":false,"inherit_e2ee":true}`), &chat); err != nil ||
+			chat.ShareReadReceipts == nil || *chat.ShareReadReceipts || chat.E2Ee != nil || !chat.InheritE2Ee {
+			t.Fatalf("chat: %v, %v", &chat, err)
+		}
+	})
+
 	t.Run("register", func(t *testing.T) {
 		var request pb.RegisterRequest
 		if err := jjs.Unmarshal([]byte(`{"account":"alice_1","password":"password123","name":"Alice"}`), &request); err != nil {

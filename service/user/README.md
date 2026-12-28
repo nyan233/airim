@@ -54,7 +54,13 @@ service/user/
 
 刷新成功后保存新令牌，原令牌立即失效。设备可继续使用已保存的 MQTT 凭证。登出删除当前会话，推送端仅向仍持有有效会话的设备发送新通知。
 
-私聊偏好按本人及对方的 `peer_id` 保存，群聊偏好按本人及 `group_id` 保存。各开关默认关闭，省略字段时保留旧值。置顶、免打扰和隐藏由客户端用于会话展示及提醒。拉黑有方向，任一方拉黑都会阻止新的好友申请与私聊消息发送。私聊公开已读需双方均开启。
+私聊偏好按本人及对方的 `peer_id` 保存，群聊偏好按本人及 `group_id` 保存。置顶、免打扰、隐藏和拉黑只针对单个会话。拉黑有方向，任一方拉黑都会阻止新的好友申请与私聊消息发送。
+
+账号通过 `GetChatDefaults` 和 `SetChatDefaults` 读写自己的私聊默认值。`share_read_receipts` 和 `e2ee` 初始均关闭，写入时只传要改的字段。新好友及没有单独设置的私聊实时继承，添加好友和查询都不会创建会话配置。群聊和机器人不继承。共享回执需双方都开启且互未拉黑，E2EE 只约束本人发出的新消息。
+
+`GetConversationPreferences` 和 `SetConversationPreferences` 返回生效值，`share_read_receipts_overridden`、`e2ee_overridden` 表明该项是否单独设置。写入不同于账号默认值的字段会保存覆盖，省略字段保留原状。写回当前默认值或传 `inherit_share_read_receipts: true`、`inherit_e2ee: true` 可逐项恢复跟随。同一项不能同时设值并请求恢复。恢复最后一项后清理空行，保留拉黑版本历史。
+
+升级时保留旧会话行里的已读开关。旧数据无法区分主动关闭和其他操作产生的关闭值，均按单独设置处理。新会话用 SQL NULL 表示继承。请先升级所有 User 实例，再升级 Message 和客户端，避免旧 User 读取空值或返回不完整的策略。
 
 仅当 `blocked` 实际变化时，User 在事务提交后向 `user.notifications.v1` 发布双方各一条 `timeline.invalidated`。内部订阅 `user-notifications-v1` 通过 `HandleNotification` 将提示投递到各自的在线设备。提示不含正文、对方 ID 或拉黑方向。只有未获 MQ 确认的事件进入 `user_policy_outbox`，启动时处理旧记录，失败后重试。提交到发布之间发生进程中断可能丢失实时提示，读取时仍会核对当前拉黑关系。
 

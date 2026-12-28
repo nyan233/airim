@@ -188,15 +188,24 @@ var schemaStatements = []string{
 	`CREATE INDEX IF NOT EXISTS user_session_devices_expiry ON user_session_devices(expires_at)`,
 	`CREATE INDEX IF NOT EXISTS user_session_devices_active ON user_session_devices(device_id, expires_at)`,
 	`CREATE TABLE IF NOT EXISTS user_account_controls (user_id INTEGER PRIMARY KEY, disabled BOOLEAN NOT NULL, version INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS user_chat_defaults (
+		user_id INTEGER PRIMARY KEY, share_read_receipts BOOLEAN NOT NULL, e2ee BOOLEAN NOT NULL
+	)`,
 	`CREATE TABLE IF NOT EXISTS user_conversation_preferences (
 		record_key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, peer_id INTEGER NOT NULL,
 		pinned BOOLEAN NOT NULL, muted BOOLEAN NOT NULL, hidden BOOLEAN NOT NULL,
-		blocked BOOLEAN NOT NULL, share_read_receipts BOOLEAN NOT NULL
+		blocked BOOLEAN NOT NULL, share_read_receipts BOOLEAN, e2ee BOOLEAN
 	)`,
 	`ALTER TABLE user_conversation_preferences ADD COLUMN IF NOT EXISTS block_version INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE user_conversation_preferences ADD COLUMN IF NOT EXISTS e2ee BOOLEAN`,
 	`CREATE TABLE IF NOT EXISTS user_policy_outbox (event_id TEXT PRIMARY KEY,user_id INTEGER NOT NULL,due_at_ms INTEGER NOT NULL)`,
 }
 
 func migrate(ctx context.Context, orm *database.ORM) error {
-	return orm.Migrate(ctx, schemaStatements...)
+	if err := orm.Migrate(ctx, schemaStatements...); err != nil {
+		return err
+	}
+	// PostgreSQL upgrade for pre-defaults tables. NULL inherits. Retain both
+	// true and false: an existing false may be an explicit privacy choice.
+	return orm.Migrate(ctx, `ALTER TABLE user_conversation_preferences ALTER COLUMN share_read_receipts DROP NOT NULL`)
 }

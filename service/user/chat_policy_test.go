@@ -9,6 +9,7 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	"github.com/nyan233/airim/service/user/client/model"
 	"github.com/nyan233/airim/service/user/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestPostgresChatPolicy(t *testing.T) {
@@ -49,9 +50,9 @@ func TestPostgresChatPolicy(t *testing.T) {
 	if got, err := s.GetChatPolicy(ctx, &pb.ChatPolicyRequest{UserId: 3, PeerId: 2}); err != nil || got.PeerIsBot == nil || got.GetPeerIsBot() {
 		t.Fatalf("human recipient: %v, %v", got, err)
 	}
-	insert(&model.Preference{Key: "1:2", UserId: 1, PeerId: 2, ShareReadReceipts: true, BlockVersion: 2})
+	insert(&model.Preference{Key: "1:2", UserId: 1, PeerId: 2, ShareReadReceipts: proto.Bool(true), BlockVersion: 2})
 	check(false, false, 2)
-	insert(&model.Preference{Key: "2:1", UserId: 2, PeerId: 1, ShareReadReceipts: true, BlockVersion: 3})
+	insert(&model.Preference{Key: "2:1", UserId: 2, PeerId: 1, ShareReadReceipts: proto.Bool(true), BlockVersion: 3})
 	check(false, true, 5)
 	for _, key := range []string{"1:2", "2:1"} {
 		for _, blocked := range []bool{true, false} {
