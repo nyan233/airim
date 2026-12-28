@@ -5,13 +5,14 @@ import { workspace } from './context'
 import { fileSize, type Message, type Chat, type Attachment } from './chat'
 
 const props = defineProps<{ chat: Chat; row: Message; compact?: boolean }>()
-const emit = defineEmits<{ preview: [file: Attachment]; resized: [] }>()
+const emit = defineEmits<{ preview: [file: Attachment]; resized: []; menu: [event: PointerEvent] }>()
 const { live } = workspace()
 const file = computed(() => props.row.attachment!)
 const root = ref<HTMLElement>()
 const visible = ref(false)
-let observer: IntersectionObserver
+let observer: IntersectionObserver | undefined
 onMounted(() => {
+  if (!live) return
   observer = new IntersectionObserver(
     (entries) => {
       visible.value = entries.some((e) => e.isIntersecting)
@@ -20,18 +21,42 @@ onMounted(() => {
   )
   observer.observe(root.value!)
 })
-onUnmounted(() => observer.disconnect())
+let press: ReturnType<typeof setTimeout> | undefined
+let held = false
+function startPress(e: PointerEvent) {
+  cancelPress()
+  held = false
+  if (props.compact || e.pointerType === 'mouse' || !e.isPrimary) return
+  press = setTimeout(() => {
+    held = true
+    emit('menu', e)
+  }, 480)
+}
+function cancelPress() {
+  clearTimeout(press)
+}
+function finishTouch(e: TouchEvent) {
+  // A touch can produce a compatibility click on the menu that just opened.
+  if (held && e.cancelable) e.preventDefault()
+}
+onUnmounted(() => {
+  observer?.disconnect()
+  cancelPress()
+})
 watch(
   () => [visible.value, props.row.remoteId],
   () => {
     if (visible.value && props.row.remoteId) void live?.media.load(props.chat, props.row)
   },
 )
-async function open() {
-  if (file.value?.image && file.value.url) return emit('preview', file.value)
-  if (!props.row.remoteId || file.value?.progress !== undefined) return
+async function open(e: MouseEvent) {
+  if (held && e.detail) return
+  const item = file.value
+  if (!item || item.removed) return
+  if (item.image && item.url) return emit('preview', item)
+  if (!props.row.remoteId || item.progress !== undefined) return
   await live?.media.load(props.chat, props.row, true)
-  if (file.value?.image && file.value.url) emit('preview', file.value)
+  if (root.value && item === file.value && !item.removed && item.image && item.url) emit('preview', item)
 }
 function invalidImage() {
   const item = file.value
@@ -51,13 +76,36 @@ const status = computed(() => {
   if (item.error) return item.error + ' · 点击重试'
   if (item.progress !== undefined) return item.progress ? '下载中 ' + item.progress + '%' : '正在加载…'
   if (!item.size) return '获取附件信息'
-  return fileSize(item.size) + (item.image ? ' · 点击加载' : '')
+  return item.image ? '点击加载图片' : fileSize(item.size)
 })
 </script>
 <template>
   <div ref="root" class="attachment-view" :class="{ compact }">
-    <button v-if="file.image && file.url" class="photo" :aria-label="label" @click="open">
-      <img :src="file.url" :alt="file.name" @load="emit('resized')" @error="invalidImage" />
+    <button
+      v-if="file.image"
+      class="photo"
+      :aria-label="label"
+      @click="open"
+      @pointerdown="startPress"
+      @pointerup="cancelPress"
+      @pointercancel="cancelPress"
+      @pointerleave="cancelPress"
+      @touchend="finishTouch"
+    >
+      <img
+        v-if="file.url"
+        :src="file.url"
+        :alt="file.name"
+        draggable="false"
+        @load="emit('resized')"
+        @error="invalidImage"
+      />
+      <span v-else class="photo-placeholder" :class="{ 'send-error': file.error }">
+        <LoaderCircle v-if="file.progress !== undefined" class="spinning" :size="20" />
+        <RotateCw v-else-if="file.error" :size="20" />
+        <Image v-else :size="20" />
+        {{ status }}
+      </span>
     </button>
     <button
       v-else
@@ -66,8 +114,7 @@ const status = computed(() => {
       :disabled="file.progress !== undefined || !row.remoteId"
       @click="open"
     >
-      <span v-if="file.image" class="doc-icon"><Image :size="20" /></span>
-      <span v-else-if="file.name.toLowerCase().endsWith('.pdf')" class="pdf-icon">PDF</span>
+      <span v-if="file.name.toLowerCase().endsWith('.pdf')" class="pdf-icon">PDF</span>
       <span v-else class="doc-icon">
         {{ file.name.includes('.') ? file.name.split('.').at(-1)?.slice(0, 4).toUpperCase() : 'FILE' }}
       </span>

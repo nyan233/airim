@@ -4,12 +4,12 @@ import { liveKey, workspace } from './context'
 import type { LiveSession } from './core/session'
 import Directory from './Directory.vue'
 import ChatPrivacy from './ChatPrivacy.vue'
-import { Camera, Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound } from '@lucide/vue'
+import { Camera, Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound, ZoomIn, ZoomOut } from '@lucide/vue'
 import AvatarEditor from './AvatarEditor.vue'
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
 import Modal from './Modal.vue'
-import { asset, content, demoChats, newGroup, type Attachment, type Chat, type Message } from './chat'
+import { asset, content, demoChats, fileSize, newGroup, type Attachment, type Chat, type Message } from './chat'
 
 const props = defineProps<{ live?: LiveSession }>()
 const { live, people, portrait } = workspace(props.live)
@@ -68,6 +68,7 @@ function closeModal() {
   else dialog.value = undefined
 }
 const imageFile = ref<Attachment>()
+const originalSize = ref(false)
 watch(
   () => imageFile.value?.removed,
   (removed) => {
@@ -175,8 +176,10 @@ async function start() {
   list.value?.switchMode('聊天')
   open(chats.value[0])
 }
-function preview(file: Attachment) {
+function preview(file: Attachment, original = false) {
+  if (file.removed || !file.url) return
   imageFile.value = file
+  originalSize.value = original
   show('image')
 }
 function keydown(e: KeyboardEvent) {
@@ -283,11 +286,27 @@ onUnmounted(() => {
         @close="closeModal"
       />
       <template v-else-if="dialog === 'image' && imageFile">
-        <img class="full-image" :src="imageFile.url" :alt="imageFile.name" />
-        <a class="primary" :href="imageFile.url" :download="imageFile.name">
-          <Download :size="16" />
-          下载图片
-        </a>
+        <div class="image-stage" @click.self="dialog = undefined">
+          <img
+            class="full-image"
+            :class="{ original: originalSize }"
+            :src="imageFile.url"
+            :alt="imageFile.name"
+            @click="originalSize = !originalSize"
+          />
+        </div>
+        <footer class="image-actions">
+          <button @click="originalSize = !originalSize">
+            <ZoomOut v-if="originalSize" :size="18" />
+            <ZoomIn v-else :size="18" />
+            {{ originalSize ? '适应窗口' : '查看原图' }}
+          </button>
+          <span v-if="imageFile.size">{{ fileSize(imageFile.size) }}</span>
+          <a :href="imageFile.url" :download="imageFile.name">
+            <Download :size="18" />
+            另存为
+          </a>
+        </footer>
       </template>
       <Directory v-else-if="dialog === 'contacts' && live" :live="live" @open="direct" />
       <template v-else-if="dialog === 'profile'">

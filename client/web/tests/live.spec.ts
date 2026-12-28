@@ -73,7 +73,7 @@ test('Web 双端登录、好友申请、私聊与群聊实时收发、断线恢�
     await button(sender, '发送').click()
     await button(receiver, '预览 ' + png).click()
     await expect(receiver.locator('.full-image')).toBeVisible()
-    await checkDownload(receiver, receiver.getByRole('link', { name: '下载图片' }), png, image)
+    await checkDownload(receiver, receiver.getByRole('link', { name: '另存为' }), png, image)
     await button(receiver, '关闭').click()
     const chunks: number[] = []
     const signedPart = (url: URL) => url.searchParams.has('uploadId') && url.searchParams.has('partNumber')

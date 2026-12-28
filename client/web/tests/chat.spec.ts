@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
@@ -51,7 +52,11 @@ test('收藏、引用与撤回同步更新，消息内容不残留', async ({ pa
 })
 
 test('图片预览、文件下载、附件草稿与会话隔离', async ({ page }) => {
-  await page.getByRole('button', { name: '预览 山间花海.jpg' }).click()
+  const photo = page.getByRole('button', { name: '预览 山间花海.jpg' })
+  await expect(photo.getByRole('img')).toBeVisible()
+  const bounds = await photo.boundingBox()
+  expect(bounds!.width).toBeCloseTo((await photo.getByRole('img').boundingBox())!.width, 0)
+  await photo.click()
   await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
   await page.keyboard.press('Escape')
   const download = page.waitForEvent('download')
@@ -72,6 +77,75 @@ test('图片预览、文件下载、附件草稿与会话隔离', async ({ page 
   await page.getByRole('button', { name: '发送', exact: true }).click()
   await expect(page.locator('.mine .document')).toContainText('出行清单.txt')
   await expect(page.locator('.pending-file')).toHaveCount(0)
+})
+
+test('竖图没有额外气泡，预览和右键菜单都可查看、保存原图', async ({ page }) => {
+  const png = await page.locator('.index').screenshot()
+  const name = '竖屏截图.png'
+  await page.locator('input[type=file][accept]').setInputFiles({ name, mimeType: 'image/png', buffer: png })
+  await page.getByRole('button', { name: '发送', exact: true }).click()
+  const photo = page.getByRole('button', { name: '预览 ' + name })
+  const image = photo.getByRole('img')
+  await expect(image).toBeVisible()
+  expect(await photo.boundingBox()).toEqual(await image.boundingBox())
+  expect(await image.evaluate((img: HTMLImageElement) => {
+    const r = img.getBoundingClientRect()
+    return r.height > r.width && Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight) < 0.01
+  })).toBeTruthy()
+  await expect(page.locator('.mine').filter({ has: photo }).locator('.bubble')).toHaveCount(0)
+  await expect(page.getByText('另存为')).toHaveCount(0)
+  await photo.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('查看原图').click()
+  await expect(dialog.locator('.full-image.original')).toBeVisible()
+  await dialog.getByText('适应窗口').click()
+  const save = async () => {
+    const download = page.waitForEvent('download')
+    await page.getByText('另存为', { exact: true }).click()
+    const saved = await download
+    expect(saved.suggestedFilename()).toBe(name)
+    expect(await readFile(await saved.path())).toEqual(png)
+  }
+  await save()
+  await page.keyboard.press('Escape')
+  await photo.click({ button: 'right' })
+  await page.getByText('查看原图', { exact: true }).click()
+  await expect(dialog.locator('.full-image.original')).toBeVisible()
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await photo.click({ button: 'right' })
+  await save()
+  await expect(page.locator('.message-menu')).toHaveCount(0)
+  await photo.click({ button: 'right' })
+  await page.getByText('撤回', { exact: true }).click()
+  await expect(photo).toHaveCount(0)
+})
+
+test.describe('图片触控操作', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } })
+
+  test('长按松手后菜单保持可见，滚动中断长按不弹出', async ({ page }) => {
+    await page.locator('.chat-item').first().tap()
+    const photo = page.getByRole('button', { name: '预览 山间花海.jpg' })
+    await photo.scrollIntoViewIfNeeded()
+    const box = (await photo.boundingBox())!
+    const input = await page.context().newCDPSession(page)
+    const press = () => input.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + 30, y: box.y + 40 }],
+    })
+    const menu = page.locator('.message-menu')
+    await press()
+    await input.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await page.waitForTimeout(530)
+    await expect(menu).toHaveCount(0)
+    await press()
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await menu.getByText('查看原图').tap()
+    await expect(page.locator('.full-image.original')).toBeVisible()
+    await expect(page.getByText('另存为')).toBeInViewport({ ratio: 1 })
+  })
 })
 
 test('创建群聊、修改置顶、切换深色模式并搜索聊天记录', async ({ page }) => {

@@ -51,8 +51,6 @@
   .message.continuation { padding-left: calc(var(--avatar) + 9px) }
   .message.continuation.mine { padding: 0 calc(var(--avatar) + 9px) 0 0 }
   .message .document { gap: 8px; padding: 10px; width: min(268px, 100%) }
-  .message-menu { left: min(40%, 20cqw) }
-  .mine .message-menu { left: auto; right: min(40%, 20cqw) }
   .send-line span { display: none }
 }
 @media (max-width: 720px) {
@@ -87,7 +85,6 @@
   .feed { scrollbar-gutter: auto }
   .bubble { padding: 9px 12px }
   .text-msg { font-size: 15px }
-  .photo.sample img { max-height: 29vh }
   .message .document { gap: 7px; padding: 9px }
   .file-info strong { font-size: 13px }
   .compose-wrap { padding: 0 10px max(10px,env(safe-area-inset-bottom)) }

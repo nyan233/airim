@@ -34,6 +34,7 @@
 .delivery svg { stroke-width: 2.2 }
 .payload { position: relative; display: flex; max-width: 100% }
 .media-wrap { min-width: 0; position: relative }
+.media-wrap:has(.photo) { max-width: var(--photo-width) }
 .bubble {
   display: block;
   padding: 10px 15px;
@@ -44,10 +45,10 @@
 }
 .text-msg { font-size: 15px; line-height: 1.57; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text }
 .mine .bubble { background: var(--outgoing); border-radius: 15px 4px 15px 15px }
-.photo { display: block; max-width: 100%; border-radius: 14px; overflow: hidden; cursor: zoom-in; box-shadow: var(--card-shadow) }
-.photo img { display: block; max-height: 40vh; max-width: min(380px, 100%); border-radius: inherit }
-.photo.sample { width: var(--photo-width) }
-.photo.sample img { width: 100%; max-width: 100%; aspect-ratio: 1.86; object-position: center 40% }
+.photo { display: block; width: fit-content; max-width: 100%; border-radius: 9px; overflow: hidden; cursor: zoom-in; -webkit-touch-callout: none }
+.photo img { max-height: min(40dvh, 240px); max-width: 100%; object-fit: contain }
+.mine .photo { margin-left: auto }
+.photo-placeholder { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--muted); background: var(--soft); font-size: 12px }
 .reaction { display: flex; position: relative; align-items: center; justify-content: center; margin: -11px 0 0 9px; height: 26px; font-size: 12px; padding: 0 9px; gap: 5px; color: var(--secondary); background: var(--surface); box-shadow: 0 1px 5px #0d251317; border-radius: 16px; font-weight: 600 }
 .reaction span { font-size: 14px }
 .reaction.liked { color: var(--brand); box-shadow: 0 0 0 1px var(--brand); background: var(--selected) }
@@ -81,9 +82,7 @@
 .mine .msg-trigger { right: auto; left: -37px }
 .message:hover .msg-trigger, .msg-trigger:focus-visible, .msg-trigger.show { opacity: 1 }
 .message-menu, .tool-popover { position: absolute; z-index: 9; padding: 6px; border: 1px solid var(--outline); border-radius: 13px; background: var(--surface); box-shadow: var(--popup-shadow) }
-.message-menu { top: 24px; left: min(75%, 30cqw); min-width: 122px }
-.mine .message-menu { left: auto; right: min(75%, 30cqw) }
-.message-menu.above { top: auto; bottom: 8px }
+.message-menu { top: 0; left: 0; width: max-content; min-width: 132px; overflow-y: auto }
 .message-menu button, .mentions button { display: flex; align-items: center; width: 100%; gap: 10px; font-size: 13px; border-radius: 7px; padding: 8px 12px }
 .message-menu button:hover, .tool-popover button:hover { background: var(--soft) }
 

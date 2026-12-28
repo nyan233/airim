@@ -15,6 +15,7 @@ import {
   Reply,
   Search,
   Undo2,
+  ZoomIn,
 } from '@lucide/vue'
 import Composer from './Composer.vue'
 import AttachmentView from './AttachmentView.vue'
@@ -26,7 +27,7 @@ const props = defineProps<{ chat: Chat; enterSends: boolean }>()
 const emit = defineEmits<{
   back: []
   sent: []
-  preview: [file: Attachment]
+  preview: [file: Attachment, original?: boolean]
   profile: [id: string]
   toast: [text: string]
 }>()
@@ -192,10 +193,34 @@ function escape() {
   if (menuId.value !== undefined) menuId.value = undefined
   else panel.value = undefined
 }
-function showMenu(e: MouseEvent, id: number) {
+async function showMenu(e: MouseEvent, id: number) {
   if (window.getSelection()?.toString()) return
   e.preventDefault()
   menuId.value = id
+  await nextTick()
+  const menu = feed.value?.querySelector<HTMLElement>('.message-menu')
+  const box = feed.value?.getBoundingClientRect()
+  const anchor = menu?.offsetParent?.getBoundingClientRect()
+  if (!menu || !box || !anchor || menuId.value !== id) return
+  const x = e.clientX || anchor.left
+  const y = e.clientY || anchor.top
+  menu.style.maxHeight = Math.max(0, box.height - 12) + 'px'
+  menu.style.left = Math.max(box.left + 6, Math.min(x, box.right - menu.offsetWidth - 6)) - anchor.left + 'px'
+  menu.style.top = Math.max(box.top + 6, Math.min(y, box.bottom - menu.offsetHeight - 6)) - anchor.top + 'px'
+  menu.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true })
+}
+async function imageAction(row: Message, action: 'original' | 'save') {
+  menuId.value = undefined
+  const chat = props.chat
+  const file = row.attachment
+  if (!file?.image || file.removed || row.recalled) return
+  if (!file.url) await live?.media.load(chat, row, true)
+  if (!feed.value || props.chat !== chat || row.attachment !== file || file.removed || !file.url) return
+  if (action === 'original') return emit('preview', file, true)
+  const link = document.createElement('a')
+  link.href = file.url
+  link.download = file.name
+  link.click()
 }
 function quote(id: number) {
   const msg = props.chat.messages.find((m) => m.id === id)
@@ -316,21 +341,13 @@ onUnmounted(() => {
                 <div class="media-wrap">
                   <button v-if="m.reply" class="quote truncate" @click="jump(m.reply)">{{ quote(m.reply) }}</button>
                   <AttachmentView
-                    v-if="live && m.attachment"
+                    v-if="m.attachment && (live || m.attachment.image)"
                     :row="m"
                     :chat="chat"
                     @preview="emit('preview', $event)"
+                    @menu="showMenu($event, m.id)"
                     @resized="!showBottom && bottom()"
                   />
-                  <button
-                    v-else-if="m.attachment?.image"
-                    class="photo"
-                    :class="{ sample: !m.attachment.url.startsWith('blob:') }"
-                    :aria-label="'预览 ' + m.attachment.name"
-                    @click="emit('preview', m.attachment)"
-                  >
-                    <img :src="m.attachment.url" :alt="m.attachment.name" />
-                  </button>
                   <a
                     v-else-if="m.attachment"
                     class="bubble document"
@@ -365,13 +382,29 @@ onUnmounted(() => {
                   :class="{ show: menuId === m.id }"
                   aria-label="消息操作"
                   title="消息操作"
-                  @click="menuId = m.id"
+                  @click="showMenu($event, m.id)"
                 >
                   <Ellipsis :size="18" />
                 </button>
                 <template v-if="menuId === m.id">
                   <button class="dismiss" aria-label="关闭菜单" @click="menuId = undefined" />
-                  <div class="message-menu" :class="{ above: i > 1 }">
+                  <div class="message-menu">
+                    <template v-if="m.attachment?.image && (m.attachment.url || m.remoteId)">
+                      <button
+                        :disabled="!m.attachment.url && m.attachment.progress !== undefined"
+                        @click="imageAction(m, 'original')"
+                      >
+                        <ZoomIn :size="16" />
+                        查看原图
+                      </button>
+                      <button
+                        :disabled="!m.attachment.url && m.attachment.progress !== undefined"
+                        @click="imageAction(m, 'save')"
+                      >
+                        <Download :size="16" />
+                        另存为
+                      </button>
+                    </template>
                     <button v-if="!live" @click="like(m)">
                       <Heart :size="16" />
                       {{ m.liked ? '取消喜欢' : '喜欢' }}

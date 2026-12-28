@@ -38,8 +38,23 @@ dialog .hint { font-size: 12px; margin-top: 12px; border-top: 1px solid var(--ou
 .edit-avatar { display: grid; justify-items: center; color: var(--brand); border-radius: 12px }
 .edit-avatar span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px }
 .edit-avatar:hover img { box-shadow: 0 0 0 3px var(--ring) }
-.lightbox { width: fit-content; max-width: 94vw; text-align: center }
-.full-image { width: auto; max-width: min(84vw,1100px); max-height: 61dvh; object-fit: contain; margin: 0 auto 16px; border-radius: 10px }
+.lightbox {
+  width: 100%; height: 100dvh; max-width: none; max-height: none;
+  background: #111513; color: white; border-radius: 0;
+}
+.lightbox .modal-inner {
+  height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.lightbox header { margin: 0; padding: 4px 16px }
+.lightbox h2, .image-actions span { font-size: 13px; font-weight: 400; color: #ffffffbd }
+.lightbox header .icon-btn { width: 44px; height: 44px; color: white }
+.image-stage { display: flex; overflow: auto; overscroll-behavior: contain }
+.full-image { max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; cursor: zoom-in }
+.full-image.original { max-width: none; max-height: none; cursor: zoom-out }
+.image-actions { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px }
+.image-actions > :is(button,a) { display: flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 10px; border-radius: 8px }
+.image-actions > :is(button,a):hover, .lightbox header .icon-btn:hover { background: #ffffff20 }
 .choice-list { margin: 10px 0 16px; max-height: 40dvh; overflow-y: auto }
 .choice { cursor: pointer; --avatar: 40px; min-height: 54px; padding: 0 7px; border-radius: 7px }
 .choice input { opacity: 0; position: absolute }
