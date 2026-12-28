@@ -124,6 +124,17 @@ Gateway、User、Admin 和 Bot 使用共享的 [session 包](../session/README.m
 
 单节点 Swarm 也连接外部 PostgreSQL。[CI 集成测试](test-compose.sh)单独创建隔离的 PostgreSQL 容器和测试库，测试端口仅绑定宿主回环地址。
 
+手动预建表或恢复备份时，用服务的 `PGUSER` 执行迁移，或在迁移后核对新表的所有者和实际权限。`CREATE TABLE IF NOT EXISTS` 会跳过已有表，即使服务账号无法查询它。升级[私聊默认设置](../../service/user/preferences.go)后，在主库用应用账号执行以下查询，三项都应为 `true`。
+
+```sql
+SELECT current_user,
+       has_table_privilege('public.user_chat_defaults', 'SELECT') AS can_read,
+       has_table_privilege('public.user_chat_defaults', 'INSERT') AS can_insert,
+       has_table_privilege('public.user_chat_defaults', 'UPDATE') AS can_update;
+```
+
+用已有测试会话分别调用私聊的 `message/GetReadState` 和 `user/GetConversationPreferences`，核对业务状态。即使 HTTP 返回 200，`user/-1` 仍表示失败。此时按请求 ID 查用户服务的 `GetChatPolicy` 或偏好查询日志，若出现 `SQLSTATE 42501`，先核对出错表的权限。
+
 切换前备份原库。旧 PG 已按相同规则分表时直接沿用，主库有未迁移的旧表时按 [Message 迁移步骤](../../service/message/README.md#存量消息迁移) 处理。sokv 数据卷需另行导入 PG。保留旧卷和回滚镜像，停止旧写入，更新所有调用方、注册表和配置版本，验收后移除旧 database 任务。仅重新部署 stack 时注意旧任务可能仍在运行。
 
 ## 日志与指标
