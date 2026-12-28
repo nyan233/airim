@@ -15,6 +15,7 @@ import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -166,6 +167,67 @@ Future<void> _prepare(WidgetTester tester) => tester.runAsync(() async {
 });
 
 void main() {
+  testWidgets(
+    'grouping keeps each message and splits read, time and recall boundaries',
+    (tester) async {
+      final fixture = _ChatFixture();
+      final chat = fixture.chat;
+      final rows = chat.messages;
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].sentAtMs = Int64(60000 + i);
+      }
+      rows.add(rows.last.deepCopy()..msgId = Int64(4));
+      chat.peerRead = msg.ReadState(readThrough: Int64(3));
+      await fixture.mount(tester, width: 390);
+      final avatars = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Avatar),
+      );
+      expect(avatars, findsNWidgets(3));
+      expect(find.text('已读'), findsOneWidget);
+      expect(find.text('已发送'), findsOneWidget);
+      expect(find.text(_ownMessage), findsNWidgets(2));
+      Future<void> reopen() async {
+        fixture.visible.value = false;
+        await tester.pumpAndSettle();
+        fixture.visible.value = true;
+        await tester.pumpAndSettle();
+      }
+
+      chat.peerRead.readThrough = Int64(4);
+      await reopen();
+      expect(avatars, findsNWidgets(2));
+      expect(find.text('已读'), findsOneWidget);
+      rows.last.sentAtMs = Int64(120000);
+      await reopen();
+      expect(avatars, findsNWidgets(3));
+      rows.first.revokedAtMs = Int64(150000);
+      await reopen();
+      expect(avatars, findsNWidgets(3));
+      expect(find.byKey(ValueKey(Int64(2))), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'reversed history scrolled away from the bottom can jump to the latest row',
+    (tester) async {
+      final fixture = _ChatFixture();
+      final rows = fixture.chat.messages;
+      for (var id = 4; id < 50; id++) {
+        rows.add(rows.last.deepCopy()..msgId = Int64(id));
+      }
+      await fixture.mount(tester, width: 390);
+      final newest = find.byKey(ValueKey(Int64(49)));
+      expect(newest.hitTestable(), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(newest.hitTestable(), findsNothing);
+      await tester.tap(find.byIcon(LucideIcons.arrowDown));
+      await tester.pumpAndSettle();
+      expect(newest.hitTestable(), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
+    },
+  );
   testWidgets('320dp chat fits above keyboard and sends multiline text', (
     tester,
   ) async {

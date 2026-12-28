@@ -171,8 +171,14 @@ void main() {
         greaterThan(t.getBottomRight(find.text(text)).dy),
       );
       await shot(t, 'failed-send');
-      await t.tap(find.text(text), buttons: kSecondaryMouseButton);
+      // Open the message menu on the bubble padding. The text itself
+      // has a separate platform selection menu.
+      await t.tapAt(
+        t.getTopLeft(find.text(text)) + const Offset(-5, 6),
+        buttons: kSecondaryMouseButton,
+      );
       await t.pumpAndSettle();
+      expect(find.text('复制'), findsOneWidget);
       expect(find.text('撤回'), findsNothing);
       await t.tapAt(const Offset(12, 12));
       await t.pumpAndSettle();

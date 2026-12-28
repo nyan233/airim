@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -67,6 +68,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   ConversationDraftController get draft =>
       widget.draftController ?? _localDraft;
   final focus = FocusNode();
+  final feed = ScrollController();
   bool get sending => draft._sending;
   bool loadingPrivacy = false, privacyFailed = false;
   bool get direct => c.groupId.isEmpty && !isBot;
@@ -188,6 +190,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void dispose() {
     _localDraft.dispose();
+    feed.dispose();
     focus.dispose();
     super.dispose();
   }
@@ -247,6 +250,14 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   Widget build(BuildContext context) {
     final messages = m.chatRows(c);
+    final memberCount = c.groupId.isEmpty
+        ? 0
+        : m.groups
+                  .where((group) => group.groupId == c.groupId)
+                  .firstOrNull
+                  ?.memberCount
+                  .toInt() ??
+              0;
     // In this reversed list a new message shifts every visible row. Keep an
     // open viewer attached to its message until that message actually leaves.
     late final rowIndex = {
@@ -272,9 +283,11 @@ class _ConversationPaneState extends State<ConversationPane> {
         return Column(
           children: [
             Container(
-              height: widget.mobile ? null : 68,
+              height: widget.mobile
+                  ? null
+                  : desktopBarHeight(MediaQuery.sizeOf(context).height),
               constraints: widget.mobile
-                  ? const BoxConstraints(minHeight: 60)
+                  ? const BoxConstraints(minHeight: 64)
                   : null,
               padding: widget.mobile
                   ? const EdgeInsets.symmetric(horizontal: 4)
@@ -288,23 +301,23 @@ class _ConversationPaneState extends State<ConversationPane> {
                   if (widget.mobile && widget.onBack != null)
                     IconButton(
                       tooltip: context.l10n.backToChats,
-                      icon: const Icon(Icons.arrow_back),
+                      icon: const Icon(LucideIcons.arrowLeft),
                       onPressed: widget.onBack,
                     ),
-                  InkWell(
-                    onTap: c.groupId.isNotEmpty
-                        ? null
-                        : isBot
-                        ? robots
-                        : () => contactProfile(context, m, c.peerId),
-                    child: Avatar(
-                      m.title(c, context.l10n),
-                      group: c.groupId.isNotEmpty,
-                      size: 44,
-                      url: m.profiles['${c.peerId}']?.avatarUrl,
+                  if (c.groupId.isEmpty) ...[
+                    InkWell(
+                      onTap: isBot
+                          ? robots
+                          : () => contactProfile(context, m, c.peerId),
+                      child: Avatar(
+                        m.title(c, context.l10n),
+                        size: 44,
+                        url: m.profiles['${c.peerId}']?.avatarUrl,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ] else if (widget.mobile)
+                    const SizedBox(width: 4),
                   Expanded(
                     child: Column(
                       mainAxisSize: widget.mobile
@@ -318,14 +331,16 @@ class _ConversationPaneState extends State<ConversationPane> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 18,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           c.groupId.isNotEmpty
-                              ? context.l10n.groupChat
+                              ? memberCount > 0
+                                    ? context.l10n.memberTotal(memberCount)
+                                    : context.l10n.groupChat
                               : isBot
                               ? context.l10n.botHint
                               : !privacyReady
@@ -354,7 +369,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     IconButton(
                       onPressed: robots,
                       tooltip: context.l10n.botMenu,
-                      icon: const Icon(Icons.smart_toy_outlined, size: 22),
+                      icon: const Icon(LucideIcons.bot, size: 22),
                     ),
                   if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     ListenableBuilder(
@@ -371,9 +386,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                                   ? context.l10n.callVideo
                                   : context.l10n.callAudio,
                               icon: Icon(
-                                video
-                                    ? Icons.videocam_outlined
-                                    : Icons.call_outlined,
+                                video ? LucideIcons.video : LucideIcons.phone,
                                 size: 22,
                               ),
                             ),
@@ -384,13 +397,13 @@ class _ConversationPaneState extends State<ConversationPane> {
                     IconButton(
                       onPressed: loadingPrivacy || sending ? null : settings,
                       tooltip: context.l10n.chatPrivacy,
-                      icon: const Icon(Icons.tune_rounded, size: 21),
+                      icon: const Icon(LucideIcons.slidersHorizontal, size: 21),
                     ),
                   if (!widget.mobile && c.groupId.isNotEmpty)
                     IconButton(
                       onPressed: widget.onInvite,
                       tooltip: context.l10n.inviteMembers,
-                      icon: const Icon(Icons.person_add_alt_outlined, size: 21),
+                      icon: const Icon(LucideIcons.userRoundPlus, size: 21),
                     ),
                 ],
               ),
@@ -406,46 +419,93 @@ class _ConversationPaneState extends State<ConversationPane> {
                         ),
                       ),
                     )
-                  : ListView.builder(
-                      reverse: true,
-                      findChildIndexCallback: (key) => rowIndex[key],
-                      padding: EdgeInsets.symmetric(
-                        horizontal: horizontalPadding,
-                        vertical: 16,
-                      ),
-                      itemCount:
-                          messages.length +
-                          (messages.any((row) => row.failure == null) ? 1 : 0),
-                      itemBuilder: (_, index) {
-                        if (index == messages.length) {
-                          return Center(
-                            child: TextButton(
-                              onPressed: loadingHistory || !hasMoreHistory
-                                  ? null
-                                  : () async {
-                                      setState(() => loadingHistory = true);
-                                      await m.run(() => m.history(c));
-                                      if (mounted) {
-                                        setState(() => loadingHistory = false);
-                                      }
-                                    },
-                              child: Text(
-                                loadingHistory
-                                    ? context.l10n.loadingHistory
-                                    : !hasMoreHistory
-                                    ? context.l10n.historyStart
-                                    : context.l10n.earlierMessages,
-                                style: const TextStyle(fontSize: 11),
+                  : Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ListView.builder(
+                            controller: feed,
+                            reverse: true,
+                            findChildIndexCallback: (key) => rowIndex[key],
+                            padding: EdgeInsets.symmetric(
+                              horizontal: horizontalPadding,
+                              vertical: 16,
+                            ),
+                            itemCount:
+                                messages.length +
+                                (messages.any((row) => row.failure == null)
+                                    ? 1
+                                    : 0),
+                            itemBuilder: (_, index) {
+                              if (index == messages.length) {
+                                return Center(
+                                  child: TextButton(
+                                    onPressed: loadingHistory || !hasMoreHistory
+                                        ? null
+                                        : () async {
+                                            setState(
+                                              () => loadingHistory = true,
+                                            );
+                                            await m.run(() => m.history(c));
+                                            if (mounted) {
+                                              setState(
+                                                () => loadingHistory = false,
+                                              );
+                                            }
+                                          },
+                                    child: Text(
+                                      loadingHistory
+                                          ? context.l10n.loadingHistory
+                                          : !hasMoreHistory
+                                          ? context.l10n.historyStart
+                                          : context.l10n.earlierMessages,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  ),
+                                );
+                              }
+                              final i = messages.length - index - 1;
+                              final row = messages[i];
+                              return bubble(
+                                row,
+                                box.maxWidth - horizontalPadding * 2,
+                                first:
+                                    i == 0 || !continues(messages[i - 1], row),
+                                last:
+                                    i == messages.length - 1 ||
+                                    !continues(row, messages[i + 1]),
+                              );
+                            },
+                          ),
+                        ),
+                        Positioned(
+                          right: horizontalPadding,
+                          bottom: 12,
+                          child: ListenableBuilder(
+                            listenable: feed,
+                            builder: (_, button) =>
+                                feed.hasClients && feed.offset > 140
+                                ? button!
+                                : const SizedBox.shrink(),
+                            child: Material(
+                              color: context.air.surface,
+                              elevation: 2,
+                              shape: const CircleBorder(),
+                              child: IconButton(
+                                tooltip: context.l10n.jumpLatest,
+                                icon: const Icon(
+                                  LucideIcons.arrowDown,
+                                  size: 20,
+                                ),
+                                onPressed: () => feed.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOut,
+                                ),
                               ),
                             ),
-                          );
-                        }
-                        final row = messages[messages.length - index - 1];
-                        return bubble(
-                          row,
-                          box.maxWidth - horizontalPadding * 2,
-                        );
-                      },
+                          ),
+                        ),
+                      ],
                     ),
             ),
             if (direct && privacyFailed)
@@ -503,6 +563,7 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   Widget conversationMenu() => PopupMenuButton<String>(
     tooltip: context.l10n.chatActions,
+    icon: const Icon(LucideIcons.ellipsis),
     onSelected: (action) {
       switch (action) {
         case 'audioCall':
@@ -830,17 +891,45 @@ class _ConversationPaneState extends State<ConversationPane> {
     );
   }
 
-  Widget bubble(ChatRow row, double rowWidth) {
+  bool read(msg.Entry entry) =>
+      entry.msgId <= c.peerRead.readThrough ||
+      c.peerRead.extra.any(
+        (range) => entry.msgId >= range.first && entry.msgId <= range.last,
+      );
+
+  // This only changes presentation. Each server row keeps its key, actions
+  // and attachment state even if an adjacent message is recalled or retried.
+  bool continues(ChatRow earlier, ChatRow later) {
+    final a = earlier.entry, b = later.entry;
+    return earlier.failure == null &&
+        later.failure == null &&
+        a.revokedAtMs == Int64.ZERO &&
+        b.revokedAtMs == Int64.ZERO &&
+        a.senderId == b.senderId &&
+        a.sentAtMs > Int64.ZERO &&
+        a.sentAtMs.toInt() ~/ 60000 == b.sentAtMs.toInt() ~/ 60000 &&
+        (a.kind == msg.Kind.KIND_ENCRYPTED) ==
+            (b.kind == msg.Kind.KIND_ENCRYPTED) &&
+        (a.senderId != m.myId || c.groupId.isNotEmpty || read(a) == read(b));
+  }
+
+  Widget bubble(
+    ChatRow row,
+    double rowWidth, {
+    required bool first,
+    required bool last,
+  }) {
     final e = row.entry;
     final failure = row.failure;
     final mine = e.senderId == m.myId;
     if (e.revokedAtMs > Int64.ZERO) {
       return Padding(
+        key: ValueKey(e.msgId),
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Center(
           child: Text(
             mine ? context.l10n.youRecalled : context.l10n.theyRecalled,
-            style: TextStyle(color: context.air.muted, fontSize: 11),
+            style: TextStyle(color: context.air.muted, fontSize: 12),
           ),
         ),
       );
@@ -851,12 +940,28 @@ class _ConversationPaneState extends State<ConversationPane> {
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
                   : context.l10n.userId(e.senderId));
+    final isPrivate = e.kind == msg.Kind.KIND_ENCRYPTED;
+    final clock = timeLabel(context, e.sentAtMs);
+    final meta = TextStyle(color: context.air.quiet, fontSize: 11.5);
     const avatarSize = 44.0;
+    final gap = widget.mobile ? 9.0 : 12.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
+    final maxWidth = min(
+      rowWidth >= 480 ? min(690.0, rowWidth * .72) : rowWidth,
+      max(0.0, rowWidth - avatarSize - gap - oppositeMargin),
+    );
+    final avatar = first
+        ? Avatar(
+            name,
+            size: avatarSize,
+            url: mine
+                ? m.state.session.profile.avatarUrl
+                : m.profiles['${e.senderId}']?.avatarUrl,
+          )
+        : const SizedBox(width: avatarSize);
+    const round = Radius.circular(15), tip = Radius.circular(4);
     final content = ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: max(0, min(480, rowWidth - avatarSize - 9 - oppositeMargin)),
-      ),
+      constraints: BoxConstraints(maxWidth: maxWidth),
       child: RichMessage(
         key: ValueKey((e.msgId, e.clientMsgId, e.content.encrypted.protocol)),
         model: m,
@@ -872,14 +977,25 @@ class _ConversationPaneState extends State<ConversationPane> {
           child: image != null
               ? child
               : Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.mobile ? 12 : 15,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
                     color: mine ? context.air.outgoing : context.air.bubble,
-                    borderRadius: BorderRadius.circular(10),
-                    border: mine ? null : Border.all(color: context.air.line),
+                    borderRadius: BorderRadius.only(
+                      topLeft: mine ? round : tip,
+                      topRight: mine ? tip : round,
+                      bottomLeft: round,
+                      bottomRight: round,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x160f3029),
+                        offset: Offset(0, 1),
+                        blurRadius: 1.6,
+                      ),
+                    ],
                   ),
                   child: child,
                 ),
@@ -892,18 +1008,31 @@ class _ConversationPaneState extends State<ConversationPane> {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              '$name · ${timeLabel(context, e.sentAtMs)}${e.kind == msg.Kind.KIND_ENCRYPTED ? ' · ${context.l10n.privateLabel}' : ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: context.air.muted, fontSize: 11),
+          if (!mine && first)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.air.secondary,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(clock, style: meta),
+                  if (isPrivate)
+                    Text(' · ${context.l10n.privateLabel}', style: meta),
+                ],
+              ),
             ),
-          ),
-          if (failure == null)
-            content
-          else
+          if (failure != null)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -911,7 +1040,16 @@ class _ConversationPaneState extends State<ConversationPane> {
                 const SizedBox(width: 3),
                 Flexible(child: content),
               ],
-            ),
+            )
+          else if (!widget.mobile)
+            _MessageHover(
+              wide: rowWidth >= 480,
+              mine: mine,
+              onMenu: (position) => messageActions(e, position),
+              child: content,
+            )
+          else
+            content,
           if (failure != null)
             Padding(
               padding: const EdgeInsets.only(top: 5),
@@ -925,18 +1063,22 @@ class _ConversationPaneState extends State<ConversationPane> {
                   height: 1.4,
                 ),
               ),
-            )
-          else if (mine && c.groupId.isEmpty)
+            ),
+          if (mine && last)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                e.msgId <= c.peerRead.readThrough ||
-                        c.peerRead.extra.any(
-                          (r) => e.msgId >= r.first && e.msgId <= r.last,
-                        )
-                    ? context.l10n.readReceipt
-                    : context.l10n.sent,
-                style: TextStyle(color: context.air.muted, fontSize: 11),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 6,
+                children: [
+                  if (isPrivate) Text(context.l10n.privateLabel, style: meta),
+                  Text(clock, style: meta),
+                  if (failure == null && c.groupId.isEmpty)
+                    Text(
+                      read(e) ? context.l10n.readReceipt : context.l10n.sent,
+                      style: meta,
+                    ),
+                ],
               ),
             ),
         ],
@@ -944,33 +1086,78 @@ class _ConversationPaneState extends State<ConversationPane> {
     );
     return Padding(
       key: failure == null ? ValueKey(e.msgId) : null,
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.only(bottom: last ? 13 : 8),
       child: Row(
         mainAxisAlignment: mine
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: mine
-            ? [
-                SizedBox(width: oppositeMargin),
-                body,
-                const SizedBox(width: 9),
-                Avatar(
-                  name,
-                  size: avatarSize,
-                  url: m.state.session.profile.avatarUrl,
-                ),
-              ]
-            : [
-                Avatar(
-                  name,
-                  size: avatarSize,
-                  url: m.profiles['${e.senderId}']?.avatarUrl,
-                ),
-                const SizedBox(width: 9),
-                body,
-                SizedBox(width: oppositeMargin),
-              ],
+        children: [
+          if (mine)
+            SizedBox(width: oppositeMargin)
+          else ...[
+            avatar,
+            SizedBox(width: gap),
+          ],
+          body,
+          if (mine) ...[
+            SizedBox(width: gap),
+            avatar,
+          ] else
+            SizedBox(width: oppositeMargin),
+        ],
+      ),
+    );
+  }
+}
+
+class _MessageHover extends StatefulWidget {
+  const _MessageHover({
+    required this.wide,
+    required this.mine,
+    required this.onMenu,
+    required this.child,
+  });
+  final bool wide, mine;
+  final ValueChanged<Offset> onMenu;
+  final Widget child;
+
+  @override
+  State<_MessageHover> createState() => _MessageHoverState();
+}
+
+class _MessageHoverState extends State<_MessageHover> {
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = SizedBox.square(
+      dimension: widget.wide ? 36 : 0,
+      child: !widget.wide || !hovered
+          ? null
+          : Builder(
+              builder: (anchor) => IconButton(
+                tooltip: context.l10n.moreMessageActions,
+                icon: const Icon(LucideIcons.ellipsis, size: 18),
+                onPressed: () {
+                  final button = anchor.findRenderObject() as RenderBox;
+                  widget.onMenu(
+                    button.localToGlobal(button.size.center(Offset.zero)),
+                  );
+                },
+              ),
+            ),
+    );
+    return MouseRegion(
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.mine) action,
+          Flexible(child: widget.child),
+          if (!widget.mine) action,
+        ],
       ),
     );
   }
