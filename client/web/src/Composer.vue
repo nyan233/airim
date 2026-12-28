@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { AtSign, FileText, FolderClosed, Image, Maximize2, Minimize2, SendHorizontal, Smile, X } from '@lucide/vue'
 import { content, type Chat } from './chat'
 import { workspace } from './context'
+import MediaProgressRing from './MediaProgressRing.vue'
 const { live, people, portrait } = workspace()
 
 const props = defineProps<{ chat: Chat; enterSends: boolean }>()
@@ -119,7 +120,11 @@ defineExpose({ focus: () => editor.value?.focus() })
           <img v-if="f.image" :src="f.url" alt="" />
           <FileText v-else :size="21" />
           <span class="truncate">{{ f.name }}</span>
-          <small v-if="f.progress !== undefined" role="status">{{ f.progress }}%</small>
+          <MediaProgressRing
+            v-if="f.progress !== undefined"
+            :label="'上传 ' + f.name"
+            :value="f.progress"
+          />
           <button
             class="icon-btn"
             :aria-label="'移除 ' + f.name"

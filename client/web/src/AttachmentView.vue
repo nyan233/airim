@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { Download, LoaderCircle, RotateCw, Image } from '@lucide/vue'
+import { Download, RotateCw, Image } from '@lucide/vue'
+import MediaProgressRing from './MediaProgressRing.vue'
 import { workspace } from './context'
 import { fileSize, type Message, type Chat, type Attachment } from './chat'
 
@@ -65,18 +66,19 @@ function invalidImage() {
   item.url = ''
   item.image = false
 }
-const label = computed(() => {
-  const f = file.value
-  if (f.error) return '重试下载 ' + f.name
-  if (f.image && f.url) return '预览 ' + f.name
-  return (f.image ? '加载 ' : '下载 ') + f.name
-})
 const status = computed(() => {
   const item = file.value
   if (item.error) return item.error + ' · 点击重试'
   if (item.progress !== undefined) return item.progress ? '下载中 ' + item.progress + '%' : '正在加载…'
   if (!item.size) return '获取附件信息'
   return item.image ? '点击加载图片' : fileSize(item.size)
+})
+const label = computed(() => {
+  const f = file.value
+  if (f.progress !== undefined) return status.value + ' ' + f.name
+  if (f.error) return '重试下载 ' + f.name
+  if (f.image && f.url) return '预览 ' + f.name
+  return (f.image ? '加载 ' : '下载 ') + f.name
 })
 </script>
 <template>
@@ -101,7 +103,11 @@ const status = computed(() => {
         @error="invalidImage"
       />
       <span v-else class="photo-placeholder" :class="{ 'send-error': file.error }">
-        <LoaderCircle v-if="file.progress !== undefined" class="spinning" :size="20" />
+        <MediaProgressRing
+          v-if="file.progress !== undefined"
+          label="图片下载进度"
+          :value="file.progress || undefined"
+        />
         <RotateCw v-else-if="file.error" :size="20" />
         <Image v-else :size="20" />
         {{ status }}
@@ -111,6 +117,7 @@ const status = computed(() => {
       v-else
       class="bubble document"
       :aria-label="label"
+      :aria-busy="file.progress !== undefined"
       :disabled="file.progress !== undefined || !row.remoteId"
       @click="open"
     >
@@ -123,7 +130,11 @@ const status = computed(() => {
         <small :class="{ 'send-error': file.error }">{{ status }}</small>
       </span>
       <span class="download">
-        <LoaderCircle v-if="file.progress !== undefined" class="spinning" :size="17" />
+        <MediaProgressRing
+          v-if="file.progress !== undefined"
+          label="附件下载进度"
+          :value="file.progress || undefined"
+        />
         <RotateCw v-else-if="file.error" :size="17" />
         <Download v-else :size="17" />
       </span>
@@ -131,3 +142,7 @@ const status = computed(() => {
     <div v-if="!compact && row.text" class="attachment-caption">{{ row.text }}</div>
   </div>
 </template>
+
+<style scoped>
+.document[aria-busy="true"] { opacity: 1; cursor: progress }
+</style>

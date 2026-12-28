@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <main id="transfers"></main>
+  <script type="module">
+    import { createApp, h, ref } from 'vue'
+    import { message, newGroup } from '/src/chat.ts'
+    import AttachmentView from '/src/AttachmentView.vue'
+    import Composer from '/src/Composer.vue'
+    import '/src/style.css'
+
+    const progress = ref(0)
+    const chat = newGroup('trip', '周末出游', [])
+    const file = (image) => ({
+      name: image ? '日落.png' : '路线.pdf', image, size: 1048576, url: '', progress: progress.value,
+    })
+    const incoming = (image) => h(AttachmentView, {
+      chat, row: message('xia', '12:00', '', { remoteId: 1n, attachment: file(image) }),
+    })
+    createApp(() => h('div', [
+      incoming(true), incoming(false),
+      h(Composer, { chat: { ...chat, files: [file(false)] }, enterSends: true }),
+      h('button', { onClick: () => progress.value = 50 }, '传输一半'),
+      h('button', { onClick: () => progress.value = undefined }, '结束传输'),
+    ])).mount('#transfers')
+  </script>
+</html>
