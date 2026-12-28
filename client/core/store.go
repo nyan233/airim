@@ -16,9 +16,10 @@ type RuntimeOptions struct {
 	// ProxyAddress is applied before starting realtime or restoring a session.
 	// This local preference is never written into the account snapshot.
 	ProxyAddress string
-	// TencentHTTPDNSToken opts direct connections into Tencent's HTTPS
-	// resolver. Empty keeps system DNS. Never persisted in RuntimeState.
+	// Set at most one resolver for direct connections. Both empty keeps
+	// system DNS. Neither setting is persisted in RuntimeState.
 	TencentHTTPDNSToken string
+	DoHURL              string // HTTPS endpoint accepting RFC 8484 POST requests
 	// Initial is copied. Its gateway must match the current connection.
 	Initial *clientpb.RuntimeState
 	// OnState observes ordered changes before publication or confirmation

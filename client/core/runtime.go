@@ -64,6 +64,10 @@ func NewRuntime(gateway *Gateway, options *RuntimeOptions) (*Runtime, error) {
 	if gateway == nil || gateway.canonicalURL == "" {
 		return nil, errors.New("client runtime requires a gateway")
 	}
+	query, err := options.dnsQuery()
+	if err != nil {
+		return nil, err
+	}
 	// A gateway can be shared by hosts. Only this session follows its proxy.
 	local := *gateway
 	r, err := newRuntime(&local, options, gateway.canonicalURL)
@@ -71,9 +75,7 @@ func NewRuntime(gateway *Gateway, options *RuntimeOptions) (*Runtime, error) {
 		return nil, err
 	}
 	r.network.base = gateway.http.Transport
-	if options != nil {
-		r.network.dns = r.newTencentDNS(options.TencentHTTPDNSToken)
-	}
+	r.network.dns = r.newHTTPDNS(query)
 	local.http = &http.Client{
 		Transport:     &r.network,
 		Timeout:       gateway.http.Timeout,

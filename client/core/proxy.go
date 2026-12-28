@@ -20,7 +20,7 @@ import (
 type networkRoute struct {
 	base   http.RoundTripper
 	active atomic.Pointer[http.Transport]
-	dns    *tencentDNS
+	dns    *httpDNS
 }
 
 func (n *networkRoute) RoundTrip(req *http.Request) (*http.Response, error) {
