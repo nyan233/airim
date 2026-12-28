@@ -19,7 +19,8 @@ import {
 } from '../generated/client/runtime_pb'
 import { contact, State, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
-import { message, NotificationHintSchema, type Entry } from '../generated/message/api_pb'
+import { ErrorCode as MessageError, Kind, message, NotificationHintSchema, type Entry } from '../generated/message/api_pb'
+import { ServiceErrorSchema } from '../generated/client/protocol_pb'
 import { user } from '../generated/user/api_pb'
 import { request, RpcError } from './client'
 import { hex, subscribe } from './network'
@@ -298,6 +299,15 @@ export class Core {
       this.dismiss(chat.peerId)
   }
 
+  // The browser has no recipient device keys. Check before clearing the
+  // draft, uploading any file bytes or replaying an ordinary queued send.
+  async requireRegularChat(peerId: bigint) {
+    const { preferences } = await this.rpc(user.method.getConversationPreferences, { peerId })
+    if (!preferences) throw new Error('未能确认私聊设置，请稍后重试')
+    if (preferences.e2ee)
+      throw new RpcError(create(ServiceErrorSchema, { source: 'message', code: MessageError.MESSAGE_E2EE_REQUIRED }))
+  }
+
   send(value: MessageInitShape<typeof PendingSendSchema>, once: boolean) {
     return this.serial(async () => {
       const pending = create(PendingSendSchema, value)
@@ -317,10 +327,11 @@ export class Core {
     })
   }
 
-  private async deliver(pending: PendingSend) {
+  private async deliver(pending: PendingSend, replay = false) {
     const { peerId, groupId, clientMsgId, kind, content } = pending
     let rejection: RpcError | undefined
     try {
+      if (replay && peerId && kind !== Kind.ENCRYPTED) await this.requireRegularChat(peerId)
       const reply = await this.rpc(message.method.send, { peerId, groupId, clientMsgId, kind, content })
       if (!reply.message || reply.message.msgId <= 0n || reply.message.clientMsgId !== clientMsgId)
         throw new Error('消息确认无效')
@@ -351,7 +362,7 @@ export class Core {
     return this.serial(async () => {
       for (const pending of [...this.state.pendingSends]) {
         try {
-          await this.deliver(pending)
+          await this.deliver(pending, true)
         } catch (e) {
           this.onError?.(e)
           this.signal.throwIfAborted()

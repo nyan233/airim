@@ -1,5 +1,6 @@
 export interface Person {
   name: string
+  isBot?: boolean
   online?: boolean
   avatar?: string
   signature?: string

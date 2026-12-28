@@ -4,6 +4,7 @@ import { BellOff, ChevronRight, Download, Pin, Search, X } from '@lucide/vue'
 import { content, type Attachment, type Chat } from './chat'
 import { workspace } from './context'
 import AttachmentView from './AttachmentView.vue'
+import ChatPrivacy from './ChatPrivacy.vue'
 const { live, people, portrait } = workspace()
 
 const props = defineProps<{ mode: 'details' | 'search'; chat: Chat }>()
@@ -85,6 +86,12 @@ onMounted(() => input.value?.focus())
           <i class="switch" />
         </button>
       </div>
+      <ChatPrivacy
+        v-if="live && chat.kind === 'direct' && !people[chat.id]?.isBot"
+        :key="chat.id"
+        :live="live"
+        :peer="chat.id"
+      />
       <h3 v-if="media.length" class="section-label">图片与文件</h3>
       <div v-if="live" class="live-files">
         <template v-for="row in chat.messages.slice().reverse()" :key="row.id">

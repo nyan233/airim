@@ -23,6 +23,7 @@ import { acquireDevice, forget, resume, type Resume } from './vault'
 function person(profile: Profile): Person {
   return {
     name: profile.name || '用户 ' + profile.id,
+    isBot: profile.isBot,
     signature: profile.signature,
     avatar: profile.avatarUrl,
   }
@@ -416,14 +417,38 @@ export class LiveSession {
     if (failed.length) this.state.issue = '请核对入群结果：' + failed.join('、')
     return chat
   }
+  async chatPrivacy(
+    peer?: string,
+    patch?: { shareReadReceipts?: boolean; e2ee?: boolean; inheritShareReadReceipts?: boolean; inheritE2ee?: boolean },
+  ) {
+    if (!peer) {
+      const { defaults } = patch
+        ? await this.core.rpc(user.method.setChatDefaults, patch)
+        : await this.core.rpc(user.method.getChatDefaults, {})
+      if (!defaults) throw new Error('未能获取私聊默认设置')
+      if (patch?.shareReadReceipts !== undefined) void this.sync()
+      return { ...defaults, shareReadReceiptsOverridden: false, e2eeOverridden: false }
+    }
+    const peerId = BigInt(peer)
+    const { preferences } = patch
+      ? await this.core.rpc(user.method.setConversationPreferences, { peerId, ...patch })
+      : await this.core.rpc(user.method.getConversationPreferences, { peerId })
+    if (!preferences) throw new Error('未能获取会话设置')
+    if (patch?.shareReadReceipts !== undefined || patch?.inheritShareReadReceipts) void this.sync()
+    return preferences
+  }
   async send(c: Chat, retry?: Message) {
     if (c.sending || this.stopped) return
     c.sending = true
     try {
-      if (retry) return await this.dispatch(c, retry.text, retry.attachment, retry)
       const draft = c.draft
-      for (const file of [...c.files]) {
+      const files = [...c.files]
+      if (!c.groupId) await this.core.requireRegularChat(BigInt(c.id))
+      if (this.stopped) return
+      if (retry) return await this.dispatch(c, retry.text, retry.attachment, retry)
+      for (const file of files) {
         if (this.stopped) return
+        if (file.removed) continue
         if (!file.resourceId) await this.media.upload(file)
         if (!file.resourceId || this.stopped || file.removed) return
         c.files.splice(c.files.indexOf(file), 1)
@@ -434,6 +459,8 @@ export class LiveSession {
         c.draft = ''
         await this.dispatch(c, draft.trim())
       }
+    } catch (e) {
+      this.report(e)
     } finally {
       c.sending = false
     }

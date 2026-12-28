@@ -45,6 +45,8 @@ export function explain(error: unknown, login = false) {
   }
   if (source === 'message' && code === MessageError.MESSAGE_FORBIDDEN)
     return '消息被拒收，请检查好友关系或群发言权限'
+  if (source === 'message' && code === MessageError.MESSAGE_E2EE_REQUIRED)
+    return '此会话已开启端到端加密，请使用桌面或手机客户端发送'
   if (source === 'message' && code === MessageError.MESSAGE_REVOKE_EXPIRED) return '已超过可撤回时间'
   if (source === 'client' || httpStatus >= 500) return '连接服务失败，请检查网络或网关配置'
   return message || '请求失败（' + source + ' ' + code + '）'

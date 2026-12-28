@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, provide, toRef, watch 
 import { liveKey, workspace } from './context'
 import type { LiveSession } from './core/session'
 import Directory from './Directory.vue'
+import ChatPrivacy from './ChatPrivacy.vue'
 import { Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound } from '@lucide/vue'
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
@@ -288,6 +289,7 @@ onUnmounted(() => {
           <i class="switch" />
         </button>
         <template v-if="live">
+          <ChatPrivacy :live="live" />
           <button class="setting" @click="live.sync">
             {{ live.state.syncing ? '正在同步…' : '同步消息和通讯录' }}
           </button>
