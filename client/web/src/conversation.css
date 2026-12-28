@@ -6,9 +6,9 @@
 .topic { font-size: 18px; line-height: 26px; gap: 6px }
 .status { font-size: 12px; color: var(--muted); line-height: 19px; gap: 6px; margin-top: 2px }
 .status i { width: 7px; height: 7px; border-radius: 50%; background: #23c286 }
-.participants { --avatar: 33px; padding-left: 10px }
+.participants { --avatar: 38px; padding-left: 10px }
 .participants > * { margin-left: -9px; border: 2px solid var(--surface) }
-.participants span { width: var(--avatar); height: var(--avatar); border-radius: 50%; line-height: 29px; color: var(--secondary); font-size: 12px; font-weight: 600; background: var(--soft) }
+.participants span { width: var(--avatar); height: var(--avatar); border-radius: 20%; line-height: calc(var(--avatar) - 4px); color: var(--secondary); font-size: 12px; font-weight: 600; background: var(--soft) }
 .head-actions { gap: 10px; margin-right: -6px }
 .head-actions::before { content: ''; height: 22px; width: 1px; background: var(--outline); margin-right: 3px }
 .conversation-title + .head-actions::before { display: none }
@@ -23,7 +23,7 @@
 .message.continuation { padding-left: calc(var(--avatar) + 12px); margin-top: 8px }
 .message.continuation.mine { padding-left: 0; padding-right: calc(var(--avatar) + 12px) }
 .message.highlight .media-wrap { box-shadow: 0 0 0 5px var(--ring); border-radius: 12px }
-.author { border-radius: 50% }
+.author { border-radius: 20% }
 .message-body { min-width: 0; max-width: min(72%, 690px); display: flex; flex-direction: column; align-items: flex-start }
 .continuation .message-body { max-width: min(80%, 690px) }
 .mine .message-body { align-items: flex-end }
@@ -122,5 +122,5 @@
 .tool-popover { bottom: calc(100% - 2px); left: 0; max-height: 42vh; overflow: auto }
 .emojis { display: grid; grid-template-columns: repeat(8,1fr); width: min(354px, 100%); padding: 9px }
 .emojis button { font-size: 21px; line-height: 38px; border-radius: 7px }
-.mentions { width: 172px; --avatar: 27px }
+.mentions { width: 172px; --avatar: 34px }
 .dropzone { position: absolute; inset: 12px; background: color-mix(in srgb, var(--surface) 95%, transparent); border: 2px dashed var(--brand); border-radius: 14px; color: var(--brand); z-index: 12; display: grid; place-items: center; font-size: 16px }

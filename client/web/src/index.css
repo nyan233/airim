@@ -10,7 +10,7 @@
   border-right: 1px solid var(--outline);
 }
 .profile, .portrait { position: relative; flex: none }
-.profile { border-radius: 50%; --avatar: 41px }
+.profile { border-radius: 20%; --avatar: 48px }
 .presence {
   position: absolute;
   bottom: 0;
@@ -108,7 +108,7 @@
   gap: 12px;
   margin: 0 0 2px;
   border-radius: 12px;
-  --avatar: 48px;
+  --avatar: 54px;
 }
 .chat-item:hover { background: var(--soft) }
 .chat-item.current { background: var(--selected) }
@@ -121,5 +121,5 @@
 .item-top .item-pin { transform: rotate(36deg); fill: currentColor; stroke-width: 1.4; color: var(--brand) }
 .item-summary { font-size: 13px; line-height: 19px; color: var(--muted); justify-content: space-between }
 .item-summary em { font-style: normal; color: var(--red) }
-.chat-item.hit { --avatar: 36px }
+.chat-item.hit { --avatar: 44px }
 .hit .item-summary { display: block }

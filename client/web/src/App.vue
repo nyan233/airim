@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, provide, toRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, provide, shallowRef, toRef, watch } from 'vue'
 import { liveKey, workspace } from './context'
 import type { LiveSession } from './core/session'
 import Directory from './Directory.vue'
 import ChatPrivacy from './ChatPrivacy.vue'
-import { Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound } from '@lucide/vue'
+import { Camera, Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound } from '@lucide/vue'
+import AvatarEditor from './AvatarEditor.vue'
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
 import Modal from './Modal.vue'
@@ -50,6 +51,22 @@ const titles = {
 }
 const dialog = ref<keyof typeof titles>()
 const profileId = ref('me')
+const avatarPicker = ref<HTMLInputElement>()
+const avatarFile = shallowRef<File>()
+const savingAvatar = ref(false)
+watch(dialog, () => {
+  avatarFile.value = undefined
+  savingAvatar.value = false
+})
+function pickAvatar() {
+  const input = avatarPicker.value!
+  if (input.files?.length) avatarFile.value = input.files[0]
+  input.value = ''
+}
+function closeModal() {
+  if (avatarFile.value) avatarFile.value = undefined
+  else dialog.value = undefined
+}
 const imageFile = ref<Attachment>()
 watch(
   () => imageFile.value?.removed,
@@ -192,6 +209,10 @@ onMounted(() => {
   pop()
 })
 onUnmounted(() => {
+  if (!live && people.me.avatar) {
+    URL.revokeObjectURL(people.me.avatar)
+    delete people.me.avatar
+  }
   narrowScreen.removeEventListener('change', viewportChanged)
   clearTimeout(noticeTimer)
   window.removeEventListener('keydown', keydown)
@@ -241,11 +262,27 @@ onUnmounted(() => {
     <Modal
       v-if="dialog"
       :key="dialog"
-      :title="dialog === 'image' ? imageFile!.name : titles[dialog]"
+      :title="avatarFile ? '更换头像' : dialog === 'image' ? imageFile!.name : titles[dialog]"
       :lightbox="dialog === 'image'"
-      @close="dialog = undefined"
+      :locked="savingAvatar"
+      @close="closeModal"
     >
-      <template v-if="dialog === 'image' && imageFile">
+      <input
+        v-if="dialog === 'profile' && profileId === 'me'"
+        ref="avatarPicker"
+        hidden
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif"
+        @change="pickAvatar"
+      />
+      <AvatarEditor
+        v-if="avatarFile"
+        :file="avatarFile"
+        @replace="avatarPicker?.click()"
+        @saving="savingAvatar = $event"
+        @close="closeModal"
+      />
+      <template v-else-if="dialog === 'image' && imageFile">
         <img class="full-image" :src="imageFile.url" :alt="imageFile.name" />
         <a class="primary" :href="imageFile.url" :download="imageFile.name">
           <Download :size="16" />
@@ -255,7 +292,11 @@ onUnmounted(() => {
       <Directory v-else-if="dialog === 'contacts' && live" :live="live" @open="direct" />
       <template v-else-if="dialog === 'profile'">
         <div class="person-card">
-          <img class="avatar" :src="portrait(profileId)" alt="" />
+          <button v-if="profileId === 'me'" class="edit-avatar" @click="avatarPicker?.click()">
+            <img class="avatar" :src="portrait(profileId)" alt="" />
+            <span><Camera :size="15" />更换头像</span>
+          </button>
+          <img v-else class="avatar" :src="portrait(profileId)" alt="" />
           <h2>{{ people[profileId].name }}</h2>
           <span v-if="live">
             {{ people[profileId].signature || (profileId === 'me' ? '我的账号' : 'AirIM 用户') }}

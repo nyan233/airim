@@ -34,11 +34,14 @@ dialog header .icon-btn { margin-right: -7px }
 dialog .hint { font-size: 12px; margin-top: 12px; border-top: 1px solid var(--outline); padding: 16px 0 0; text-align: left }
 .person-card { display: grid; justify-items: center; gap: 8px; margin: 8px 0 26px; color: var(--muted); font-size: 13px }
 .person-card h2 { color: var(--ink) }
-.person-card img { --avatar: 74px; margin-bottom: 8px }
+.person-card img { --avatar: 96px; margin-bottom: 8px }
+.edit-avatar { display: grid; justify-items: center; color: var(--brand); border-radius: 12px }
+.edit-avatar span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px }
+.edit-avatar:hover img { box-shadow: 0 0 0 3px var(--ring) }
 .lightbox { width: fit-content; max-width: 94vw; text-align: center }
 .full-image { width: auto; max-width: min(84vw,1100px); max-height: 61dvh; object-fit: contain; margin: 0 auto 16px; border-radius: 10px }
 .choice-list { margin: 10px 0 16px; max-height: 40dvh; overflow-y: auto }
-.choice { cursor: pointer; --avatar: 32px; min-height: 50px; padding: 0 7px; border-radius: 7px }
+.choice { cursor: pointer; --avatar: 40px; min-height: 54px; padding: 0 7px; border-radius: 7px }
 .choice input { opacity: 0; position: absolute }
 .choice .box { border: 1px solid var(--quiet); margin-left: auto; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px }
 .choice input:checked + .box { background: var(--primary); color: white; border-color: transparent }

@@ -28,7 +28,7 @@ main.login-page { background:linear-gradient(150deg,#ecf7f1,#f6f8f8 60%,#eaf6f2)
 .connection + .hint {padding:0 var(--gutter) 10px;text-align:left}
 .people-search .search-box {flex:1;min-width:0}
 .people-search .primary {height:38px}
-.friend-row {margin:4px 0;padding:8px;--avatar:34px}
+.friend-row {margin:4px 0;padding:8px;--avatar:44px}
 .friend-row>:nth-child(2) {flex:1}
 .friend-row small {display:block;font-size:12px;color:var(--muted);margin-top:3px}
 .new-actions {margin-bottom:16px;justify-content:space-between}
