@@ -349,12 +349,13 @@ class _ShellConversationListState extends State<ShellConversationList> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          textStyle: TextStyle(
-                            fontSize: 13,
-                            fontWeight: item == filter
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
+                          textStyle: Theme.of(context).textTheme.labelLarge!
+                              .copyWith(
+                                fontSize: 13,
+                                fontWeight: item == filter
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
                         ),
                         onPressed: () => setState(() => filter = item),
                         child: Row(

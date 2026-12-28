@@ -130,11 +130,16 @@ ThemeData airimTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
     ),
-    badgeTheme: const BadgeThemeData(
+    badgeTheme: BadgeThemeData(
       backgroundColor: AirColors.unread,
       textColor: Colors.white,
       largeSize: 18,
-      textStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      textStyle: TextStyle(
+        fontFamily: _fontFamily,
+        fontFamilyFallback: _fontFallback,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
@@ -151,6 +156,8 @@ ThemeData airimTheme({Brightness brightness = Brightness.light}) {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
+          fontFamily: _fontFamily,
+          fontFamilyFallback: _fontFallback,
           fontSize: 11,
           color: states.contains(WidgetState.selected)
               ? green
