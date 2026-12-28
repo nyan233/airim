@@ -18,6 +18,7 @@ import { Core } from './core'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
+import { uploadAvatar } from './transfer'
 import { acquireDevice, forget, resume, type Resume } from './vault'
 
 function person(profile: Profile): Person {
@@ -287,6 +288,13 @@ export class LiveSession {
       this.resolvingProfiles = false
     }
   }
+  async saveAvatar(png: Blob, requestId: string) {
+    const fileId = await uploadAvatar(this.core, png, requestId)
+    if (this.stopped) return
+    const profile = await this.core.setAvatar(fileId)
+    if (!this.stopped) this.state.people.me = person(profile)
+  }
+
   portrait(id: string) {
     const p = this.state.people[id]
     if (p?.avatar && /^https?:\/\//i.test(p.avatar)) return p.avatar

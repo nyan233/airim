@@ -1,5 +1,6 @@
-import { equals } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { media, Mode, EncryptionSchema, type Asset, type Encryption } from '../generated/media/api_pb'
+import { user } from '../generated/user/api_pb'
 import type { Core } from './core'
 import { hex } from './network'
 import { readBody } from './client'
@@ -97,6 +98,63 @@ function options(core: Core): RequestInit {
   }
 }
 
+async function putPart(
+  core: Core,
+  file: Blob,
+  link: string,
+  encrypt: Awaited<ReturnType<typeof frames>>,
+  part: number,
+  size: number,
+  progress?: Progress,
+) {
+  const url = objectURL(link, true)
+  const data = new Uint8Array(size)
+  for (let offset = 0; offset < size; offset += cipherChunk) {
+    const index = (part * partSize + offset) / cipherChunk
+    const bytes = await file.slice(index * plainChunk, (index + 1) * plainChunk).arrayBuffer()
+    if (progress && !progress(index * plainChunk)) return
+    data.set(await encrypt(index, new Uint8Array(bytes)), offset)
+  }
+  const response = await fetch(url, {
+    ...options(core),
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: data,
+  })
+  const etag = response.headers.get('ETag')
+  if (response.status !== 200 || !etag) throw new Error('上传中断，请重试')
+  return etag
+}
+
+async function completeUpload(core: Core, resourceId: string, uploadId: string, etags: string[]) {
+  const result = await core.rpc(media.method.completeUpload, { resourceId, uploadId, etags })
+  if (!result.asset?.ready || result.asset.resourceId !== resourceId) throw new Error('上传未完成，请重试')
+  return resourceId
+}
+
+// Profile photos use the user service's single-part grant, with the same framing
+// and object-origin checks as message attachments.
+export async function uploadAvatar(core: Core, png: Blob, requestId: string) {
+  if (png.type !== 'image/png' || !png.size || png.size > 5 * 1024 * 1024)
+    throw new Error('头像须为 5 MiB 以内的 PNG 图片')
+  const grant = await core.rpc(user.method.applyAvatarUpload, {
+    requestId,
+    size: BigInt(png.size),
+    mediaType: png.type,
+  })
+  const { avatarFileId, uploadId, aesKey, noncePrefix, contextId, plaintextChunkSize } = grant
+  if (!avatarFileId || !uploadId) throw new Error('头像上传信息无效')
+  // On retry the part may already be present. Let media check its receipt.
+  if (!grant.uploadUrl) return completeUpload(core, avatarFileId, uploadId, [])
+  if (grant.expiresAt <= now() || grant.expiresAt > grant.uploadDeadline)
+    throw new Error('头像上传授权已过期，请重试')
+  const encryption = create(EncryptionSchema, { version: 1, noncePrefix, contextId, plaintextChunkSize })
+  const encrypt = await frames(aesKey, encryption, png.size, 'encrypt')
+  const etag = await putPart(core, png, grant.uploadUrl, encrypt, 0, encryptedSize(png.size))
+  if (!etag) throw new Error('头像上传已取消')
+  return completeUpload(core, avatarFileId, uploadId, [etag])
+}
+
 export async function upload(
   core: Core,
   file: File,
@@ -148,31 +206,12 @@ export async function upload(
       grant.expiresAt > uploadDeadline
     )
       throw new Error('上传分片授权无效')
-    let etag = part.etag
-    if (!part.uploaded) {
-      const url = objectURL(part.uploadUrl, true)
-      const data = new Uint8Array(size)
-      for (let offset = 0; offset < size; offset += cipherChunk) {
-        const index = (i * partSize + offset) / cipherChunk
-        const bytes = await file.slice(index * plainChunk, (index + 1) * plainChunk).arrayBuffer()
-        if (!progress(index * plainChunk)) return
-        data.set(await encrypt(index, new Uint8Array(bytes)), offset)
-      }
-      const response = await fetch(url, {
-        ...options(core),
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: data,
-      })
-      etag = response.headers.get('ETag') ?? ''
-      if (response.status !== 200 || !etag) throw new Error('上传中断，请重试')
-    }
+    const etag = part.uploaded ? part.etag : await putPart(core, file, part.uploadUrl, encrypt, i, size, progress)
+    if (etag === undefined) return
     etags.push(etag)
     if (!progress(Math.min(file.size, (((i + 1) * partSize) / cipherChunk) * plainChunk))) return
   }
-  const result = await core.rpc(media.method.completeUpload, { resourceId, uploadId, etags })
-  if (!result.asset?.ready || result.asset.resourceId !== resourceId) throw new Error('上传未完成，请重试')
-  return resourceId
+  return completeUpload(core, resourceId, uploadId, etags)
 }
 
 type Resource = { resourceId: string; msgId: bigint; peerId?: bigint; groupId?: string }

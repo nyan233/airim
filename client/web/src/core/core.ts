@@ -178,6 +178,23 @@ export class Core {
     }
   }
 
+  setAvatar(avatarFileId: string) {
+    return this.serial(async () => {
+      const { profile } = await this.rpc(user.method.setAvatar, { avatarFileId })
+      if (
+        !this.state.session ||
+        !profile ||
+        profile.id !== this.state.ownerId ||
+        profile.avatarFileId !== avatarFileId ||
+        !profile.avatarUrl
+      )
+        throw new Error('头像保存结果无法确认，请刷新资料')
+      this.state.session.profile = profile
+      await this.save(this.state)
+      return profile
+    })
+  }
+
   applyContact(contactId: bigint) {
     return this.serial(async () => {
       const queue = this.state.pendingApplications
