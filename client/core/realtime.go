@@ -228,6 +228,9 @@ func newMQTTClient(ctx context.Context, auth *userpb.AuthResponse, lost chan<- e
 	if err != nil || broker.Host == "" || (broker.Scheme != "ws" && broker.Scheme != "wss") {
 		return nil, errors.New("invalid MQTT WebSocket URL")
 	}
+	if route.dns != nil && broker.Scheme == "wss" {
+		route.dns.setBroker(broker.Hostname())
+	}
 	password, err := connectauth.NewConnectPassword(auth.GetDeviceId(), auth.GetDeviceKey(), time.Now())
 	if err != nil {
 		return nil, err

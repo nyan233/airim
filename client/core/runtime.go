@@ -71,6 +71,9 @@ func NewRuntime(gateway *Gateway, options *RuntimeOptions) (*Runtime, error) {
 		return nil, err
 	}
 	r.network.base = gateway.http.Transport
+	if options != nil {
+		r.network.dns = r.newTencentDNS(options.TencentHTTPDNSToken)
+	}
 	local.http = &http.Client{
 		Transport:     &r.network,
 		Timeout:       gateway.http.Timeout,
@@ -174,6 +177,10 @@ func (r *Runtime) Close() error {
 		r.op.Lock()
 		defer r.op.Unlock()
 		r.network.replace(nil)
+		if d := r.network.dns; d != nil {
+			d.client.CloseIdleConnections()
+			d.direct.CloseIdleConnections()
+		}
 		close(r.events)
 		close(r.calls)
 	})

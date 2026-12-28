@@ -203,6 +203,28 @@ func (r *Runtime) ProxyAvatar(ctx context.Context, rawURL string) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
+	return downloadPublicImage(ctx, transport, u)
+}
+
+// HTTPDNSImageOrigin tells the native host which public images to route through Go.
+func (r *Runtime) HTTPDNSImageOrigin() string {
+	if d := r.network.dns; d != nil && d.objects != "" {
+		return "https://" + d.objects
+	}
+	return ""
+}
+
+// PublicImage lets native image widgets share the direct HTTPDNS route for
+// the pinned object service. ProxyAvatar remains strictly proxy-only.
+func (r *Runtime) PublicImage(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := avatarStorageURL(rawURL)
+	if err != nil || u.Scheme+"://"+u.Host != r.HTTPDNSImageOrigin() {
+		return nil, errors.New("invalid public image origin")
+	}
+	return downloadPublicImage(ctx, &r.network, u)
+}
+
+func downloadPublicImage(ctx context.Context, transport http.RoundTripper, u *url.URL) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err

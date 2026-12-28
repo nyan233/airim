@@ -47,12 +47,7 @@ func (r *Runtime) fileHTTP() *http.Client {
 
 var errGrantExpired = errors.New("文件访问授权已过期")
 
-func (r *Runtime) objectRequest(ctx context.Context, method, link string, data []byte) (*http.Request, error) {
-	u, e := url.Parse(link)
-	if e != nil || u.User != nil || u.Hostname() == "" || u.Fragment != "" || len(link) > 8192 {
-		return nil, errors.New("文件地址无效")
-	}
-	gateway, _ := url.Parse(r.endpoint)
+func (r *Runtime) storageOrigin(gateway *url.URL) string {
 	origin := r.objectOrigin
 	if origin == "" && gateway != nil {
 		if suffix, ok := strings.CutPrefix(gateway.Host, "im."); ok {
@@ -61,6 +56,16 @@ func (r *Runtime) objectRequest(ctx context.Context, method, link string, data [
 			origin = "https://" + ip.String() + ":9443"
 		}
 	}
+	return origin
+}
+
+func (r *Runtime) objectRequest(ctx context.Context, method, link string, data []byte) (*http.Request, error) {
+	u, e := url.Parse(link)
+	if e != nil || u.User != nil || u.Hostname() == "" || u.Fragment != "" || len(link) > 8192 {
+		return nil, errors.New("文件地址无效")
+	}
+	gateway, _ := url.Parse(r.endpoint)
+	origin := r.storageOrigin(gateway)
 	local := func(host string) bool { return host == "127.0.0.1" || host == "localhost" || host == "::1" }
 	dev := gateway != nil && local(gateway.Hostname()) && local(u.Hostname()) && gateway.Scheme == "http" && u.Scheme == "http"
 	if (!dev && (origin == "" || u.Scheme != "https")) || (origin != "" && origin != u.Scheme+"://"+u.Host) {

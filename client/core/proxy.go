@@ -20,11 +20,15 @@ import (
 type networkRoute struct {
 	base   http.RoundTripper
 	active atomic.Pointer[http.Transport]
+	dns    *tencentDNS
 }
 
 func (n *networkRoute) RoundTrip(req *http.Request) (*http.Response, error) {
 	if t := n.active.Load(); t != nil {
 		return t.RoundTrip(req)
+	}
+	if n.dns != nil && n.dns.handles(req) {
+		return n.dns.direct.RoundTrip(req)
 	}
 	if n.base != nil {
 		return n.base.RoundTrip(req)
@@ -122,6 +126,9 @@ func (r *Runtime) SetProxy(address string) error {
 		return ErrClosed
 	}
 	r.network.replace(next)
+	if d := r.network.dns; d != nil {
+		d.setProxy(next != nil)
+	}
 	r.signalLocked()
 	return nil
 }
