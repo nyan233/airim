@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -16,160 +15,167 @@ import '../core/social.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
+import 'chat_image_viewer.dart';
 import 'contact_profile.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
+typedef ImageActions = ({
+  VoidCallback? original,
+  VoidCallback? save,
+  String saveLabel,
+});
+typedef MessageFrame = Widget Function(Widget child, {ImageActions? image});
+
 class RichMessage extends StatelessWidget {
   final ChatModel model;
   final ConversationState conversation;
   final msg.Entry entry;
   final bool selectable;
+  // Stream blocks share their parent message's frame and context menu.
+  final MessageFrame? frame;
   const RichMessage({
     super.key,
     required this.model,
     required this.conversation,
     required this.entry,
     this.selectable = true,
+    this.frame,
   });
   @override
   Widget build(BuildContext context) {
+    final payload = model.privatePayload(conversation, entry);
+    final privateMedia = payload?['type'] == 'media';
+    Widget child;
     try {
-      if (entry.kind == msg.Kind.KIND_MULTI_BLOCK) {
-        return _StreamBubble(
-          key: ValueKey((
-            conversation.peerId,
-            conversation.groupId,
-            entry.msgId,
-          )),
-          model: model,
-          chat: conversation,
-          entry: entry,
-          selectable: selectable,
-        );
-      }
-      if (entry.content.hasCall() && entry.revokedAtMs == Int64.ZERO) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              entry.content.call.video
-                  ? Icons.videocam_outlined
-                  : Icons.call_outlined,
-              size: 19,
-            ),
-            const SizedBox(width: 8),
-            Flexible(child: Text(messageText(entry, context.l10n))),
-          ],
-        );
-      }
-      if (entry.content.hasContactCard()) {
-        final card = entry.content.contactCard;
-        if (entry.msgId == Int64.ZERO) {
-          final name =
-              model.profiles['${card.contactId}']?.name ?? card.userName;
-          return Text(context.l10n.cardPreview(name).trimRight());
+      if (entry.content.hasMedia() || privateMedia) {
+        // The download API requires a real server message ID.
+        if (entry.msgId != Int64.ZERO) {
+          return AttachmentBubble(
+            model: model,
+            conversation: conversation,
+            entry: entry,
+            privateAttachment: privateMedia
+                ? Attachment.parse(
+                    payload!,
+                    entry.content.encrypted.resourceIds,
+                  )
+                : null,
+            frame: frame,
+          );
         }
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => contactProfile(context, model, card.contactId),
-            child: SizedBox(
-              width: 236,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Avatar(card.userName, url: card.userAvatar),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              card.userName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (card.userSign.isNotEmpty)
-                              Text(
-                                card.userSign,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 18),
-                  Row(
-                    children: [
-                      Icon(Icons.badge_outlined, size: 15, color: muted),
-                      SizedBox(width: 6),
-                      Text(
-                        context.l10n.contactCard,
-                        style: TextStyle(color: muted, fontSize: 12),
-                      ),
-                      Spacer(),
-                      Icon(Icons.chevron_right, size: 16, color: muted),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      final payload = model.privatePayload(conversation, entry);
-      // The download API requires a real server message ID.
-      if (entry.msgId == Int64.ZERO &&
-          (entry.content.hasMedia() || payload?['type'] == 'media')) {
         final filename = payload?['name'] ?? entry.content.media.caption;
-        return Text(
+        child = Text(
           '${model.displayText(conversation, entry, context.l10n)} $filename'
               .trimRight(),
         );
+      } else {
+        child = _content(context, payload);
       }
-      if (payload?['type'] == 'media') {
-        return AttachmentBubble(
-          model: model,
-          conversation: conversation,
-          entry: entry,
-          privateAttachment: Attachment.parse(
-            payload!,
-            entry.content.encrypted.resourceIds,
-          ),
-        );
-      }
-      if (payload?['type'] == 'link') {
-        return LinkBubble(
-          link: msg.LinkContent.fromBuffer(
-            base64Decode(payload!['link'] as String),
-          ),
-        );
-      }
-      if (entry.content.hasMedia()) {
-        return AttachmentBubble(
-          model: model,
-          conversation: conversation,
-          entry: entry,
-        );
-      }
-      if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
     } catch (_) {
-      return Text(context.l10n.badAttachment);
+      child = Text(context.l10n.badAttachment);
     }
+    return frame?.call(child) ?? child;
+  }
+
+  Widget _content(BuildContext context, Map<String, dynamic>? payload) {
+    if (entry.kind == msg.Kind.KIND_MULTI_BLOCK) {
+      return _StreamBubble(
+        key: ValueKey((conversation.peerId, conversation.groupId, entry.msgId)),
+        model: model,
+        chat: conversation,
+        entry: entry,
+        selectable: selectable,
+      );
+    }
+    if (entry.content.hasCall() && entry.revokedAtMs == Int64.ZERO) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            entry.content.call.video
+                ? Icons.videocam_outlined
+                : Icons.call_outlined,
+            size: 19,
+          ),
+          const SizedBox(width: 8),
+          Flexible(child: Text(messageText(entry, context.l10n))),
+        ],
+      );
+    }
+    if (entry.content.hasContactCard()) {
+      final card = entry.content.contactCard;
+      if (entry.msgId == Int64.ZERO) {
+        final name = model.profiles['${card.contactId}']?.name ?? card.userName;
+        return Text(context.l10n.cardPreview(name).trimRight());
+      }
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => contactProfile(context, model, card.contactId),
+          child: SizedBox(
+            width: 236,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Avatar(card.userName, url: card.userAvatar),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            card.userName,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (card.userSign.isNotEmpty)
+                            Text(
+                              card.userSign,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                Row(
+                  children: [
+                    Icon(Icons.badge_outlined, size: 15, color: muted),
+                    SizedBox(width: 6),
+                    Text(
+                      context.l10n.contactCard,
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                    Spacer(),
+                    Icon(Icons.chevron_right, size: 16, color: muted),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (payload?['type'] == 'link') {
+      return LinkBubble(
+        link: msg.LinkContent.fromBuffer(
+          base64Decode(payload!['link'] as String),
+        ),
+      );
+    }
+    if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
     final text = model.displayText(conversation, entry, context.l10n);
     const style = TextStyle(fontSize: 15, height: 1.5);
     return selectable
@@ -270,12 +276,14 @@ class AttachmentBubble extends StatefulWidget {
   final ConversationState conversation;
   final msg.Entry entry;
   final Attachment? privateAttachment;
+  final MessageFrame? frame;
   const AttachmentBubble({
     super.key,
     required this.model,
     required this.conversation,
     required this.entry,
     this.privateAttachment,
+    this.frame,
   });
   @override
   State<AttachmentBubble> createState() => _AttachmentBubbleState();
@@ -288,6 +296,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   bool loading = true, busy = false;
   double progress = 0;
   String? error;
+  DialogRoute<void>? viewer;
   @override
   void initState() {
     super.initState();
@@ -295,7 +304,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Future<void> cleanPrivate(File? value) async {
-    if (widget.privateAttachment != null && value != null) {
+    if (attachment?.key != null && value != null) {
       try {
         await value.delete();
         if (value.parent.path.contains('airim-private-media-')) {
@@ -307,6 +316,12 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
 
   @override
   void dispose() {
+    final route = viewer;
+    if (route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
     unawaited(cleanPrivate(file));
     super.dispose();
   }
@@ -332,9 +347,12 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           return;
         }
         if (value.key != null) {
-          image = await downloaded.readAsBytes();
-          await cleanPrivate(downloaded);
-          file = null;
+          try {
+            image = await downloaded.readAsBytes();
+          } finally {
+            await cleanPrivate(downloaded);
+            file = null;
+          }
         }
       }
     } catch (e) {
@@ -344,7 +362,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     }
   }
 
-  Future<File> download() async {
+  Future<File> download({ValueChanged<double>? onProgress}) async {
+    if (!mounted) throw ClientIssue.chatClosed;
+    final route = viewer;
     if (widget.privateAttachment != null &&
         file != null &&
         await file!.exists()) {
@@ -354,11 +374,13 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       widget.conversation,
       widget.entry,
       attachment!,
-      progress: (v) {
-        if (mounted) setState(() => progress = v);
-      },
+      progress:
+          onProgress ??
+          (v) {
+            if (mounted) setState(() => progress = v);
+          },
     );
-    if (!mounted) {
+    if (!mounted || (route != null && !route.isActive)) {
       await cleanPrivate(value);
       throw ClientIssue.chatClosed;
     }
@@ -366,82 +388,58 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     return value;
   }
 
-  Future<void> open({bool save = false, BuildContext? shareAnchor}) async {
-    if (busy) return;
+  Future<void> open({
+    bool save = false,
+    bool original = false,
+    BuildContext? shareAnchor,
+  }) async {
+    final a = attachment;
+    if (!mounted || busy || loading || a == null) return;
     setState(() {
       busy = true;
       error = null;
       progress = 0;
     });
     try {
-      if (save && usesMobileMediaPicker) {
-        final source = await download();
-        if (!mounted) return;
-        final origin = shareAnchor != null && shareAnchor.mounted
-            ? shareOrigin(shareAnchor)
-            : shareOrigin(context);
-        await shareAttachmentFile(
-          source,
-          filename: attachment!.filename,
-          mime: attachment!.mime,
-          origin: origin,
+      if (save) {
+        final saved = await exportAttachment(
+          shareAnchor ?? context,
+          a,
+          download,
         );
-      } else if (save) {
-        final location = await getSaveLocation(
-          suggestedName: attachment!.filename,
-        );
-        if (location == null) return;
-        final source = await download();
-        await XFile(source.path).saveTo(location.path);
-        if (mounted) {
+        if (mounted && saved) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(context.l10n.fileSaved)));
         }
+      } else if (a.kind == msg.Kind.KIND_IMAGE) {
+        final preview = imageProvider(a);
+        final route = DialogRoute<void>(
+          context: context,
+          builder: (_) => ChatImageViewer(
+            attachment: a,
+            preview: preview,
+            showOriginal: original || a.thumbnailUrl.isEmpty,
+            download: (progress) => download(onProgress: progress),
+          ),
+        );
+        viewer = route;
+        await Navigator.of(context).push(route);
+        viewer = null;
       } else {
         final source = await download();
         if (!mounted) return;
-        if (attachment!.kind == msg.Kind.KIND_IMAGE) {
-          await showDialog<void>(
-            context: context,
-            builder: (ctx) => Dialog(
-              child: Stack(
-                children: [
-                  InteractiveViewer(
-                    child: Image.file(
-                      source,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Text(context.l10n.imageDecodeFailed),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        } else {
-          await showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => usesMobilePlayback
-                ? MobilePlaybackDialog(
-                    file: source,
-                    filename: attachment!.filename,
-                    isVideo: attachment!.kind == msg.Kind.KIND_VIDEO,
-                  )
-                : PlaybackDialog(file: source, attachment: attachment!),
-          );
-        }
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => usesMobilePlayback
+              ? MobilePlaybackDialog(
+                  file: source,
+                  filename: a.filename,
+                  isVideo: a.kind == msg.Kind.KIND_VIDEO,
+                )
+              : PlaybackDialog(file: source, attachment: a),
+        );
       }
     } catch (e) {
       if (mounted) setState(() => error = context.l10n.errorText(e));
@@ -454,11 +452,26 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     }
   }
 
-  Widget thumbnail(Attachment a) {
+  ImageProvider? imageProvider(Attachment a) {
+    if (a.thumbnailUrl.isEmpty || a.key != null) {
+      final ImageProvider local;
+      if (image != null) {
+        local = MemoryImage(image!);
+      } else if (file != null && a.key == null) {
+        local = FileImage(file!);
+      } else {
+        return null;
+      }
+      return ResizeImage(
+        local,
+        width: 600,
+        height: 600,
+        policy: ResizeImagePolicy.fit,
+      );
+    }
     final uri = Uri.tryParse(a.thumbnailUrl);
     final proxy = ProxyScope.of(context);
     final address = proxy?.notifier?.value.address ?? '';
-    const fallback = Icon(Icons.broken_image_outlined);
     if (uri == null ||
         !['https', 'http'].contains(uri.scheme) ||
         uri.host.isEmpty ||
@@ -466,11 +479,17 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         uri.hasQuery ||
         uri.hasFragment ||
         (address.isNotEmpty && proxy?.core == null)) {
-      return fallback;
+      return null;
     }
-    final ImageProvider provider = address.isEmpty
+    return address.isEmpty
         ? NetworkImage(a.thumbnailUrl)
         : ProxyAvatarImage(proxy!.core!, address, a.thumbnailUrl);
+  }
+
+  Widget videoThumbnail(Attachment a) {
+    final provider = imageProvider(a);
+    const fallback = Icon(Icons.broken_image_outlined);
+    if (provider == null) return fallback;
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Material(
@@ -487,12 +506,11 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => fallback,
               ),
-              if (a.kind == msg.Kind.KIND_VIDEO)
-                const CircleAvatar(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
-                  child: Icon(Icons.play_arrow),
-                ),
+              const CircleAvatar(
+                backgroundColor: Colors.black54,
+                foregroundColor: Colors.white,
+                child: Icon(Icons.play_arrow),
+              ),
             ],
           ),
         ),
@@ -500,10 +518,121 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     );
   }
 
+  Widget photo(Attachment? a) {
+    final provider = a == null ? null : imageProvider(a);
+    final enabled = !loading && !busy && a != null;
+    final pending = SizedBox(
+      width: 96,
+      height: 88,
+      child: Center(
+        child: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            semanticsLabel: context.l10n.loadingAttachment,
+          ),
+        ),
+      ),
+    );
+    const fallback = SizedBox(
+      width: 96,
+      height: 88,
+      child: Icon(Icons.broken_image_outlined, color: muted),
+    );
+    final child = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (loading)
+          pending
+        else if (a != null)
+          Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(9),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: enabled ? () => open() : null,
+              child: Semantics(
+                label: context.l10n.previewImage,
+                button: true,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (provider == null)
+                      SizedBox(
+                        width: 96,
+                        height: 88,
+                        child: Icon(
+                          a.thumbnailUrl.isEmpty
+                              ? Icons.image_outlined
+                              : Icons.broken_image_outlined,
+                          color: muted,
+                          size: 32,
+                        ),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: 280,
+                          maxHeight: 220,
+                        ),
+                        child: Image(
+                          image: provider,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                          frameBuilder: (_, child, frame, _) =>
+                              frame == null ? pending : child,
+                          errorBuilder: (_, _, _) => fallback,
+                        ),
+                      ),
+                    if (busy && viewer == null)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: Colors.black38,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              value: progress > 0 ? progress : null,
+                              color: Colors.white,
+                              semanticsLabel: context.l10n.downloadProgress,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (error != null) ...[
+          Text(
+            error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          TextButton(
+            onPressed: busy ? null : load,
+            child: Text(context.l10n.retry),
+          ),
+        ],
+      ],
+    );
+    return widget.frame?.call(
+          child,
+          image: (
+            original: enabled ? () => open(original: true) : null,
+            save: enabled ? () => open(save: true) : null,
+            saveLabel: saveLabel(context),
+          ),
+        ) ??
+        child;
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = attachment;
-    return SizedBox(
+    if ((widget.privateAttachment?.kind ?? widget.entry.kind) ==
+        msg.Kind.KIND_IMAGE) {
+      return photo(a);
+    }
+    final child = SizedBox(
       width: 280,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -519,40 +648,8 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           if (a != null) ...[
             if (a.thumbnailUrl.isNotEmpty &&
                 a.key == null &&
-                (a.kind == msg.Kind.KIND_IMAGE ||
-                    a.kind == msg.Kind.KIND_VIDEO))
-              thumbnail(a)
-            else if (a.kind == msg.Kind.KIND_IMAGE &&
-                (image != null || file != null))
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: busy ? null : () => open(),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: image != null
-                        ? Image.memory(
-                            image!,
-                            width: 280,
-                            height: 180,
-                            fit: BoxFit.contain,
-                            cacheWidth: 600,
-                            errorBuilder: (_, _, _) =>
-                                Text(context.l10n.saveToView),
-                          )
-                        : Image.file(
-                            file!,
-                            width: 280,
-                            height: 180,
-                            fit: BoxFit.contain,
-                            cacheWidth: 600,
-                            errorBuilder: (_, _, _) =>
-                                Text(context.l10n.saveToView),
-                          ),
-                  ),
-                ),
-              )
+                a.kind == msg.Kind.KIND_VIDEO)
+              videoThumbnail(a)
             else
               Row(
                 children: [
@@ -561,8 +658,6 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                         ? Icons.audiotrack
                         : a.kind == msg.Kind.KIND_VIDEO
                         ? Icons.movie_outlined
-                        : a.kind == msg.Kind.KIND_IMAGE
-                        ? Icons.image_outlined
                         : Icons.insert_drive_file_outlined,
                     size: 27,
                     color: green,
@@ -602,16 +697,8 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                 if (a.kind != msg.Kind.KIND_FILE)
                   TextButton.icon(
                     onPressed: busy || loading ? null : () => open(),
-                    icon: Icon(
-                      a.kind == msg.Kind.KIND_IMAGE
-                          ? Icons.zoom_in
-                          : Icons.play_arrow,
-                    ),
-                    label: Text(
-                      a.kind == msg.Kind.KIND_IMAGE
-                          ? context.l10n.originalImage
-                          : context.l10n.play,
-                    ),
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(context.l10n.play),
                   ),
                 Builder(
                   builder: (anchor) => TextButton.icon(
@@ -623,11 +710,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           ? Icons.ios_share
                           : Icons.download_outlined,
                     ),
-                    label: Text(
-                      usesMobileMediaPicker
-                          ? context.l10n.shareOrSave
-                          : context.l10n.saveAs,
-                    ),
+                    label: Text(saveLabel(context)),
                   ),
                 ),
               ],
@@ -648,6 +731,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         ],
       ),
     );
+    return widget.frame?.call(child) ?? child;
   }
 }
 

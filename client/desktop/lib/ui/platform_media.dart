@@ -1,14 +1,65 @@
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../core/media_transfers.dart';
+import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 
 bool get usesMobileMediaPicker => Platform.isAndroid || Platform.isIOS;
+
+String saveLabel(BuildContext context) =>
+    usesMobileMediaPicker ? context.l10n.shareOrSave : context.l10n.saveAs;
+
+/// Always export the authorized original, never the public thumbnail.
+/// Only desktop saves have a confirmed destination.
+Future<bool> exportAttachment(
+  BuildContext anchor,
+  Attachment attachment,
+  Future<File> Function() original,
+) async {
+  if (attachment.key != null && attachment.kind == msg.Kind.KIND_IMAGE) {
+    final confirmed = await showDialog<bool>(
+      context: anchor,
+      builder: (context) => AlertDialog(
+        content: Text(context.l10n.privateImageExport),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(saveLabel(context)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !anchor.mounted) return false;
+  }
+  if (usesMobileMediaPicker) {
+    final file = await original();
+    if (!anchor.mounted) return false;
+    await shareAttachmentFile(
+      file,
+      filename: attachment.filename,
+      mime: attachment.mime,
+      origin: shareOrigin(anchor),
+    );
+    return false;
+  }
+  final location = await getSaveLocation(suggestedName: attachment.filename);
+  if (location == null || !anchor.mounted) return false;
+  final source = await original();
+  if (!anchor.mounted) return false;
+  await XFile(source.path).saveTo(location.path);
+  return true;
+}
 
 enum MediaSource { album, files }
 

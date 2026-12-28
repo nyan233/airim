@@ -247,6 +247,13 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   Widget build(BuildContext context) {
     final messages = m.chatRows(c);
+    // In this reversed list a new message shifts every visible row. Keep an
+    // open viewer attached to its message until that message actually leaves.
+    late final rowIndex = {
+      for (var i = 0; i < messages.length; i++)
+        if (messages[i].failure == null)
+          ValueKey(messages[i].entry.msgId): messages.length - 1 - i,
+    };
     final hasMoreHistory =
         m.historyMore[conversationKey(c.peerId, c.groupId)] != false;
     final pending = m.state.pendingSends
@@ -395,6 +402,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     )
                   : ListView.builder(
                       reverse: true,
+                      findChildIndexCallback: (key) => rowIndex[key],
                       padding: EdgeInsets.symmetric(
                         horizontal: horizontalPadding,
                         vertical: 16,
@@ -739,7 +747,11 @@ class _ConversationPaneState extends State<ConversationPane> {
     ],
   );
 
-  Future<void> messageActions(msg.Entry entry, Offset offset) async {
+  Future<void> messageActions(
+    msg.Entry entry,
+    Offset offset, {
+    ImageActions? image,
+  }) async {
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
     final position = overlay.globalToLocal(offset);
@@ -752,12 +764,27 @@ class _ConversationPaneState extends State<ConversationPane> {
         overlay.size,
       ),
       items: [
+        if (image != null) ...[
+          PopupMenuItem(
+            value: 'original',
+            enabled: image.original != null,
+            child: Text(context.l10n.originalImage),
+          ),
+          PopupMenuItem(
+            value: 'save',
+            enabled: image.save != null,
+            child: Text(image.saveLabel),
+          ),
+          const PopupMenuDivider(),
+        ],
         PopupMenuItem(value: 'copy', child: Text(context.l10n.copy)),
         if (entry.senderId == model.myId && entry.msgId > Int64.ZERO)
           PopupMenuItem(value: 'revoke', child: Text(context.l10n.recall)),
       ],
     );
     if (!mounted) return;
+    if (choice == 'original') image?.original?.call();
+    if (choice == 'save') image?.save?.call();
     if (choice == 'copy') {
       await Clipboard.setData(
         ClipboardData(
@@ -820,30 +847,36 @@ class _ConversationPaneState extends State<ConversationPane> {
                   : context.l10n.userId(e.senderId));
     const avatarSize = 44.0;
     final oppositeMargin = widget.mobile ? 16.0 : 24.0;
-    final content = GestureDetector(
-      onSecondaryTapUp: (details) => messageActions(e, details.globalPosition),
-      onLongPressStart: widget.mobile
-          ? (details) => messageActions(e, details.globalPosition)
-          : null,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: max(
-            0,
-            min(480, rowWidth - avatarSize - 9 - oppositeMargin),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: mine ? outgoingSurface : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: mine ? null : Border.all(color: chromeLine),
-        ),
-        child: RichMessage(
-          key: ValueKey((e.msgId, e.clientMsgId, e.content.encrypted.protocol)),
-          model: m,
-          conversation: c,
-          entry: e,
-          selectable: !widget.mobile,
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: max(0, min(480, rowWidth - avatarSize - 9 - oppositeMargin)),
+      ),
+      child: RichMessage(
+        key: ValueKey((e.msgId, e.clientMsgId, e.content.encrypted.protocol)),
+        model: m,
+        conversation: c,
+        entry: e,
+        selectable: !widget.mobile,
+        frame: (child, {image}) => GestureDetector(
+          onSecondaryTapUp: (d) =>
+              messageActions(e, d.globalPosition, image: image),
+          onLongPressStart: widget.mobile
+              ? (d) => messageActions(e, d.globalPosition, image: image)
+              : null,
+          child: image != null
+              ? child
+              : Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mine ? outgoingSurface : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: mine ? null : Border.all(color: chromeLine),
+                  ),
+                  child: child,
+                ),
         ),
       ),
     );
@@ -904,6 +937,7 @@ class _ConversationPaneState extends State<ConversationPane> {
       ),
     );
     return Padding(
+      key: failure == null ? ValueKey(e.msgId) : null,
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         mainAxisAlignment: mine
