@@ -25,11 +25,20 @@ const _filename = '桌面端会话交互与窄窗口布局验收记录及补充�
 
 class _PolishCore extends FakeCore {
   bool failProfile = false;
+  final memberRequests = <group.ListMembersRequest>[];
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
     final profile = snapshot.session.profile;
     switch (route) {
+      case 'group/ListMembers':
+        memberRequests.add(input as group.ListMembersRequest);
+        return group.MembersResponse(
+          members: [
+            for (final id in [7, 17, 21, 42]) group.Member(userId: Int64(id)),
+          ],
+          nextUserId: Int64(42),
+        ).writeToBuffer();
       case 'user/GetMyProfile':
         return user.MyProfileResponse(
           account: 'linjian',
@@ -185,7 +194,7 @@ Future<_PolishCore> _mount(WidgetTester tester, {bool compact = false}) async {
       ),
     ]
     ..groups = [
-      group.Group(groupId: 'studio', name: '产品工作室'),
+      group.Group(groupId: 'studio', name: '产品工作室', memberCount: Int64(6)),
       group.Group(groupId: 'books', name: '周末读书会'),
     ];
   model.profiles.addAll({
@@ -213,6 +222,23 @@ Future<_PolishCore> _mount(WidgetTester tester, {bool compact = false}) async {
 Finder _key(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  testWidgets(
+    'wide group header requests at most four members once and leaves out self',
+    (t) async {
+      final core = await _mount(t);
+      final model = t.widget<AirimApp>(find.byType(AirimApp)).model!;
+      model.selected = 'g:studio';
+      await t.enterText(_key('shell-search'), '产品');
+      await t.pumpAndSettle();
+      expect(find.text('6 位成员'), findsOneWidget);
+      expect(find.text('+3'), findsOneWidget);
+      await t.enterText(_key('message-input'), '草稿');
+      await t.pumpAndSettle();
+      expect(core.memberRequests.single.limit, 4);
+      expect(core.memberRequests.single.groupId, 'studio');
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
   testWidgets(
     'Filters use unread conversations and pins without opening or marking chats',
     (t) async {

@@ -366,6 +366,14 @@ class _ConversationPaneState extends State<ConversationPane> {
                       listenable: draft,
                       builder: (_, _) => conversationMenu(),
                     ),
+                  if (!widget.mobile && box.maxWidth >= 580 && memberCount > 1)
+                    _GroupPortraits(
+                      key: ValueKey((m, m.myId, c.groupId, memberCount)),
+                      model: m,
+                      groupId: c.groupId,
+                      count: memberCount,
+                      onInvite: widget.onInvite,
+                    ),
                   if (!widget.mobile && (c.groupId.isNotEmpty || isBot))
                     IconButton(
                       onPressed: robots,
@@ -1255,6 +1263,97 @@ class _ConversationPaneState extends State<ConversationPane> {
       ),
     );
   }
+}
+
+// Fetch one small page for the header. The invite dialog still loads the
+// complete membership list to exclude everyone already in the group.
+class _GroupPortraits extends StatefulWidget {
+  const _GroupPortraits({
+    required super.key,
+    required this.model,
+    required this.groupId,
+    required this.count,
+    required this.onInvite,
+  });
+  final ChatModel model;
+  final String groupId;
+  final int count;
+  final VoidCallback onInvite;
+
+  @override
+  State<_GroupPortraits> createState() => _GroupPortraitsState();
+}
+
+class _GroupPortraitsState extends State<_GroupPortraits> {
+  late final members = widget.model.groupMemberPreview(widget.groupId);
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Int64>>(
+    future: members,
+    builder: (context, snapshot) {
+      final ids = snapshot.data;
+      // The count, invitation and bot actions remain available offline.
+      if (ids == null || ids.isEmpty) return const SizedBox.shrink();
+      final profiles = widget.model.profiles;
+      final remaining = widget.count - ids.length;
+      final portraits = [
+        for (final id in ids)
+          Avatar(
+            profiles['$id']?.name ?? context.l10n.userId(id),
+            size: 34,
+            url: profiles['$id']?.avatarUrl,
+          ),
+        if (remaining > 0)
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: context.air.soft,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(
+              remaining > 99 ? '99+' : '+$remaining',
+              style: TextStyle(fontSize: 12, color: context.air.secondary),
+            ),
+          ),
+      ];
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: context.l10n.inviteMembers,
+            child: InkWell(
+              onTap: widget.onInvite,
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: (portraits.length - 1) * 29.0 + 38,
+                height: 38,
+                child: Stack(
+                  children: [
+                    for (final (index, avatar) in portraits.indexed)
+                      Positioned(
+                        left: index * 29.0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.air.surface,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: avatar,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22, child: VerticalDivider(width: 32)),
+        ],
+      );
+    },
+  );
 }
 
 class _MessageHover extends StatefulWidget {

@@ -939,6 +939,20 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
+  Future<List<Int64>> groupMemberPreview(String groupId) async {
+    final self = myId;
+    final page = await call(
+      'group/ListMembers',
+      group.ListMembersRequest(groupId: groupId, limit: 4),
+      group.MembersResponse.fromBuffer,
+    );
+    return page.members
+        .map((m) => m.userId)
+        .where((id) => id != self)
+        .take(3)
+        .toList();
+  }
+
   Future<Set<Int64>> groupMemberIds(String groupId) async {
     final ids = <Int64>{};
     var after = Int64.ZERO;
