@@ -20,6 +20,7 @@ import (
 	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
+	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
@@ -303,23 +304,28 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 }
 
 func previewJPEG(im image.Image) []byte {
+	const maxEdge = 512
 	b := im.Bounds()
-	w, h := b.Dx(), b.Dy()
-	long := max(192, w, h)
-	out := image.NewRGBA(image.Rect(0, 0, max(1, w*192/long), max(1, h*192/long)))
-	for y := 0; y < out.Rect.Dy(); y++ {
-		for x := 0; x < out.Rect.Dx(); x++ {
-			out.Set(x, y, im.At(b.Min.X+x*w/out.Rect.Dx(), b.Min.Y+y*h/out.Rect.Dy()))
-		}
+	if long := max(b.Dx(), b.Dy()); long > maxEdge {
+		scale := func(n int) int { return max(1, (n*maxEdge+long/2)/long) }
+		out := image.NewRGBA(image.Rect(0, 0, scale(b.Dx()), scale(b.Dy())))
+		draw.CatmullRom.Scale(out, out.Bounds(), im, b, draw.Src, nil)
+		im = out
 	}
 	var buf bytes.Buffer
-	if jpeg.Encode(&buf, out, &jpeg.Options{Quality: 78}) != nil {
+	if jpeg.Encode(&buf, im, &jpeg.Options{Quality: 90}) != nil {
 		return nil
 	}
 	return buf.Bytes()
 }
+
 func (s *Server) thumbnail(ctx context.Context, id string, b []byte) (string, error) {
-	g, e := s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{Scope: "im", ApplyToken: s.applyToken, Internal: true, Purpose: "thumbnail", RequestId: "thumb-" + id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg"})
+	// Storage binds an upload to its byte count. Keep retries stable within
+	// this rendition and leave the old 192px object available at its own URL.
+	g, e := s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{
+		Scope: "im", ApplyToken: s.applyToken, Internal: true, Purpose: "thumbnail",
+		RequestId: "thumb-v2-" + id, ExpectedBytes: int64(len(b)), MediaType: "image/jpeg",
+	})
 	if e != nil {
 		return "", e
 	}
