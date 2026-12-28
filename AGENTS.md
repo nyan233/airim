@@ -16,6 +16,8 @@ airim 是一个开源即时通讯（IM）项目，采用单仓库（monorepo）�
 
 - 配置项目开发环境前，先查看本机的 `env/README.md`（如有）。新增的机器专用配置、SSH 连接信息和本地脚本统一放在仓库根目录的 `env/` 下，使用说明也写在该目录内。
 - `env/` 仅供本机使用。写入前用 `git check-ignore -v -- env/<文件路径>` 确认已忽略，提交前用 `git ls-files -- env/` 确认没有跟踪文件。不要强制添加、推送或随部署包上传该目录。
+- 移动端和桌面端的 [DNS 打包配置](client/README.md#原生客户端-dns-配置)单独放在仓库根目录 `.env/airim-native.json`。在 `client/desktop/` 下构建时用 `--dart-define-from-file=../../.env/airim-native.json`。目标部署的网关和对象存储地址按本机 `env/README.md` 中的打包说明设置。未指定解析配置时默认使用系统 DNS。
+- 写入前用 `git check-ignore -v -- .env/airim-native.json` 确认已忽略，提交前用 `git ls-files -- .env/ env/` 确认无跟踪文件。不得输出配置内容、提交或上传 `.env/`。安装包中可提取解析凭据，含凭据的构建产物仅限本地使用，不得上传到云端。
 - 凭据优先使用系统凭据存储或本机加密。不要把密码、私钥、令牌写入受版本控制的文件、命令行参数或日志。
 
 ## 后端

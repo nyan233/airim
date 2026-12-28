@@ -126,7 +126,7 @@ Android、iOS 和桌面客户端默认使用系统 DNS，不预设公共 DoH 服
 
 DoH 需要支持 [RFC 8484](https://www.rfc-editor.org/rfc/rfc8484.html) 的 HTTPS 端点，使用 POST 和 `application/dns-message`。请填写完整 URL，保留服务商指定的路径和端口。只提供 JSON 的接口或带 `{?dns}` 的 GET 模板无法直接使用。端点域名由系统 DNS 解析，使用 IP 地址时证书必须覆盖该 IP。解析服务可以看到查询的域名，请选用可信且在目标网络可达的服务。
 
-在仓库根目录执行 `git check-ignore -v -- env/airim-native.json` 确认文件已忽略，再在本机创建该文件。下例中的网关和 DoH URL 都是占位地址，需要替换后使用。删除第二项或留空即可恢复系统 DNS。
+在仓库根目录执行 `git check-ignore -v -- .env/airim-native.json` 确认文件已忽略，再在本机创建该文件。下例中的网关和 DoH URL 都是占位地址，需要替换后使用。删除第二项或留空即可恢复系统 DNS。
 
 ```json
 {
@@ -140,11 +140,11 @@ DoH 需要支持 [RFC 8484](https://www.rfc-editor.org/rfc/rfc8484.html) 的 HTT
 在 `client/desktop/` 下按目标平台选择一条命令。更改配置后需要重新构建客户端。
 
 ```sh
-flutter run --dart-define-from-file=../../env/airim-native.json
-bash tool/build_android.sh --dart-define-from-file=../../env/airim-native.json
-bash tool/build_ios.sh --release --dart-define-from-file=../../env/airim-native.json
-./tool/build_windows.ps1 --dart-define-from-file=../../env/airim-native.json
-bash tool/build_macos.sh --dart-define-from-file=../../env/airim-native.json
+flutter run --dart-define-from-file=../../.env/airim-native.json
+bash tool/build_android.sh --dart-define-from-file=../../.env/airim-native.json
+bash tool/build_ios.sh --release --dart-define-from-file=../../.env/airim-native.json
+./tool/build_windows.ps1 --dart-define-from-file=../../.env/airim-native.json
+bash tool/build_macos.sh --dart-define-from-file=../../.env/airim-native.json
 ```
 
 两种解析方式共用以下连接和缓存策略。解析配置和结果不写进设备快照。
