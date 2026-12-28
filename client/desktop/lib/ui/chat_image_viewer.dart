@@ -10,6 +10,7 @@ import 'platform_media.dart';
 class ChatImageViewer extends StatefulWidget {
   final Attachment attachment;
   final ImageProvider? preview;
+  final ImageProvider? original;
   final bool showOriginal;
   final Future<File> Function(ValueChanged<double> progress) download;
 
@@ -17,6 +18,7 @@ class ChatImageViewer extends StatefulWidget {
     super.key,
     required this.attachment,
     required this.preview,
+    this.original,
     required this.showOriginal,
     required this.download,
   });
@@ -26,7 +28,7 @@ class ChatImageViewer extends StatefulWidget {
 }
 
 class _ChatImageViewerState extends State<ChatImageViewer> {
-  File? original;
+  ImageProvider? original;
   bool busy = false;
   double? progress;
   String? feedback;
@@ -34,7 +36,10 @@ class _ChatImageViewerState extends State<ChatImageViewer> {
   @override
   void initState() {
     super.initState();
-    if (widget.showOriginal || widget.preview == null) load();
+    original = widget.original;
+    if (original == null && (widget.showOriginal || widget.preview == null)) {
+      load();
+    }
   }
 
   Future<File> fetch() async {
@@ -42,7 +47,7 @@ class _ChatImageViewerState extends State<ChatImageViewer> {
       if (mounted) setState(() => progress = value);
     });
     if (!mounted) throw ClientIssue.chatClosed;
-    setState(() => original = file);
+    setState(() => original = FileImage(file));
     return file;
   }
 
@@ -70,7 +75,7 @@ class _ChatImageViewerState extends State<ChatImageViewer> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final provider = original == null ? widget.preview : FileImage(original!);
+    final provider = original ?? widget.preview;
     final buttonStyle = TextButton.styleFrom(
       foregroundColor: Colors.white,
       disabledForegroundColor: Colors.white54,

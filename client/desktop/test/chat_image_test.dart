@@ -29,11 +29,20 @@ import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
 
 const _resource = 'a_0123456789abcdef0123456789abcdef';
 const _thumbnail = NetworkImage('https://example.test/thumbnail.jpg');
+const _chunk = MediaTransfers.chunkSize - 16;
+const _limit = 5 * 1024 * 1024;
 
 class _ImageCore extends FakeCore {
-  final original = File('assets/airim.png').readAsBytesSync();
+  _ImageCore(int size) : original = Uint8List(size) {
+    original.setAll(0, File('assets/airim.png').readAsBytesSync());
+  }
+  final Uint8List original;
+  late final digest = sha256.convert(original).toString();
   int requests = 0;
+  int chunks = 0;
   bool failDownload = false;
+  final secondChunk = Completer<void>();
+  bool hold = false;
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
@@ -46,7 +55,7 @@ class _ImageCore extends FakeCore {
           filename: '山间日落.png',
           fileContentType: 'image/png',
           fileSize: Int64(original.length),
-          fileSha256: sha256.convert(original).toString(),
+          fileSha256: digest,
           chunkSize: Int64(MediaTransfers.chunkSize - 16),
           thumbnailUrl: _thumbnail.url,
           mode: media.Mode.MODE_SERVER_ENCRYPTED,
@@ -55,16 +64,34 @@ class _ImageCore extends FakeCore {
       ).writeToBuffer();
     }
     if (route == 'media/DownloadChunk') {
-      return media.ChunkResponse(data: original).writeToBuffer();
+      final i = (input as media.DownloadChunkRequest).index.toInt();
+      chunks++;
+      if (hold && i == 1) await secondChunk.future;
+      final end = ((i + 1) * _chunk).clamp(0, original.length);
+      return media.ChunkResponse(
+        data: Uint8List.sublistView(original, i * _chunk, end),
+      ).writeToBuffer();
     }
     return super.invoke(route, input);
   }
+}
+
+Future<void> _pumpUntil(WidgetTester t, bool Function() ready) async {
+  for (var i = 0; i < 250 && !ready(); i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await t.pump(const Duration(milliseconds: 16));
+  }
+  expect(ready(), isTrue);
 }
 
 Future<_ImageCore> _mount(
   WidgetTester t, {
   bool mobile = false,
   bool private = false,
+  int sizeInBytes = _limit,
+  bool hold = false,
 }) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = mobile ? const Size(320, 640) : const Size(760, 680);
@@ -106,7 +133,13 @@ Future<_ImageCore> _mount(
   );
   addTearDown(() => imageCache.evict(_thumbnail));
 
-  final core = _ImageCore();
+  final dir = Directory.systemTemp.createTempSync('airim-photo-test-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.flutter.io/path_provider'),
+    (_) async => dir.path,
+  );
+  final core = _ImageCore(sizeInBytes)..hold = hold;
   final me = Int64(7), other = Int64(42);
   final chat = ConversationState(
     groupId: 'travel',
@@ -188,6 +221,14 @@ Future<_ImageCore> _mount(
       ),
     ),
   );
+  if (!private) {
+    await _pumpUntil(
+      t,
+      () => hold
+          ? core.chunks == 2
+          : find.image(_thumbnail).evaluate().isNotEmpty,
+    );
+  }
   await t.pumpAndSettle();
   return core;
 }
@@ -221,6 +262,41 @@ void main() {
 
   for (final mobile in [false, true]) {
     final layout = mobile ? 'mobile' : 'desktop';
+    testWidgets(
+      'Chat keeps the $layout thumbnail under the automatic download ring',
+      (t) async {
+        final core = await _mount(
+          t,
+          mobile: mobile,
+          sizeInBytes: 2 * _chunk,
+          hold: true,
+        );
+        final ring = find.byType(CircularProgressIndicator);
+        expect(t.widget<CircularProgressIndicator>(ring).value, .5);
+        expect(t.getCenter(ring), t.getCenter(photo));
+        expect(t.getRect(message), t.getRect(photo));
+        expect(find.text('50%'), findsOneWidget);
+        await capture(t, 'chat-auto-download-$layout');
+        core.secondChunk.complete();
+        await _pumpUntil(t, () => ring.evaluate().isEmpty);
+        final original = find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is ResizeImage &&
+              (widget.image as ResizeImage).imageProvider is FileImage,
+        );
+        expect(original, findsOneWidget);
+        expect(photo, findsNothing);
+        await _pumpUntil(t, () => !t.getSize(original).isEmpty);
+        await t.tap(original);
+        await t.pumpAndSettle();
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+        expect(find.text('查看原图'), findsNothing);
+        expect(core.requests, 1);
+        expect(core.chunks, 2);
+      },
+    );
+
     testWidgets(
       'Original download fills a ring without moving the $layout preview',
       (t) async {
@@ -292,6 +368,23 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Failed automatic download keeps the preview and retries in place',
+    (t) async {
+      final core = await _mount(t, sizeInBytes: 2 * _chunk, hold: true);
+      core.secondChunk.completeError(ClientIssue.downloadIncomplete);
+      await _pumpUntil(t, () => find.text('附件下载不完整').evaluate().isNotEmpty);
+      expect(photo, findsOneWidget);
+      expect(find.byType(ProgressRing), findsNothing);
+      core.hold = false;
+      await t.tap(find.text('重试'));
+      await _pumpUntil(t, () => photo.evaluate().isEmpty);
+      expect(find.text('附件下载不完整'), findsNothing);
+      expect(find.byType(ProgressRing), findsNothing);
+      expect(core.chunks, 4);
+    },
+  );
 
   testWidgets('Portrait hugs the image; preview and menu defer the original', (
     t,
@@ -381,8 +474,12 @@ void main() {
       }
     });
     expect(find.text('文件已保存'), findsOneWidget);
-    expect(output.readAsBytesSync(), core.original);
+    expect(sha256.convert(output.readAsBytesSync()).toString(), core.digest);
     expect(find.text('查看原图'), findsNothing);
+    await t.tap(find.byTooltip('关闭'));
+    await t.pumpAndSettle();
+    expect(photo, findsNothing);
+    expect(core.chunks, (_limit / _chunk).ceil());
     expect(t.takeException(), isNull);
   });
 

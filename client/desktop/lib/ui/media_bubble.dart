@@ -334,27 +334,35 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       error = null;
     });
     try {
-      final value =
-          widget.privateAttachment ??
-          await widget.model.media.describe(widget.conversation, widget.entry);
-      if (!mounted) return;
-      setState(() => attachment = value);
-      // New public previews never require the original's download header.
-      if (value.thumbnailUrl.isEmpty &&
-          value.kind == msg.Kind.KIND_IMAGE &&
-          value.size <= 20 * 1048576) {
+      final value = widget.privateAttachment;
+      if (value == null) {
+        final result = await widget.model.media.loadChatAttachment(
+          widget.conversation,
+          widget.entry,
+          onPreview: (a) {
+            if (!mounted) throw ClientIssue.chatClosed;
+            setState(() => attachment = a);
+          },
+          progress: reportProgress,
+        );
+        if (!mounted) return;
+        attachment = result.attachment;
+        file = result.original;
+        return;
+      }
+      attachment = value;
+      if (value.kind == msg.Kind.KIND_IMAGE &&
+          value.size < MediaTransfers.autoImageLimit) {
         final downloaded = await download();
         if (!mounted) {
           await cleanPrivate(downloaded);
           return;
         }
-        if (value.key != null) {
-          try {
-            image = await downloaded.readAsBytes();
-          } finally {
-            await cleanPrivate(downloaded);
-            file = null;
-          }
+        try {
+          image = await downloaded.readAsBytes();
+        } finally {
+          await cleanPrivate(downloaded);
+          file = null;
         }
       }
     } catch (e) {
@@ -362,6 +370,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  void reportProgress(double value) {
+    if (mounted) setState(() => progress = value);
   }
 
   Future<File> download({ValueChanged<double>? onProgress}) async {
@@ -376,17 +388,14 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       widget.conversation,
       widget.entry,
       attachment!,
-      progress:
-          onProgress ??
-          (v) {
-            if (mounted) setState(() => progress = v);
-          },
+      progress: onProgress ?? reportProgress,
     );
+    if (mounted && attachment?.key == null) setState(() => file = value);
     if (!mounted || (route != null && !route.isActive)) {
       await cleanPrivate(value);
       throw ClientIssue.chatClosed;
     }
-    file = value;
+    if (attachment?.key != null) file = value;
     return value;
   }
 
@@ -415,12 +424,14 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
           ).showSnackBar(SnackBar(content: Text(context.l10n.fileSaved)));
         }
       } else if (a.kind == msg.Kind.KIND_IMAGE) {
-        final preview = imageProvider(a);
+        final local = originalProvider(a);
+        final preview = local == null ? thumbnail(a) : null;
         final route = DialogRoute<void>(
           context: context,
           builder: (_) => ChatImageViewer(
             attachment: a,
             preview: preview,
+            original: local,
             showOriginal: original || a.thumbnailUrl.isEmpty,
             download: (progress) => download(onProgress: progress),
           ),
@@ -454,23 +465,14 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     }
   }
 
-  ImageProvider? imageProvider(Attachment a) {
-    if (a.thumbnailUrl.isEmpty || a.key != null) {
-      final ImageProvider local;
-      if (image != null) {
-        local = MemoryImage(image!);
-      } else if (file != null && a.key == null) {
-        local = FileImage(file!);
-      } else {
-        return null;
-      }
-      return ResizeImage(
-        local,
-        width: 600,
-        height: 600,
-        policy: ResizeImagePolicy.fit,
-      );
-    }
+  ImageProvider? originalProvider(Attachment a) {
+    if (image != null) return MemoryImage(image!);
+    if (file != null && a.key == null) return FileImage(file!);
+    return null;
+  }
+
+  ImageProvider? thumbnail(Attachment a) {
+    if (a.key != null || a.thumbnailUrl.isEmpty) return null;
     final uri = Uri.tryParse(a.thumbnailUrl);
     final proxy = ProxyScope.of(context);
     final address = proxy?.notifier?.value.address ?? '';
@@ -489,7 +491,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Widget videoThumbnail(Attachment a) {
-    final provider = imageProvider(a);
+    final provider = thumbnail(a);
     const fallback = Icon(Icons.broken_image_outlined);
     if (provider == null) return fallback;
     return ClipRRect(
@@ -521,7 +523,18 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Widget photo(Attachment? a) {
-    final provider = a == null ? null : imageProvider(a);
+    final local = a == null ? null : originalProvider(a);
+    final provider = local != null
+        ? ResizeImage(
+            local,
+            width: 600,
+            height: 600,
+            policy: ResizeImagePolicy.fit,
+          )
+        : a == null
+        ? null
+        : thumbnail(a);
+    final transferring = loading || (busy && viewer == null);
     final enabled = !loading && !busy && a != null;
     final pending = SizedBox(
       width: 96,
@@ -543,7 +556,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (loading)
+        if (loading && provider == null)
           pending
         else if (a != null)
           Material(
@@ -580,12 +593,25 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           image: provider,
                           fit: BoxFit.contain,
                           excludeFromSemantics: true,
-                          frameBuilder: (_, child, frame, _) =>
-                              frame == null ? pending : child,
-                          errorBuilder: (_, _, _) => fallback,
+                          gaplessPlayback: true,
+                          frameBuilder: (_, child, frame, _) {
+                            if (frame != null || local != null) return child;
+                            return transferring
+                                ? const SizedBox(width: 96, height: 88)
+                                : pending;
+                          },
+                          errorBuilder: (_, _, _) {
+                            final backup = local != null ? thumbnail(a) : null;
+                            if (backup == null) return fallback;
+                            return Image(
+                              image: backup,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => fallback,
+                            );
+                          },
                         ),
                       ),
-                    if (busy && viewer == null)
+                    if (transferring)
                       Positioned.fill(
                         child: ProgressRing(
                           label: context.l10n.downloadProgress,
