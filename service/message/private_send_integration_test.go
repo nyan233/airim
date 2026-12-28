@@ -29,6 +29,7 @@ import (
 
 type privateChecks struct {
 	revoked      atomic.Bool
+	requireE2EE  atomic.Bool
 	profileCalls atomic.Int32
 	mu           sync.Mutex
 	events       []*botpb.PublishMessageRequest
@@ -69,8 +70,8 @@ func (*privateChecks) ListMyGroups(_ *lrpcctx.Context, _ *grouppb.ListMyGroupsRe
 	return &grouppb.GroupsResponse{Status: &grouppb.Status{}, Groups: []*grouppb.Group{{GroupId: "empty"}, {GroupId: "room"}}, NextGroupId: "room"}, nil
 }
 
-func (*privateChecks) GetChatPolicy(_ *lrpcctx.Context, req *userpb.ChatPolicyRequest) (*userpb.ChatPolicyResponse, error) {
-	policy := &userpb.ChatPolicyResponse{Status: &userpb.Status{}}
+func (p *privateChecks) GetChatPolicy(_ *lrpcctx.Context, req *userpb.ChatPolicyRequest) (*userpb.ChatPolicyResponse, error) {
+	policy := &userpb.ChatPolicyResponse{Status: &userpb.Status{}, RequireE2Ee: p.requireE2EE.Load()}
 	if req.PeerId != 5 { // Simulate a pre-upgrade User replica for peer 5.
 		isBot := req.PeerId == 2
 		policy.PeerIsBot = &isBot
@@ -121,6 +122,39 @@ func (p *privateChecks) serve(t *testing.T, name, env string) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+func TestRequireE2EEPreservesCommittedRetry(t *testing.T) {
+	dbtest.Isolate(t)
+	checks := new(privateChecks)
+	checks.serve(t, "contact", "AIRIM_CONTACT_ADDR")
+	checks.serve(t, "user", "AIRIM_USER_ADDR")
+	ctx := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "user", Key: "1", RBACKey: "im:1", DeviceID: "phone"})
+	s, err := NewFromEnv(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	bus := new(concurrentBus)
+	s.direct.bus = bus
+	req := &pb.SendRequest{PeerId: 3, ClientMsgId: "first", Kind: pb.Kind_KIND_TEXT,
+		Content: &pb.MessageContent{Body: &pb.MessageContent_Text{Text: &pb.TextContent{Text: "hello"}}}}
+	if _, err := s.Send(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	published := len(bus.messages)
+	if published == 0 {
+		t.Fatal("first send did not publish any sync hints")
+	}
+	checks.requireE2EE.Store(true)
+	if got, err := s.Send(ctx, req); err != nil || got.GetMessage().GetMsgId() != 1 {
+		t.Fatalf("committed retry: %v, %v", got, err)
+	}
+	req.ClientMsgId = "new"
+	var remote *rpc.RemoteError
+	if _, err := s.Send(ctx, req); !errors.As(err, &remote) || remote.Source != "message" || remote.Code != int32(pb.ErrorCode_MESSAGE_E2EE_REQUIRED) || len(bus.messages) != published {
+		t.Fatalf("expected rejection without new sync hints: %v, got %d, want %d", err, len(bus.messages), published)
 	}
 }
 

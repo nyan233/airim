@@ -78,7 +78,7 @@ func canonicalGatewayURL(endpoint url.URL) string {
 // Public RPC allowlist defines the IM methods supported by this client.
 var publicRoutes = gatewayMethods(map[string]string{
 	"call":     "Invite Accept Reject Hangup Signal Sync",
-	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetConversationPreferences SetConversationPreferences ListBlockedUsers",
+	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetChatDefaults SetChatDefaults GetConversationPreferences SetConversationPreferences ListBlockedUsers",
 	"timeline": "GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility",
 	"contact":  "Get Apply Respond Remove Update List",
 	"bot":      "ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback",
@@ -118,6 +118,24 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	}
 	if req == nil || !req.ProtoReflect().IsValid() || req.ProtoReflect().Descriptor() != method.Input() {
 		return nil, fmt.Errorf("%s requires a %s request", route, method.Input().FullName())
+	}
+	// Recheck before any ordinary direct message leaves this device. This
+	// also covers the terminal, queued retries and changes on another device.
+	if send, ok := req.(*messagepb.SendRequest); ok && send.PeerId > 0 && send.Kind != messagepb.Kind_KIND_ENCRYPTED {
+		prefs, err := g.Invoke(ctx, &userpb.GetConversationPreferencesRequest{
+			SessionToken: send.SessionToken, PeerId: send.PeerId,
+		}, "user/GetConversationPreferences")
+		if err != nil {
+			return nil, err
+		}
+		p := prefs.(*userpb.PreferencesResponse).Preferences
+		if p == nil {
+			return nil, errors.New("missing conversation preferences")
+		}
+		if p.E2Ee {
+			return nil, serviceError(&rpcerror.RemoteError{Source: "message",
+				Code: int32(messagepb.ErrorCode_MESSAGE_E2EE_REQUIRED), Message: "this conversation requires end-to-end encryption"})
+		}
 	}
 	replyType, err := protoregistry.GlobalTypes.FindMessageByName(method.Output().FullName())
 	if err != nil {

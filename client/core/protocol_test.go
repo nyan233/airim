@@ -142,6 +142,59 @@ func TestLegacyStatusCodes(t *testing.T) {
 	}
 }
 
+func TestChatDefaultsProtectOutgoingMessages(t *testing.T) {
+	var sends atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("IM_SESSION_ID") != "test" {
+			t.Error("missing session")
+		}
+		switch r.URL.Path {
+		case "/api/user/GetChatDefaults", "/api/user/SetChatDefaults":
+			if r.URL.Path == "/api/user/SetChatDefaults" {
+				data, _ := io.ReadAll(r.Body)
+				if string(data) != `{"share_read_receipts":false}` {
+					t.Errorf("incorrect patch: %s", data)
+				}
+			}
+			io.WriteString(w, `{"defaults":{"e2ee":true}}`)
+		case "/api/user/GetConversationPreferences":
+			data, _ := io.ReadAll(r.Body)
+			if string(data) != `{"peer_id":2}` {
+				t.Errorf("unexpected preference query: %s", data)
+			}
+			io.WriteString(w, `{"preferences":{"e2ee":true}}`)
+		case "/api/message/Send":
+			sends.Add(1)
+			io.WriteString(w, `{}`)
+		default:
+			t.Errorf("unexpected route %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	g, err := NewGateway(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for route, req := range map[string]proto.Message{
+		"user/GetChatDefaults": &userpb.GetChatDefaultsRequest{SessionToken: "test"},
+		"user/SetChatDefaults": &userpb.SetChatDefaultsRequest{SessionToken: "test", ShareReadReceipts: proto.Bool(false)},
+	} {
+		if res, err := g.Invoke(t.Context(), req, route); err != nil || !res.(*userpb.ChatDefaultsResponse).Defaults.E2Ee {
+			t.Fatal(res, err)
+		}
+	}
+	send := &messagepb.SendRequest{SessionToken: "test", PeerId: 2, Kind: messagepb.Kind_KIND_TEXT}
+	_, err = g.Invoke(t.Context(), send, "message/Send")
+	var typed *MessageError
+	if !errors.As(err, &typed) || typed.Code != messagepb.ErrorCode_MESSAGE_E2EE_REQUIRED || sends.Load() != 0 {
+		t.Fatalf("ordinary message reached gateway or wrong error: %v", err)
+	}
+	send.Kind = messagepb.Kind_KIND_ENCRYPTED
+	if _, err := g.Invoke(t.Context(), send, "message/Send"); err != nil || sends.Load() != 1 {
+		t.Fatalf("private send: %v", err)
+	}
+}
+
 func TestGatewayPreservesForwardedServiceError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/message/Send" {

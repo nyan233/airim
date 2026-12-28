@@ -19,6 +19,7 @@ import (
 	"github.com/nyan233/airim/infra/filetransfer"
 	pb "github.com/nyan233/airim/service/media/client/pb"
 	message "github.com/nyan233/airim/service/message/client/pb"
+	userpb "github.com/nyan233/airim/service/user/client/pb"
 )
 
 // Retain only the last interrupted operation. Repeating it resumes the same
@@ -79,6 +80,15 @@ func (t *terminal) fileCommand(ctx context.Context, cmd, arg string) error {
 	}
 	if arg == "" {
 		return errors.New("usage: /send FILE")
+	}
+	if t.chat.peer > 0 {
+		res, err := t.runtime.Invoke(ctx, &userpb.GetConversationPreferencesRequest{PeerId: t.chat.peer}, "user/GetConversationPreferences")
+		if err != nil {
+			return err
+		}
+		if p := res.(*userpb.PreferencesResponse).Preferences; p == nil || p.E2Ee {
+			return errors.New("cannot upload an ordinary file here; use the desktop or mobile client for private messages")
+		}
 	}
 	a, e := t.uploadFile(ctx, arg, "file", "", false)
 	if e != nil {

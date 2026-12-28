@@ -141,6 +141,9 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		if err != nil {
 			return nil, err
 		}
+		if policy.GetRequireE2Ee() && req.Kind != pb.Kind_KIND_ENCRYPTED {
+			return nil, reject(pb.ErrorCode_MESSAGE_E2EE_REQUIRED, "end-to-end encryption required for this conversation")
+		}
 	}
 	// Keep group events and handle old User replicas that omit peer_is_bot.
 	notifyBot := (policy == nil || policy.PeerIsBot == nil || policy.GetPeerIsBot()) &&
