@@ -30,10 +30,14 @@ func (r *Runtime) emitError(err error) {
 }
 
 func (r *Runtime) emitErrorForSession(token string, err error) {
+	r.emitRouteError(token, "", err)
+}
+
+func (r *Runtime) emitRouteError(token, route string, err error) {
 	if errors.Is(err, context.Canceled) || errors.Is(err, ErrClosed) {
 		return
 	}
-	event := &clientpb.RuntimeEvent{Kind: clientpb.EventKind_ERROR, Error: ErrorStatus(err), Detail: err.Error()}
+	event := &clientpb.RuntimeEvent{Kind: clientpb.EventKind_ERROR, Error: ErrorStatus(err), Detail: err.Error(), FailedRoute: route}
 	if token == "" {
 		r.emit(event)
 	} else {
@@ -188,7 +192,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 				r.emitErrorForSession(auth.SessionToken, err)
 			}
 			if err := r.refreshContacts(ctx, auth.SessionToken, nil); err != nil {
-				r.emitErrorForSession(auth.SessionToken, err)
+				r.emitRouteError(auth.SessionToken, "runtime/RefreshContacts", err)
 			}
 		case <-retry:
 			bind()
@@ -213,10 +217,10 @@ func (r *Runtime) catchUp(ctx context.Context, token string) {
 	defer cancel()
 	r.invalidateTimeline(token)
 	if err := r.syncSession(ctx, token); err != nil {
-		r.emitErrorForSession(token, err)
+		r.emitRouteError(token, "runtime/Sync", err)
 	}
 	if err := r.refreshContacts(ctx, token, nil); err != nil {
-		r.emitErrorForSession(token, err)
+		r.emitRouteError(token, "runtime/RefreshContacts", err)
 	}
 	if err := r.refreshTimeline(ctx, token, "", false); err != nil {
 		r.emitErrorForSession(token, err)
