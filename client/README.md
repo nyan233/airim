@@ -29,6 +29,8 @@ AirIM 气泡标志的源文件是 [web/src/airim.svg](web/src/airim.svg)。修�
 
 ## 在两个终端聊天
 
+分发独立 TUI 时，在仓库根目录运行 `go -C client build -trimpath -ldflags="-s -w" ./cmd/airim-tui`。生成的 `client/airim-tui`（Windows 上为 `client/airim-tui.exe`）省去调试符号和本机构建路径。需要用调试器排查问题时，重新构建并去掉这两个选项。
+
 TUI 通过[按名字搜索、个人码或名片](../service/user/README.md#添加联系人与用户资料)预览资料，确认后提交申请。数字搜索词也只匹配昵称。处理已有申请、选择会话和邀请好友仍可使用列表里的用户 ID。
 
 按照[仓库说明](../README.md)启动服务。从 `client/` 在两个终端分别运行以下命令。
@@ -255,7 +257,7 @@ ANDROID_NDK_HOME=/path/to/ndk bash client/mobile/build-android.sh /tmp/airim-and
 bash client/mobile/build-ios.sh /tmp/airim-ios
 ```
 
-- Android 在 Linux 或 macOS 上使用 NDK，生成面向 API 24 及以上的 `arm64-v8a/libairim.so` 和 `libairim.h`。将共享库放入宿主 Android 模块的 `src/main/jniLibs/arm64-v8a/`，通过 `DynamicLibrary.open('libairim.so')` 加载。
+- Android 使用 NDK，分别在 `arm64-v8a/` 和 `x86_64/` 下生成面向 API 24 及以上的 `libairim.so` 和 `libairim.h`。将对应架构的共享库放入宿主 Android 模块的 `src/main/jniLibs/<ABI>/`，通过 `DynamicLibrary.open('libairim.so')` 加载。Flutter 发布脚本默认按架构生成两个 APK，选包、压缩和通用包构建见[移动端打包说明](mobile/README.md#android)。
 - iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimOpenWithState`、`AirimAckState`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 这些 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
 
 Flutter 在应用私有目录管理设备数据库。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
@@ -263,5 +265,7 @@ Flutter 在应用私有目录管理设备数据库。FFI 的阻塞调用适合�
 ## Flutter 桌面客户端
 
 Windows/macOS 图形客户端位于 [`desktop/`](desktop/README.md)。采用微信式三栏界面，通过后台 isolate 中的 Dart FFI 复用上述 C ABI，支持注册登录、联系人、私聊/群聊、消息撤回、离线恢复、媒体/文件/链接及私聊 E2EE。构建和测试步骤见该目录说明。
+
+Windows 和 macOS 的发布脚本会去掉 Go 动态库的调试符号和本机构建路径。需要调试 Go 核心时可按上面的 [C 绑定步骤](#c) 构建带符号的库。Windows 的 `build_msi.ps1` 使用高压缩级别，打包耗时会增加。运行时依赖的播放、通话和图形库仍需随客户端分发。
 
 HTTP 请求使用 `IM_SESSION_ID` Header 传递会话；核心库从 PB 请求中提取 session_token 到 Header，不修改调用方消息，HTTP body 不再携带该字段。HTTPS 连接由 Go HTTP 客户端自动协商 HTTP/2，兼容 HTTP/1.1。
