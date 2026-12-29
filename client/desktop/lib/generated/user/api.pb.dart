@@ -34,6 +34,8 @@ class Profile extends $pb.GeneratedMessage {
     $fixnum.Int64? updatedAt,
     $core.bool? isBot,
     $core.String? avatarFileId,
+    ProfileBackground? background,
+    $fixnum.Int64? backgroundUpdatedAt,
   }) {
     final result = Profile._();
     if (id != null) result.id = id;
@@ -46,6 +48,9 @@ class Profile extends $pb.GeneratedMessage {
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (isBot != null) result.isBot = isBot;
     if (avatarFileId != null) result.avatarFileId = avatarFileId;
+    if (background != null) result.background = background;
+    if (backgroundUpdatedAt != null)
+      result.backgroundUpdatedAt = backgroundUpdatedAt;
     return result;
   }
 
@@ -72,6 +77,9 @@ class Profile extends $pb.GeneratedMessage {
     ..aInt64(8, _omitFieldNames ? '' : 'updatedAt')
     ..aOB(9, _omitFieldNames ? '' : 'isBot')
     ..aOS(10, _omitFieldNames ? '' : 'avatarFileId')
+    ..aOM<ProfileBackground>(11, _omitFieldNames ? '' : 'background',
+        subBuilder: ProfileBackground.$_createMessage)
+    ..aInt64(12, _omitFieldNames ? '' : 'backgroundUpdatedAt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -186,6 +194,121 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasAvatarFileId() => $_has(9);
   @$pb.TagNumber(10)
   void clearAvatarFileId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  ProfileBackground get background => $_getN(10);
+  @$pb.TagNumber(11)
+  set background(ProfileBackground value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasBackground() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearBackground() => $_clearField(11);
+  @$pb.TagNumber(11)
+  ProfileBackground ensureBackground() => $_ensure(10);
+
+  /// Microseconds. Distinguishes changes within one updated_at second.
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get backgroundUpdatedAt => $_getI64(11);
+  @$pb.TagNumber(12)
+  set backgroundUpdatedAt($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasBackgroundUpdatedAt() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearBackgroundUpdatedAt() => $_clearField(12);
+}
+
+/// Public header. Set palette OR file_id. Only the server supplies preview_url.
+class ProfileBackground extends $pb.GeneratedMessage {
+  factory ProfileBackground({
+    $core.String? palette,
+    $core.String? pattern,
+    $core.String? fileId,
+    $core.String? previewUrl,
+  }) {
+    final result = ProfileBackground._();
+    if (palette != null) result.palette = palette;
+    if (pattern != null) result.pattern = pattern;
+    if (fileId != null) result.fileId = fileId;
+    if (previewUrl != null) result.previewUrl = previewUrl;
+    return result;
+  }
+
+  ProfileBackground._();
+
+  factory ProfileBackground.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProfileBackground()..mergeFromBuffer(data, registry);
+  factory ProfileBackground.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProfileBackground()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProfileBackground',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: ProfileBackground.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'palette')
+    ..aOS(2, _omitFieldNames ? '' : 'pattern')
+    ..aOS(3, _omitFieldNames ? '' : 'fileId')
+    ..aOS(4, _omitFieldNames ? '' : 'previewUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProfileBackground clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProfileBackground copyWith(void Function(ProfileBackground) updates) =>
+      super.copyWith((message) => updates(message as ProfileBackground))
+          as ProfileBackground;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ProfileBackground() / ProfileBackground.new instead')
+  static ProfileBackground create() => ProfileBackground._();
+  static $pb.GeneratedMessage $_createMessage() => ProfileBackground._();
+  @$core.override
+  ProfileBackground createEmptyInstance() => ProfileBackground._();
+  @$core.pragma('dart2js:noInline')
+  static ProfileBackground getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ProfileBackground>(
+          ProfileBackground.$_createMessage);
+  static ProfileBackground? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get palette => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set palette($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPalette() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPalette() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pattern => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pattern($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPattern() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPattern() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get fileId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set fileId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFileId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFileId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get previewUrl => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set previewUrl($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPreviewUrl() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPreviewUrl() => $_clearField(4);
 }
 
 class RegisterRequest extends $pb.GeneratedMessage {
@@ -938,6 +1061,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     $core.String? gender,
     $core.String? signature,
     $core.String? mood,
+    ProfileBackground? background,
   }) {
     final result = UpdateProfileRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -945,6 +1069,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (gender != null) result.gender = gender;
     if (signature != null) result.signature = signature;
     if (mood != null) result.mood = mood;
+    if (background != null) result.background = background;
     return result;
   }
 
@@ -966,6 +1091,8 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'gender')
     ..aOS(4, _omitFieldNames ? '' : 'signature')
     ..aOS(5, _omitFieldNames ? '' : 'mood')
+    ..aOM<ProfileBackground>(6, _omitFieldNames ? '' : 'background',
+        subBuilder: ProfileBackground.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1037,6 +1164,18 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasMood() => $_has(4);
   @$pb.TagNumber(5)
   void clearMood() => $_clearField(5);
+
+  /// Omission preserves the current header. palette="default" clears it.
+  @$pb.TagNumber(6)
+  ProfileBackground get background => $_getN(5);
+  @$pb.TagNumber(6)
+  set background(ProfileBackground value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBackground() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBackground() => $_clearField(6);
+  @$pb.TagNumber(6)
+  ProfileBackground ensureBackground() => $_ensure(5);
 }
 
 class ApplyAvatarUploadRequest extends $pb.GeneratedMessage {

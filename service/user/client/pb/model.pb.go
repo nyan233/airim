@@ -24,20 +24,25 @@ const (
 
 // ModelUser 映射账号、凭证和资料列。password_hash 不属于对外 Profile。
 type ModelUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Account       string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	PasswordHash  string                 `protobuf:"bytes,3,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"`
-	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
-	AvatarFileId  string                 `protobuf:"bytes,40,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
-	AvatarUrl     string                 `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	Gender        string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
-	Signature     string                 `protobuf:"bytes,7,opt,name=signature,proto3" json:"signature,omitempty"`
-	Mood          string                 `protobuf:"bytes,8,opt,name=mood,proto3" json:"mood,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     int64                  `protobuf:"varint,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Account             string                 `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	PasswordHash        string                 `protobuf:"bytes,3,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"`
+	Name                string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	AvatarFileId        string                 `protobuf:"bytes,40,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	BackgroundPalette   string                 `protobuf:"bytes,41,opt,name=background_palette,json=backgroundPalette,proto3" json:"background_palette,omitempty"`
+	BackgroundPattern   string                 `protobuf:"bytes,42,opt,name=background_pattern,json=backgroundPattern,proto3" json:"background_pattern,omitempty"`
+	BackgroundFileId    string                 `protobuf:"bytes,43,opt,name=background_file_id,json=backgroundFileId,proto3" json:"background_file_id,omitempty"`
+	BackgroundUrl       string                 `protobuf:"bytes,44,opt,name=background_url,json=backgroundUrl,proto3" json:"background_url,omitempty"`
+	BackgroundUpdatedAt int64                  `protobuf:"varint,45,opt,name=background_updated_at,json=backgroundUpdatedAt,proto3" json:"background_updated_at,omitempty"`
+	AvatarUrl           string                 `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	Gender              string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
+	Signature           string                 `protobuf:"bytes,7,opt,name=signature,proto3" json:"signature,omitempty"`
+	Mood                string                 `protobuf:"bytes,8,opt,name=mood,proto3" json:"mood,omitempty"`
+	CreatedAt           int64                  `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt           int64                  `protobuf:"varint,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ModelUser) Reset() {
@@ -103,6 +108,41 @@ func (x *ModelUser) GetAvatarFileId() string {
 		return x.AvatarFileId
 	}
 	return ""
+}
+
+func (x *ModelUser) GetBackgroundPalette() string {
+	if x != nil {
+		return x.BackgroundPalette
+	}
+	return ""
+}
+
+func (x *ModelUser) GetBackgroundPattern() string {
+	if x != nil {
+		return x.BackgroundPattern
+	}
+	return ""
+}
+
+func (x *ModelUser) GetBackgroundFileId() string {
+	if x != nil {
+		return x.BackgroundFileId
+	}
+	return ""
+}
+
+func (x *ModelUser) GetBackgroundUrl() string {
+	if x != nil {
+		return x.BackgroundUrl
+	}
+	return ""
+}
+
+func (x *ModelUser) GetBackgroundUpdatedAt() int64 {
+	if x != nil {
+		return x.BackgroundUpdatedAt
+	}
+	return 0
 }
 
 func (x *ModelUser) GetAvatarUrl() string {
@@ -442,7 +482,7 @@ var File_user_model_proto protoreflect.FileDescriptor
 const file_user_model_proto_rawDesc = "" +
 	"\n" +
 	"\x10user/model.proto\x12\n" +
-	"airim.user\x1a\x11orm/options.proto\"\xad\x04\n" +
+	"airim.user\x1a\x11orm/options.proto\"\x95\a\n" +
 	"\tModelUser\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\x03B\b\xda\xf3\x18\x04\x18\x01 \x01R\x02id\x12'\n" +
 	"\aaccount\x18\x02 \x01(\tB\r\xda\xf3\x18\t\n" +
@@ -453,7 +493,17 @@ const file_user_model_proto_rawDesc = "" +
 	"\xda\xf3\x18\x06\n" +
 	"\x04nameR\x04name\x12:\n" +
 	"\x0eavatar_file_id\x18( \x01(\tB\x14\xda\xf3\x18\x10\n" +
-	"\x0eavatar_file_idR\favatarFileId\x12/\n" +
+	"\x0eavatar_file_idR\favatarFileId\x12G\n" +
+	"\x12background_palette\x18) \x01(\tB\x18\xda\xf3\x18\x14\n" +
+	"\x12background_paletteR\x11backgroundPalette\x12G\n" +
+	"\x12background_pattern\x18* \x01(\tB\x18\xda\xf3\x18\x14\n" +
+	"\x12background_patternR\x11backgroundPattern\x12F\n" +
+	"\x12background_file_id\x18+ \x01(\tB\x18\xda\xf3\x18\x14\n" +
+	"\x12background_file_idR\x10backgroundFileId\x12;\n" +
+	"\x0ebackground_url\x18, \x01(\tB\x14\xda\xf3\x18\x10\n" +
+	"\x0ebackground_urlR\rbackgroundUrl\x12O\n" +
+	"\x15background_updated_at\x18- \x01(\x03B\x1b\xda\xf3\x18\x17\n" +
+	"\x15background_updated_atR\x13backgroundUpdatedAt\x12/\n" +
 	"\n" +
 	"avatar_url\x18\x05 \x01(\tB\x10\xda\xf3\x18\f\n" +
 	"\n" +

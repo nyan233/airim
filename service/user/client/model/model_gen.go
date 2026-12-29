@@ -24,17 +24,22 @@ var tableForAccountControl = database.Table{
 func (AccountControl) DatabaseTable() *database.Table { return &tableForAccountControl }
 
 type User struct {
-	Id           int64
-	Account      string
-	PasswordHash string
-	Name         string
-	AvatarFileId string
-	AvatarUrl    string
-	Gender       string
-	Signature    string
-	Mood         string
-	CreatedAt    int64
-	UpdatedAt    int64
+	Id                  int64
+	Account             string
+	PasswordHash        string
+	Name                string
+	AvatarFileId        string
+	BackgroundPalette   string
+	BackgroundPattern   string
+	BackgroundFileId    string
+	BackgroundUrl       string
+	BackgroundUpdatedAt int64
+	AvatarUrl           string
+	Gender              string
+	Signature           string
+	Mood                string
+	CreatedAt           int64
+	UpdatedAt           int64
 }
 
 var tableForUser = database.Table{
@@ -45,6 +50,11 @@ var tableForUser = database.Table{
 		{Name: "password_hash", Field: "PasswordHash", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "name", Field: "Name", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "avatar_file_id", Field: "AvatarFileId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "background_palette", Field: "BackgroundPalette", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "background_pattern", Field: "BackgroundPattern", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "background_file_id", Field: "BackgroundFileId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "background_url", Field: "BackgroundUrl", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "background_updated_at", Field: "BackgroundUpdatedAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "avatar_url", Field: "AvatarUrl", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "gender", Field: "Gender", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "signature", Field: "Signature", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},

@@ -113,11 +113,14 @@ type Profile struct {
 	// Unix time in seconds.
 	CreatedAt int64 `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Unix time in seconds.
-	UpdatedAt     int64  `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	IsBot         bool   `protobuf:"varint,9,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
-	AvatarFileId  string `protobuf:"bytes,10,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UpdatedAt    int64              `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	IsBot        bool               `protobuf:"varint,9,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	AvatarFileId string             `protobuf:"bytes,10,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	Background   *ProfileBackground `protobuf:"bytes,11,opt,name=background,proto3" json:"background,omitempty"`
+	// Microseconds. Distinguishes changes within one updated_at second.
+	BackgroundUpdatedAt int64 `protobuf:"varint,12,opt,name=background_updated_at,json=backgroundUpdatedAt,proto3" json:"background_updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
@@ -220,6 +223,89 @@ func (x *Profile) GetAvatarFileId() string {
 	return ""
 }
 
+func (x *Profile) GetBackground() *ProfileBackground {
+	if x != nil {
+		return x.Background
+	}
+	return nil
+}
+
+func (x *Profile) GetBackgroundUpdatedAt() int64 {
+	if x != nil {
+		return x.BackgroundUpdatedAt
+	}
+	return 0
+}
+
+// Public header. Set palette OR file_id. Only the server supplies preview_url.
+type ProfileBackground struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Palette       string                 `protobuf:"bytes,1,opt,name=palette,proto3" json:"palette,omitempty"`             // default, mint, blue, sunset, violet
+	Pattern       string                 `protobuf:"bytes,2,opt,name=pattern,proto3" json:"pattern,omitempty"`             // empty, bubbles, stars
+	FileId        string                 `protobuf:"bytes,3,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"` // ready profile_background asset
+	PreviewUrl    string                 `protobuf:"bytes,4,opt,name=preview_url,json=previewUrl,proto3" json:"preview_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProfileBackground) Reset() {
+	*x = ProfileBackground{}
+	mi := &file_user_api_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfileBackground) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfileBackground) ProtoMessage() {}
+
+func (x *ProfileBackground) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProfileBackground.ProtoReflect.Descriptor instead.
+func (*ProfileBackground) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProfileBackground) GetPalette() string {
+	if x != nil {
+		return x.Palette
+	}
+	return ""
+}
+
+func (x *ProfileBackground) GetPattern() string {
+	if x != nil {
+		return x.Pattern
+	}
+	return ""
+}
+
+func (x *ProfileBackground) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
+}
+
+func (x *ProfileBackground) GetPreviewUrl() string {
+	if x != nil {
+		return x.PreviewUrl
+	}
+	return ""
+}
+
 type RegisterRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Account  string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
@@ -235,7 +321,7 @@ type RegisterRequest struct {
 
 func (x *RegisterRequest) Reset() {
 	*x = RegisterRequest{}
-	mi := &file_user_api_proto_msgTypes[1]
+	mi := &file_user_api_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -247,7 +333,7 @@ func (x *RegisterRequest) String() string {
 func (*RegisterRequest) ProtoMessage() {}
 
 func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[1]
+	mi := &file_user_api_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -260,7 +346,7 @@ func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterRequest.ProtoReflect.Descriptor instead.
 func (*RegisterRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{1}
+	return file_user_api_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RegisterRequest) GetAccount() string {
@@ -309,7 +395,7 @@ type LoginRequest struct {
 
 func (x *LoginRequest) Reset() {
 	*x = LoginRequest{}
-	mi := &file_user_api_proto_msgTypes[2]
+	mi := &file_user_api_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -321,7 +407,7 @@ func (x *LoginRequest) String() string {
 func (*LoginRequest) ProtoMessage() {}
 
 func (x *LoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[2]
+	mi := &file_user_api_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -334,7 +420,7 @@ func (x *LoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginRequest.ProtoReflect.Descriptor instead.
 func (*LoginRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{2}
+	return file_user_api_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *LoginRequest) GetAccount() string {
@@ -377,7 +463,7 @@ type AuthResponse struct {
 
 func (x *AuthResponse) Reset() {
 	*x = AuthResponse{}
-	mi := &file_user_api_proto_msgTypes[3]
+	mi := &file_user_api_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -389,7 +475,7 @@ func (x *AuthResponse) String() string {
 func (*AuthResponse) ProtoMessage() {}
 
 func (x *AuthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[3]
+	mi := &file_user_api_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -402,7 +488,7 @@ func (x *AuthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthResponse.ProtoReflect.Descriptor instead.
 func (*AuthResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{3}
+	return file_user_api_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AuthResponse) GetSessionToken() string {
@@ -477,7 +563,7 @@ type LogoutRequest struct {
 
 func (x *LogoutRequest) Reset() {
 	*x = LogoutRequest{}
-	mi := &file_user_api_proto_msgTypes[4]
+	mi := &file_user_api_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -489,7 +575,7 @@ func (x *LogoutRequest) String() string {
 func (*LogoutRequest) ProtoMessage() {}
 
 func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[4]
+	mi := &file_user_api_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -502,7 +588,7 @@ func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutRequest.ProtoReflect.Descriptor instead.
 func (*LogoutRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{4}
+	return file_user_api_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *LogoutRequest) GetSessionToken() string {
@@ -521,7 +607,7 @@ type LogoutResponse struct {
 
 func (x *LogoutResponse) Reset() {
 	*x = LogoutResponse{}
-	mi := &file_user_api_proto_msgTypes[5]
+	mi := &file_user_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +619,7 @@ func (x *LogoutResponse) String() string {
 func (*LogoutResponse) ProtoMessage() {}
 
 func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[5]
+	mi := &file_user_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +632,7 @@ func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutResponse.ProtoReflect.Descriptor instead.
 func (*LogoutResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{5}
+	return file_user_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *LogoutResponse) GetStatus() *rpcerror.Status {
@@ -565,7 +651,7 @@ type GetProfileRequest struct {
 
 func (x *GetProfileRequest) Reset() {
 	*x = GetProfileRequest{}
-	mi := &file_user_api_proto_msgTypes[6]
+	mi := &file_user_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +663,7 @@ func (x *GetProfileRequest) String() string {
 func (*GetProfileRequest) ProtoMessage() {}
 
 func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[6]
+	mi := &file_user_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +676,7 @@ func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{6}
+	return file_user_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetProfileRequest) GetUserId() int64 {
@@ -610,7 +696,7 @@ type ProfileResponse struct {
 
 func (x *ProfileResponse) Reset() {
 	*x = ProfileResponse{}
-	mi := &file_user_api_proto_msgTypes[7]
+	mi := &file_user_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +708,7 @@ func (x *ProfileResponse) String() string {
 func (*ProfileResponse) ProtoMessage() {}
 
 func (x *ProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[7]
+	mi := &file_user_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +721,7 @@ func (x *ProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileResponse.ProtoReflect.Descriptor instead.
 func (*ProfileResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{7}
+	return file_user_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProfileResponse) GetProfile() *Profile {
@@ -661,7 +747,7 @@ type GetMyProfileRequest struct {
 
 func (x *GetMyProfileRequest) Reset() {
 	*x = GetMyProfileRequest{}
-	mi := &file_user_api_proto_msgTypes[8]
+	mi := &file_user_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +759,7 @@ func (x *GetMyProfileRequest) String() string {
 func (*GetMyProfileRequest) ProtoMessage() {}
 
 func (x *GetMyProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[8]
+	mi := &file_user_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +772,7 @@ func (x *GetMyProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetMyProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{8}
+	return file_user_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetMyProfileRequest) GetSessionToken() string {
@@ -707,7 +793,7 @@ type MyProfileResponse struct {
 
 func (x *MyProfileResponse) Reset() {
 	*x = MyProfileResponse{}
-	mi := &file_user_api_proto_msgTypes[9]
+	mi := &file_user_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +805,7 @@ func (x *MyProfileResponse) String() string {
 func (*MyProfileResponse) ProtoMessage() {}
 
 func (x *MyProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[9]
+	mi := &file_user_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +818,7 @@ func (x *MyProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyProfileResponse.ProtoReflect.Descriptor instead.
 func (*MyProfileResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{9}
+	return file_user_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MyProfileResponse) GetAccount() string {
@@ -762,16 +848,18 @@ type UpdateProfileRequest struct {
 	// Unset fields keep their current values.
 	Name *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// Expected values: "male", "female", "other" or "" to clear.
-	Gender        *string `protobuf:"bytes,3,opt,name=gender,proto3,oneof" json:"gender,omitempty"`
-	Signature     *string `protobuf:"bytes,4,opt,name=signature,proto3,oneof" json:"signature,omitempty"`
-	Mood          *string `protobuf:"bytes,5,opt,name=mood,proto3,oneof" json:"mood,omitempty"`
+	Gender    *string `protobuf:"bytes,3,opt,name=gender,proto3,oneof" json:"gender,omitempty"`
+	Signature *string `protobuf:"bytes,4,opt,name=signature,proto3,oneof" json:"signature,omitempty"`
+	Mood      *string `protobuf:"bytes,5,opt,name=mood,proto3,oneof" json:"mood,omitempty"`
+	// Omission preserves the current header. palette="default" clears it.
+	Background    *ProfileBackground `protobuf:"bytes,6,opt,name=background,proto3" json:"background,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_user_api_proto_msgTypes[10]
+	mi := &file_user_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -783,7 +871,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[10]
+	mi := &file_user_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -796,7 +884,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{10}
+	return file_user_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateProfileRequest) GetSessionToken() string {
@@ -834,6 +922,13 @@ func (x *UpdateProfileRequest) GetMood() string {
 	return ""
 }
 
+func (x *UpdateProfileRequest) GetBackground() *ProfileBackground {
+	if x != nil {
+		return x.Background
+	}
+	return nil
+}
+
 type ApplyAvatarUploadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -846,7 +941,7 @@ type ApplyAvatarUploadRequest struct {
 
 func (x *ApplyAvatarUploadRequest) Reset() {
 	*x = ApplyAvatarUploadRequest{}
-	mi := &file_user_api_proto_msgTypes[11]
+	mi := &file_user_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +953,7 @@ func (x *ApplyAvatarUploadRequest) String() string {
 func (*ApplyAvatarUploadRequest) ProtoMessage() {}
 
 func (x *ApplyAvatarUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[11]
+	mi := &file_user_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +966,7 @@ func (x *ApplyAvatarUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyAvatarUploadRequest.ProtoReflect.Descriptor instead.
 func (*ApplyAvatarUploadRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{11}
+	return file_user_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ApplyAvatarUploadRequest) GetRequestId() string {
@@ -921,7 +1016,7 @@ type ApplyAvatarUploadResponse struct {
 
 func (x *ApplyAvatarUploadResponse) Reset() {
 	*x = ApplyAvatarUploadResponse{}
-	mi := &file_user_api_proto_msgTypes[12]
+	mi := &file_user_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1028,7 @@ func (x *ApplyAvatarUploadResponse) String() string {
 func (*ApplyAvatarUploadResponse) ProtoMessage() {}
 
 func (x *ApplyAvatarUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[12]
+	mi := &file_user_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -946,7 +1041,7 @@ func (x *ApplyAvatarUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyAvatarUploadResponse.ProtoReflect.Descriptor instead.
 func (*ApplyAvatarUploadResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{12}
+	return file_user_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ApplyAvatarUploadResponse) GetAvatarFileId() string {
@@ -1031,7 +1126,7 @@ type SetAvatarRequest struct {
 
 func (x *SetAvatarRequest) Reset() {
 	*x = SetAvatarRequest{}
-	mi := &file_user_api_proto_msgTypes[13]
+	mi := &file_user_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1138,7 @@ func (x *SetAvatarRequest) String() string {
 func (*SetAvatarRequest) ProtoMessage() {}
 
 func (x *SetAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[13]
+	mi := &file_user_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1151,7 @@ func (x *SetAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAvatarRequest.ProtoReflect.Descriptor instead.
 func (*SetAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{13}
+	return file_user_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetAvatarRequest) GetSessionToken() string {
@@ -1089,7 +1184,7 @@ type RefreshSessionRequest struct {
 
 func (x *RefreshSessionRequest) Reset() {
 	*x = RefreshSessionRequest{}
-	mi := &file_user_api_proto_msgTypes[14]
+	mi := &file_user_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1196,7 @@ func (x *RefreshSessionRequest) String() string {
 func (*RefreshSessionRequest) ProtoMessage() {}
 
 func (x *RefreshSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[14]
+	mi := &file_user_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1209,7 @@ func (x *RefreshSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshSessionRequest.ProtoReflect.Descriptor instead.
 func (*RefreshSessionRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{14}
+	return file_user_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RefreshSessionRequest) GetSessionToken() string {
@@ -1133,7 +1228,7 @@ type InspectSessionRequest struct {
 
 func (x *InspectSessionRequest) Reset() {
 	*x = InspectSessionRequest{}
-	mi := &file_user_api_proto_msgTypes[15]
+	mi := &file_user_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1145,7 +1240,7 @@ func (x *InspectSessionRequest) String() string {
 func (*InspectSessionRequest) ProtoMessage() {}
 
 func (x *InspectSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[15]
+	mi := &file_user_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1158,7 +1253,7 @@ func (x *InspectSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectSessionRequest.ProtoReflect.Descriptor instead.
 func (*InspectSessionRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{15}
+	return file_user_api_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *InspectSessionRequest) GetSessionToken() string {
@@ -1179,7 +1274,7 @@ type InspectSessionResponse struct {
 
 func (x *InspectSessionResponse) Reset() {
 	*x = InspectSessionResponse{}
-	mi := &file_user_api_proto_msgTypes[16]
+	mi := &file_user_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1286,7 @@ func (x *InspectSessionResponse) String() string {
 func (*InspectSessionResponse) ProtoMessage() {}
 
 func (x *InspectSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[16]
+	mi := &file_user_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1299,7 @@ func (x *InspectSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectSessionResponse.ProtoReflect.Descriptor instead.
 func (*InspectSessionResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{16}
+	return file_user_api_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *InspectSessionResponse) GetStatus() *rpcerror.Status {
@@ -1238,7 +1333,7 @@ type ActiveSessionDevicesRequest struct {
 
 func (x *ActiveSessionDevicesRequest) Reset() {
 	*x = ActiveSessionDevicesRequest{}
-	mi := &file_user_api_proto_msgTypes[17]
+	mi := &file_user_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1345,7 @@ func (x *ActiveSessionDevicesRequest) String() string {
 func (*ActiveSessionDevicesRequest) ProtoMessage() {}
 
 func (x *ActiveSessionDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[17]
+	mi := &file_user_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1358,7 @@ func (x *ActiveSessionDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveSessionDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ActiveSessionDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{17}
+	return file_user_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ActiveSessionDevicesRequest) GetDeviceIds() []string {
@@ -1291,7 +1386,7 @@ type ActiveSessionDevicesResponse struct {
 
 func (x *ActiveSessionDevicesResponse) Reset() {
 	*x = ActiveSessionDevicesResponse{}
-	mi := &file_user_api_proto_msgTypes[18]
+	mi := &file_user_api_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1398,7 @@ func (x *ActiveSessionDevicesResponse) String() string {
 func (*ActiveSessionDevicesResponse) ProtoMessage() {}
 
 func (x *ActiveSessionDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[18]
+	mi := &file_user_api_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1411,7 @@ func (x *ActiveSessionDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveSessionDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ActiveSessionDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{18}
+	return file_user_api_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ActiveSessionDevicesResponse) GetStatus() *rpcerror.Status {
@@ -1351,7 +1446,7 @@ type ChatDefaults struct {
 
 func (x *ChatDefaults) Reset() {
 	*x = ChatDefaults{}
-	mi := &file_user_api_proto_msgTypes[19]
+	mi := &file_user_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1458,7 @@ func (x *ChatDefaults) String() string {
 func (*ChatDefaults) ProtoMessage() {}
 
 func (x *ChatDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[19]
+	mi := &file_user_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1471,7 @@ func (x *ChatDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatDefaults.ProtoReflect.Descriptor instead.
 func (*ChatDefaults) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{19}
+	return file_user_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ChatDefaults) GetShareReadReceipts() bool {
@@ -1402,7 +1497,7 @@ type GetChatDefaultsRequest struct {
 
 func (x *GetChatDefaultsRequest) Reset() {
 	*x = GetChatDefaultsRequest{}
-	mi := &file_user_api_proto_msgTypes[20]
+	mi := &file_user_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1414,7 +1509,7 @@ func (x *GetChatDefaultsRequest) String() string {
 func (*GetChatDefaultsRequest) ProtoMessage() {}
 
 func (x *GetChatDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[20]
+	mi := &file_user_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1427,7 +1522,7 @@ func (x *GetChatDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChatDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*GetChatDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{20}
+	return file_user_api_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetChatDefaultsRequest) GetSessionToken() string {
@@ -1448,7 +1543,7 @@ type SetChatDefaultsRequest struct {
 
 func (x *SetChatDefaultsRequest) Reset() {
 	*x = SetChatDefaultsRequest{}
-	mi := &file_user_api_proto_msgTypes[21]
+	mi := &file_user_api_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1460,7 +1555,7 @@ func (x *SetChatDefaultsRequest) String() string {
 func (*SetChatDefaultsRequest) ProtoMessage() {}
 
 func (x *SetChatDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[21]
+	mi := &file_user_api_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1473,7 +1568,7 @@ func (x *SetChatDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChatDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*SetChatDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{21}
+	return file_user_api_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetChatDefaultsRequest) GetSessionToken() string {
@@ -1507,7 +1602,7 @@ type ChatDefaultsResponse struct {
 
 func (x *ChatDefaultsResponse) Reset() {
 	*x = ChatDefaultsResponse{}
-	mi := &file_user_api_proto_msgTypes[22]
+	mi := &file_user_api_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1519,7 +1614,7 @@ func (x *ChatDefaultsResponse) String() string {
 func (*ChatDefaultsResponse) ProtoMessage() {}
 
 func (x *ChatDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[22]
+	mi := &file_user_api_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1532,7 +1627,7 @@ func (x *ChatDefaultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*ChatDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{22}
+	return file_user_api_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ChatDefaultsResponse) GetStatus() *rpcerror.Status {
@@ -1566,7 +1661,7 @@ type ConversationPreferences struct {
 
 func (x *ConversationPreferences) Reset() {
 	*x = ConversationPreferences{}
-	mi := &file_user_api_proto_msgTypes[23]
+	mi := &file_user_api_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +1673,7 @@ func (x *ConversationPreferences) String() string {
 func (*ConversationPreferences) ProtoMessage() {}
 
 func (x *ConversationPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[23]
+	mi := &file_user_api_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +1686,7 @@ func (x *ConversationPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationPreferences.ProtoReflect.Descriptor instead.
 func (*ConversationPreferences) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{23}
+	return file_user_api_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ConversationPreferences) GetPinned() bool {
@@ -1661,7 +1756,7 @@ type GetConversationPreferencesRequest struct {
 
 func (x *GetConversationPreferencesRequest) Reset() {
 	*x = GetConversationPreferencesRequest{}
-	mi := &file_user_api_proto_msgTypes[24]
+	mi := &file_user_api_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1673,7 +1768,7 @@ func (x *GetConversationPreferencesRequest) String() string {
 func (*GetConversationPreferencesRequest) ProtoMessage() {}
 
 func (x *GetConversationPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[24]
+	mi := &file_user_api_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1686,7 +1781,7 @@ func (x *GetConversationPreferencesRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetConversationPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetConversationPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{24}
+	return file_user_api_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetConversationPreferencesRequest) GetSessionToken() string {
@@ -1730,7 +1825,7 @@ type SetConversationPreferencesRequest struct {
 
 func (x *SetConversationPreferencesRequest) Reset() {
 	*x = SetConversationPreferencesRequest{}
-	mi := &file_user_api_proto_msgTypes[25]
+	mi := &file_user_api_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1837,7 @@ func (x *SetConversationPreferencesRequest) String() string {
 func (*SetConversationPreferencesRequest) ProtoMessage() {}
 
 func (x *SetConversationPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[25]
+	mi := &file_user_api_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1850,7 @@ func (x *SetConversationPreferencesRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetConversationPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*SetConversationPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{25}
+	return file_user_api_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetConversationPreferencesRequest) GetSessionToken() string {
@@ -1845,7 +1940,7 @@ type PreferencesResponse struct {
 
 func (x *PreferencesResponse) Reset() {
 	*x = PreferencesResponse{}
-	mi := &file_user_api_proto_msgTypes[26]
+	mi := &file_user_api_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1857,7 +1952,7 @@ func (x *PreferencesResponse) String() string {
 func (*PreferencesResponse) ProtoMessage() {}
 
 func (x *PreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[26]
+	mi := &file_user_api_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1870,7 +1965,7 @@ func (x *PreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreferencesResponse.ProtoReflect.Descriptor instead.
 func (*PreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{26}
+	return file_user_api_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PreferencesResponse) GetStatus() *rpcerror.Status {
@@ -1897,7 +1992,7 @@ type ChatPolicyRequest struct {
 
 func (x *ChatPolicyRequest) Reset() {
 	*x = ChatPolicyRequest{}
-	mi := &file_user_api_proto_msgTypes[27]
+	mi := &file_user_api_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1909,7 +2004,7 @@ func (x *ChatPolicyRequest) String() string {
 func (*ChatPolicyRequest) ProtoMessage() {}
 
 func (x *ChatPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[27]
+	mi := &file_user_api_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1922,7 +2017,7 @@ func (x *ChatPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatPolicyRequest.ProtoReflect.Descriptor instead.
 func (*ChatPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{27}
+	return file_user_api_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ChatPolicyRequest) GetUserId() int64 {
@@ -1955,7 +2050,7 @@ type ChatPolicyResponse struct {
 
 func (x *ChatPolicyResponse) Reset() {
 	*x = ChatPolicyResponse{}
-	mi := &file_user_api_proto_msgTypes[28]
+	mi := &file_user_api_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2062,7 @@ func (x *ChatPolicyResponse) String() string {
 func (*ChatPolicyResponse) ProtoMessage() {}
 
 func (x *ChatPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[28]
+	mi := &file_user_api_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2075,7 @@ func (x *ChatPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatPolicyResponse.ProtoReflect.Descriptor instead.
 func (*ChatPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{28}
+	return file_user_api_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ChatPolicyResponse) GetStatus() *rpcerror.Status {
@@ -2036,7 +2131,7 @@ type ManagedUser struct {
 
 func (x *ManagedUser) Reset() {
 	*x = ManagedUser{}
-	mi := &file_user_api_proto_msgTypes[29]
+	mi := &file_user_api_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2143,7 @@ func (x *ManagedUser) String() string {
 func (*ManagedUser) ProtoMessage() {}
 
 func (x *ManagedUser) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[29]
+	mi := &file_user_api_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2156,7 @@ func (x *ManagedUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedUser.ProtoReflect.Descriptor instead.
 func (*ManagedUser) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{29}
+	return file_user_api_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ManagedUser) GetAccount() string {
@@ -2094,7 +2189,7 @@ type AdminGetUserRequest struct {
 
 func (x *AdminGetUserRequest) Reset() {
 	*x = AdminGetUserRequest{}
-	mi := &file_user_api_proto_msgTypes[30]
+	mi := &file_user_api_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2106,7 +2201,7 @@ func (x *AdminGetUserRequest) String() string {
 func (*AdminGetUserRequest) ProtoMessage() {}
 
 func (x *AdminGetUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[30]
+	mi := &file_user_api_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2119,7 +2214,7 @@ func (x *AdminGetUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGetUserRequest.ProtoReflect.Descriptor instead.
 func (*AdminGetUserRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{30}
+	return file_user_api_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AdminGetUserRequest) GetUserId() int64 {
@@ -2140,7 +2235,7 @@ type AdminListUsersRequest struct {
 
 func (x *AdminListUsersRequest) Reset() {
 	*x = AdminListUsersRequest{}
-	mi := &file_user_api_proto_msgTypes[31]
+	mi := &file_user_api_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2247,7 @@ func (x *AdminListUsersRequest) String() string {
 func (*AdminListUsersRequest) ProtoMessage() {}
 
 func (x *AdminListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[31]
+	mi := &file_user_api_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2260,7 @@ func (x *AdminListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListUsersRequest.ProtoReflect.Descriptor instead.
 func (*AdminListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{31}
+	return file_user_api_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AdminListUsersRequest) GetAfterId() int64 {
@@ -2201,7 +2296,7 @@ type AdminUpdateUserRequest struct {
 
 func (x *AdminUpdateUserRequest) Reset() {
 	*x = AdminUpdateUserRequest{}
-	mi := &file_user_api_proto_msgTypes[32]
+	mi := &file_user_api_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2213,7 +2308,7 @@ func (x *AdminUpdateUserRequest) String() string {
 func (*AdminUpdateUserRequest) ProtoMessage() {}
 
 func (x *AdminUpdateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[32]
+	mi := &file_user_api_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2226,7 +2321,7 @@ func (x *AdminUpdateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUpdateUserRequest.ProtoReflect.Descriptor instead.
 func (*AdminUpdateUserRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{32}
+	return file_user_api_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *AdminUpdateUserRequest) GetUserId() int64 {
@@ -2267,7 +2362,7 @@ type AdminUserResponse struct {
 
 func (x *AdminUserResponse) Reset() {
 	*x = AdminUserResponse{}
-	mi := &file_user_api_proto_msgTypes[33]
+	mi := &file_user_api_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2279,7 +2374,7 @@ func (x *AdminUserResponse) String() string {
 func (*AdminUserResponse) ProtoMessage() {}
 
 func (x *AdminUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[33]
+	mi := &file_user_api_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2292,7 +2387,7 @@ func (x *AdminUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUserResponse.ProtoReflect.Descriptor instead.
 func (*AdminUserResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{33}
+	return file_user_api_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *AdminUserResponse) GetStatus() *rpcerror.Status {
@@ -2320,7 +2415,7 @@ type AdminUsersResponse struct {
 
 func (x *AdminUsersResponse) Reset() {
 	*x = AdminUsersResponse{}
-	mi := &file_user_api_proto_msgTypes[34]
+	mi := &file_user_api_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2332,7 +2427,7 @@ func (x *AdminUsersResponse) String() string {
 func (*AdminUsersResponse) ProtoMessage() {}
 
 func (x *AdminUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[34]
+	mi := &file_user_api_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2345,7 +2440,7 @@ func (x *AdminUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUsersResponse.ProtoReflect.Descriptor instead.
 func (*AdminUsersResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{34}
+	return file_user_api_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AdminUsersResponse) GetStatus() *rpcerror.Status {
@@ -2380,7 +2475,7 @@ type ListBlockedUsersRequest struct {
 
 func (x *ListBlockedUsersRequest) Reset() {
 	*x = ListBlockedUsersRequest{}
-	mi := &file_user_api_proto_msgTypes[35]
+	mi := &file_user_api_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2392,7 +2487,7 @@ func (x *ListBlockedUsersRequest) String() string {
 func (*ListBlockedUsersRequest) ProtoMessage() {}
 
 func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[35]
+	mi := &file_user_api_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2405,7 +2500,7 @@ func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListBlockedUsersRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{35}
+	return file_user_api_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListBlockedUsersRequest) GetSessionToken() string {
@@ -2440,7 +2535,7 @@ type BlockedUsersResponse struct {
 
 func (x *BlockedUsersResponse) Reset() {
 	*x = BlockedUsersResponse{}
-	mi := &file_user_api_proto_msgTypes[36]
+	mi := &file_user_api_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2452,7 +2547,7 @@ func (x *BlockedUsersResponse) String() string {
 func (*BlockedUsersResponse) ProtoMessage() {}
 
 func (x *BlockedUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[36]
+	mi := &file_user_api_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2465,7 +2560,7 @@ func (x *BlockedUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockedUsersResponse.ProtoReflect.Descriptor instead.
 func (*BlockedUsersResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{36}
+	return file_user_api_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *BlockedUsersResponse) GetStatus() *rpcerror.Status {
@@ -2505,7 +2600,7 @@ type InvitationCode struct {
 
 func (x *InvitationCode) Reset() {
 	*x = InvitationCode{}
-	mi := &file_user_api_proto_msgTypes[37]
+	mi := &file_user_api_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2517,7 +2612,7 @@ func (x *InvitationCode) String() string {
 func (*InvitationCode) ProtoMessage() {}
 
 func (x *InvitationCode) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[37]
+	mi := &file_user_api_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2530,7 +2625,7 @@ func (x *InvitationCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCode.ProtoReflect.Descriptor instead.
 func (*InvitationCode) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{37}
+	return file_user_api_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *InvitationCode) GetCode() string {
@@ -2592,7 +2687,7 @@ type AdminGenerateInvitationCodesRequest struct {
 
 func (x *AdminGenerateInvitationCodesRequest) Reset() {
 	*x = AdminGenerateInvitationCodesRequest{}
-	mi := &file_user_api_proto_msgTypes[38]
+	mi := &file_user_api_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +2699,7 @@ func (x *AdminGenerateInvitationCodesRequest) String() string {
 func (*AdminGenerateInvitationCodesRequest) ProtoMessage() {}
 
 func (x *AdminGenerateInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[38]
+	mi := &file_user_api_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +2712,7 @@ func (x *AdminGenerateInvitationCodesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use AdminGenerateInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*AdminGenerateInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{38}
+	return file_user_api_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *AdminGenerateInvitationCodesRequest) GetCount() uint32 {
@@ -2647,7 +2742,7 @@ type AdminListInvitationCodesRequest struct {
 
 func (x *AdminListInvitationCodesRequest) Reset() {
 	*x = AdminListInvitationCodesRequest{}
-	mi := &file_user_api_proto_msgTypes[39]
+	mi := &file_user_api_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2659,7 +2754,7 @@ func (x *AdminListInvitationCodesRequest) String() string {
 func (*AdminListInvitationCodesRequest) ProtoMessage() {}
 
 func (x *AdminListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[39]
+	mi := &file_user_api_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2672,7 +2767,7 @@ func (x *AdminListInvitationCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListInvitationCodesRequest.ProtoReflect.Descriptor instead.
 func (*AdminListInvitationCodesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{39}
+	return file_user_api_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *AdminListInvitationCodesRequest) GetAfterCode() string {
@@ -2712,7 +2807,7 @@ type AdminDisableInvitationCodeRequest struct {
 
 func (x *AdminDisableInvitationCodeRequest) Reset() {
 	*x = AdminDisableInvitationCodeRequest{}
-	mi := &file_user_api_proto_msgTypes[40]
+	mi := &file_user_api_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2724,7 +2819,7 @@ func (x *AdminDisableInvitationCodeRequest) String() string {
 func (*AdminDisableInvitationCodeRequest) ProtoMessage() {}
 
 func (x *AdminDisableInvitationCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[40]
+	mi := &file_user_api_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2737,7 +2832,7 @@ func (x *AdminDisableInvitationCodeRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use AdminDisableInvitationCodeRequest.ProtoReflect.Descriptor instead.
 func (*AdminDisableInvitationCodeRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{40}
+	return file_user_api_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *AdminDisableInvitationCodeRequest) GetCode() string {
@@ -2758,7 +2853,7 @@ type InvitationCodesResponse struct {
 
 func (x *InvitationCodesResponse) Reset() {
 	*x = InvitationCodesResponse{}
-	mi := &file_user_api_proto_msgTypes[41]
+	mi := &file_user_api_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +2865,7 @@ func (x *InvitationCodesResponse) String() string {
 func (*InvitationCodesResponse) ProtoMessage() {}
 
 func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[41]
+	mi := &file_user_api_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +2878,7 @@ func (x *InvitationCodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodesResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodesResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{41}
+	return file_user_api_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *InvitationCodesResponse) GetStatus() *rpcerror.Status {
@@ -2817,7 +2912,7 @@ type InvitationCodeResponse struct {
 
 func (x *InvitationCodeResponse) Reset() {
 	*x = InvitationCodeResponse{}
-	mi := &file_user_api_proto_msgTypes[42]
+	mi := &file_user_api_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2829,7 +2924,7 @@ func (x *InvitationCodeResponse) String() string {
 func (*InvitationCodeResponse) ProtoMessage() {}
 
 func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[42]
+	mi := &file_user_api_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2842,7 +2937,7 @@ func (x *InvitationCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitationCodeResponse.ProtoReflect.Descriptor instead.
 func (*InvitationCodeResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{42}
+	return file_user_api_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *InvitationCodeResponse) GetStatus() *rpcerror.Status {
@@ -2871,7 +2966,7 @@ type SearchProfilesRequest struct {
 
 func (x *SearchProfilesRequest) Reset() {
 	*x = SearchProfilesRequest{}
-	mi := &file_user_api_proto_msgTypes[43]
+	mi := &file_user_api_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2883,7 +2978,7 @@ func (x *SearchProfilesRequest) String() string {
 func (*SearchProfilesRequest) ProtoMessage() {}
 
 func (x *SearchProfilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[43]
+	mi := &file_user_api_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2896,7 +2991,7 @@ func (x *SearchProfilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchProfilesRequest.ProtoReflect.Descriptor instead.
 func (*SearchProfilesRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{43}
+	return file_user_api_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SearchProfilesRequest) GetSessionToken() string {
@@ -2938,7 +3033,7 @@ type SearchProfilesResponse struct {
 
 func (x *SearchProfilesResponse) Reset() {
 	*x = SearchProfilesResponse{}
-	mi := &file_user_api_proto_msgTypes[44]
+	mi := &file_user_api_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3045,7 @@ func (x *SearchProfilesResponse) String() string {
 func (*SearchProfilesResponse) ProtoMessage() {}
 
 func (x *SearchProfilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[44]
+	mi := &file_user_api_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3058,7 @@ func (x *SearchProfilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchProfilesResponse.ProtoReflect.Descriptor instead.
 func (*SearchProfilesResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{44}
+	return file_user_api_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SearchProfilesResponse) GetStatus() *rpcerror.Status {
@@ -3002,7 +3097,7 @@ type ContactQRCode struct {
 
 func (x *ContactQRCode) Reset() {
 	*x = ContactQRCode{}
-	mi := &file_user_api_proto_msgTypes[45]
+	mi := &file_user_api_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3014,7 +3109,7 @@ func (x *ContactQRCode) String() string {
 func (*ContactQRCode) ProtoMessage() {}
 
 func (x *ContactQRCode) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[45]
+	mi := &file_user_api_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3027,7 +3122,7 @@ func (x *ContactQRCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactQRCode.ProtoReflect.Descriptor instead.
 func (*ContactQRCode) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{45}
+	return file_user_api_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ContactQRCode) GetVersion() uint32 {
@@ -3089,7 +3184,7 @@ type IssueContactQRRequest struct {
 
 func (x *IssueContactQRRequest) Reset() {
 	*x = IssueContactQRRequest{}
-	mi := &file_user_api_proto_msgTypes[46]
+	mi := &file_user_api_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3101,7 +3196,7 @@ func (x *IssueContactQRRequest) String() string {
 func (*IssueContactQRRequest) ProtoMessage() {}
 
 func (x *IssueContactQRRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[46]
+	mi := &file_user_api_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3114,7 +3209,7 @@ func (x *IssueContactQRRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueContactQRRequest.ProtoReflect.Descriptor instead.
 func (*IssueContactQRRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{46}
+	return file_user_api_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *IssueContactQRRequest) GetSessionToken() string {
@@ -3141,7 +3236,7 @@ type ContactQRResponse struct {
 
 func (x *ContactQRResponse) Reset() {
 	*x = ContactQRResponse{}
-	mi := &file_user_api_proto_msgTypes[47]
+	mi := &file_user_api_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3153,7 +3248,7 @@ func (x *ContactQRResponse) String() string {
 func (*ContactQRResponse) ProtoMessage() {}
 
 func (x *ContactQRResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[47]
+	mi := &file_user_api_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3166,7 +3261,7 @@ func (x *ContactQRResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactQRResponse.ProtoReflect.Descriptor instead.
 func (*ContactQRResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{47}
+	return file_user_api_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ContactQRResponse) GetStatus() *rpcerror.Status {
@@ -3193,7 +3288,7 @@ type ResolveContactQRRequest struct {
 
 func (x *ResolveContactQRRequest) Reset() {
 	*x = ResolveContactQRRequest{}
-	mi := &file_user_api_proto_msgTypes[48]
+	mi := &file_user_api_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3205,7 +3300,7 @@ func (x *ResolveContactQRRequest) String() string {
 func (*ResolveContactQRRequest) ProtoMessage() {}
 
 func (x *ResolveContactQRRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[48]
+	mi := &file_user_api_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3218,7 +3313,7 @@ func (x *ResolveContactQRRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveContactQRRequest.ProtoReflect.Descriptor instead.
 func (*ResolveContactQRRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{48}
+	return file_user_api_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ResolveContactQRRequest) GetSessionToken() string {
@@ -3245,7 +3340,7 @@ type AllowedPeersRequest struct {
 
 func (x *AllowedPeersRequest) Reset() {
 	*x = AllowedPeersRequest{}
-	mi := &file_user_api_proto_msgTypes[49]
+	mi := &file_user_api_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3257,7 +3352,7 @@ func (x *AllowedPeersRequest) String() string {
 func (*AllowedPeersRequest) ProtoMessage() {}
 
 func (x *AllowedPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[49]
+	mi := &file_user_api_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3270,7 +3365,7 @@ func (x *AllowedPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowedPeersRequest.ProtoReflect.Descriptor instead.
 func (*AllowedPeersRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{49}
+	return file_user_api_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AllowedPeersRequest) GetUserId() int64 {
@@ -3298,7 +3393,7 @@ type AllowedPeersResponse struct {
 
 func (x *AllowedPeersResponse) Reset() {
 	*x = AllowedPeersResponse{}
-	mi := &file_user_api_proto_msgTypes[50]
+	mi := &file_user_api_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3310,7 +3405,7 @@ func (x *AllowedPeersResponse) String() string {
 func (*AllowedPeersResponse) ProtoMessage() {}
 
 func (x *AllowedPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[50]
+	mi := &file_user_api_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3323,7 +3418,7 @@ func (x *AllowedPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowedPeersResponse.ProtoReflect.Descriptor instead.
 func (*AllowedPeersResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{50}
+	return file_user_api_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AllowedPeersResponse) GetStatus() *rpcerror.Status {
@@ -3359,7 +3454,7 @@ type CreateBotAccountRequest struct {
 
 func (x *CreateBotAccountRequest) Reset() {
 	*x = CreateBotAccountRequest{}
-	mi := &file_user_api_proto_msgTypes[51]
+	mi := &file_user_api_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3466,7 @@ func (x *CreateBotAccountRequest) String() string {
 func (*CreateBotAccountRequest) ProtoMessage() {}
 
 func (x *CreateBotAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[51]
+	mi := &file_user_api_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3479,7 @@ func (x *CreateBotAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBotAccountRequest.ProtoReflect.Descriptor instead.
 func (*CreateBotAccountRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{51}
+	return file_user_api_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CreateBotAccountRequest) GetBotId() string {
@@ -3431,7 +3526,7 @@ type RegisterPushEndpointRequest struct {
 
 func (x *RegisterPushEndpointRequest) Reset() {
 	*x = RegisterPushEndpointRequest{}
-	mi := &file_user_api_proto_msgTypes[52]
+	mi := &file_user_api_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3443,7 +3538,7 @@ func (x *RegisterPushEndpointRequest) String() string {
 func (*RegisterPushEndpointRequest) ProtoMessage() {}
 
 func (x *RegisterPushEndpointRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[52]
+	mi := &file_user_api_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3456,7 +3551,7 @@ func (x *RegisterPushEndpointRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterPushEndpointRequest.ProtoReflect.Descriptor instead.
 func (*RegisterPushEndpointRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{52}
+	return file_user_api_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RegisterPushEndpointRequest) GetSessionToken() string {
@@ -3518,7 +3613,7 @@ type PushBindingRequest struct {
 
 func (x *PushBindingRequest) Reset() {
 	*x = PushBindingRequest{}
-	mi := &file_user_api_proto_msgTypes[53]
+	mi := &file_user_api_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3530,7 +3625,7 @@ func (x *PushBindingRequest) String() string {
 func (*PushBindingRequest) ProtoMessage() {}
 
 func (x *PushBindingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[53]
+	mi := &file_user_api_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3543,7 +3638,7 @@ func (x *PushBindingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushBindingRequest.ProtoReflect.Descriptor instead.
 func (*PushBindingRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{53}
+	return file_user_api_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *PushBindingRequest) GetSessionToken() string {
@@ -3570,7 +3665,7 @@ type PushEndpointResponse struct {
 
 func (x *PushEndpointResponse) Reset() {
 	*x = PushEndpointResponse{}
-	mi := &file_user_api_proto_msgTypes[54]
+	mi := &file_user_api_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3582,7 +3677,7 @@ func (x *PushEndpointResponse) String() string {
 func (*PushEndpointResponse) ProtoMessage() {}
 
 func (x *PushEndpointResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[54]
+	mi := &file_user_api_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3595,7 +3690,7 @@ func (x *PushEndpointResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushEndpointResponse.ProtoReflect.Descriptor instead.
 func (*PushEndpointResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{54}
+	return file_user_api_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *PushEndpointResponse) GetStatus() *rpcerror.Status {
@@ -3625,7 +3720,7 @@ type PushCandidate struct {
 
 func (x *PushCandidate) Reset() {
 	*x = PushCandidate{}
-	mi := &file_user_api_proto_msgTypes[55]
+	mi := &file_user_api_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3637,7 +3732,7 @@ func (x *PushCandidate) String() string {
 func (*PushCandidate) ProtoMessage() {}
 
 func (x *PushCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[55]
+	mi := &file_user_api_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3650,7 +3745,7 @@ func (x *PushCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushCandidate.ProtoReflect.Descriptor instead.
 func (*PushCandidate) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{55}
+	return file_user_api_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *PushCandidate) GetUserId() int64 {
@@ -3697,7 +3792,7 @@ type PushTargetsRequest struct {
 
 func (x *PushTargetsRequest) Reset() {
 	*x = PushTargetsRequest{}
-	mi := &file_user_api_proto_msgTypes[56]
+	mi := &file_user_api_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3709,7 +3804,7 @@ func (x *PushTargetsRequest) String() string {
 func (*PushTargetsRequest) ProtoMessage() {}
 
 func (x *PushTargetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[56]
+	mi := &file_user_api_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3722,7 +3817,7 @@ func (x *PushTargetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushTargetsRequest.ProtoReflect.Descriptor instead.
 func (*PushTargetsRequest) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{56}
+	return file_user_api_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *PushTargetsRequest) GetCandidates() []*PushCandidate {
@@ -3744,7 +3839,7 @@ type PushTarget struct {
 
 func (x *PushTarget) Reset() {
 	*x = PushTarget{}
-	mi := &file_user_api_proto_msgTypes[57]
+	mi := &file_user_api_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3756,7 +3851,7 @@ func (x *PushTarget) String() string {
 func (*PushTarget) ProtoMessage() {}
 
 func (x *PushTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[57]
+	mi := &file_user_api_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3769,7 +3864,7 @@ func (x *PushTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushTarget.ProtoReflect.Descriptor instead.
 func (*PushTarget) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{57}
+	return file_user_api_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *PushTarget) GetBindingRef() string {
@@ -3810,7 +3905,7 @@ type PushTargetsResponse struct {
 
 func (x *PushTargetsResponse) Reset() {
 	*x = PushTargetsResponse{}
-	mi := &file_user_api_proto_msgTypes[58]
+	mi := &file_user_api_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3822,7 +3917,7 @@ func (x *PushTargetsResponse) String() string {
 func (*PushTargetsResponse) ProtoMessage() {}
 
 func (x *PushTargetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[58]
+	mi := &file_user_api_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3835,7 +3930,7 @@ func (x *PushTargetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushTargetsResponse.ProtoReflect.Descriptor instead.
 func (*PushTargetsResponse) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{58}
+	return file_user_api_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *PushTargetsResponse) GetStatus() *rpcerror.Status {
@@ -3865,7 +3960,7 @@ type ResolvedPushEndpoint struct {
 
 func (x *ResolvedPushEndpoint) Reset() {
 	*x = ResolvedPushEndpoint{}
-	mi := &file_user_api_proto_msgTypes[59]
+	mi := &file_user_api_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3877,7 +3972,7 @@ func (x *ResolvedPushEndpoint) String() string {
 func (*ResolvedPushEndpoint) ProtoMessage() {}
 
 func (x *ResolvedPushEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_user_api_proto_msgTypes[59]
+	mi := &file_user_api_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +3985,7 @@ func (x *ResolvedPushEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedPushEndpoint.ProtoReflect.Descriptor instead.
 func (*ResolvedPushEndpoint) Descriptor() ([]byte, []int) {
-	return file_user_api_proto_rawDescGZIP(), []int{59}
+	return file_user_api_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ResolvedPushEndpoint) GetStatus() *rpcerror.Status {
@@ -3933,7 +4028,7 @@ var File_user_api_proto protoreflect.FileDescriptor
 const file_user_api_proto_rawDesc = "" +
 	"\n" +
 	"\x0euser/api.proto\x12\n" +
-	"airim.user\x1a\x12common/error.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\x91\x02\n" +
+	"airim.user\x1a\x12common/error.proto\x1a\x12infra/mq/api.proto\x1a\x14options/method.proto\"\x84\x03\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -3948,7 +4043,17 @@ const file_user_api_proto_rawDesc = "" +
 	"updated_at\x18\b \x01(\x03R\tupdatedAt\x12\x15\n" +
 	"\x06is_bot\x18\t \x01(\bR\x05isBot\x12$\n" +
 	"\x0eavatar_file_id\x18\n" +
-	" \x01(\tR\favatarFileId\"\xb2\x01\n" +
+	" \x01(\tR\favatarFileId\x12=\n" +
+	"\n" +
+	"background\x18\v \x01(\v2\x1d.airim.user.ProfileBackgroundR\n" +
+	"background\x122\n" +
+	"\x15background_updated_at\x18\f \x01(\x03R\x13backgroundUpdatedAt\"\x81\x01\n" +
+	"\x11ProfileBackground\x12\x18\n" +
+	"\apalette\x18\x01 \x01(\tR\apalette\x12\x18\n" +
+	"\apattern\x18\x02 \x01(\tR\apattern\x12\x17\n" +
+	"\afile_id\x18\x03 \x01(\tR\x06fileId\x12\x1f\n" +
+	"\vpreview_url\x18\x04 \x01(\tR\n" +
+	"previewUrl\"\xb2\x01\n" +
 	"\x0fRegisterRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x12\n" +
@@ -3986,13 +4091,16 @@ const file_user_api_proto_rawDesc = "" +
 	"\x11MyProfileResponse\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12-\n" +
 	"\aprofile\x18\x02 \x01(\v2\x13.airim.user.ProfileR\aprofile\x12,\n" +
-	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\"\xd8\x01\n" +
+	"\x06status\x18\x03 \x01(\v2\x14.airim.common.StatusR\x06status\"\x97\x02\n" +
 	"\x14UpdateProfileRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1b\n" +
 	"\x06gender\x18\x03 \x01(\tH\x01R\x06gender\x88\x01\x01\x12!\n" +
 	"\tsignature\x18\x04 \x01(\tH\x02R\tsignature\x88\x01\x01\x12\x17\n" +
-	"\x04mood\x18\x05 \x01(\tH\x03R\x04mood\x88\x01\x01B\a\n" +
+	"\x04mood\x18\x05 \x01(\tH\x03R\x04mood\x88\x01\x01\x12=\n" +
+	"\n" +
+	"background\x18\x06 \x01(\v2\x1d.airim.user.ProfileBackgroundR\n" +
+	"backgroundB\a\n" +
 	"\x05_nameB\t\n" +
 	"\a_genderB\f\n" +
 	"\n" +
@@ -4322,185 +4430,188 @@ func file_user_api_proto_rawDescGZIP() []byte {
 }
 
 var file_user_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
+var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
 var file_user_api_proto_goTypes = []any{
 	(ErrorCode)(0),                              // 0: airim.user.ErrorCode
 	(*Profile)(nil),                             // 1: airim.user.Profile
-	(*RegisterRequest)(nil),                     // 2: airim.user.RegisterRequest
-	(*LoginRequest)(nil),                        // 3: airim.user.LoginRequest
-	(*AuthResponse)(nil),                        // 4: airim.user.AuthResponse
-	(*LogoutRequest)(nil),                       // 5: airim.user.LogoutRequest
-	(*LogoutResponse)(nil),                      // 6: airim.user.LogoutResponse
-	(*GetProfileRequest)(nil),                   // 7: airim.user.GetProfileRequest
-	(*ProfileResponse)(nil),                     // 8: airim.user.ProfileResponse
-	(*GetMyProfileRequest)(nil),                 // 9: airim.user.GetMyProfileRequest
-	(*MyProfileResponse)(nil),                   // 10: airim.user.MyProfileResponse
-	(*UpdateProfileRequest)(nil),                // 11: airim.user.UpdateProfileRequest
-	(*ApplyAvatarUploadRequest)(nil),            // 12: airim.user.ApplyAvatarUploadRequest
-	(*ApplyAvatarUploadResponse)(nil),           // 13: airim.user.ApplyAvatarUploadResponse
-	(*SetAvatarRequest)(nil),                    // 14: airim.user.SetAvatarRequest
-	(*RefreshSessionRequest)(nil),               // 15: airim.user.RefreshSessionRequest
-	(*InspectSessionRequest)(nil),               // 16: airim.user.InspectSessionRequest
-	(*InspectSessionResponse)(nil),              // 17: airim.user.InspectSessionResponse
-	(*ActiveSessionDevicesRequest)(nil),         // 18: airim.user.ActiveSessionDevicesRequest
-	(*ActiveSessionDevicesResponse)(nil),        // 19: airim.user.ActiveSessionDevicesResponse
-	(*ChatDefaults)(nil),                        // 20: airim.user.ChatDefaults
-	(*GetChatDefaultsRequest)(nil),              // 21: airim.user.GetChatDefaultsRequest
-	(*SetChatDefaultsRequest)(nil),              // 22: airim.user.SetChatDefaultsRequest
-	(*ChatDefaultsResponse)(nil),                // 23: airim.user.ChatDefaultsResponse
-	(*ConversationPreferences)(nil),             // 24: airim.user.ConversationPreferences
-	(*GetConversationPreferencesRequest)(nil),   // 25: airim.user.GetConversationPreferencesRequest
-	(*SetConversationPreferencesRequest)(nil),   // 26: airim.user.SetConversationPreferencesRequest
-	(*PreferencesResponse)(nil),                 // 27: airim.user.PreferencesResponse
-	(*ChatPolicyRequest)(nil),                   // 28: airim.user.ChatPolicyRequest
-	(*ChatPolicyResponse)(nil),                  // 29: airim.user.ChatPolicyResponse
-	(*ManagedUser)(nil),                         // 30: airim.user.ManagedUser
-	(*AdminGetUserRequest)(nil),                 // 31: airim.user.AdminGetUserRequest
-	(*AdminListUsersRequest)(nil),               // 32: airim.user.AdminListUsersRequest
-	(*AdminUpdateUserRequest)(nil),              // 33: airim.user.AdminUpdateUserRequest
-	(*AdminUserResponse)(nil),                   // 34: airim.user.AdminUserResponse
-	(*AdminUsersResponse)(nil),                  // 35: airim.user.AdminUsersResponse
-	(*ListBlockedUsersRequest)(nil),             // 36: airim.user.ListBlockedUsersRequest
-	(*BlockedUsersResponse)(nil),                // 37: airim.user.BlockedUsersResponse
-	(*InvitationCode)(nil),                      // 38: airim.user.InvitationCode
-	(*AdminGenerateInvitationCodesRequest)(nil), // 39: airim.user.AdminGenerateInvitationCodesRequest
-	(*AdminListInvitationCodesRequest)(nil),     // 40: airim.user.AdminListInvitationCodesRequest
-	(*AdminDisableInvitationCodeRequest)(nil),   // 41: airim.user.AdminDisableInvitationCodeRequest
-	(*InvitationCodesResponse)(nil),             // 42: airim.user.InvitationCodesResponse
-	(*InvitationCodeResponse)(nil),              // 43: airim.user.InvitationCodeResponse
-	(*SearchProfilesRequest)(nil),               // 44: airim.user.SearchProfilesRequest
-	(*SearchProfilesResponse)(nil),              // 45: airim.user.SearchProfilesResponse
-	(*ContactQRCode)(nil),                       // 46: airim.user.ContactQRCode
-	(*IssueContactQRRequest)(nil),               // 47: airim.user.IssueContactQRRequest
-	(*ContactQRResponse)(nil),                   // 48: airim.user.ContactQRResponse
-	(*ResolveContactQRRequest)(nil),             // 49: airim.user.ResolveContactQRRequest
-	(*AllowedPeersRequest)(nil),                 // 50: airim.user.AllowedPeersRequest
-	(*AllowedPeersResponse)(nil),                // 51: airim.user.AllowedPeersResponse
-	(*CreateBotAccountRequest)(nil),             // 52: airim.user.CreateBotAccountRequest
-	(*RegisterPushEndpointRequest)(nil),         // 53: airim.user.RegisterPushEndpointRequest
-	(*PushBindingRequest)(nil),                  // 54: airim.user.PushBindingRequest
-	(*PushEndpointResponse)(nil),                // 55: airim.user.PushEndpointResponse
-	(*PushCandidate)(nil),                       // 56: airim.user.PushCandidate
-	(*PushTargetsRequest)(nil),                  // 57: airim.user.PushTargetsRequest
-	(*PushTarget)(nil),                          // 58: airim.user.PushTarget
-	(*PushTargetsResponse)(nil),                 // 59: airim.user.PushTargetsResponse
-	(*ResolvedPushEndpoint)(nil),                // 60: airim.user.ResolvedPushEndpoint
-	nil,                                         // 61: airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
-	(*rpcerror.Status)(nil),                     // 62: airim.common.Status
-	(*pb.DeliveryRequest)(nil),                  // 63: airim.mq.DeliveryRequest
-	(*pb.DeliveryResponse)(nil),                 // 64: airim.mq.DeliveryResponse
+	(*ProfileBackground)(nil),                   // 2: airim.user.ProfileBackground
+	(*RegisterRequest)(nil),                     // 3: airim.user.RegisterRequest
+	(*LoginRequest)(nil),                        // 4: airim.user.LoginRequest
+	(*AuthResponse)(nil),                        // 5: airim.user.AuthResponse
+	(*LogoutRequest)(nil),                       // 6: airim.user.LogoutRequest
+	(*LogoutResponse)(nil),                      // 7: airim.user.LogoutResponse
+	(*GetProfileRequest)(nil),                   // 8: airim.user.GetProfileRequest
+	(*ProfileResponse)(nil),                     // 9: airim.user.ProfileResponse
+	(*GetMyProfileRequest)(nil),                 // 10: airim.user.GetMyProfileRequest
+	(*MyProfileResponse)(nil),                   // 11: airim.user.MyProfileResponse
+	(*UpdateProfileRequest)(nil),                // 12: airim.user.UpdateProfileRequest
+	(*ApplyAvatarUploadRequest)(nil),            // 13: airim.user.ApplyAvatarUploadRequest
+	(*ApplyAvatarUploadResponse)(nil),           // 14: airim.user.ApplyAvatarUploadResponse
+	(*SetAvatarRequest)(nil),                    // 15: airim.user.SetAvatarRequest
+	(*RefreshSessionRequest)(nil),               // 16: airim.user.RefreshSessionRequest
+	(*InspectSessionRequest)(nil),               // 17: airim.user.InspectSessionRequest
+	(*InspectSessionResponse)(nil),              // 18: airim.user.InspectSessionResponse
+	(*ActiveSessionDevicesRequest)(nil),         // 19: airim.user.ActiveSessionDevicesRequest
+	(*ActiveSessionDevicesResponse)(nil),        // 20: airim.user.ActiveSessionDevicesResponse
+	(*ChatDefaults)(nil),                        // 21: airim.user.ChatDefaults
+	(*GetChatDefaultsRequest)(nil),              // 22: airim.user.GetChatDefaultsRequest
+	(*SetChatDefaultsRequest)(nil),              // 23: airim.user.SetChatDefaultsRequest
+	(*ChatDefaultsResponse)(nil),                // 24: airim.user.ChatDefaultsResponse
+	(*ConversationPreferences)(nil),             // 25: airim.user.ConversationPreferences
+	(*GetConversationPreferencesRequest)(nil),   // 26: airim.user.GetConversationPreferencesRequest
+	(*SetConversationPreferencesRequest)(nil),   // 27: airim.user.SetConversationPreferencesRequest
+	(*PreferencesResponse)(nil),                 // 28: airim.user.PreferencesResponse
+	(*ChatPolicyRequest)(nil),                   // 29: airim.user.ChatPolicyRequest
+	(*ChatPolicyResponse)(nil),                  // 30: airim.user.ChatPolicyResponse
+	(*ManagedUser)(nil),                         // 31: airim.user.ManagedUser
+	(*AdminGetUserRequest)(nil),                 // 32: airim.user.AdminGetUserRequest
+	(*AdminListUsersRequest)(nil),               // 33: airim.user.AdminListUsersRequest
+	(*AdminUpdateUserRequest)(nil),              // 34: airim.user.AdminUpdateUserRequest
+	(*AdminUserResponse)(nil),                   // 35: airim.user.AdminUserResponse
+	(*AdminUsersResponse)(nil),                  // 36: airim.user.AdminUsersResponse
+	(*ListBlockedUsersRequest)(nil),             // 37: airim.user.ListBlockedUsersRequest
+	(*BlockedUsersResponse)(nil),                // 38: airim.user.BlockedUsersResponse
+	(*InvitationCode)(nil),                      // 39: airim.user.InvitationCode
+	(*AdminGenerateInvitationCodesRequest)(nil), // 40: airim.user.AdminGenerateInvitationCodesRequest
+	(*AdminListInvitationCodesRequest)(nil),     // 41: airim.user.AdminListInvitationCodesRequest
+	(*AdminDisableInvitationCodeRequest)(nil),   // 42: airim.user.AdminDisableInvitationCodeRequest
+	(*InvitationCodesResponse)(nil),             // 43: airim.user.InvitationCodesResponse
+	(*InvitationCodeResponse)(nil),              // 44: airim.user.InvitationCodeResponse
+	(*SearchProfilesRequest)(nil),               // 45: airim.user.SearchProfilesRequest
+	(*SearchProfilesResponse)(nil),              // 46: airim.user.SearchProfilesResponse
+	(*ContactQRCode)(nil),                       // 47: airim.user.ContactQRCode
+	(*IssueContactQRRequest)(nil),               // 48: airim.user.IssueContactQRRequest
+	(*ContactQRResponse)(nil),                   // 49: airim.user.ContactQRResponse
+	(*ResolveContactQRRequest)(nil),             // 50: airim.user.ResolveContactQRRequest
+	(*AllowedPeersRequest)(nil),                 // 51: airim.user.AllowedPeersRequest
+	(*AllowedPeersResponse)(nil),                // 52: airim.user.AllowedPeersResponse
+	(*CreateBotAccountRequest)(nil),             // 53: airim.user.CreateBotAccountRequest
+	(*RegisterPushEndpointRequest)(nil),         // 54: airim.user.RegisterPushEndpointRequest
+	(*PushBindingRequest)(nil),                  // 55: airim.user.PushBindingRequest
+	(*PushEndpointResponse)(nil),                // 56: airim.user.PushEndpointResponse
+	(*PushCandidate)(nil),                       // 57: airim.user.PushCandidate
+	(*PushTargetsRequest)(nil),                  // 58: airim.user.PushTargetsRequest
+	(*PushTarget)(nil),                          // 59: airim.user.PushTarget
+	(*PushTargetsResponse)(nil),                 // 60: airim.user.PushTargetsResponse
+	(*ResolvedPushEndpoint)(nil),                // 61: airim.user.ResolvedPushEndpoint
+	nil,                                         // 62: airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
+	(*rpcerror.Status)(nil),                     // 63: airim.common.Status
+	(*pb.DeliveryRequest)(nil),                  // 64: airim.mq.DeliveryRequest
+	(*pb.DeliveryResponse)(nil),                 // 65: airim.mq.DeliveryResponse
 }
 var file_user_api_proto_depIdxs = []int32{
-	1,  // 0: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
-	62, // 1: airim.user.AuthResponse.status:type_name -> airim.common.Status
-	62, // 2: airim.user.LogoutResponse.status:type_name -> airim.common.Status
-	1,  // 3: airim.user.ProfileResponse.profile:type_name -> airim.user.Profile
-	62, // 4: airim.user.ProfileResponse.status:type_name -> airim.common.Status
-	1,  // 5: airim.user.MyProfileResponse.profile:type_name -> airim.user.Profile
-	62, // 6: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
-	62, // 7: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
-	62, // 8: airim.user.InspectSessionResponse.status:type_name -> airim.common.Status
-	62, // 9: airim.user.ActiveSessionDevicesResponse.status:type_name -> airim.common.Status
-	61, // 10: airim.user.ActiveSessionDevicesResponse.expires_at:type_name -> airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
-	62, // 11: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
-	20, // 12: airim.user.ChatDefaultsResponse.defaults:type_name -> airim.user.ChatDefaults
-	62, // 13: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
-	24, // 14: airim.user.PreferencesResponse.preferences:type_name -> airim.user.ConversationPreferences
-	62, // 15: airim.user.ChatPolicyResponse.status:type_name -> airim.common.Status
-	1,  // 16: airim.user.ManagedUser.profile:type_name -> airim.user.Profile
-	62, // 17: airim.user.AdminUserResponse.status:type_name -> airim.common.Status
-	30, // 18: airim.user.AdminUserResponse.user:type_name -> airim.user.ManagedUser
-	62, // 19: airim.user.AdminUsersResponse.status:type_name -> airim.common.Status
-	30, // 20: airim.user.AdminUsersResponse.users:type_name -> airim.user.ManagedUser
-	62, // 21: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
-	62, // 22: airim.user.InvitationCodesResponse.status:type_name -> airim.common.Status
-	38, // 23: airim.user.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
-	62, // 24: airim.user.InvitationCodeResponse.status:type_name -> airim.common.Status
-	38, // 25: airim.user.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
-	62, // 26: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
-	1,  // 27: airim.user.SearchProfilesResponse.profiles:type_name -> airim.user.Profile
-	62, // 28: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
-	46, // 29: airim.user.ContactQRResponse.code:type_name -> airim.user.ContactQRCode
-	46, // 30: airim.user.ResolveContactQRRequest.code:type_name -> airim.user.ContactQRCode
-	62, // 31: airim.user.AllowedPeersResponse.status:type_name -> airim.common.Status
-	62, // 32: airim.user.PushEndpointResponse.status:type_name -> airim.common.Status
-	56, // 33: airim.user.PushTargetsRequest.candidates:type_name -> airim.user.PushCandidate
-	62, // 34: airim.user.PushTargetsResponse.status:type_name -> airim.common.Status
-	58, // 35: airim.user.PushTargetsResponse.targets:type_name -> airim.user.PushTarget
-	62, // 36: airim.user.ResolvedPushEndpoint.status:type_name -> airim.common.Status
-	53, // 37: airim.user.user.RegisterPushEndpoint:input_type -> airim.user.RegisterPushEndpointRequest
-	54, // 38: airim.user.user.UnregisterPushEndpoint:input_type -> airim.user.PushBindingRequest
-	57, // 39: airim.user.user.BatchPushTargets:input_type -> airim.user.PushTargetsRequest
-	54, // 40: airim.user.user.ResolvePushEndpoint:input_type -> airim.user.PushBindingRequest
-	54, // 41: airim.user.user.InvalidatePushEndpoint:input_type -> airim.user.PushBindingRequest
-	52, // 42: airim.user.user.CreateBotAccount:input_type -> airim.user.CreateBotAccountRequest
-	2,  // 43: airim.user.user.Register:input_type -> airim.user.RegisterRequest
-	3,  // 44: airim.user.user.Login:input_type -> airim.user.LoginRequest
-	5,  // 45: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
-	44, // 46: airim.user.user.SearchProfiles:input_type -> airim.user.SearchProfilesRequest
-	47, // 47: airim.user.user.IssueContactQR:input_type -> airim.user.IssueContactQRRequest
-	49, // 48: airim.user.user.ResolveContactQR:input_type -> airim.user.ResolveContactQRRequest
-	50, // 49: airim.user.user.AllowedPeers:input_type -> airim.user.AllowedPeersRequest
-	7,  // 50: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
-	9,  // 51: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
-	11, // 52: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
-	12, // 53: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
-	14, // 54: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
-	16, // 55: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
-	18, // 56: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
-	15, // 57: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
-	21, // 58: airim.user.user.GetChatDefaults:input_type -> airim.user.GetChatDefaultsRequest
-	22, // 59: airim.user.user.SetChatDefaults:input_type -> airim.user.SetChatDefaultsRequest
-	25, // 60: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
-	26, // 61: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
-	36, // 62: airim.user.user.ListBlockedUsers:input_type -> airim.user.ListBlockedUsersRequest
-	28, // 63: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
-	31, // 64: airim.user.user.AdminGetUser:input_type -> airim.user.AdminGetUserRequest
-	32, // 65: airim.user.user.AdminListUsers:input_type -> airim.user.AdminListUsersRequest
-	33, // 66: airim.user.user.AdminUpdateUser:input_type -> airim.user.AdminUpdateUserRequest
-	39, // 67: airim.user.user.AdminGenerateInvitationCodes:input_type -> airim.user.AdminGenerateInvitationCodesRequest
-	40, // 68: airim.user.user.AdminListInvitationCodes:input_type -> airim.user.AdminListInvitationCodesRequest
-	41, // 69: airim.user.user.AdminDisableInvitationCode:input_type -> airim.user.AdminDisableInvitationCodeRequest
-	63, // 70: airim.user.user.HandleNotification:input_type -> airim.mq.DeliveryRequest
-	55, // 71: airim.user.user.RegisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
-	55, // 72: airim.user.user.UnregisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
-	59, // 73: airim.user.user.BatchPushTargets:output_type -> airim.user.PushTargetsResponse
-	60, // 74: airim.user.user.ResolvePushEndpoint:output_type -> airim.user.ResolvedPushEndpoint
-	55, // 75: airim.user.user.InvalidatePushEndpoint:output_type -> airim.user.PushEndpointResponse
-	8,  // 76: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
-	4,  // 77: airim.user.user.Register:output_type -> airim.user.AuthResponse
-	4,  // 78: airim.user.user.Login:output_type -> airim.user.AuthResponse
-	6,  // 79: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
-	45, // 80: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
-	48, // 81: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
-	8,  // 82: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
-	51, // 83: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
-	8,  // 84: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
-	10, // 85: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
-	8,  // 86: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
-	13, // 87: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
-	8,  // 88: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
-	17, // 89: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
-	19, // 90: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
-	4,  // 91: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
-	23, // 92: airim.user.user.GetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
-	23, // 93: airim.user.user.SetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
-	27, // 94: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	27, // 95: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	37, // 96: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
-	29, // 97: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
-	34, // 98: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
-	35, // 99: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
-	34, // 100: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
-	42, // 101: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	42, // 102: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	43, // 103: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
-	64, // 104: airim.user.user.HandleNotification:output_type -> airim.mq.DeliveryResponse
-	71, // [71:105] is the sub-list for method output_type
-	37, // [37:71] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	2,  // 0: airim.user.Profile.background:type_name -> airim.user.ProfileBackground
+	1,  // 1: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
+	63, // 2: airim.user.AuthResponse.status:type_name -> airim.common.Status
+	63, // 3: airim.user.LogoutResponse.status:type_name -> airim.common.Status
+	1,  // 4: airim.user.ProfileResponse.profile:type_name -> airim.user.Profile
+	63, // 5: airim.user.ProfileResponse.status:type_name -> airim.common.Status
+	1,  // 6: airim.user.MyProfileResponse.profile:type_name -> airim.user.Profile
+	63, // 7: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
+	2,  // 8: airim.user.UpdateProfileRequest.background:type_name -> airim.user.ProfileBackground
+	63, // 9: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
+	63, // 10: airim.user.InspectSessionResponse.status:type_name -> airim.common.Status
+	63, // 11: airim.user.ActiveSessionDevicesResponse.status:type_name -> airim.common.Status
+	62, // 12: airim.user.ActiveSessionDevicesResponse.expires_at:type_name -> airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
+	63, // 13: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
+	21, // 14: airim.user.ChatDefaultsResponse.defaults:type_name -> airim.user.ChatDefaults
+	63, // 15: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
+	25, // 16: airim.user.PreferencesResponse.preferences:type_name -> airim.user.ConversationPreferences
+	63, // 17: airim.user.ChatPolicyResponse.status:type_name -> airim.common.Status
+	1,  // 18: airim.user.ManagedUser.profile:type_name -> airim.user.Profile
+	63, // 19: airim.user.AdminUserResponse.status:type_name -> airim.common.Status
+	31, // 20: airim.user.AdminUserResponse.user:type_name -> airim.user.ManagedUser
+	63, // 21: airim.user.AdminUsersResponse.status:type_name -> airim.common.Status
+	31, // 22: airim.user.AdminUsersResponse.users:type_name -> airim.user.ManagedUser
+	63, // 23: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
+	63, // 24: airim.user.InvitationCodesResponse.status:type_name -> airim.common.Status
+	39, // 25: airim.user.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
+	63, // 26: airim.user.InvitationCodeResponse.status:type_name -> airim.common.Status
+	39, // 27: airim.user.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
+	63, // 28: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
+	1,  // 29: airim.user.SearchProfilesResponse.profiles:type_name -> airim.user.Profile
+	63, // 30: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
+	47, // 31: airim.user.ContactQRResponse.code:type_name -> airim.user.ContactQRCode
+	47, // 32: airim.user.ResolveContactQRRequest.code:type_name -> airim.user.ContactQRCode
+	63, // 33: airim.user.AllowedPeersResponse.status:type_name -> airim.common.Status
+	63, // 34: airim.user.PushEndpointResponse.status:type_name -> airim.common.Status
+	57, // 35: airim.user.PushTargetsRequest.candidates:type_name -> airim.user.PushCandidate
+	63, // 36: airim.user.PushTargetsResponse.status:type_name -> airim.common.Status
+	59, // 37: airim.user.PushTargetsResponse.targets:type_name -> airim.user.PushTarget
+	63, // 38: airim.user.ResolvedPushEndpoint.status:type_name -> airim.common.Status
+	54, // 39: airim.user.user.RegisterPushEndpoint:input_type -> airim.user.RegisterPushEndpointRequest
+	55, // 40: airim.user.user.UnregisterPushEndpoint:input_type -> airim.user.PushBindingRequest
+	58, // 41: airim.user.user.BatchPushTargets:input_type -> airim.user.PushTargetsRequest
+	55, // 42: airim.user.user.ResolvePushEndpoint:input_type -> airim.user.PushBindingRequest
+	55, // 43: airim.user.user.InvalidatePushEndpoint:input_type -> airim.user.PushBindingRequest
+	53, // 44: airim.user.user.CreateBotAccount:input_type -> airim.user.CreateBotAccountRequest
+	3,  // 45: airim.user.user.Register:input_type -> airim.user.RegisterRequest
+	4,  // 46: airim.user.user.Login:input_type -> airim.user.LoginRequest
+	6,  // 47: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
+	45, // 48: airim.user.user.SearchProfiles:input_type -> airim.user.SearchProfilesRequest
+	48, // 49: airim.user.user.IssueContactQR:input_type -> airim.user.IssueContactQRRequest
+	50, // 50: airim.user.user.ResolveContactQR:input_type -> airim.user.ResolveContactQRRequest
+	51, // 51: airim.user.user.AllowedPeers:input_type -> airim.user.AllowedPeersRequest
+	8,  // 52: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
+	10, // 53: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
+	12, // 54: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
+	13, // 55: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
+	15, // 56: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
+	17, // 57: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
+	19, // 58: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
+	16, // 59: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
+	22, // 60: airim.user.user.GetChatDefaults:input_type -> airim.user.GetChatDefaultsRequest
+	23, // 61: airim.user.user.SetChatDefaults:input_type -> airim.user.SetChatDefaultsRequest
+	26, // 62: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
+	27, // 63: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
+	37, // 64: airim.user.user.ListBlockedUsers:input_type -> airim.user.ListBlockedUsersRequest
+	29, // 65: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
+	32, // 66: airim.user.user.AdminGetUser:input_type -> airim.user.AdminGetUserRequest
+	33, // 67: airim.user.user.AdminListUsers:input_type -> airim.user.AdminListUsersRequest
+	34, // 68: airim.user.user.AdminUpdateUser:input_type -> airim.user.AdminUpdateUserRequest
+	40, // 69: airim.user.user.AdminGenerateInvitationCodes:input_type -> airim.user.AdminGenerateInvitationCodesRequest
+	41, // 70: airim.user.user.AdminListInvitationCodes:input_type -> airim.user.AdminListInvitationCodesRequest
+	42, // 71: airim.user.user.AdminDisableInvitationCode:input_type -> airim.user.AdminDisableInvitationCodeRequest
+	64, // 72: airim.user.user.HandleNotification:input_type -> airim.mq.DeliveryRequest
+	56, // 73: airim.user.user.RegisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
+	56, // 74: airim.user.user.UnregisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
+	60, // 75: airim.user.user.BatchPushTargets:output_type -> airim.user.PushTargetsResponse
+	61, // 76: airim.user.user.ResolvePushEndpoint:output_type -> airim.user.ResolvedPushEndpoint
+	56, // 77: airim.user.user.InvalidatePushEndpoint:output_type -> airim.user.PushEndpointResponse
+	9,  // 78: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
+	5,  // 79: airim.user.user.Register:output_type -> airim.user.AuthResponse
+	5,  // 80: airim.user.user.Login:output_type -> airim.user.AuthResponse
+	7,  // 81: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
+	46, // 82: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
+	49, // 83: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
+	9,  // 84: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
+	52, // 85: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
+	9,  // 86: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
+	11, // 87: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
+	9,  // 88: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
+	14, // 89: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
+	9,  // 90: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
+	18, // 91: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
+	20, // 92: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
+	5,  // 93: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
+	24, // 94: airim.user.user.GetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
+	24, // 95: airim.user.user.SetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
+	28, // 96: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	28, // 97: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	38, // 98: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
+	30, // 99: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
+	35, // 100: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
+	36, // 101: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
+	35, // 102: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
+	43, // 103: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	43, // 104: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	44, // 105: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
+	65, // 106: airim.user.user.HandleNotification:output_type -> airim.mq.DeliveryResponse
+	73, // [73:107] is the sub-list for method output_type
+	39, // [39:73] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_user_api_proto_init() }
@@ -4508,19 +4619,19 @@ func file_user_api_proto_init() {
 	if File_user_api_proto != nil {
 		return
 	}
-	file_user_api_proto_msgTypes[10].OneofWrappers = []any{}
-	file_user_api_proto_msgTypes[21].OneofWrappers = []any{}
-	file_user_api_proto_msgTypes[25].OneofWrappers = []any{}
-	file_user_api_proto_msgTypes[28].OneofWrappers = []any{}
-	file_user_api_proto_msgTypes[32].OneofWrappers = []any{}
-	file_user_api_proto_msgTypes[57].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[11].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[22].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[26].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[29].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[33].OneofWrappers = []any{}
+	file_user_api_proto_msgTypes[58].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_api_proto_rawDesc), len(file_user_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   61,
+			NumMessages:   62,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
