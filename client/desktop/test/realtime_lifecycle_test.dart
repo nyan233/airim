@@ -1,5 +1,6 @@
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/bindings.pb.dart' as binding;
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/common/error.pbenum.dart' as common;
@@ -16,11 +17,13 @@ import 'package:protobuf/protobuf.dart';
 import 'widget_test.dart' show FakeCore, TestSecrets;
 
 class _SyncCore extends FakeCore {
+  final modes = <binding.RealtimeMode>[];
   String? failingRoute;
   VoidCallback? duringSync;
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (input is binding.RuntimeRealtimeMode) modes.add(input.mode);
     if (route == 'runtime/Sync') duringSync?.call();
     if (route == failingRoute) {
       throw CoreException('user', common.ErrorCode.SYSTEM_ERROR.value, '');
@@ -240,21 +243,31 @@ void main() {
   );
 
   testWidgets(
-    'mobile still suspends and resumes the runtime',
+    'background keeps MQTT, only iOS suspension stops it',
     (tester) async {
-      final core = FakeCore();
+      final core = _SyncCore();
       final model = ChatModel(core, secretStore: TestSecrets());
       addTearDown(() async {
         await tester.runAsync(model.shutdown);
         model.dispose();
       });
       await model.setActive(false);
+      await model.setActive(false);
+      final ios = defaultTargetPlatform == TargetPlatform.iOS;
+      if (ios) await model.setActive(false, suspend: true);
       await model.setActive(true);
-      expect(core.routes, ['runtime/SetActive', 'runtime/SetActive']);
+      expect(core.modes, [
+        binding.RealtimeMode.BACKGROUND,
+        if (ios) binding.RealtimeMode.SUSPENDED,
+        binding.RealtimeMode.FOREGROUND,
+      ]);
+      expect(core.routes, everyElement('runtime/SetRealtimeMode'));
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.iOS,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
     }),
   );
 }

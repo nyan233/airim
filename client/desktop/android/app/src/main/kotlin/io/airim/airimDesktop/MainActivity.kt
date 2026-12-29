@@ -1,14 +1,47 @@
 package io.airim.airimDesktop
 
 import android.Manifest
+import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
+// Only create a chat engine for an actual launch. An FCM wake-up must never
+// open the SQLite database or start a second MQTT session.
+class AirIMApplication : Application() {
+    val chatEngine by lazy { FlutterEngine(this) }
+    val notifications by lazy { AirIMNotifications(this, chatEngine.dartExecutor.binaryMessenger) }
+}
+
 class MainActivity : FlutterActivity() {
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        (application as AirIMApplication).chatEngine
+
+    override fun shouldDestroyEngineWithHost() = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val engine = (application as AirIMApplication).chatEngine
+        val notifications = (application as AirIMApplication).notifications
+        val running = engine.dartExecutor.isExecutingDart
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) notifications.open(intent)
+        // A launch after the last Activity was destroyed attaches to the
+        // still-running engine. Its plugins need the tap as a new intent.
+        if (running && savedInstanceState == null && intent.extras != null) {
+            engine.activityControlSurface.onNewIntent(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        (application as AirIMApplication).notifications.open(intent)
+    }
+
     private val camera by lazy { ContactCamera(this) }
     private var permission: MethodChannel.Result? = null
     private var destination: MethodChannel.Result? = null
@@ -103,6 +136,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "airim/contact_camera")
+            .setMethodCallHandler(null)
         stopCamera()
         camera.close()
         destination?.success(false)

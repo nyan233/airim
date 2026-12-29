@@ -14,10 +14,14 @@ import 'core/chat_model.dart';
 import 'core/desktop_proxy.dart';
 import 'core/native_core.dart';
 import 'core/platform_state.dart';
+import 'core/system_notifications.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
 import 'ui/appearance.dart';
 import 'ui/language.dart';
+import 'ui/notification_banner.dart';
+import 'ui/notification_settings.dart';
+import 'ui/notification_tray.dart';
 import 'ui/platform_media.dart';
 import 'ui/proxy_dialog.dart';
 
@@ -72,6 +76,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   bool closing = false;
   bool initialized = false;
   bool active = true;
+  bool suspended = false;
+  SystemNotifications? notifications;
+  NotificationTray? tray;
+  final banner = NotificationBanner();
   late Directory support;
   late AccountCatalog catalog;
   late CallSettings callSettings;
@@ -119,6 +127,9 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
 
   Future<void> changeLanguage(Locale? next) async {
     setState(() => locale = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(notifications?.refresh());
+    });
     try {
       await language?.save(next);
     } on FileSystemException {
@@ -155,6 +166,38 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         locale = saved;
         themeMode = savedMode;
       });
+      if (!Platform.isLinux && notifications == null) {
+        final bridge = SystemNotifications(
+          support,
+          strings: () => navigatorKey.currentContext?.l10n ?? defaultStrings,
+          restore: restoreWindow,
+          dismissBanner: banner.clear,
+          banner: (notice, tap) =>
+              banner.show(navigatorKey.currentState?.overlay, notice, tap),
+          avatar: (url) async {
+            final nav = navigatorKey.currentContext;
+            if (nav == null) return null;
+            return cachedNotificationAvatar(nav, url);
+          },
+        );
+        notifications = bridge;
+        await bridge.initialize();
+        if (!mounted) return;
+        if (!_isMobile) {
+          tray = NotificationTray(bridge, quit, () async {
+            await restoreWindow();
+            final nav = navigatorKey.currentContext;
+            final current = model;
+            if (nav != null &&
+                nav.mounted &&
+                current != null &&
+                current.loggedIn) {
+              await showNotificationSettings(nav, current);
+            }
+          });
+          await tray!.initialize();
+        }
+      }
       if (Platform.isAndroid) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(checkInterruptedPhotoSelection());
@@ -209,7 +252,11 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           'AIRIM_TENCENT_HTTPDNS_TOKEN',
         ),
       );
-      final next = ChatModel(core, callSettings: callSettings);
+      final next = ChatModel(
+        core,
+        callSettings: callSettings,
+        notifications: notifications,
+      );
       pending = next;
       await next.refresh();
       if (next.loggedIn) await next.refreshInBackground(directory: true);
@@ -217,8 +264,11 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       setState(() => model = next);
       pending = null;
       next.addListener(rememberAccount);
+      tray?.bind(next);
       rememberAccount();
-      if (!active) unawaited(next.run(() => next.setActive(false)));
+      if (!active) {
+        unawaited(next.run(() => next.setActive(false, suspend: suspended)));
+      }
     } catch (e) {
       if (mounted) setState(() => failure = e);
     } finally {
@@ -303,8 +353,11 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       failure = null;
     });
     previous?.removeListener(rememberAccount);
+    tray?.bind(null);
+    banner.clear();
     try {
       try {
+        await notifications?.signOut();
         await previous?.shutdown();
       } finally {
         previous?.dispose();
@@ -323,9 +376,31 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   @override
   void onWindowClose() async {
     if (closing) return;
+    final n = notifications;
+    if (n != null && n.trayReady && n.endpoint.resident) {
+      setActive(false);
+      await windowManager.hide();
+      return;
+    }
+    await quit();
+  }
+
+  Future<void> restoreWindow() async {
+    if (_isMobile || closing) return;
+    if (await windowManager.isMinimized()) await windowManager.restore();
+    await windowManager.show();
+    await windowManager.focus();
+  }
+
+  Future<void> quit() async {
+    if (closing) return;
     closing = true;
-    await model?.shutdown();
-    await windowManager.destroy();
+    try {
+      await tray?.close();
+      await model?.shutdown();
+    } finally {
+      await windowManager.destroy();
+    }
   }
 
   @override
@@ -336,14 +411,29 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    setActive(state == AppLifecycleState.resumed);
+    setActive(
+      state == AppLifecycleState.resumed,
+      suspend:
+          Platform.isIOS &&
+          (suspended && state != AppLifecycleState.resumed ||
+              state == AppLifecycleState.paused ||
+              state == AppLifecycleState.detached),
+    );
   }
 
-  void setActive(bool value) {
-    if (active == value) return;
+  void setActive(bool value, {bool suspend = false}) {
+    if (active == value && suspended == suspend) return;
     active = value;
+    suspended = suspend;
+    if (value) {
+      unawaited(notifications?.refresh());
+    } else {
+      banner.clear();
+    }
     final current = model;
-    if (current != null) unawaited(current.run(() => current.setActive(value)));
+    if (current != null) {
+      unawaited(current.run(() => current.setActive(value, suspend: suspend)));
+    }
   }
 
   @override
@@ -360,6 +450,9 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       current.dispose();
     }
     proxy?.dispose();
+    banner.clear();
+    if (!closing) unawaited(tray?.close());
+    notifications?.dispose();
     super.dispose();
   }
 

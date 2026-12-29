@@ -2,6 +2,7 @@ import AVFoundation
 import Cocoa
 import CoreImage
 import FlutterMacOS
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
   private var scanner: ContactScanner?
@@ -13,6 +14,25 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    let notifications = FlutterMethodChannel(
+      name: "airim/notifications", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    notifications.setMethodCallHandler { call, result in
+      guard call.method == "clearRemote", let ref = call.arguments as? String,
+            ref.hasPrefix("chat-") else { return result(FlutterMethodNotImplemented) }
+      // APNs identifiers are strings managed by the OS. The local plugin
+      // can only cancel the numeric IDs that it issued itself.
+      let center = UNUserNotificationCenter.current()
+      center.getDeliveredNotifications { delivered in
+        let ids = delivered.compactMap { item -> String? in
+          let request = item.request
+          guard request.trigger is UNPushNotificationTrigger,
+                request.content.threadIdentifier == ref else { return nil }
+          return request.identifier
+        }
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        DispatchQueue.main.async { result(nil) }
+      }
+    }
 
     let camera = FlutterMethodChannel(
       name: "airim/contact_camera", binaryMessenger: flutterViewController.engine.binaryMessenger)

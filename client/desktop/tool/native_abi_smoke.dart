@@ -1,6 +1,7 @@
 // Offline cross-platform ABI check used by the desktop build matrix.
 import 'dart:io';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 
@@ -15,6 +16,16 @@ Future<void> main(List<String> args) async {
       '${directory.path}/device.pb',
     );
     try {
+      for (final mode in [
+        RealtimeMode.BACKGROUND,
+        RealtimeMode.SUSPENDED,
+        RealtimeMode.FOREGROUND,
+      ]) {
+        await core.invoke(
+          'runtime/SetRealtimeMode',
+          RuntimeRealtimeMode(mode: mode),
+        );
+      }
       final snapshots = await Future.wait(
         List.generate(8, (_) => core.invoke('runtime/Snapshot', Empty())),
       );

@@ -30,8 +30,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
-# Keep C++/WinRT coroutine support and exception handling local to camera capture.
-add_library(contact_camera STATIC contact_camera.cpp)
+# Keep C++/WinRT and exception handling local to the platform adapters.
+add_library(contact_camera STATIC contact_camera.cpp notification_settings.cpp)
 # The runner directory also serves as the distributable bundle.
 set_target_properties(contact_camera PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/camera")
 target_compile_features(contact_camera PRIVATE cxx_std_20)

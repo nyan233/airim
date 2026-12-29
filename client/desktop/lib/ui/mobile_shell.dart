@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
+import '../core/notification_content.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
@@ -13,6 +14,7 @@ import 'group_invite_dialog.dart';
 import 'appearance.dart';
 import 'language.dart';
 import 'media_cache_dialog.dart';
+import 'notification_settings.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
@@ -145,7 +147,32 @@ class _MobileHomeState extends State<_MobileHome> {
   ChatModel get model => widget.model;
 
   @override
+  void initState() {
+    super.initState();
+    model.notifications?.connect(openNotice);
+  }
+
+  void openNotice(NoticeKind kind, ConversationState? chat) {
+    if (!mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route.isFirst);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      tab = kind == NoticeKind.contact ? 1 : 0;
+      search.clear();
+    });
+    if (chat != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onOpen(chat);
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    model.notifications?.disconnect(openNotice);
     search.dispose();
     searchFocus.dispose();
     super.dispose();
@@ -369,6 +396,12 @@ class _MobileHomeState extends State<_MobileHome> {
             ),
             onTap: model.sync,
           ),
+          if (model.notifications != null)
+            ListTile(
+              leading: const Icon(LucideIcons.bell),
+              title: Text(context.l10n.notifySettings),
+              onTap: () => showNotificationSettings(context, model),
+            ),
           ListTile(
             leading: const Icon(LucideIcons.video),
             title: Text(context.l10n.callVideoSettings),
@@ -439,7 +472,19 @@ class _MobileConversationState extends State<_MobileConversation> {
   void initState() {
     super.initState();
     model.addListener(scheduleRead);
+    model.notifications?.visible = noticeVisible;
   }
+
+  bool noticeVisible(String key) =>
+      mounted &&
+      visible &&
+      model.calls.current == null &&
+      routeAnimation?.status == AnimationStatus.completed &&
+      conversationKey(
+            widget.conversation.peerId,
+            widget.conversation.groupId,
+          ) ==
+          key;
 
   @override
   void didChangeDependencies() {
@@ -500,6 +545,9 @@ class _MobileConversationState extends State<_MobileConversation> {
   @override
   void dispose() {
     model.removeListener(scheduleRead);
+    if (model.notifications?.visible == noticeVisible) {
+      model.notifications?.visible = null;
+    }
     routeAnimation?.removeStatusListener(onRouteAnimation);
     super.dispose();
   }

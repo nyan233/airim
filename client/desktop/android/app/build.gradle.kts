@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -12,6 +14,22 @@ val nativeAbis = targetPlatforms?.mapNotNull(airimAbis::get)?.distinct() ?: airi
 // Keep old libraries out of the next APK when switching target architectures.
 val airimLibraries = layout.buildDirectory.dir("generated/airim/${nativeAbis.joinToString("-")}/jniLibs")
 val compressApk = providers.environmentVariable("AIRIM_COMPRESS_APK").orNull
+// FirebaseInitProvider also runs when only an FCM receiver is started. Give
+// that process the same optional client configuration as Dart, without a
+// google-services.json requirement for ordinary MQTT-only builds.
+val firebaseResources = mapOf(
+    "AIRIM_FIREBASE_PROJECT_ID" to "project_id",
+    "AIRIM_FIREBASE_APP_ID" to "google_app_id",
+    "AIRIM_FIREBASE_API_KEY" to "google_api_key",
+    "AIRIM_FIREBASE_SENDER_ID" to "gcm_defaultSenderId",
+)
+val firebaseOptions = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").mapNotNull {
+        val value = String(Base64.getDecoder().decode(it), Charsets.UTF_8)
+        val resource = firebaseResources[value.substringBefore('=')] ?: return@mapNotNull null
+        val option = value.substringAfter('=', "")
+        if (option.isEmpty()) null else resource to option
+    }.toMap()
 
 abstract class BuildAirimNative : Exec() {
     @get:OutputDirectory
@@ -19,16 +37,21 @@ abstract class BuildAirimNative : Exec() {
 }
 
 android {
+    buildFeatures { resValues = true }
     namespace = "io.airim.airimDesktop"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
+        if (firebaseOptions.size == firebaseResources.size) {
+            firebaseOptions.forEach { (key, value) -> resValue("string", key, value) }
+        }
         applicationId = "io.airim.airimDesktop"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
@@ -60,6 +83,7 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val cameraVersion = "1.5.1"
     implementation("androidx.camera:camera-camera2:$cameraVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraVersion")

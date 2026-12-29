@@ -24,6 +24,7 @@ import 'media_transfers.dart';
 import 'native_core.dart';
 import 'platform_secret_store.dart';
 import 'privacy.dart';
+import 'system_notifications.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -71,6 +72,7 @@ String messageText(msg.Entry e, AppLocalizations l10n) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  final SystemNotifications? notifications;
   late final MediaTransfers media;
   late final CallController calls;
   late final PrivacyController privacy;
@@ -81,8 +83,8 @@ class ChatModel extends ChangeNotifier {
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
   final timelineRevision = ValueNotifier<int>(0);
-  bool _inForeground = true;
-  bool get inForeground => _inForeground;
+  RealtimeMode _mode = RealtimeMode.FOREGROUND;
+  bool get inForeground => _mode == RealtimeMode.FOREGROUND;
   int get timelineUnread =>
       inForeground ? state.timeline.unreadCount.toInt() : 0;
 
@@ -156,8 +158,14 @@ class ChatModel extends ChangeNotifier {
   Timer? _refreshTimer;
   bool _directoryDirty = false;
   late final StreamSubscription<RuntimeEvent> _events;
+  final _pendingNotices = <RuntimeEvent>[];
   Future<void>? _refreshing;
-  ChatModel(this.core, {SecretStore? secretStore, CallSettings? callSettings}) {
+  ChatModel(
+    this.core, {
+    SecretStore? secretStore,
+    CallSettings? callSettings,
+    this.notifications,
+  }) {
     calls = CallController(core, settings: callSettings);
     var covered = false;
     calls.addListener(() {
@@ -173,7 +181,7 @@ class ChatModel extends ChangeNotifier {
     );
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
     _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (loggedIn) unawaited(sync());
+      if (loggedIn && inForeground) unawaited(sync());
     });
     _events = core.events.listen((event) {
       if (event.hasNotification() &&
@@ -186,8 +194,24 @@ class ChatModel extends ChangeNotifier {
           event.kind == EventKind.DISCONNECTED) {
         invalidateTimeline();
       }
-      if (event.kind == EventKind.CONNECTED) online = true;
+      if (event.kind == EventKind.CONNECTED) {
+        online = true;
+        if (notifications?.endpoint.failed == true) {
+          notifications!.endpoint.refresh();
+        }
+      }
       if (event.kind == EventKind.DISCONNECTED) online = false;
+      if (event.kind == EventKind.NOTIFICATION &&
+          event.notification.eventType == 'syspush.test') {
+        notifications?.realtime(this, event);
+        return;
+      }
+      if (notifications != null &&
+          (event.kind == EventKind.REALTIME_NOTICE ||
+              event.kind == EventKind.NOTIFICATION &&
+                  event.notification.eventType == 'contact.changed')) {
+        _pendingNotices.add(event);
+      }
       if (event.kind == EventKind.ERROR) {
         final failure = event.hasError()
             ? CoreException.fromStatus(event.error)
@@ -203,11 +227,18 @@ class ChatModel extends ChangeNotifier {
           _directoryDirty ||
           event.kind == EventKind.NOTIFICATION ||
           event.kind == EventKind.CONNECTED;
-      _refreshTimer ??= Timer(const Duration(milliseconds: 150), () {
+      _refreshTimer ??= Timer(const Duration(milliseconds: 150), () async {
         _refreshTimer = null;
         final directory = _directoryDirty;
         _directoryDirty = false;
-        unawaited(refreshInBackground(directory: directory));
+        final notices = _pendingNotices.toList();
+        _pendingNotices.clear();
+        final session = timelineSession;
+        await refreshInBackground(directory: directory);
+        if (disposed || session != timelineSession) return;
+        for (final notice in notices) {
+          notifications?.realtime(this, notice);
+        }
       });
       _notify();
     });
@@ -261,6 +292,7 @@ class ChatModel extends ChangeNotifier {
       final directory = _pendingDirectory;
       _pendingDirectory = _pendingSnapshot = false;
       await _load(directory);
+      notifications?.snapshot(this, directory: directory);
     }
   }
 
@@ -485,6 +517,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await notifications?.signOut();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
     calls.bind(Int64.ZERO, '');
@@ -624,15 +657,16 @@ class ChatModel extends ChangeNotifier {
     return rows;
   }
 
+  bool isUnread(ConversationState c, msg.Entry e) =>
+      e.senderId != myId &&
+      e.revokedAtMs == Int64.ZERO &&
+      e.msgId > c.ownRead.readThrough &&
+      !c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last);
+
   int unread(ConversationState c) => c.messages
-      .where(
-        (e) =>
-            e.senderId != myId &&
-            e.msgId > c.ownRead.readThrough &&
-            !c.ownRead.extra.any(
-              (r) => e.msgId >= r.first && e.msgId <= r.last,
-            ),
-      )
+      .where((e) => isUnread(c, e))
+      .map((e) => e.msgId)
+      .toSet()
       .length;
   Future<void> select(ConversationState c, {bool markAsRead = true}) async {
     selected = conversationKey(c.peerId, c.groupId);
@@ -1100,20 +1134,24 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> setActive(bool active) async {
+  Future<void> setActive(bool active, {bool suspend = false}) async {
+    final mode = active
+        ? RealtimeMode.FOREGROUND
+        : suspend
+        ? RealtimeMode.SUSPENDED
+        : RealtimeMode.BACKGROUND;
     // Desktop window and lifecycle callbacks can report the same transition.
-    if (_inForeground == active) return;
-    _inForeground = active;
+    if (_mode == mode) return;
+    _mode = mode;
     invalidateTimeline();
+    await core.invoke(
+      'runtime/SetRealtimeMode',
+      RuntimeRealtimeMode(mode: mode),
+    );
+    if (disposed || _mode != mode) return;
     if (active && loggedIn) {
       calls.sync();
       unawaited(sync());
-    }
-    // Losing desktop focus hides the feed and pauses read receipts, but the
-    // Go runtime must keep its MQTT subscription until logout or shutdown.
-    if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS) {
-      await core.invoke('runtime/SetActive', RuntimeActive(active: active));
     }
   }
 

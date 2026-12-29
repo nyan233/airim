@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -7,6 +8,7 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -16,6 +18,24 @@ import UIKit
       return
     }
     let stateChannel = FlutterMethodChannel(name: "io.airim/state", binaryMessenger: registrar.messenger())
+    let notifications = FlutterMethodChannel(name: "airim/notifications", binaryMessenger: registrar.messenger())
+    notifications.setMethodCallHandler { call, result in
+      guard call.method == "clearRemote", let ref = call.arguments as? String,
+            ref.hasPrefix("chat-") else { return result(FlutterMethodNotImplemented) }
+      // APNs identifiers are strings managed by the OS. The local plugin
+      // can only cancel the numeric IDs that it issued itself.
+      let center = UNUserNotificationCenter.current()
+      center.getDeliveredNotifications { delivered in
+        let ids = delivered.compactMap { item -> String? in
+          let request = item.request
+          guard request.trigger is UNPushNotificationTrigger,
+                request.content.threadIdentifier == ref else { return nil }
+          return request.identifier
+        }
+        if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        DispatchQueue.main.async { result(nil) }
+      }
+    }
     stateChannel.setMethodCallHandler { call, result in
       guard call.method == "excludeFromBackup" else {
         result(FlutterMethodNotImplemented)

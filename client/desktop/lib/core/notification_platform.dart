@@ -1,0 +1,250 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../l10n/strings.dart';
+import 'notification_content.dart';
+
+class NotificationPlatform {
+  static const _channel = MethodChannel('airim/notifications');
+  final _plugin = FlutterLocalNotificationsPlugin();
+  final Directory support;
+  NotificationPlatform(this.support);
+  bool ready = false;
+  bool allowed = false;
+  final disabledChannels = <String>{};
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+  IOSFlutterLocalNotificationsPlugin? get _ios => _plugin
+      .resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
+      >();
+  MacOSFlutterLocalNotificationsPlugin? get _mac => _plugin
+      .resolvePlatformSpecificImplementation<
+        MacOSFlutterLocalNotificationsPlugin
+      >();
+
+  Future<void> initialize(
+    AppLocalizations l,
+    void Function(String? payload) open,
+  ) async {
+    const apple = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestSoundPermission: false,
+      requestBadgePermission: false,
+    );
+    final windows = WindowsInitializationSettings(
+      appName: 'AirIM',
+      appUserModelId: 'io.airim.desktop',
+      guid: '9db33c52-eeed-4668-bbc9-8713c9297e27',
+      groupName: 'AirIM',
+      iconPath: p.join(
+        p.dirname(Platform.resolvedExecutable),
+        'data',
+        'flutter_assets',
+        'windows',
+        'runner',
+        'resources',
+        'app_icon.ico',
+      ),
+    );
+    final initialized = await _plugin.initialize(
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_notification'),
+        iOS: apple,
+        macOS: apple,
+        windows: windows,
+      ),
+      onDidReceiveNotificationResponse: (response) => open(response.payload),
+    );
+    if (initialized != true) return;
+    if (Platform.isAndroid) {
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'open') open(call.arguments as String?);
+      });
+      open(await _channel.invokeMethod<String>('initial'));
+      final names = {
+        'airim_chat': l.notifyChat,
+        'airim_contact': l.notifyContact,
+        'airim_test': l.notifyTest,
+      };
+      for (final channel in names.entries) {
+        await _android?.createNotificationChannel(
+          AndroidNotificationChannel(
+            channel.key,
+            channel.value,
+            importance: Importance.high,
+          ),
+        );
+      }
+    } else {
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        open(launch?.notificationResponse?.payload);
+      }
+    }
+    ready = true;
+    await permissions();
+  }
+
+  Future<void> permissions({bool request = false}) async {
+    if (!ready) return;
+    if (Platform.isAndroid) {
+      if (request) await _android?.requestNotificationsPermission();
+      allowed = await _android?.areNotificationsEnabled() == true;
+      final channels = await _android?.getNotificationChannels();
+      disabledChannels.clear();
+      for (final item in channels ?? const <AndroidNotificationChannel>[]) {
+        if (item.id.startsWith('airim_') &&
+            item.importance == Importance.none) {
+          disabledChannels.add(item.id);
+        }
+      }
+    } else if (Platform.isIOS) {
+      if (request) {
+        await _ios?.requestPermissions(alert: true, sound: true, badge: true);
+      }
+      allowed = (await _ios?.checkPermissions())?.isEnabled == true;
+    } else if (Platform.isMacOS) {
+      if (request) {
+        await _mac?.requestPermissions(alert: true, sound: true, badge: true);
+      }
+      allowed = (await _mac?.checkPermissions())?.isEnabled == true;
+    } else if (Platform.isWindows) {
+      allowed = await _channel.invokeMethod<bool>('permission') == true;
+    }
+  }
+
+  Future<void> openSettings() async {
+    if (Platform.isWindows) {
+      await launchUrl(Uri.parse('ms-settings:notifications'));
+    } else if (Platform.isAndroid) {
+      await _android?.openAppNotificationSettings();
+    } else if (Platform.isIOS) {
+      await _ios?.openAppNotificationSettings();
+    } else if (Platform.isMacOS) {
+      await _mac?.openAppNotificationSettings();
+    }
+  }
+
+  bool canShow(Notice n) => allowed && !disabledChannels.contains(n.channel);
+
+  Future<List<ActiveNotification>> active() async =>
+      ready ? _plugin.getActiveNotifications() : const [];
+
+  bool matches(ActiveNotification a, Notice n) =>
+      Platform.isAndroid ? a.tag == n.ref : a.id == n.id || a.groupKey == n.ref;
+
+  Future<void> _clearRemote(Notice n) async {
+    if ((Platform.isMacOS || Platform.isIOS) && n.kind == NoticeKind.chat) {
+      await _channel.invokeMethod<void>('clearRemote', n.ref);
+    }
+  }
+
+  Future<void> clear(Notice n) async {
+    if (!ready) return;
+    await _plugin.cancel(id: Platform.isAndroid ? 0 : n.id, tag: n.ref);
+    await _clearRemote(n);
+    if (!Platform.isAndroid) {
+      final file = _icon(n);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  Future<void> clearAll() async {
+    if (ready) await _plugin.cancelAll();
+    if (!Platform.isAndroid && await _icons.exists()) {
+      await for (final file in _icons.list(followLinks: false)) {
+        if (file is File &&
+            RegExp(r'^\d+\.png$').hasMatch(p.basename(file.path))) {
+          await file.delete();
+        }
+      }
+    }
+  }
+
+  Directory get _icons => Directory(p.join(support.path, 'notification-icons'));
+  File _icon(Notice n) => File(p.join(_icons.path, '${n.id}.png'));
+
+  Future<void> show(
+    Notice n,
+    String target, {
+    bool silent = false,
+    Uint8List? avatar,
+  }) async {
+    if (!canShow(n)) return;
+    if (Platform.isAndroid) {
+      await _channel.invokeMethod<void>('show', {
+        'target': target,
+        'tag': n.ref,
+        'channel': n.channel,
+        'title': n.title,
+        'body': n.body,
+        'silent': silent,
+        'avatar': avatar,
+      });
+      return;
+    }
+    await _clearRemote(n);
+    final bindings = {'heading': n.title, 'preview': n.body};
+    if (silent && Platform.isWindows) {
+      // Updating bound text does not resurrect dismissed toasts.
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            FlutterLocalNotificationsWindows
+          >()
+          ?.updateBindings(id: n.id, bindings: bindings);
+      return;
+    }
+    final images = <WindowsImage>[];
+    final attachments = <DarwinNotificationAttachment>[];
+    if (avatar != null) {
+      try {
+        await _icons.create(recursive: true);
+        final file = await _icon(n).writeAsBytes(avatar);
+        if (Platform.isWindows) {
+          images.add(
+            WindowsImage(
+              file.uri,
+              altText: 'AirIM',
+              placement: WindowsImagePlacement.appLogoOverride,
+              crop: WindowsImageCrop.circle,
+            ),
+          );
+        } else {
+          attachments.add(DarwinNotificationAttachment(file.path));
+        }
+      } on FileSystemException {
+        // The app icon is also a valid fallback.
+      }
+    }
+    final apple = DarwinNotificationDetails(
+      threadIdentifier: n.ref,
+      attachments: attachments,
+      presentAlert: !silent,
+      presentSound: !silent,
+      presentBanner: !silent,
+      presentList: true,
+      interruptionLevel: silent
+          ? InterruptionLevel.passive
+          : InterruptionLevel.active,
+    );
+    await _plugin.show(
+      id: n.id,
+      title: Platform.isWindows ? '{heading}' : n.title,
+      body: Platform.isWindows ? '{preview}' : n.body,
+      payload: target,
+      notificationDetails: NotificationDetails(
+        iOS: apple,
+        macOS: apple,
+        windows: WindowsNotificationDetails(bindings: bindings, images: images),
+      ),
+    );
+  }
+}

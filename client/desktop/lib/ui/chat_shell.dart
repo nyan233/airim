@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
+import '../core/notification_content.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
@@ -18,6 +19,7 @@ import 'appearance.dart';
 import 'language.dart';
 import 'media_cache_dialog.dart';
 import 'mobile_shell.dart';
+import 'notification_settings.dart';
 import 'proxy_dialog.dart';
 import 'proxy_scope.dart';
 import 'shell_dialogs.dart';
@@ -73,17 +75,46 @@ class _ChatShellState extends State<_DesktopChatShell>
   final drafts = <String, ConversationDraftController>{};
   String get query => search.text.trim().toLowerCase();
   bool reading = false;
+  bool openingNotice = false;
   ChatModel get m => widget.model;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     m.addListener(markVisible);
+    m.notifications?.connect(openNotice);
+    m.notifications?.visible = noticeVisible;
+  }
+
+  bool noticeVisible(String key) =>
+      mounted &&
+      tab == 0 &&
+      m.selected == key &&
+      (ModalRoute.of(context)?.isCurrent ?? false) &&
+      m.calls.current == null;
+
+  void openNotice(NoticeKind kind, ConversationState? chat) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      tab = kind == NoticeKind.contact ? 1 : 0;
+      search.clear();
+      if (tab == 0 && chat == null) m.selected = null;
+    });
+    if (chat != null) {
+      openingNotice = true;
+      unawaited(m.run(() => m.select(chat, markAsRead: false)));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        openingNotice = false;
+        if (mounted) markVisible();
+      });
+    }
   }
 
   void markVisible() {
     final c = m.active;
-    if (!m.inForeground ||
+    if (openingNotice ||
+        !m.inForeground ||
         ModalRoute.of(context)?.isCurrent == false ||
         tab != 0 ||
         reading ||
@@ -110,6 +141,10 @@ class _ChatShellState extends State<_DesktopChatShell>
       draft.dispose();
     }
     m.removeListener(markVisible);
+    m.notifications?.disconnect(openNotice);
+    if (m.notifications?.visible == noticeVisible) {
+      m.notifications?.visible = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -262,7 +297,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                               tooltip: context.l10n.settings,
                               icon: const Icon(LucideIcons.settings, size: 22),
                               onSelected: (value) {
-                                if (value == 'mediaCache') {
+                                if (value == 'notifications') {
+                                  showNotificationSettings(context, m);
+                                } else if (value == 'mediaCache') {
                                   showMediaCache(context, m.media.cache);
                                 } else if (value == 'proxy') {
                                   showProxySettings(context);
@@ -312,6 +349,11 @@ class _ChatShellState extends State<_DesktopChatShell>
                                   value: 'mediaCache',
                                   child: Text(context.l10n.mediaCache),
                                 ),
+                                if (m.notifications != null)
+                                  PopupMenuItem(
+                                    value: 'notifications',
+                                    child: Text(context.l10n.notifySettings),
+                                  ),
                                 PopupMenuItem(
                                   value: 'videoSettings',
                                   child: Text(context.l10n.callVideoSettings),
