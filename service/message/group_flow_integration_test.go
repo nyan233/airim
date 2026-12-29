@@ -99,6 +99,20 @@ func TestGroupAdmissionAndMentionFlow(t *testing.T) {
 	if _, err = f.message.CheckStatus(reader, &pb.CheckStatusRequest{GroupId: id, MsgIds: []int64{1}}); err == nil {
 		t.Fatal("hidden status exposed")
 	}
+	if _, err = f.message.Revoke(sender, &pb.MessageRequest{GroupId: id, MsgId: 1}); err != nil {
+		t.Fatal(err)
+	}
+	filtered, err := f.message.CheckStatus(reader, &pb.CheckStatusRequest{GroupId: id, AfterRevocationSeq: proto.Int64(0)})
+	if err != nil || len(filtered.Messages) != 0 || filtered.GetScannedThrough() != 1 {
+		t.Fatalf("invisible revocation: %v %v", filtered, err)
+	}
+	if _, err = f.message.Revoke(sender, &pb.MessageRequest{GroupId: id, MsgId: 2}); err != nil {
+		t.Fatal(err)
+	}
+	mixed, err := f.message.CheckStatus(reader, &pb.CheckStatusRequest{GroupId: id, AfterRevocationSeq: proto.Int64(0)})
+	if err != nil || len(mixed.Messages) != 1 || mixed.Messages[0].MsgId != 2 || mixed.GetScannedThrough() != 2 {
+		t.Fatal(mixed, err)
+	}
 	if _, err = f.group.RemoveMember(groupOwner, &gp.MemberRequest{GroupId: id, UserId: 3, RequestId: "remove-user"}); err != nil {
 		t.Fatal(err)
 	}

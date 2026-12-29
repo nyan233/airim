@@ -188,9 +188,6 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "provide 1 to 100 message IDs")
 	}
 	if target.firstVisible > 1 {
-		if req.AfterRevocationSeq != nil {
-			return nil, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "check visible message ids individually")
-		}
 		for _, id := range req.MsgIds {
 			if id < target.firstVisible {
 				return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
@@ -207,7 +204,7 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
 		}
 		if req.AfterRevocationSeq != nil {
-			return listRevocations(ctx, tx, c.id, req.GetAfterRevocationSeq(), res)
+			return listRevocations(ctx, tx, c.id, req.GetAfterRevocationSeq(), target.firstVisible, res)
 		}
 		var rows []*model.Meta
 		if err := tx.Select(ctx, &rows, db.Query{

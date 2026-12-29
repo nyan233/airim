@@ -164,9 +164,9 @@ func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupCo
 		for _, c := range byID {
 			c.OwnRead = mergeRead(c.OwnRead, nil, c.JoinedAfterMsgId)
 			c.SyncedThrough = max(c.SyncedThrough, c.FirstVisibleMsgId-1)
-			// Restricted history cannot expose the global revocation log. Use
-			// the existing per-ID baseline path for these memberships.
-			if c.FirstVisibleMsgId > 1 {
+			// Older clients expect contiguous item sequences and cannot
+			// advance over a fully filtered page.
+			if c.FirstVisibleMsgId > 1 && !req.ScopedRevocations {
 				c.LatestRevocationSeq = nil
 			}
 		}
