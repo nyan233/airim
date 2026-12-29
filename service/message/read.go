@@ -5,7 +5,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	mp "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 	"slices"
+	"time"
 
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/service/message/client/model"
@@ -95,7 +98,9 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 		}
 	}
 	res := &pb.ReadResponse{}
+	var changed bool
 	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
+		changed = false
 		c, err := target.find(ctx, tx)
 		if err != nil {
 			return err
@@ -132,6 +137,7 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 		} else {
 			_, err = tx.Insert(ctx, &model.Read{Key: id, State: data})
 		}
+		changed = err == nil
 		if err != nil || target.group != "" {
 			return err
 		}
@@ -146,5 +152,13 @@ func (s *Server) MarkRead(ctx context.Context, req *pb.MarkReadRequest) (*pb.Rea
 		}
 		return nil
 	})
+	// A group read belongs only to the reader. The group MQ topic would
+	// broadcast it to other members, so use the account dispatcher directly.
+	if err == nil && changed && target.group != "" && s.mqtt != nil {
+		payload, _ := proto.Marshal(&pb.NotificationHint{GroupId: target.group})
+		call, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		user.PublishHints(call, s.mqtt, s.users, []user.Hint{{UserID: owner, ByDevice: map[string]*mp.Notification{target.device: nil}, Notification: &mp.Notification{EventType: "message.read", EventId: "group-read-" + rand.Text(), SchemaVersion: 1, Payload: payload}}})
+	}
 	return res, err
 }
