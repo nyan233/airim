@@ -40,7 +40,7 @@ export function attachMedia(row: Message, entry: Entry | PendingSend) {
     row.attachment = { resourceId, image, mediaKind, url: '', size: 0, name: image ? '图片' : '文件' }
   }
 }
-function read(state: ReadState | undefined, id: bigint) {
+export function read(state: ReadState | undefined, id: bigint) {
   return !!state && (id <= state.readThrough || state.extra.some((r) => id >= r.first && id <= r.last))
 }
 

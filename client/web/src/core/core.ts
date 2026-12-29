@@ -17,7 +17,9 @@ import {
   type PendingSend,
   type RuntimeState,
 } from '../generated/client/runtime_pb'
-import { contact, State, type Contact } from '../generated/contact/api_pb'
+import {
+  contact, NotificationHintSchema as ContactHintSchema, State, type Contact,
+} from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import {
   ErrorCode as MessageError,
@@ -37,9 +39,14 @@ import { hex, subscribe } from './network'
 import { persist, type Resume } from './vault'
 
 type Target = { peerId?: bigint; groupId?: string }
+export type NoticeEvent =
+  | { kind: 'chat.new'; chat: ConversationState; arrivals: Map<bigint, string> }
+  | { kind: 'contact.requested'; contact: Contact; eventId: string }
+  | { kind: 'syspush.test'; code: string; eventId: string }
 type Push = {
   target: Target
   entries: Entry[]
+  arrivals: Map<bigint, string>
   last?: bigint
   revoked: Set<bigint>
   read: boolean
@@ -73,6 +80,7 @@ export class Core {
   private dirty = new Map<string, Push>()
   private flush?: ReturnType<typeof setTimeout>
   onChange?: () => void
+  onNotice?: (event: NoticeEvent) => void
   onTemporary?: () => void
   onConnection?: (online: boolean) => void
   onGroups?: () => void
@@ -158,9 +166,28 @@ export class Core {
           void bind(connection)
         }
       },
-      ({ eventType, schemaVersion, payload }) => {
+      ({ eventType, schemaVersion, payload, eventId }) => {
         if (schemaVersion !== 1) return
-        if (eventType.startsWith('contact.')) void this.contacts().catch(this.onError)
+        if (eventType === 'syspush.test') {
+          const code = new TextDecoder().decode(payload)
+          if (payload.length === 6 && /^[A-F0-9]{6}$/.test(code))
+            this.onNotice?.({ kind: 'syspush.test', code, eventId })
+          return
+        }
+        if (eventType.startsWith('contact.')) {
+          const hint = eventType === 'contact.changed' ? fromBinary(ContactHintSchema, payload) : undefined
+          const prior = this.state.applications.some((c) =>
+            c.peerId === hint?.peerId && c.applicationVersion === hint.applicationVersion)
+          void this.contacts().then(() => {
+            if (!hint?.applicationVersion || prior || this.signal.aborted) return
+            const request = this.state.applications.find((c) =>
+              c.peerId === hint.peerId && c.applicationVersion === hint.applicationVersion &&
+              c.appliedAtMs === hint.appliedAtMs && c.requestedBy === c.peerId &&
+              c.peerId !== this.state.ownerId && c.state === State.PENDING &&
+              (!c.expiresAtMs || c.expiresAtMs > BigInt(Date.now())))
+            if (request) this.onNotice?.({ kind: 'contact.requested', contact: request, eventId })
+          }).catch(this.onError)
+        }
         if (eventType === 'group.membership.changed') {
           this.onGroups?.()
           void this.sync().catch(this.onError)
@@ -171,14 +198,20 @@ export class Core {
             const target: Target = item
             if (!target.peerId && !target.groupId) continue
             const key = target.groupId ? 'g:' + target.groupId : String(target.peerId)
-            const push: Push = this.dirty.get(key) ?? { target, entries: [], revoked: new Set(), read: false }
+            const push: Push = this.dirty.get(key) ?? {
+              target, entries: [], arrivals: new Map(), revoked: new Set(), read: false,
+            }
             if (eventType === 'message.read' || eventType === 'message.peer_read') push.read = true
             else {
               const last = 'lastMsgId' in item ? item.lastMsgId : item.msgId
               if (push.last === undefined || last > push.last) push.last = last
               if (eventType === 'message.revoked' && last > 0n) push.revoked.add(last)
-              if (eventType === 'message.new' && push.entries.length + item.entries.length <= 500)
-                push.entries.push(...item.entries)
+              if (eventType === 'message.new') {
+                if (push.entries.length + item.entries.length <= 500) push.entries.push(...item.entries)
+                const source = hint.updates.length > 1 ? '' : eventId
+                if (last) push.arrivals.set(last, source)
+                for (const m of item.entries) push.arrivals.set(m.msgId, source)
+              }
             }
             this.dirty.set(key, push)
           }
@@ -382,9 +415,12 @@ export class Core {
     return content?.body.case !== 'encrypted' && (kind === Kind.MULTI_BLOCK || !!content?.body.case)
   }
 
-  private async receive({ target, entries, last, revoked, read }: Push) {
+  private async receive({ target, entries, last, revoked, read, arrivals }: Push) {
     const chat = this.chat(target)
     const key = { peerId: chat.peerId, groupId: chat.groupId }
+    for (const id of arrivals.keys())
+      if (id <= chat.cursor || chat.messages[messageIndex(chat.messages, id)]?.msgId === id)
+        arrivals.delete(id)
     if (last && last > chat.cursor) {
       // A revoke can overtake the original push. Leave a gap for the server
       // tombstone instead of briefly showing the stale content.
@@ -406,6 +442,10 @@ export class Core {
       await this.checkRevocations(chat, key, unchecked)
     }
     if (read) await this.refreshRead(chat, key)
+    // Only a fresh message.new can initiate an alert. A watermark must first
+    // have been resolved to a saved message, including revokes in this batch.
+    if (arrivals.size && !this.signal.aborted)
+      this.onNotice?.({ kind: 'chat.new', chat, arrivals })
   }
 
   // The browser has no recipient device keys. Check before clearing the

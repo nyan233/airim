@@ -17,6 +17,15 @@
 .setting, .choice { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px }
 .setting > svg { color: var(--secondary); width: 18px; height: 18px }
 .setting:hover { color: var(--brand) }
+.notice-banner {
+  position: fixed; right: 14px; top: 14px; z-index: 13; display: flex; gap: 12px;
+  width: min(340px, calc(100vw - 28px)); align-items: center; padding: 12px 14px;
+  text-align: left; background: var(--surface); border: 1px solid var(--outline);
+  border-radius: 15px; box-shadow: var(--popup-shadow);
+}
+.notice-banner > span { min-width: 0; line-height: 1.5 }
+.notice-banner .truncate { display: block }
+.notice-banner span span { color: var(--secondary); font-size: 13px }
 .setting .end { margin-left: auto; color: var(--muted) }
 .switch { width: 34px; height: 20px; margin-left: auto; border-radius: 16px; background: #b3bfbc; padding: 3px }
 .switch::after { content: ''; display: block; width: 14px; height: 14px; background: white; border-radius: 50% }

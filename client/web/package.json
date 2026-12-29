@@ -21,6 +21,8 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
+    "@firebase/app": "0.16.8",
+    "@firebase/messaging": "0.13.4",
     "@lucide/vue": "^1.94.0",
     "lossless-json": "4.3.4",
     "mqtt": "5.18.1",
@@ -32,6 +34,7 @@
     "@types/node": "^24.19.5",
     "@types/ws": "8.18.2",
     "@vitejs/plugin-vue": "^6.0.3",
+    "esbuild": "0.28.2",
     "mqtt-packet": "9.0.2",
     "pngjs": "7.0.0",
     "typescript": "~5.9.3",

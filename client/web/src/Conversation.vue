@@ -75,7 +75,7 @@ function keepPosition() {
   showBottom.value = el.scrollHeight - el.clientHeight - el.scrollTop > 140
   markVisible()
 }
-function markVisible() {
+function atLatest() {
   const el = feed.value
   if (
     !live ||
@@ -85,8 +85,11 @@ function markVisible() {
     document.querySelector('dialog[open]') ||
     panel.value
   )
-    return
-  if (el.scrollHeight - el.clientHeight - el.scrollTop < 3) void live.read(props.chat)
+    return false
+  return el.scrollHeight - el.clientHeight - el.scrollTop < 3
+}
+function markVisible() {
+  if (atLatest()) void live?.read(props.chat)
 }
 function bottom() {
   nextTick(() => {
@@ -234,7 +237,7 @@ function quote(id: number) {
   if (!msg || msg.recalled) return '原消息已撤回'
   return people[msg.from].name + '：' + content(msg)
 }
-defineExpose({ jump })
+defineExpose({ jump, atLatest, bottom })
 watch(
   () => props.chat.messages.at(-1)?.id,
   () => {

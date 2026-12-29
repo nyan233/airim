@@ -4,6 +4,10 @@ import { liveKey, workspace } from './context'
 import type { LiveSession } from './core/session'
 import Directory from './Directory.vue'
 import ChatPrivacy from './ChatPrivacy.vue'
+import NotificationSettings from './notifications/Settings.vue'
+import type { Banner } from './notifications/display'
+import appIcon from './apple-touch-icon.png'
+import { Bell } from '@lucide/vue'
 import { Camera, Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound, ZoomIn, ZoomOut } from '@lucide/vue'
 import AvatarEditor from './AvatarEditor.vue'
 import ChatList from './ChatList.vue'
@@ -46,6 +50,7 @@ const titles = {
   contacts: '添加朋友',
   profile: '个人资料',
   settings: '设置',
+  notifications: '系统通知',
   mediaCache: '媒体缓存',
   moments: '朋友圈',
   saved: '我的收藏',
@@ -100,6 +105,8 @@ const moments = ref([
   { author: 'zhou', image: 'lake', caption: '上周拍的湖，水面像一块玻璃。', time: '昨天', liked: false },
 ])
 let noticeTimer: ReturnType<typeof setTimeout>
+const banner = shallowRef<Banner>()
+let bannerTimer: ReturnType<typeof setTimeout>
 
 function toast(text: string) {
   notice.value = text
@@ -208,12 +215,36 @@ function resize(e: PointerEvent) {
 }
 
 onMounted(() => {
+  if (live) live.notifications.view = {
+    visible: (chat) => !!(showThread.value && active.value === chat && pane.value?.atLatest()),
+    banner(value) {
+      clearTimeout(bannerTimer)
+      banner.value = value
+      if (value) bannerTimer = setTimeout(() => { banner.value = undefined }, 5000)
+    },
+    open(kind, chat) {
+      if (kind === 'contact.requested') return show('contacts')
+      if (kind === 'syspush.test') return
+      list.value?.switchMode('聊天')
+      if (chat) {
+        open(chat)
+        nextTick(() => pane.value?.bottom())
+      } else {
+        dialog.value = undefined
+        active.value = undefined
+        mobileChat.value = false
+        if (history.state?.airim) history.replaceState(null, '')
+      }
+    },
+  }
   narrowScreen.addEventListener('change', viewportChanged)
   window.addEventListener('keydown', keydown)
   window.addEventListener('popstate', pop)
   pop()
 })
 onUnmounted(() => {
+  if (live) live.notifications.view = undefined
+  clearTimeout(bannerTimer)
   if (!live && people.me.avatar) {
     URL.revokeObjectURL(people.me.avatar)
     delete people.me.avatar
@@ -336,6 +367,7 @@ onUnmounted(() => {
         <button v-else class="primary full" @click="show('settings')">打开设置</button>
       </template>
       <MediaCache v-else-if="dialog === 'mediaCache' && live" :media="live.media" :chats="chats" />
+      <NotificationSettings v-else-if="dialog === 'notifications' && live" :live="live" />
       <template v-else-if="dialog === 'settings'">
         <button class="setting" @click="show('profile')">
           <UserRound />
@@ -353,6 +385,11 @@ onUnmounted(() => {
           <i class="switch" />
         </button>
         <template v-if="live">
+          <button class="setting" @click="show('notifications')">
+            <Bell />
+            系统通知
+            <ChevronRight class="end" />
+          </button>
           <ChatPrivacy :live="live" />
           <button class="setting" @click="show('mediaCache')">
             <Download />
@@ -430,6 +467,14 @@ onUnmounted(() => {
       </template>
     </Modal>
     <div v-if="notice" class="toast" role="status">{{ notice }}</div>
+    <button v-if="banner && live" class="notice-banner" aria-live="polite"
+      @click="live.notifications.open(banner)">
+      <img class="avatar" :src="banner.icon || appIcon" alt="" />
+      <span>
+        <strong class="truncate">{{ banner.title }}</strong>
+        <span class="truncate">{{ banner.body }}</span>
+      </span>
+    </button>
     <button v-if="live?.state.issue" class="toast sync-issue" role="alert" @click="live.state.issue = ''">
       {{ live.state.issue }}　×
     </button>

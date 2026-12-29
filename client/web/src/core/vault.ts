@@ -1,5 +1,6 @@
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import { RuntimeStateSchema, type RuntimeState } from '../generated/client/runtime_pb'
+import { clearCards, registry, resetNotifications } from '../notifications/registry'
 
 const table = 'session'
 const slot = 'current'
@@ -36,6 +37,7 @@ function transaction(change?: (value?: Sealed) => Sealed | undefined, media?: Me
         const next = change(result)
         if (next === result) return
         if (result?.id && result.id !== next?.id) store.delete(mediaKeys(result.id))
+        if (result?.id !== next?.id) resetNotifications(store, next?.id)
         if (next) store.put(next, slot)
         else store.delete(slot)
       }
@@ -113,7 +115,13 @@ export async function forget(id: string) {
 export async function storedId() {
   return (await transaction())?.id
 }
+// Upgrade older logins independently of authentication and decryption.
+export async function initNotifications(id: string) {
+  if (!await registry(id))
+    await transaction(undefined, { id, write: true, run: (store) => resetNotifications(store, id) })
+}
 function notify(id: string | { take: string }) {
+  if (typeof id === 'string') void clearCards(id)
   if (typeof BroadcastChannel === 'undefined') return
   const channel = new BroadcastChannel('airim-session')
   channel.postMessage(id)

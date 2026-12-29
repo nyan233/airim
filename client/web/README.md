@@ -26,6 +26,30 @@ npm run dev
 - 登录后在「设置」中调整共享已读回执和端到端加密的账号默认值。新好友自动跟随。可在「聊天详情」单独修改或恢复跟随。网页端暂不支持加密发送，开启后会保留草稿并提示使用桌面或手机客户端。
 - 会话列表顶部显示实时连接状态，点击可手动同步。网络恢复后核心会重发待确认的消息。明确失败的消息可点「重试」，沿用原消息标识。
 
+## 系统通知
+
+正式登录后，在「设置 → 系统通知」开启提醒。使用 HTTPS 或本机开发地址，允许浏览器发送通知。页面保持联网时，持有设备锁的标签页接收 MQTT，前台在其他会话收到消息时显示应用内横幅，后台由浏览器显示系统通知。B 版每个会话只保留一条，显示最新摘要和实际未读数。已读和撤回会静默校正或移除原通知。新收到的好友申请单独提醒，朋友圈不触发系统通知。
+
+浏览器通过 [Service Worker](src/notifications/worker.ts) 处理通知点击。生产入口为 `/static/imweb/firebase-messaging-sw.js`，作用域为 `/static/imweb/`。Worker 不读取登录凭据，使用独立的 IndexedDB 记录校验登录代次、绑定摘要和去重标识。退出或切换账号后，旧通知失效。演示和临时会话不注册离线提醒。
+
+### 可选的 FCM 兜底
+
+本机通知无需 Firebase 配置。若需页面断开 MQTT 后继续接收提醒，先在服务器配置 [syspush](../../docs/SYSTEM_NOTIFICATIONS.md)，再为 IM Web 构建提供以下公开参数。使用 [Web 镜像](../../infra/deploy/web.Dockerfile) 时传入同名构建参数。
+
+| 构建变量 | 来源 |
+| --- | --- |
+| `VITE_FIREBASE_PROJECT_ID` | 与服务端一致的 Firebase 项目 ID |
+| `VITE_FIREBASE_API_KEY` | Firebase Web 应用的 API key |
+| `VITE_FIREBASE_APP_ID` | Firebase Web 应用 ID |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Web 应用配置的 messagingSenderId |
+| `VITE_FIREBASE_VAPID_KEY` | 项目云消息设置中的 Web Push 公开密钥 |
+
+这些值会进入浏览器脚本。服务账号、私钥和服务端凭据不得放入前端配置。用户选择「离线提醒」后，客户端才加载 [Firebase SDK](src/notifications/firebase.ts)，使用 [FID 注册接口](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids) 绑定当前安装实例。SDK 和后台接收脚本由本站提供。自定义 CSP 时允许本站的 worker，并允许连接 `https://firebaseinstallations.googleapis.com` 和 `https://fcmregistrations.googleapis.com`。
+
+FCM 使用 data 消息。点击远程聊天通知先核对身份并同步会话列表，点击好友申请进入待处理列表。浏览器完全退出或系统限制后台运行时可能收不到提醒，恢复后按原流程补拉。关闭离线提醒仍可使用在线通知。
+
+运行 `npm test -- notifications.spec.ts` 验证注册、点击、合并与去重。用例使用本机模拟网关、MQTT 和通知接口，不向设备发送真实提醒。
+
 ## 保持登录
 
 刷新或重新打开同一站点时，网页会使用原设备会话向服务端核对身份，重新连接 MQTT 并拉取消息和通讯录。网络不可用时可重试。会话失效或点击「设置 → 退出登录」后会清除本地登录记录。共用设备请主动退出。浏览器存储不可用时会提示仅当前页面有效。

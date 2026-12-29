@@ -20,6 +20,7 @@ import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
 import { uploadAvatar } from './transfer'
 import { acquireDevice, forget, mediaCache, resume, type Resume } from './vault'
+import { Notifications } from '../notifications/controller'
 
 function person(profile: Profile): Person {
   return {
@@ -48,6 +49,7 @@ export class LiveSession {
     temporary: false,
   })
   private readonly core: Core
+  readonly notifications: Notifications
   readonly media: MediaTransfer
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('airim-session')
@@ -82,6 +84,12 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
+    this.notifications = new Notifications(this.id, this.core, this)
+    this.core.onNotice = (event) => {
+      if (this.stopped || !this.notifications.state.enabled) return
+      this.refresh()
+      this.notifications.receive(event)
+    }
     this.media = new MediaTransfer(this.core, (e) => this.actionError(e), mediaCache(id))
     this.channel?.addEventListener('message', (e) => {
       if (!this.stopped && e.data === this.id) this.end('其他页面已退出或切换账号')
@@ -89,6 +97,7 @@ export class LiveSession {
     })
     this.core.onTemporary = () => {
       this.state.temporary = true
+      void this.notifications.signOut().catch(() => {})
     }
     this.core.onChange = () => {
       if (!this.stopped && this.refreshTimer === undefined) {
@@ -138,6 +147,7 @@ export class LiveSession {
     checkExpiry()
     if (this.stopped) return
     this.apply(snapshot)
+    void this.notifications.start().catch(() => {})
     this.core.start()
     window.addEventListener('online', this.sync)
     document.addEventListener('visibilitychange', this.visible)
@@ -146,6 +156,7 @@ export class LiveSession {
   async logout() {
     if (this.stopped) return
     this.stopped = true
+    await this.notifications.signOut().catch(() => {})
     this.media.close()
     let warning = ''
     try {
@@ -156,7 +167,9 @@ export class LiveSession {
     await this.expire(warning)
   }
   private async expire(message: string) {
+    const active = !this.stopped
     this.stopped = true
+    if (active) await this.notifications.signOut().catch(() => {})
     this.media.close()
     try {
       await forget(this.id)
@@ -167,6 +180,7 @@ export class LiveSession {
   }
   close() {
     this.stopped = true
+    this.notifications.close()
     this.profileQueue.length = 0
     this.media.close()
     this.channel?.close()
@@ -191,16 +205,24 @@ export class LiveSession {
   private report = (e: unknown) => {
     if (!this.stopped) this.state.issue = this.actionError(e)
   }
-  sync = async () => {
-    if (this.state.syncing || this.stopped) return
+  private ongoing?: Promise<boolean>
+  sync = () => {
+    if (this.stopped) return Promise.resolve(false)
+    return this.ongoing ??= this.synchronize()
+  }
+  private async synchronize() {
     this.state.issue = ''
     this.state.syncing = true
     try {
       await Promise.all([this.core.contacts(), this.groups(), this.core.sync()])
       this.refresh()
+      this.notifications.changed(true)
+      return true
     } catch (e) {
       this.report(e)
+      return false
     } finally {
+      this.ongoing = undefined
       this.state.syncing = false
     }
   }
@@ -254,6 +276,7 @@ export class LiveSession {
     this.state.chats = [...byId.values()].filter(
       (c) => c.groupId || peers.has(c.id) || c.messages.length || c.draft,
     )
+    this.notifications.changed()
   }
   private ensurePerson(id: string) {
     const directory = this.state.people
@@ -535,6 +558,7 @@ export class LiveSession {
     c.unread = 0
     try {
       await this.core.rpc(msg.message.method.markRead, { ...target(c), readThrough: last })
+      this.notifications.changed()
     } catch (e) {
       if (c.localRead === last) c.localRead = before
       this.report(e)
