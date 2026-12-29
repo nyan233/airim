@@ -867,7 +867,7 @@ function ring(m){
  const p=unknown?null:pct(m),name=broken?'重试':f?'继续上传':'取消上传'
  const a=broken?'retry':f?'resume':'cancel'
  const glyph=broken?'rotate-cw':f?'play':m.queued?'clock-3':'x'
- return `<button class="ring ${unknown?'unknown':''} ${f?'frozen':''} ${broken?'broken':''}" data-act="${a}" data-id="${m.uid}" data-ring="${m.uid}" title="${name}" aria-label="${name} ${esc(m.name)}">
+ return `<button class="ring ${unknown?'unknown':''} ${f?'frozen':''} ${broken?'broken':''}" data-act="${a}" data-id="${m.uid}" data-ring="${m.uid}" title="${name}" aria-label="${name} ${esc(m.name)}" aria-description="${esc(model.status(m))}${p==null?'':' '+p+'%'}">
    <svg class="gauge" viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="21.5"/><circle class="arc" cx="24" cy="24" r="21.5" pathLength="100" style="stroke-dashoffset:${p==null?74:100-p}"/></svg>
    <span class="glyph">${ic(glyph)}</span><span class="num">${p==null?'':p+'%'}</span></button>`
 }
@@ -906,8 +906,8 @@ function meta(m,peer,own){
  if(m.phase==='failed')return `${lock}${ic('circle-alert')}${esc(s)}${act('retry','重试')}${act('discard','移除')}`
  if(m.phase==='cancelled')return act('retry','重新发送')+act('discard','移除')
  if(m.phase==='unknown')return lock+ic('clock-3')+s+act('sync','重新同步')
- const p=m.phase==='upload'&&!m.queued?`<span data-percent="${m.uid}">${pct(m)}%</span>`:''
- return `${lock}${ts}<span class="flag ${transferring(m)?'trans':''}">${ic('clock-3')}${s}${p}</span>`
+ if(m.phase==='upload'&&!m.queued&&!frozen(m))return lock+ts
+ return `${lock}${ts}<span class="flag ${transferring(m)?'trans':''}">${ic('clock-3')}${s}</span>`
 }
 function freshFeed(el){
  el.innerHTML='<div class="day row"><span>今天</span></div>'
@@ -1003,6 +1003,7 @@ function progress(){
    const p=pct(m)
    if(b.dataset.progress===String(p))return
    b.dataset.progress=p
+   b.setAttribute('aria-description',model.status(m)+' '+p+'%')
    b.querySelector('.arc').style.strokeDashoffset=100-p
    b.querySelector('.num').textContent=p+'%'
  })
