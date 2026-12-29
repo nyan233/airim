@@ -39,6 +39,35 @@ StateChange rejected(RuntimeState state, PendingSend p) => StateChange(
 );
 
 void main() {
+  test('revocation progress and tombstones survive a device restart', () {
+    final folder = Directory.systemTemp.createTempSync('airim-revoke-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final path = '${folder.path}/device.pb';
+    final db = DeviceDatabase.open(path);
+    final state = session();
+    final chat = ConversationState(
+      peerId: peer,
+      cursor: Int64.ONE,
+      revocationSeq: Int64.ZERO,
+      messages: [msg.Entry(msgId: Int64.ONE, content: text().content)],
+    );
+    state.conversations.add(chat);
+    db.save(StateChange(state: state));
+    final initial = RuntimeState.fromBuffer(db.initialState());
+    expect(initial.conversations.single.hasRevocationSeq(), isTrue);
+    chat.messages.single
+      ..clearContent()
+      ..revokedAtMs = Int64(42);
+    chat.revocationSeq = Int64.ONE;
+    db.save(StateChange(state: state));
+    db.close();
+    final reopened = DeviceDatabase.open(path);
+    addTearDown(reopened.close);
+    final saved = RuntimeState.fromBuffer(reopened.initialState());
+    expect(saved.conversations.single, chat);
+    expect(saved.conversations.single.messages.single.hasContent(), isFalse);
+  });
+
   test('Flutter imports the previous PB and failed_messages schema once', () {
     final folder = Directory.systemTemp.createTempSync('airim-old-');
     final path = '${folder.path}/device.pb';

@@ -329,7 +329,12 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 		switch event.Kind {
 		case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED, clientpb.EventKind_MESSAGE_BLOCK_WRITTEN:
 			chat := conversationFor(state, key)
-			if event.Kind != clientpb.EventKind_MESSAGE_BLOCK_WRITTEN || chat.Cursor < event.MessageId {
+			if event.Kind == clientpb.EventKind_MESSAGE_NEW && applyPushedEntries(state, chat, event.MessageId, hint.Entries) {
+				if err := r.commit(state); err != nil {
+					return err
+				}
+			}
+			if chat.Cursor < event.MessageId || event.MessageId <= 0 {
 				if err := r.syncConversation(ctx, state, token, key); err != nil {
 					return err
 				}

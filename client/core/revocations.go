@@ -1,0 +1,127 @@
+package core
+
+import (
+	"context"
+	"errors"
+
+	clientpb "github.com/nyan233/airim/client/pb"
+	msg "github.com/nyan233/airim/client/pb/message"
+	"google.golang.org/protobuf/proto"
+)
+
+func applyRevocation(chat *clientpb.ConversationState, status *msg.EntryStatus) {
+	if i, found := messageIndex(chat, status.MsgId); found {
+		entry := chat.Messages[i]
+		entry.RevokedAtMs, entry.Content = status.RevokedAtMs, nil
+	}
+	forgetBlocks(chat, status.MsgId)
+}
+
+// Validate the whole response before changing any entries. A failed batch
+// can then be retried without discarding earlier, successful batches.
+func (r *Runtime) checkCachedBatch(ctx context.Context, token string, chat *clientpb.ConversationState, batch []*msg.Entry) (bool, error) {
+	ids := make([]int64, 0, len(batch))
+	for _, entry := range batch {
+		if entry.GetRevokedAtMs() == 0 {
+			ids = append(ids, entry.GetMsgId())
+		}
+	}
+	if len(ids) == 0 {
+		return false, nil
+	}
+	page, err := invoke[*msg.StatusResponse](ctx, r, "message/CheckStatus", &msg.CheckStatusRequest{
+		SessionToken: token, PeerId: chat.PeerId, GroupId: chat.GroupId, MsgIds: ids,
+	})
+	if err != nil {
+		return false, err
+	}
+	if len(page.GetMessages()) != len(ids) {
+		return false, errors.New("incomplete message/CheckStatus response")
+	}
+	for i, status := range page.Messages {
+		if status.GetMsgId() != ids[i] || status.GetRevokedAtMs() < 0 {
+			return false, errors.New("invalid message/CheckStatus response")
+		}
+	}
+	changed := false
+	for _, status := range page.Messages {
+		if status.RevokedAtMs > 0 {
+			applyRevocation(chat, status)
+			changed = true
+		}
+	}
+	return changed, nil
+}
+
+// Cached entries may predate the log. Check them once, retaining the
+// original log position across timeouts. Old servers have no position and
+// require a fresh ID check on every sync.
+func (r *Runtime) baselineRevocations(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState, head *int64) error {
+	previous := chat.RevocationSeq
+	start := 0
+	if head != nil && previous != nil && *head >= *previous && chat.RevocationCheckNextId > 0 {
+		start, _ = messageIndex(chat, chat.RevocationCheckNextId)
+	} else {
+		chat.RevocationSeq = head
+	}
+	chat.RevocationCheckNextId = 0
+	dirty := len(chat.Messages) > 0 && (head != nil || previous != nil)
+	for i := start; i < len(chat.Messages); i += 100 {
+		batch := chat.Messages[i:min(i+100, len(chat.Messages))]
+		changed, err := r.checkCachedBatch(ctx, token, chat, batch)
+		if err != nil {
+			if !dirty || i == start {
+				return err
+			}
+			if head != nil {
+				chat.RevocationCheckNextId = batch[0].MsgId
+			}
+			return errors.Join(err, r.commit(state))
+		}
+		dirty = dirty || changed
+	}
+	if dirty {
+		return r.commit(state)
+	}
+	return nil
+}
+
+func (r *Runtime) syncRevocations(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState, head *int64) error {
+	if head != nil && *head < 0 {
+		return errors.New("invalid message revocation sequence")
+	}
+	if head == nil || chat.RevocationSeq == nil || *head < chat.GetRevocationSeq() || chat.RevocationCheckNextId > 0 {
+		if err := r.baselineRevocations(ctx, state, token, chat, head); err != nil || head == nil {
+			return err
+		}
+	}
+
+	for chat.GetRevocationSeq() < *head {
+		after := chat.GetRevocationSeq()
+		page, err := invoke[*msg.StatusResponse](ctx, r, "message/CheckStatus", &msg.CheckStatusRequest{
+			SessionToken: token, PeerId: chat.PeerId, GroupId: chat.GroupId, AfterRevocationSeq: chat.RevocationSeq,
+		})
+		if err != nil {
+			return err
+		}
+		if len(page.GetMessages()) == 0 || len(page.Messages) > 100 {
+			return errors.New("invalid message revocation page")
+		}
+		for _, change := range page.Messages {
+			if change.GetRevocationSeq() != after+1 || change.GetMsgId() <= 0 || change.GetRevokedAtMs() <= 0 {
+				return errors.New("invalid message revocation sequence")
+			}
+			after++
+		}
+		for _, change := range page.Messages {
+			applyRevocation(chat, change)
+		}
+		// Save the page and its exact position together. A rejected snapshot
+		// or a lost response will retry from the last accepted page.
+		chat.RevocationSeq = proto.Int64(after)
+		if err := r.commit(state); err != nil {
+			return err
+		}
+	}
+	return nil
+}

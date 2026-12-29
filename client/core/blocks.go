@@ -24,11 +24,17 @@ func MessageBlocks(chat *clientpb.ConversationState, id int64) []*msg.Block {
 
 func forgetBlocks(chat *clientpb.ConversationState, id int64) {
 	chat.Blocks = slices.DeleteFunc(chat.Blocks, func(b *msg.Block) bool { return b.MsgId == id })
+	finishStream(chat, id)
+}
+
+func finishStream(chat *clientpb.ConversationState, id int64) {
+	chat.PendingStreamIds = slices.DeleteFunc(chat.PendingStreamIds, func(v int64) bool { return v == id })
 }
 
 func (r *Runtime) syncBlocks(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState, entry *msg.Entry) error {
 	cached := MessageBlocks(chat, entry.MsgId)
 	if len(cached) > 0 && cached[len(cached)-1].Type == "end" {
+		finishStream(chat, entry.MsgId)
 		return nil
 	}
 	req := &msg.ListBlocksRequest{SessionToken: token, PeerId: chat.PeerId, GroupId: chat.GroupId, MsgId: entry.MsgId, Limit: 50}
@@ -70,6 +76,9 @@ func (r *Runtime) syncBlocks(ctx context.Context, state *clientpb.RuntimeState, 
 		}
 		chat.Blocks = append(chat.Blocks, page.Blocks...)
 		entry.LastBlockId = page.LastBlockId
+		if page.Blocks[len(page.Blocks)-1].Type == "end" {
+			finishStream(chat, entry.MsgId)
+		}
 		if err = r.commit(state); err != nil {
 			return err
 		}

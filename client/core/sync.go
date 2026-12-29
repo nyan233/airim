@@ -43,9 +43,22 @@ func restoreMessages(chat *clientpb.ConversationState) {
 			slices.SortStableFunc(entries, func(a, b *messagepb.Entry) int { return cmp.Compare(a.GetMsgId(), b.GetMsgId()) })
 			chat.Messages = nil
 			mergeEntries(chat, entries...)
-			return
+			break
 		}
 		last = entry.MsgId
+	}
+	// Rebuild once on restore, including for pre-upgrade snapshots.
+	ended := make(map[int64]bool)
+	for _, b := range chat.Blocks {
+		if b.Type == "end" {
+			ended[b.MsgId] = true
+		}
+	}
+	chat.PendingStreamIds = nil
+	for _, entry := range chat.Messages {
+		if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 && !ended[entry.MsgId] {
+			chat.PendingStreamIds = append(chat.PendingStreamIds, entry.MsgId)
+		}
 	}
 }
 
@@ -74,6 +87,8 @@ func mergeEntries(chat *clientpb.ConversationState, entries ...*messagepb.Entry)
 		}
 		if entry.RevokedAtMs > 0 {
 			forgetBlocks(chat, entry.MsgId)
+		} else if !found && entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK {
+			chat.PendingStreamIds = append(chat.PendingStreamIds, entry.MsgId)
 		}
 	}
 }
@@ -177,7 +192,7 @@ func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState,
 			return nil, errors.New("message/Send returned an invalid message")
 		}
 		conversation := conversationFor(state, conversationKey{peer: pending.PeerId, group: pending.GroupId})
-		mergeEntries(conversation, entry)
+		mergeDelivered(conversation, entry)
 	}
 	state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool {
 		return sameSend(p, pending)
@@ -224,8 +239,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 			break
 		}
 		for _, entry := range page.GetConversations() {
-			key := conversationKey{peer: entry.GetPeerId()}
-			if err := r.reconcile(ctx, state, token, key); err != nil {
+			if err := r.reconcile(ctx, state, token, entry); err != nil {
 				failures = errors.Join(failures, err)
 				state = r.cloneState()
 			}
@@ -246,8 +260,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 			return errors.Join(failures, err)
 		}
 		for _, entry := range page.GetConversations() {
-			key := conversationKey{group: entry.GetGroupId()}
-			if err := r.reconcile(ctx, state, token, key); err != nil {
+			if err := r.reconcile(ctx, state, token, entry); err != nil {
 				failures = errors.Join(failures, err)
 				state = r.cloneState()
 			}
@@ -263,25 +276,56 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 	}
 }
 
-func (r *Runtime) reconcile(ctx context.Context, state *clientpb.RuntimeState, token string, key conversationKey) error {
-	if err := r.syncConversation(ctx, state, token, key); err != nil {
+func (r *Runtime) reconcile(ctx context.Context, state *clientpb.RuntimeState, token string, summary *messagepb.Conversation) error {
+	key := conversationKey{peer: summary.GetPeerId(), group: summary.GetGroupId()}
+	if !key.valid() {
+		return errors.New("invalid conversation summary")
+	}
+	chat := conversationFor(state, key)
+	// New pages already include tombstones committed by the list snapshot.
+	if err := r.syncRevocations(ctx, state, token, chat, summary.LatestRevocationSeq); err != nil {
 		return err
 	}
-	conversation := conversationFor(state, key)
-	for start := 0; start < len(conversation.Messages); start += 100 {
-		entries := conversation.Messages[start:min(start+100, len(conversation.Messages))]
-		if err := r.checkRevocations(ctx, state, token, key, entries); err != nil {
+	if chat.Cursor != summary.LatestMsgId {
+		if err := r.syncConversation(ctx, state, token, key); err != nil {
 			return err
 		}
+	} else if err := r.confirmConversation(ctx, state, token, chat); err != nil {
+		return err
 	}
-	for _, entry := range conversation.Messages {
-		if entry.Kind == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
-			if err := r.syncBlocks(ctx, state, token, conversation, entry); err != nil {
+	for _, id := range slices.Clone(chat.PendingStreamIds) {
+		if i, found := messageIndex(chat, id); found {
+			if err := r.syncBlocks(ctx, state, token, chat, chat.Messages[i]); err != nil {
 				return err
 			}
 		}
 	}
+	if key.group != "" && summary.OwnRead != nil {
+		if proto.Equal(chat.OwnRead, summary.OwnRead) {
+			return nil
+		}
+		chat.OwnRead = summary.OwnRead
+		return r.commit(state)
+	}
+	// Private receipts also depend on the current sharing policy.
 	return r.pullRead(ctx, state, token, key)
+}
+
+func (r *Runtime) confirmConversation(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState) error {
+	if chat.ConfirmedCursor >= chat.Cursor {
+		return nil
+	}
+	confirmed, err := invoke[*messagepb.CursorResponse](ctx, r, "message/ConfirmSync", &messagepb.ConfirmSyncRequest{
+		SessionToken: token, PeerId: chat.PeerId, GroupId: chat.GroupId, SyncedThrough: chat.Cursor,
+	})
+	if err != nil {
+		return err
+	}
+	if confirmed.GetSyncedThrough() < chat.Cursor {
+		return errors.New("message/ConfirmSync returned an invalid cursor")
+	}
+	chat.ConfirmedCursor = chat.Cursor
+	return r.commit(state)
 }
 
 func (r *Runtime) syncConversation(ctx context.Context, state *clientpb.RuntimeState, token string, key conversationKey) error {
@@ -290,19 +334,8 @@ func (r *Runtime) syncConversation(ctx context.Context, state *clientpb.RuntimeS
 	}
 	conversation := conversationFor(state, key)
 	for {
-		if conversation.ConfirmedCursor < conversation.Cursor {
-			cursor := conversation.Cursor
-			confirmed, err := invoke[*messagepb.CursorResponse](ctx, r, "message/ConfirmSync", &messagepb.ConfirmSyncRequest{SessionToken: token, PeerId: key.peer, GroupId: key.group, SyncedThrough: cursor})
-			if err != nil {
-				return err
-			}
-			if confirmed.GetSyncedThrough() < cursor {
-				return errors.New("message/ConfirmSync returned an invalid cursor")
-			}
-			conversation.ConfirmedCursor = cursor
-			if err := r.commit(state); err != nil {
-				return err
-			}
+		if err := r.confirmConversation(ctx, state, token, conversation); err != nil {
+			return err
 		}
 		after := conversation.Cursor
 		page, err := invoke[*messagepb.PageResponse](ctx, r, "message/Sync", &messagepb.SyncRequest{SessionToken: token, PeerId: key.peer, GroupId: key.group, After: &after, Limit: 50})
@@ -338,37 +371,11 @@ func validatePage(page *messagepb.PageResponse, after int64) error {
 }
 
 func (r *Runtime) checkRevocations(ctx context.Context, state *clientpb.RuntimeState, token string, key conversationKey, entries []*messagepb.Entry) error {
-	ids := make([]int64, 0, len(entries))
-	for _, entry := range entries {
-		if entry.GetRevokedAtMs() == 0 {
-			ids = append(ids, entry.GetMsgId())
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	response, err := invoke[*messagepb.StatusResponse](ctx, r, "message/CheckStatus", &messagepb.CheckStatusRequest{SessionToken: token, PeerId: key.peer, GroupId: key.group, MsgIds: ids})
-	if err != nil {
+	changed, err := r.checkCachedBatch(ctx, token, conversationFor(state, key), entries)
+	if err != nil || !changed {
 		return err
 	}
-	revoked := make(map[int64]int64)
-	for _, status := range response.GetMessages() {
-		if status.GetRevokedAtMs() > 0 {
-			revoked[status.GetMsgId()] = status.GetRevokedAtMs()
-		}
-	}
-	changed := false
-	for _, entry := range entries {
-		if at := revoked[entry.GetMsgId()]; at > 0 {
-			entry.RevokedAtMs, entry.Content = at, nil
-			forgetBlocks(conversationFor(state, key), entry.MsgId)
-			changed = true
-		}
-	}
-	if changed {
-		return r.commit(state)
-	}
-	return nil
+	return r.commit(state)
 }
 
 func (r *Runtime) pullRead(ctx context.Context, state *clientpb.RuntimeState, token string, key conversationKey) error {

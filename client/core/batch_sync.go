@@ -26,11 +26,24 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
 		}
-		var pending []*msg.ConversationUpdate
+		var pending, changed []*msg.ConversationUpdate
+		needsCommit := false
 		for _, u := range updates {
 			chat := conversationFor(state, conversationKey{peer: u.PeerId})
-			if chat.Cursor < u.LastMsgId || chat.ConfirmedCursor < chat.Cursor {
+			if chat.Cursor >= u.LastMsgId {
+				continue
+			}
+			changed = append(changed, u)
+			if applyPushedEntries(state, chat, u.LastMsgId, u.Entries) {
+				needsCommit = true
+			}
+			if chat.Cursor < u.LastMsgId {
 				pending = append(pending, u)
+			}
+		}
+		if needsCommit {
+			if err := r.commit(state); err != nil {
+				return err
 			}
 		}
 		for len(pending) > 0 {
@@ -38,26 +51,26 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 			if err := r.syncPeers(ctx, state, token, pending[:n]); err != nil {
 				return err
 			}
-			for _, u := range pending[:n] {
-				chat := conversationFor(state, conversationKey{peer: u.PeerId})
-				id := event.EventId
-				if len(updates) > 1 {
-					id = fmt.Sprintf("%s-%d", id, u.ConversationId)
-				}
-				notification := &clientpb.RuntimeEvent{Kind: event.Kind, EventId: id, Notification: event.Notification, PeerId: u.PeerId, MessageId: u.LastMsgId}
-				if i, found := messageIndex(chat, u.LastMsgId); found {
-					entry := chat.Messages[i]
-					if entry.Kind == msg.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
-						if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
-							return err
-						}
-						notification.Blocks = MessageBlocks(chat, entry.MsgId)
-					}
-					notification.Message = entry
-				}
-				events = append(events, notification)
-			}
 			pending = pending[n:]
+		}
+		for _, u := range changed {
+			chat := conversationFor(state, conversationKey{peer: u.PeerId})
+			id := event.EventId
+			if len(updates) > 1 {
+				id = fmt.Sprintf("%s-%d", id, u.ConversationId)
+			}
+			notification := &clientpb.RuntimeEvent{Kind: event.Kind, EventId: id, Notification: event.Notification, PeerId: u.PeerId, MessageId: u.LastMsgId}
+			if i, found := messageIndex(chat, u.LastMsgId); found {
+				entry := chat.Messages[i]
+				if entry.Kind == msg.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
+					if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
+						return err
+					}
+					notification.Blocks = MessageBlocks(chat, entry.MsgId)
+				}
+				notification.Message = entry
+			}
+			events = append(events, notification)
 		}
 		return nil
 	})
