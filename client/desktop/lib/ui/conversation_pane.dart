@@ -1049,10 +1049,12 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   bool read(msg.Entry entry) =>
-      entry.msgId <= c.peerRead.readThrough ||
-      c.peerRead.extra.any(
-        (range) => entry.msgId >= range.first && entry.msgId <= range.last,
-      );
+      c.groupId.isEmpty &&
+      entry.msgId > Int64.ZERO &&
+      (entry.msgId <= c.peerRead.readThrough ||
+          c.peerRead.extra.any(
+            (range) => entry.msgId >= range.first && entry.msgId <= range.last,
+          ));
 
   // This only changes presentation. Each server row keeps its key, actions
   // and attachment state even if an adjacent message is recalled or retried.
@@ -1067,8 +1069,31 @@ class _ConversationPaneState extends State<ConversationPane> {
         a.sentAtMs.toInt() ~/ 60000 == b.sentAtMs.toInt() ~/ 60000 &&
         (a.kind == msg.Kind.KIND_ENCRYPTED) ==
             (b.kind == msg.Kind.KIND_ENCRYPTED) &&
-        (a.senderId != m.myId || c.groupId.isNotEmpty || read(a) == read(b));
+        (a.senderId != m.myId || read(a) == read(b));
   }
+
+  Widget statusIcon(IconData icon, String label, double size, Color color) =>
+      Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Icon(icon, semanticLabel: label, size: size, color: color),
+      );
+
+  Widget privateMark() => statusIcon(
+    LucideIcons.lockKeyhole,
+    context.l10n.privateLabel,
+    13,
+    context.air.quiet,
+  );
+
+  Widget deliveryMark(msg.Entry entry) => read(entry)
+      ? statusIcon(
+          LucideIcons.checkCheck,
+          context.l10n.readReceipt,
+          16,
+          context.air.brand,
+        )
+      : statusIcon(LucideIcons.check, context.l10n.sent, 15, context.air.brand);
 
   Widget bubble(
     ChatRow row,
@@ -1183,9 +1208,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (isPrivate) ...[privateMark(), const SizedBox(width: 5)],
                   Text(clock, style: meta),
-                  if (isPrivate)
-                    Text(' · ${context.l10n.privateLabel}', style: meta),
                 ],
               ),
             ),
@@ -1226,15 +1250,12 @@ class _ConversationPaneState extends State<ConversationPane> {
               padding: const EdgeInsets.only(top: 4),
               child: Wrap(
                 alignment: WrapAlignment.end,
-                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 5,
                 children: [
-                  if (isPrivate) Text(context.l10n.privateLabel, style: meta),
+                  if (isPrivate) privateMark(),
                   Text(clock, style: meta),
-                  if (failure == null && c.groupId.isEmpty)
-                    Text(
-                      read(e) ? context.l10n.readReceipt : context.l10n.sent,
-                      style: meta,
-                    ),
+                  if (failure == null && e.msgId > Int64.ZERO) deliveryMark(e),
                 ],
               ),
             ),

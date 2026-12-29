@@ -9,6 +9,7 @@ import 'package:airim_desktop/l10n/strings.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
@@ -137,6 +138,9 @@ void main() {
         ['本机解密 a', '本机解密 b'],
       );
       expect(find.text('[发送失败] [私密消息]'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.lockKeyhole), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.check), findsNothing);
+      expect(find.byIcon(LucideIcons.checkCheck), findsNothing);
       await model.retry(model.failedSends.first);
       expect(core.sends.last.clientMsgId, 'a');
       expect(core.sends.last.content, core.sends.first.content);
@@ -158,8 +162,8 @@ void main() {
       expect(retry, findsOneWidget);
       expect(find.text(reason), findsOneWidget);
       expect(find.text(text), findsOneWidget);
-      expect(find.text('已读'), findsNothing);
-      expect(find.text('已发送'), findsNothing);
+      expect(find.byIcon(LucideIcons.checkCheck), findsNothing);
+      expect(find.byIcon(LucideIcons.check), findsNothing);
       expect(find.textContaining('permission denied'), findsNothing);
       expect(model.error, isNull);
       expect(model.totalUnread, 0);
@@ -211,7 +215,7 @@ void main() {
       expect(model.chatRows(model.active!), hasLength(1));
       expect(retry, findsNothing);
       expect(find.text(reason), findsNothing);
-      expect(find.text('已发送'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
       expect(t.widget<TextField>(input).controller!.text, '下一条草稿');
       expect(t.takeException(), isNull);
     },

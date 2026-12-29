@@ -184,8 +184,18 @@ void main() {
         matching: find.byType(Avatar),
       );
       expect(avatars, findsNWidgets(3));
-      expect(find.text('已读'), findsOneWidget);
-      expect(find.text('已发送'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.checkCheck), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.checkCheck)).semanticLabel,
+        '已读',
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.check)).semanticLabel,
+        '已发送',
+      );
+      expect(find.text('已读'), findsNothing);
+      expect(find.text('已发送'), findsNothing);
       expect(find.text(_ownMessage), findsNWidgets(2));
       Future<void> reopen() async {
         fixture.visible.value = false;
@@ -197,7 +207,8 @@ void main() {
       chat.peerRead.readThrough = Int64(4);
       await reopen();
       expect(avatars, findsNWidgets(2));
-      expect(find.text('已读'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.checkCheck), findsOneWidget);
+      expect(find.byIcon(LucideIcons.check), findsNothing);
       rows.last.sentAtMs = Int64(120000);
       await reopen();
       expect(avatars, findsNWidgets(3));
@@ -207,6 +218,58 @@ void main() {
       expect(find.byKey(ValueKey(Int64(2))), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'private marks follow each message, checks follow peer ranges only',
+    (tester) async {
+      final fixture = _ChatFixture();
+      final chat = fixture.chat;
+      final rows = chat.messages;
+      rows[0].content.text.text = '普通消息';
+      rows.add(rows.last.deepCopy()..msgId = Int64(4));
+      for (final entry in rows) {
+        entry.sentAtMs = Int64(60001);
+        if (entry.msgId.isEven) {
+          entry.kind = msg.Kind.KIND_ENCRYPTED;
+          entry.content = msg.MessageContent(
+            encrypted: msg.EncryptedContent(protocol: 'airim-sealed-text-v1'),
+          );
+        }
+      }
+      chat.peerRead = msg.ReadState(
+        extra: [msg.ReadRange(first: Int64(4), last: Int64(4))],
+      );
+      await fixture.mount(tester, width: 320);
+      Finder icon(int id, IconData data) => find.descendant(
+        of: find.byKey(ValueKey(Int64(id))),
+        matching: find.byIcon(data),
+      );
+      expect(find.byIcon(LucideIcons.lockKeyhole), findsNWidgets(2));
+      expect(
+        tester.widget<Icon>(icon(2, LucideIcons.lockKeyhole)).semanticLabel,
+        '私密',
+      );
+      expect(find.text('私密'), findsNothing);
+      expect(icon(2, LucideIcons.lockKeyhole), findsOneWidget);
+      expect(icon(3, LucideIcons.check), findsOneWidget);
+      expect(icon(4, LucideIcons.lockKeyhole), findsOneWidget);
+      final receipt = icon(4, LucideIcons.checkCheck);
+      expect(tester.widget<Icon>(receipt).semanticLabel, '已读');
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
+      expect(find.byIcon(LucideIcons.checkCheck), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a confirmed group message only shows a sent check', (
+    tester,
+  ) async {
+    final fixture = _ChatFixture(group: true);
+    fixture.chat.peerRead = msg.ReadState(readThrough: Int64(3));
+    await fixture.mount(tester, width: 760, mobile: false);
+    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byIcon(LucideIcons.checkCheck), findsNothing);
+  });
 
   testWidgets(
     'reversed history scrolled away from the bottom can jump to the latest row',
