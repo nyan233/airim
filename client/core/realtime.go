@@ -54,7 +54,7 @@ func (r *Runtime) run(ctx context.Context) {
 		default:
 		}
 		auth := r.state.GetSession()
-		active := r.active
+		active := r.active || r.background
 		connectionCtx, cancel := context.WithCancel(ctx)
 		r.interrupt = cancel
 		r.mu.Unlock()
@@ -205,7 +205,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 			if err != nil {
 				r.emitErrorForSession(auth.GetSessionToken(), err)
 			}
-			if event != nil && ctx.Err() == nil {
+			if event != nil && err == nil && ctx.Err() == nil {
 				r.emitForSession(auth.GetSessionToken(), event)
 			}
 		}
@@ -322,13 +322,15 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 		return event, errors.New("MQTT message hint has an invalid conversation")
 	}
 	event.PeerId, event.GroupId, event.MessageId = key.peer, key.group, hint.GetMsgId()
-	return event, r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	var notice *clientpb.RuntimeEvent
+	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
 		}
 		switch event.Kind {
 		case clientpb.EventKind_MESSAGE_NEW, clientpb.EventKind_MESSAGE_REVOKED, clientpb.EventKind_MESSAGE_BLOCK_WRITTEN:
 			chat := conversationFor(state, key)
+			before := chat.Cursor
 			if event.Kind == clientpb.EventKind_MESSAGE_NEW && applyPushedEntries(state, chat, event.MessageId, hint.Entries) {
 				if err := r.commit(state); err != nil {
 					return err
@@ -360,9 +362,41 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 				event.Blocks = MessageBlocks(chat, entry.MsgId)
 			}
 			event.Message = entry
+			if event.Kind == clientpb.EventKind_MESSAGE_NEW {
+				notice = noticeFor(state, chat, event, before)
+			}
 		default:
 			return r.pullRead(ctx, state, token, key)
 		}
 		return nil
 	})
+	if err == nil && notice != nil {
+		r.emitForSession(token, notice)
+	}
+	return event, err
+}
+
+// Only real-time MQTT processing calls this, never initial sync or history.
+// A merged watermark can end with the recipient's own outgoing message.
+func noticeFor(state *clientpb.RuntimeState, chat *clientpb.ConversationState, event *clientpb.RuntimeEvent, after int64) *clientpb.RuntimeEvent {
+	for i := len(chat.Messages) - 1; i >= 0; i-- {
+		e := chat.Messages[i]
+		if e.MsgId <= after {
+			break
+		}
+		if e.MsgId > event.MessageId || e.SenderId == state.OwnerId || e.RevokedAtMs != 0 || e.MsgId <= chat.OwnRead.GetReadThrough() {
+			continue
+		}
+		read := false
+		for _, span := range chat.OwnRead.GetExtra() {
+			if e.MsgId >= span.First && e.MsgId <= span.Last {
+				read = true
+				break
+			}
+		}
+		if !read {
+			return &clientpb.RuntimeEvent{Kind: clientpb.EventKind_REALTIME_NOTICE, PeerId: event.PeerId, GroupId: event.GroupId, MessageId: e.MsgId, EventId: event.EventId}
+		}
+	}
+	return nil
 }

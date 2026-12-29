@@ -56,6 +56,7 @@ type Runtime struct {
 	interrupt          context.CancelFunc
 	started            bool
 	active             bool
+	background         bool // Keep MQTT without foreground-only work.
 	worker             sync.WaitGroup
 	closeOnce          sync.Once
 }
@@ -151,12 +152,35 @@ func (r *Runtime) Start(ctx context.Context) {
 }
 
 func (r *Runtime) SetActive(active bool) {
+	mode := clientpb.RealtimeMode_SUSPENDED
+	if active {
+		mode = clientpb.RealtimeMode_FOREGROUND
+	}
+	r.SetRealtimeMode(mode)
+}
+
+// SetRealtimeMode changes both flags under one lock. A foreground/background
+// transition must never tear down a live subscription.
+func (r *Runtime) SetRealtimeMode(mode clientpb.RealtimeMode) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.active != active && r.ctx.Err() == nil {
-		r.active = active
+	if r.ctx.Err() != nil {
+		return
+	}
+	wasConnected := r.active || r.background
+	foreground := mode == clientpb.RealtimeMode_FOREGROUND
+	wasActive := r.active
+	r.active, r.background = foreground, mode == clientpb.RealtimeMode_BACKGROUND
+	if wasActive != foreground {
 		r.invalidateTimelineLocked()
+	}
+	if wasConnected != (r.active || r.background) {
 		r.signalLocked()
+	} else if foreground && !wasActive {
+		select {
+		case r.timelineWake <- struct{}{}:
+		default:
+		}
 	}
 }
 

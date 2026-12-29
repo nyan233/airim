@@ -21,7 +21,8 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 		}
 		seen[u.PeerId] = true
 	}
-	var events []*clientpb.RuntimeEvent
+	var events, notices []*clientpb.RuntimeEvent
+	before := make(map[int64]int64)
 	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
@@ -33,6 +34,7 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 			if chat.Cursor >= u.LastMsgId {
 				continue
 			}
+			before[u.PeerId] = chat.Cursor
 			changed = append(changed, u)
 			if applyPushedEntries(state, chat, u.LastMsgId, u.Entries) {
 				needsCommit = true
@@ -70,6 +72,9 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 				}
 				notification.Message = entry
 			}
+			if n := noticeFor(state, chat, notification, before[u.PeerId]); n != nil {
+				notices = append(notices, n)
+			}
 			events = append(events, notification)
 		}
 		return nil
@@ -80,6 +85,9 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 	// Preserve the original per-conversation contract of RuntimeEvent.
 	for _, e := range events[:len(events)-1] {
 		r.emitForSession(token, e)
+	}
+	for _, n := range notices {
+		r.emitForSession(token, n)
 	}
 	return events[len(events)-1], nil
 }

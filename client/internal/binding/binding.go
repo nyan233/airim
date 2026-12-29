@@ -147,6 +147,16 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 		}
 		data, err := download(ctx, input.Url)
 		return &pb.RuntimeAvatarResponse{Data: data}, err
+	case "runtime/SetRealtimeMode":
+		input := new(pb.RuntimeRealtimeMode)
+		if err := request.GetRequest().UnmarshalTo(input); err != nil {
+			return nil, err
+		}
+		if _, ok := pb.RealtimeMode_name[int32(input.Mode)]; !ok {
+			return nil, errors.New("unknown realtime mode")
+		}
+		c.runtime.SetRealtimeMode(input.Mode)
+		return &emptypb.Empty{}, nil
 	case "runtime/SetActive":
 		input := new(pb.RuntimeActive)
 		if err := request.GetRequest().UnmarshalTo(input); err != nil {
