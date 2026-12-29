@@ -109,7 +109,7 @@ reply, err := client.GetUser(ctx, request)
 | 调用示例 | 处理范围 |
 | --- | --- |
 | `service-gen pb/profile/api.proto` | 处理指定文件，并按公共 `pb/` 导入路径解析依赖 |
-| `service-gen pb` | 递归处理整个 PB 文件库 |
+| `service-gen pb` | 递归处理服务端 PB。`pb/client/` 由[客户端生成器](../client/README.md#更新客户端协议)单独处理 |
 | `service-gen` | 建议从当前目录向上定位仓库根。在服务目录或其子目录中，按所属服务定位 proto；在 `pb/` 内处理当前子树；在仓库根处理整个 `pb/` |
 
 显式路径相对当前工作目录解析。建议业务服务的定义归在 `pb/<服务名>/`，infra 服务归在 `pb/infra/<服务名>/`，分别映射到 `service/<服务名>/` 和 `infra/service/<服务名>/`。例如，在 `infra/service/metakv/` 运行 `service-gen` 时，由所属服务目录定位到 `pb/infra/metakv/`。纯消息、模型和公共 options 文件可以没有 `service`，参与类型生成或导入解析，无须创建服务目录。一个文件声明多个服务、多个文件声明同一服务名，或当前目录无法确定目标时，报告相关路径，由开发者修正定义或显式指定输入。

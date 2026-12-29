@@ -86,7 +86,7 @@ flutter test -d emulator-6000 integration_test/timeline_native_test.dart
 - macOS：完整 Xcode（Command Line Tools 不足以构建 Flutter macOS 应用），以及 Flutter 插件构建所需 CocoaPods。
 - Windows：Visual Studio 的 Desktop development with C++ 工作负载、CMake、MinGW-w64 GCC（供 Go CGO 使用），均加入 PATH。
 
-仓库只保留客户端使用的 Dart PB 消息和枚举。协议变更后，安装 protoc、unzip 和 `dart pub global activate protoc_plugin 25.1.0`，运行 `bash tool/generate.sh`。增加客户端协议依赖时同步更新脚本中的输入列表。服务端桩和 JSON 描述符只生成到本地 `.dart_tool/client-protos.zip`。如 protoc 找不到标准 proto 文件，可设置 `PROTOC_INCLUDE` 为 protobuf include 目录。
+仓库只保留客户端使用的 Dart PB 消息和枚举。协议变更后，准备 Node.js 22.12+、protoc 和 `dart pub global activate protoc_plugin 25.1.0`，在本目录执行 `npm --prefix ../web ci` 和 `bash tool/generate.sh`。Go 和 Dart 共享[客户端协议清单](../README.md#更新客户端协议)。如 protoc 找不到标准 proto 文件，可设置 `PROTOC_INCLUDE` 为 protobuf include 目录。
 
 ## macOS
 

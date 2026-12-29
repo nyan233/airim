@@ -92,7 +92,9 @@ go run ./cmd/airim-tui -gateway http://127.0.0.1:8080 -state bob.pb
 
 ## Go 库
 
-将 `github.com/nyan233/airim/client/core` 和相应服务的 PB 包导入 Go 应用。在仓库内开发时，从 `client/` 执行 `go test ./...`。
+导入 `github.com/nyan233/airim/client/core`，请求和响应使用 `github.com/nyan233/airim/client/pb/<服务名>`，例如 `messagepb "github.com/nyan233/airim/client/pb/message"`。公共错误类型由 `github.com/nyan233/airim/client/pb/rpcerror` 提供。生成物已提交，可单独在 `client/` 中执行 `go test ./...` 和构建，无需检出服务端模块。
+
+从旧版升级时，把 `service/<服务名>/client/pb` 和 `infra/service/<服务名>/client/pb` 改为对应的客户端包，把 `infra/rpc/rpcerror` 改为 `client/pb/rpcerror`。消息全名、字段编号和 `Any` 类型 URL 保持兼容。Go 的类型归属发生了变化，同一进程同时导入新旧 PB 包会导致描述符重复注册。
 
 对运行中的服务执行 `go test -tags integration ./core -run '^TestComposeClient'` 时，将网关写入 `AIRIM_TEST_GATEWAY_URL`，并将三个新邀请码以逗号分隔写入 `AIRIM_TEST_INVITATION_CODES`。测试按顺序使用前两个创建 Go 运行时账号，用第三个验证二进制绑定。
 
@@ -127,6 +129,27 @@ return runtime.Send(ctx, peerID, "你好")
 [公共错误码](../pb/common/error.proto) 统一定义成功和系统错误。Go 调用成功时返回 `nil`。远端返回 `SYSTEM_ERROR` 时可用 `errors.As` 提取 `*core.CommonError`，业务错误按来源提取 `*core.UserError`、`*core.MessageError` 等。两者都能解包为 `*rpcerror.RemoteError`，读取原始 `Source`、`Code` 和 `Message`。
 
 更新已有客户端时，`Status.code` 改用 `int32`。判断公共码用 `rpcerror.Success` 和 `rpcerror.SystemError`，判断业务码先核对来源，再与 `int32(userpb.ErrorCode_USER_UNAUTHENTICATED)` 等比较。PB 字段编号和二进制编码保持不变。
+
+## 更新客户端协议
+
+[客户端生成器](web/scripts/build-core.mjs) 读取仓库的 [PB 定义](../pb/)。在 [client-schema.mjs](web/scripts/client-schema.mjs) 的 `routes` 中列出 Go SDK 对宿主开放的网关方法，在 `browser` 中列出 Web 直接使用的子集。仅允许外部可见的普通业务 RPC。生成器沿请求、响应的字段收集消息和枚举，另行保留宿主调用、历史快照、错误码、通知和本地附件分片所需的类型。新加通过 `Any` 或不透明字节传递的类型时，需要在 `project` 中登记。
+
+Go 使用生成的[路由表](core/routes_gen.go)，Dart 只生成消息和枚举。Web 保留所选方法供运行时编码。消息和动态的 JSON 适配、公共错误处理、MQTT 签名及附件分帧代码由 `wireSources` 从仓库中的原实现同步。修改这些源文件后需要重新生成 Go 绑定，避免直接修改生成物。
+
+在完整仓库根目录操作。准备 Node.js 22.12+、带标准头文件的 `protoc`、Go 和 Dart。当前 Go 生成物使用 protoc 31.1 和 protoc-gen-go v1.36.6。可用 `PROTOC_INCLUDE` 指定额外的标准头文件目录。
+
+```sh
+npm --prefix client/web ci
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6
+dart pub global activate protoc_plugin 25.1.0
+npm --prefix client/web run core:go
+bash client/desktop/tool/generate.sh
+npm --prefix client/web run core
+npm --prefix client/web run test:schema
+go -C client test ./...
+```
+
+把 Go 和 Dart 生成物随改动一起提交。接入其他宿主时，运行 `node client/web/scripts/build-core.mjs descriptor airim-client.pb` 导出同一份精简描述符集，供 `protoc --descriptor_set_in=airim-client.pb` 使用。
 
 ## 原生客户端 DNS 配置
 
@@ -169,12 +192,6 @@ bash tool/build_macos.sh --dart-define-from-file=../../.env/airim-native.json
 ## C 和 WebAssembly 的 protobuf 接口
 
 两种绑定都接受 `InvokeRequest`，返回 `InvokeResponse`。请求的 `Any` 包装该方法对应的 PB 类型，成功时解包响应的 `Any`，失败时读取 `ServiceError` 的来源、数值错误码和说明。HTTP 错误可能还包含 `http_status`、`request_id` 和 `retry_after`（原始 HTTP 响应头）。网关限流返回 HTTP 429 和 `GATEWAY_RATE_LIMITED`，需要登录的接口在会话失效时返回 HTTP 401 和 `GATEWAY_UNAUTHENTICATED`。事件接口返回 `RuntimeEvent`。[调用协议](../pb/client/protocol.proto) · [事件协议](../pb/client/runtime.proto)
-
-生成 Dart 或其他语言的绑定时，以仓库根目录的 `pb/` 作为 Protobuf 导入根目录。下列命令可从仓库根目录导出包含公共请求、事件及依赖类型的描述符集，用于检查类型或接入宿主的代码生成流程。
-
-```sh
-protoc -I pb --include_imports --descriptor_set_out=airim-client.pb common/error.proto client/protocol.proto client/runtime.proto client/bindings.proto user/api.proto contact/api.proto group/api.proto call/api.proto message/api.proto key/api.proto media/api.proto infra/gateway/api.proto
-```
 
 | Route | 输入 | 成功输出 |
 | --- | --- | --- |

@@ -13,7 +13,7 @@ npm run dev
 
 打开终端输出的本地地址，默认使用 [127.0.0.1:5173](http://127.0.0.1:5173)。Vite 将业务接口代理至 `http://127.0.0.1:8080`。如使用其他网关，启动前设置 `AIRIM_WEB_GATEWAY` 为网关根地址，或写入仓库根目录下已忽略的 `env/web/.env.development.local`。浏览器还须能直连登录响应中的 MQTT WebSocket 地址。
 
-开发、测试和构建会先用 [build-core.mjs](scripts/build-core.mjs) 从仓库 `pb/` 生成 TypeScript 类型。修改协议后运行 `npm run core` 重新生成。`src/generated/` 不提交。Web 构建无需 Go 工具链，旧的 `public/runtime/` 缓存也不会进入发布目录。
+开发、测试和构建会先用 [build-core.mjs](scripts/build-core.mjs) 从仓库 `pb/` 生成 TypeScript 类型。新增网关调用时，同步更新 [client-schema.mjs](scripts/client-schema.mjs) 的 `routes` 和 `browser` 清单。生成器只保留所选方法的描述符、消息依赖和浏览器本地协议。修改协议后运行 `npm run core` 重新生成，在完整仓库中运行 `npm run test:schema` 验证兼容性。`src/generated/` 不提交。Web 构建无需 Go 工具链，旧的 `public/runtime/` 缓存也不会进入发布目录。
 
 `npm run build` 检查类型并生成 `dist/`。生产镜像用 `npm run build -- --base=/static/imweb/`。部署时使用 HTTPS，由同源反向代理转发业务 `/api/` 路由到 gateway，并让服务端下发浏览器可达的 `wss://` 地址。JS 和 CSS 随包提供 Brotli 与 gzip 副本，静态服务按浏览器支持的编码返回。Vite 的开发代理配置不会写入静态站点。
 
