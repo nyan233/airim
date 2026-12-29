@@ -274,14 +274,16 @@ export class LiveSession {
     this.state.requests = snapshot.applications
     for (const r of snapshot.applications) this.ensurePerson(String(r.peerId))
     for (const chat of byId.values()) {
-      const conversation = rows.get(chat.id)
+      const source=rows.get(chat.id)
+      const current=chat.group?.self?.joinedRevision
+      const conversation=current && source?.joinedRevision!==current ? undefined : source
       for (const m of conversation?.messages ?? [])
         if (m.senderId !== snapshot.ownerId) this.ensurePerson(String(m.senderId))
       reconcile(
         chat,
         snapshot.ownerId,
         conversation,
-        snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
+        current && source?.joinedRevision!==current ? [] : snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
       )
     }
     this.state.chats = [...byId.values()].filter(
@@ -376,7 +378,11 @@ export class LiveSession {
   }
   opened(chat: Chat) {
     chat.opened = true
-    if (chat.groupId) void this.groupActions.load(chat).catch(this.report)
+    if (chat.groupId) {
+      void this.groupActions.load(chat).catch(this.report)
+      if (!this.core.state.conversations.some(c=>c.groupId===chat.groupId && c.joinedRevision===chat.group?.self?.joinedRevision))
+        void this.core.sync().then(()=>this.refresh()).catch(this.report)
+    }
     else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
   }
   private async groups() {
