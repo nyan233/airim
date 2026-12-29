@@ -33,6 +33,12 @@ func (s *Server) issueDeviceSession(ctx context.Context, user *model.User, now i
 		if _, err := tx.Delete(ctx, &model.Session{}, equals("user_id", user.Id), db.Where{Column: "expires_at", Comparison: db.LessOrEqual, Value: now}); err != nil {
 			return err
 		}
+		// A fresh login must never reactivate a previous installation's
+		// push grant after its last session expired. Token refresh follows
+		// the separate rotation path and preserves the current binding.
+		if _, err := tx.Delete(ctx, &model.PushEndpoint{}, equals("device_id", deviceID)); err != nil {
+			return err
+		}
 		return insertBoundSession(ctx, tx, session, deviceID)
 	})
 	if err != nil {

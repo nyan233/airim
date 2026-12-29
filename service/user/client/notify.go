@@ -19,6 +19,10 @@ type ActiveSessions interface {
 // Hint is one user's notification. Dispatch runs in the caller (e.g. Message).
 // No notification payloads are sent to User for session filtering.
 type Hint struct {
+	// OnlyDevice restricts a test to a single installation. Report opts into
+	// authoritative route reads and reports only active, logged-in devices.
+	OnlyDevice   string
+	Report       func(device string, online bool)
 	UserID       int64
 	Notification *mp.Notification
 	// An explicit nil suppresses delivery. Unlisted devices use Notification.
@@ -29,6 +33,9 @@ type Hint struct {
 }
 
 func (h Hint) forDevice(id string) *mp.Notification {
+	if h.OnlyDevice != "" && h.OnlyDevice != id {
+		return nil
+	}
 	if n, ok := h.ByDevice[id]; ok {
 		return n
 	}
@@ -98,7 +105,7 @@ func (d *dispatcher) dispatch(ctx context.Context, hints []Hint) []error {
 			// A compare-and-set on the old ID cannot disconnect its replacement.
 			repaired := make(map[string]bool)
 			for k, cid := range retry {
-				if cid == "" || repaired[k.device] {
+				if cid == "" || cid == refreshOffline || repaired[k.device] {
 					continue
 				}
 				repaired[k.device] = true
@@ -147,6 +154,7 @@ func (d *dispatcher) dispatch(ctx context.Context, hints []Hint) []error {
 		retry = make(retrySet)
 		for _, calls := range groups {
 			for _, call := range calls {
+				call.hints = hints
 				call.collect(result, retry, attempt == 0 && ctx.Err() == nil)
 			}
 		}
@@ -157,7 +165,11 @@ func (d *dispatcher) dispatch(ctx context.Context, hints []Hint) []error {
 	return result
 }
 
+// This signal requires a refresh but must not disconnect any socket.
+const refreshOffline = "\x00"
+
 type nodeCall struct {
+	hints    []Hint
 	request  *mp.BatchPublishRequest
 	indices  []int
 	count    int
@@ -192,10 +204,20 @@ func (d *dispatcher) resolve(ctx context.Context, hints []Hint, users map[int64]
 	}
 	online := true
 	req := &mp.BatchListDevicesRequest{Online: &online, Limit: batchLimit, Refresh: retry != nil}
-	for u := range users {
+	for u, indices := range users {
+		for _, i := range indices {
+			if hints[i].Report != nil {
+				req.Online = nil
+				req.Refresh = true
+				break
+			}
+		}
 		req.UserIds = append(req.UserIds, u)
 	}
 	groups := make(nodeGroups)
+	// A later missing page or incomplete login lookup invalidates the query.
+	// Report offline destinations only after the entire resolution succeeds.
+	var offline []destination
 	for len(req.UserIds) > 0 {
 		pages, err := d.routes.BatchListDevices(ctx, req)
 		if err != nil {
@@ -218,14 +240,14 @@ func (d *dispatcher) resolve(ctx context.Context, hints []Hint, users map[int64]
 				if r.GetUserId() != u || r.DeviceId == "" {
 					return nil, errors.New("invalid MQTT device owner")
 				}
-				if !r.Online || r.Status != mp.DeviceStatus_DEVICE_ACTIVE {
+				if (!r.Online && req.Online != nil) || r.Status != mp.DeviceStatus_DEVICE_ACTIVE {
 					continue
 				}
 				for _, i := range users[u] {
 					if target(i, r.DeviceId) == nil {
 						continue
 					}
-					if r.NodeId == "" || r.ConnectionId == "" {
+					if r.Online && (r.NodeId == "" || r.ConnectionId == "") {
 						return nil, errors.New("incomplete MQTT device route")
 					}
 					candidates = append(candidates, r)
@@ -255,6 +277,15 @@ func (d *dispatcher) resolve(ctx context.Context, hints []Hint, users map[int64]
 				}
 				for _, i := range users[r.UserId] {
 					if notification := target(i, r.DeviceId); notification != nil {
+						if !r.Online {
+							if hints[i].Report != nil {
+								if retry != nil && retry[destination{i, r.DeviceId}] == "" {
+									return nil, errors.New("MQTT publish outcome unknown")
+								}
+								offline = append(offline, destination{i, r.DeviceId})
+							}
+							continue
+						}
 						if prepare := hints[i].Prepare; prepare != nil {
 							notification = prepare(r.DeviceId, notification)
 							if notification == nil {
@@ -271,6 +302,9 @@ func (d *dispatcher) resolve(ctx context.Context, hints []Hint, users map[int64]
 		for u := range next {
 			req.UserIds = append(req.UserIds, u)
 		}
+	}
+	for _, d := range offline {
+		hints[d.index].Report(d.device, false)
 	}
 	return groups, nil
 }
@@ -291,7 +325,7 @@ func (c *nodeCall) collect(result []error, retry retrySet, first bool) {
 				for _, target := range item.Targets {
 					retry[destination{i, target.DeviceId}] = ""
 				}
-			} else if !errors.Is(c.err, rpc.ErrNoNodes) {
+			} else if !errors.Is(c.err, rpc.ErrNoNodes) || (i < len(c.hints) && c.hints[i].Report != nil) {
 				result[i] = errors.Join(result[i], c.err)
 			}
 		}
@@ -323,6 +357,20 @@ func (c *nodeCall) collect(result []error, retry retrySet, first bool) {
 			if r.GetDeviceId() != target.DeviceId || r.GetStatus() == nil {
 				result[i] = errors.New("invalid MQTT target status")
 				continue
+			}
+			if i < len(c.hints) && c.hints[i].Report != nil {
+				if r.Status.Code == 0 {
+					c.hints[i].Report(r.DeviceId, true)
+					continue
+				}
+				if r.Status.Source == "mqtt" && r.Status.Code == int32(mp.ErrorCode_MQTT_OFFLINE) {
+					if first {
+						retry[destination{i, r.DeviceId}] = refreshOffline
+					} else {
+						result[i] = errors.Join(result[i], errors.New("MQTT route still changing"))
+					}
+					continue
+				}
 			}
 			if err := r.HintError(); err != nil {
 				if first && isMoved(err) {

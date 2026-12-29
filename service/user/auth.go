@@ -136,6 +136,11 @@ func (s *Server) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutR
 			if err != nil {
 				return err
 			}
+			if device != "" {
+				if _, err = tx.Delete(ctx, &model.PushEndpoint{}, equals("device_id", device), equals("user_id", uid)); err != nil {
+					return err
+				}
+			}
 			return removeSession(ctx, tx, digest)
 		})
 		if err == nil && device != "" {

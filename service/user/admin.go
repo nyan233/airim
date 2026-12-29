@@ -196,6 +196,9 @@ func (s *Server) revokeUserSessions(ctx context.Context, tx *db.Tx, userID int64
 			return err
 		}
 	}
+	if _, err := tx.Delete(ctx, &model.PushEndpoint{}, equals("user_id", userID)); err != nil {
+		return err
+	}
 	_, err := tx.Delete(ctx, &model.Session{}, equals("user_id", userID))
 	return err
 }

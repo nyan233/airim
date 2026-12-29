@@ -148,6 +148,14 @@ func limitOne() *uint32 {
 
 // schemaStatements are idempotent DDL executed at startup.
 var schemaStatements = []string{
+	`CREATE TABLE IF NOT EXISTS user_push_endpoints (
+        device_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, platform TEXT NOT NULL, app_id TEXT NOT NULL,
+        installation_hash TEXT NOT NULL, fid_hash TEXT NOT NULL, encrypted_fid BLOB NOT NULL,
+        locale TEXT NOT NULL, permission BOOLEAN NOT NULL, binding_ref TEXT NOT NULL, bound_at_ms INTEGER NOT NULL
+    )`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS user_push_ref ON user_push_endpoints(binding_ref)`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS user_push_fid ON user_push_endpoints(fid_hash)`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS user_push_install ON user_push_endpoints(installation_hash)`,
 	`CREATE TABLE IF NOT EXISTS user_discovery_keys (purpose TEXT PRIMARY KEY, secret BLOB NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS user_contact_codes (user_id INTEGER PRIMARY KEY, generated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, nonce BLOB NOT NULL, proof_hash BLOB NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS users (
