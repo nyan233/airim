@@ -326,6 +326,13 @@ class ChatOutbox {
     latestChat = null;
   }
 
+  void forgetGroup(String id) {
+    for (final job in items.where((j) => j.target.groupId == id).toList()) {
+      cancel(job);
+      _remove(job);
+    }
+  }
+
   void reconcile() {
     final state = _model.state;
     final token = state.session.sessionToken;

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/foundation.dart' show setEquals, listEquals;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -639,14 +639,30 @@ class _ConversationPaneState extends State<ConversationPane> {
         : newMessageId();
     final model = m;
     final conversation = c;
-    final rich = parts!=null||mention!=null;
-    final body=rich?msg.MessageContent(richText:msg.RichTextContent(nodes:[
-       if(mention!=null)...[
-         msg.RichTextNode(text:'@${mention.bot.username}',mentionUserId:mention.peerId),
-         msg.RichTextNode(text:' '),
-       ],
-       if(parts!=null)...parts else msg.RichTextNode(text:text),
-    ])):msg.MessageContent(text:msg.TextContent(text:text));
+    final social = mention != null && parts == null
+        ? SocialSession(model)
+        : null;
+    final rich = parts != null;
+    final body = rich
+        ? msg.MessageContent(
+            richText: msg.RichTextContent(
+              nodes: [
+                if (mention != null) ...[
+                  msg.RichTextNode(
+                    text: '@${mention.bot.username}',
+                    mentionUserId: mention.peerId,
+                  ),
+                  msg.RichTextNode(text: ' '),
+                ],
+                ...parts,
+              ],
+            ),
+          )
+        : msg.MessageContent(
+            text: msg.TextContent(
+              text: mention == null ? text : '@${mention.bot.username} $text',
+            ),
+          );
     activeDraft._retry = null;
     activeDraft._mention = null;
     activeDraft.clear();
@@ -655,13 +671,23 @@ class _ConversationPaneState extends State<ConversationPane> {
       conversation,
       msg.Entry(
         clientMsgId: id,
-        kind:rich?msg.Kind.KIND_RICH_TEXT:msg.Kind.KIND_TEXT,
-        content:body,
+        kind: rich ? msg.Kind.KIND_RICH_TEXT : msg.Kind.KIND_TEXT,
+        content: body,
       ),
-      (job)=>rich?model.submit(msg.SendRequest(
-        sessionToken:job.token,groupId:job.target.groupId,peerId:job.target.peerId,
-        clientMsgId:id,kind:msg.Kind.KIND_RICH_TEXT,content:body,
-      )):model.send(job.target,text,id,encryptedDevices:devices),
+      (job) => social != null
+          ? social.mention(job.target, mention!, text, id)
+          : rich
+          ? model.submit(
+              msg.SendRequest(
+                sessionToken: job.token,
+                groupId: job.target.groupId,
+                peerId: job.target.peerId,
+                clientMsgId: id,
+                kind: msg.Kind.KIND_RICH_TEXT,
+                content: body,
+              ),
+            )
+          : model.send(job.target, text, id, encryptedDevices: devices),
       private: devices != null,
       restore: (error) {
         final key = conversationKey(conversation.peerId, conversation.groupId);
@@ -683,7 +709,11 @@ class _ConversationPaneState extends State<ConversationPane> {
           id: id,
         );
         activeDraft._mention = mention;
-        if(parts==null){activeDraft.text=text;}else{activeDraft.restoreNodes(parts);}
+        if (parts == null) {
+          activeDraft.text = text;
+        } else {
+          activeDraft.restoreNodes(parts);
+        }
         return true;
       },
     );

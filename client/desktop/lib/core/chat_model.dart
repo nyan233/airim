@@ -696,6 +696,11 @@ class ChatModel extends ChangeNotifier {
     }
     final failedTimes = <String, Int64>{};
     for (final j in outbox.items) {
+      if (j.target.groupId.isNotEmpty &&
+          _groupsLoaded &&
+          !memberships.containsKey(j.target.groupId)) {
+        continue;
+      }
       values.putIfAbsent(j.key, () => j.target);
       failedTimes[j.key] = j.entry.sentAtMs;
     }

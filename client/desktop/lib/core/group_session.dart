@@ -60,6 +60,10 @@ extension GroupSession on ChatModel {
   group.Group _rememberGroup(group.Group g) {
     final previous = room(g.groupId);
     if (previous != null && previous.revision > g.revision) return previous;
+    if (previous != null &&
+        previous.self.joinedRevision != g.self.joinedRevision) {
+      _forgetRoom(g.groupId);
+    }
     if (previous?.avatarFileId != g.avatarFileId) {
       _groupPhotos.remove(previous?.avatarFileId);
     }
@@ -147,6 +151,7 @@ extension GroupSession on ChatModel {
   }
 
   void _forgetRoom(String id) {
+    outbox.forgetGroup(id);
     final key = 'g:$id';
     _history.remove(key);
     historyMore.remove(key);
