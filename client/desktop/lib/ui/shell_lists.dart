@@ -402,7 +402,14 @@ class _ShellConversationListState extends State<ShellConversationList> {
   Widget tile(BuildContext context, ConversationState c, bool compact) {
     final colors = context.air;
     final greeting = m.greeting(c);
-    final latest = m.chatRows(c).lastOrNull;
+    final rows = m.chatRows(c);
+    final latest = rows.lastOrNull;
+    final activeSend = rows.any(
+      (r) => r.outgoing != null && r.outgoing!.stage != SendStage.failed,
+    );
+    final earlierFailure = rows.any(
+      (r) => r.failure != null || r.outgoing?.stage == SendStage.failed,
+    );
     final last = latest?.entry;
     final failed =
         latest?.failure != null || latest?.outgoing?.stage == SendStage.failed;
@@ -536,6 +543,24 @@ class _ShellConversationListState extends State<ShellConversationList> {
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                   fontSize: 12,
+                                ),
+                              ),
+                            if (!failed &&
+                                (earlierFailure ||
+                                    (activeSend && latest?.outgoing == null)))
+                              Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: Icon(
+                                  earlierFailure
+                                      ? Icons.error_outline
+                                      : LucideIcons.clock,
+                                  size: 14,
+                                  color: earlierFailure
+                                      ? Theme.of(context).colorScheme.error
+                                      : colors.brand,
+                                  semanticLabel: earlierFailure
+                                      ? context.l10n.sendFailed
+                                      : context.l10n.sending,
                                 ),
                               ),
                             if (hasDraft)
