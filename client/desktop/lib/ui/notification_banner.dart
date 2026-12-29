@@ -84,7 +84,7 @@ class NotificationBanner {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 368),
               child: Material(
-                color: listSurface,
+                color: context.air.surface,
                 clipBehavior: Clip.antiAlias,
                 elevation: 6,
                 borderRadius: BorderRadius.circular(14),
