@@ -242,6 +242,7 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 	var after int64
 	for {
 		ids := target.UserIds
+		joined := target.JoinedAfter
 		var next int64
 		if target.Paginated {
 			page, err := s.groups.ListDeliveryMembers(ctx, &gp.DeliveryRequest{GroupId: r.Topic, AfterUserId: after, Limit: 100})
@@ -249,6 +250,7 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 				return err
 			}
 			ids, next = page.UserIds, page.NextUserId
+			joined = page.JoinedAfter
 			if next != 0 && next <= after {
 				return errors.New("invalid member cursor")
 			}
@@ -258,13 +260,31 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 		}
 		if len(ids) > 0 {
 			jobs := memberHints(r, ids)
+			if group.kind == "message.new" && len(joined) > 0 {
+				// The batch can be consumed after a leave and rejoin. Never deliver
+				// historical payloads, even via the alternative for the origin device.
+				keep := jobs[:0]
+				for _, j := range jobs {
+					head := joined[j.UserID]
+					if head >= group.latest.hint.MsgId {
+						continue
+					}
+					if group.other != nil && head >= group.other.hint.MsgId && r.OverrideDeviceId != "" {
+						j.ByDevice = map[string]*mp.Notification{r.OverrideDeviceId: nil}
+					}
+					keep = append(keep, j)
+				}
+				jobs = keep
+			}
 			if len(group.remote) > 0 {
 				for i := range jobs {
 					uid := jobs[i].UserID
 					jobs[i].Report = func(device string, online bool) {
 						if !online {
 							for _, m := range group.remote {
-								group.offline.add(m, uid, device)
+								if m.entry.MsgId > joined[uid] {
+									group.offline.add(m, uid, device)
+								}
 							}
 						}
 					}

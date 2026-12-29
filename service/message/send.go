@@ -56,6 +56,9 @@ func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversat
 	if row == nil || err != nil {
 		return nil, err
 	}
+	if row.MsgId < t.firstVisible {
+		return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
+	}
 	if row.Fingerprint != fingerprint {
 		return nil, reject(pb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT, "client_msg_id was used for different content")
 	}
@@ -247,6 +250,9 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 	}
 	if req.GetMsgId() <= 0 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid msg_id")
+	}
+	if req.MsgId < t.firstVisible {
+		return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
 	}
 	notifyBot := s.revokeMayReachBot(ctx, t)
 	var event *pb.BotEvent

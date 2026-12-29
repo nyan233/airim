@@ -114,7 +114,7 @@ func blockMeta(ctx context.Context, tx *db.Tx, t conversationTarget, id int64) (
 	if err != nil {
 		return nil, err
 	}
-	if c != nil && id > 0 {
+	if c != nil && id > 0 && id >= t.firstVisible {
 		row, err := db.First[model.Meta](ctx, tx, eq("record_key", key(c.id, id)))
 		if err != nil {
 			return nil, err
