@@ -196,6 +196,11 @@ CREATE TABLE users (
   name TEXT NOT NULL,
   avatar_url TEXT NOT NULL DEFAULT '',
   avatar_file_id TEXT NOT NULL DEFAULT '',
+  background_palette TEXT NOT NULL DEFAULT '',
+  background_pattern TEXT NOT NULL DEFAULT '',
+  background_file_id TEXT NOT NULL DEFAULT '',
+  background_url TEXT NOT NULL DEFAULT '',
+  background_updated_at INTEGER NOT NULL DEFAULT 0,
   gender TEXT NOT NULL DEFAULT '',
   signature TEXT NOT NULL DEFAULT '',
   mood TEXT NOT NULL DEFAULT '',
@@ -217,7 +222,19 @@ CREATE INDEX user_sessions_expires ON user_sessions(expires_at);
 - 密码使用 bcrypt 哈希，数据库不保存明文。
 - 每次注册、登录或刷新通过 [session 包](../../infra/session/README.md) 签发独立的 UUID v4 令牌，数据库只保存其 SHA-256 摘要。多台设备共享 `im:<用户 ID>` 的限流额度。刷新、注销、停用账号和撤销会话时，同步删除 Valkey 对应的旧记录。网关用 `IM_SESSION_ID` 查询会话，内部 RPC 可通过 `rpc.IdentityFromContext` 读取已验证的身份。
 - 会话默认 30 天（`AIRIM_SESSION_TTL`），过期后在鉴权时拒绝，登录时会机会式清理该用户的过期会话。
-- 时间字段均为 Unix 秒。
+- 资料的创建、更新时间使用 Unix 秒，`background_updated_at` 使用 Unix 微秒，便于区分同一秒内的背景替换。
+
+## 个人背景
+
+先升级 storage 和 media 以支持 `profile_background`，再启动 user。启动时会用幂等的 `ALTER TABLE users ADD COLUMN IF NOT EXISTS` 补齐已有账号的背景列。升级前确保运行账号有权修改这张表。最后发布客户端。
+
+`user.UpdateProfile` 仅修改提供的字段，省略 `background` 会保留原值。设置时传入以下一种组合。
+
+- `palette` 为 `mint`、`blue`、`sunset` 或 `violet`，`pattern` 可选 `bubbles` 或 `stars`。
+- `file_id` 为本人的已完成横幅文件。user 通过 `media.CheckAttachment` 核实归属、用途和完成状态。客户端不能直接提交 `preview_url`。
+- `palette` 为 `default`，清除个人资料中的照片引用和图案。
+
+完整资料返回当前背景。预览图与其他公开资料同范围，非好友也可能看到。更换或移除不会收回已下载的图片。搜索结果为摘要，不携带背景。
 
 ## 头像上传流程
 
