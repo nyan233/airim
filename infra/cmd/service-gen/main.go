@@ -120,6 +120,14 @@ func lockRepository(root string) (func(), error) {
 }
 
 func generate(root string, files []string) error {
+	// Client bindings are generated against the client-only schema by
+	// client/web/scripts/build-core.mjs, even for a full pb/ rebuild.
+	files = slices.DeleteFunc(slices.Clone(files), func(name string) bool {
+		return strings.HasPrefix(name, "client/")
+	})
+	if len(files) == 0 {
+		return errors.New("use node client/web/scripts/build-core.mjs go for pb/client")
+	}
 	set, err := protoutil.Describe(root, files)
 	if err != nil {
 		return err
