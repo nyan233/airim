@@ -522,6 +522,9 @@
   "noPreview": "No preview available. You can still send this image as a file.",
   "encryptedAttachment": "The file and its details will be encrypted on this device.",
   "uploadProgress": "Upload progress",
+  "uploadQueued": "Queued",
+  "uploadVerifying": "Verifying…",
+  "waitingConfirmation": "Waiting for confirmation",
   "uploadPercent": "Uploading {percent}%",
   "@uploadPercent": {
     "placeholders": {

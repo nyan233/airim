@@ -34,6 +34,175 @@ typedef ImageActions = ({
 });
 typedef MessageFrame = Widget Function(Widget child, {ImageActions? image});
 
+/// The sender already has these bytes. No media/Get or server message ID is
+/// needed to paint a pending image, video cover, audio or file.
+class OutgoingAttachment extends StatelessWidget {
+  final ChatModel model;
+  final Outgoing job;
+  final bool mobile;
+  const OutgoingAttachment({
+    super.key,
+    required this.model,
+    required this.job,
+    required this.mobile,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final file = job.file!;
+    final photo = file.kind == msg.Kind.KIND_IMAGE;
+    final video = file.kind == msg.Kind.KIND_VIDEO;
+    final preview = photo ? file : job.cover;
+    final ring = job.canCancel
+        ? ValueListenableBuilder<double?>(
+            valueListenable: job.progress,
+            builder: (context, value, _) => UploadRing(
+              value: job.stage == SendStage.uploading ? value : null,
+              onImage: photo || video,
+              mobile: mobile,
+              cancel: () => model.outbox.cancel(job),
+            ),
+          )
+        : null;
+    if (photo || video) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            GestureDetector(
+              onTap: preview == null
+                  ? null
+                  : () => showDialog<void>(
+                      context: context,
+                      builder: (ctx) => GestureDetector(
+                        onTap: () => Navigator.pop(ctx),
+                        child: InteractiveViewer(
+                          child: Image.file(
+                            File(preview.path),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 96,
+                  minHeight: 88,
+                  maxWidth: 300,
+                  maxHeight: 220,
+                ),
+                color: context.air.soft,
+                child: preview != null
+                    ? Image.file(
+                        File(preview.path),
+                        cacheWidth: 600,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.broken_image_outlined),
+                      )
+                    : SizedBox(
+                        width: 252,
+                        height: 146,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 75, 12, 0),
+                            child: Text(
+                              file.filename,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            if (video)
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.videocam_outlined,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          fileSize(file.size),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ?ring,
+          ],
+        ),
+      );
+    }
+    return Container(
+      width: 276,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.air.surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            file.kind == msg.Kind.KIND_AUDIO
+                ? Icons.audiotrack
+                : Icons.insert_drive_file_outlined,
+            size: 28,
+            color: context.air.brand,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  file.filename,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  fileSize(file.size),
+                  style: TextStyle(color: context.air.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          ?ring,
+        ],
+      ),
+    );
+  }
+}
+
 class RichMessage extends StatelessWidget {
   final ChatModel model;
   final ConversationState conversation;

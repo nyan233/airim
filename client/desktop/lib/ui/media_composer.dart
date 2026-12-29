@@ -135,19 +135,21 @@ class AttachmentComposer extends StatefulWidget {
 }
 
 class _AttachmentComposerState extends State<AttachmentComposer> {
-  UploadTask? task, cover;
-  bool preparing = true, busy = false;
-  double progress = 0;
+  ChatFile? task, cover;
+  bool preparing = true;
+  bool submitted = false;
+  late final String token;
   String? error;
   @override
   void initState() {
     super.initState();
+    token = widget.model.state.session.sessionToken;
     prepare();
   }
 
   Future<void> prepare() async {
     try {
-      final t = await widget.model.media.prepare(
+      final t = await ChatFile.inspect(
         widget.path,
         encrypted: widget.devices != null,
         asFile: widget.asFile,
@@ -160,16 +162,9 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
     }
   }
 
-  @override
-  void dispose() {
-    task?.cancelled = true;
-    cover?.cancelled = true;
-    super.dispose();
-  }
-
   Future<void> chooseCover() async {
     final strings = context.l10n;
-    if (busy || preparing) return;
+    if (preparing) return;
     setState(() {
       preparing = true;
       error = null;
@@ -188,7 +183,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
       if (!fileMime(image.path).startsWith('image/')) {
         throw ClientIssue.invalidMedia;
       }
-      final selected = await widget.model.media.prepare(
+      final selected = await ChatFile.inspect(
         image.path,
         encrypted: false,
         cover: true,
@@ -208,68 +203,24 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
     }
   }
 
-  Future<void> send() async {
-    if (busy) return;
-    task?.cancelled = false;
-    cover?.cancelled = false;
-    setState(() {
-      progress = 0;
-      busy = true;
-      error = null;
-    });
-    try {
-      if (widget.devices != null) {
-        await widget.model.privacy.recipientsFor(
-          widget.model.state,
-          widget.conversation.peerId,
-          widget.devices!,
-        );
-      } else if (widget.conversation.groupId.isEmpty) {
-        await widget.model.ensureRegularUpload(widget.conversation);
-      }
-      if (!mounted || widget.model.disposed) return;
-      final selected = cover;
-      final total = task!.size + (selected?.size ?? 0);
-      final preview = selected == null
-          ? null
-          : await widget.model.media.upload(selected, (v) {
-              if (mounted) setState(() => progress = v * selected.size / total);
-            });
-      if (!mounted || widget.model.disposed) return;
-      if (task!.cancelled) throw ClientIssue.uploadCancelled;
-      final attachment = await widget.model.media.upload(task!, (v) {
-        if (mounted) {
-          setState(
-            () => progress = ((selected?.size ?? 0) + v * task!.size) / total,
-          );
-        }
-      }, coverId: preview?.resourceId ?? '');
-      if (!mounted ||
-          widget.model.disposed ||
-          widget.model.selected !=
-              conversationKey(
-                widget.conversation.peerId,
-                widget.conversation.groupId,
-              )) {
-        throw ClientIssue.chatClosed;
-      }
-      await widget.model.sendAttachment(
-        widget.conversation,
-        attachment,
-        task!.id,
-        widget.devices,
-      );
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) setState(() => error = context.l10n.errorText(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
+  void send() {
+    if (submitted || preparing || task == null) return;
+    final model = widget.model, c = widget.conversation;
+    if (model.disposed ||
+        !model.loggedIn ||
+        model.state.session.sessionToken != token ||
+        model.selected != conversationKey(c.peerId, c.groupId)) {
+      setState(() => error = context.l10n.errorText(ClientIssue.chatClosed));
+      return;
     }
+    submitted = true;
+    model.outbox.sendFile(c, task!, cover: cover, devices: widget.devices);
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !busy && !preparing,
+    canPop: true,
     child: AdaptiveDialog(
       title: Text(
         widget.devices == null
@@ -328,7 +279,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: Image.file(
-                            cover!.file,
+                            File(cover!.path),
                             width: 52,
                             height: 36,
                             fit: BoxFit.cover,
@@ -339,7 +290,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                         ),
                       Flexible(
                         child: TextButton.icon(
-                          onPressed: busy || preparing ? null : chooseCover,
+                          onPressed: preparing ? null : chooseCover,
                           icon: const Icon(Icons.image_outlined),
                           label: Text(
                             cover?.filename ?? context.l10n.optionalCover,
@@ -350,7 +301,7 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                       if (cover != null)
                         IconButton(
                           tooltip: context.l10n.removeImage,
-                          onPressed: busy || preparing
+                          onPressed: preparing
                               ? null
                               : () => setState(() => cover = null),
                           icon: const Icon(Icons.close),
@@ -366,33 +317,6 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                     ),
                   ),
               ],
-              if (busy) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ProgressRing(
-                      value: progress < 1 ? progress : null,
-                      label: progress < 1
-                          ? context.l10n.uploadProgress
-                          : context.l10n.sendingMessage,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        progress < 1
-                            ? context.l10n.uploadPercent(
-                                (progress * 100).floor(),
-                              )
-                            : context.l10n.sendingMessage,
-                        style: TextStyle(
-                          color: context.air.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -404,21 +328,12 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
       ),
       actions: [
         TextButton(
-          onPressed: preparing
-              ? null
-              : busy
-              ? (progress < 1
-                    ? () {
-                        task?.cancelled = true;
-                        cover?.cancelled = true;
-                      }
-                    : null)
-              : () => Navigator.pop(context),
-          child: Text(busy ? context.l10n.cancelUpload : context.l10n.cancel),
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
-          onPressed: preparing || busy || task == null ? null : send,
-          child: Text(busy ? context.l10n.sending : context.l10n.send),
+          onPressed: preparing || task == null ? null : send,
+          child: Text(context.l10n.send),
         ),
       ],
     ),
@@ -517,23 +432,18 @@ class _LinkComposerState extends State<LinkComposer> {
       sendId = newMessageId();
       sendContent = content;
     }
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await widget.model.sendLink(
-        widget.conversation,
-        link,
-        sendId!,
-        widget.devices,
-      );
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) setState(() => error = context.l10n.errorText(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+    final model = widget.model, devices = widget.devices;
+    model.outbox.enqueue(
+      widget.conversation,
+      msg.Entry(
+        clientMsgId: sendId!,
+        kind: msg.Kind.KIND_LINK,
+        content: msg.MessageContent(link: link),
+      ),
+      (job) => model.sendLink(job.target, link, job.id, devices),
+      private: devices != null,
+    );
+    Navigator.pop(context);
   }
 
   @override
