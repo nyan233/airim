@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/call_settings.dart';
 import '../l10n/strings.dart';
+import 'account_page.dart';
 
 Future<void> showCallSettings(
   BuildContext context,
@@ -11,18 +12,15 @@ Future<void> showCallSettings(
 ) async {
   var zero = settings.zeroPlayoutDelay;
   var preset = settings.preset;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => StatefulBuilder(
+  final confirmed = await openAccountPage<bool>(
+    context,
+    (context) => StatefulBuilder(
       builder: (context, update) {
         final l = context.l10n;
         final active = settings.activeZeroPlayoutDelay;
-        return AlertDialog(
+        return AccountPage(
           scrollable: true,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 24,
-          ),
+
           title: Text(l.callVideoSettings),
           content: SizedBox(
             width: 360,

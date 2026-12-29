@@ -306,7 +306,8 @@ void main() {
       await t.tap(find.text(l.cacheImages));
       await t.pumpAndSettle();
       await capture(t, 'cache-${platform.name}');
-      await _tap(t, l.close);
+      await t.tap(find.byTooltip(mobile ? l.back : l.close));
+      await t.pumpAndSettle();
       expect(find.text(l.cacheImages), findsNothing);
       expect(t.takeException(), isNull);
     }, variant: TargetPlatformVariant({platform}));

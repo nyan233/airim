@@ -59,7 +59,7 @@ void main() {
       expect(model.saved, '手机端昵称');
       expect(find.text('个人资料已保存'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('关闭'));
+      await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
       expect(find.text('打开设置'), findsOneWidget);
     },

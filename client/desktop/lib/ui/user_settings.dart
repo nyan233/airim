@@ -5,7 +5,8 @@ import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
-import 'adaptive_dialog.dart';
+import 'account_page.dart';
+
 import 'avatar_editor.dart';
 import 'platform_media.dart';
 import 'theme.dart';
@@ -14,44 +15,13 @@ Future<void> showUserSettings(
   BuildContext context,
   ChatModel model, {
   bool blacklist = false,
-}) => showDialog<void>(
-  context: context,
-  useRootNavigator: !usesMobileLayout(context),
-  builder: (_) => DefaultTabController(
-    length: 2,
-    initialIndex: blacklist ? 1 : 0,
-    child: AdaptiveDialog(
-      title: Text(context.l10n.settings),
-      content: SizedBox(
-        width: 500,
-        height: 480,
-        child: Column(
-          children: [
-            TabBar(
-              tabs: [
-                Tab(text: context.l10n.profile),
-                Tab(text: context.l10n.blockedContacts),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  ProfileEditor(model: model),
-                  BlacklistEditor(model: model),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.close),
-        ),
-      ],
-    ),
+}) => openAccountPage<void>(
+  context,
+  (ctx) => AccountPage(
+    title: Text(blacklist ? ctx.l10n.blockedContacts : ctx.l10n.editProfile),
+    content: blacklist
+        ? BlacklistEditor(model: model)
+        : ProfileEditor(model: model),
   ),
 );
 
@@ -147,11 +117,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
       final pick = widget.pickAvatar ?? () => pickAvatarImage(context);
       final file = await pick();
       if (file == null || !mounted) return;
-      final saved = await showDialog<bool>(
-        context: context,
-        useRootNavigator: false,
-        barrierDismissible: false,
-        builder: (_) => AvatarEditor(
+      final saved = await openAccountPage<bool>(
+        context,
+        (_) => AvatarEditor(
           initialFile: file,
           pick: pick,
           save: widget.model.uploadAvatar,

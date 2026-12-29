@@ -7,7 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
-import 'adaptive_dialog.dart';
+import 'account_page.dart';
+
 import 'avatar_crop.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
@@ -283,7 +284,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     final edge = (MediaQuery.sizeOf(context).height - 300).clamp(176.0, 352.0);
     return PopScope(
       canPop: !saving,
-      child: AdaptiveDialog(
+      child: AccountPage(
         title: Text(context.l10n.changeAvatar),
         content: SizedBox(
           width: 352,

@@ -5,14 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../core/chat_model.dart';
 import '../core/notification_content.dart';
 import '../l10n/strings.dart';
+import 'account_page.dart';
 
 Future<void> showNotificationSettings(BuildContext context, ChatModel m) async {
   final n = m.notifications!;
   final settings = n.endpoint;
   final host = n.platform;
-  await showDialog<void>(
-    context: context,
-    builder: (context) => ListenableBuilder(
+  await openAccountPage<void>(
+    context,
+    (context) => ListenableBuilder(
       listenable: Listenable.merge([m, settings]),
       builder: (context, _) {
         final l = context.l10n;
@@ -26,12 +27,9 @@ Future<void> showNotificationSettings(BuildContext context, ChatModel m) async {
             ? l.notifyUnavailable
             : l.notifyDisabled;
         final hint = Theme.of(context).textTheme.bodySmall;
-        return AlertDialog(
+        return AccountPage(
           scrollable: true,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 24,
-          ),
+
           title: Text(l.notifySettings),
           content: SizedBox(
             width: 392,
@@ -153,12 +151,6 @@ Future<void> showNotificationSettings(BuildContext context, ChatModel m) async {
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: Navigator.of(context).pop,
-              child: Text(l.close),
-            ),
-          ],
         );
       },
     ),

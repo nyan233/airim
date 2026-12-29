@@ -5,16 +5,13 @@ import '../core/chat_model.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/key/api.pb.dart' as k;
 import '../l10n/strings.dart';
-import 'adaptive_dialog.dart';
+import 'account_page.dart';
+
 import 'progress_ring.dart';
 import 'theme.dart';
 
 Future<void> showChatDefaults(BuildContext context, ChatModel model) =>
-    showDialog<void>(
-      context: context,
-      useRootNavigator: !usesMobileLayout(context),
-      builder: (_) => ConversationSettings(model: model),
-    );
+    openAccountPage<void>(context, (_) => ConversationSettings(model: model));
 
 Future<Set<String>?> showConversationSettings(
   BuildContext context,
@@ -22,10 +19,9 @@ Future<Set<String>?> showConversationSettings(
   ConversationState conversation,
   Set<String> selected, {
   bool useRootNavigator = true,
-}) => showDialog<Set<String>>(
-  context: context,
-  useRootNavigator: useRootNavigator,
-  builder: (_) => ConversationSettings(
+}) => openAccountPage<Set<String>>(
+  context,
+  (_) => ConversationSettings(
     model: model,
     conversation: conversation,
     selected: selected,
@@ -153,7 +149,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
         : '${custom ? l.customChatSetting : l.usingChatDefault} · $text';
     return PopScope(
       canPop: !busy,
-      child: AdaptiveDialog(
+      child: AccountPage(
         title: Text(c == null ? l.chatDefaults : l.chatPrivacy),
         content: SizedBox(
           width: 460,
@@ -323,10 +319,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                     },
               child: Text(c == null ? l.retry : l.refreshDevices),
             ),
-          TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context),
-            child: Text(context.l10n.close),
-          ),
+
           if (c != null)
             FilledButton(
               onPressed:
