@@ -407,7 +407,9 @@ void main() {
   ) async {
     final core = await _mount(tester);
     Future<void> openProfile() async {
-      await tester.tap(find.byTooltip('编辑个人资料'));
+      await tester.tap(find.byTooltip('我的资料'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
     }
 
@@ -431,7 +433,7 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('个人资料已保存'), findsOneWidget);
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
     await openProfile();
     expect(tester.widget<TextField>(name).controller!.text, '林间工作室');
@@ -449,14 +451,17 @@ void main() {
       }
 
       await tap(find.byTooltip('设置'));
-      await tap(find.text('私聊默认设置'));
+      expect(
+        find.byKey(const ValueKey('read-receipts-switch')),
+        findsOneWidget,
+      );
       await tap(_key('read-receipts-switch'));
       await tap(_key('e2ee-switch'));
       expect(core.share, isTrue);
       expect(core.defaultE2ee, isTrue);
       expect(core.routes, isNot(contains('user/SetConversationPreferences')));
       await capture(tester, 'oil-ui/chat-defaults');
-      await tap(find.text('关闭'));
+      await tap(find.byTooltip('关闭'));
       expect(find.text('单聊 · 私密发送'), findsOneWidget);
       await tap(find.byTooltip('会话与隐私'));
       await tap(_key('read-receipts-switch'));
@@ -467,7 +472,7 @@ void main() {
       expect(core.encryptionOverrides, isEmpty);
       expect(core.receiptOverrides[_peer], isFalse);
       await tap(_key('inherit-receipts'));
-      await tap(find.text('关闭'));
+      await tap(find.byTooltip('关闭'));
       expect(core.receiptOverrides, isEmpty);
       expect(find.text('单聊 · 私密发送'), findsOneWidget);
       expect(tester.takeException(), isNull);

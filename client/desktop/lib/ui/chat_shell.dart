@@ -10,23 +10,16 @@ import '../core/notification_content.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
-import 'call_settings_dialog.dart';
 import 'contact_discovery.dart';
 import 'conversation_pane.dart';
-import 'conversation_settings.dart';
+import 'desktop_account.dart';
 import 'group_invite_dialog.dart';
 import 'appearance.dart';
-import 'language.dart';
-import 'media_cache_dialog.dart';
 import 'mobile_shell.dart';
-import 'notification_settings.dart';
-import 'proxy_dialog.dart';
-import 'proxy_scope.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
 import 'timeline.dart';
-import 'user_settings.dart';
 
 class ChatShell extends StatelessWidget {
   final ChatModel model;
@@ -67,6 +60,8 @@ class _DesktopChatShell extends StatefulWidget {
 
 class _ChatShellState extends State<_DesktopChatShell>
     with WidgetsBindingObserver {
+  final account = GlobalKey<DesktopAccountState>();
+  bool showingProfile = false;
   int tab = 0;
   final search = TextEditingController();
   final searchFocus = FocusNode();
@@ -88,6 +83,7 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   bool noticeVisible(String key) =>
       mounted &&
+      !showingProfile &&
       tab == 0 &&
       m.selected == key &&
       (ModalRoute.of(context)?.isCurrent ?? false) &&
@@ -95,6 +91,7 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   void openNotice(NoticeKind kind, ConversationState? chat) {
     if (!mounted) return;
+    account.currentState?.close();
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       tab = kind == NoticeKind.contact ? 1 : 0;
@@ -113,7 +110,8 @@ class _ChatShellState extends State<_DesktopChatShell>
 
   void markVisible() {
     final c = m.active;
-    if (openingNotice ||
+    if (showingProfile ||
+        openingNotice ||
         !m.inForeground ||
         ModalRoute.of(context)?.isCurrent == false ||
         tab != 0 ||
@@ -150,6 +148,7 @@ class _ChatShellState extends State<_DesktopChatShell>
   }
 
   void openChat(ConversationState chat) {
+    account.currentState?.close();
     setState(() {
       tab = 0;
       search.clear();
@@ -188,6 +187,7 @@ class _ChatShellState extends State<_DesktopChatShell>
     final compact = size.width <= 980;
     final gutter = compact ? 14.0 : 20.0;
     void startSearch() {
+      account.currentState?.close();
       if (tab == 2) setState(() => tab = 0);
       searchFocus.requestFocus();
       search.selection = TextSelection(
@@ -253,7 +253,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                             const SizedBox(height: 12),
                             ProfileButton(
                               model: m,
-                              onPressed: () => showUserSettings(context, m),
+                              onPressed: () => account.currentState?.personal(),
                             ),
                             SizedBox(height: size.height <= 750 ? 12 : 24),
                             Expanded(
@@ -293,214 +293,167 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 ),
                               ),
                             const AppearanceButton(),
-                            PopupMenuButton<String>(
+                            IconButton(
                               tooltip: context.l10n.settings,
                               icon: const Icon(LucideIcons.settings, size: 22),
-                              onSelected: (value) {
-                                if (value == 'notifications') {
-                                  showNotificationSettings(context, m);
-                                } else if (value == 'mediaCache') {
-                                  showMediaCache(context, m.media.cache);
-                                } else if (value == 'proxy') {
-                                  showProxySettings(context);
-                                } else if (value == 'videoSettings') {
-                                  showCallSettings(context, m.calls.settings);
-                                } else if (value == 'chatDefaults') {
-                                  showChatDefaults(context, m);
-                                } else if (value == 'language') {
-                                  chooseLanguage(context);
-                                } else if (value == 'sync') {
-                                  m.sync();
-                                } else if (value == 'switch') {
-                                  widget.switchAccount?.call();
-                                } else if (value == 'profile' ||
-                                    value == 'blacklist') {
-                                  showUserSettings(
-                                    context,
-                                    m,
-                                    blacklist: value == 'blacklist',
-                                  );
-                                } else {
-                                  logout();
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  enabled: false,
-                                  child: Text(m.myName),
-                                ),
-                                PopupMenuItem(
-                                  value: 'profile',
-                                  child: Text(context.l10n.profile),
-                                ),
-                                PopupMenuItem(
-                                  value: 'chatDefaults',
-                                  child: Text(context.l10n.chatDefaults),
-                                ),
-                                PopupMenuItem(
-                                  value: 'blacklist',
-                                  child: Text(context.l10n.blockedContacts),
-                                ),
-                                PopupMenuItem(
-                                  value: 'sync',
-                                  child: Text(context.l10n.reconnect),
-                                ),
-                                PopupMenuItem(
-                                  value: 'mediaCache',
-                                  child: Text(context.l10n.mediaCache),
-                                ),
-                                if (m.notifications != null)
-                                  PopupMenuItem(
-                                    value: 'notifications',
-                                    child: Text(context.l10n.notifySettings),
-                                  ),
-                                PopupMenuItem(
-                                  value: 'videoSettings',
-                                  child: Text(context.l10n.callVideoSettings),
-                                ),
-                                if (ProxyScope.of(context) != null)
-                                  PopupMenuItem(
-                                    value: 'proxy',
-                                    child: Text(context.l10n.proxyTitle),
-                                  ),
-                                if (LanguageScope.of(context)?.onChanged !=
-                                    null)
-                                  PopupMenuItem(
-                                    value: 'language',
-                                    child: Text(context.l10n.language),
-                                  ),
-                                if (widget.switchAccount != null)
-                                  PopupMenuItem(
-                                    value: 'switch',
-                                    child: Text(context.l10n.switchAccount),
-                                  ),
-                                PopupMenuItem(
-                                  value: 'logout',
-                                  child: Text(context.l10n.signOut),
-                                ),
-                              ],
+                              onPressed: () => account.currentState?.settings(),
                             ),
                             const SizedBox(height: 15),
                           ],
                         ),
                       ),
-                      if (tab == 2)
-                        Expanded(child: TimelineHost(model: m))
-                      else ...[
-                        SizedBox(
-                          width: compact
+                      Expanded(
+                        child: DesktopAccount(
+                          key: account,
+                          model: m,
+                          logout: logout,
+                          switchAccount: widget.switchAccount,
+                          listWidth: compact
                               ? 278
                               : (constraints.maxWidth * .24).clamp(
                                   308.0,
                                   360.0,
                                 ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: context.air.surface,
-                              border: Border(
-                                right: BorderSide(color: context.air.line),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
+                          onVisibility: (visible) {
+                            if (!mounted) return;
+                            setState(() => showingProfile = visible);
+                            if (!visible) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) markVisible();
+                              });
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              if (tab == 2)
+                                Expanded(child: TimelineHost(model: m))
+                              else ...[
                                 SizedBox(
-                                  height: desktopBarHeight(size.height),
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      left: gutter,
-                                      right: gutter - 8,
+                                  width: compact
+                                      ? 278
+                                      : (constraints.maxWidth * .24).clamp(
+                                          308.0,
+                                          360.0,
+                                        ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: context.air.surface,
+                                      border: Border(
+                                        right: BorderSide(
+                                          color: context.air.line,
+                                        ),
+                                      ),
                                     ),
-                                    child: Row(
+                                    child: Column(
                                       children: [
-                                        Expanded(
-                                          child: listTitle(
-                                            tab == 0
-                                                ? context.l10n.chats
-                                                : context.l10n.contacts,
-                                            showBrand: tab == 0,
-                                            fontSize: 24,
+                                        SizedBox(
+                                          height: desktopBarHeight(size.height),
+                                          child: Padding(
+                                            padding: EdgeInsets.only(
+                                              left: gutter,
+                                              right: gutter - 8,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: listTitle(
+                                                    tab == 0
+                                                        ? context.l10n.chats
+                                                        : context.l10n.contacts,
+                                                    showBrand: tab == 0,
+                                                    fontSize: 24,
+                                                  ),
+                                                ),
+                                                PopupMenuButton<String>(
+                                                  tooltip: context
+                                                      .l10n
+                                                      .newContactOrGroup,
+                                                  icon: const NewChatIcon(),
+                                                  onSelected: add,
+                                                  itemBuilder: (_) => [
+                                                    PopupMenuItem(
+                                                      value: 'friend',
+                                                      child: Text(
+                                                        context.l10n.addFriend,
+                                                      ),
+                                                    ),
+                                                    PopupMenuItem(
+                                                      value: 'group',
+                                                      child: Text(
+                                                        context
+                                                            .l10n
+                                                            .createGroup,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        PopupMenuButton<String>(
-                                          tooltip:
-                                              context.l10n.newContactOrGroup,
-                                          icon: const NewChatIcon(),
-                                          onSelected: add,
-                                          itemBuilder: (_) => [
-                                            PopupMenuItem(
-                                              value: 'friend',
-                                              child: Text(
-                                                context.l10n.addFriend,
-                                              ),
-                                            ),
-                                            PopupMenuItem(
-                                              value: 'group',
-                                              child: Text(
-                                                context.l10n.createGroup,
-                                              ),
-                                            ),
-                                          ],
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: gutter,
+                                          ),
+                                          child: ShellSearch(
+                                            controller: search,
+                                            focus: searchFocus,
+                                            contacts: tab == 1,
+                                            onChanged: () => setState(() {}),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: tab == 0
+                                              ? ShellConversationList(
+                                                  hasDraft: (key) =>
+                                                      drafts[key]?.text
+                                                          .trim()
+                                                          .isNotEmpty ??
+                                                      false,
+                                                  m: m,
+                                                  query: query,
+                                                  onOpen: (c) {
+                                                    account.currentState
+                                                        ?.close();
+                                                    m.run(() => m.select(c));
+                                                  },
+                                                )
+                                              : ShellContactList(
+                                                  m: m,
+                                                  query: query,
+                                                  onOpen: openChat,
+                                                ),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: gutter,
-                                  ),
-                                  child: ShellSearch(
-                                    controller: search,
-                                    focus: searchFocus,
-                                    contacts: tab == 1,
-                                    onChanged: () => setState(() {}),
-                                  ),
-                                ),
                                 Expanded(
-                                  child: tab == 0
-                                      ? ShellConversationList(
-                                          hasDraft: (key) =>
-                                              drafts[key]?.text
-                                                  .trim()
-                                                  .isNotEmpty ??
-                                              false,
-                                          m: m,
-                                          query: query,
-                                          onOpen: (c) =>
-                                              m.run(() => m.select(c)),
+                                  child: tab == 0 && active != null
+                                      ? ConversationPane(
+                                          key: ValueKey(m.selected),
+                                          model: m,
+                                          conversation: active,
+                                          draftController: drafts.putIfAbsent(
+                                            m.selected!,
+                                            ConversationDraftController.new,
+                                          ),
+                                          onInvite: () => showDialog<void>(
+                                            context: context,
+                                            barrierDismissible: false,
+                                            builder: (_) => GroupInviteDialog(
+                                              model: m,
+                                              conversation: active,
+                                            ),
+                                          ),
                                         )
-                                      : ShellContactList(
-                                          m: m,
-                                          query: query,
-                                          onOpen: openChat,
-                                        ),
+                                      : shellPlaceholder(),
                                 ),
                               ],
-                            ),
+                            ],
                           ),
                         ),
-                        Expanded(
-                          child: tab == 0 && active != null
-                              ? ConversationPane(
-                                  key: ValueKey(m.selected),
-                                  model: m,
-                                  conversation: active,
-                                  draftController: drafts.putIfAbsent(
-                                    m.selected!,
-                                    ConversationDraftController.new,
-                                  ),
-                                  onInvite: () => showDialog<void>(
-                                    context: context,
-                                    barrierDismissible: false,
-                                    builder: (_) => GroupInviteDialog(
-                                      model: m,
-                                      conversation: active,
-                                    ),
-                                  ),
-                                )
-                              : shellPlaceholder(),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -539,7 +492,7 @@ class _ChatShellState extends State<_DesktopChatShell>
   );
 
   Widget nav(IconData icon, String label, int index) {
-    final selected = tab == index;
+    final selected = !showingProfile && tab == index;
     final count = index == 0
         ? m.totalUnread
         : index == 1
@@ -555,6 +508,7 @@ class _ChatShellState extends State<_DesktopChatShell>
             add('bots');
             return;
           }
+          account.currentState?.close();
           if (tab == index) return;
           setState(() {
             tab = index;

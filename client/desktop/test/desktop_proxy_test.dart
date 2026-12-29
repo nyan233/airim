@@ -266,7 +266,7 @@ void main() {
       await tester.enterText(input, 'draft');
       Future<void> open() async {
         await tap(tester, find.byTooltip('Settings'));
-        await tap(tester, find.text('Proxy server'));
+        await tap(tester, find.widgetWithText(ListTile, 'Proxy server'));
       }
 
       await open();
@@ -335,6 +335,7 @@ void main() {
     (tester) async {
       await mount(tester, const Size(390, 844), signedIn: true);
       await tap(tester, find.text('我'));
+      await tap(tester, find.text('设置'));
       expect(find.text('语言'), findsOneWidget);
       expect(find.text('代理服务器'), findsNothing);
       expect(find.text('代理'), findsNothing);

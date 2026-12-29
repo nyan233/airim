@@ -239,6 +239,7 @@ void main() {
     await close();
     await _tap(tester, _en.me);
     await _tap(tester, '林间');
+    await _tap(tester, _en.profileEdit);
     expect(find.text(_en.changeAvatar), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('profile-name')), 'Alex');
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
@@ -283,6 +284,7 @@ void main() {
       });
       if (mobile) {
         await _tap(t, l.me);
+        await _tap(t, l.settings);
       } else {
         await t.tap(find.byTooltip('Settings'));
         await t.pumpAndSettle();
@@ -362,12 +364,15 @@ void main() {
           await tester.tap(find.byTooltip('Back to chats'));
           await tester.pumpAndSettle();
           await _tap(tester, 'Me');
+          await _tap(tester, 'Settings');
         } else {
           await tester.tap(find.byTooltip('Settings'));
           await tester.pumpAndSettle();
         }
         await _tap(tester, 'Language');
         await _tap(tester, '简体中文');
+        await tester.tap(find.byTooltip(mobile ? _zh.back : _zh.close));
+        await tester.pumpAndSettle();
         expect(find.text(_zh.sendDenied), findsOneWidget);
         if (mobile) {
           await _tap(tester, '聊天', last: true);
