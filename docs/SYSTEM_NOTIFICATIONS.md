@@ -198,7 +198,14 @@ User 在 `user_push_endpoints` 保存安装实例、账号、设备、应用配�
 
 1. 登录后建立 MQTT 连接。切换应用或锁屏时直接进入 `BACKGROUND`，无需用户在 AirIM 中开启后台接收。回到前台时复用有效连接，发现断线则重连、订阅并补拉。前后台切换本身不触发 FCM。
 2. 在同一进程内由应用级宿主管理可复用的 FlutterEngine、[NativeCore](../client/desktop/lib/core/native_core.dart) 和 [StateHost](../client/desktop/lib/storage/state_host.dart)。Activity 只挂接界面。Activity 重建期间保留引擎及存储 isolate，通知桥接使用应用上下文。界面和 FCM 回调不得另开第二个聊天运行时、SQLite 写入者或 MQTT 连接。
-3. 在可见页面申请 [Android 13+ 通知权限](https://developer.android.com/develop/ui/compose/notifications/notification-permission?hl=zh-cn)，在 [Android 8+](https://developer.android.com/develop/ui/compose/notifications/channels?hl=zh-CN) 创建聊天、好友申请和推送测试三个通知渠道。后台收到符合第 5.3 节条件的事件后直接调用 [`NotificationManager.notify`](https://developer.android.com/develop/ui/compose/notifications/create-notification)。用户点击才打开对应页面。拒绝授权时更新绑定的全局通知权限。单个渠道开关由系统管理，关闭渠道不影响同步和未读。
+3. 登录后在可见页面统一申请 [Android 13+ 通知权限](https://developer.android.com/develop/ui/compose/notifications/notification-permission?hl=zh-cn)。拒绝时更新绑定的全局权限，之后可在通知设置中手动开启。后台收到符合第 5.3 节条件的事件后调用 [`NotificationManager.notify`](https://developer.android.com/develop/ui/compose/notifications/create-notification)，点击才打开对应页面。关闭通知不影响同步和未读。
+4. 在 [Android 8+](https://developer.android.com/develop/ui/compose/notifications/channels?hl=zh-CN) 上，聊天、好友申请和测试通知共用高重要性的「消息与提醒」渠道。沿用原聊天渠道 ID `airim_chat`，升级时保留用户的悬浮和锁屏选择。旧版已创建的其他渠道可能仍在系统列表中，客户端尊重之前单独关闭的类别。合用渠道不改变会话合并、通知标识和点击目标。
+
+**我 → 通知设置** 提供以下引导。
+
+- 点「悬浮与锁屏通知」直达「消息与提醒」，只需配置一次。用户自行决定锁屏是否展示消息内容。系统通知总权限不代表厂商的悬浮和锁屏开关已打开。
+- 点「省电策略」可查看后台运行限制。未配置 FCM 且仍受电池优化限制时，由用户主动发起[电池优化豁免申请](https://developer.android.com/training/monitoring-device-state/doze-standby)，系统弹窗由用户确认。豁免可能增加耗电。如果系统不支持对应入口，尝试打开应用信息。返回前台时重读通知权限和系统电池优化状态，厂商额外限制需在系统中确认。
+- 「发送本机测试通知」使用同一渠道，无需经过服务器。验证后台 MQTT 收信时，将应用退到后台，再从管理台向该设备发送测试通知。
 
 用户可按机型在最近任务中锁定 AirIM，或在系统电池设置中允许后台运行。两者均为可选操作。系统仍可能[冻结缓存进程](https://source.android.com/docs/core/perf/cached-apps-freezer)，也可能在 [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby) 期间暂停网络。进程留在内存中不能保证实时收信。客户端不尝试自行拉起进程。
 

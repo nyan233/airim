@@ -14,13 +14,15 @@ import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/notification_settings.dart';
+import 'package:airim_desktop/ui/theme.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:protobuf/protobuf.dart';
 
-import 'widget_test.dart' show FakeCore, TestSecrets;
+import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
 
 class _Core extends FakeCore {
   final registrations = <user.RegisterPushEndpointRequest>[];
@@ -35,8 +37,37 @@ class _Core extends FakeCore {
   }
 }
 
+class _Android extends NotificationPlatform {
+  _Android(super.support);
+
+  @override
+  bool get isAndroid => true;
+}
+
 class _Host extends NotificationPlatform {
   _Host(super.support);
+  @override
+  bool isAndroid = false;
+  int requests = 0;
+  int settingsOpened = 0;
+  String? channelLabel;
+
+  @override
+  Future<void> syncChannel(AppLocalizations l) async {
+    channelLabel = l.notifySharedChannel;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+
+  @override
+  Future<void> permissions({bool request = false}) async {
+    if (request) {
+      requests++;
+      allowed = true;
+    }
+  }
+
   final current = <String, Notice>{};
   final displays = <({Notice notice, bool silent, String target})>[];
   late void Function(String?) open;
@@ -429,18 +460,105 @@ void main() {
     },
   );
 
-  testWidgets('notification settings fit narrow windows', (tester) async {
-    tester.view.physicalSize = const Size(320, 560);
+  test('Android asks once when the shell mounts before account sync', () async {
+    // Use a real event loop for the endpoint's file writes after each frame.
+    Future<void> frame() async {
+      WidgetsBinding.instance
+        ..handleBeginFrame(null)
+        ..handleDrawFrame();
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await service.signOut();
+    host
+      ..isAndroid = true
+      ..allowed = false;
+    model.timelineSession = Object();
+    await service.refresh();
+    expect(host.channelLabel, l.notifySharedChannel);
+    void open(NoticeKind kind, ConversationState? chat) {}
+    service.connect(open);
+    await frame();
+    expect(host.requests, 0);
+    service.snapshot(model, directory: false);
+    await frame();
+    expect(host.requests, 1);
+    service.connect(open);
+    await frame();
+    expect(host.requests, 1);
+  });
+
+  List<MethodCall> recordAndroidCalls() {
+    const channel = MethodChannel('airim/notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    return calls;
+  }
+
+  test(
+    'Android shares a channel while keeping tags, taps and prior opt-outs',
+    () async {
+      final calls = recordAndroidCalls();
+      final android = _Android(directory)..allowed = true;
+      Future<void> sendAll() async {
+        for (final kind in NoticeKind.values) {
+          await android.show(
+            Notice(kind, kind.name, 'title', 'body'),
+            'open/${kind.name}',
+          );
+        }
+      }
+
+      await sendAll();
+      expect(calls.map((c) => c.method), everyElement('show'));
+      expect(
+        calls.map((c) => c.arguments['channel']),
+        everyElement('airim_chat'),
+      );
+      expect(calls.map((c) => c.arguments['tag']), ['chat', 'contact', 'test']);
+      expect(calls.map((c) => c.arguments['target']), [
+        'open/chat',
+        'open/contact',
+        'open/test',
+      ]);
+      calls.clear();
+      android.disabledChannels.addAll(['airim_contact', 'airim_test']);
+      await sendAll();
+      expect(calls.single.arguments['tag'], 'chat');
+      calls.clear();
+      android.disabledChannels
+        ..clear()
+        ..add('airim_chat');
+      await sendAll();
+      expect(calls, isEmpty);
+    },
+  );
+
+  Future<void> openSettings(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showNotificationSettings(context, model),
-              child: const Text('Open'),
+      RepaintBoundary(
+        key: const ValueKey('capture'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: airimTheme(),
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showNotificationSettings(context, model),
+                  child: const Text('Open'),
+                ),
+              ),
             ),
           ),
         ),
@@ -450,6 +568,91 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('通知设置'), findsOneWidget);
     expect(find.text('MQTT'), findsOneWidget);
+  }
+
+  testWidgets(
+    'Android guide requests once, opens system pages and tests locally',
+    (tester) async {
+      final calls = recordAndroidCalls();
+      final screenshot =
+          Platform.environment['AIRIM_MOBILE_SCREENSHOTS'] == '1';
+      if (screenshot) await tester.runAsync(loadFonts);
+      host
+        ..isAndroid = true
+        ..allowed = false
+        ..batteryExempt = false;
+      await openSettings(tester, const Size(360, 780));
+      Future<void> press(String label) async {
+        final button = find.text(label);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        // The permission callback persists the binding to a real temp file.
+        await tester.runAsync(() => tester.tap(button));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text(l.notifyDenied), findsOneWidget);
+      await press(l.notifyPreview);
+      expect(host.displays, isEmpty);
+      await press(l.notifyAllow);
+      expect(host.requests, 1);
+      expect(find.text(l.notifyPermissionOn), findsOneWidget);
+      expect(find.text(l.notifyAllow), findsNothing);
+      if (screenshot) {
+        await tester.drag(
+          find.text(l.notifyPermissionOn),
+          const Offset(0, 160),
+        );
+        await tester.pumpAndSettle();
+        await capture(tester, 'notifications-android-guide');
+      }
+      await press(l.notifyAlerts);
+      expect(calls.single.method, 'alertSettings');
+      expect(calls.single.arguments['channel'], 'airim_chat');
+      await press(l.notifyBattery);
+      expect(calls.last.method, 'batterySettings');
+      expect(calls.last.arguments['request'], true);
+      host.batteryExempt = true;
+      await tester.runAsync(() => service.refresh());
+      await tester.pumpAndSettle();
+      expect(find.text(l.notifyBatteryExempt), findsOneWidget);
+      await press(l.notifyBattery);
+      expect(calls.last.arguments['request'], false);
+      await press(l.notifyPreview);
+      expect(host.displays.single.notice.kind, NoticeKind.test);
+      expect(host.displays.single.notice.body, l.notifyPreviewBody);
+      expect(host.displays.single.silent, isFalse);
+      expect(banners, isEmpty);
+      await tester.runAsync(() async {
+        service.pause(true);
+        await service.endpoint.save();
+      });
+      await tester.pumpAndSettle();
+      await press(l.notifyPreview);
+      expect(host.displays, hasLength(1));
+      expect(host.requests, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Android links to app settings after a denied prompt', (
+    tester,
+  ) async {
+    host
+      ..isAndroid = true
+      ..allowed = false;
+    service.endpoint.prompted = true;
+    await openSettings(tester, const Size(320, 560));
+    expect(find.text(l.notifyAllow), findsNothing);
+    await tester.tap(find.text(l.notifyOpenSettings));
+    await tester.pumpAndSettle();
+    expect(host.settingsOpened, 1);
+    expect(host.requests, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('notification settings fit narrow windows', (tester) async {
+    await openSettings(tester, const Size(320, 560));
     if (Platform.isWindows) expect(find.text('离线提醒 · FCM'), findsNothing);
     expect(tester.takeException(), isNull);
   });

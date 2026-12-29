@@ -13,8 +13,11 @@ class NotificationPlatform {
   final _plugin = FlutterLocalNotificationsPlugin();
   final Directory support;
   NotificationPlatform(this.support);
+  bool get isAndroid => Platform.isAndroid;
   bool ready = false;
   bool allowed = false;
+  bool? batteryExempt;
+  String? _channelLocale;
   final disabledChannels = <String>{};
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
@@ -64,25 +67,12 @@ class NotificationPlatform {
       onDidReceiveNotificationResponse: (response) => open(response.payload),
     );
     if (initialized != true) return;
-    if (Platform.isAndroid) {
+    if (isAndroid) {
       _channel.setMethodCallHandler((call) async {
         if (call.method == 'open') open(call.arguments as String?);
       });
       open(await _channel.invokeMethod<String>('initial'));
-      final names = {
-        'airim_chat': l.notifyChat,
-        'airim_contact': l.notifyContact,
-        'airim_test': l.notifyTest,
-      };
-      for (final channel in names.entries) {
-        await _android?.createNotificationChannel(
-          AndroidNotificationChannel(
-            channel.key,
-            channel.value,
-            importance: Importance.high,
-          ),
-        );
-      }
+      await syncChannel(l);
     } else {
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp == true) {
@@ -93,9 +83,23 @@ class NotificationPlatform {
     await permissions();
   }
 
+  Future<void> syncChannel(AppLocalizations l) async {
+    if (!isAndroid || _channelLocale == l.localeName) return;
+    // Re-registering the same ID updates labels without resetting user options.
+    await _android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        Notice.androidChannel,
+        l.notifySharedChannel,
+        description: l.notifySharedHint,
+        importance: Importance.high,
+      ),
+    );
+    _channelLocale = l.localeName;
+  }
+
   Future<void> permissions({bool request = false}) async {
     if (!ready) return;
-    if (Platform.isAndroid) {
+    if (isAndroid) {
       if (request) await _android?.requestNotificationsPermission();
       allowed = await _android?.areNotificationsEnabled() == true;
       final channels = await _android?.getNotificationChannels();
@@ -105,6 +109,12 @@ class NotificationPlatform {
             item.importance == Importance.none) {
           disabledChannels.add(item.id);
         }
+      }
+      // Battery diagnostics must not disable notifications on unsupported ROMs.
+      try {
+        batteryExempt = await _channel.invokeMethod<bool>('batteryExempt');
+      } on Exception {
+        batteryExempt = null;
       }
     } else if (Platform.isIOS) {
       if (request) {
@@ -133,7 +143,22 @@ class NotificationPlatform {
     }
   }
 
-  bool canShow(Notice n) => allowed && !disabledChannels.contains(n.channel);
+  Future<void> openAlertSettings() => _channel.invokeMethod<void>(
+    'alertSettings',
+    {'channel': Notice.androidChannel},
+  );
+
+  Future<void> openBatterySettings({required bool request}) =>
+      _channel.invokeMethod<void>('batterySettings', {'request': request});
+
+  bool get alertsEnabled =>
+      allowed && !disabledChannels.contains(Notice.androidChannel);
+
+  // Never route around a category the user disabled in an older version.
+  bool canShowKind(NoticeKind kind) =>
+      alertsEnabled && !disabledChannels.contains('airim_${kind.name}');
+
+  bool canShow(Notice n) => canShowKind(n.kind);
 
   Future<List<ActiveNotification>> active() async =>
       ready ? _plugin.getActiveNotifications() : const [];
@@ -179,11 +204,11 @@ class NotificationPlatform {
     Uint8List? avatar,
   }) async {
     if (!canShow(n)) return;
-    if (Platform.isAndroid) {
+    if (isAndroid) {
       await _channel.invokeMethod<void>('show', {
         'target': target,
         'tag': n.ref,
-        'channel': n.channel,
+        'channel': Notice.androidChannel,
         'title': n.title,
         'body': n.body,
         'silent': silent,

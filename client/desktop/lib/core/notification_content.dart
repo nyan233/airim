@@ -153,7 +153,10 @@ class Notice {
 
   int get id =>
       int.parse(notificationHash(ref).substring(0, 8), radix: 16) & 0x7fffffff;
-  String get channel => 'airim_${kind.name}';
+
+  // Reuse the existing chat channel so upgrades retain the user's choices.
+  // Kind, tag and tap destination are independent of the Android channel.
+  static const androidChannel = 'airim_chat';
 }
 
 String _displayName(ChatModel model, Int64 id) {

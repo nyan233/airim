@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +28,22 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
                     ready = true
                     result.success(pending)
                     pending = null
+                }
+                "batteryExempt" -> result.success(batteryExempt())
+                "batterySettings" -> {
+                    val request = call.argument<Boolean>("request") == true
+                    val prompt = if (request && !batteryExempt()) {
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+                    } else null
+                    openSettings(result, prompt)
+                }
+                "alertSettings" -> {
+                    val page = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, call.argument<String>("channel"))
+                    } else null
+                    openSettings(result, page)
                 }
                 "show" -> try {
                     val tag = requireNotNull(call.argument<String>("tag"))
@@ -60,6 +79,27 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private val packageUri get() = Uri.fromParts("package", app.packageName, null)
+
+    private fun batteryExempt(): Boolean =
+        app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName)
+
+    private fun openSettings(result: MethodChannel.Result, page: Intent?) {
+        // Application context: start a separate settings task, never a service.
+        for (intent in listOfNotNull(page, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))) {
+            try {
+                app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                result.success(null)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Some manufacturers replace or omit individual settings pages.
+            } catch (_: SecurityException) {
+                // A vendor may only expose the application-details page.
+            }
+        }
+        result.error("settings_unavailable", null, null)
     }
 
     fun open(intent: Intent) {

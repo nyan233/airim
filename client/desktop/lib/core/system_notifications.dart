@@ -80,6 +80,7 @@ class SystemNotifications {
     if (!_current(m)) {
       _model = m;
       endpoint.bind(m, platform.allowed, strings().localeName);
+      _whenReady();
       if (directory) _enqueue(m, () => _reconcile(m, discover: true));
     } else if (directory) {
       _enqueue(m, () => _reconcile(m, discover: true));
@@ -90,19 +91,28 @@ class SystemNotifications {
 
   void connect(OpenNotice open) {
     _navigate = open;
+    _whenReady();
+  }
+
+  // The chat shell can mount before the first directory sync binds its owner.
+  // Wait for both before opening a pending tap or requesting permission.
+  void _whenReady() {
+    final open = _navigate;
+    final m = _model;
+    if (open == null || m == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_navigate != open || _disposed) return;
-      final m = _model;
-      if (m == null || !_current(m)) return;
+      if (_navigate != open || !_current(m)) return;
       if (_pending != null) {
         _open(_pending);
       } else if (m.inForeground &&
           !endpoint.prompted &&
+          platform.ready &&
           !platform.allowed &&
-          !Platform.isWindows) {
+          (platform.isAndroid || !Platform.isWindows)) {
         unawaited(refresh(request: true));
       }
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void disconnect(OpenNotice open) {
@@ -110,9 +120,12 @@ class SystemNotifications {
   }
 
   Future<void> refresh({bool request = false}) async {
-    if (_permissionBusy || _model == null || _disposed) return;
+    if (_permissionBusy || _disposed) return;
     _permissionBusy = true;
     try {
+      // A language change on the sign-in screen precedes account binding.
+      if (platform.ready) await platform.syncChannel(strings());
+      if (_model == null || _disposed) return;
       if (request) endpoint.prompted = true;
       await platform.permissions(request: request);
       final m = _model;
@@ -139,6 +152,15 @@ class SystemNotifications {
   }
 
   void stayResident(bool enabled) => endpoint.setResident(enabled);
+
+  Future<void> previewAlert(ChatModel m) async {
+    if (!_current(m) || endpoint.paused) return;
+    final l = strings();
+    await _present(
+      m,
+      Notice(NoticeKind.test, 'test-local', l.notifyTest, l.notifyPreviewBody),
+    );
+  }
 
   void _enqueue(ChatModel m, Future<void> Function() work) {
     final session = m.timelineSession;
