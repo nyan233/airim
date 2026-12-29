@@ -20,6 +20,7 @@ import '../l10n/strings.dart';
 import 'chat_image_viewer.dart';
 import 'chat_thumbnail.dart';
 import 'contact_profile.dart';
+import 'group_details.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
@@ -197,6 +198,39 @@ class RichMessage extends StatelessWidget {
       );
     }
     if (entry.content.hasLink()) return LinkBubble(link: entry.content.link);
+    if (conversation.groupId.isNotEmpty && entry.content.hasRichText()) {
+      return Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 15, height: 1.56),
+          children: [
+            for (final n in entry.content.richText.nodes)
+              if (n.mentionUserId == Int64.ZERO)
+                TextSpan(text: n.text)
+              else
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: InkWell(
+                    onTap: () => groupDetails(
+                      context,
+                      model,
+                      conversation,
+                      member: n.mentionUserId,
+                    ),
+                    child: Text(
+                      n.text,
+                      semanticsLabel: '${n.text} ${n.mentionUserId}',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      );
+    }
     final text = model.displayText(conversation, entry, context.l10n);
     const style = TextStyle(fontSize: 15, height: 1.56);
     return selectable

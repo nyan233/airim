@@ -119,6 +119,7 @@ class _ChatShellState extends State<_DesktopChatShell>
         tab != 0 ||
         reading ||
         c == null ||
+        c.groupId.isNotEmpty ||
         m.unread(c) == 0) {
       return;
     }

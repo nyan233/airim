@@ -524,7 +524,7 @@ class _MobileConversationState extends State<_MobileConversation> {
         return;
       }
       final current = conversation;
-      if (model.unread(current) == 0) return;
+      if (current.groupId.isNotEmpty || model.unread(current) == 0) return;
       final messageIds = {for (final entry in current.messages) entry.msgId};
 
       reading = true;
