@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:isolate';
@@ -161,13 +162,19 @@ class NativeCore implements ClientCore, FailedMessageSource {
     }
   }
 
-  Future<Object?> _send(String operation, [Object? payload]) {
+  Future<Object?> _send(String operation, [Object? payload, SendPort? worker]) {
     final id = ++_sequence;
     final c = Completer<Object?>();
     _pending[id] = c;
-    _worker.send([operation, id, payload]);
+    (worker ?? _worker).send([operation, id, payload]);
     return c.future;
   }
+
+  // A worker blocks in AirimCall. Uploads, messages and cancellation must not
+  // queue behind each other or behind a slow directory refresh.
+  late final _uploads = _CallPool(this, 3);
+  late final _sends = _CallPool(this, 4);
+  late final _controls = _CallPool(this, 1);
 
   // Bound concurrent avatar isolates when scrolling a long list of contacts.
   late final _avatarSlots = List.filled(4, Future<void>.value());
@@ -202,6 +209,12 @@ class NativeCore implements ClientCore, FailedMessageSource {
     // event polling or disabling a broken proxy.
     final data = input.writeToBuffer();
     final bytes = switch (route) {
+      'media/PreUpload' ||
+      'media/UploadChunk' ||
+      'media/CompleteUpload' ||
+      'local/TransformMediaChunk' => await _uploads.run(data),
+      'runtime/Send' || 'runtime/SendOnce' => await _sends.run(data),
+      'runtime/ControlUpload' => await _controls.run(data),
       _ when route.startsWith('call/') => await _independentCall(
         _library,
         _handle,
@@ -225,14 +238,117 @@ class NativeCore implements ClientCore, FailedMessageSource {
     if (_closed) return;
     _closed = true;
     _eventWorker?.kill();
+    _uploads.close();
+    _sends.close();
+    _controls.close();
     try {
       await _send('close');
     } finally {
+      for (final call in _pending.values) {
+        call.completeError(StateError('客户端已关闭'));
+      }
+      _pending.clear();
       _receive.close();
       _isolate.kill();
       await _host.close();
       await _events.close();
     }
+  }
+}
+
+class _CallPool {
+  final NativeCore core;
+  final int limit;
+  _CallPool(this.core, this.limit);
+  int count = 0;
+  final idle = <SendPort>[];
+  final waiting = Queue<Completer<SendPort>>();
+
+  Future<SendPort> acquire() async {
+    if (idle.isNotEmpty) return idle.removeLast();
+    if (count >= limit) {
+      final next = Completer<SendPort>();
+      waiting.add(next);
+      return next.future;
+    }
+    count++;
+    final ready = ReceivePort();
+    try {
+      await Isolate.spawn(_callWorker, (
+        ready.sendPort,
+        core._receive.sendPort,
+        core._library,
+        core._handle,
+      ));
+      final result = await ready.first;
+      if (result is! SendPort) throw StateError(result.toString());
+      return result;
+    } catch (e) {
+      count--;
+      if (waiting.isNotEmpty) waiting.removeFirst().completeError(e);
+      rethrow;
+    } finally {
+      ready.close();
+    }
+  }
+
+  Future<List<int>> run(Uint8List data) async {
+    final port = await acquire();
+    try {
+      if (core._closed) throw StateError('客户端已关闭');
+      return await core._send('call', data, port) as List<int>;
+    } finally {
+      if (core._closed) {
+        port.send(null);
+      } else if (waiting.isNotEmpty) {
+        waiting.removeFirst().complete(port);
+      } else {
+        idle.add(port);
+      }
+    }
+  }
+
+  void close() {
+    for (final port in idle) {
+      port.send(null);
+    }
+    for (final next in waiting) {
+      next.completeError(StateError('客户端已关闭'));
+    }
+    idle.clear();
+    waiting.clear();
+  }
+}
+
+void _callWorker((SendPort, SendPort, String, int) args) {
+  final (ready, parent, library, handle) = args;
+  try {
+    final lib = library.isEmpty
+        ? DynamicLibrary.process()
+        : DynamicLibrary.open(library);
+    final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
+    final output = _outputFor(lib);
+    final commands = ReceivePort();
+    commands.listen((dynamic message) {
+      if (message == null) {
+        commands.close();
+        if (library.isNotEmpty) lib.close();
+        return;
+      }
+      final m = message as List;
+      try {
+        parent.send([
+          'result',
+          m[1],
+          _request(call, output, handle, m[2] as Uint8List),
+        ]);
+      } catch (e) {
+        parent.send(['error', m[1], e.toString()]);
+      }
+    });
+    ready.send(commands.sendPort);
+  } catch (e) {
+    ready.send(e.toString());
   }
 }
 
