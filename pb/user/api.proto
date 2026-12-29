@@ -147,6 +147,17 @@ message Profile {
   int64 updated_at = 8;
   bool is_bot = 9;
   string avatar_file_id = 10;
+  ProfileBackground background = 11;
+  // Microseconds. Distinguishes changes within one updated_at second.
+  int64 background_updated_at = 12;
+}
+
+// Public header. Set palette OR file_id. Only the server supplies preview_url.
+message ProfileBackground {
+  string palette = 1; // default, mint, blue, sunset, violet
+  string pattern = 2; // empty, bubbles, stars
+  string file_id = 3; // ready profile_background asset
+  string preview_url = 4;
 }
 
 message RegisterRequest {
@@ -212,6 +223,8 @@ message UpdateProfileRequest {
   optional string gender = 3;
   optional string signature = 4;
   optional string mood = 5;
+  // Omission preserves the current header. palette="default" clears it.
+  ProfileBackground background = 6;
 }
 
 message ApplyAvatarUploadRequest {

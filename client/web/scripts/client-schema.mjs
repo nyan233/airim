@@ -23,11 +23,11 @@ const routes = {
 
 // The browser calls these methods directly using protobuf-es descriptors.
 const browser = {
-  contact: 'Apply List Respond',
+  contact: 'Apply Get List Respond Update',
   group: 'AddMember BindSubscriptions Create ListMembers ListMyGroups',
   media: 'CompleteUpload Get PreUpload',
   message: 'CheckStatus ConfirmSync GetReadState ListConversations ListGroupConversations MarkRead Revoke Send Sync',
-  user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences',
+  user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile ListBlockedUsers Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences UpdateProfile',
 }
 
 export function describe(tmp) {

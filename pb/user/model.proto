@@ -18,6 +18,11 @@ message ModelUser {
   string password_hash = 3 [(airim.orm.column) = { name: "password_hash" }];
   string name = 4 [(airim.orm.column) = { name: "name" }];
   string avatar_file_id = 40 [(airim.orm.column) = { name: "avatar_file_id" }];
+  string background_palette = 41 [(airim.orm.column) = { name: "background_palette" }];
+  string background_pattern = 42 [(airim.orm.column) = { name: "background_pattern" }];
+  string background_file_id = 43 [(airim.orm.column) = { name: "background_file_id" }];
+  string background_url = 44 [(airim.orm.column) = { name: "background_url" }];
+  int64 background_updated_at = 45 [(airim.orm.column) = { name: "background_updated_at" }];
   string avatar_url = 5 [(airim.orm.column) = { name: "avatar_url" }];
   string gender = 6 [(airim.orm.column) = { name: "gender" }];
   string signature = 7 [(airim.orm.column) = { name: "signature" }];
