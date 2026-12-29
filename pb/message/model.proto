@@ -100,3 +100,21 @@ message ModelPushRetry {
   string id = 1 [(airim.orm.column) = { name: "id" primary_key: true }];
   bytes payload = 2 [(airim.orm.column) = { name: "payload" }];
 }
+
+message ModelRevocationHead {
+  option (airim.orm.table) = { name: "message_revocation_heads" };
+  int64 conversation_id = 1 [(airim.orm.column) = { name: "conversation_id" primary_key: true }];
+  int64 seq = 2 [(airim.orm.column) = { name: "seq" }];
+}
+
+message ModelRevocation {
+  option (airim.orm.table) = {
+    name: "message_revocations"
+    indexes: { name: "message_revocation_seq" columns: ["conversation_id", "seq"] unique: true }
+  };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  int64 conversation_id = 2 [(airim.orm.column) = { name: "conversation_id" }];
+  int64 seq = 3 [(airim.orm.column) = { name: "seq" }];
+  int64 msg_id = 4 [(airim.orm.column) = { name: "msg_id" }];
+  int64 revoked_at_ms = 5 [(airim.orm.column) = { name: "revoked_at_ms" }];
+}

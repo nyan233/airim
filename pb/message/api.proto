@@ -223,8 +223,15 @@ message CheckStatusRequest {
   int64 peer_id = 2;
   repeated int64 msg_ids = 3;
   string group_id = 4;
+  // Exclusive with msg_ids. Returns up to 100 revocations in commit order.
+  optional int64 after_revocation_seq = 5;
 }
-message EntryStatus { int64 msg_id = 1; int64 revoked_at_ms = 2; }
+message EntryStatus {
+  int64 msg_id = 1;
+  int64 revoked_at_ms = 2;
+  // Only populated for incremental CheckStatus pages.
+  int64 revocation_seq = 3;
+}
 message StatusResponse {
   airim.common.Status status = 1;
   repeated EntryStatus messages = 2;
@@ -248,6 +255,8 @@ message Conversation {
   int64 synced_through = 4;
   ReadState own_read = 5;
   string group_id = 6;
+  // Independent of latest_msg_id. Absent on servers without a revocation log.
+  optional int64 latest_revocation_seq = 7;
 }
 message ListResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
 
@@ -256,9 +265,12 @@ message ConversationUpdate {
   int64 conversation_id = 1;
   int64 peer_id = 2;
   int64 last_msg_id = 3;
+  // Optional committed entries for this device, sorted by msg_id.
+  // The watermark alone never acknowledges delivery or closes a gap.
+  repeated Entry entries = 4;
 }
 message NotificationHint {
-  // Legacy fields identify the first update. Group and other events are unchanged.
+  // Legacy fields identify the first update.
   int64 peer_id = 1;
   int64 msg_id = 2;
   string group_id = 3;
@@ -266,6 +278,8 @@ message NotificationHint {
   repeated ConversationUpdate updates = 5;
   // Internal message.new routing only. Never included in an MQTT payload.
   string exclude_device_id = 6;
+  // Group message.new entries. Private entries belong to their update.
+  repeated Entry entries = 7;
 }
 
 message ListGroupConversationsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
