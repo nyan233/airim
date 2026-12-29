@@ -664,6 +664,13 @@ class _ConversationPaneState extends State<ConversationPane> {
       )):model.send(job.target,text,id,encryptedDevices:devices),
       private: devices != null,
       restore: (error) {
+        final key = conversationKey(conversation.peerId, conversation.groupId);
+        final currentPrivate = model.preferences[key]?.e2ee ?? false;
+        if (currentPrivate != (devices != null) ||
+            devices != null &&
+                !setEquals(devices, activeDraft._selectedDevices)) {
+          return false;
+        }
         if (activeDraft._disposed ||
             activeDraft._revision != revision ||
             activeDraft._mention != null) {

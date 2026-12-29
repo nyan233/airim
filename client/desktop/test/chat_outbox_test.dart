@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
+import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
@@ -14,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'widget_test.dart' show FakeCore, TestSecrets, loadFonts, capture;
+import 'media_transfers_test.dart' show MediaCore;
 
 class DelayedCore extends FakeCore {
   final gate = Completer<void>();
@@ -40,7 +42,87 @@ class DelayedCore extends FakeCore {
   }
 }
 
+class UploadGate extends DelayedCore {
+  final started = Completer<void>();
+  final part = Completer<void>();
+  final storage = MediaCore();
+  bool cancelled = false;
+
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage request) async {
+    if (route == 'runtime/ControlUpload') {
+      if ((request as UploadControl).cancel) cancelled = true;
+      return UploadProgress(
+        transferredBytes: Int64.ONE,
+        totalBytes: Int64(2),
+      ).writeToBuffer();
+    }
+    if (route == 'media/UploadChunk') {
+      if (!started.isCompleted) started.complete();
+      await part.future;
+    }
+    if (route.startsWith('media/')) return storage.invoke(route, request);
+    return super.invoke(route, request);
+  }
+}
+
 void main() {
+  test(
+    'real file task survives navigation and cancellation never submits a late PUT',
+    () async {
+      final core = UploadGate()..gate.complete();
+      final room = ConversationState(peerId: Int64(9));
+      core.snapshot = RuntimeState(
+        session: user.AuthResponse(
+          sessionToken: 'fixture',
+          profile: user.Profile(id: Int64(7)),
+        ),
+        conversations: [room],
+      );
+      final model = ChatModel(core, secretStore: TestSecrets())
+        ..state = core.snapshot
+        ..selected = 'p:9';
+      addTearDown(() async {
+        if (!core.part.isCompleted) core.part.complete();
+        await model.shutdown();
+        model.dispose();
+      });
+      final file = await ChatFile.inspect('assets/airim.png', asFile: true);
+      model.outbox.sendFile(room, file);
+      final job = model.outbox.items.single;
+      expect(model.chatRows(room).single.entry.msgId, Int64.ZERO);
+      model.selected = 'p:15';
+      await core.started.future.timeout(const Duration(seconds: 4));
+      expect(job.stage, SendStage.uploading);
+      await model.send(room, 'second', 'after-file');
+      expect(core.sends.single.clientMsgId, 'after-file');
+      expect(model.outbox.items.single, same(job));
+      model.outbox.cancel(job);
+      core.part.complete();
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 200 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(ready(), isTrue);
+      }
+
+      await until(() => !job.running);
+      expect(core.cancelled, isTrue);
+      expect(job.stage, SendStage.failed);
+      expect(core.sends, hasLength(1));
+      model.outbox.retry(job);
+      await until(() => model.outbox.items.isEmpty);
+      expect(
+        core.storage.reservations.first.requestId,
+        core.storage.reservations.last.requestId,
+      );
+      expect(core.sends, hasLength(2));
+      expect(core.sends.last.peerId, Int64(9));
+      expect(core.sends.last.clientMsgId, job.id);
+      expect(core.sends.last.kind, msg.Kind.KIND_FILE);
+    },
+  );
+
   for (final mobile in [true, false]) {
     testWidgets(
       'immediate echo, concurrent sends and late ACK on ${mobile ? 'mobile' : 'desktop'}',
