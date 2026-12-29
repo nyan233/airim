@@ -21,6 +21,7 @@ class Outgoing {
   final ChatFile? file, cover;
   final ValueNotifier<double?> progress = ValueNotifier(null);
   final Future<void> Function(Outgoing)? action;
+  PendingSend? rejectedRequest;
   final String token;
   Int64 anchor;
   SendStage stage;
@@ -242,7 +243,22 @@ class ChatOutbox {
     job.running = true;
     try {
       _check(job);
-      await job.action!(job);
+      final original = job.rejectedRequest;
+      if (original == null) {
+        await job.action!(job);
+      } else {
+        await _model.submit(
+          msg.SendRequest(
+            sessionToken: job.token,
+            peerId: original.peerId,
+            groupId: original.groupId,
+            clientMsgId: original.clientMsgId,
+            kind: original.kind,
+            content: original.content,
+          ),
+          retrying: true,
+        );
+      }
       _remove(job);
     } catch (e) {
       if (!_current(job)) return;
@@ -275,13 +291,25 @@ class ChatOutbox {
       j.target.groupId == p.groupId &&
       j.id == p.clientMsgId;
 
+  // A replay can be definitively rejected after the original caller timed
+  // out. Retain the exact payload even for requests restored after restart.
+  void rejected(PendingSend request, CoreException error) {
+    final key = conversationKey(request.peerId, request.groupId);
+    final job = _jobs[(key, request.clientMsgId)];
+    if (job == null || !_current(job) || job.stage != SendStage.waiting) return;
+    job.rejectedRequest = request;
+    job.error = error;
+    job.stage = SendStage.failed;
+    _model._notify();
+  }
+
   void retry(Outgoing job) {
     if (!_current(job) || job.running || job.stage != SendStage.failed) return;
-    if (job.action == null) return;
+    if (job.action == null && job.rejectedRequest == null) return;
     job.cancelled = false;
     job.error = null;
     job.progress.value = null;
-    if (job.file != null) {
+    if (job.file != null && job.rejectedRequest == null) {
       stage(job, SendStage.queued);
       _waiting.add(job);
       _drain();

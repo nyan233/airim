@@ -201,6 +201,11 @@ class ChatModel extends ChangeNotifier {
       if (loggedIn && inForeground) unawaited(sync());
     });
     _events = core.events.listen((event) {
+      if (event.kind == EventKind.SEND_FAILED &&
+          event.hasSend() &&
+          event.hasError()) {
+        outbox.rejected(event.send, CoreException.fromStatus(event.error));
+      }
       if (event.hasNotification() &&
           event.notification.eventType.startsWith('call.')) {
         calls.event(event.notification.eventType, event.notification.payload);

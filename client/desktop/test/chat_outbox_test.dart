@@ -68,6 +68,55 @@ class UploadGate extends DelayedCore {
 
 void main() {
   test(
+    'a definitive replay rejection stays on its own row until manually retried',
+    () async {
+      final core = FakeCore();
+      final pending = PendingSend(
+        clientMsgId: 'offline',
+        peerId: Int64(9),
+        kind: msg.Kind.KIND_TEXT,
+        content: msg.MessageContent(
+          text: msg.TextContent(text: 'offline message'),
+        ),
+      );
+      core.snapshot = RuntimeState(
+        session: user.AuthResponse(
+          sessionToken: 'fixture',
+          profile: user.Profile(id: Int64(7)),
+        ),
+        pendingSends: [pending],
+      );
+      final model = ChatModel(core, secretStore: TestSecrets())
+        ..selected = 'p:9';
+      addTearDown(() async {
+        await model.shutdown();
+        model.dispose();
+      });
+      await model.refresh();
+      final job = model.outbox.items.single;
+      expect(job.stage, SendStage.waiting);
+      core.snapshot.pendingSends.clear();
+      core.controller.add(
+        RuntimeEvent(
+          kind: EventKind.SEND_FAILED,
+          send: pending,
+          error: ServiceError(
+            source: 'message',
+            code: msg.ErrorCode.MESSAGE_INVALID_ARGUMENT.value,
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await model.refresh();
+      expect(job.stage, SendStage.failed);
+      expect(model.chatRows(model.active!).single.entry.clientMsgId, 'offline');
+      model.outbox.retry(job);
+      await Future<void>.delayed(Duration.zero);
+      expect(core.routes.where((s) => s == 'runtime/SendOnce'), hasLength(1));
+      expect(model.outbox.items, isEmpty);
+    },
+  );
+  test(
     'real file task survives navigation and cancellation never submits a late PUT',
     () async {
       final core = UploadGate()..gate.complete();
