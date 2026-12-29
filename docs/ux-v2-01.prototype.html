@@ -132,7 +132,10 @@ input[type=range]{padding:0}
 .identity .poster{height:clamp(140px,42cqw,232px)}
 .screen .identity .poster{height:calc(var(--status) + 153px)}
 .idline{position:relative;gap:14px;display:flex;align-items:flex-start;padding:0 20px}
-.idline .portrait{margin-top:-33px}
+.vA .idline{align-items:center;padding-top:16px}
+.vA .idline .names{padding-top:0}
+.vA .idline>.icon{margin-top:0}
+.vA .identity .portrait,.vA .crop .mini .portrait{border:0;box-shadow:none}
 .names{flex:1;min-width:0;text-align:left;display:block;padding:11px 0 0;border-radius:6px}
 .names:hover{background:transparent}
 .names b{font-size:23px;line-height:1.32;letter-spacing:.15px}
@@ -189,7 +192,8 @@ input[type=range]{padding:0}
 .crop .poster{aspect-ratio:5/2;border-radius:16px;touch-action:none;cursor:grab}
 .crop .poster:active{cursor:grabbing}
 .crop .mini{display:flex;align-items:center;gap:11px;position:relative;min-height:52px;padding:0 14px 8px;background:var(--paper);border-radius:0 0 14px 14px}
-.crop .mini .portrait{margin-top:-19px}
+.vA .crop .mini{padding-block:12px}
+.vB .crop .mini .portrait,.vC .crop .mini .portrait{margin-top:-19px}
 .crop .poster:has(+.mini){border-radius:16px 16px 0 0}
 .crop .mini small{font-size:12px;color:var(--muted)}
 .choices{display:flex;gap:10px;padding:12px var(--pad) 0}
