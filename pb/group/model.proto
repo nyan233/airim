@@ -17,6 +17,10 @@ message ModelGroup {
   string request_id = 7 [(airim.orm.column) = { name: "request_id" }];
   string fingerprint = 8 [(airim.orm.column) = { name: "fingerprint" }];
   int64 delivery_mode = 9 [(airim.orm.column) = { name: "delivery_mode" }];
+  int64 revision = 10 [(airim.orm.column) = { name: "revision" }];
+  int64 profile_version = 11 [(airim.orm.column) = { name: "profile_version" }];
+  int64 history_limit = 12 [(airim.orm.column) = { name: "history_limit" }];
+  string avatar_file_id = 13 [(airim.orm.column) = { name: "avatar_file_id" }];
 }
 
 message ModelSubscriptionState {
@@ -40,4 +44,18 @@ message ModelMember {
   int64 role = 4 [(airim.orm.column) = { name: "role" }];
   bool muted = 5 [(airim.orm.column) = { name: "muted" }];
   bool subscribed = 6 [(airim.orm.column) = { name: "subscribed" }];
+  string card = 7 [(airim.orm.column) = { name: "card" }];
+  string search_name = 8 [(airim.orm.column) = { name: "search_name" }];
+  bool is_bot = 9 [(airim.orm.column) = { name: "is_bot" }];
+  int64 version = 10 [(airim.orm.column) = { name: "version" }];
+  int64 joined_revision = 11 [(airim.orm.column) = { name: "joined_revision" }];
+  int64 joined_after_msg_id = 12 [(airim.orm.column) = { name: "joined_after_msg_id" }];
+  int64 first_visible_msg_id = 13 [(airim.orm.column) = { name: "first_visible_msg_id" }];
+}
+
+message ModelAction {
+  option (airim.orm.table) = { name: "group_actions" };
+  string key = 1 [(airim.orm.column) = { name: "record_key" primary_key: true }];
+  string fingerprint = 2 [(airim.orm.column) = { name: "fingerprint" }];
+  bytes result = 3 [(airim.orm.column) = { name: "result" }];
 }

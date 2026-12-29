@@ -39,6 +39,10 @@ service message {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "blocks.go";
   }
+  rpc GetGroupJoinBoundary(GroupBoundaryRequest) returns (BoundaryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "group_history.go";
+  }
   rpc GetConversationBoundary(BotEvent) returns (BoundaryResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "blocks.go";
@@ -127,7 +131,7 @@ enum Kind {
 }
 message TextContent { string text = 1; }
 message RichTextNode { string text = 1; int64 mention_user_id = 2; }
-message RichTextContent { repeated RichTextNode nodes = 1; }
+message RichTextContent { repeated RichTextNode nodes = 1; int64 mention_revision = 2; }
 message MediaContent { string resource_id = 1; string caption = 2; string filename = 3; }
 message LinkContent { string url = 1; string title = 2; string description = 3; bytes logo_png = 4; }
 message EncryptedContent {
@@ -257,6 +261,9 @@ message Conversation {
   string group_id = 6;
   // Independent of latest_msg_id. Absent on servers without a revocation log.
   optional int64 latest_revocation_seq = 7;
+  int64 joined_revision = 8;
+  int64 joined_after_msg_id = 9;
+  int64 first_visible_msg_id = 10;
 }
 message ListResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; int64 next_conversation_id = 3; }
 
@@ -324,3 +331,5 @@ message BotEvent {
   int64 bot_user_id = 5; int64 sent_at_ms = 6;
 }
 message BoundaryResponse { airim.common.Status status = 1; int64 latest_msg_id = 2; }
+
+message GroupBoundaryRequest { string group_id = 1; }

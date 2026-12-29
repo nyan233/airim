@@ -78,6 +78,9 @@ message ConversationState {
   // Resume a pre-upgrade cache check at this ID. Keep revocation_seq at the
   // head observed before the first batch so concurrent revocations replay.
   int64 revocation_check_next_id = 11;
+  int64 joined_revision = 12;
+  int64 joined_after_msg_id = 13;
+  int64 first_visible_msg_id = 14;
 }
 
 message PendingSend {

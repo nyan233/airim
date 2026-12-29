@@ -13,7 +13,7 @@ const routes = {
   bot: 'ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback',
   call: 'Invite Accept Reject Hangup Signal Sync',
   contact: 'Get Apply Respond Remove Update List',
-  group: 'Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions',
+  group: 'SearchMembers LookupMembers SetMyCard Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions',
   key: 'Publish Revoke List',
   media: 'PreUpload CompleteUpload Get',
   message: 'Send Revoke ListBlocks CancelStream Sync BatchSync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations',
@@ -24,9 +24,9 @@ const routes = {
 // The browser calls these methods directly using protobuf-es descriptors.
 const browser = {
   contact: 'Apply List Respond',
-  group: 'AddMember BindSubscriptions Create ListMembers ListMyGroups',
+  group: 'SearchMembers LookupMembers SetMyCard Get Update SetMember RemoveMember AddMember BindSubscriptions Create ListMembers ListMyGroups',
   media: 'CompleteUpload Get PreUpload',
-  message: 'CheckStatus ConfirmSync GetReadState ListConversations ListGroupConversations MarkRead Revoke Send Sync',
+  message: 'History CheckStatus ConfirmSync GetReadState ListConversations ListGroupConversations MarkRead Revoke Send Sync',
   user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences',
 }
 
@@ -84,7 +84,7 @@ export function project(source, target) {
       throw new Error('Not a business service: ' + name)
     }
     const available = new Set(routes[name]?.split(' '))
-    if (!web || ['user', 'message', 'media'].includes(name)) use('airim.' + name + '.ErrorCode')
+    if (!web || ['user', 'message', 'media', 'group'].includes(name)) use('airim.' + name + '.ErrorCode')
     for (const rpc of list.split(' ')) {
       const method = service.methods.find(m => m.name === rpc)
       if (!available.delete(rpc) || method?.methodKind !== 'unary' ||
