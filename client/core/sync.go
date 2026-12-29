@@ -131,7 +131,8 @@ func (r *Runtime) SendOnce(ctx context.Context, message *messagepb.SendRequest) 
 type sendID struct {
 	token string
 	conversationKey
-	id string
+	id     string
+	joined int64
 }
 type sendFlight struct {
 	done    chan struct{}
@@ -170,7 +171,15 @@ func (r *Runtime) deliver(ctx context.Context, expected string, p *clientpb.Pend
 		if expected != "" && expected != token {
 			return ErrNoSession
 		}
-		key = sendID{token, conversationKey{p.PeerId, p.GroupId}, p.ClientMsgId}
+		key = sendID{token: token, conversationKey: conversationKey{p.PeerId, p.GroupId}, id: p.ClientMsgId}
+		if key.group != "" {
+			for _, chat := range state.Conversations {
+				if chat.GroupId == key.group {
+					key.joined = chat.JoinedRevision
+					break
+				}
+			}
+		}
 		prior := slices.IndexFunc(state.PendingSends, func(x *clientpb.PendingSend) bool { return sameSend(x, p) })
 		if replay && prior < 0 {
 			return nil
@@ -244,6 +253,18 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 	result := r.operation(context.WithoutCancel(ctx), func(_ context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != key.token {
 			return ErrNoSession
+		}
+		if key.group != "" {
+			// A sync can remove the queued request on leave or rejoin. The
+			// old response must not re-create that membership's conversation.
+			if queue && !slices.ContainsFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return sameSend(p, pending) }) {
+				return context.Canceled
+			}
+			if key.joined != 0 && !slices.ContainsFunc(state.Conversations, func(c *clientpb.ConversationState) bool {
+				return c.GroupId == key.group && c.JoinedRevision == key.joined
+			}) {
+				return context.Canceled
+			}
 		}
 		if err != nil {
 			for _, chat := range state.Conversations {

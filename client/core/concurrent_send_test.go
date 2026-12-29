@@ -7,9 +7,59 @@ import (
 	"testing"
 	"time"
 
+	client "github.com/nyan233/airim/client/pb"
 	msg "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
 )
+
+func TestRejoinWhileSendIsInFlight(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	r := avatarRuntime(t, NewMemoryStore(), func(ctx context.Context, in proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "message/Send":
+			close(started)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			return &msg.MessageResponse{Message: &msg.Entry{MsgId: 1, ClientMsgId: in.(*msg.SendRequest).ClientMsgId, SenderId: 100}}, nil
+		case "message/ListConversations":
+			return &msg.ListResponse{}, nil
+		case "message/ListGroupConversations":
+			return &msg.ListGroupConversationsResponse{Conversations: []*msg.Conversation{
+				{GroupId: "room", JoinedRevision: 2, FirstVisibleMsgId: 1, OwnRead: &msg.ReadState{}},
+			}}, nil
+		default:
+			return nil, fmt.Errorf("unexpected %s", route)
+		}
+	})
+	state := r.Snapshot()
+	state.Conversations = []*client.ConversationState{{GroupId: "room", JoinedRevision: 1}}
+	if err := r.commit(state); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- r.SendGroup(ctx, "room", "previous window") }()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := r.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err != context.Canceled {
+		t.Fatalf("stale ack: %v", err)
+	}
+	state = r.Snapshot()
+	if len(state.PendingSends) != 0 || len(state.Conversations) != 1 || state.Conversations[0].JoinedRevision != 2 || len(state.Conversations[0].Messages) != 0 {
+		t.Fatal("late response recreated a removed message")
+	}
+}
 
 // Delay the first response after assigning a sequence, then run reconnect and
 // another submit. Neither may duplicate the first request or overwrite the second.
