@@ -2366,11 +2366,13 @@ class StatusResponse extends $pb.GeneratedMessage {
     $0.Status? status,
     $core.Iterable<EntryStatus>? messages,
     $fixnum.Int64? checkedAtMs,
+    $fixnum.Int64? scannedThrough,
   }) {
     final result = StatusResponse._();
     if (status != null) result.status = status;
     if (messages != null) result.messages.addAll(messages);
     if (checkedAtMs != null) result.checkedAtMs = checkedAtMs;
+    if (scannedThrough != null) result.scannedThrough = scannedThrough;
     return result;
   }
 
@@ -2392,6 +2394,7 @@ class StatusResponse extends $pb.GeneratedMessage {
     ..pPM<EntryStatus>(2, _omitFieldNames ? '' : 'messages',
         subBuilder: EntryStatus.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'checkedAtMs')
+    ..aInt64(4, _omitFieldNames ? '' : 'scannedThrough')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2438,6 +2441,15 @@ class StatusResponse extends $pb.GeneratedMessage {
   $core.bool hasCheckedAtMs() => $_has(2);
   @$pb.TagNumber(3)
   void clearCheckedAtMs() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get scannedThrough => $_getI64(3);
+  @$pb.TagNumber(4)
+  set scannedThrough($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasScannedThrough() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearScannedThrough() => $_clearField(4);
 }
 
 class ReadRange extends $pb.GeneratedMessage {
@@ -3334,11 +3346,13 @@ class ListGroupConversationsRequest extends $pb.GeneratedMessage {
     $core.String? sessionToken,
     $core.String? afterGroupId,
     $core.int? limit,
+    $core.bool? scopedRevocations,
   }) {
     final result = ListGroupConversationsRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (afterGroupId != null) result.afterGroupId = afterGroupId;
     if (limit != null) result.limit = limit;
+    if (scopedRevocations != null) result.scopedRevocations = scopedRevocations;
     return result;
   }
 
@@ -3358,6 +3372,7 @@ class ListGroupConversationsRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'afterGroupId')
     ..aI(3, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(4, _omitFieldNames ? '' : 'scopedRevocations')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3414,6 +3429,16 @@ class ListGroupConversationsRequest extends $pb.GeneratedMessage {
   $core.bool hasLimit() => $_has(2);
   @$pb.TagNumber(3)
   void clearLimit() => $_clearField(3);
+
+  /// Understands scanned_through for filtered or entirely hidden pages.
+  @$pb.TagNumber(4)
+  $core.bool get scopedRevocations => $_getBF(3);
+  @$pb.TagNumber(4)
+  set scopedRevocations($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasScopedRevocations() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearScopedRevocations() => $_clearField(4);
 }
 
 class ListGroupConversationsResponse extends $pb.GeneratedMessage {
