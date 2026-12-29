@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data' show BytesBuilder;
+import 'package:crypto/crypto.dart' show sha256;
+import '../generated/media/api.pb.dart' as media;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
@@ -25,6 +28,8 @@ import 'native_core.dart';
 import 'platform_secret_store.dart';
 import 'privacy.dart';
 import 'system_notifications.dart';
+
+part 'group_session.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -144,6 +149,8 @@ class ChatModel extends ChangeNotifier {
   List<FailedSend> failedSends = const [];
   List<contact.Contact> contacts = [];
   List<group.Group> groups = [];
+  final _groupPhotos = <String, Future<Uint8List>>{};
+  final _inviteIds = <(String, String, int), String>{};
   final Map<String, user.Profile> profiles = {};
   final Map<String, List<msg.Entry>> _history = {};
   final Map<String, bool> historyMore = {};
@@ -377,7 +384,24 @@ class ChatModel extends ChangeNotifier {
         allGroups.addAll(page.groups);
         afterGroup = page.nextGroupId;
       } while (afterGroup.isNotEmpty);
-      groups = allGroups;
+      _checkSession(token);
+      final previous = {for (final item in groups) item.groupId: item};
+      final current = {for (final item in allGroups) item.groupId: item};
+      for (final g in groups) {
+        final next = current[g.groupId];
+        if (next == null || g.self.joinedRevision != next.self.joinedRevision) {
+          _forgetRoom(g.groupId);
+        } else if (g.avatarFileId != next.avatarFileId) {
+          _groupPhotos.remove(g.avatarFileId);
+        }
+      }
+      groups = [
+        for (final g in allGroups)
+          if ((previous[g.groupId]?.revision ?? Int64.ZERO) > g.revision)
+            previous[g.groupId]!
+          else
+            g,
+      ];
       final ids = {
         ...contacts.map((c) => c.peerId),
         ...failedSends
@@ -562,6 +586,8 @@ class ChatModel extends ChangeNotifier {
     invalidateTimeline();
     selected = null;
     contacts = [];
+    _groupPhotos.clear();
+    _inviteIds.clear();
     groups = [];
     profiles.clear();
     privacy.clear();
@@ -1057,22 +1083,13 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<Set<Int64>> groupMemberIds(String groupId) async {
-    final ids = <Int64>{};
-    var after = Int64.ZERO;
-    do {
-      final page = await call(
-        'group/ListMembers',
-        group.ListMembersRequest(
-          groupId: groupId,
-          afterUserId: after,
-          limit: 100,
-        ),
-        group.MembersResponse.fromBuffer,
-      );
-      ids.addAll(page.members.map((member) => member.userId));
-      after = page.nextUserId;
-    } while (after != Int64.ZERO);
-    return ids;
+    final friends = contacts
+        .where(
+          (c) => c.state == contact.State.STATE_ACCEPTED && c.peerId != myId,
+        )
+        .map((c) => c.peerId);
+    final members = await lookupMembers(groupId, friends);
+    return members.map((m) => m.userId).toSet();
   }
 
   Future<void> invite(
@@ -1080,10 +1097,21 @@ class ChatModel extends ChangeNotifier {
     String id, {
     bool refreshAfter = true,
   }) async {
+    final g = room(c.groupId);
+    final n = g != null && g.hasNewMemberHistoryLimit()
+        ? g.newMemberHistoryLimit
+        : 100;
+    final key = (c.groupId, id, n);
     await core.invoke(
       'group/AddMember',
-      group.MemberRequest(groupId: c.groupId, userId: Int64.parseInt(id)),
+      group.MemberRequest(
+        groupId: c.groupId,
+        userId: Int64.parseInt(id),
+        expectedHistoryLimit: n,
+        requestId: _inviteIds.putIfAbsent(key, newMessageId),
+      ),
     );
+    _inviteIds.remove(key);
     if (refreshAfter) await refresh(directory: true);
   }
 
