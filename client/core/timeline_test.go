@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	pb "github.com/nyan233/airim/service/timeline/client/pb"
+	mqttpb "github.com/nyan233/airim/client/pb/mqtt"
+	pb "github.com/nyan233/airim/client/pb/timeline"
 	"google.golang.org/protobuf/proto"
 )
 

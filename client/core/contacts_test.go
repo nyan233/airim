@@ -8,10 +8,10 @@ import (
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	contactpb "github.com/nyan233/airim/client/pb/contact"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	mqttpb "github.com/nyan233/airim/client/pb/mqtt"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

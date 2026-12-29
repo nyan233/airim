@@ -1,7 +1,7 @@
 package main
 
 import (
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	msg "github.com/nyan233/airim/client/pb/message"
 	"strings"
 	"testing"
 )

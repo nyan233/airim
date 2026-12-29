@@ -12,8 +12,8 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	pb "github.com/nyan233/airim/service/timeline/client/pb"
+	"github.com/nyan233/airim/client/pb/rpcerror"
+	pb "github.com/nyan233/airim/client/pb/timeline"
 	"google.golang.org/protobuf/proto"
 )
 

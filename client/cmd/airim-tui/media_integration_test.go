@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/core"
-	contact "github.com/nyan233/airim/service/contact/client/pb"
+	contact "github.com/nyan233/airim/client/pb/contact"
 )
 
 // Runs the same commands as the interactive and stdin terminals. Supply two

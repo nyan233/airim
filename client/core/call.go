@@ -7,7 +7,7 @@ import (
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	mqtt "github.com/nyan233/airim/client/pb/mqtt"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -45,7 +45,7 @@ func (r *Runtime) routeCall(token string, n *mqtt.Notification) bool {
 // by a slow chat sync, but check the session again before returning the reply.
 func (r *Runtime) invokeCall(ctx context.Context, request proto.Message, route string) (proto.Message, error) {
 	method, ok := publicRoutes[route]
-	if !ok || request == nil || !request.ProtoReflect().IsValid() || request.ProtoReflect().Descriptor() != method.Input() {
+	if !ok || request == nil || !request.ProtoReflect().IsValid() || request.ProtoReflect().Descriptor() != method.input {
 		return nil, errors.New("invalid call operation")
 	}
 	r.mu.Lock()

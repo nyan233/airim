@@ -14,20 +14,19 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	botpb "github.com/nyan233/airim/service/bot/client/pb"
-	callpb "github.com/nyan233/airim/service/call/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	grouppb "github.com/nyan233/airim/service/group/client/pb"
-	keypb "github.com/nyan233/airim/service/key/client/pb"
-	mediapb "github.com/nyan233/airim/service/media/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	timelinepb "github.com/nyan233/airim/service/timeline/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	botpb "github.com/nyan233/airim/client/pb/bot"
+	callpb "github.com/nyan233/airim/client/pb/call"
+	contactpb "github.com/nyan233/airim/client/pb/contact"
+	gatewaypb "github.com/nyan233/airim/client/pb/gateway"
+	grouppb "github.com/nyan233/airim/client/pb/group"
+	keypb "github.com/nyan233/airim/client/pb/key"
+	mediapb "github.com/nyan233/airim/client/pb/media"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	"github.com/nyan233/airim/client/pb/rpcerror"
+	timelinepb "github.com/nyan233/airim/client/pb/timeline"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
@@ -75,36 +74,18 @@ func canonicalGatewayURL(endpoint url.URL) string {
 	return strings.TrimRight(endpoint.String(), "/")
 }
 
-// Public RPC allowlist defines the IM methods supported by this client.
-var publicRoutes = gatewayMethods(map[string]string{
-	"call":     "Invite Accept Reject Hangup Signal Sync",
-	"user":     "Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetChatDefaults SetChatDefaults GetConversationPreferences SetConversationPreferences ListBlockedUsers",
-	"timeline": "GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility",
-	"contact":  "Get Apply Respond Remove Update List",
-	"bot":      "ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback",
-	"message":  "Send Revoke ListBlocks CancelStream Sync BatchSync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations",
-	"group":    "Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions",
-	"media":    "PreUpload CompleteUpload Get",
-	"key":      "Publish Revoke List",
-})
+type gatewayReply interface {
+	proto.Message
+	GetStatus() *rpcerror.Status
+}
 
-func gatewayMethods(services map[string]string) map[string]protoreflect.MethodDescriptor {
-	methods := make(map[string]protoreflect.MethodDescriptor)
-	for name, list := range services {
-		desc, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName("airim." + name + "." + name))
-		if err != nil {
-			panic(err)
-		}
-		service := desc.(protoreflect.ServiceDescriptor)
-		for _, method := range strings.Fields(list) {
-			desc := service.Methods().ByName(protoreflect.Name(method))
-			if desc == nil {
-				panic("unknown gateway method " + name + "/" + method)
-			}
-			methods[name+"/"+method] = desc
-		}
-	}
-	return methods
+type gatewayMethod struct {
+	input  protoreflect.MessageDescriptor
+	output protoreflect.MessageType
+}
+
+func bindGatewayMethod(request proto.Message, reply gatewayReply) gatewayMethod {
+	return gatewayMethod{input: request.ProtoReflect().Descriptor(), output: reply.ProtoReflect().Type()}
 }
 
 // Invoke executes a public gateway method or local key operation.
@@ -116,8 +97,8 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	if !ok {
 		return nil, fmt.Errorf("unknown public gateway route %q", route)
 	}
-	if req == nil || !req.ProtoReflect().IsValid() || req.ProtoReflect().Descriptor() != method.Input() {
-		return nil, fmt.Errorf("%s requires a %s request", route, method.Input().FullName())
+	if req == nil || !req.ProtoReflect().IsValid() || req.ProtoReflect().Descriptor() != method.input {
+		return nil, fmt.Errorf("%s requires a %s request", route, method.input.FullName())
 	}
 	// Recheck before any ordinary direct message leaves this device. This
 	// also covers the terminal, queued retries and changes on another device.
@@ -137,11 +118,7 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 				Code: int32(messagepb.ErrorCode_MESSAGE_E2EE_REQUIRED), Message: "this conversation requires end-to-end encryption"})
 		}
 	}
-	replyType, err := protoregistry.GlobalTypes.FindMessageByName(method.Output().FullName())
-	if err != nil {
-		return nil, err
-	}
-	reply := replyType.New().Interface()
+	reply := method.output.New().Interface().(gatewayReply)
 
 	// Do not mutate the caller's protobuf; session_token remains an internal API field.
 	wireRequest := proto.Clone(req)
@@ -187,7 +164,7 @@ func (g *Gateway) Invoke(ctx context.Context, req proto.Message, route string) (
 	if err := json.Unmarshal(data, reply); err != nil {
 		return nil, fmt.Errorf("decode %s response: %w", route, err)
 	}
-	if err := reply.(interface{ RPCError() error }).RPCError(); err != nil {
+	if err := reply.GetStatus().RPCError(); err != nil {
 		return nil, serviceError(err)
 	}
 	return reply, nil
@@ -227,7 +204,7 @@ func gatewayHTTPError(res *http.Response) *HTTPError {
 		return result
 	}
 	if status := reply.Status; status.GetSource() != "" {
-		result.cause = serviceError(status.RPCError())
+		result.cause = serviceError(rpcerror.FromStatus(status.GetSource(), status.GetCode(), status.GetMessage()))
 	}
 	return result
 }

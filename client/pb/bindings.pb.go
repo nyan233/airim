@@ -7,8 +7,8 @@
 package pb
 
 import (
-	pb1 "github.com/nyan233/airim/service/contact/client/pb"
-	pb "github.com/nyan233/airim/service/user/client/pb"
+	contact "github.com/nyan233/airim/client/pb/contact"
+	user "github.com/nyan233/airim/client/pb/user"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -251,8 +251,8 @@ func (x *RuntimeContactTarget) GetPeerId() int64 {
 
 type RuntimeContactPreview struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profile       *pb.Profile            `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
-	Contact       *pb1.Contact           `protobuf:"bytes,2,opt,name=contact,proto3" json:"contact,omitempty"`
+	Profile       *user.Profile          `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Contact       *contact.Contact       `protobuf:"bytes,2,opt,name=contact,proto3" json:"contact,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -287,14 +287,14 @@ func (*RuntimeContactPreview) Descriptor() ([]byte, []int) {
 	return file_client_bindings_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *RuntimeContactPreview) GetProfile() *pb.Profile {
+func (x *RuntimeContactPreview) GetProfile() *user.Profile {
 	if x != nil {
 		return x.Profile
 	}
 	return nil
 }
 
-func (x *RuntimeContactPreview) GetContact() *pb1.Contact {
+func (x *RuntimeContactPreview) GetContact() *contact.Contact {
 	if x != nil {
 		return x.Contact
 	}
@@ -545,8 +545,8 @@ var file_client_bindings_proto_goTypes = []any{
 	(*RuntimeProxy)(nil),          // 6: airim.client.RuntimeProxy
 	(*RuntimeAvatarRequest)(nil),  // 7: airim.client.RuntimeAvatarRequest
 	(*RuntimeAvatarResponse)(nil), // 8: airim.client.RuntimeAvatarResponse
-	(*pb.Profile)(nil),            // 9: airim.user.Profile
-	(*pb1.Contact)(nil),           // 10: airim.contact.Contact
+	(*user.Profile)(nil),          // 9: airim.user.Profile
+	(*contact.Contact)(nil),       // 10: airim.contact.Contact
 }
 var file_client_bindings_proto_depIdxs = []int32{
 	9,  // 0: airim.client.RuntimeContactPreview.profile:type_name -> airim.user.Profile

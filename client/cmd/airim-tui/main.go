@@ -19,9 +19,9 @@ import (
 	"github.com/nyan233/airim/client/core"
 	"github.com/nyan233/airim/client/internal/statefile"
 	clientpb "github.com/nyan233/airim/client/pb"
-	botpb "github.com/nyan233/airim/service/bot/client/pb"
-	grouppb "github.com/nyan233/airim/service/group/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	botpb "github.com/nyan233/airim/client/pb/bot"
+	grouppb "github.com/nyan233/airim/client/pb/group"
+	messagepb "github.com/nyan233/airim/client/pb/message"
 	"golang.org/x/term"
 	"google.golang.org/protobuf/proto"
 )

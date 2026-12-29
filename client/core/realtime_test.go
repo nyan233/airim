@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
+	"github.com/nyan233/airim/client/pb/rpcerror"
 	"google.golang.org/protobuf/proto"
 )
 

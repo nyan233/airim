@@ -10,16 +10,6 @@ require (
 	github.com/eclipse/paho.mqtt.golang v1.4.3
 	github.com/gdamore/tcell/v2 v2.8.1
 	github.com/makiuchi-d/gozxing v0.1.1
-	github.com/nyan233/airim/infra v0.0.0
-	github.com/nyan233/airim/service/bot v0.0.0
-	github.com/nyan233/airim/service/call v0.0.0
-	github.com/nyan233/airim/service/contact v0.0.0
-	github.com/nyan233/airim/service/group v0.0.0
-	github.com/nyan233/airim/service/key v0.0.0
-	github.com/nyan233/airim/service/media v0.0.0
-	github.com/nyan233/airim/service/message v0.0.0
-	github.com/nyan233/airim/service/timeline v0.0.0
-	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/rivo/uniseg v0.4.3
 	golang.org/x/crypto v0.41.0
@@ -39,23 +29,3 @@ require (
 	golang.org/x/text v0.28.0 // indirect
 	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
 )
-
-replace github.com/nyan233/airim/service/user => ../service/user
-
-replace github.com/nyan233/airim/service/contact => ../service/contact
-
-replace github.com/nyan233/airim/service/group => ../service/group
-
-replace github.com/nyan233/airim/service/key => ../service/key
-
-replace github.com/nyan233/airim/service/media => ../service/media
-
-replace github.com/nyan233/airim/service/message => ../service/message
-
-replace github.com/nyan233/airim/infra => ../infra
-
-replace github.com/nyan233/airim/service/timeline => ../service/timeline
-
-replace github.com/nyan233/airim/service/bot => ../service/bot
-
-replace github.com/nyan233/airim/service/call => ../service/call

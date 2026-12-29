@@ -7,7 +7,7 @@ import (
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	pb "github.com/nyan233/airim/service/timeline/client/pb"
+	pb "github.com/nyan233/airim/client/pb/timeline"
 	"google.golang.org/protobuf/proto"
 )
 

@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/core"
-	contact "github.com/nyan233/airim/service/contact/client/pb"
-	media "github.com/nyan233/airim/service/media/client/pb"
-	pb "github.com/nyan233/airim/service/timeline/client/pb"
-	user "github.com/nyan233/airim/service/user/client/pb"
+	contact "github.com/nyan233/airim/client/pb/contact"
+	media "github.com/nyan233/airim/client/pb/media"
+	pb "github.com/nyan233/airim/client/pb/timeline"
+	user "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

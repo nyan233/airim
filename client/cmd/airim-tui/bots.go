@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	bot "github.com/nyan233/airim/service/bot/client/pb"
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	bot "github.com/nyan233/airim/client/pb/bot"
+	msg "github.com/nyan233/airim/client/pb/message"
 )
 
 func botRequestID() string { return rand.Text() }

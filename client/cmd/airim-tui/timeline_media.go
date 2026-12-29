@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/core"
+	"github.com/nyan233/airim/client/internal/filetransfer"
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/filetransfer"
-	pb "github.com/nyan233/airim/service/media/client/pb"
-	message "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	pb "github.com/nyan233/airim/client/pb/media"
+	message "github.com/nyan233/airim/client/pb/message"
+	userpb "github.com/nyan233/airim/client/pb/user"
 )
 
 // Retain only the last interrupted operation. Repeating it resumes the same

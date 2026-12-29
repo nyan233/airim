@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	msg "github.com/nyan233/airim/client/pb/message"
 )
 
 func TestMergeEntriesFillsGapsAndKeepsRevocations(t *testing.T) {

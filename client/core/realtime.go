@@ -10,12 +10,12 @@ import (
 
 	"github.com/coder/websocket"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/nyan233/airim/client/internal/connectauth"
 	clientpb "github.com/nyan233/airim/client/pb"
-	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	"github.com/nyan233/airim/infra/service/mqtt/connectauth"
-	grouppb "github.com/nyan233/airim/service/group/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	grouppb "github.com/nyan233/airim/client/pb/group"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	mqttpb "github.com/nyan233/airim/client/pb/mqtt"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

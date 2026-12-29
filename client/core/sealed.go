@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyan233/airim/client/pb"
-	keypb "github.com/nyan233/airim/service/key/client/pb"
+	keypb "github.com/nyan233/airim/client/pb/key"
 	"golang.org/x/crypto/nacl/box"
 	"google.golang.org/protobuf/proto"
 )

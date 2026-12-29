@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	msg "github.com/nyan233/airim/client/pb/message"
 )
 
 // A watermark is a wake-up signal. Never copy it into a local or remote cursor.
@@ -93,7 +93,7 @@ func (r *Runtime) syncPeers(ctx context.Context, state *clientpb.RuntimeState, t
 			}
 			chat := conversationFor(state, conversationKey{peer: pos.PeerId})
 			page := result.Page
-			if err := page.RPCError(); err != nil {
+			if err := page.GetStatus().RPCError(); err != nil {
 				return err
 			}
 			if pos.ConfirmAfter {

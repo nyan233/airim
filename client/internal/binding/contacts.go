@@ -8,8 +8,8 @@ import (
 	"github.com/nyan233/airim/client/core"
 	"github.com/nyan233/airim/client/internal/contactqr"
 	pb "github.com/nyan233/airim/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	contactpb "github.com/nyan233/airim/client/pb/contact"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

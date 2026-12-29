@@ -10,9 +10,9 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	contactpb "github.com/nyan233/airim/client/pb/contact"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	userpb "github.com/nyan233/airim/client/pb/user"
 )
 
 type discovery struct {

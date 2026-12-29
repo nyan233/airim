@@ -7,9 +7,9 @@ import (
 	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	call "github.com/nyan233/airim/service/call/client/pb"
-	user "github.com/nyan233/airim/service/user/client/pb"
+	call "github.com/nyan233/airim/client/pb/call"
+	mqtt "github.com/nyan233/airim/client/pb/mqtt"
+	user "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

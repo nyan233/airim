@@ -6,8 +6,8 @@ import (
 	"io"
 	"testing"
 
-	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	msg "github.com/nyan233/airim/client/pb/message"
+	mqtt "github.com/nyan233/airim/client/pb/mqtt"
 	"google.golang.org/protobuf/proto"
 )
 

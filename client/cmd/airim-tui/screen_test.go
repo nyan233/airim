@@ -6,7 +6,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	clientpb "github.com/nyan233/airim/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	messagepb "github.com/nyan233/airim/client/pb/message"
 )
 
 func TestScreenBrandKeepsTitleOnNarrowTerminals(t *testing.T) {

@@ -1,8 +1,8 @@
 package core
 
 import (
+	"github.com/nyan233/airim/client/internal/filetransfer"
 	"github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/filetransfer"
 )
 
 const MediaPlainChunk = filetransfer.PlainChunk

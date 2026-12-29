@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	"github.com/nyan233/airim/client/pb/rpcerror"
 	"google.golang.org/protobuf/proto"
 )
 

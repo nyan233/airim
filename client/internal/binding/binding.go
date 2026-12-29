@@ -11,7 +11,7 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	pb "github.com/nyan233/airim/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	messagepb "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/emptypb"

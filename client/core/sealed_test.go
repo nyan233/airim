@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"github.com/nyan233/airim/client/pb"
-	keypb "github.com/nyan233/airim/service/key/client/pb"
+	keypb "github.com/nyan233/airim/client/pb/key"
 	"google.golang.org/protobuf/proto"
 	"testing"
 )

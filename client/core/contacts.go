@@ -10,10 +10,10 @@ import (
 	"unicode/utf8"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	mqttpb "github.com/nyan233/airim/infra/service/mqtt/client/pb"
-	contactpb "github.com/nyan233/airim/service/contact/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	contactpb "github.com/nyan233/airim/client/pb/contact"
+	mqttpb "github.com/nyan233/airim/client/pb/mqtt"
+	"github.com/nyan233/airim/client/pb/rpcerror"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

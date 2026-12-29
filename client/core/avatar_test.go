@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nyan233/airim/client/internal/filetransfer"
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/filetransfer"
-	media "github.com/nyan233/airim/service/media/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	media "github.com/nyan233/airim/client/pb/media"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 

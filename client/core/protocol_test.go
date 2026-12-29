@@ -13,10 +13,10 @@ import (
 	"testing"
 
 	"github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	gatewaypb "github.com/nyan233/airim/client/pb/gateway"
+	messagepb "github.com/nyan233/airim/client/pb/message"
+	"github.com/nyan233/airim/client/pb/rpcerror"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 )
@@ -89,22 +89,18 @@ func TestRegistrationForwardsInvitation(t *testing.T) {
 }
 
 func TestLegacyStatusCodes(t *testing.T) {
-	type response interface {
-		proto.Message
-		RPCError() error
-	}
 	// Captured with the old service-specific enum fields. Gateway uses a
 	// different tag order. Both responses forward errors originating in user.
 	for _, tc := range []struct {
 		name  string
-		reply response
+		reply proto.Message
 		wire  string
 		code  int32
 	}{
 		{"missing status", &messagepb.MessageResponse{}, "", rpcerror.Success},
 		{"empty status", &messagepb.MessageResponse{}, "0a00", rpcerror.Success},
 		{"system", &messagepb.MessageResponse{}, "0a170a047573657210ffffffffffffffffff011a04646f776e", rpcerror.SystemError},
-		{"gateway system", &gatewaypb.RouteResponse{}, "0a1708ffffffffffffffffff011204646f776e1a0475736572", rpcerror.SystemError},
+		{"gateway system", &gatewaypb.Status{}, "08ffffffffffffffffff011204646f776e1a0475736572", rpcerror.SystemError},
 		{"business", &messagepb.MessageResponse{}, "0a0f0a047573657210974e1a04646f776e", int32(userpb.ErrorCode_USER_INVITATION_CODE_USED)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -115,7 +111,14 @@ func TestLegacyStatusCodes(t *testing.T) {
 			if err := proto.Unmarshal(wire, tc.reply); err != nil {
 				t.Fatal(err)
 			}
-			err = serviceError(tc.reply.RPCError())
+			switch reply := tc.reply.(type) {
+			case *gatewaypb.Status:
+				err = serviceError(rpcerror.FromStatus(reply.GetSource(), reply.GetCode(), reply.GetMessage()))
+			case gatewayReply:
+				err = serviceError(reply.GetStatus().RPCError())
+			default:
+				t.Fatalf("unexpected reply %T", reply)
+			}
 			if tc.code == rpcerror.Success {
 				if err != nil {
 					t.Fatal(err)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	clientpb "github.com/nyan233/airim/client/pb"
-	messagepb "github.com/nyan233/airim/service/message/client/pb"
+	messagepb "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
 )
 

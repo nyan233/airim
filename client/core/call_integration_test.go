@@ -12,9 +12,9 @@ import (
 
 	"github.com/nyan233/airim/client/core"
 	clientpb "github.com/nyan233/airim/client/pb"
-	call "github.com/nyan233/airim/service/call/client/pb"
-	contact "github.com/nyan233/airim/service/contact/client/pb"
-	msg "github.com/nyan233/airim/service/message/client/pb"
+	call "github.com/nyan233/airim/client/pb/call"
+	contact "github.com/nyan233/airim/client/pb/contact"
+	msg "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
 )
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/nyan233/airim/client/pb"
-	keypb "github.com/nyan233/airim/service/key/client/pb"
+	keypb "github.com/nyan233/airim/client/pb/key"
 	"google.golang.org/protobuf/proto"
 )
 

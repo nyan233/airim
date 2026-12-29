@@ -4,9 +4,9 @@ import (
 	"errors"
 
 	clientpb "github.com/nyan233/airim/client/pb"
-	"github.com/nyan233/airim/infra/rpc/rpcerror"
-	gatewaypb "github.com/nyan233/airim/infra/service/gateway/client/pb"
-	userpb "github.com/nyan233/airim/service/user/client/pb"
+	gatewaypb "github.com/nyan233/airim/client/pb/gateway"
+	"github.com/nyan233/airim/client/pb/rpcerror"
+	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 )
 
