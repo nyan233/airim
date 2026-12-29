@@ -30,6 +30,14 @@ func (r *Runtime) emitError(err error) {
 }
 
 func (r *Runtime) emitErrorForSession(token string, err error) {
+	// Background requests (including timeline catch-up) can lose the network
+	// independently of MQTT. Don't turn validation or server errors into
+	// transient connection warnings.
+	var transport net.Error
+	if errors.As(err, &transport) {
+		r.emitRouteError(token, "runtime/HTTP", err)
+		return
+	}
 	r.emitRouteError(token, "", err)
 }
 
@@ -75,7 +83,9 @@ func (r *Runtime) run(ctx context.Context) {
 			if errors.Is(attempt.Err(), context.DeadlineExceeded) {
 				r.emitErrorForSession(auth.GetSessionToken(), ErrNoSession)
 			} else {
-				r.emitErrorForSession(auth.GetSessionToken(), err)
+				// Only a successful subscription supersedes this error. HTTP
+				// polling can still work while the broker is unreachable.
+				r.emitRouteError(auth.GetSessionToken(), "runtime/Connect", err)
 			}
 		}
 		end()

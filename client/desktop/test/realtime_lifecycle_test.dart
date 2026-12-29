@@ -99,6 +99,100 @@ void main() {
   );
 
   testWidgets(
+    'Android clears the offline banner only when its connection recovers',
+    (tester) async {
+      final core = _SyncCore();
+      core.snapshot = RuntimeState(
+        session: user.AuthResponse(
+          sessionToken: 'fixture',
+          profile: user.Profile(id: Int64(7)),
+        ),
+      );
+      final model = ChatModel(core, secretStore: TestSecrets())
+        ..state = core.snapshot.deepCopy();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.runAsync(model.shutdown);
+        model.dispose();
+      });
+      await tester.pumpWidget(
+        AirimApp(model: model, locale: const Locale('zh')),
+      );
+      await tester.pumpAndSettle();
+      final warning = find.text('连接失败，请检查网络后重试。');
+      void fail(String route) {
+        core.controller.add(
+          RuntimeEvent(
+            kind: EventKind.ERROR,
+            failedRoute: route,
+            error: ServiceError(
+              source: 'client',
+              code: common.ErrorCode.SYSTEM_ERROR.value,
+            ),
+          ),
+        );
+      }
+
+      Future<void> flush() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+      }
+
+      void reconnect() =>
+          core.controller.add(RuntimeEvent(kind: EventKind.CONNECTED));
+
+      // HTTP fallback and cache refresh do not restore the MQTT subscription.
+      core.controller.add(RuntimeEvent(kind: EventKind.DISCONNECTED));
+      fail('runtime/Connect');
+      await flush();
+      expect(warning, findsOneWidget);
+      await model.sync();
+      await tester.pump();
+      expect(warning, findsOneWidget);
+      reconnect();
+      await tester.idle();
+      expect(model.online, isTrue);
+      expect(model.error, isNull);
+      await tester.pump();
+      expect(warning, findsNothing);
+      await flush();
+
+      // An outage can also fail the catch-up HTTP requests. Retry promptly,
+      // without waiting for the 30-second foreground timer.
+      core.controller.add(RuntimeEvent(kind: EventKind.DISCONNECTED));
+      fail('runtime/Sync');
+      fail('runtime/RefreshContacts');
+      fail('runtime/HTTP');
+      fail('runtime/Connect');
+      await flush();
+      expect(warning, findsOneWidget);
+      core.routes.clear();
+      reconnect();
+      await flush();
+      expect(core.routes.where((r) => r == 'runtime/Sync'), hasLength(1));
+      expect(warning, findsNothing);
+
+      // HTTP can fail independently while MQTT stays connected.
+      fail('runtime/HTTP');
+      await flush();
+      expect(warning, findsOneWidget);
+      await model.sync();
+      await tester.pump();
+      expect(warning, findsNothing);
+
+      final action = CoreException('message', 10002, 'failed action');
+      model.reportError(action);
+      fail('runtime/Connect');
+      await flush();
+      reconnect();
+      await flush();
+      expect(model.error, same(action));
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets(
     'the next full sync clears only the recovered sync banner',
     (tester) async {
       final core = _SyncCore();

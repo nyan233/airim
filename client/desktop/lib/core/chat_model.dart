@@ -151,12 +151,14 @@ class ChatModel extends ChangeNotifier {
   String? selected;
   Object? _error;
   Object? _syncError;
-  Object? get error => _error ?? _syncError;
+  Object? _connectionError;
+  Object? get error => _error ?? _connectionError ?? _syncError;
   bool busy = false;
   bool online = false;
   bool disposed = false;
   Timer? _refreshTimer;
   bool _directoryDirty = false;
+  bool _retrySyncOnConnect = false;
   late final StreamSubscription<RuntimeEvent> _events;
   final _pendingNotices = <RuntimeEvent>[];
   Future<void>? _refreshing;
@@ -189,13 +191,15 @@ class ChatModel extends ChangeNotifier {
         calls.event(event.notification.eventType, event.notification.payload);
         return;
       }
-      if (event.kind == EventKind.CONNECTED) calls.sync();
       if (event.kind == EventKind.TIMELINE_CHANGED ||
           event.kind == EventKind.DISCONNECTED) {
         invalidateTimeline();
       }
       if (event.kind == EventKind.CONNECTED) {
         online = true;
+        _connectionError = null;
+        _retrySyncOnConnect = _syncError != null;
+        calls.sync();
         if (notifications?.endpoint.failed == true) {
           notifications!.endpoint.refresh();
         }
@@ -216,7 +220,10 @@ class ChatModel extends ChangeNotifier {
         final failure = event.hasError()
             ? CoreException.fromStatus(event.error)
             : StateError(event.detail);
-        if (event.failedRoute == 'runtime/Sync' ||
+        if (event.failedRoute == 'runtime/Connect') {
+          _connectionError = failure;
+        } else if (event.failedRoute == 'runtime/HTTP' ||
+            event.failedRoute == 'runtime/Sync' ||
             event.failedRoute == 'runtime/RefreshContacts') {
           _syncError = failure;
         } else {
@@ -234,7 +241,15 @@ class ChatModel extends ChangeNotifier {
         final notices = _pendingNotices.toList();
         _pendingNotices.clear();
         final session = timelineSession;
-        await refreshInBackground(directory: directory);
+        // A reconnect proves MQTT works. Retry any failed HTTP sync in
+        // this same refresh batch instead of waiting for the periodic timer.
+        final retry = _retrySyncOnConnect && online && loggedIn;
+        _retrySyncOnConnect = false;
+        if (retry) {
+          await sync();
+        } else {
+          await refreshInBackground(directory: directory);
+        }
         if (disposed || session != timelineSession) return;
         for (final notice in notices) {
           notifications?.realtime(this, notice);
@@ -255,7 +270,7 @@ class ChatModel extends ChangeNotifier {
 
   void reportError(Object? value) {
     _error = value;
-    if (value == null) _syncError = null;
+    if (value == null) _connectionError = _syncError = null;
     _notify();
   }
 
@@ -322,7 +337,7 @@ class ChatModel extends ChangeNotifier {
       preferences.clear();
     }
     if (before != state.session.sessionToken) {
-      _syncError = null;
+      _connectionError = _syncError = null;
       timelineSession = Object();
       invalidateTimeline();
     }
@@ -495,7 +510,7 @@ class ChatModel extends ChangeNotifier {
     String? invitationCode,
   }) async {
     busy = true;
-    _error = _syncError = null;
+    _error = _connectionError = _syncError = null;
     _notify();
     try {
       await core.invoke(
@@ -522,7 +537,7 @@ class ChatModel extends ChangeNotifier {
     await core.invoke('runtime/Logout', Empty());
     calls.bind(Int64.ZERO, '');
     state = RuntimeState();
-    _error = _syncError = null;
+    _error = _connectionError = _syncError = null;
     failedSends = const [];
     invalidateTimeline();
     selected = null;
