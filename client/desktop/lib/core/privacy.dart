@@ -47,7 +47,16 @@ class PrivacyController {
     ].join(' ');
   }
 
-  Future<void> save() => store.write(storageKey!, jsonEncode(record));
+  // Several sends can seal and confirm concurrently. Commit snapshots in the
+  // order they were taken, including when a previous secure-store write failed.
+  Future<void> _writes = Future.value();
+  Future<void> save() {
+    final key = storageKey!, snapshot = jsonEncode(record);
+    final write = _writes.then((_) => store.write(key, snapshot));
+    _writes = write.catchError((Object _) {});
+    return write;
+  }
+
   Future<List<k.Bundle>> bundles(RuntimeState state, Int64 user) async {
     final result = <k.Bundle>[];
     var after = '';
@@ -66,7 +75,9 @@ class PrivacyController {
 
   Future<void>? _initializing;
   Future<void> initialize(RuntimeState state, {bool publish = true}) async {
-    if (_initializing != null) await _initializing;
+    while (_initializing != null) {
+      await _initializing;
+    }
     final operation = _initialize(state, publish: publish);
     _initializing = operation;
     try {

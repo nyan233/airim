@@ -219,124 +219,121 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: true,
-    child: AdaptiveDialog(
-      title: Text(
-        widget.devices == null
-            ? context.l10n.sendAttachment
-            : context.l10n.sendPrivateAttachment,
-      ),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (preparing)
+  Widget build(BuildContext context) => AdaptiveDialog(
+    title: Text(
+      widget.devices == null
+          ? context.l10n.sendAttachment
+          : context.l10n.sendPrivateAttachment,
+    ),
+    content: SizedBox(
+      width: 400,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (preparing)
+              Row(
+                children: [
+                  ProgressRing(label: context.l10n.prepareAttachment),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      context.l10n.preparingAttachment,
+                      style: TextStyle(color: context.air.muted),
+                    ),
+                  ),
+                ],
+              ),
+            if (task != null) ...[
+              if (task!.kind == msg.Kind.KIND_IMAGE)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      File(widget.path),
+                      height: 156,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      cacheWidth: 600,
+                      errorBuilder: (_, _, _) => Text(context.l10n.noPreview),
+                    ),
+                  ),
+                ),
+              Text(
+                task!.filename,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                fileSize(task!.size),
+                style: TextStyle(color: context.air.muted, fontSize: 12),
+              ),
+              if (widget.devices == null && task!.kind == msg.Kind.KIND_VIDEO)
                 Row(
                   children: [
-                    ProgressRing(label: context.l10n.prepareAttachment),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        context.l10n.preparingAttachment,
-                        style: TextStyle(color: context.air.muted),
+                    if (cover != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Image.file(
+                          File(cover!.path),
+                          width: 52,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          cacheWidth: 128,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: preparing ? null : chooseCover,
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(
+                          cover?.filename ?? context.l10n.optionalCover,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
+                    if (cover != null)
+                      IconButton(
+                        tooltip: context.l10n.removeImage,
+                        onPressed: preparing
+                            ? null
+                            : () => setState(() => cover = null),
+                        icon: const Icon(Icons.close),
+                      ),
                   ],
                 ),
-              if (task != null) ...[
-                if (task!.kind == msg.Kind.KIND_IMAGE)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(widget.path),
-                        height: 156,
-                        width: double.infinity,
-                        fit: BoxFit.contain,
-                        cacheWidth: 600,
-                        errorBuilder: (_, _, _) => Text(context.l10n.noPreview),
-                      ),
-                    ),
-                  ),
-                Text(
-                  task!.filename,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  fileSize(task!.size),
-                  style: TextStyle(color: context.air.muted, fontSize: 12),
-                ),
-                if (widget.devices == null && task!.kind == msg.Kind.KIND_VIDEO)
-                  Row(
-                    children: [
-                      if (cover != null)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Image.file(
-                            File(cover!.path),
-                            width: 52,
-                            height: 36,
-                            fit: BoxFit.cover,
-                            cacheWidth: 128,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(Icons.broken_image_outlined),
-                          ),
-                        ),
-                      Flexible(
-                        child: TextButton.icon(
-                          onPressed: preparing ? null : chooseCover,
-                          icon: const Icon(Icons.image_outlined),
-                          label: Text(
-                            cover?.filename ?? context.l10n.optionalCover,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      if (cover != null)
-                        IconButton(
-                          tooltip: context.l10n.removeImage,
-                          onPressed: preparing
-                              ? null
-                              : () => setState(() => cover = null),
-                          icon: const Icon(Icons.close),
-                        ),
-                    ],
-                  ),
-                if (widget.devices != null)
-                  Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text(
-                      context.l10n.encryptedAttachment,
-                      style: TextStyle(color: context.air.muted, fontSize: 12),
-                    ),
-                  ),
-              ],
-              if (error != null)
+              if (widget.devices != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: _MediaError(error!),
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    context.l10n.encryptedAttachment,
+                    style: TextStyle(color: context.air.muted, fontSize: 12),
+                  ),
                 ),
             ],
-          ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _MediaError(error!),
+              ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: preparing || task == null ? null : send,
-          child: Text(context.l10n.send),
-        ),
-      ],
     ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.cancel),
+      ),
+      FilledButton(
+        onPressed: preparing || task == null ? null : send,
+        child: Text(context.l10n.send),
+      ),
+    ],
   );
 }
 
@@ -361,7 +358,15 @@ class _LinkComposerState extends State<LinkComposer> {
   List<int> logo = [];
   bool busy = false;
   bool fetchingPreview = false;
-  String? error, preparedURL, sendId, sendContent;
+  String? error, preparedURL;
+  bool submitted = false;
+  late final String token;
+  @override
+  void initState() {
+    super.initState();
+    token = widget.model.state.session.sessionToken;
+  }
+
   @override
   void dispose() {
     url.dispose();
@@ -416,7 +421,8 @@ class _LinkComposerState extends State<LinkComposer> {
     }
   }
 
-  Future<void> send() async {
+  void send() {
+    if (submitted || busy) return;
     if (!valid) {
       setState(() => error = context.l10n.invalidUrl);
       return;
@@ -427,16 +433,23 @@ class _LinkComposerState extends State<LinkComposer> {
       description: description.text.trim(),
       logoPng: preparedURL == url.text.trim() ? logo : null,
     );
-    final content = link.writeToJson();
-    if (content != sendContent) {
-      sendId = newMessageId();
-      sendContent = content;
-    }
     final model = widget.model, devices = widget.devices;
+    if (model.disposed ||
+        !model.loggedIn ||
+        model.state.session.sessionToken != token ||
+        model.selected !=
+            conversationKey(
+              widget.conversation.peerId,
+              widget.conversation.groupId,
+            )) {
+      setState(() => error = context.l10n.errorText(ClientIssue.chatClosed));
+      return;
+    }
+    submitted = true;
     model.outbox.enqueue(
       widget.conversation,
       msg.Entry(
-        clientMsgId: sendId!,
+        clientMsgId: newMessageId(),
         kind: msg.Kind.KIND_LINK,
         content: msg.MessageContent(link: link),
       ),
