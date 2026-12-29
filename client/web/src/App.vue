@@ -11,7 +11,7 @@ import { Check, Download, Heart, Search, ZoomIn, ZoomOut } from '@lucide/vue'
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
 import AccountPages from './AccountPages.vue'
-import { useProfileNavigation } from './profileNavigation'
+import { useProfileNavigation, type TextDraft } from './profileNavigation'
 import Modal from './Modal.vue'
 
 import { asset, content, demoChats, fileSize, newGroup, releaseThumbnail, type Attachment, type Chat, type Message } from './chat'
@@ -56,6 +56,7 @@ const titles = {
 }
 const dialog = ref<keyof typeof titles>()
 const pages = useProfileNavigation(narrow)
+const draft = ref<TextDraft>({})
 const { route, account, detail } = pages
 const globalPage = computed(() => account.value && account.value.area !== 'peer')
 function closeModal() { dialog.value = undefined }
@@ -306,7 +307,8 @@ onUnmounted(() => {
         <button class="link-btn" @click="show('contacts')">添加朋友</button>
       </div>
     </section>
-    <AccountPages v-if="account" :route="account" :narrow="narrow" :active="active?.id"
+    <AccountPages v-if="account" :route="account" :narrow="narrow" :active="showThread ? active?.id : undefined"
+      v-model:draft="draft"
       v-model:dark="dark" v-model:enter-sends="enterSends"
       @visit="pages.visit" @back="pages.back" @direct="direct" />
     <Modal

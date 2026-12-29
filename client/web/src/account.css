@@ -10,6 +10,13 @@ main.has-account > :is(.index,.resizer,.conversation,.welcome,.details) { displa
 .account-directory h2 { font-size:21px }
 .account-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:20px 16px max(24px, env(safe-area-inset-bottom)) }
 .account-directory .account-scroll { padding:12px }
+.directory-group { color:var(--secondary); font-size:13px; margin:20px 12px 8px }
+.draft-prompt { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+.account-directory .setting > svg:first-child { padding:6px; width:32px; height:32px; background:color-mix(in srgb,currentColor 10%,transparent); border-radius:10px }
+.account-directory .setting:has(.lucide-ban) > svg:first-child { color:var(--red) }
+.account-directory .setting:has(.lucide-bell) > svg:first-child { color:#d8952a }
+.account-directory .setting:has(.lucide-palette) > svg:first-child { color:#9764d1 }
+.account-directory .setting:has(.lucide-lock-keyhole,.lucide-hard-drive) > svg:first-child { color:#428bd9 }
 .account-pages .setting { border-radius:10px; padding: 0 12px; text-align:left; font-size:15px; min-height:52px }
 .account-pages .setting.selected { background:var(--selected); color:var(--brand) }
 .account-pages .setting > svg:first-child { color:var(--brand); width:21px; height:21px }
@@ -65,6 +72,9 @@ main.has-account > :is(.index,.resizer,.conversation,.welcome,.details) { displa
   .account-directory { background:var(--chat) }
   .account-directory .setting { background:var(--surface); border-radius:0; margin-bottom:1px }
   .account-directory .setting:first-child,.account-directory .signout { border-radius:14px; margin-bottom:14px }
+  .account-directory .directory-group + .setting,.account-directory .setting:only-of-type { border-top-left-radius:14px; border-top-right-radius:14px }
+  .account-directory .setting:has(+.directory-group,+.signout),.account-directory .setting:last-child { border-bottom-left-radius:14px; border-bottom-right-radius:14px }
+  .account-head .icon-btn { min-width:44px; min-height:44px }
   .account-pages .setting { min-height:56px }
   @media (prefers-reduced-motion:no-preference) {
     .account-page,.account-directory,main.has-detail .details { animation:account-push .26s cubic-bezier(.24,.76,.29,1) }

@@ -1,6 +1,39 @@
 import { expect, test } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 
+test('关闭资料再回来可以继续编辑或放弃，草稿不会显示给别人', async ({ page }) => {
+  await page.goto('/?demo=1')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('我的资料').click()
+  await button('编辑').click()
+  await page.getByLabel('昵称').fill('只是草稿')
+  await page.goBack()
+  await expect(page.locator('.identity-card')).not.toContainText('只是草稿')
+  await page.goBack()
+  await button('我的资料').click()
+  await button('继续编辑').click()
+  await expect(page.getByLabel('昵称')).toHaveValue('只是草稿')
+  await page.goBack()
+  await button('放弃修改').click()
+  await button('编辑').click()
+  await expect(page.getByLabel('昵称')).toHaveValue('沈言')
+})
+
+test('从群详情看资料后一次后退返回原面板，收窄窗口保留草稿', async ({ page }) => {
+  await page.goto('/?demo=1')
+  await page.locator('.chat-item').first().click()
+  await page.getByLabel('输入消息').fill('保留在原群')
+  await page.getByLabel('聊天详情').click()
+  await page.locator('.member-grid').getByText('林夏').click()
+  await expect(page.locator('.peer-panel')).toBeVisible()
+  await page.setViewportSize({ width: 1120, height: 760 })
+  await expect(page.locator('.conversation')).not.toBeVisible()
+  await page.goBack()
+  await expect(page.locator('.member-grid')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByLabel('输入消息')).toHaveValue('保留在原群')
+})
+
 test('正式登录路径使用独立背景文件，回执丢失后重读资料，二维码按需签发', async ({ page, baseURL }) => {
   const now = Math.floor(Date.now() / 1000)
   const profile = { id: 11, name: '测试用户', background: undefined as undefined | {file_id:string;preview_url:string} }

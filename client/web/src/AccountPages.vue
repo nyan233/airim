@@ -6,7 +6,7 @@ import { QrCode } from '@lucide/vue'
 import ContactCode from './ContactCode.vue'
 import { type ProfileCover } from './chat'
 import { State, type Contact } from './generated/contact/api_pb'
-import { profileTitles, type ProfileRoute, type ProfilePage } from './profileNavigation'
+import { profileTitles, type ProfileRoute, type ProfilePage, type TextDraft } from './profileNavigation'
 import AvatarEditor from './AvatarEditor.vue'
 import ChatPrivacy from './ChatPrivacy.vue'
 import MediaCache from './MediaCache.vue'
@@ -22,6 +22,7 @@ const emit = defineEmits<{
 }>()
 const dark = defineModel<boolean>('dark', { required: true })
 const enterSends = defineModel<boolean>('enterSends', { required: true })
+const draft = defineModel<TextDraft>('draft', { required: true })
 const { people, portrait, live } = workspace()
 const page = computed(() => props.route.page)
 const id = computed(() => props.route.id)
@@ -58,7 +59,14 @@ const remark = ref('')
 const fields = ['name','signature','mood','gender'] as const
 const form = ref({ name:'', signature:'', mood:'', gender:'' })
 const original = ref({ ...form.value })
-const editing = ref(false)
+const hasDraft = computed(() => Object.keys(draft.value).length > 0)
+function updateDraft() {
+  const changes: TextDraft = {}
+  for (const field of fields) {
+    if (form.value[field] !== original.value[field]) changes[field] = form.value[field]
+  }
+  draft.value = changes
+}
 let revision = 0
 function go(next: ProfilePage, replace = false) {
   emit('visit', next, id.value, props.route.area, replace)
@@ -106,9 +114,11 @@ watch(() => props.route, (r, old) => {
     blockedHere.value = false
   }
   if (r.page === 'background' && !wall.value) wall.value = { ...people.me.background }
-  if (r.page === 'edit' && !editing.value) {
-    for (const key of fields) form.value[key] = original.value[key] = people.me[key] || ''
-    editing.value = true
+  if (r.page === 'edit') {
+    for (const key of fields) {
+      original.value[key] = people.me[key] || ''
+      form.value[key] = draft.value[key] ?? original.value[key]
+    }
   }
   if (r.page === 'remark') remark.value = person.value?.remark ?? ''
   void refresh()
@@ -138,7 +148,7 @@ function saveText() {
       if (live) await live.editProfile(patch)
       else Object.assign(people.me, patch)
     }
-    editing.value = false
+    draft.value = {}
   }, true)
 }
 function preset(palette: string, pattern = '') {
@@ -189,11 +199,16 @@ function respond(accept: boolean) {
         <h2>{{ self ? '我' : '设置' }}</h2>
       </header>
       <div class="account-scroll">
-        <button v-for="entry in entries" :key="entry.page" class="setting" :class="{ selected: page === entry.page }"
-          @click="go(entry.page, !narrow && !(self && route.depth === 1 && page === 'profile'))">
-          <component :is="entry.icon" />{{ entry.label }}<ChevronRight v-if="narrow" class="end" />
-        </button>
+        <template v-for="entry in entries" :key="entry.page">
+          <h3 v-if="entry.page === 'defaults'" class="directory-group">聊天与隐私</h3>
+          <h3 v-if="entry.page === 'notifications'" class="directory-group">通知与通用</h3>
+          <button class="setting" :class="{ selected: page === entry.page }"
+            @click="go(entry.page, !narrow)">
+            <component :is="entry.icon" />{{ entry.label }}<ChevronRight v-if="narrow" class="end" />
+          </button>
+        </template>
         <template v-if="!self && live">
+          <h3 class="directory-group">连接与账号</h3>
           <button class="setting" @click="live.sync"><RefreshCw />{{ live.state.syncing ? '正在同步…' : '同步消息和通讯录' }}</button>
           <button class="setting signout" @click="logout">退出登录</button>
         </template>
@@ -226,6 +241,12 @@ function respond(accept: boolean) {
                 </div>
               </div>
               <p v-if="person.signature" class="profile-signature">{{ person.signature }}</p>
+              <p v-if="person.gender" class="profile-signature">性别　{{ person.gender === 'male' ? '男' : person.gender === 'female' ? '女' : '其他' }}</p>
+            </div>
+            <div class="account-block draft-prompt" v-if="me && page === 'profile' && hasDraft">
+              有未保存的修改
+              <button class="link-btn" @click="go('edit')">继续编辑</button>
+              <button class="link-btn" @click="draft = {}">放弃修改</button>
             </div>
             <div v-if="me && page === 'profile'" class="account-block">
               <button v-if="live" class="setting" @click="go('qr')"><QrCode />我的二维码<ChevronRight class="end" /></button>
@@ -252,7 +273,7 @@ function respond(accept: boolean) {
             </div>
           </template>
           <img v-else-if="page === 'portrait' || page === 'banner'" class="large-photo" :src="page === 'portrait' ? portrait(id) : person?.background?.previewUrl" alt="" />
-          <form v-else-if="page === 'edit'" class="account-block profile-form" @submit.prevent="saveText">
+          <form v-else-if="page === 'edit'" class="account-block profile-form" @input="updateDraft" @change="updateDraft" @submit.prevent="saveText">
             <label>昵称<input v-model="form.name" maxlength="32" required /></label>
             <label>性别<select v-model="form.gender"><option value="">不设置</option><option value="male">男</option><option value="female">女</option><option value="other">其他</option></select></label>
             <label>个性签名<textarea v-model="form.signature" /></label>
