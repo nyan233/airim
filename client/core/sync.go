@@ -128,124 +128,234 @@ func (r *Runtime) SendOnce(ctx context.Context, message *messagepb.SendRequest) 
 	return r.sendMessage(ctx, message, false)
 }
 
-func (r *Runtime) sendMessage(ctx context.Context, message *messagepb.SendRequest, queue bool) (*messagepb.Entry, error) {
-	key := conversationKey{peer: message.GetPeerId(), group: message.GetGroupId()}
-	if !key.valid() || message.GetContent() == nil {
+type sendID struct {
+	token string
+	conversationKey
+	id string
+}
+type sendFlight struct {
+	done    chan struct{}
+	request *clientpb.PendingSend
+	entry   *messagepb.Entry
+	err     error
+}
+
+func (r *Runtime) sendMessage(ctx context.Context, m *messagepb.SendRequest, queue bool) (*messagepb.Entry, error) {
+	key := conversationKey{peer: m.GetPeerId(), group: m.GetGroupId()}
+	if !key.valid() || m.GetContent() == nil {
 		return nil, errors.New("message requires a destination and content")
 	}
-	var entry *messagepb.Entry
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	id := m.ClientMsgId
+	if id == "" {
+		var err error
+		if id, err = newID(); err != nil {
+			return nil, err
+		}
+	}
+	p := &clientpb.PendingSend{ClientMsgId: id, PeerId: key.peer, GroupId: key.group, Kind: m.Kind, Content: m.Content}
+	return r.deliver(ctx, m.SessionToken, p, queue, false)
+}
+
+// Serialize outbox changes, never the network round trip. A foreground submit
+// and a reconnect may meet here; only the owner of the flight does the RPC.
+func (r *Runtime) deliver(ctx context.Context, expected string, p *clientpb.PendingSend, queue, replay bool) (*messagepb.Entry, error) {
+	var key sendID
+	var flight *sendFlight
+	owner := false
+	err := r.operation(ctx, func(_ context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil {
 			return err
 		}
-		if given := message.GetSessionToken(); given != "" && given != token {
+		if expected != "" && expected != token {
 			return ErrNoSession
 		}
-		id := message.GetClientMsgId()
-		if id == "" {
-			id, err = newID()
-			if err != nil {
-				return err
-			}
+		key = sendID{token, conversationKey{p.PeerId, p.GroupId}, p.ClientMsgId}
+		prior := slices.IndexFunc(state.PendingSends, func(x *clientpb.PendingSend) bool { return sameSend(x, p) })
+		if replay && prior < 0 {
+			return nil
 		}
-		pending := &clientpb.PendingSend{ClientMsgId: id, PeerId: key.peer, GroupId: key.group, Kind: message.GetKind(), Content: message.GetContent()}
-		var existing *clientpb.PendingSend
-		for _, p := range state.PendingSends {
-			if sameSend(p, pending) {
-				existing = p
-				break
-			}
+		flight = r.sending[key]
+		if prior >= 0 && (!queue || !proto.Equal(state.PendingSends[prior], p)) || flight != nil && (!queue || !proto.Equal(flight.request, p)) {
+			return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
 		}
-		if existing != nil {
-			if !queue || !proto.Equal(existing, pending) {
-				return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
-			}
-		} else if queue {
-			state.PendingSends = append(state.PendingSends, pending)
+		if flight != nil {
+			return nil
+		}
+		if queue && prior < 0 {
+			state.PendingSends = append(state.PendingSends, p)
 			if err := r.commit(state); err != nil {
 				return err
 			}
 		}
-		entry, err = r.sendPending(ctx, state, token, pending, queue)
-		return err
+		if r.sending == nil {
+			r.sending = make(map[sendID]*sendFlight)
+		}
+		r.mu.Lock()
+		if r.ctx.Err() != nil {
+			r.mu.Unlock()
+			return ErrClosed
+		}
+		r.worker.Add(1)
+		r.mu.Unlock()
+		flight = &sendFlight{request: p, done: make(chan struct{})}
+		r.sending[key] = flight
+		owner = true
+		return nil
 	})
-	return entry, err
+	if err != nil || flight == nil {
+		return nil, err
+	}
+	if !owner {
+		if replay {
+			return nil, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-flight.done:
+			return proto.CloneOf(flight.entry), flight.err
+		}
+	}
+	defer r.worker.Done()
+	defer func() {
+		r.op.Lock()
+		delete(r.sending, key)
+		close(flight.done)
+		r.op.Unlock()
+	}()
+	flight.entry, flight.err = r.sendPending(ctx, key, p, queue)
+	return flight.entry, flight.err
 }
 
-func (r *Runtime) sendPending(ctx context.Context, state *clientpb.RuntimeState, token string, pending *clientpb.PendingSend, queue bool) (*messagepb.Entry, error) {
-	request := &messagepb.SendRequest{
-		SessionToken: token,
-		PeerId:       pending.PeerId, GroupId: pending.GroupId,
-		ClientMsgId: pending.ClientMsgId,
-		Kind:        pending.Kind,
-		Content:     pending.Content,
-	}
+func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb.PendingSend, queue bool) (*messagepb.Entry, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(r.ctx, cancel)
+	defer stop()
+	request := &messagepb.SendRequest{SessionToken: key.token, PeerId: key.peer, GroupId: key.group, ClientMsgId: key.id, Kind: pending.Kind, Content: pending.Content}
 	response, err := invoke[*messagepb.MessageResponse](ctx, r, "message/Send", request)
 	entry := response.GetMessage()
-	if err != nil {
-		if queue && !definitiveFailure(err) {
-			return nil, err
-		}
-	} else {
-		if entry.GetMsgId() <= 0 || entry.GetClientMsgId() != pending.ClientMsgId {
-			return nil, errors.New("message/Send returned an invalid message")
-		}
-		conversation := conversationFor(state, conversationKey{peer: pending.PeerId, group: pending.GroupId})
-		mergeDelivered(conversation, entry)
+	if err == nil && (entry.GetMsgId() <= 0 || entry.GetClientMsgId() != key.id) {
+		err = errors.New("message/Send returned an invalid message")
 	}
-	state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool {
-		return sameSend(p, pending)
+	// A timeout retains the original request, unless sync already saw its echo.
+	// Always merge into the latest snapshot, never the copy from before the RPC.
+	result := r.operation(context.WithoutCancel(ctx), func(_ context.Context, state *clientpb.RuntimeState) error {
+		if state.GetSession().GetSessionToken() != key.token {
+			return ErrNoSession
+		}
+		chat := conversationFor(state, key.conversationKey)
+		if err != nil {
+			for _, saved := range chat.Messages {
+				if saved.SenderId == state.OwnerId && saved.ClientMsgId == key.id {
+					entry = saved
+					err = nil
+					break
+				}
+			}
+			if err != nil && queue && !definitiveFailure(err) {
+				return err
+			}
+		}
+		state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return sameSend(p, pending) })
+		if err != nil {
+			return r.reportSendFailure(state, pending, err)
+		}
+		mergeDelivered(chat, entry)
+		return r.commit(state)
 	})
-	if err != nil {
-		return nil, r.reportSendFailure(state, pending, err)
+	if result != nil {
+		return nil, result
 	}
-	return entry, r.commit(state)
+	return entry, nil
 }
 
-// Sync reconciles every server conversation with the local cache.
 func (r *Runtime) Sync(ctx context.Context) error {
 	return r.syncSession(ctx, "")
 }
 
 func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
-	return r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
-		token, err := sessionToken(state)
-		if err != nil {
-			return err
+	r.mu.Lock()
+	if r.ctx.Err() != nil {
+		r.mu.Unlock()
+		return ErrClosed
+	}
+	r.worker.Add(1)
+	defer r.worker.Done()
+	token, err := sessionToken(r.state)
+	pending := slices.Clone(r.state.PendingSends)
+	known := map[string]int64{}
+	for _, c := range r.state.Conversations {
+		if c.GroupId != "" {
+			known[c.GroupId] = c.JoinedRevision
 		}
-		if expectedToken != "" && token != expectedToken {
-			return context.Canceled
-		}
-		for _, pending := range slices.Clone(state.PendingSends) {
-			if pending.GroupId != "" && slices.ContainsFunc(state.Conversations, func(c *clientpb.ConversationState) bool { return c.GroupId == pending.GroupId && c.JoinedRevision != 0 }) {
-				continue
+	}
+	for _, p := range pending {
+		if p.GroupId != "" {
+			if _, ok := known[p.GroupId]; !ok {
+				known[p.GroupId] = 0
 			}
-			if _, err := r.sendPending(ctx, state, token, pending, true); err != nil {
-				state = r.cloneState()
-				// Definitive rejections already emitted SEND_FAILED.
-				if slices.ContainsFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return sameSend(p, pending) }) {
-					r.emitError(err)
-				}
-			}
 		}
-		return r.syncConversations(ctx, state, token)
-	})
+	}
+	r.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if expectedToken != "" && token != expectedToken {
+		return context.Canceled
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(r.ctx, cancel)
+	defer stop()
+	var groups []*clientpb.PendingSend
+	for _, p := range pending {
+		if p.GroupId != "" && known[p.GroupId] != 0 {
+			groups = append(groups, p)
+		} else {
+			r.replay(ctx, token, p)
+		}
+	}
+	return r.syncConversations(ctx, token, known, groups)
 }
 
-func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.RuntimeState, token string) error {
+func (r *Runtime) replay(ctx context.Context, token string, p *clientpb.PendingSend) {
+	if _, err := r.deliver(ctx, token, p, true, true); err != nil {
+		// Definitive rejections already emitted SEND_FAILED.
+		if slices.ContainsFunc(r.cloneState().PendingSends, func(x *clientpb.PendingSend) bool { return sameSend(x, p) }) {
+			r.emitErrorForSession(token, err)
+		}
+	}
+}
+
+func (r *Runtime) syncConversations(ctx context.Context, token string, known map[string]int64, groups []*clientpb.PendingSend) error {
 	var failures error
+	apply := func(entries []*messagepb.Conversation) error {
+		if len(entries) == 0 {
+			return nil
+		}
+		return r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+			if state.GetSession().GetSessionToken() != token {
+				return context.Canceled
+			}
+			for _, entry := range entries {
+				if err := r.reconcile(ctx, state, token, entry); err != nil {
+					failures = errors.Join(failures, err)
+					state = r.cloneState()
+				}
+			}
+			return nil
+		})
+	}
 	for after := int64(0); ; {
 		page, err := invoke[*messagepb.ListResponse](ctx, r, "message/ListConversations", &messagepb.ListRequest{SessionToken: token, AfterConversationId: after, Limit: 50})
 		if err != nil {
 			failures = errors.Join(failures, err)
 			break
 		}
-		for _, entry := range page.GetConversations() {
-			if err := r.reconcile(ctx, state, token, entry); err != nil {
-				failures = errors.Join(failures, err)
-				state = r.cloneState()
-			}
+		if err := apply(page.GetConversations()); err != nil {
+			return errors.Join(failures, err)
 		}
 		next := page.GetNextConversationId()
 		if next == 0 {
@@ -263,34 +373,45 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 		if err != nil {
 			return errors.Join(failures, err)
 		}
-		for _, entry := range page.GetConversations() {
-			if err := r.reconcile(ctx, state, token, entry); err != nil {
-				failures = errors.Join(failures, err)
-				state = r.cloneState()
-			}
+		if err := apply(page.GetConversations()); err != nil {
+			return errors.Join(failures, err)
 		}
 		for _, group := range page.Conversations {
 			active[group.GroupId] = true
 		}
 		next := page.GetNextGroupId()
 		if next == "" {
-			oldChats, oldQueue := len(state.Conversations), len(state.PendingSends)
-			state.Conversations = slices.DeleteFunc(state.Conversations, func(c *clientpb.ConversationState) bool { return c.GroupId != "" && !active[c.GroupId] })
-			state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return p.GroupId != "" && !active[p.GroupId] })
-			if oldChats != len(state.Conversations) || oldQueue != len(state.PendingSends) {
-				if err := r.commit(state); err != nil {
+			// Prune only memberships seen at the beginning of this sync. New
+			// submissions can arrive while listing pages outside the state lock.
+			for id := range active {
+				delete(known, id)
+			}
+			if len(known) > 0 {
+				if err := r.operation(ctx, func(_ context.Context, state *clientpb.RuntimeState) error {
+					if state.GetSession().GetSessionToken() != token {
+						return context.Canceled
+					}
+					oldChats, oldQueue := len(state.Conversations), len(state.PendingSends)
+					state.Conversations = slices.DeleteFunc(state.Conversations, func(c *clientpb.ConversationState) bool {
+						expected, stale := known[c.GroupId]
+						if stale && expected != c.JoinedRevision {
+							delete(known, c.GroupId)
+							return false
+						}
+						return stale
+					})
+					state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { _, stale := known[p.GroupId]; return stale })
+					if oldChats != len(state.Conversations) || oldQueue != len(state.PendingSends) {
+						return r.commit(state)
+					}
+					return nil
+				}); err != nil {
 					return errors.Join(failures, err)
 				}
 			}
-			for _, p := range slices.Clone(state.PendingSends) {
-				if p.GroupId == "" {
-					continue
-				}
-				if _, err := r.sendPending(ctx, state, token, p, true); err != nil {
-					state = r.cloneState()
-					if slices.ContainsFunc(state.PendingSends, func(v *clientpb.PendingSend) bool { return sameSend(v, p) }) {
-						r.emitError(err)
-					}
+			for _, p := range groups {
+				if active[p.GroupId] {
+					r.replay(ctx, token, p)
 				}
 			}
 			return failures

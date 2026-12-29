@@ -46,6 +46,7 @@ type Runtime struct {
 	timelineGeneration uint64
 	timelineWake       chan struct{}
 	op                 sync.Mutex
+	sending            map[sendID]*sendFlight // guarded by op
 	mu                 sync.Mutex
 	state              *clientpb.RuntimeState
 	calls              chan *clientpb.RuntimeEvent
