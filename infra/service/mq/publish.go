@@ -183,10 +183,13 @@ func checkDuplicate(queue *nsqd.Topic, existing publishLocation, msg *pb.Message
 	if err != nil {
 		return receipt{result: &pb.PublishResponse{Status: status(rpcerror.SystemError, err.Error())}}
 	}
+	out := &pb.PublishResponse{Location: &pb.Location{Topic: msg.Topic, Partition: existing.partition, Offset: existing.offset}, Duplicate: true}
 	if !bytes.Equal(messageHash(old), messageHash(msg)) {
-		return rejected(pb.ErrorCode_MQ_VERSION_CONFLICT, "event_id already has different content")
+		// Preserve the conflict. The original immutable record already exists
+		// at this location, unlike a conflict with an uncommitted publication.
+		out.Status = status(pb.ErrorCode_MQ_VERSION_CONFLICT, "event_id already has different content")
 	}
-	return receipt{result: &pb.PublishResponse{Location: &pb.Location{Topic: msg.Topic, Partition: existing.partition, Offset: existing.offset}, Duplicate: true}}
+	return receipt{result: out}
 }
 
 func (s *Server) writeLoop(part *logPartition) {

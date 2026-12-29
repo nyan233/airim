@@ -182,6 +182,17 @@ func TestSnapshotCorruptionFailsClosed(t *testing.T) {
 	}
 }
 
+func TestNotificationLogRedaction(t *testing.T) {
+	for _, topic := range []string{"message.private.push.v3", "message.group.push.v2", "syspush.push.v1"} {
+		m := &pb.Message{Topic: topic, Payload: []byte("private body")}
+		for _, attr := range eventAttrs(m, &pb.Location{}, time.Now()) {
+			if attr.Key == "body" && attr.Value.String() != "" || attr.Key == "body_encoding" && attr.Value.String() != "omitted" {
+				t.Fatal("payload exposed for", topic)
+			}
+		}
+	}
+}
+
 func TestEventLogPreview(t *testing.T) {
 	for _, b := range [][]byte{bytes.Repeat([]byte("abcd"), 200), bytes.Repeat([]byte{0, 255}, 257), []byte("cleartext")} {
 		m := &pb.Message{Payload: b, Headers: []*pb.HeaderKeyValue{{Key: "private", Value: "never-log"}}}

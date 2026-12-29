@@ -245,8 +245,8 @@ func TestPublishReopenIdempotencyAndHeaderSnapshot(t *testing.T) {
 		t.Fatalf("not deduplicated: %v", result)
 	}
 	bad, _ := s.Publish(adminCtx(t), &pb.PublishRequest{Message: &pb.Message{EventId: "A", Topic: "events", Payload: []byte("different")}})
-	if bad.Status.GetCode() != int32(pb.ErrorCode_MQ_VERSION_CONFLICT) {
-		t.Fatal("accepted conflicting event id")
+	if bad.Status.GetCode() != int32(pb.ErrorCode_MQ_VERSION_CONFLICT) || !bad.Duplicate || !proto.Equal(bad.Location, location) {
+		t.Fatal("conflicting event must retain its original committed location and return an error")
 	}
 	if s.logs["events"][0].next != 1 {
 		t.Fatal("duplicate append")

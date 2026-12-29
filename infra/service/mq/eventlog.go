@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"log/slog"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -17,6 +18,10 @@ func eventAttrs(msg *pb.Message, loc *pb.Location, started time.Time) []slog.Att
 	encoding, body := "utf8", string(prefix)
 	if !utf8.Valid(prefix) || !printable(prefix) {
 		encoding, body = "base64", base64.StdEncoding.EncodeToString(prefix)
+	}
+	if strings.HasPrefix(msg.GetTopic(), "message.") || msg.GetTopic() == "syspush.push.v1" {
+		body = ""
+		encoding = "omitted"
 	}
 	return []slog.Attr{
 		slog.String("topic", msg.GetTopic()), slog.String("event_id", msg.GetEventId()), slog.String("partition_key", msg.GetPartitionKey()), slog.Uint64("hash", msg.GetHash()),

@@ -195,6 +195,8 @@ func payloadOmission(method string, args []reflect.Value) string {
 		return "file_credentials"
 	}
 	switch method {
+	case "user.RegisterPushEndpoint", "user.UnregisterPushEndpoint", "user.BatchPushTargets", "user.ResolvePushEndpoint", "user.InvalidatePushEndpoint", "syspush.HandlePush", "mq.Publish", "mq.PublishBatch", "message.HandlePrivatePush", "message.HandleGroupPush", "mqtt.BatchPublish":
+		return "private_delivery"
 	case "admin.ListRequestTraces", "admin.QueryRequestTrace", "admin.QueryLogs", "admin.QueryRequestLogs":
 		return "observability"
 	case "admin.ManageStorage", "user.ApplyAvatarUpload", "media.PreUpload",
