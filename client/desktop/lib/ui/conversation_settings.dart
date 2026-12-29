@@ -17,9 +17,8 @@ Future<Set<String>?> showConversationSettings(
   BuildContext context,
   ChatModel model,
   ConversationState conversation,
-  Set<String> selected, {
-  bool useRootNavigator = true,
-}) => openAccountPage<Set<String>>(
+  Set<String> selected,
+) => openAccountPage<Set<String>>(
   context,
   (_) => ConversationSettings(
     model: model,

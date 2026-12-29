@@ -209,7 +209,6 @@ class _ConversationPaneState extends State<ConversationPane> {
       m,
       c,
       selectedDevices,
-      useRootNavigator: !widget.mobile,
     );
     if (mounted && identical(draft, activeDraft)) {
       setState(() {

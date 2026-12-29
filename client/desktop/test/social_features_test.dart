@@ -14,6 +14,8 @@ import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/app.dart';
 import 'package:airim_desktop/ui/contact_camera.dart';
+import 'package:airim_desktop/ui/profile_card.dart';
+import 'package:airim_desktop/ui/profile_background.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -397,6 +399,42 @@ void main() {
     expect(find.text('等待对方通过'), findsOneWidget);
     expect(find.text('发送好友申请'), findsNothing);
   });
+  desktopTest(
+    'The contact pane follows the current chat across desktop widths',
+    (t) async {
+      final core = Fixture();
+      core.snapshot.conversations.add(ConversationState(peerId: friend));
+      core.profileOverride = user.Profile(
+        id: friend,
+        name: '许杉',
+        signature: '周末去看海',
+        background: user.ProfileBackground(palette: 'blue', pattern: 'stars'),
+      );
+      await home(t, core, selected: 'p:8', size: const Size(1366, 768));
+      final input = find.byKey(const ValueKey('message-input'));
+      await t.enterText(input, '仍在原会话');
+      await tap(t, find.text('许杉').last);
+      expect(find.byType(Dialog), findsNothing);
+      final card = find.byType(ProfileCard);
+      expect(card, findsOneWidget);
+      expect(
+        t.getTopLeft(card).dx,
+        greaterThanOrEqualTo(t.getTopRight(input).dx),
+      );
+      final photo = find.descendant(of: card, matching: find.byType(Avatar));
+      expect(
+        t.getTopLeft(photo).dy - t.getBottomLeft(find.byType(ProfileBanner)).dy,
+        16,
+      );
+      await shot(t, 'peer-wide');
+      t.view.physicalSize = const Size(760, 560);
+      await t.pumpAndSettle();
+      expect(card, findsOneWidget);
+      await tap(t, find.byTooltip('关闭'));
+      expect(t.widget<TextField>(input).controller!.text, '仍在原会话');
+      expect(t.takeException(), isNull);
+    },
+  );
   desktopTest('opening and refreshing a profile updates the visible chat', (
     tester,
   ) async {

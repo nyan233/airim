@@ -24,13 +24,15 @@ class _MobileCore extends FakeCore {
   user.UpdateProfileRequest? lastEdit;
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) {
-    if (route == 'runtime/ContactProfile' && pendingProfile != null)
+    if (route == 'runtime/ContactProfile' && pendingProfile != null) {
       return pendingProfile!.future;
+    }
     if (route == 'user/UpdateProfile') {
       final patch = input as user.UpdateProfileRequest;
       lastEdit = patch;
-      if (patch.hasBackground())
+      if (patch.hasBackground()) {
         snapshot.session.profile.background = patch.background;
+      }
       return Future.value(
         user.ProfileResponse(profile: snapshot.session.profile).writeToBuffer(),
       );
