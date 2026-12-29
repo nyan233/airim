@@ -44,6 +44,12 @@ const showThread = computed(() => !narrow.value || mobileChat.value)
 const dark = ref(false)
 const enterSends = ref(true)
 const width = ref<number>()
+const viewportWidth = ref(innerWidth)
+const replaceConversation = computed(() => {
+  if (!width.value || !route.value || route.value.area !== 'peer') return false
+  const paneWidth = Math.min(360, Math.max(312, viewportWidth.value * 0.24))
+  return viewportWidth.value - width.value - 76 - paneWidth < 480
+})
 const notice = ref('')
 const titles = {
   new: '发起聊天',
@@ -111,7 +117,7 @@ function open(chat: Chat, msg?: Message) {
   active.value = chat
   if (live) live.opened(chat)
   else chat.unread = 0
-  if (narrow.value && !history.state?.airim) {
+  if (!history.state?.airim) {
     history.pushState({ airim: chat.id }, '')
   } else if (history.state?.airim) {
     history.replaceState({ airim: chat.id }, '')
@@ -131,6 +137,7 @@ function pop() {
   if (chat) active.value = chat
 }
 function viewportChanged() {
+  viewportWidth.value = innerWidth
   narrow.value = narrowScreen.matches
 }
 function latest() {
@@ -241,7 +248,7 @@ onMounted(() => {
       }
     },
   }
-  narrowScreen.addEventListener('change', viewportChanged)
+  window.addEventListener('resize', viewportChanged)
   window.addEventListener('keydown', keydown)
   window.addEventListener('popstate', pop)
   pop()
@@ -255,7 +262,7 @@ onUnmounted(() => {
   }
   const background = people.me?.background?.previewUrl
   if (!live && background?.startsWith('blob:')) URL.revokeObjectURL(background)
-  narrowScreen.removeEventListener('change', viewportChanged)
+  window.removeEventListener('resize', viewportChanged)
   clearTimeout(noticeTimer)
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('popstate', pop)
@@ -269,11 +276,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main :class="{ dark, 'mobile-chat': mobileChat, 'has-account': globalPage, 'has-peer': account && !globalPage, 'has-detail': detail }" :style="width ? { '--list-width': width + 'px' } : undefined">
+  <main :class="{ dark, 'mobile-chat': mobileChat, 'has-account': globalPage, 'has-peer': account && !globalPage,
+    'has-detail': detail, 'replace-conversation': replaceConversation }" :style="width ? { '--list-width': width + 'px' } : undefined">
     <ChatList
       ref="list"
       :chats="ordered"
       :active="showThread && active ? active.id : ''"
+      :area="route?.area"
       :dark="dark"
       @open="open"
       @theme="dark = !dark"

@@ -29,6 +29,8 @@
   "profileDiscard": "放弃修改",
   "profileContinue": "继续编辑",
   "appearanceTitle": "外观",
+  "systemAppearance": "跟随系统",
+  "syncCompleted": "消息和通讯录已同步",
   "profileEdit": "编辑",
   "profileSave": "保存",
   "profilePhoto": "选择照片",

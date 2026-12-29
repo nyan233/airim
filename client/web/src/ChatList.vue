@@ -25,7 +25,9 @@ const props = defineProps<{
   chats: Chat[]
   active: string
   dark: boolean
+  area?: 'self' | 'settings' | 'peer'
 }>()
+const browsing = computed(() => !props.area || props.area === 'peer')
 
 const emit = defineEmits<{
   open: [chat: Chat, message?: Message]
@@ -102,14 +104,14 @@ defineExpose({ focusSearch, switchMode })
 
 <template>
   <nav class="rail" aria-label="主导航">
-    <button class="profile" title="我的资料" aria-label="我的资料" @click="emit('dialog', 'profile')">
+    <button class="profile" :class="{selected: area === 'self'}" title="我的资料" aria-label="我的资料" @click="emit('dialog', 'profile')">
       <img class="avatar" :src="portrait('me')" alt="" />
       <i v-if="!live || live.state.connected" class="presence" />
     </button>
     <div class="rail-main">
       <button
         class="rail-btn"
-        :class="{ selected: mode === '聊天' }"
+        :class="{ selected: browsing && mode === '聊天' }"
         title="聊天"
         aria-label="聊天"
         @click="switchMode('聊天')"
@@ -132,7 +134,7 @@ defineExpose({ focusSearch, switchMode })
       </button>
       <button
         class="rail-btn"
-        :class="{ selected: mode === '通讯录' }"
+        :class="{ selected: browsing && mode === '通讯录' }"
         title="通讯录"
         aria-label="通讯录"
         @click="switchMode('通讯录')"
@@ -148,7 +150,7 @@ defineExpose({ focusSearch, switchMode })
       <button
         v-if="!live"
         class="rail-btn"
-        :class="{ selected: mode === '机器人' }"
+        :class="{ selected: browsing && mode === '机器人' }"
         title="机器人"
         aria-label="机器人"
         @click="switchMode('机器人')"
@@ -171,7 +173,7 @@ defineExpose({ focusSearch, switchMode })
         <Sun v-if="dark" />
         <Moon v-else />
       </button>
-      <button class="rail-btn" title="设置" aria-label="设置" @click="emit('dialog', 'settings')">
+      <button class="rail-btn" :class="{selected: area === 'settings'}" title="设置" aria-label="设置" @click="emit('dialog', 'settings')">
         <Settings />
       </button>
     </div>

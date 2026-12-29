@@ -12,7 +12,8 @@ main.has-account > :is(.index,.resizer,.conversation,.welcome,.details) { displa
 .account-directory .account-scroll { padding:12px }
 .directory-group { color:var(--secondary); font-size:13px; margin:20px 12px 8px }
 .draft-prompt { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
-.account-directory .setting > svg:first-child { padding:6px; width:32px; height:32px; background:color-mix(in srgb,currentColor 10%,transparent); border-radius:10px }
+.account-pages .account-directory .setting > svg:first-child { padding:6px; width:32px; height:32px; background:color-mix(in srgb,currentColor 10%,transparent); border-radius:10px }
+.rail .profile.selected { box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--brand); border-radius:11px }
 .account-directory .setting:has(.lucide-ban) > svg:first-child { color:var(--red) }
 .account-directory .setting:has(.lucide-bell) > svg:first-child { color:#d8952a }
 .account-directory .setting:has(.lucide-palette) > svg:first-child { color:#9764d1 }
@@ -57,6 +58,8 @@ main.has-account > :is(.index,.resizer,.conversation,.welcome,.details) { displa
   .account-page,.account-directory,main.has-detail .details { animation: account-entry .18s ease-out }
   @keyframes account-entry { from { transform:translateX(22px); opacity:.4 } }
 }
+main.replace-conversation > :is(.conversation,.welcome) { display:none }
+main.replace-conversation :is(.details,.account-pages.peer-panel) { flex:1; width:auto }
 @media (max-width:1180px) {
   main:is(.has-detail,.has-peer) > :is(.conversation,.welcome) { display:none }
   main.has-detail .details,.account-pages.peer-panel { position:relative; width:auto; flex:1; box-shadow:none }

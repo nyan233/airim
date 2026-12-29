@@ -28,6 +28,8 @@ test('从群详情看资料后一次后退返回原面板，收窄窗口保留�
   await expect(page.locator('.peer-panel')).toBeVisible()
   await page.setViewportSize({ width: 1120, height: 760 })
   await expect(page.locator('.conversation')).not.toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.identity-line')).toContainText('林夏')
   await page.goBack()
   await expect(page.locator('.member-grid')).toBeVisible()
   await page.goBack()

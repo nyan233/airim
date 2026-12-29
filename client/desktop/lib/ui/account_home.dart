@@ -366,7 +366,7 @@ class SettingsDirectory extends StatelessWidget {
                 trailing: current(switch (appearance!.mode) {
                   ThemeMode.light => l.lightMode,
                   ThemeMode.dark => l.darkMode,
-                  ThemeMode.system => l.systemLanguage,
+                  ThemeMode.system => l.systemAppearance,
                 }),
                 tint: Colors.deepPurpleAccent,
               ),
@@ -407,7 +407,9 @@ class SettingsDirectory extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        m.error == null ? l.ok : l.errorText(m.error!),
+                        m.error == null
+                            ? l.syncCompleted
+                            : l.errorText(m.error!),
                       ),
                     ),
                   );
@@ -456,7 +458,7 @@ Future<void> showAppearance(BuildContext context) async {
       title: Text(l.appearanceTitle),
       children: [
         for (final (mode, name) in [
-          (ThemeMode.system, l.systemLanguage),
+          (ThemeMode.system, l.systemAppearance),
           (ThemeMode.light, l.lightMode),
           (ThemeMode.dark, l.darkMode),
         ])

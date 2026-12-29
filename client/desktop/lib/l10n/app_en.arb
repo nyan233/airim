@@ -29,6 +29,8 @@
   "profileDiscard": "Discard changes",
   "profileContinue": "Continue editing",
   "appearanceTitle": "Appearance",
+  "systemAppearance": "System",
+  "syncCompleted": "Messages and contacts synced",
   "profileEdit": "Edit",
   "profileSave": "Save",
   "profilePhoto": "Choose photo",
