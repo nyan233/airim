@@ -6,6 +6,9 @@ plugins {
 
 val clientDir = layout.projectDirectory.dir("../../..")
 val airimLibraries = layout.buildDirectory.dir("generated/airim/jniLibs")
+val airimAbis = mapOf("android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
+val targetPlatforms = providers.gradleProperty("target-platform").orNull?.split(",")
+val splitPerAbi = providers.gradleProperty("split-per-abi").orNull.toBoolean()
 
 abstract class BuildAirimNative : Exec() {
     @get:OutputDirectory
@@ -26,11 +29,23 @@ android {
         applicationId = "io.airim.airimDesktop"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
-        ndk {
-            abiFilters += setOf("arm64-v8a", "x86_64")
+        // Flutter configures splits. AGP rejects using ndk.abiFilters alongside them.
+        if (splitPerAbi) {
+            require(targetPlatforms?.all { it in airimAbis } == true) {
+                "AirIM APK splits require --target-platform=android-arm64,android-x64"
+            }
+        } else {
+            val abis = targetPlatforms?.mapNotNull(airimAbis::get) ?: airimAbis.values
+            require(abis.isNotEmpty()) { "AirIM requires android-arm64 or android-x64" }
+            ndk.abiFilters.addAll(abis)
         }
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // A smaller download costs an extra extracted copy of the native libraries on device.
+    if (providers.environmentVariable("AIRIM_COMPRESS_APK").orNull == "1") {
+        packaging.jniLibs.useLegacyPackaging = true
     }
 
     buildTypes {

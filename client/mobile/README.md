@@ -24,14 +24,24 @@
 cd client/desktop
 flutter pub get
 bash tool/build_android.sh
-# 输出：build/app/outputs/flutter-apk/app-release.apk
-# Android Studio / 已启动的模拟器也可以直接：
+# 开发时也可以连接设备直接运行
 flutter run -d <device-id>
 ```
 
-Gradle 自动调用 `client/mobile/build-android.sh` 构建并打包 arm64-v8a 和 x86_64 的 Go 动态库，使用 16 KiB 页对齐。当前 release APK 使用本地调试签名便于安装；正式分发前应配置自己的发布签名。Android 禁用应用数据云备份及设备迁移，以避免复制会话状态与设备密钥。
+脚本和移动端 CI 默认按 CPU 架构生成独立 APK。在 `build/app/outputs/flutter-apk/` 里选一个安装即可。用 `adb -s <device-id> shell getprop ro.product.cpu.abi` 查询设备架构。
 
-在 Windows 上，Gradle 改用 `client/mobile/build-android.ps1` 构建相同的 Go 动态库；在 `client/desktop/` 运行 `flutter build apk --release --target-platform android-arm64,android-x64` 即可。需先安装 Android SDK、NDK 和 JDK 21，并让 `flutter`、`go` 可在 PATH 中找到。
+| 设备架构 | 输出文件 | CI 下载项 |
+| --- | --- | --- |
+| `arm64-v8a`（常见 Android 手机） | `app-arm64-v8a-release.apk` | `airim-android-arm64-v8a` |
+| `x86_64`（部分模拟器） | `app-x86_64-release.apk` | `airim-android-x86_64` |
+
+Windows 在 `client/desktop/` 下执行 `flutter build apk --release --split-per-abi --target-platform=android-arm64,android-x64`。如果只需要 ARM64，可用 `flutter build apk --release --target-platform=android-arm64`，输出为单架构的 `app-release.apk`。直接使用 `--split-per-abi` 时请显式指定以上支持的架构，Go 核心没有 32 位版本。
+
+需要一个包兼容两种架构时，运行 `bash tool/build_android.sh --universal`，或在 Windows 的双架构命令中去掉 `--split-per-abi`，输出为 `app-release.apk`。分包与通用包使用相同的构建号，便于本地同签名覆盖安装。切换构建方式后按本次命令的输出文件名取包，目录里可能还留有旧包。
+
+默认 APK 里的原生库可直接加载。优先缩小下载文件时可运行 `AIRIM_COMPRESS_APK=1 bash tool/build_android.sh`。PowerShell 在构建前设置 `$env:AIRIM_COMPRESS_APK='1'`，完成后用 `Remove-Item Env:AIRIM_COMPRESS_APK` 恢复默认。压缩版的文件名相同，安装时 Android 会额外解压一份原生库，设备存储紧张时推荐默认分包。
+
+Gradle 在 Linux 和 macOS 调用 `client/mobile/build-android.sh`，在 Windows 调用 `client/mobile/build-android.ps1`，Go 动态库使用 16 KiB 页对齐。当前 release APK 使用本地调试签名便于安装，正式分发前应配置自己的发布签名。Android 禁用应用数据云备份及设备迁移，以避免复制会话状态与设备密钥。
 
 Android 和 iOS 使用 Flutter `video_player` 播放下载后的音视频文件。Android 由 Media3 ExoPlayer 解码，iOS 由 AVFoundation 播放。Windows、macOS 和 Linux 继续使用 `media_kit`。
 
