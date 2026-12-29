@@ -36,8 +36,10 @@ function person(profile: Profile): Person {
     updatedAt: profile.updatedAt,
     backgroundUpdatedAt: profile.backgroundUpdatedAt,
     background: profile.background && {
-      palette: profile.background.palette, pattern: profile.background.pattern,
-      fileId: profile.background.fileId, previewUrl: publicThumbnail(profile.background.previewUrl),
+      palette: profile.background.palette,
+      pattern: profile.background.pattern,
+      fileId: profile.background.fileId,
+      previewUrl: publicThumbnail(profile.background.previewUrl),
     },
     avatar: profile.avatarUrl,
   }
@@ -66,6 +68,7 @@ export class LiveSession {
   readonly media: MediaTransfer
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('airim-session')
+  private readonly speakers = new Map<string, string>()
   private readonly profiles = new Set<string>()
   private readonly profileQueue: string[] = []
   private resolvingProfiles = false
@@ -300,8 +303,12 @@ export class LiveSession {
       const source = rows.get(chat.id)
       const current = chat.group?.self?.joinedRevision
       const conversation = current && source?.joinedRevision !== current ? undefined : source
-      for (const m of conversation?.messages ?? [])
-        if (m.senderId !== snapshot.ownerId) this.ensurePerson(String(m.senderId))
+      for (const m of conversation?.messages ?? []) {
+        if (m.senderId === snapshot.ownerId) continue
+        const id = String(m.senderId)
+        if (chat.groupId) this.state.people[id] ??= { name: '用户 ' + id }
+        else this.ensurePerson(id)
+      }
       reconcile(
         chat,
         snapshot.ownerId,
@@ -310,6 +317,7 @@ export class LiveSession {
           ? []
           : snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
       )
+      if (chat.groupId && chat.opened) void this.resolveSpeakers(chat)
     }
     this.state.chats = [...byId.values()].filter(
       (c) => c.groupId || peers.has(c.id) || c.messages.length || c.draft,
@@ -347,9 +355,14 @@ export class LiveSession {
   }
   private acceptProfile(id: string, profile: Profile) {
     const target = this.state.people[id]
-    if (this.stopped || !target || profile.id !== (id === 'me' ? this.state.owner : BigInt(id)) ||
-        (target.updatedAt ?? 0n) > profile.updatedAt ||
-        (target.backgroundUpdatedAt ?? 0n) > profile.backgroundUpdatedAt) return
+    if (
+      this.stopped ||
+      !target ||
+      profile.id !== (id === 'me' ? this.state.owner : BigInt(id)) ||
+      (target.updatedAt ?? 0n) > profile.updatedAt ||
+      (target.backgroundUpdatedAt ?? 0n) > profile.backgroundUpdatedAt
+    )
+      return
     Object.assign(target, person(profile))
     const chat = this.state.chats.find((c) => c.id === id)
     if (chat) chat.name = target.remark || target.name
@@ -372,13 +385,26 @@ export class LiveSession {
 
   async myCode(refresh: boolean) {
     const { code } = await this.core.rpc(user.method.issueContactQR, { refresh })
-    if (this.stopped || !code || code.userId !== this.state.owner || !code.proof.length ||
-        !code.issuer || code.purpose !== 'airim.contact' || Number(code.expiresAt) * 1000 <= Date.now())
+    if (
+      this.stopped ||
+      !code ||
+      code.userId !== this.state.owner ||
+      !code.proof.length ||
+      !code.issuer ||
+      code.purpose !== 'airim.contact' ||
+      Number(code.expiresAt) * 1000 <= Date.now()
+    )
       throw new Error('个人二维码不可用，请重试')
     return { bytes: toBinary(ContactQRCodeSchema, code), expires: Number(code.expiresAt) * 1000 }
   }
 
-  async editProfile(patch: { name?: string; signature?: string; mood?: string; gender?: string; background?: ProfileCover }) {
+  async editProfile(patch: {
+    name?: string
+    signature?: string
+    mood?: string
+    gender?: string
+    background?: ProfileCover
+  }) {
     this.acceptProfile('me', await this.core.profile(patch))
   }
 
@@ -390,17 +416,30 @@ export class LiveSession {
       const fresh = await this.core.profile().catch(() => undefined)
       if (fresh) this.acceptProfile('me', fresh)
       const b = fresh?.background
-      if (!b || b.fileId !== (background.fileId || '') || b.palette !== (background.palette || '') ||
-          b.pattern !== (background.pattern || '') || (background.fileId && !b.previewUrl)) throw error
+      if (
+        !b ||
+        b.fileId !== (background.fileId || '') ||
+        b.palette !== (background.palette || '') ||
+        b.pattern !== (background.pattern || '') ||
+        (background.fileId && !b.previewUrl)
+      )
+        throw error
     }
   }
 
   async uploadBackground(png: Blob, requestId: string, progress: (ratio: number) => void) {
     const file = new File([png], 'background.png', { type: 'image/png' })
-    const id = await upload(this.core, file, requestId, file.type, (n) => {
-      progress(n / file.size)
-      return !this.stopped
-    }, 'profile_background')
+    const id = await upload(
+      this.core,
+      file,
+      requestId,
+      file.type,
+      (n) => {
+        progress(n / file.size)
+        return !this.stopped
+      },
+      'profile_background',
+    )
     if (!id || this.stopped) throw new Error('上传已取消')
     return id
   }
@@ -481,10 +520,40 @@ export class LiveSession {
     await this.core.contacts()
     this.refresh()
   }
+  private async resolveSpeakers(chat: Chat) {
+    if (!chat.group?.self) return
+    const ids = [
+      ...new Set(
+        chat.messages
+          .slice(-100)
+          .filter((m) => m.from !== 'me')
+          .map((m) => BigInt(m.from)),
+      ),
+    ]
+    if (!ids.length) return
+    const revision = chat.group.revision
+    const key = [revision, ...ids].join(',')
+    if (this.speakers.get(chat.id) === key) return
+    this.speakers.set(chat.id, key)
+    try {
+      const page = await this.groupActions.lookup(chat, ids)
+      if (this.stopped || this.speakers.get(chat.id) !== key || chat.group?.revision !== revision) return
+      chat.cards = Object.fromEntries(page.members.map((m) => [String(m.userId), m.card]))
+      for (const m of page.members) {
+        const p = this.state.people[String(m.userId)]
+        if (p && !p.friend && m.name) Object.assign(p, { name: m.name, avatar: m.avatarUrl, isBot: m.isBot })
+      }
+    } catch {
+      if (this.speakers.get(chat.id) === key) this.speakers.delete(chat.id)
+    }
+  }
   opened(chat: Chat) {
     chat.opened = true
     if (chat.groupId) {
-      void this.groupActions.load(chat).catch(this.report)
+      void this.groupActions
+        .load(chat)
+        .then(() => this.resolveSpeakers(chat))
+        .catch(this.report)
       if (
         !this.core.state.conversations.some(
           (c) => c.groupId === chat.groupId && c.joinedRevision === chat.group?.self?.joinedRevision,
@@ -523,6 +592,7 @@ export class LiveSession {
         if (chat.group?.self?.joinedRevision && chat.group.self.joinedRevision !== g.self?.joinedRevision) {
           chat.files.forEach(release)
           chat.messages.forEach((m) => release(m.attachment))
+          chat.cards = undefined
           chat.mentions = undefined
           Object.assign(chat, newGroup(id, g.name, []))
           releaseAvatar(chat)
@@ -535,6 +605,7 @@ export class LiveSession {
     } while (afterGroupId)
     for (const previous of this.state.chats) {
       if (previous.groupId && !chats.includes(previous)) {
+        this.speakers.delete(previous.id)
         previous.group = undefined
         releaseAvatar(previous)
         previous.files.forEach(release)

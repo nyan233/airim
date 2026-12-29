@@ -35,7 +35,7 @@ const emit = defineEmits<{
 }>()
 const feed = ref<HTMLElement>()
 const composer = ref<InstanceType<typeof Composer>>()
-const panel = computed({ get: () => props.panel, set: value => emit('panel', value) })
+const panel = computed({ get: () => props.panel, set: (value) => emit('panel', value) })
 const targetMember = ref<string>()
 const groupPhoto = ref(false)
 function showGroup(target?: string, photo = false) {
@@ -316,7 +316,10 @@ watch(
       })
   },
 )
-watch(() => props.covered, () => nextTick(markVisible))
+watch(
+  () => props.covered,
+  () => nextTick(markVisible),
+)
 onMounted(() => {
   bottom()
   window.addEventListener('focus', markVisible)
@@ -343,7 +346,15 @@ onUnmounted(() => {
       <button v-if="live && chat.groupId" aria-label="查看群头像" @click="showGroup(undefined, true)">
         <img class="avatar" :src="portrait(chat.id)" alt="群头像" />
       </button>
-      <button class="conversation-title" aria-label="查看会话信息" @click="isGroup || chat.kind === 'bot' || people[chat.id]?.isBot ? togglePanel('details') : emit('profile', chat.id)">
+      <button
+        class="conversation-title"
+        aria-label="查看会话信息"
+        @click="
+          isGroup || chat.kind === 'bot' || people[chat.id]?.isBot
+            ? togglePanel('details')
+            : emit('profile', chat.id)
+        "
+      >
         <span class="topic">
           <strong class="truncate">{{ chat.name }}</strong>
           <BellOff v-if="chat.muted" :size="15" />
@@ -387,7 +398,11 @@ onUnmounted(() => {
 
     <div ref="feed" class="feed" role="log" aria-label="聊天消息" @scroll="keepPosition">
       <div class="history">
-        <div v-if="!chat.messages.length" class="empty">还没有消息，打个招呼吧</div>
+        <div v-if="!chat.messages.length" class="empty">
+          {{
+            chat.group?.self?.joinedAfterMsgId ? '你已加入群聊，仅可查看入群后的消息' : '还没有消息，打个招呼吧'
+          }}
+        </div>
         <div v-else class="date-label" :class="{ today: chat.messages[0].time.includes(':') }">
           <span>{{ chat.messages[0].time.includes(':') ? '今天' : chat.messages[0].time }}</span>
         </div>
@@ -430,7 +445,7 @@ onUnmounted(() => {
             </button>
             <div class="message-body">
               <div v-if="m.from !== 'me' && groupStart(m, i)" class="byline">
-                <span v-if="isGroup">{{ people[m.from].name }}</span>
+                <span v-if="isGroup">{{ chat.cards?.[m.from] || people[m.from].name }}</span>
                 <LockKeyhole v-if="m.encrypted" class="private-mark" :size="13" role="img" aria-label="私密" />
                 <time v-if="m.time.includes(':')">{{ m.time }}</time>
               </div>
@@ -557,6 +572,15 @@ onUnmounted(() => {
             </div>
           </article>
         </template>
+        <div
+          v-if="
+            chat.group?.self?.joinedAfterMsgId &&
+            chat.messages.at(-1)?.remoteId === chat.group.self.joinedAfterMsgId
+          "
+          class="notice"
+        >
+          以上为入群前的消息
+        </div>
       </div>
     </div>
     <button v-if="mentions.length" class="mention-jump" @click="jump(mentions[0].id)">

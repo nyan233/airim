@@ -136,7 +136,7 @@ func (s *Server) LookupMembers(ctx context.Context, r *pb.LookupRequest) (*pb.Me
 		return nil, err
 	}
 	res, err := s.lookup(ctx, r.GetGroupId(), uid, r.GetUserIds(), false)
-	if err == nil && len(r.UserIds) == 1 {
+	if err == nil && len(res.Members) > 0 {
 		s.enrich(ctx, res)
 	}
 	return res, err

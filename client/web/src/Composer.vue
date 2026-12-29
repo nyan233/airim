@@ -74,7 +74,7 @@ function queryMembers() {
             id: String(m.userId),
             label: memberName(m),
             role: roleName(m.role),
-            avatar: m.avatarUrl || portrait(String(m.userId)),
+            avatar: m.avatarUrl || (people[String(m.userId)]?.avatar ? portrait(String(m.userId)) : ''),
           }))
       } else
         rows = chat.members
@@ -223,7 +223,9 @@ defineExpose({ focus: () => editor.value?.focus() })
           @mousedown.prevent
           @click="choose(m)"
         >
-          <img class="avatar" :src="m.avatar" alt="" /><span class="truncate">{{ m.label }}</span
+          <img v-if="m.avatar" class="avatar" :src="m.avatar" alt="" />
+          <span v-else class="initial" aria-hidden="true">{{ Array.from(m.label)[0] }}</span>
+          <span class="truncate">{{ m.label }}</span
           ><small>{{ m.id }} {{ m.role }}</small>
         </button>
       </div>
@@ -314,6 +316,16 @@ defineExpose({ focus: () => editor.value?.focus() })
 }
 .mentions button {
   min-height: 44px;
+}
+.mentions .initial {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--strong-mint);
+  color: var(--brand);
+  border-radius: 9px;
 }
 .mentions small {
   margin-left: auto;

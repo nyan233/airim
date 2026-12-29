@@ -76,6 +76,34 @@ class _ConversationPaneState extends State<ConversationPane> {
       widget.draftController ?? _localDraft;
   final focus = FocusNode();
   final feed = ScrollController();
+  Map<Int64, group.Member> _speakers = {};
+  Object? _speakerKey;
+  Future<void> _loadSpeakers() async {
+    if (c.groupId.isEmpty || c.messages.isEmpty) return;
+    final model = m;
+    final id = c.groupId;
+    final revision = m.room(id)?.revision;
+    final visible = c.messages.reversed
+        .take(100)
+        .map((e) => e.senderId)
+        .where((uid) => uid != model.myId)
+        .toSet();
+    final key = (model.myId, id, revision, visible.join(','));
+    if (key == _speakerKey) return;
+    _speakerKey = key;
+    if (visible.isEmpty) return;
+    try {
+      final result = await model.lookupMembers(id, visible);
+      if (!mounted || m != model || _speakerKey != key || c.groupId != id) {
+        return;
+      }
+      setState(() => _speakers = {for (final p in result) p.userId: p});
+    } catch (_) {
+      // A failed profile load must not block reading the chat.
+      if (key == _speakerKey) _speakerKey = null;
+    }
+  }
+
   final _viewport = GlobalKey();
   final _rendered = <Int64, BuildContext>{};
   Timer? _readTimer, _highlightTimer;
@@ -197,6 +225,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   void initState() {
     super.initState();
     focus.onKeyEvent = _memberKeys;
+    unawaited(_loadSpeakers());
     feed.addListener(_scheduleRead);
     unawaited(loadPrivacy());
   }
@@ -204,6 +233,12 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void didUpdateWidget(ConversationPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.model != m || oldWidget.conversation.groupId != c.groupId) {
+      _speakers = {};
+      _speakerKey = null;
+      _rendered.clear();
+    }
+    unawaited(_loadSpeakers());
     if (oldWidget.model != m ||
         oldWidget.conversation.peerId != c.peerId ||
         oldWidget.conversation.groupId != c.groupId ||
@@ -835,7 +870,9 @@ class _ConversationPaneState extends State<ConversationPane> {
               child: messages.isEmpty
                   ? Center(
                       child: Text(
-                        context.l10n.greet,
+                        c.joinedAfterMsgId > Int64.ZERO
+                            ? context.l10n.roomAfter
+                            : context.l10n.greet,
                         style: TextStyle(
                           color: context.air.muted,
                           fontSize: 13,
@@ -1598,8 +1635,11 @@ class _ConversationPaneState extends State<ConversationPane> {
         ),
       );
     }
+    final member = _speakers[e.senderId];
     final name = mine
         ? m.myName
+        : member != null
+        ? groupLabel(member)
         : m.profiles['${e.senderId}']?.name ??
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
@@ -1625,6 +1665,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                 size: avatarSize,
                 url: mine
                     ? m.state.session.profile.avatarUrl
+                    : member?.avatarUrl.isNotEmpty == true
+                    ? member!.avatarUrl
                     : m.profiles['${e.senderId}']?.avatarUrl,
               ),
             ),
