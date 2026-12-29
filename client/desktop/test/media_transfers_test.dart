@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:airim_desktop/core/client_issue.dart';
+import 'package:airim_desktop/core/media_cache.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
@@ -98,6 +99,50 @@ class MediaCore implements ClientCore {
 }
 
 void main() {
+  test(
+    'clearing a category stops its in-flight file from being published',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('airim-clear-test-');
+      addTearDown(() => dir.delete(recursive: true));
+      final transfer = MediaTransfers(
+        MediaCore(),
+        RuntimeState.new,
+        () async => dir,
+      );
+      final conversation = ConversationState(peerId: Int64(2));
+      final entry = msg.Entry(msgId: Int64.ONE);
+      final attachment = Attachment(
+        resourceId: fileId,
+        filename: 'record.bin',
+        mime: 'audio/ogg',
+        size: 3,
+        kind: msg.Kind.KIND_AUDIO,
+      );
+      late Future<int> clearing;
+      await expectLater(
+        transfer.download(
+          conversation,
+          entry,
+          attachment,
+          progress: (_) {
+            clearing = transfer.cache.clear({CacheKind.audio});
+          },
+        ),
+        throwsA(ClientIssue.downloadIncomplete),
+      );
+      expect(await clearing, 0);
+      expect(
+        await dir.list(recursive: true).where((e) => e is File).isEmpty,
+        isTrue,
+      );
+      await transfer.download(conversation, entry, attachment);
+      expect((await transfer.cache.usage())[CacheKind.audio], (
+        count: 1,
+        bytes: 3,
+      ));
+    },
+  );
+
   test(
     'Chat cache checks the grant, owner and digest even at the 5 MiB limit',
     () async {

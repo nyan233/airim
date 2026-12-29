@@ -11,12 +11,14 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/chat_model.dart';
+import '../core/media_cache.dart';
 import '../core/media_transfers.dart';
 import '../core/social.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'chat_image_viewer.dart';
+import 'chat_thumbnail.dart';
 import 'contact_profile.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
@@ -303,6 +305,8 @@ class AttachmentBubble extends StatefulWidget {
 }
 
 class _AttachmentBubbleState extends State<AttachmentBubble> {
+  late final storage = widget.model.media.cache;
+  bool previewCleared = false;
   Attachment? attachment;
   File? file;
   Uint8List? image;
@@ -313,7 +317,20 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   @override
   void initState() {
     super.initState();
+    storage.addListener(cacheCleared);
     load();
+  }
+
+  void cacheCleared() {
+    if (widget.privateAttachment != null) return;
+    final removed = storage.cleared;
+    setState(() {
+      if (removed.contains(CacheKind.thumbnail)) previewCleared = true;
+      if (removed.contains(CacheKind.image) &&
+          widget.entry.kind == msg.Kind.KIND_IMAGE) {
+        file = null;
+      }
+    });
   }
 
   Future<void> cleanPrivate(File? value) async {
@@ -329,6 +346,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
 
   @override
   void dispose() {
+    storage.removeListener(cacheCleared);
     final route = viewer;
     if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -340,7 +358,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   Future<void> load() async {
+    final imageVersion = storage.version(CacheKind.image);
     setState(() {
+      previewCleared = false;
       loading = true;
       progress = null;
       error = null;
@@ -359,7 +379,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         );
         if (!mounted) return;
         attachment = result.attachment;
-        file = result.original;
+        if (imageVersion == storage.version(CacheKind.image)) {
+          file = result.original;
+        }
         return;
       }
       attachment = value;
@@ -484,7 +506,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   }
 
   ImageProvider? thumbnail(Attachment a) {
-    if (a.key != null || a.thumbnailUrl.isEmpty) return null;
+    if (previewCleared || a.key != null || a.thumbnailUrl.isEmpty) return null;
     final uri = Uri.tryParse(a.thumbnailUrl);
     if (uri == null ||
         !['https', 'http'].contains(uri.scheme) ||
@@ -494,7 +516,8 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         uri.hasFragment) {
       return null;
     }
-    return ProxyScope.publicImage(context, a.thumbnailUrl, uri);
+    final source = ProxyScope.publicImage(context, a.thumbnailUrl, uri);
+    return source == null ? null : ChatThumbnail(storage, source, uri);
   }
 
   Widget videoThumbnail(Attachment a) {
@@ -538,12 +561,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         : (screen.height * .55 - 145).clamp(270.0, 400.0);
     final local = a == null ? null : originalProvider(a);
     final provider = local != null
-        ? ResizeImage(
-            local,
-            width: 600,
-            height: 600,
-            policy: ResizeImagePolicy.fit,
-          )
+        ? chatPhoto(local)
         : a == null
         ? null
         : thumbnail(a);
@@ -589,7 +607,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                         width: 96,
                         height: 88,
                         child: Icon(
-                          a.thumbnailUrl.isEmpty
+                          previewCleared || a.thumbnailUrl.isEmpty
                               ? Icons.image_outlined
                               : Icons.broken_image_outlined,
                           color: context.air.muted,
@@ -606,7 +624,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                           image: provider,
                           fit: BoxFit.contain,
                           excludeFromSemantics: true,
-                          gaplessPlayback: true,
+                          gaplessPlayback: false,
                           frameBuilder: (_, child, frame, _) {
                             if (frame != null || local != null) return child;
                             return transferring

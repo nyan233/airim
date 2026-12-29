@@ -16,6 +16,7 @@ import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
 import 'appearance.dart';
 import 'language.dart';
+import 'media_cache_dialog.dart';
 import 'mobile_shell.dart';
 import 'proxy_dialog.dart';
 import 'proxy_scope.dart';
@@ -261,7 +262,9 @@ class _ChatShellState extends State<_DesktopChatShell>
                               tooltip: context.l10n.settings,
                               icon: const Icon(LucideIcons.settings, size: 22),
                               onSelected: (value) {
-                                if (value == 'proxy') {
+                                if (value == 'mediaCache') {
+                                  showMediaCache(context, m.media.cache);
+                                } else if (value == 'proxy') {
                                   showProxySettings(context);
                                 } else if (value == 'videoSettings') {
                                   showCallSettings(context, m.calls.settings);
@@ -304,6 +307,10 @@ class _ChatShellState extends State<_DesktopChatShell>
                                 PopupMenuItem(
                                   value: 'sync',
                                   child: Text(context.l10n.reconnect),
+                                ),
+                                PopupMenuItem(
+                                  value: 'mediaCache',
+                                  child: Text(context.l10n.mediaCache),
                                 ),
                                 PopupMenuItem(
                                   value: 'videoSettings',

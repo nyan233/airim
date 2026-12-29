@@ -12,6 +12,7 @@ import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
 import 'appearance.dart';
 import 'language.dart';
+import 'media_cache_dialog.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
@@ -379,6 +380,11 @@ class _MobileHomeState extends State<_MobileHome> {
               title: Text(context.l10n.language),
               onTap: () => chooseLanguage(context),
             ),
+          ListTile(
+            leading: const Icon(Icons.storage_rounded),
+            title: Text(context.l10n.mediaCache),
+            onTap: () => showMediaCache(context, model.media.cache),
+          ),
           if (widget.switchAccount != null)
             ListTile(
               leading: const Icon(Icons.switch_account_outlined),

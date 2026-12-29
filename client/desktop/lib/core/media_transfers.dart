@@ -11,6 +11,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/media/api.pb.dart' as media;
 import '../generated/message/api.pb.dart' as msg;
 import 'client_issue.dart';
+import 'media_cache.dart';
 import 'native_core.dart';
 
 String newMessageId() => List.generate(
@@ -21,7 +22,9 @@ String fileSize(int bytes) => bytes < 1024
     ? '$bytes B'
     : bytes < 1048576
     ? '${(bytes / 1024).toStringAsFixed(1)} KB'
-    : '${(bytes / 1048576).toStringAsFixed(1)} MB';
+    : bytes < 1073741824
+    ? '${(bytes / 1048576).toStringAsFixed(1)} MB'
+    : '${(bytes / 1073741824).toStringAsFixed(2)} GB';
 String fileMime(String path) =>
     const {
       'jpg': 'image/jpeg',
@@ -159,12 +162,36 @@ class MediaTransfers {
   final Future<Directory> Function() directory;
   final Map<(_Owner, Int64, String, Int64, String), Future<File>> _downloads =
       {};
-  MediaTransfers(this.core, this.state, this.directory);
+  final bool Function()? active;
+  MediaTransfers(this.core, this.state, this.directory, {this.active});
   static const chunkSize = 192 * 1024;
   static const autoImageLimit = 5 * 1024 * 1024;
   _Owner get _owner {
     final s = state();
     return (s.gatewayEndpoint, s.session.profile.id, s.session.deviceId);
+  }
+
+  _Owner? _cacheOwner;
+  MediaCache? _cache;
+  MediaCache get cache {
+    final owner = _owner;
+    if (_cacheOwner != owner) {
+      _cacheOwner = owner;
+      final scope = sha256
+          .convert(utf8.encode('${owner.$1}/${owner.$2}/${owner.$3}'))
+          .toString();
+      late final MediaCache handle;
+      handle = MediaCache(
+        directory,
+        scope,
+        () =>
+            identical(_cache, handle) &&
+            owner == _owner &&
+            (active?.call() ?? true),
+      );
+      _cache = handle;
+    }
+    return _cache!;
   }
 
   Future<UploadTask> prepare(
@@ -433,6 +460,8 @@ class MediaTransfers {
     required void Function(double) progress,
   }) async {
     final owner = _owner;
+    final storage = cache;
+    final revision = storage.version(CacheKind.image);
     final req = request(conversation, entry, entry.content.media.resourceId);
     final (attachment: a, :asset) = await _describe(req, entry.kind);
     File? original;
@@ -447,7 +476,8 @@ class MediaTransfers {
       }
       if (await _matches(file, a.size, asset.fileSha256)) {
         original = file;
-      } else if (a.size < autoImageLimit) {
+      } else if (a.size < autoImageLimit &&
+          storage.canWrite(CacheKind.image, revision)) {
         if (owner != _owner) throw ClientIssue.accountSwitched;
         onPreview(a);
         original = await _shared(
@@ -467,19 +497,23 @@ class MediaTransfers {
   }
 
   Future<File> _cacheFile(Attachment a, _Owner owner) async {
-    if (!RegExp(r'^a_[a-f0-9]{32}$').hasMatch(a.resourceId)) {
-      throw ClientIssue.invalidMetadata;
-    }
-    final scope = sha256
-        .convert(utf8.encode('${owner.$1}/${owner.$2}/${owner.$3}'))
-        .toString();
-    final name = '${a.resourceId}${_extension(a.filename)}';
-    return File(p.join((await directory()).path, 'media-cache', scope, name));
+    if (owner != _owner) throw ClientIssue.accountSwitched;
+    return cache.original(a.resourceId, _extension(a.filename), _category(a));
   }
+
+  CacheKind _category(Attachment a) => switch (a.kind) {
+    msg.Kind.KIND_IMAGE => CacheKind.image,
+    msg.Kind.KIND_AUDIO => CacheKind.audio,
+    msg.Kind.KIND_VIDEO => CacheKind.video,
+    _ when a.mime.startsWith('audio/') => CacheKind.audio,
+    _ when a.mime.startsWith('video/') => CacheKind.video,
+    _ => CacheKind.file,
+  };
 
   Future<bool> _matches(File file, int size, String digest) async {
     try {
-      return await file.exists() &&
+      return await FileSystemEntity.type(file.path, followLinks: false) ==
+              FileSystemEntityType.file &&
           await file.length() == size &&
           (await sha256.bind(file.openRead()).single).toString() == digest;
     } on FileSystemException {
@@ -521,8 +555,14 @@ class MediaTransfers {
     ({media.Asset asset, File file})? prepared,
   }) async {
     final owner = _owner;
+    final storage = cache;
+    final category = _category(a);
+    final revision = storage.version(category);
     void checkOwner() {
       if (_owner != owner) throw ClientIssue.accountSwitched;
+      if (a.key == null && !storage.canWrite(category, revision)) {
+        throw ClientIssue.downloadIncomplete;
+      }
     }
 
     final asset =
@@ -609,7 +649,10 @@ class MediaTransfers {
         await handle.close();
       }
       checkOwner();
-      return await pending.rename(file.path);
+      if (a.key != null) return await pending.rename(file.path);
+      final saved = await storage.publish(pending, file, category, revision);
+      checkOwner();
+      return saved;
     } catch (_) {
       if (await pending.exists()) await pending.delete();
       if (a.key != null && await file.parent.exists()) {

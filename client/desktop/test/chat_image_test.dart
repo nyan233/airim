@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/client_issue.dart';
+import 'package:airim_desktop/core/media_cache.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
@@ -13,6 +14,7 @@ import 'package:airim_desktop/generated/media/api.pb.dart' as media;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/chat_image_viewer.dart';
+import 'package:airim_desktop/ui/chat_thumbnail.dart';
 import 'package:airim_desktop/ui/conversation_pane.dart';
 import 'package:airim_desktop/ui/media_bubble.dart';
 import 'package:airim_desktop/ui/progress_ring.dart';
@@ -29,6 +31,9 @@ import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
 
 const _resource = 'a_0123456789abcdef0123456789abcdef';
 const _thumbnail = NetworkImage('https://example.test/thumbnail.jpg');
+final _preview = find.byWidgetPredicate(
+  (w) => w is Image && w.image is ChatThumbnail,
+);
 const _chunk = MediaTransfers.chunkSize - 16;
 const _limit = 5 * 1024 * 1024;
 
@@ -127,11 +132,6 @@ Future<_ImageCore> _mount(
   final picture = recorder.endRecording();
   final thumb = picture.toImageSync(size.width.toInt(), size.height.toInt());
   picture.dispose();
-  imageCache.putIfAbsent(
-    _thumbnail,
-    () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: thumb))),
-  );
-  addTearDown(() => imageCache.evict(_thumbnail));
 
   final dir = Directory.systemTemp.createTempSync('airim-photo-test-');
   addTearDown(() => dir.deleteSync(recursive: true));
@@ -170,6 +170,16 @@ Future<_ImageCore> _mount(
     ..state = core.snapshot
     ..groups = [group.Group(groupId: 'travel', name: '周末出游')];
   model.profiles['42'] = user.Profile(id: other, name: '林间');
+  final key = ChatThumbnail(
+    model.media.cache,
+    _thumbnail,
+    Uri.parse(_thumbnail.url),
+  ).key;
+  imageCache.putIfAbsent(
+    key,
+    () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: thumb))),
+  );
+  addTearDown(() => imageCache.evict(key));
   if (private) {
     chat
       ..groupId = ''
@@ -224,9 +234,7 @@ Future<_ImageCore> _mount(
   if (!private) {
     await _pumpUntil(
       t,
-      () => hold
-          ? core.chunks == 2
-          : find.image(_thumbnail).evaluate().isNotEmpty,
+      () => hold ? core.chunks == 2 : _preview.evaluate().isNotEmpty,
     );
   }
   await t.pumpAndSettle();
@@ -234,8 +242,49 @@ Future<_ImageCore> _mount(
 }
 
 void main() {
-  final photo = find.image(_thumbnail);
+  final photo = _preview;
   final message = find.ancestor(of: photo, matching: find.byType(RichMessage));
+  testWidgets(
+    'clearing originals falls back to disk previews until those are cleared too',
+    (t) async {
+      final core = await _mount(t, sizeInBytes: 2 * _chunk, hold: true);
+      final provider = t.widget<Image>(photo).image as ChatThumbnail;
+      final cache = provider.cache;
+      await t.runAsync(
+        () => cache.saveThumbnail(
+          _thumbnail.url,
+          File('assets/airim.png').readAsBytesSync(),
+          cache.version(CacheKind.thumbnail),
+        ),
+      );
+      core.secondChunk.complete();
+      await _pumpUntil(t, () => photo.evaluate().isEmpty);
+      await t.pumpAndSettle();
+      imageCache.evict(provider.key);
+      Future<void> clear(CacheKind kind) async {
+        final failed = await t.runAsync(
+          () => cache.clear({
+            kind,
+          }, onRemoved: (file, type) => evictChatImage(cache, file, type)),
+        );
+        expect(failed, 0);
+        await t.pump();
+      }
+
+      await clear(CacheKind.image);
+      await _pumpUntil(
+        t,
+        () => imageCache.statusForKey(provider.key).keepAlive,
+      );
+      expect(photo, findsOneWidget);
+      await clear(CacheKind.thumbnail);
+      expect(photo, findsNothing);
+      expect(imageCache.containsKey(provider.key), isFalse);
+      expect(core.requests, 1);
+      expect(core.chunks, 2);
+    },
+  );
+
   testWidgets('Reduced motion uses the measured value without spinning', (
     t,
   ) async {
@@ -314,7 +363,7 @@ void main() {
                 size: 1258291,
                 kind: msg.Kind.KIND_IMAGE,
               ),
-              preview: _thumbnail,
+              preview: t.widget<Image>(photo).image,
               showOriginal: false,
               download: (onProgress) {
                 report = onProgress;

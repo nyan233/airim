@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/media_cache.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/protocol.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
@@ -14,6 +15,7 @@ import 'package:airim_desktop/main.dart' show buildGateway;
 import 'package:airim_desktop/ui/app.dart';
 import 'package:airim_desktop/ui/language.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -244,6 +246,71 @@ void main() {
     await tester.ensureVisible(find.text(_en.saveProfile));
     expect(tester.takeException(), isNull);
   });
+
+  for (final mobile in [false, true]) {
+    final platform = mobile ? TargetPlatform.android : TargetPlatform.windows;
+    testWidgets('Open media cache from account settings on ${platform.name}', (
+      t,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('airim-cache-settings-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (_) async => dir.path,
+      );
+      final core = FakeCore()
+        ..snapshot = RuntimeState(
+          session: user.AuthResponse(
+            sessionToken: 'fixture',
+            profile: user.Profile(id: Int64(7), name: '林间'),
+          ),
+        );
+      final l = mobile ? _zh : _en;
+      final model = await _mount(
+        t,
+        core,
+        mobile ? const Size(320, 640) : const Size(760, 560),
+        locale: Locale(l.localeName),
+      );
+      await t.runAsync(() async {
+        final file = await model.media.cache.original(
+          'a_0123456789abcdef0123456789abcdef',
+          '.png',
+          CacheKind.image,
+        );
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(File('assets/airim.png').readAsBytesSync());
+      });
+      if (mobile) {
+        await _tap(t, l.me);
+      } else {
+        await t.tap(find.byTooltip('Settings'));
+        await t.pumpAndSettle();
+      }
+      final menu = find.text(l.mediaCache);
+      await t.ensureVisible(menu);
+      await t.pumpAndSettle();
+      await t.tap(menu);
+      for (
+        var i = 0;
+        i < 100 && find.text(l.cacheImages).evaluate().isEmpty;
+        i++
+      ) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text(l.cacheImages), findsOneWidget);
+      await t.pumpAndSettle();
+      await t.tap(find.text(l.cacheImages));
+      await t.pumpAndSettle();
+      await capture(t, 'cache-${platform.name}');
+      await _tap(t, l.close);
+      expect(find.text(l.cacheImages), findsNothing);
+      expect(t.takeException(), isNull);
+    }, variant: TargetPlatformVariant({platform}));
+  }
 
   for (final size in [
     const Size(760, 560),

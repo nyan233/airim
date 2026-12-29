@@ -165,7 +165,12 @@ class ChatModel extends ChangeNotifier {
       covered = calls.current != null;
       if (wasCovered && !covered && loggedIn) _notify();
     });
-    media = MediaTransfers(core, () => state, getApplicationSupportDirectory);
+    media = MediaTransfers(
+      core,
+      () => state,
+      getApplicationSupportDirectory,
+      active: () => !disposed,
+    );
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
     _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (loggedIn) unawaited(sync());

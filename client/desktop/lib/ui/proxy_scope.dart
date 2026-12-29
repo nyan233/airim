@@ -72,15 +72,18 @@ class ProxyAvatarImage extends ImageProvider<ProxyAvatarKey> {
     ImageDecoderCallback decode,
   ) => MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1);
 
+  Future<Uint8List> fetch() async {
+    final bytes = await core.invoke(
+      address.isEmpty ? 'runtime/PublicImage' : 'runtime/ProxyAvatar',
+      RuntimeAvatarRequest(url: url),
+    );
+    return Uint8List.fromList(RuntimeAvatarResponse.fromBuffer(bytes).data);
+  }
+
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
-      final bytes = await core.invoke(
-        address.isEmpty ? 'runtime/PublicImage' : 'runtime/ProxyAvatar',
-        RuntimeAvatarRequest(url: url),
-      );
-      final image = RuntimeAvatarResponse.fromBuffer(bytes);
       return await decode(
-        await ui.ImmutableBuffer.fromUint8List(Uint8List.fromList(image.data)),
+        await ui.ImmutableBuffer.fromUint8List(await fetch()),
       );
     } catch (_) {
       await evict();
