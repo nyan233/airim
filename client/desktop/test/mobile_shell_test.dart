@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
 import 'package:airim_desktop/generated/group/api.pb.dart' as group;
@@ -19,8 +20,21 @@ import 'package:protobuf/protobuf.dart';
 import 'widget_test.dart' show FakeCore, TestSecrets, capture, loadFonts;
 
 class _MobileCore extends FakeCore {
+  Completer<List<int>>? pendingProfile;
+  user.UpdateProfileRequest? lastEdit;
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) {
+    if (route == 'runtime/ContactProfile' && pendingProfile != null)
+      return pendingProfile!.future;
+    if (route == 'user/UpdateProfile') {
+      final patch = input as user.UpdateProfileRequest;
+      lastEdit = patch;
+      if (patch.hasBackground())
+        snapshot.session.profile.background = patch.background;
+      return Future.value(
+        user.ProfileResponse(profile: snapshot.session.profile).writeToBuffer(),
+      );
+    }
     if (route == 'message/MarkRead') {
       final request = input as msg.MarkReadRequest;
       final conversation = snapshot.conversations.singleWhere(
@@ -102,6 +116,10 @@ Future<ChatModel> _start(
 
 void _seedScreenshots(_MobileCore core, ChatModel model) {
   final now = DateTime.now();
+  core.snapshot.session.profile
+    ..signature = '最近在学胶片摄影，喜欢晴天和山。'
+    ..mood = '在路上'
+    ..background = user.ProfileBackground(palette: 'mint', pattern: 'bubbles');
   Int64 time(int minutesAgo) =>
       Int64(now.subtract(Duration(minutes: minutesAgo)).millisecondsSinceEpoch);
 
@@ -160,6 +178,65 @@ void _seedScreenshots(_MobileCore core, ChatModel model) {
 }
 
 void main() {
+  testWidgets('Delayed profile never blocks edge back or consumes the draft', (
+    tester,
+  ) async {
+    final core = _MobileCore()..pendingProfile = Completer<List<int>>();
+    final model = await _start(tester, core);
+    await tester.tap(find.text('用户 9'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_input), '保留草稿');
+    await tester.tap(find.text('用户 9').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(ProfileCard), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    core.snapshot.conversations.single.messages.add(_message(2));
+    await model.refresh();
+    await tester.pump();
+    expect(core.markCalls, 1);
+    await tester.dragFrom(const Offset(2, 260), const Offset(340, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('保留草稿'), findsOneWidget);
+    expect(core.markCalls, 2);
+    core.pendingProfile!.complete(
+      RuntimeContactPreview(
+        profile: user.Profile(id: _peer, name: '新昵称'),
+      ).writeToBuffer(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileCard), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Saving profile background changes only the header, reset keeps the account',
+    (tester) async {
+      final core = _MobileCore();
+      final model = await _start(tester, core);
+      await tester.tap(find.widgetWithText(NavigationDestination, '我'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('个人背景'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('薄荷'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('气泡'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存并展示'));
+      await tester.pumpAndSettle();
+      expect(core.lastEdit!.hasName(), isFalse);
+      expect(core.lastEdit!.hasSignature(), isFalse);
+      expect(model.state.session.profile.background.pattern, 'bubbles');
+      expect(model.myName, '手机用户');
+      await tester.tap(find.text('个人背景'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('恢复默认'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存并展示'));
+      await tester.pumpAndSettle();
+      expect(model.state.session.profile.background.palette, 'default');
+    },
+  );
   testWidgets('phone chat defaults apply without writing a friend preference', (
     tester,
   ) async {

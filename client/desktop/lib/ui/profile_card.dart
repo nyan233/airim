@@ -49,7 +49,31 @@ class ProfileCard extends StatelessWidget {
                               )),
                   ),
                 ),
-                if (qr != null)
+                if (qr != null) ...[
+                  Positioned(
+                    left: 18,
+                    top: 15,
+                    child: IgnorePointer(
+                      child: Text(
+                        l.me,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              bg.previewUrl.isEmpty &&
+                                  (bg.palette.isEmpty ||
+                                      bg.palette == 'default')
+                              ? colors.ink
+                              : Colors.white,
+                          shadows: bg.previewUrl.isEmpty
+                              ? null
+                              : const [
+                                  Shadow(blurRadius: 8, color: Colors.black87),
+                                ],
+                        ),
+                      ),
+                    ),
+                  ),
                   Positioned(
                     top: 10,
                     right: 14,
@@ -63,6 +87,7 @@ class ProfileCard extends StatelessWidget {
                       icon: const Icon(LucideIcons.qrCode),
                     ),
                   ),
+                ],
                 if (editCover != null)
                   Positioned(
                     bottom: 10,

@@ -296,7 +296,8 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(760, 560);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byTooltip('关闭'), findsOneWidget);
     final center = tester.getCenter(preview);
     await tester.sendEventToBinding(
       PointerScrollEvent(position: center, scrollDelta: const Offset(0, -400)),
