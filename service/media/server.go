@@ -33,13 +33,15 @@ var resourceID = regexp.MustCompile("^a_[a-f0-9]{32}$")
 var uploadID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
-	verifyQueue              chan string
-	stopWorkers              context.CancelFunc
-	workers                  sync.WaitGroup
-	db                       *db.ORM
-	users                    *user.Client
-	messages                 *message.Client
-	groups                   *group.Client
+	verifyQueue chan string
+	stopWorkers context.CancelFunc
+	workers     sync.WaitGroup
+	db          *db.ORM
+	users       *user.Client
+	messages    *message.Client
+	groups      interface {
+		CheckAccess(context.Context, *gp.AccessRequest) (*gp.AccessResponse, error)
+	}
 	timeline                 *timeline.Client
 	cipher                   cipher.AEAD
 	storage                  storeClient

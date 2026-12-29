@@ -181,7 +181,12 @@ func expected(r *model.Asset) int64 {
 	return r.Size
 }
 func (s *Server) apply(ctx context.Context, r *model.Asset) (*sp.ApplyUploadResponse, error) {
-	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: r.Purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream"})
+	// Storage knows encrypted avatars. Media owns the more specific group binding.
+	purpose := r.Purpose
+	if purpose == "group_avatar" {
+		purpose = "avatar"
+	}
+	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream"})
 }
 func (s *Server) owned(ctx context.Context, user int64, id string) (*model.Asset, error) {
 	row, e := findAsset(ctx, s.db, id)
