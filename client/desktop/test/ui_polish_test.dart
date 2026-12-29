@@ -11,6 +11,7 @@ import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -222,6 +223,31 @@ Future<_PolishCore> _mount(WidgetTester tester, {bool compact = false}) async {
 Finder _key(String key) => find.byKey(ValueKey(key));
 
 void main() {
+  testWidgets(
+    'conversation rows stay dense on desktop and keep mobile touch sizes',
+    (t) async {
+      await _mount(t);
+      final mobile = defaultTargetPlatform == TargetPlatform.android;
+      for (final width in [1120.0, 760.0]) {
+        t.view.physicalSize = Size(width, 760);
+        await t.pumpAndSettle();
+        for (final id in ['p:42', 'g:studio']) {
+          final row = _key('chat-$id');
+          final avatar = find.descendant(
+            of: row,
+            matching: find.byType(Avatar),
+          );
+          expect(t.getSize(avatar), Size.square(mobile ? 54 : 36));
+          expect(t.getSize(row).height, mobile ? 80 : 65);
+        }
+        expect(t.takeException(), isNull);
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
   testWidgets(
     'wide group header requests at most four members once and leaves out self',
     (t) async {

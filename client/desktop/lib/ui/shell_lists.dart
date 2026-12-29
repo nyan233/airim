@@ -430,7 +430,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
           : summary;
     }
     final unread = m.unread(c);
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(mobile ? 12 : 8);
     return Padding(
       key: ValueKey('chat-$key'),
       padding: const EdgeInsets.only(bottom: 2),
@@ -442,22 +442,27 @@ class _ShellConversationListState extends State<ShellConversationList> {
           child: InkWell(
             borderRadius: radius,
             onTap: () => widget.onOpen(c),
-            child: Padding(
+            child: Container(
+              constraints: mobile ? null : const BoxConstraints(minHeight: 63),
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 9 : 12,
-                vertical: mobile ? 12 : 11,
+                horizontal: mobile
+                    ? 12
+                    : compact
+                    ? 8
+                    : 10,
+                vertical: mobile ? 12 : 8,
               ),
               child: Row(
                 children: [
                   Avatar(
                     m.title(c, context.l10n),
                     group: c.groupId.isNotEmpty,
-                    size: compact ? 48 : 54,
+                    size: mobile ? 54 : 36,
                     url:
                         m.profiles['${c.peerId}']?.avatarUrl ??
                         greeting?.avatarUrl,
                   ),
-                  SizedBox(width: compact ? 9 : 12),
+                  SizedBox(width: mobile ? 12 : 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,9 +477,11 @@ class _ShellConversationListState extends State<ShellConversationList> {
                                       m.title(c, context.l10n),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 15,
+                                      style: TextStyle(
+                                        fontWeight: mobile || unread > 0
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        fontSize: mobile ? 15 : 14,
                                         height: 1.4,
                                       ),
                                     ),
@@ -506,13 +513,13 @@ class _ShellConversationListState extends State<ShellConversationList> {
                                 ),
                                 style: TextStyle(
                                   color: colors.quiet,
-                                  fontSize: 12,
+                                  fontSize: mobile ? 12 : 11,
                                 ),
                               ),
                             ],
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: mobile ? 6 : 2),
                         Row(
                           children: [
                             if (hasDraft)
@@ -520,7 +527,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
                                 '${context.l10n.draftLabel} ',
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
-                                  fontSize: 13,
+                                  fontSize: mobile ? 13 : 12,
                                 ),
                               ),
                             Expanded(
@@ -532,7 +539,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
                                   color: failed
                                       ? Theme.of(context).colorScheme.error
                                       : colors.muted,
-                                  fontSize: 13,
+                                  fontSize: mobile ? 13 : 12,
                                   height: 1.45,
                                 ),
                               ),
