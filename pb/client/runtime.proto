@@ -110,6 +110,8 @@ enum EventKind {
   TIMELINE_CHANGED = 10;
   MESSAGE_BLOCK_WRITTEN = 11;
   SEND_FAILED = 12;
+  // One candidate per conversation, only after durable MQTT processing.
+  REALTIME_NOTICE = 13;
 }
 
 message RuntimeEvent {

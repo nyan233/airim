@@ -112,7 +112,7 @@ message RelationshipRequest { int64 user_id = 1; int64 peer_id = 2; }
 message RelationshipResponse { airim.common.Status status = 1; bool accepted = 2; int64 application_version = 3; }
 
 // contact.changed is an invalidation hint; clients fetch authoritative contact state.
-message NotificationHint { int64 peer_id = 1; }
+message NotificationHint { int64 peer_id = 1; int64 application_version = 2; int64 applied_at_ms = 3; }
 
 message FriendsRequest { int64 user_id = 1; int64 after_peer_id = 2; }
 message Friend { int64 peer_id = 1; int64 application_version = 2; }

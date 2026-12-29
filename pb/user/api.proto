@@ -11,6 +11,26 @@ option go_package = "github.com/nyan233/airim/service/user/client/pb;pb";
 service user {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc RegisterPushEndpoint(RegisterPushEndpointRequest) returns (PushEndpointResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "push_endpoint.go";
+  }
+  rpc UnregisterPushEndpoint(PushBindingRequest) returns (PushEndpointResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "push_endpoint.go";
+  }
+  rpc BatchPushTargets(PushTargetsRequest) returns (PushTargetsResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "push_endpoint.go";
+  }
+  rpc ResolvePushEndpoint(PushBindingRequest) returns (ResolvedPushEndpoint) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "push_endpoint.go";
+  }
+  rpc InvalidatePushEndpoint(PushBindingRequest) returns (PushEndpointResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "push_endpoint.go";
+  }
   rpc CreateBotAccount(CreateBotAccountRequest) returns (ProfileResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "bot.go";
@@ -373,3 +393,38 @@ message AllowedPeersRequest { int64 user_id = 1; repeated int64 peer_ids = 2; }
 message AllowedPeersResponse { airim.common.Status status = 1; repeated int64 peer_ids = 2; repeated int64 block_versions = 3; }
 
 message CreateBotAccountRequest { string bot_id = 1; string name = 2; string description = 3; string avatar_url = 4; }
+
+// Device and owner are always derived from the authenticated session.
+message RegisterPushEndpointRequest {
+  string session_token = 1;
+  string platform = 2; // android, ios, macos, web, windows
+  string app_id = 3;
+  string fid = 4;
+  bool permission = 5;
+  string locale = 6;
+  string installation_id = 7;
+}
+message PushBindingRequest { string session_token = 1; string binding_ref = 2; }
+message PushEndpointResponse { airim.common.Status status = 1; string binding_ref = 2; }
+message PushCandidate {
+  int64 user_id = 1;
+  string device_id = 2;
+  int64 peer_id = 3;
+  string group_id = 4;
+  int64 created_at_ms = 5;
+}
+message PushTargetsRequest { repeated PushCandidate candidates = 1; }
+message PushTarget {
+  string binding_ref = 1;
+  string platform = 2;
+  optional bool permission = 3;
+  bool active = 4;
+}
+message PushTargetsResponse { airim.common.Status status = 1; repeated PushTarget targets = 2; }
+message ResolvedPushEndpoint {
+  airim.common.Status status = 1;
+  string fid = 2;
+  string platform = 3;
+  string app_id = 4;
+  string locale = 5;
+}

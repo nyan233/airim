@@ -168,5 +168,14 @@
         "port": 6635
       }
     ]
+  },
+  {
+    "service": "syspush",
+    "ports": [
+      {
+        "kind": "rpc",
+        "port": 11713
+      }
+    ]
   }
 ]

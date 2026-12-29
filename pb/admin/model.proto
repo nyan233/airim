@@ -27,3 +27,23 @@ message ModelSession {
   int64 expires_at = 3 [(airim.orm.column) = {name: "expires_at"}];
   int64 account_version = 4 [(airim.orm.column) = {name: "account_version"}];
 }
+message ModelPushTest {
+  option (airim.orm.table) = {
+    name: "admin_push_tests"
+    indexes: { name: "admin_push_request" columns: ["admin_id", "request_id"] unique: true }
+    indexes: { name: "admin_push_operator_limit" columns: ["admin_id", "operator_window"] unique: true }
+    indexes: { name: "admin_push_device_limit" columns: ["device_id", "device_window"] unique: true }
+  };
+  int64 id = 1 [(airim.orm.column) = {primary_key: true auto_increment: true}];
+  int64 admin_id = 2 [(airim.orm.column) = {name: "admin_id"}];
+  string request_id = 3 [(airim.orm.column) = {name: "request_id"}];
+  string test_id = 4 [(airim.orm.column) = {name: "test_id"}];
+  int64 user_id = 5 [(airim.orm.column) = {name: "user_id"}];
+  string device_id = 6 [(airim.orm.column) = {name: "device_id"}];
+  string reason = 7 [(airim.orm.column) = {name: "reason"}];
+  int64 created_at_ms = 8 [(airim.orm.column) = {name: "created_at_ms"}];
+  int64 expires_at_ms = 9 [(airim.orm.column) = {name: "expires_at_ms"}];
+  int64 operator_window = 10 [(airim.orm.column) = {name: "operator_window"}];
+  int64 device_window = 11 [(airim.orm.column) = {name: "device_window"}];
+  bytes result = 12 [(airim.orm.column) = {name: "result"}];
+}

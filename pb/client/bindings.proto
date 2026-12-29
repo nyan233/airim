@@ -20,6 +20,9 @@ message RuntimeSendText {
   string text = 3;
 }
 
+enum RealtimeMode { SUSPENDED = 0; FOREGROUND = 1; BACKGROUND = 2; }
+message RuntimeRealtimeMode { RealtimeMode mode = 1; }
+
 message RuntimeActive {
   bool active = 1;
 }

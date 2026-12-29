@@ -1,0 +1,31 @@
+syntax = "proto3";
+package airim.syspush;
+
+import "options/method.proto";
+import "infra/mq/api.proto";
+option go_package = "github.com/nyan233/airim/service/syspush/client/pb;pb";
+
+service syspush {
+  option (airim.service_kind) = SERVICE_KIND_BIZ;
+  rpc HandlePush(airim.mq.DeliveryRequest) returns (airim.mq.DeliveryResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "delivery.go";
+  }
+}
+
+message Push {
+  string binding_ref = 1;
+  int64 expires_at_ms = 2;
+  string title = 3;
+  string body = 4;
+  string conversation_ref = 5;
+  string test_code = 6;
+}
+
+enum ErrorCode {
+  SYSPUSH_ERROR_CODE_UNSPECIFIED = 0;
+  SYSPUSH_INVALID_EVENT = 10001;
+  SYSPUSH_RETRY = 10002;
+  SYSPUSH_REJECTED = 10003;
+  SYSPUSH_UNKNOWN = 10004;
+}

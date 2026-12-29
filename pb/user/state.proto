@@ -44,3 +44,23 @@ message ModelPolicyOutbox {
   int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
   int64 due_at_ms = 3 [(airim.orm.column) = { name: "due_at_ms" }];
 }
+
+message ModelPushEndpoint {
+  option (airim.orm.table) = {
+    name: "user_push_endpoints"
+    indexes: { name: "user_push_ref" columns: ["binding_ref"] unique: true }
+    indexes: { name: "user_push_fid" columns: ["fid_hash"] unique: true }
+    indexes: { name: "user_push_install" columns: ["installation_hash"] unique: true }
+  };
+  string device_id = 1 [(airim.orm.column) = { name: "device_id" primary_key: true }];
+  int64 user_id = 2 [(airim.orm.column) = { name: "user_id" }];
+  string platform = 3 [(airim.orm.column) = { name: "platform" }];
+  string app_id = 4 [(airim.orm.column) = { name: "app_id" }];
+  string installation_hash = 5 [(airim.orm.column) = { name: "installation_hash" }];
+  string fid_hash = 6 [(airim.orm.column) = { name: "fid_hash" }];
+  bytes encrypted_fid = 7 [(airim.orm.column) = { name: "encrypted_fid" }];
+  string locale = 8 [(airim.orm.column) = { name: "locale" }];
+  bool permission = 9 [(airim.orm.column) = { name: "permission" }];
+  string binding_ref = 10 [(airim.orm.column) = { name: "binding_ref" }];
+  int64 bound_at_ms = 11 [(airim.orm.column) = { name: "bound_at_ms" }];
+}

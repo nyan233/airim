@@ -75,6 +75,18 @@ service admin {
   rpc ListUsers(ListUsersRequest) returns (UsersResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc ListPushTestDevices(ListPushTestDevicesRequest) returns (PushTestDevicesResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "push.go";
+  }
+  rpc SendPushTest(SendPushTestRequest) returns (PushTestResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "push.go";
+  }
+  rpc GetPushTest(GetPushTestRequest) returns (PushTestResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "push.go";
+  }
   rpc UpdateUser(UpdateUserRequest) returns (UserResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
@@ -183,6 +195,7 @@ enum ErrorCode {
   ADMIN_CONFLICT = 10004;
   ADMIN_PASSWORD_CHANGE_REQUIRED = 10005;
   ADMIN_UNAVAILABLE = 10006;
+  ADMIN_PUSH_RATE_LIMITED = 10007;
 }
 
 message EmptyResponse { airim.common.Status status = 1; }
@@ -458,4 +471,60 @@ message QueryLogsResponse {
   repeated LogEntry entries = 2;
   string next_cursor = 3;
   bool truncated = 4;
+}
+
+message ListPushTestDevicesRequest {
+  string session_token = 1;
+  int64 user_id = 2;
+  string after_device_id = 3;
+  uint32 limit = 4;
+}
+message PushTestDevice {
+  string device_id = 1;
+  string platform = 2;
+  int64 last_seen_at_ms = 3;
+  bool online = 4;
+  optional bool permission = 5;
+  bool fcm_available = 6;
+  bool selectable = 7;
+  string reason = 8;
+}
+message PushTestDevicesResponse {
+  airim.common.Status status = 1;
+  repeated PushTestDevice devices = 2;
+  string next_after_device_id = 3;
+  bool can_test = 4;
+}
+message SendPushTestRequest {
+  string session_token = 1;
+  int64 user_id = 2;
+  string device_id = 3;
+  // 16 random bytes, lowercase hex. Uppercase the first six digits for the preview.
+  string request_id = 4;
+  string reason = 5;
+}
+message GetPushTestRequest { string session_token = 1; string request_id = 2; }
+message PushTestResponse { airim.common.Status status = 1; PushTest test = 2; }
+message PushTest {
+  string request_id = 1;
+  string test_id = 2;
+  string test_code = 3;
+  int64 user_id = 4;
+  string device_id = 5;
+  // MQTT or FCM. Empty if no channel was confirmed.
+  string channel = 6;
+  // UNKNOWN, SKIPPED, MQTT_SCHEDULED, QUEUED, RETRY, BLOCKED or COMPLETED.
+  string stage = 7;
+  int64 created_at_ms = 8;
+  int64 updated_at_ms = 9;
+  int64 expires_at_ms = 10;
+  string detail = 11;
+  string event_id = 12;
+  airim.mq.Location location = 13;
+  uint32 attempts = 14;
+  int64 next_retry_at_ms = 15;
+  airim.common.Status last_error = 16;
+  // Only present with log access and an exact match to a syspush event.
+  optional uint32 fcm_requests = 17;
+  string fcm_result = 18;
 }

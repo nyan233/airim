@@ -93,7 +93,7 @@ message MembersResponse { airim.common.Status status = 1; repeated Member member
 message ListMyGroupsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
 message GroupsResponse { airim.common.Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
 message AccessRequest { string group_id = 1; int64 user_id = 2; }
-message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; }
+message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; string group_name = 5; }
 message PushTargetsRequest { repeated string group_ids = 1; }
 message PushTarget {
   bool subscription = 1;
