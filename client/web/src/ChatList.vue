@@ -266,9 +266,17 @@ defineExpose({ focusSearch, switchMode })
             <time v-if="mode === '聊天'">{{ chat.messages.at(-1)?.time }}</time>
           </span>
           <span class="item-summary">
-            <em v-if="chat.groupId&&chat.messages.some(m=>m.mentionMe&&m.unread)">[有人 @ 我]</em>
+            <em v-if="chat.groupId && chat.messages.some((m) => m.mentionMe && m.unread)">[有人 @ 我]</em>
             <span v-if="mode === '通讯录'" class="truncate">
-              {{ chat.groupId? chat.memberCount+' 位群成员' : live ? people[chat.id].signature || '好友' : people[chat.id].online ? '在线' : '离线' }}
+              {{
+                chat.groupId
+                  ? chat.memberCount + ' 位群成员'
+                  : live
+                    ? people[chat.id].signature || '好友'
+                    : people[chat.id].online
+                      ? '在线'
+                      : '离线'
+              }}
             </span>
             <span v-else-if="(chat.draft || chat.files.length) && chat.id !== active" class="truncate">
               <em>[草稿]</em>

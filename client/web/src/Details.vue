@@ -8,7 +8,7 @@ import ChatPrivacy from './ChatPrivacy.vue'
 import GroupDetails from './GroupDetails.vue'
 const { live, people, portrait } = workspace()
 
-const props = defineProps<{ mode: 'details' | 'search'; chat: Chat; target?:string; photo?:boolean }>()
+const props = defineProps<{ mode: 'details' | 'search'; chat: Chat; target?: string; photo?: boolean }>()
 const emit = defineEmits<{
   close: []
   search: []
@@ -33,7 +33,7 @@ onMounted(() => input.value?.focus())
 <template>
   <aside class="details" aria-label="会话侧边栏" @keydown.esc="emit('close')">
     <header>
-      <h2>{{ mode === 'search' ? '查找聊天记录' : chat.groupId?'群详情':'聊天详情' }}</h2>
+      <h2>{{ mode === 'search' ? '查找聊天记录' : chat.groupId ? '群详情' : '聊天详情' }}</h2>
       <button aria-label="关闭侧边栏" class="icon-btn" @click="emit('close')"><X :size="20" /></button>
     </header>
     <div v-if="mode === 'search'" class="detail-body">
@@ -57,44 +57,51 @@ onMounted(() => input.value?.focus())
       <div v-if="!results.length" class="empty">没有找到相关消息</div>
     </div>
     <div v-else class="detail-body">
-      <GroupDetails v-if="live && chat.groupId" :chat="chat" :target="target" :photo="photo" @close="emit('close')" @search="emit('search')"/>
-      <template v-else>
-      <h3 v-if="chat.kind === 'group'" class="section-label">群成员 · {{ chat.members.length }}</h3>
-      <div class="member-grid">
-        <button v-for="id in chat.members" :key="id" @click="emit('profile', id)">
-          <img class="avatar" :src="portrait(id)" alt="" />
-          {{ people[id].name }}
-        </button>
-      </div>
-      <div class="setting-group">
-        <button class="setting" @click="emit('search')">
-          <Search />
-          查找聊天记录
-          <ChevronRight class="end" />
-        </button>
-        <button class="setting" role="switch" :aria-checked="!!chat.pinned" @click="chat.pinned = !chat.pinned">
-          <Pin />
-          置顶聊天
-          <i class="switch" />
-        </button>
-        <button
-          v-if="!live"
-          class="setting"
-          role="switch"
-          :aria-checked="!!chat.muted"
-          @click="chat.muted = !chat.muted"
-        >
-          <BellOff />
-          消息免打扰
-          <i class="switch" />
-        </button>
-      </div>
-      <ChatPrivacy
-        v-if="live && chat.kind === 'direct' && !people[chat.id]?.isBot"
-        :key="chat.id"
-        :live="live"
-        :peer="chat.id"
+      <GroupDetails
+        v-if="live && chat.groupId"
+        :chat="chat"
+        :target="target"
+        :photo="photo"
+        @close="emit('close')"
+        @search="emit('search')"
       />
+      <template v-else>
+        <h3 v-if="chat.kind === 'group'" class="section-label">群成员 · {{ chat.members.length }}</h3>
+        <div class="member-grid">
+          <button v-for="id in chat.members" :key="id" @click="emit('profile', id)">
+            <img class="avatar" :src="portrait(id)" alt="" />
+            {{ people[id].name }}
+          </button>
+        </div>
+        <div class="setting-group">
+          <button class="setting" @click="emit('search')">
+            <Search />
+            查找聊天记录
+            <ChevronRight class="end" />
+          </button>
+          <button class="setting" role="switch" :aria-checked="!!chat.pinned" @click="chat.pinned = !chat.pinned">
+            <Pin />
+            置顶聊天
+            <i class="switch" />
+          </button>
+          <button
+            v-if="!live"
+            class="setting"
+            role="switch"
+            :aria-checked="!!chat.muted"
+            @click="chat.muted = !chat.muted"
+          >
+            <BellOff />
+            消息免打扰
+            <i class="switch" />
+          </button>
+        </div>
+        <ChatPrivacy
+          v-if="live && chat.kind === 'direct' && !people[chat.id]?.isBot"
+          :key="chat.id"
+          :live="live"
+          :peer="chat.id"
+        />
       </template>
       <h3 v-if="media.length" class="section-label">图片与文件</h3>
       <div v-if="live" class="live-files">
@@ -114,7 +121,13 @@ onMounted(() => input.value?.focus())
             <img :src="f.url" :alt="f.name" />
           </button>
         </div>
-        <a v-for="f in media.filter((f) => !f.image)" :key="f.url" :href="f.url" :download="f.name" class="setting">
+        <a
+          v-for="f in media.filter((f) => !f.image)"
+          :key="f.url"
+          :href="f.url"
+          :download="f.name"
+          class="setting"
+        >
           <span class="truncate">{{ f.name }}</span>
           <Download class="end" />
         </a>

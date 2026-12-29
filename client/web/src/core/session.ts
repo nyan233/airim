@@ -15,8 +15,8 @@ import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
-import {draftParts,richParts,type TextPart} from './mentions'
-import {GroupActions,applyGroup,releaseAvatar} from './groups'
+import { draftParts, richParts, type TextPart } from './mentions'
+import { GroupActions, applyGroup, releaseAvatar } from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
@@ -87,7 +87,10 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
-    this.groupActions = new GroupActions(this.core,async()=>{await this.groups();await this.core.sync()})
+    this.groupActions = new GroupActions(this.core, async () => {
+      await this.groups()
+      await this.core.sync()
+    })
     this.notifications = new Notifications(this.id, this.core, this)
     this.core.onNotice = (event) => {
       if (this.stopped || !this.notifications.state.enabled) return
@@ -116,10 +119,13 @@ export class LiveSession {
       if (online) this.core.onGroups?.()
     }
     this.core.onGroups = () => void this.groups().catch(this.report)
-    this.core.onGroupProfile=(id,version)=>{
-      const chat=this.state.chats.find(c=>c.groupId===id)
-      if(chat && version>(chat.group?.revision??0n)){
-        void this.groupActions.load(chat).then(()=>this.groupActions.avatar(chat)).catch(this.report)
+    this.core.onGroupProfile = (id, version) => {
+      const chat = this.state.chats.find((c) => c.groupId === id)
+      if (chat && version > (chat.group?.revision ?? 0n)) {
+        void this.groupActions
+          .load(chat)
+          .then(() => this.groupActions.avatar(chat))
+          .catch(this.report)
       }
     }
     this.core.onError = this.report
@@ -127,7 +133,10 @@ export class LiveSession {
       const chat = this.state.chats.find((c) => c.id === chatId(pending))
       if (!chat || this.stopped) return
       const row = this.failed(chat, pending.clientMsgId, body(pending), error)
-      if (row) {attachMedia(row, pending);row.parts=richParts(pending)}
+      if (row) {
+        attachMedia(row, pending)
+        row.parts = richParts(pending)
+      }
     }
   }
   async login(account: string, password: string) {
@@ -191,7 +200,10 @@ export class LiveSession {
   close() {
     this.stopped = true
     this.notifications.close()
-    this.state.chats.forEach(chat=>{chat.group=undefined;releaseAvatar(chat)})
+    this.state.chats.forEach((chat) => {
+      chat.group = undefined
+      releaseAvatar(chat)
+    })
     this.profileQueue.length = 0
     this.media.close()
     this.channel?.close()
@@ -219,7 +231,7 @@ export class LiveSession {
   private ongoing?: Promise<boolean>
   sync = () => {
     if (this.stopped) return Promise.resolve(false)
-    return this.ongoing ??= this.synchronize()
+    return (this.ongoing ??= this.synchronize())
   }
   private async synchronize() {
     this.state.issue = ''
@@ -274,16 +286,18 @@ export class LiveSession {
     this.state.requests = snapshot.applications
     for (const r of snapshot.applications) this.ensurePerson(String(r.peerId))
     for (const chat of byId.values()) {
-      const source=rows.get(chat.id)
-      const current=chat.group?.self?.joinedRevision
-      const conversation=current && source?.joinedRevision!==current ? undefined : source
+      const source = rows.get(chat.id)
+      const current = chat.group?.self?.joinedRevision
+      const conversation = current && source?.joinedRevision !== current ? undefined : source
       for (const m of conversation?.messages ?? [])
         if (m.senderId !== snapshot.ownerId) this.ensurePerson(String(m.senderId))
       reconcile(
         chat,
         snapshot.ownerId,
         conversation,
-        current && source?.joinedRevision!==current ? [] : snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
+        current && source?.joinedRevision !== current
+          ? []
+          : snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
       )
     }
     this.state.chats = [...byId.values()].filter(
@@ -333,8 +347,8 @@ export class LiveSession {
 
   portrait(id: string) {
     if (id.startsWith('g:')) {
-      const photo=this.state.chats.find(c=>c.id===id)?.groupAvatar
-      if(photo)return photo
+      const photo = this.state.chats.find((c) => c.id === id)?.groupAvatar
+      if (photo) return photo
     }
     const p = this.state.people[id]
     if (p?.avatar && /^https?:\/\//i.test(p.avatar)) return p.avatar
@@ -380,10 +394,16 @@ export class LiveSession {
     chat.opened = true
     if (chat.groupId) {
       void this.groupActions.load(chat).catch(this.report)
-      if (!this.core.state.conversations.some(c=>c.groupId===chat.groupId && c.joinedRevision===chat.group?.self?.joinedRevision))
-        void this.core.sync().then(()=>this.refresh()).catch(this.report)
-    }
-    else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
+      if (
+        !this.core.state.conversations.some(
+          (c) => c.groupId === chat.groupId && c.joinedRevision === chat.group?.self?.joinedRevision,
+        )
+      )
+        void this.core
+          .sync()
+          .then(() => this.refresh())
+          .catch(this.report)
+    } else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
   }
   private async groups() {
     // Membership can change while paging. Serialize refreshes so a stale page
@@ -409,14 +429,14 @@ export class LiveSession {
       for (const g of page.groups) {
         const id = 'g:' + g.groupId
         const chat = this.state.chats.find((c) => c.id === id) ?? newGroup(id, g.name, [])
-        if(chat.group?.self?.joinedRevision && chat.group.self.joinedRevision!==g.self?.joinedRevision){
+        if (chat.group?.self?.joinedRevision && chat.group.self.joinedRevision !== g.self?.joinedRevision) {
           chat.files.forEach(release)
-          chat.messages.forEach(m=>release(m.attachment))
-          chat.mentions=undefined
-          Object.assign(chat,newGroup(id,g.name,[]))
+          chat.messages.forEach((m) => release(m.attachment))
+          chat.mentions = undefined
+          Object.assign(chat, newGroup(id, g.name, []))
           releaseAvatar(chat)
         }
-        applyGroup(chat,g)
+        applyGroup(chat, g)
         chats.push(chat)
       }
       if (page.nextGroupId && page.nextGroupId === afterGroupId) throw new Error('群列表分页异常')
@@ -424,17 +444,18 @@ export class LiveSession {
     } while (afterGroupId)
     for (const previous of this.state.chats) {
       if (previous.groupId && !chats.includes(previous)) {
-        previous.group=undefined
+        previous.group = undefined
         releaseAvatar(previous)
         previous.files.forEach(release)
         previous.messages.forEach((m) => release(m.attachment))
       }
     }
     this.state.chats = [...this.state.chats.filter((c) => !c.groupId), ...chats]
-    for(const c of this.state.chats) if(c.groupId){
-      void this.groupActions.avatar(c).catch(()=>{})
-      if(c.pinned===undefined) void this.groupActions.preferences(c).catch(this.report)
-    }
+    for (const c of this.state.chats)
+      if (c.groupId) {
+        void this.groupActions.avatar(c).catch(() => {})
+        if (c.pinned === undefined) void this.groupActions.preferences(c).catch(this.report)
+      }
     this.refresh()
   }
   async createGroup(name: string, ids: string[]) {
@@ -446,7 +467,12 @@ export class LiveSession {
     const failed: string[] = []
     for (const id of ids) {
       try {
-        await this.core.rpc(group.method.addMember, { groupId, userId: BigInt(id),expectedHistoryLimit:result.group?.newMemberHistoryLimit??100,requestId:crypto.randomUUID() })
+        await this.core.rpc(group.method.addMember, {
+          groupId,
+          userId: BigInt(id),
+          expectedHistoryLimit: result.group?.newMemberHistoryLimit ?? 100,
+          requestId: crypto.randomUUID(),
+        })
       } catch {
         failed.push(this.state.people[id].name)
       }
@@ -460,7 +486,12 @@ export class LiveSession {
   }
   async chatPrivacy(
     peer?: string,
-    patch?: { shareReadReceipts?: boolean; e2ee?: boolean; inheritShareReadReceipts?: boolean; inheritE2ee?: boolean },
+    patch?: {
+      shareReadReceipts?: boolean
+      e2ee?: boolean
+      inheritShareReadReceipts?: boolean
+      inheritE2ee?: boolean
+    },
   ) {
     if (!peer) {
       const { defaults } = patch
@@ -483,8 +514,8 @@ export class LiveSession {
     c.sending = true
     try {
       const draft = c.draft
-      const mentions=c.mentions
-      const parts=draftParts(c)
+      const mentions = c.mentions
+      const parts = draftParts(c)
       const files = [...c.files]
       if (!c.groupId) await this.core.requireRegularChat(BigInt(c.id))
       if (this.stopped) return
@@ -498,10 +529,10 @@ export class LiveSession {
         await this.dispatch(c, '', file)
       }
       // Edits made during a transfer belong to the next message.
-      if (!this.stopped && draft.trim() && c.draft === draft && mentions===c.mentions) {
+      if (!this.stopped && draft.trim() && c.draft === draft && mentions === c.mentions) {
         c.draft = ''
-        c.mentions=undefined
-        await this.dispatch(c, parts?draft:draft.trim(),undefined,undefined,parts)
+        c.mentions = undefined
+        await this.dispatch(c, parts ? draft : draft.trim(), undefined, undefined, parts)
       }
     } catch (e) {
       this.report(e)
@@ -509,11 +540,11 @@ export class LiveSession {
       c.sending = false
     }
   }
-  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message, parts?:TextPart[]) {
-    parts??=retry?.parts
+  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message, parts?: TextPart[]) {
+    parts ??= retry?.parts
     const nonce = retry?.nonce ?? file?.requestId ?? crypto.randomUUID()
     c.submitting = nonce
-    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file,parts })
+    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file, parts })
     local.pending = true
     local.failure = undefined
     if (!retry) c.messages.push(local)
@@ -522,11 +553,13 @@ export class LiveSession {
         {
           ...target(c),
           clientMsgId: nonce,
-          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : parts?msg.Kind.RICH_TEXT:msg.Kind.TEXT,
+          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : parts ? msg.Kind.RICH_TEXT : msg.Kind.TEXT,
           content: {
             body: file
               ? { case: 'media', value: { resourceId: file.resourceId } }
-              : parts ? {case:'richText',value:{nodes:parts}} : { case: 'text', value: { text } },
+              : parts
+                ? { case: 'richText', value: { nodes: parts } }
+                : { case: 'text', value: { text } },
           },
         },
         !!retry,
@@ -538,7 +571,7 @@ export class LiveSession {
         return
       }
       this.failed(c, nonce, text, e)
-      if(c.groupId)void this.groupActions.load(c).catch(this.report)
+      if (c.groupId) void this.groupActions.load(c).catch(this.report)
       // The snapshot wins for ambiguous failures retained in the resend queue.
       this.refresh()
     } finally {
@@ -565,15 +598,17 @@ export class LiveSession {
       this.report(e)
     }
   }
-  async readGroup(c:Chat,ids:bigint[],all=false){
-    if(!c.groupId || !ids.length)return
-    try{
-      await this.core.markGroupRead(c.groupId,ids,all)
+  async readGroup(c: Chat, ids: bigint[], all = false) {
+    if (!c.groupId || !ids.length) return
+    try {
+      await this.core.markGroupRead(c.groupId, ids, all)
       this.refresh()
-    }catch(e){this.report(e)}
+    } catch (e) {
+      this.report(e)
+    }
   }
   async read(c: Chat) {
-    if(c.groupId)return
+    if (c.groupId) return
     const last = c.messages.findLast((m) => m.remoteId)?.remoteId
     if (!last || !c.unread || last <= (c.localRead ?? 0n)) return
     const before = c.localRead

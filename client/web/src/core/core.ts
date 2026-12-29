@@ -18,7 +18,10 @@ import {
   type RuntimeState,
 } from '../generated/client/runtime_pb'
 import {
-  contact, NotificationHintSchema as ContactHintSchema, State, type Contact,
+  contact,
+  NotificationHintSchema as ContactHintSchema,
+  State,
+  type Contact,
 } from '../generated/contact/api_pb'
 import { group, GroupSchema } from '../generated/group/api_pb'
 import {
@@ -84,7 +87,7 @@ export class Core {
   onTemporary?: () => void
   onConnection?: (online: boolean) => void
   onGroups?: () => void
-  onGroupProfile?: (id:string,revision:bigint)=>void
+  onGroupProfile?: (id: string, revision: bigint) => void
   onError?: (error: unknown) => void
   onFailed?: (pending: PendingSend, error: unknown) => void
 
@@ -94,10 +97,7 @@ export class Core {
     this.save = persist(sessionId, () => this.onTemporary?.(), saved?.bytes)
   }
 
-  rpc<I extends DescMessage, O extends DescMessage>(
-    method: DescMethodUnary<I, O>,
-    input: MessageInitShape<I>,
-  ) {
+  rpc<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, input: MessageInitShape<I>) {
     return request(method, input, this.state.session?.sessionToken ?? '', this.signal)
   }
 
@@ -177,21 +177,29 @@ export class Core {
         }
         if (eventType.startsWith('contact.')) {
           const hint = eventType === 'contact.changed' ? fromBinary(ContactHintSchema, payload) : undefined
-          const prior = this.state.applications.some((c) =>
-            c.peerId === hint?.peerId && c.applicationVersion === hint.applicationVersion)
-          void this.contacts().then(() => {
-            if (!hint?.applicationVersion || prior || this.signal.aborted) return
-            const request = this.state.applications.find((c) =>
-              c.peerId === hint.peerId && c.applicationVersion === hint.applicationVersion &&
-              c.appliedAtMs === hint.appliedAtMs && c.requestedBy === c.peerId &&
-              c.peerId !== this.state.ownerId && c.state === State.PENDING &&
-              (!c.expiresAtMs || c.expiresAtMs > BigInt(Date.now())))
-            if (request) this.onNotice?.({ kind: 'contact.requested', contact: request, eventId })
-          }).catch(this.onError)
+          const prior = this.state.applications.some(
+            (c) => c.peerId === hint?.peerId && c.applicationVersion === hint.applicationVersion,
+          )
+          void this.contacts()
+            .then(() => {
+              if (!hint?.applicationVersion || prior || this.signal.aborted) return
+              const request = this.state.applications.find(
+                (c) =>
+                  c.peerId === hint.peerId &&
+                  c.applicationVersion === hint.applicationVersion &&
+                  c.appliedAtMs === hint.appliedAtMs &&
+                  c.requestedBy === c.peerId &&
+                  c.peerId !== this.state.ownerId &&
+                  c.state === State.PENDING &&
+                  (!c.expiresAtMs || c.expiresAtMs > BigInt(Date.now())),
+              )
+              if (request) this.onNotice?.({ kind: 'contact.requested', contact: request, eventId })
+            })
+            .catch(this.onError)
         }
         if (eventType === 'group.profile.changed') {
-          const {groupId,revision}=fromBinary(GroupSchema,payload)
-          this.onGroupProfile?.(groupId,revision)
+          const { groupId, revision } = fromBinary(GroupSchema, payload)
+          this.onGroupProfile?.(groupId, revision)
           return
         }
         if (eventType === 'group.membership.changed') {
@@ -205,7 +213,11 @@ export class Core {
             if (!target.peerId && !target.groupId) continue
             const key = target.groupId ? 'g:' + target.groupId : String(target.peerId)
             const push: Push = this.dirty.get(key) ?? {
-              target, entries: [], arrivals: new Map(), revoked: new Set(), read: false,
+              target,
+              entries: [],
+              arrivals: new Map(),
+              revoked: new Set(),
+              read: false,
             }
             if (eventType === 'message.read' || eventType === 'message.peer_read') push.read = true
             else {
@@ -233,7 +245,10 @@ export class Core {
         }
       },
     )
-    const timer = setInterval(()=>{this.onGroups?.();refresh()}, 60000)
+    const timer = setInterval(() => {
+      this.onGroups?.()
+      refresh()
+    }, 60000)
     this.signal.addEventListener(
       'abort',
       () => {
@@ -317,10 +332,7 @@ export class Core {
 
   contacts() {
     return this.serial(async () => {
-      const [contacts, applications] = await Promise.all([
-        this.list(State.ACCEPTED),
-        this.list(State.PENDING),
-      ])
+      const [contacts, applications] = await Promise.all([this.list(State.ACCEPTED), this.list(State.PENDING)])
       const { ownerId, dismissedGreetings } = this.state
       const greetings = []
       for (const c of contacts) {
@@ -384,7 +396,7 @@ export class Core {
   }
 
   private merge(chat: ConversationState, entry: Entry) {
-    if(entry.msgId < chat.firstVisibleMsgId)return
+    if (entry.msgId < chat.firstVisibleMsgId) return
     const rows = chat.messages
     const i = messageIndex(rows, entry.msgId)
     if (rows[i]?.msgId !== entry.msgId) rows.splice(i, 0, entry)
@@ -409,8 +421,7 @@ export class Core {
   private validPush(chat: ConversationState, entry: Entry, last: bigint) {
     const { senderId, msgId, clientMsgId, content, kind } = entry
     if (msgId <= 0n || msgId > last || senderId <= 0n || entry.sentAtMs <= 0n) return false
-    if (senderId !== this.state.ownerId && (clientMsgId || (chat.peerId && senderId !== chat.peerId)))
-      return false
+    if (senderId !== this.state.ownerId && (clientMsgId || (chat.peerId && senderId !== chat.peerId))) return false
     if (entry.revokedAtMs) return entry.revokedAtMs > 0n && !content
     if (kind === Kind.ENCRYPTED) {
       if (!chat.peerId) return false
@@ -426,8 +437,7 @@ export class Core {
     const chat = this.chat(target)
     const key = { peerId: chat.peerId, groupId: chat.groupId }
     for (const id of arrivals.keys())
-      if (id <= chat.cursor || chat.messages[messageIndex(chat.messages, id)]?.msgId === id)
-        arrivals.delete(id)
+      if (id <= chat.cursor || chat.messages[messageIndex(chat.messages, id)]?.msgId === id) arrivals.delete(id)
     if (last && last > chat.cursor) {
       // A revoke can overtake the original push. Leave a gap for the server
       // tombstone instead of briefly showing the stale content.
@@ -451,8 +461,7 @@ export class Core {
     if (read) await this.refreshRead(chat, key)
     // Only a fresh message.new can initiate an alert. A watermark must first
     // have been resolved to a saved message, including revokes in this batch.
-    if (arrivals.size && !this.signal.aborted)
-      this.onNotice?.({ kind: 'chat.new', chat, arrivals })
+    if (arrivals.size && !this.signal.aborted) this.onNotice?.({ kind: 'chat.new', chat, arrivals })
   }
 
   // The browser has no recipient device keys. Check before clearing the
@@ -461,7 +470,9 @@ export class Core {
     const { preferences } = await this.rpc(user.method.getConversationPreferences, { peerId })
     if (!preferences) throw new Error('未能确认私聊设置，请稍后重试')
     if (preferences.e2ee)
-      throw new RpcError(create(ServiceErrorSchema, { source: 'message', code: MessageError.MESSAGE_E2EE_REQUIRED }))
+      throw new RpcError(
+        create(ServiceErrorSchema, { source: 'message', code: MessageError.MESSAGE_E2EE_REQUIRED }),
+      )
   }
 
   send(value: MessageInitShape<typeof PendingSendSchema>, once: boolean) {
@@ -470,9 +481,7 @@ export class Core {
       const queue = this.state.pendingSends
       const prior = queue.find(
         (p) =>
-          p.clientMsgId === pending.clientMsgId &&
-          p.peerId === pending.peerId &&
-          p.groupId === pending.groupId,
+          p.clientMsgId === pending.clientMsgId && p.peerId === pending.peerId && p.groupId === pending.groupId,
       )
       if (prior && (once || !equals(PendingSendSchema, prior, pending))) throw new Error('消息标识冲突')
       if (!prior && !once) {
@@ -534,22 +543,30 @@ export class Core {
         afterGroupId = page.nextGroupId
       }
       // Reconcile the complete roster before replaying an offline group send.
-      const groups = new Map(targets.filter(t => t.groupId).map(t => [t.groupId, t]))
+      const groups = new Map(targets.filter((t) => t.groupId).map((t) => [t.groupId, t]))
       const removed = new Set<string>()
-      this.state.conversations = this.state.conversations.filter(chat => {
+      this.state.conversations = this.state.conversations.filter((chat) => {
         if (!chat.groupId) return true
         const next = groups.get(chat.groupId)
         const rejoined = next?.joinedRevision && chat.joinedRevision && chat.joinedRevision !== next.joinedRevision
         if (!next || rejoined) removed.add(chat.groupId)
         return !!next && !rejoined
       })
-      this.state.pendingSends = this.state.pendingSends.filter(p => !p.groupId || (groups.has(p.groupId) && !removed.has(p.groupId)))
+      this.state.pendingSends = this.state.pendingSends.filter(
+        (p) => !p.groupId || (groups.has(p.groupId) && !removed.has(p.groupId)),
+      )
       for (const group of targets) {
         const chat = this.chat(group)
         if (!group.groupId || !group.joinedRevision || chat.joinedRevision === group.joinedRevision) continue
         if (group.firstVisibleMsgId > 1n) {
-          Object.assign(chat, create(ConversationStateSchema, { groupId: group.groupId, cursor: group.firstVisibleMsgId - 1n,
-            confirmedCursor: group.firstVisibleMsgId - 1n }))
+          Object.assign(
+            chat,
+            create(ConversationStateSchema, {
+              groupId: group.groupId,
+              cursor: group.firstVisibleMsgId - 1n,
+              confirmedCursor: group.firstVisibleMsgId - 1n,
+            }),
+          )
         }
         chat.joinedRevision = group.joinedRevision
         chat.joinedAfterMsgId = group.joinedAfterMsgId
@@ -581,18 +598,21 @@ export class Core {
 
   markGroupRead(groupId: string, ids: bigint[], all = false) {
     return this.serial(async () => {
-      const chat = this.state.conversations.find(c=>c.groupId===groupId)
+      const chat = this.state.conversations.find((c) => c.groupId === groupId)
       if (!chat || !ids.length) return
-      const ranges: {first:bigint;last:bigint}[]=[]
-      for(const id of ids) {
-        const last=ranges.at(-1)
-        if (last && last.last+1n===id) last.last=id
-        else ranges.push({first:id,last:id})
+      const ranges: { first: bigint; last: bigint }[] = []
+      for (const id of ids) {
+        const last = ranges.at(-1)
+        if (last && last.last + 1n === id) last.last = id
+        else ranges.push({ first: id, last: id })
       }
-      for(let offset=0;offset<ranges.length;offset+=100){
-        const {own}=await this.rpc(message.method.markRead,{groupId,...(all?{readThrough:ids[ids.length-1]}:{ranges:ranges.slice(offset,offset+100)})})
-        if(own)chat.ownRead=own
-        if(all)break
+      for (let offset = 0; offset < ranges.length; offset += 100) {
+        const { own } = await this.rpc(message.method.markRead, {
+          groupId,
+          ...(all ? { readThrough: ids[ids.length - 1] } : { ranges: ranges.slice(offset, offset + 100) }),
+        })
+        if (own) chat.ownRead = own
+        if (all) break
       }
       await this.save(this.state)
       this.onChange?.()
@@ -701,9 +721,7 @@ export class Core {
       if (
         !messages.length ||
         messages.length > 100 ||
-        messages.some(
-          (m, i) => m.revocationSeq !== after + BigInt(i + 1) || m.msgId <= 0n || m.revokedAtMs <= 0n,
-        )
+        messages.some((m, i) => m.revocationSeq !== after + BigInt(i + 1) || m.msgId <= 0n || m.revokedAtMs <= 0n)
       )
         throw new Error('撤回记录不连续')
       this.applyRevocations(chat, messages)

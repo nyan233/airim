@@ -1,4 +1,4 @@
-import {mentioned,richParts} from './mentions'
+import { mentioned, richParts } from './mentions'
 import { message, release, type Chat, type Message } from '../chat'
 import type { ConversationState, PendingSend } from '../generated/client/runtime_pb'
 import { Kind, type Entry, type ReadState } from '../generated/message/api_pb'
@@ -72,8 +72,13 @@ export function reconcile(
       remoteId: entry.msgId,
       sentAt,
       time: timeLabel(sentAt),
-      parts:recalled?undefined:richParts(entry),
-      mentionMe:!recalled && !!source && !!chat.groupId && entry.msgId>source.joinedAfterMsgId && mentioned(entry,owner,source.joinedRevision),
+      parts: recalled ? undefined : richParts(entry),
+      mentionMe:
+        !recalled &&
+        !!source &&
+        !!chat.groupId &&
+        entry.msgId > source.joinedAfterMsgId &&
+        mentioned(entry, owner, source.joinedRevision),
       text: recalled ? '' : body(entry),
       pending: false,
       failure: undefined,
@@ -83,9 +88,9 @@ export function reconcile(
     })
     attachMedia(row, entry)
     if (recalled) row.saved = false
-    row.unread=from !== 'me' && !recalled && entry.msgId > (chat.localRead ?? 0n) && !read(source?.ownRead, entry.msgId)
-    if (row.unread)
-      unread++
+    row.unread =
+      from !== 'me' && !recalled && entry.msgId > (chat.localRead ?? 0n) && !read(source?.ownRead, entry.msgId)
+    if (row.unread) unread++
     rows.push(row)
     if (from === 'me') {
       mine.delete(entry.clientMsgId)
@@ -98,7 +103,7 @@ export function reconcile(
     const row =
       mine.get(item.clientMsgId) ??
       message('me', timeLabel(sentAt), body(item), { sentAt, nonce: item.clientMsgId })
-    row.parts=richParts(item)
+    row.parts = richParts(item)
     row.pending = true
     row.failure = undefined
     attachMedia(row, item)
