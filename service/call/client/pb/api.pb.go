@@ -253,21 +253,25 @@ func (SignalKind) EnumDescriptor() ([]byte, []int) {
 }
 
 type Call struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	CallerId      int64                  `protobuf:"varint,2,opt,name=caller_id,json=callerId,proto3" json:"caller_id,omitempty"`
-	CalleeId      int64                  `protobuf:"varint,3,opt,name=callee_id,json=calleeId,proto3" json:"callee_id,omitempty"`
-	Video         bool                   `protobuf:"varint,4,opt,name=video,proto3" json:"video,omitempty"`
-	Phase         Phase                  `protobuf:"varint,5,opt,name=phase,proto3,enum=airim.call.Phase" json:"phase,omitempty"`
-	Reason        Reason                 `protobuf:"varint,6,opt,name=reason,proto3,enum=airim.call.Reason" json:"reason,omitempty"`
-	Version       int64                  `protobuf:"varint,7,opt,name=version,proto3" json:"version,omitempty"`
-	CreatedAtMs   int64                  `protobuf:"varint,8,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
-	ConnectedAtMs int64                  `protobuf:"varint,9,opt,name=connected_at_ms,json=connectedAtMs,proto3" json:"connected_at_ms,omitempty"`
-	EndedAtMs     int64                  `protobuf:"varint,10,opt,name=ended_at_ms,json=endedAtMs,proto3" json:"ended_at_ms,omitempty"`
-	ExpiresAtMs   int64                  `protobuf:"varint,11,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
-	Generation    uint32                 `protobuf:"varint,12,opt,name=generation,proto3" json:"generation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	CallId            string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	CallerId          int64                  `protobuf:"varint,2,opt,name=caller_id,json=callerId,proto3" json:"caller_id,omitempty"`
+	CalleeId          int64                  `protobuf:"varint,3,opt,name=callee_id,json=calleeId,proto3" json:"callee_id,omitempty"`
+	Video             bool                   `protobuf:"varint,4,opt,name=video,proto3" json:"video,omitempty"`
+	Phase             Phase                  `protobuf:"varint,5,opt,name=phase,proto3,enum=airim.call.Phase" json:"phase,omitempty"`
+	Reason            Reason                 `protobuf:"varint,6,opt,name=reason,proto3,enum=airim.call.Reason" json:"reason,omitempty"`
+	Version           int64                  `protobuf:"varint,7,opt,name=version,proto3" json:"version,omitempty"`
+	CreatedAtMs       int64                  `protobuf:"varint,8,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	ConnectedAtMs     int64                  `protobuf:"varint,9,opt,name=connected_at_ms,json=connectedAtMs,proto3" json:"connected_at_ms,omitempty"`
+	EndedAtMs         int64                  `protobuf:"varint,10,opt,name=ended_at_ms,json=endedAtMs,proto3" json:"ended_at_ms,omitempty"`
+	ExpiresAtMs       int64                  `protobuf:"varint,11,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	Generation        uint32                 `protobuf:"varint,12,opt,name=generation,proto3" json:"generation,omitempty"`
+	RecoverySupported bool                   `protobuf:"varint,13,opt,name=recovery_supported,json=recoverySupported,proto3" json:"recovery_supported,omitempty"`
+	RecoveryId        string                 `protobuf:"bytes,14,opt,name=recovery_id,json=recoveryId,proto3" json:"recovery_id,omitempty"`
+	RecoveryReady     bool                   `protobuf:"varint,15,opt,name=recovery_ready,json=recoveryReady,proto3" json:"recovery_ready,omitempty"`
+	Rebuilt           bool                   `protobuf:"varint,16,opt,name=rebuilt,proto3" json:"rebuilt,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Call) Reset() {
@@ -384,14 +388,43 @@ func (x *Call) GetGeneration() uint32 {
 	return 0
 }
 
+func (x *Call) GetRecoverySupported() bool {
+	if x != nil {
+		return x.RecoverySupported
+	}
+	return false
+}
+
+func (x *Call) GetRecoveryId() string {
+	if x != nil {
+		return x.RecoveryId
+	}
+	return ""
+}
+
+func (x *Call) GetRecoveryReady() bool {
+	if x != nil {
+		return x.RecoveryReady
+	}
+	return false
+}
+
+func (x *Call) GetRebuilt() bool {
+	if x != nil {
+		return x.Rebuilt
+	}
+	return false
+}
+
 type InviteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
-	Video         bool                   `protobuf:"varint,3,opt,name=video,proto3" json:"video,omitempty"`
-	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken      string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	PeerId            int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	Video             bool                   `protobuf:"varint,3,opt,name=video,proto3" json:"video,omitempty"`
+	RequestId         string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	RecoverySupported bool                   `protobuf:"varint,5,opt,name=recovery_supported,json=recoverySupported,proto3" json:"recovery_supported,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *InviteRequest) Reset() {
@@ -452,12 +485,20 @@ func (x *InviteRequest) GetRequestId() string {
 	return ""
 }
 
+func (x *InviteRequest) GetRecoverySupported() bool {
+	if x != nil {
+		return x.RecoverySupported
+	}
+	return false
+}
+
 type ActionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	CallId        string                 `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken      string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	CallId            string                 `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	RecoverySupported bool                   `protobuf:"varint,3,opt,name=recovery_supported,json=recoverySupported,proto3" json:"recovery_supported,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ActionRequest) Reset() {
@@ -502,6 +543,13 @@ func (x *ActionRequest) GetCallId() string {
 		return x.CallId
 	}
 	return ""
+}
+
+func (x *ActionRequest) GetRecoverySupported() bool {
+	if x != nil {
+		return x.RecoverySupported
+	}
+	return false
 }
 
 type Candidate struct {
@@ -572,6 +620,7 @@ type Signal struct {
 	Sdp           string                 `protobuf:"bytes,4,opt,name=sdp,proto3" json:"sdp,omitempty"`
 	Candidates    []*Candidate           `protobuf:"bytes,5,rep,name=candidates,proto3" json:"candidates,omitempty"`
 	Complete      bool                   `protobuf:"varint,6,opt,name=complete,proto3" json:"complete,omitempty"`
+	Rebuild       bool                   `protobuf:"varint,7,opt,name=rebuild,proto3" json:"rebuild,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -648,6 +697,13 @@ func (x *Signal) GetComplete() bool {
 	return false
 }
 
+func (x *Signal) GetRebuild() bool {
+	if x != nil {
+		return x.Rebuild
+	}
+	return false
+}
+
 type SignalRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
@@ -712,13 +768,18 @@ type SyncRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
 	// Empty on first subscription. Only the current device's active call is returned.
-	CallId        string `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
-	Generation    uint32 `protobuf:"varint,3,opt,name=generation,proto3" json:"generation,omitempty"`
-	AfterSeq      uint32 `protobuf:"varint,4,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
-	Ringing       bool   `protobuf:"varint,5,opt,name=ringing,proto3" json:"ringing,omitempty"`
-	Connected     bool   `protobuf:"varint,6,opt,name=connected,proto3" json:"connected,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CallId     string `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	Generation uint32 `protobuf:"varint,3,opt,name=generation,proto3" json:"generation,omitempty"`
+	AfterSeq   uint32 `protobuf:"varint,4,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
+	Ringing    bool   `protobuf:"varint,5,opt,name=ringing,proto3" json:"ringing,omitempty"`
+	Connected  bool   `protobuf:"varint,6,opt,name=connected,proto3" json:"connected,omitempty"`
+	// Only on an active, current-generation call. The first request wins.
+	RequestRecovery string      `protobuf:"bytes,7,opt,name=request_recovery,json=requestRecovery,proto3" json:"request_recovery,omitempty"`
+	ReadyFor        string      `protobuf:"bytes,8,opt,name=ready_for,json=readyFor,proto3" json:"ready_for,omitempty"`
+	CancelRecovery  string      `protobuf:"bytes,9,opt,name=cancel_recovery,json=cancelRecovery,proto3" json:"cancel_recovery,omitempty"`
+	Tracks          *TrackState `protobuf:"bytes,10,opt,name=tracks,proto3" json:"tracks,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SyncRequest) Reset() {
@@ -793,19 +854,124 @@ func (x *SyncRequest) GetConnected() bool {
 	return false
 }
 
+func (x *SyncRequest) GetRequestRecovery() string {
+	if x != nil {
+		return x.RequestRecovery
+	}
+	return ""
+}
+
+func (x *SyncRequest) GetReadyFor() string {
+	if x != nil {
+		return x.ReadyFor
+	}
+	return ""
+}
+
+func (x *SyncRequest) GetCancelRecovery() string {
+	if x != nil {
+		return x.CancelRecovery
+	}
+	return ""
+}
+
+func (x *SyncRequest) GetTracks() *TrackState {
+	if x != nil {
+		return x.Tracks
+	}
+	return nil
+}
+
+type TrackState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Muted         bool                   `protobuf:"varint,1,opt,name=muted,proto3" json:"muted,omitempty"`
+	CameraOff     bool                   `protobuf:"varint,2,opt,name=camera_off,json=cameraOff,proto3" json:"camera_off,omitempty"`
+	SendingAudio  *bool                  `protobuf:"varint,3,opt,name=sending_audio,json=sendingAudio,proto3,oneof" json:"sending_audio,omitempty"`
+	SendingVideo  *bool                  `protobuf:"varint,4,opt,name=sending_video,json=sendingVideo,proto3,oneof" json:"sending_video,omitempty"`
+	Relayed       *bool                  `protobuf:"varint,5,opt,name=relayed,proto3,oneof" json:"relayed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrackState) Reset() {
+	*x = TrackState{}
+	mi := &file_call_api_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrackState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrackState) ProtoMessage() {}
+
+func (x *TrackState) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrackState.ProtoReflect.Descriptor instead.
+func (*TrackState) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TrackState) GetMuted() bool {
+	if x != nil {
+		return x.Muted
+	}
+	return false
+}
+
+func (x *TrackState) GetCameraOff() bool {
+	if x != nil {
+		return x.CameraOff
+	}
+	return false
+}
+
+func (x *TrackState) GetSendingAudio() bool {
+	if x != nil && x.SendingAudio != nil {
+		return *x.SendingAudio
+	}
+	return false
+}
+
+func (x *TrackState) GetSendingVideo() bool {
+	if x != nil && x.SendingVideo != nil {
+		return *x.SendingVideo
+	}
+	return false
+}
+
+func (x *TrackState) GetRelayed() bool {
+	if x != nil && x.Relayed != nil {
+		return *x.Relayed
+	}
+	return false
+}
+
 // MQTT payload. No TURN credentials or session tokens on the notification channel.
 type Update struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Call              *Call                  `protobuf:"bytes,1,opt,name=call,proto3" json:"call,omitempty"`
 	AnsweredElsewhere bool                   `protobuf:"varint,2,opt,name=answered_elsewhere,json=answeredElsewhere,proto3" json:"answered_elsewhere,omitempty"`
 	Signals           []*Signal              `protobuf:"bytes,3,rep,name=signals,proto3" json:"signals,omitempty"`
+	PeerTracks        *TrackState            `protobuf:"bytes,4,opt,name=peer_tracks,json=peerTracks,proto3" json:"peer_tracks,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Update) Reset() {
 	*x = Update{}
-	mi := &file_call_api_proto_msgTypes[7]
+	mi := &file_call_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +983,7 @@ func (x *Update) String() string {
 func (*Update) ProtoMessage() {}
 
 func (x *Update) ProtoReflect() protoreflect.Message {
-	mi := &file_call_api_proto_msgTypes[7]
+	mi := &file_call_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,7 +996,7 @@ func (x *Update) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Update.ProtoReflect.Descriptor instead.
 func (*Update) Descriptor() ([]byte, []int) {
-	return file_call_api_proto_rawDescGZIP(), []int{7}
+	return file_call_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Update) GetCall() *Call {
@@ -854,18 +1020,26 @@ func (x *Update) GetSignals() []*Signal {
 	return nil
 }
 
+func (x *Update) GetPeerTracks() *TrackState {
+	if x != nil {
+		return x.PeerTracks
+	}
+	return nil
+}
+
 type IceServer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Urls          []string               `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
 	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
 	Credential    string                 `protobuf:"bytes,3,opt,name=credential,proto3" json:"credential,omitempty"`
+	ExpiresAtMs   int64                  `protobuf:"varint,4,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *IceServer) Reset() {
 	*x = IceServer{}
-	mi := &file_call_api_proto_msgTypes[8]
+	mi := &file_call_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +1051,7 @@ func (x *IceServer) String() string {
 func (*IceServer) ProtoMessage() {}
 
 func (x *IceServer) ProtoReflect() protoreflect.Message {
-	mi := &file_call_api_proto_msgTypes[8]
+	mi := &file_call_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +1064,7 @@ func (x *IceServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IceServer.ProtoReflect.Descriptor instead.
 func (*IceServer) Descriptor() ([]byte, []int) {
-	return file_call_api_proto_rawDescGZIP(), []int{8}
+	return file_call_api_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *IceServer) GetUrls() []string {
@@ -914,6 +1088,13 @@ func (x *IceServer) GetCredential() string {
 	return ""
 }
 
+func (x *IceServer) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
 type CallResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -925,7 +1106,7 @@ type CallResponse struct {
 
 func (x *CallResponse) Reset() {
 	*x = CallResponse{}
-	mi := &file_call_api_proto_msgTypes[9]
+	mi := &file_call_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -937,7 +1118,7 @@ func (x *CallResponse) String() string {
 func (*CallResponse) ProtoMessage() {}
 
 func (x *CallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_call_api_proto_msgTypes[9]
+	mi := &file_call_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -950,7 +1131,7 @@ func (x *CallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallResponse.ProtoReflect.Descriptor instead.
 func (*CallResponse) Descriptor() ([]byte, []int) {
-	return file_call_api_proto_rawDescGZIP(), []int{9}
+	return file_call_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CallResponse) GetStatus() *rpcerror.Status {
@@ -974,12 +1155,453 @@ func (x *CallResponse) GetIceServers() []*IceServer {
 	return nil
 }
 
+// Management only. Bandwidths use decimal kbit/s per direction, zero = unlimited.
+type RelayPolicy struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Enabled           bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	CredentialSeconds uint32                 `protobuf:"varint,2,opt,name=credential_seconds,json=credentialSeconds,proto3" json:"credential_seconds,omitempty"`
+	GrantsPerMinute   uint32                 `protobuf:"varint,3,opt,name=grants_per_minute,json=grantsPerMinute,proto3" json:"grants_per_minute,omitempty"`
+	UserQuota         uint32                 `protobuf:"varint,4,opt,name=user_quota,json=userQuota,proto3" json:"user_quota,omitempty"`
+	TotalQuota        uint32                 `protobuf:"varint,5,opt,name=total_quota,json=totalQuota,proto3" json:"total_quota,omitempty"`
+	SessionKbps       uint32                 `protobuf:"varint,6,opt,name=session_kbps,json=sessionKbps,proto3" json:"session_kbps,omitempty"`
+	CapacityKbps      uint32                 `protobuf:"varint,7,opt,name=capacity_kbps,json=capacityKbps,proto3" json:"capacity_kbps,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *RelayPolicy) Reset() {
+	*x = RelayPolicy{}
+	mi := &file_call_api_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayPolicy) ProtoMessage() {}
+
+func (x *RelayPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayPolicy.ProtoReflect.Descriptor instead.
+func (*RelayPolicy) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RelayPolicy) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *RelayPolicy) GetCredentialSeconds() uint32 {
+	if x != nil {
+		return x.CredentialSeconds
+	}
+	return 0
+}
+
+func (x *RelayPolicy) GetGrantsPerMinute() uint32 {
+	if x != nil {
+		return x.GrantsPerMinute
+	}
+	return 0
+}
+
+func (x *RelayPolicy) GetUserQuota() uint32 {
+	if x != nil {
+		return x.UserQuota
+	}
+	return 0
+}
+
+func (x *RelayPolicy) GetTotalQuota() uint32 {
+	if x != nil {
+		return x.TotalQuota
+	}
+	return 0
+}
+
+func (x *RelayPolicy) GetSessionKbps() uint32 {
+	if x != nil {
+		return x.SessionKbps
+	}
+	return 0
+}
+
+func (x *RelayPolicy) GetCapacityKbps() uint32 {
+	if x != nil {
+		return x.CapacityKbps
+	}
+	return 0
+}
+
+type RelayRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ExpectedVersion *uint64                `protobuf:"varint,1,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	Policy          *RelayPolicy           `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RelayRequest) Reset() {
+	*x = RelayRequest{}
+	mi := &file_call_api_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayRequest) ProtoMessage() {}
+
+func (x *RelayRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayRequest.ProtoReflect.Descriptor instead.
+func (*RelayRequest) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RelayRequest) GetExpectedVersion() uint64 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
+}
+
+func (x *RelayRequest) GetPolicy() *RelayPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+type RelayNode struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	AppliedVersion   uint64                 `protobuf:"varint,2,opt,name=applied_version,json=appliedVersion,proto3" json:"applied_version,omitempty"`
+	State            string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	ObservedAtMs     int64                  `protobuf:"varint,4,opt,name=observed_at_ms,json=observedAtMs,proto3" json:"observed_at_ms,omitempty"`
+	Allocations      uint32                 `protobuf:"varint,5,opt,name=allocations,proto3" json:"allocations,omitempty"`
+	RxBytesPerSecond uint64                 `protobuf:"varint,6,opt,name=rx_bytes_per_second,json=rxBytesPerSecond,proto3" json:"rx_bytes_per_second,omitempty"`
+	TxBytesPerSecond uint64                 `protobuf:"varint,7,opt,name=tx_bytes_per_second,json=txBytesPerSecond,proto3" json:"tx_bytes_per_second,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RelayNode) Reset() {
+	*x = RelayNode{}
+	mi := &file_call_api_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayNode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayNode) ProtoMessage() {}
+
+func (x *RelayNode) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayNode.ProtoReflect.Descriptor instead.
+func (*RelayNode) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RelayNode) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RelayNode) GetAppliedVersion() uint64 {
+	if x != nil {
+		return x.AppliedVersion
+	}
+	return 0
+}
+
+func (x *RelayNode) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *RelayNode) GetObservedAtMs() int64 {
+	if x != nil {
+		return x.ObservedAtMs
+	}
+	return 0
+}
+
+func (x *RelayNode) GetAllocations() uint32 {
+	if x != nil {
+		return x.Allocations
+	}
+	return 0
+}
+
+func (x *RelayNode) GetRxBytesPerSecond() uint64 {
+	if x != nil {
+		return x.RxBytesPerSecond
+	}
+	return 0
+}
+
+func (x *RelayNode) GetTxBytesPerSecond() uint64 {
+	if x != nil {
+		return x.TxBytesPerSecond
+	}
+	return 0
+}
+
+type RelayReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Node          *RelayNode             `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	Timestamp     int64                  `protobuf:"varint,2,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelayReport) Reset() {
+	*x = RelayReport{}
+	mi := &file_call_api_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayReport) ProtoMessage() {}
+
+func (x *RelayReport) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayReport.ProtoReflect.Descriptor instead.
+func (*RelayReport) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RelayReport) GetNode() *RelayNode {
+	if x != nil {
+		return x.Node
+	}
+	return nil
+}
+
+func (x *RelayReport) GetTimestamp() int64 {
+	if x != nil {
+		return x.Timestamp
+	}
+	return 0
+}
+
+func (x *RelayReport) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type RelayState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       uint64                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	Policy        *RelayPolicy           `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
+	Nodes         []*RelayNode           `protobuf:"bytes,3,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Configured    bool                   `protobuf:"varint,4,opt,name=configured,proto3" json:"configured,omitempty"`
+	ActiveCalls   uint32                 `protobuf:"varint,5,opt,name=active_calls,json=activeCalls,proto3" json:"active_calls,omitempty"`
+	RelayedCalls  uint32                 `protobuf:"varint,6,opt,name=relayed_calls,json=relayedCalls,proto3" json:"relayed_calls,omitempty"`
+	DirectCalls   uint32                 `protobuf:"varint,7,opt,name=direct_calls,json=directCalls,proto3" json:"direct_calls,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelayState) Reset() {
+	*x = RelayState{}
+	mi := &file_call_api_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayState) ProtoMessage() {}
+
+func (x *RelayState) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayState.ProtoReflect.Descriptor instead.
+func (*RelayState) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RelayState) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *RelayState) GetPolicy() *RelayPolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *RelayState) GetNodes() []*RelayNode {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+func (x *RelayState) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *RelayState) GetActiveCalls() uint32 {
+	if x != nil {
+		return x.ActiveCalls
+	}
+	return 0
+}
+
+func (x *RelayState) GetRelayedCalls() uint32 {
+	if x != nil {
+		return x.RelayedCalls
+	}
+	return 0
+}
+
+func (x *RelayState) GetDirectCalls() uint32 {
+	if x != nil {
+		return x.DirectCalls
+	}
+	return 0
+}
+
+type RelayResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	State         *RelayState            `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelayResponse) Reset() {
+	*x = RelayResponse{}
+	mi := &file_call_api_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayResponse) ProtoMessage() {}
+
+func (x *RelayResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayResponse.ProtoReflect.Descriptor instead.
+func (*RelayResponse) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *RelayResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *RelayResponse) GetState() *RelayState {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
 var File_call_api_proto protoreflect.FileDescriptor
 
 const file_call_api_proto_rawDesc = "" +
 	"\n" +
 	"\x0ecall/api.proto\x12\n" +
-	"airim.call\x1a\x12common/error.proto\x1a\x14options/method.proto\"\x8e\x03\n" +
+	"airim.call\x1a\x12common/error.proto\x1a\x14options/method.proto\"\x9f\x04\n" +
 	"\x04Call\x12\x17\n" +
 	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x1b\n" +
 	"\tcaller_id\x18\x02 \x01(\x03R\bcallerId\x12\x1b\n" +
@@ -995,20 +1617,27 @@ const file_call_api_proto_rawDesc = "" +
 	"\rexpires_at_ms\x18\v \x01(\x03R\vexpiresAtMs\x12\x1e\n" +
 	"\n" +
 	"generation\x18\f \x01(\rR\n" +
-	"generation\"\x82\x01\n" +
+	"generation\x12-\n" +
+	"\x12recovery_supported\x18\r \x01(\bR\x11recoverySupported\x12\x1f\n" +
+	"\vrecovery_id\x18\x0e \x01(\tR\n" +
+	"recoveryId\x12%\n" +
+	"\x0erecovery_ready\x18\x0f \x01(\bR\rrecoveryReady\x12\x18\n" +
+	"\arebuilt\x18\x10 \x01(\bR\arebuilt\"\xb1\x01\n" +
 	"\rInviteRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x14\n" +
 	"\x05video\x18\x03 \x01(\bR\x05video\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tR\trequestId\"M\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12-\n" +
+	"\x12recovery_supported\x18\x05 \x01(\bR\x11recoverySupported\"|\n" +
 	"\rActionRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
-	"\acall_id\x18\x02 \x01(\tR\x06callId\"Q\n" +
+	"\acall_id\x18\x02 \x01(\tR\x06callId\x12-\n" +
+	"\x12recovery_supported\x18\x03 \x01(\bR\x11recoverySupported\"Q\n" +
 	"\tCandidate\x12\x1c\n" +
 	"\tcandidate\x18\x01 \x01(\tR\tcandidate\x12\x10\n" +
 	"\x03mid\x18\x02 \x01(\tR\x03mid\x12\x14\n" +
-	"\x05index\x18\x03 \x01(\x05R\x05index\"\xcb\x01\n" +
+	"\x05index\x18\x03 \x01(\x05R\x05index\"\xe5\x01\n" +
 	"\x06Signal\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.airim.call.SignalKindR\x04kind\x12\x1e\n" +
 	"\n" +
@@ -1019,11 +1648,12 @@ const file_call_api_proto_rawDesc = "" +
 	"\n" +
 	"candidates\x18\x05 \x03(\v2\x15.airim.call.CandidateR\n" +
 	"candidates\x12\x1a\n" +
-	"\bcomplete\x18\x06 \x01(\bR\bcomplete\"y\n" +
+	"\bcomplete\x18\x06 \x01(\bR\bcomplete\x12\x18\n" +
+	"\arebuild\x18\a \x01(\bR\arebuild\"y\n" +
 	"\rSignalRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\acall_id\x18\x02 \x01(\tR\x06callId\x12*\n" +
-	"\x06signal\x18\x03 \x01(\v2\x12.airim.call.SignalR\x06signal\"\xc0\x01\n" +
+	"\x06signal\x18\x03 \x01(\v2\x12.airim.call.SignalR\x06signal\"\xe1\x02\n" +
 	"\vSyncRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\acall_id\x18\x02 \x01(\tR\x06callId\x12\x1e\n" +
@@ -1032,22 +1662,82 @@ const file_call_api_proto_rawDesc = "" +
 	"generation\x12\x1b\n" +
 	"\tafter_seq\x18\x04 \x01(\rR\bafterSeq\x12\x18\n" +
 	"\aringing\x18\x05 \x01(\bR\aringing\x12\x1c\n" +
-	"\tconnected\x18\x06 \x01(\bR\tconnected\"\x8b\x01\n" +
+	"\tconnected\x18\x06 \x01(\bR\tconnected\x12)\n" +
+	"\x10request_recovery\x18\a \x01(\tR\x0frequestRecovery\x12\x1b\n" +
+	"\tready_for\x18\b \x01(\tR\breadyFor\x12'\n" +
+	"\x0fcancel_recovery\x18\t \x01(\tR\x0ecancelRecovery\x12.\n" +
+	"\x06tracks\x18\n" +
+	" \x01(\v2\x16.airim.call.TrackStateR\x06tracks\"\xe4\x01\n" +
+	"\n" +
+	"TrackState\x12\x14\n" +
+	"\x05muted\x18\x01 \x01(\bR\x05muted\x12\x1d\n" +
+	"\n" +
+	"camera_off\x18\x02 \x01(\bR\tcameraOff\x12(\n" +
+	"\rsending_audio\x18\x03 \x01(\bH\x00R\fsendingAudio\x88\x01\x01\x12(\n" +
+	"\rsending_video\x18\x04 \x01(\bH\x01R\fsendingVideo\x88\x01\x01\x12\x1d\n" +
+	"\arelayed\x18\x05 \x01(\bH\x02R\arelayed\x88\x01\x01B\x10\n" +
+	"\x0e_sending_audioB\x10\n" +
+	"\x0e_sending_videoB\n" +
+	"\n" +
+	"\b_relayed\"\xc4\x01\n" +
 	"\x06Update\x12$\n" +
 	"\x04call\x18\x01 \x01(\v2\x10.airim.call.CallR\x04call\x12-\n" +
 	"\x12answered_elsewhere\x18\x02 \x01(\bR\x11answeredElsewhere\x12,\n" +
-	"\asignals\x18\x03 \x03(\v2\x12.airim.call.SignalR\asignals\"[\n" +
+	"\asignals\x18\x03 \x03(\v2\x12.airim.call.SignalR\asignals\x127\n" +
+	"\vpeer_tracks\x18\x04 \x01(\v2\x16.airim.call.TrackStateR\n" +
+	"peerTracks\"\x7f\n" +
 	"\tIceServer\x12\x12\n" +
 	"\x04urls\x18\x01 \x03(\tR\x04urls\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1e\n" +
 	"\n" +
 	"credential\x18\x03 \x01(\tR\n" +
-	"credential\"\xa0\x01\n" +
+	"credential\x12\"\n" +
+	"\rexpires_at_ms\x18\x04 \x01(\x03R\vexpiresAtMs\"\xa0\x01\n" +
 	"\fCallResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12*\n" +
 	"\x06update\x18\x02 \x01(\v2\x12.airim.call.UpdateR\x06update\x126\n" +
 	"\vice_servers\x18\x03 \x03(\v2\x15.airim.call.IceServerR\n" +
-	"iceServers*\xae\x01\n" +
+	"iceServers\"\x8a\x02\n" +
+	"\vRelayPolicy\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12-\n" +
+	"\x12credential_seconds\x18\x02 \x01(\rR\x11credentialSeconds\x12*\n" +
+	"\x11grants_per_minute\x18\x03 \x01(\rR\x0fgrantsPerMinute\x12\x1d\n" +
+	"\n" +
+	"user_quota\x18\x04 \x01(\rR\tuserQuota\x12\x1f\n" +
+	"\vtotal_quota\x18\x05 \x01(\rR\n" +
+	"totalQuota\x12!\n" +
+	"\fsession_kbps\x18\x06 \x01(\rR\vsessionKbps\x12#\n" +
+	"\rcapacity_kbps\x18\a \x01(\rR\fcapacityKbps\"\x84\x01\n" +
+	"\fRelayRequest\x12.\n" +
+	"\x10expected_version\x18\x01 \x01(\x04H\x00R\x0fexpectedVersion\x88\x01\x01\x12/\n" +
+	"\x06policy\x18\x02 \x01(\v2\x17.airim.call.RelayPolicyR\x06policyB\x13\n" +
+	"\x11_expected_version\"\x84\x02\n" +
+	"\tRelayNode\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
+	"\x0fapplied_version\x18\x02 \x01(\x04R\x0eappliedVersion\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12$\n" +
+	"\x0eobserved_at_ms\x18\x04 \x01(\x03R\fobservedAtMs\x12 \n" +
+	"\vallocations\x18\x05 \x01(\rR\vallocations\x12-\n" +
+	"\x13rx_bytes_per_second\x18\x06 \x01(\x04R\x10rxBytesPerSecond\x12-\n" +
+	"\x13tx_bytes_per_second\x18\a \x01(\x04R\x10txBytesPerSecond\"t\n" +
+	"\vRelayReport\x12)\n" +
+	"\x04node\x18\x01 \x01(\v2\x15.airim.call.RelayNodeR\x04node\x12\x1c\n" +
+	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1c\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"\x8f\x02\n" +
+	"\n" +
+	"RelayState\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x04R\aversion\x12/\n" +
+	"\x06policy\x18\x02 \x01(\v2\x17.airim.call.RelayPolicyR\x06policy\x12+\n" +
+	"\x05nodes\x18\x03 \x03(\v2\x15.airim.call.RelayNodeR\x05nodes\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x04 \x01(\bR\n" +
+	"configured\x12!\n" +
+	"\factive_calls\x18\x05 \x01(\rR\vactiveCalls\x12#\n" +
+	"\rrelayed_calls\x18\x06 \x01(\rR\frelayedCalls\x12!\n" +
+	"\fdirect_calls\x18\a \x01(\rR\vdirectCalls\"k\n" +
+	"\rRelayResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12,\n" +
+	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state*\xae\x01\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bCALL_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15CALL_INVALID_ARGUMENT\x10\x90N\x12\x13\n" +
@@ -1079,14 +1769,16 @@ const file_call_api_proto_rawDesc = "" +
 	"\x05OFFER\x10\x01\x12\n" +
 	"\n" +
 	"\x06ANSWER\x10\x02\x12\a\n" +
-	"\x03ICE\x10\x032\xf6\x03\n" +
+	"\x03ICE\x10\x032\x9f\x05\n" +
 	"\x04call\x12S\n" +
 	"\x06Invite\x12\x19.airim.call.InviteRequest\x1a\x18.airim.call.CallResponse\"\x14\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\xd8\xf3\x18\x02\x12O\n" +
 	"\x06Accept\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Reject\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Hangup\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Signal\x12\x19.airim.call.SignalRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12K\n" +
-	"\x04Sync\x12\x17.airim.call.SyncRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
+	"\x04Sync\x12\x17.airim.call.SyncRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12T\n" +
+	"\vManageRelay\x12\x18.airim.call.RelayRequest\x1a\x19.airim.call.RelayResponse\"\x10\xca\xf3\x18\brelay.go\xd0\xf3\x18\x01\x12Q\n" +
+	"\tPollRelay\x12\x17.airim.call.RelayReport\x1a\x19.airim.call.RelayResponse\"\x10\xca\xf3\x18\brelay.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
 
 var (
 	file_call_api_proto_rawDescOnce sync.Once
@@ -1101,7 +1793,7 @@ func file_call_api_proto_rawDescGZIP() []byte {
 }
 
 var file_call_api_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_call_api_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_call_api_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_call_api_proto_goTypes = []any{
 	(ErrorCode)(0),          // 0: airim.call.ErrorCode
 	(Phase)(0),              // 1: airim.call.Phase
@@ -1114,10 +1806,17 @@ var file_call_api_proto_goTypes = []any{
 	(*Signal)(nil),          // 8: airim.call.Signal
 	(*SignalRequest)(nil),   // 9: airim.call.SignalRequest
 	(*SyncRequest)(nil),     // 10: airim.call.SyncRequest
-	(*Update)(nil),          // 11: airim.call.Update
-	(*IceServer)(nil),       // 12: airim.call.IceServer
-	(*CallResponse)(nil),    // 13: airim.call.CallResponse
-	(*rpcerror.Status)(nil), // 14: airim.common.Status
+	(*TrackState)(nil),      // 11: airim.call.TrackState
+	(*Update)(nil),          // 12: airim.call.Update
+	(*IceServer)(nil),       // 13: airim.call.IceServer
+	(*CallResponse)(nil),    // 14: airim.call.CallResponse
+	(*RelayPolicy)(nil),     // 15: airim.call.RelayPolicy
+	(*RelayRequest)(nil),    // 16: airim.call.RelayRequest
+	(*RelayNode)(nil),       // 17: airim.call.RelayNode
+	(*RelayReport)(nil),     // 18: airim.call.RelayReport
+	(*RelayState)(nil),      // 19: airim.call.RelayState
+	(*RelayResponse)(nil),   // 20: airim.call.RelayResponse
+	(*rpcerror.Status)(nil), // 21: airim.common.Status
 }
 var file_call_api_proto_depIdxs = []int32{
 	1,  // 0: airim.call.Call.phase:type_name -> airim.call.Phase
@@ -1125,28 +1824,40 @@ var file_call_api_proto_depIdxs = []int32{
 	3,  // 2: airim.call.Signal.kind:type_name -> airim.call.SignalKind
 	7,  // 3: airim.call.Signal.candidates:type_name -> airim.call.Candidate
 	8,  // 4: airim.call.SignalRequest.signal:type_name -> airim.call.Signal
-	4,  // 5: airim.call.Update.call:type_name -> airim.call.Call
-	8,  // 6: airim.call.Update.signals:type_name -> airim.call.Signal
-	14, // 7: airim.call.CallResponse.status:type_name -> airim.common.Status
-	11, // 8: airim.call.CallResponse.update:type_name -> airim.call.Update
-	12, // 9: airim.call.CallResponse.ice_servers:type_name -> airim.call.IceServer
-	5,  // 10: airim.call.call.Invite:input_type -> airim.call.InviteRequest
-	6,  // 11: airim.call.call.Accept:input_type -> airim.call.ActionRequest
-	6,  // 12: airim.call.call.Reject:input_type -> airim.call.ActionRequest
-	6,  // 13: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
-	9,  // 14: airim.call.call.Signal:input_type -> airim.call.SignalRequest
-	10, // 15: airim.call.call.Sync:input_type -> airim.call.SyncRequest
-	13, // 16: airim.call.call.Invite:output_type -> airim.call.CallResponse
-	13, // 17: airim.call.call.Accept:output_type -> airim.call.CallResponse
-	13, // 18: airim.call.call.Reject:output_type -> airim.call.CallResponse
-	13, // 19: airim.call.call.Hangup:output_type -> airim.call.CallResponse
-	13, // 20: airim.call.call.Signal:output_type -> airim.call.CallResponse
-	13, // 21: airim.call.call.Sync:output_type -> airim.call.CallResponse
-	16, // [16:22] is the sub-list for method output_type
-	10, // [10:16] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	11, // 5: airim.call.SyncRequest.tracks:type_name -> airim.call.TrackState
+	4,  // 6: airim.call.Update.call:type_name -> airim.call.Call
+	8,  // 7: airim.call.Update.signals:type_name -> airim.call.Signal
+	11, // 8: airim.call.Update.peer_tracks:type_name -> airim.call.TrackState
+	21, // 9: airim.call.CallResponse.status:type_name -> airim.common.Status
+	12, // 10: airim.call.CallResponse.update:type_name -> airim.call.Update
+	13, // 11: airim.call.CallResponse.ice_servers:type_name -> airim.call.IceServer
+	15, // 12: airim.call.RelayRequest.policy:type_name -> airim.call.RelayPolicy
+	17, // 13: airim.call.RelayReport.node:type_name -> airim.call.RelayNode
+	15, // 14: airim.call.RelayState.policy:type_name -> airim.call.RelayPolicy
+	17, // 15: airim.call.RelayState.nodes:type_name -> airim.call.RelayNode
+	21, // 16: airim.call.RelayResponse.status:type_name -> airim.common.Status
+	19, // 17: airim.call.RelayResponse.state:type_name -> airim.call.RelayState
+	5,  // 18: airim.call.call.Invite:input_type -> airim.call.InviteRequest
+	6,  // 19: airim.call.call.Accept:input_type -> airim.call.ActionRequest
+	6,  // 20: airim.call.call.Reject:input_type -> airim.call.ActionRequest
+	6,  // 21: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
+	9,  // 22: airim.call.call.Signal:input_type -> airim.call.SignalRequest
+	10, // 23: airim.call.call.Sync:input_type -> airim.call.SyncRequest
+	16, // 24: airim.call.call.ManageRelay:input_type -> airim.call.RelayRequest
+	18, // 25: airim.call.call.PollRelay:input_type -> airim.call.RelayReport
+	14, // 26: airim.call.call.Invite:output_type -> airim.call.CallResponse
+	14, // 27: airim.call.call.Accept:output_type -> airim.call.CallResponse
+	14, // 28: airim.call.call.Reject:output_type -> airim.call.CallResponse
+	14, // 29: airim.call.call.Hangup:output_type -> airim.call.CallResponse
+	14, // 30: airim.call.call.Signal:output_type -> airim.call.CallResponse
+	14, // 31: airim.call.call.Sync:output_type -> airim.call.CallResponse
+	20, // 32: airim.call.call.ManageRelay:output_type -> airim.call.RelayResponse
+	20, // 33: airim.call.call.PollRelay:output_type -> airim.call.RelayResponse
+	26, // [26:34] is the sub-list for method output_type
+	18, // [18:26] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_call_api_proto_init() }
@@ -1154,13 +1865,15 @@ func file_call_api_proto_init() {
 	if File_call_api_proto != nil {
 		return
 	}
+	file_call_api_proto_msgTypes[7].OneofWrappers = []any{}
+	file_call_api_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_call_api_proto_rawDesc), len(file_call_api_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   10,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

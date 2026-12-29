@@ -23,18 +23,25 @@ const (
 
 // Private, expiring Valkey snapshot. Never returned on the wire.
 type Stored struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Call          *Call                  `protobuf:"bytes,1,opt,name=call,proto3" json:"call,omitempty"`
-	Origin        string                 `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
-	Winner        string                 `protobuf:"bytes,3,opt,name=winner,proto3" json:"winner,omitempty"`
-	Outbound      []*Signal              `protobuf:"bytes,4,rep,name=outbound,proto3" json:"outbound,omitempty"`
-	Inbound       []*Signal              `protobuf:"bytes,5,rep,name=inbound,proto3" json:"inbound,omitempty"`
-	CallerSeen    int64                  `protobuf:"varint,6,opt,name=caller_seen,json=callerSeen,proto3" json:"caller_seen,omitempty"`
-	CalleeSeen    int64                  `protobuf:"varint,7,opt,name=callee_seen,json=calleeSeen,proto3" json:"callee_seen,omitempty"`
-	RetryAt       int64                  `protobuf:"varint,8,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
-	Attempts      uint32                 `protobuf:"varint,9,opt,name=attempts,proto3" json:"attempts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Call            *Call                  `protobuf:"bytes,1,opt,name=call,proto3" json:"call,omitempty"`
+	Origin          string                 `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
+	Winner          string                 `protobuf:"bytes,3,opt,name=winner,proto3" json:"winner,omitempty"`
+	Outbound        []*Signal              `protobuf:"bytes,4,rep,name=outbound,proto3" json:"outbound,omitempty"`
+	Inbound         []*Signal              `protobuf:"bytes,5,rep,name=inbound,proto3" json:"inbound,omitempty"`
+	CallerSeen      int64                  `protobuf:"varint,6,opt,name=caller_seen,json=callerSeen,proto3" json:"caller_seen,omitempty"`
+	CalleeSeen      int64                  `protobuf:"varint,7,opt,name=callee_seen,json=calleeSeen,proto3" json:"callee_seen,omitempty"`
+	RetryAt         int64                  `protobuf:"varint,8,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
+	Attempts        uint32                 `protobuf:"varint,9,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	CallerReady     bool                   `protobuf:"varint,10,opt,name=caller_ready,json=callerReady,proto3" json:"caller_ready,omitempty"`
+	CalleeReady     bool                   `protobuf:"varint,11,opt,name=callee_ready,json=calleeReady,proto3" json:"callee_ready,omitempty"`
+	RecoveryStarted int64                  `protobuf:"varint,12,opt,name=recovery_started,json=recoveryStarted,proto3" json:"recovery_started,omitempty"`
+	RecoveredAt     int64                  `protobuf:"varint,13,opt,name=recovered_at,json=recoveredAt,proto3" json:"recovered_at,omitempty"`
+	CallerTracks    *TrackState            `protobuf:"bytes,14,opt,name=caller_tracks,json=callerTracks,proto3" json:"caller_tracks,omitempty"`
+	CalleeTracks    *TrackState            `protobuf:"bytes,15,opt,name=callee_tracks,json=calleeTracks,proto3" json:"callee_tracks,omitempty"`
+	LastRecoveryId  string                 `protobuf:"bytes,16,opt,name=last_recovery_id,json=lastRecoveryId,proto3" json:"last_recovery_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Stored) Reset() {
@@ -130,12 +137,61 @@ func (x *Stored) GetAttempts() uint32 {
 	return 0
 }
 
+func (x *Stored) GetCallerReady() bool {
+	if x != nil {
+		return x.CallerReady
+	}
+	return false
+}
+
+func (x *Stored) GetCalleeReady() bool {
+	if x != nil {
+		return x.CalleeReady
+	}
+	return false
+}
+
+func (x *Stored) GetRecoveryStarted() int64 {
+	if x != nil {
+		return x.RecoveryStarted
+	}
+	return 0
+}
+
+func (x *Stored) GetRecoveredAt() int64 {
+	if x != nil {
+		return x.RecoveredAt
+	}
+	return 0
+}
+
+func (x *Stored) GetCallerTracks() *TrackState {
+	if x != nil {
+		return x.CallerTracks
+	}
+	return nil
+}
+
+func (x *Stored) GetCalleeTracks() *TrackState {
+	if x != nil {
+		return x.CalleeTracks
+	}
+	return nil
+}
+
+func (x *Stored) GetLastRecoveryId() string {
+	if x != nil {
+		return x.LastRecoveryId
+	}
+	return ""
+}
+
 var File_call_store_proto protoreflect.FileDescriptor
 
 const file_call_store_proto_rawDesc = "" +
 	"\n" +
 	"\x10call/store.proto\x12\n" +
-	"airim.call\x1a\x0ecall/api.proto\"\xb5\x02\n" +
+	"airim.call\x1a\x0ecall/api.proto\"\xed\x04\n" +
 	"\x06Stored\x12$\n" +
 	"\x04call\x18\x01 \x01(\v2\x10.airim.call.CallR\x04call\x12\x16\n" +
 	"\x06origin\x18\x02 \x01(\tR\x06origin\x12\x16\n" +
@@ -147,7 +203,15 @@ const file_call_store_proto_rawDesc = "" +
 	"\vcallee_seen\x18\a \x01(\x03R\n" +
 	"calleeSeen\x12\x19\n" +
 	"\bretry_at\x18\b \x01(\x03R\aretryAt\x12\x1a\n" +
-	"\battempts\x18\t \x01(\rR\battemptsB4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
+	"\battempts\x18\t \x01(\rR\battempts\x12!\n" +
+	"\fcaller_ready\x18\n" +
+	" \x01(\bR\vcallerReady\x12!\n" +
+	"\fcallee_ready\x18\v \x01(\bR\vcalleeReady\x12)\n" +
+	"\x10recovery_started\x18\f \x01(\x03R\x0frecoveryStarted\x12!\n" +
+	"\frecovered_at\x18\r \x01(\x03R\vrecoveredAt\x12;\n" +
+	"\rcaller_tracks\x18\x0e \x01(\v2\x16.airim.call.TrackStateR\fcallerTracks\x12;\n" +
+	"\rcallee_tracks\x18\x0f \x01(\v2\x16.airim.call.TrackStateR\fcalleeTracks\x12(\n" +
+	"\x10last_recovery_id\x18\x10 \x01(\tR\x0elastRecoveryIdB4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
 
 var (
 	file_call_store_proto_rawDescOnce sync.Once
@@ -163,19 +227,22 @@ func file_call_store_proto_rawDescGZIP() []byte {
 
 var file_call_store_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_call_store_proto_goTypes = []any{
-	(*Stored)(nil), // 0: airim.call.Stored
-	(*Call)(nil),   // 1: airim.call.Call
-	(*Signal)(nil), // 2: airim.call.Signal
+	(*Stored)(nil),     // 0: airim.call.Stored
+	(*Call)(nil),       // 1: airim.call.Call
+	(*Signal)(nil),     // 2: airim.call.Signal
+	(*TrackState)(nil), // 3: airim.call.TrackState
 }
 var file_call_store_proto_depIdxs = []int32{
 	1, // 0: airim.call.Stored.call:type_name -> airim.call.Call
 	2, // 1: airim.call.Stored.outbound:type_name -> airim.call.Signal
 	2, // 2: airim.call.Stored.inbound:type_name -> airim.call.Signal
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	3, // 3: airim.call.Stored.caller_tracks:type_name -> airim.call.TrackState
+	3, // 4: airim.call.Stored.callee_tracks:type_name -> airim.call.TrackState
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_call_store_proto_init() }

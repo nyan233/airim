@@ -32,6 +32,14 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) ManageCallRelay(ctx context.Context, req *pb.CallRelayRequest) (*pb.CallRelayResponse, error) {
+	response := new(pb.CallRelayResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ManageCallRelay", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) ManageStorage(ctx context.Context, req *pb.StorageRequest) (*pb.StorageResponse, error) {
 	response := new(pb.StorageResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ManageStorage", req, response, c.codec); err != nil {

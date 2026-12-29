@@ -78,3 +78,19 @@ func (c *Client) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 	}
 	return response, nil
 }
+
+func (c *Client) ManageRelay(ctx context.Context, req *pb.RelayRequest) (*pb.RelayResponse, error) {
+	response := new(pb.RelayResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "ManageRelay", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) PollRelay(ctx context.Context, req *pb.RelayReport) (*pb.RelayResponse, error) {
+	response := new(pb.RelayResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "PollRelay", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}

@@ -32,6 +32,14 @@ service call {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "calls.go";
   }
+  rpc ManageRelay(RelayRequest) returns (RelayResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "relay.go";
+  }
+  rpc PollRelay(RelayReport) returns (RelayResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "relay.go";
+  }
 }
 
 enum ErrorCode {
@@ -66,14 +74,19 @@ message Call {
   int64 ended_at_ms = 10;
   int64 expires_at_ms = 11;
   uint32 generation = 12;
+  bool recovery_supported = 13;
+  string recovery_id = 14;
+  bool recovery_ready = 15;
+  bool rebuilt = 16;
 }
 message InviteRequest {
   string session_token = 1;
   int64 peer_id = 2;
   bool video = 3;
   string request_id = 4;
+  bool recovery_supported = 5;
 }
-message ActionRequest { string session_token = 1; string call_id = 2; }
+message ActionRequest { string session_token = 1; string call_id = 2; bool recovery_supported = 3; }
 enum SignalKind { SIGNAL_UNSPECIFIED = 0; OFFER = 1; ANSWER = 2; ICE = 3; }
 message Candidate { string candidate = 1; string mid = 2; int32 index = 3; }
 message Signal {
@@ -83,6 +96,7 @@ message Signal {
   string sdp = 4;
   repeated Candidate candidates = 5;
   bool complete = 6;
+  bool rebuild = 7;
 }
 message SignalRequest { string session_token = 1; string call_id = 2; Signal signal = 3; }
 message SyncRequest {
@@ -93,16 +107,71 @@ message SyncRequest {
   uint32 after_seq = 4;
   bool ringing = 5;
   bool connected = 6;
+  // Only on an active, current-generation call. The first request wins.
+  string request_recovery = 7;
+  string ready_for = 8;
+  string cancel_recovery = 9;
+  TrackState tracks = 10;
+}
+message TrackState {
+  bool muted = 1;
+  bool camera_off = 2;
+  optional bool sending_audio = 3;
+  optional bool sending_video = 4;
+  optional bool relayed = 5;
 }
 // MQTT payload. No TURN credentials or session tokens on the notification channel.
 message Update {
   Call call = 1;
   bool answered_elsewhere = 2;
   repeated Signal signals = 3;
+  TrackState peer_tracks = 4;
 }
-message IceServer { repeated string urls = 1; string username = 2; string credential = 3; }
+message IceServer { repeated string urls = 1; string username = 2; string credential = 3; int64 expires_at_ms = 4; }
 message CallResponse {
   airim.common.Status status = 1;
   Update update = 2;
   repeated IceServer ice_servers = 3;
+}
+
+// Management only. Bandwidths use decimal kbit/s per direction, zero = unlimited.
+message RelayPolicy {
+  bool enabled = 1;
+  uint32 credential_seconds = 2;
+  uint32 grants_per_minute = 3;
+  uint32 user_quota = 4;
+  uint32 total_quota = 5;
+  uint32 session_kbps = 6;
+  uint32 capacity_kbps = 7;
+}
+message RelayRequest {
+  optional uint64 expected_version = 1;
+  RelayPolicy policy = 2;
+}
+message RelayNode {
+  string name = 1;
+  uint64 applied_version = 2;
+  string state = 3;
+  int64 observed_at_ms = 4;
+  uint32 allocations = 5;
+  uint64 rx_bytes_per_second = 6;
+  uint64 tx_bytes_per_second = 7;
+}
+message RelayReport {
+  RelayNode node = 1;
+  int64 timestamp = 2;
+  bytes signature = 3;
+}
+message RelayState {
+  uint64 version = 1;
+  RelayPolicy policy = 2;
+  repeated RelayNode nodes = 3;
+  bool configured = 4;
+  uint32 active_calls = 5;
+  uint32 relayed_calls = 6;
+  uint32 direct_calls = 7;
+}
+message RelayResponse {
+  airim.common.Status status = 1;
+  RelayState state = 2;
 }

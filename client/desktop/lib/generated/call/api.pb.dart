@@ -36,6 +36,10 @@ class Call extends $pb.GeneratedMessage {
     $fixnum.Int64? endedAtMs,
     $fixnum.Int64? expiresAtMs,
     $core.int? generation,
+    $core.bool? recoverySupported,
+    $core.String? recoveryId,
+    $core.bool? recoveryReady,
+    $core.bool? rebuilt,
   }) {
     final result = Call._();
     if (callId != null) result.callId = callId;
@@ -50,6 +54,10 @@ class Call extends $pb.GeneratedMessage {
     if (endedAtMs != null) result.endedAtMs = endedAtMs;
     if (expiresAtMs != null) result.expiresAtMs = expiresAtMs;
     if (generation != null) result.generation = generation;
+    if (recoverySupported != null) result.recoverySupported = recoverySupported;
+    if (recoveryId != null) result.recoveryId = recoveryId;
+    if (recoveryReady != null) result.recoveryReady = recoveryReady;
+    if (rebuilt != null) result.rebuilt = rebuilt;
     return result;
   }
 
@@ -79,6 +87,10 @@ class Call extends $pb.GeneratedMessage {
     ..aInt64(11, _omitFieldNames ? '' : 'expiresAtMs')
     ..aI(12, _omitFieldNames ? '' : 'generation',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(13, _omitFieldNames ? '' : 'recoverySupported')
+    ..aOS(14, _omitFieldNames ? '' : 'recoveryId')
+    ..aOB(15, _omitFieldNames ? '' : 'recoveryReady')
+    ..aOB(16, _omitFieldNames ? '' : 'rebuilt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -208,6 +220,42 @@ class Call extends $pb.GeneratedMessage {
   $core.bool hasGeneration() => $_has(11);
   @$pb.TagNumber(12)
   void clearGeneration() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.bool get recoverySupported => $_getBF(12);
+  @$pb.TagNumber(13)
+  set recoverySupported($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasRecoverySupported() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearRecoverySupported() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get recoveryId => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set recoveryId($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasRecoveryId() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearRecoveryId() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.bool get recoveryReady => $_getBF(14);
+  @$pb.TagNumber(15)
+  set recoveryReady($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasRecoveryReady() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearRecoveryReady() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.bool get rebuilt => $_getBF(15);
+  @$pb.TagNumber(16)
+  set rebuilt($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasRebuilt() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearRebuilt() => $_clearField(16);
 }
 
 class InviteRequest extends $pb.GeneratedMessage {
@@ -216,12 +264,14 @@ class InviteRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? peerId,
     $core.bool? video,
     $core.String? requestId,
+    $core.bool? recoverySupported,
   }) {
     final result = InviteRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (peerId != null) result.peerId = peerId;
     if (video != null) result.video = video;
     if (requestId != null) result.requestId = requestId;
+    if (recoverySupported != null) result.recoverySupported = recoverySupported;
     return result;
   }
 
@@ -242,6 +292,7 @@ class InviteRequest extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'peerId')
     ..aOB(3, _omitFieldNames ? '' : 'video')
     ..aOS(4, _omitFieldNames ? '' : 'requestId')
+    ..aOB(5, _omitFieldNames ? '' : 'recoverySupported')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -301,16 +352,27 @@ class InviteRequest extends $pb.GeneratedMessage {
   $core.bool hasRequestId() => $_has(3);
   @$pb.TagNumber(4)
   void clearRequestId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get recoverySupported => $_getBF(4);
+  @$pb.TagNumber(5)
+  set recoverySupported($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRecoverySupported() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRecoverySupported() => $_clearField(5);
 }
 
 class ActionRequest extends $pb.GeneratedMessage {
   factory ActionRequest({
     $core.String? sessionToken,
     $core.String? callId,
+    $core.bool? recoverySupported,
   }) {
     final result = ActionRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (callId != null) result.callId = callId;
+    if (recoverySupported != null) result.recoverySupported = recoverySupported;
     return result;
   }
 
@@ -329,6 +391,7 @@ class ActionRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ActionRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'callId')
+    ..aOB(3, _omitFieldNames ? '' : 'recoverySupported')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -370,6 +433,15 @@ class ActionRequest extends $pb.GeneratedMessage {
   $core.bool hasCallId() => $_has(1);
   @$pb.TagNumber(2)
   void clearCallId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get recoverySupported => $_getBF(2);
+  @$pb.TagNumber(3)
+  set recoverySupported($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRecoverySupported() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRecoverySupported() => $_clearField(3);
 }
 
 class Candidate extends $pb.GeneratedMessage {
@@ -459,6 +531,7 @@ class Signal extends $pb.GeneratedMessage {
     $core.String? sdp,
     $core.Iterable<Candidate>? candidates,
     $core.bool? complete,
+    $core.bool? rebuild,
   }) {
     final result = Signal._();
     if (kind != null) result.kind = kind;
@@ -467,6 +540,7 @@ class Signal extends $pb.GeneratedMessage {
     if (sdp != null) result.sdp = sdp;
     if (candidates != null) result.candidates.addAll(candidates);
     if (complete != null) result.complete = complete;
+    if (rebuild != null) result.rebuild = rebuild;
     return result;
   }
 
@@ -491,6 +565,7 @@ class Signal extends $pb.GeneratedMessage {
     ..pPM<Candidate>(5, _omitFieldNames ? '' : 'candidates',
         subBuilder: Candidate.$_createMessage)
     ..aOB(6, _omitFieldNames ? '' : 'complete')
+    ..aOB(7, _omitFieldNames ? '' : 'rebuild')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -560,6 +635,15 @@ class Signal extends $pb.GeneratedMessage {
   $core.bool hasComplete() => $_has(5);
   @$pb.TagNumber(6)
   void clearComplete() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get rebuild => $_getBF(6);
+  @$pb.TagNumber(7)
+  set rebuild($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRebuild() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRebuild() => $_clearField(7);
 }
 
 class SignalRequest extends $pb.GeneratedMessage {
@@ -654,6 +738,10 @@ class SyncRequest extends $pb.GeneratedMessage {
     $core.int? afterSeq,
     $core.bool? ringing,
     $core.bool? connected,
+    $core.String? requestRecovery,
+    $core.String? readyFor,
+    $core.String? cancelRecovery,
+    TrackState? tracks,
   }) {
     final result = SyncRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -662,6 +750,10 @@ class SyncRequest extends $pb.GeneratedMessage {
     if (afterSeq != null) result.afterSeq = afterSeq;
     if (ringing != null) result.ringing = ringing;
     if (connected != null) result.connected = connected;
+    if (requestRecovery != null) result.requestRecovery = requestRecovery;
+    if (readyFor != null) result.readyFor = readyFor;
+    if (cancelRecovery != null) result.cancelRecovery = cancelRecovery;
+    if (tracks != null) result.tracks = tracks;
     return result;
   }
 
@@ -684,6 +776,11 @@ class SyncRequest extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'afterSeq', fieldType: $pb.PbFieldType.OU3)
     ..aOB(5, _omitFieldNames ? '' : 'ringing')
     ..aOB(6, _omitFieldNames ? '' : 'connected')
+    ..aOS(7, _omitFieldNames ? '' : 'requestRecovery')
+    ..aOS(8, _omitFieldNames ? '' : 'readyFor')
+    ..aOS(9, _omitFieldNames ? '' : 'cancelRecovery')
+    ..aOM<TrackState>(10, _omitFieldNames ? '' : 'tracks',
+        subBuilder: TrackState.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -762,6 +859,148 @@ class SyncRequest extends $pb.GeneratedMessage {
   $core.bool hasConnected() => $_has(5);
   @$pb.TagNumber(6)
   void clearConnected() => $_clearField(6);
+
+  /// Only on an active, current-generation call. The first request wins.
+  @$pb.TagNumber(7)
+  $core.String get requestRecovery => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set requestRecovery($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRequestRecovery() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRequestRecovery() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get readyFor => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set readyFor($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasReadyFor() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearReadyFor() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get cancelRecovery => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set cancelRecovery($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCancelRecovery() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCancelRecovery() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  TrackState get tracks => $_getN(9);
+  @$pb.TagNumber(10)
+  set tracks(TrackState value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTracks() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTracks() => $_clearField(10);
+  @$pb.TagNumber(10)
+  TrackState ensureTracks() => $_ensure(9);
+}
+
+class TrackState extends $pb.GeneratedMessage {
+  factory TrackState({
+    $core.bool? muted,
+    $core.bool? cameraOff,
+    $core.bool? sendingAudio,
+    $core.bool? sendingVideo,
+    $core.bool? relayed,
+  }) {
+    final result = TrackState._();
+    if (muted != null) result.muted = muted;
+    if (cameraOff != null) result.cameraOff = cameraOff;
+    if (sendingAudio != null) result.sendingAudio = sendingAudio;
+    if (sendingVideo != null) result.sendingVideo = sendingVideo;
+    if (relayed != null) result.relayed = relayed;
+    return result;
+  }
+
+  TrackState._();
+
+  factory TrackState.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TrackState()..mergeFromBuffer(data, registry);
+  factory TrackState.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TrackState()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TrackState',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.call'),
+      createEmptyInstance: TrackState.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'muted')
+    ..aOB(2, _omitFieldNames ? '' : 'cameraOff')
+    ..aOB(3, _omitFieldNames ? '' : 'sendingAudio')
+    ..aOB(4, _omitFieldNames ? '' : 'sendingVideo')
+    ..aOB(5, _omitFieldNames ? '' : 'relayed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TrackState clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TrackState copyWith(void Function(TrackState) updates) =>
+      super.copyWith((message) => updates(message as TrackState)) as TrackState;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TrackState() / TrackState.new instead')
+  static TrackState create() => TrackState._();
+  static $pb.GeneratedMessage $_createMessage() => TrackState._();
+  @$core.override
+  TrackState createEmptyInstance() => TrackState._();
+  @$core.pragma('dart2js:noInline')
+  static TrackState getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TrackState>(TrackState.$_createMessage);
+  static TrackState? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get muted => $_getBF(0);
+  @$pb.TagNumber(1)
+  set muted($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMuted() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMuted() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get cameraOff => $_getBF(1);
+  @$pb.TagNumber(2)
+  set cameraOff($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCameraOff() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCameraOff() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get sendingAudio => $_getBF(2);
+  @$pb.TagNumber(3)
+  set sendingAudio($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSendingAudio() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSendingAudio() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get sendingVideo => $_getBF(3);
+  @$pb.TagNumber(4)
+  set sendingVideo($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSendingVideo() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSendingVideo() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get relayed => $_getBF(4);
+  @$pb.TagNumber(5)
+  set relayed($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRelayed() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRelayed() => $_clearField(5);
 }
 
 /// MQTT payload. No TURN credentials or session tokens on the notification channel.
@@ -770,11 +1009,13 @@ class Update extends $pb.GeneratedMessage {
     Call? call,
     $core.bool? answeredElsewhere,
     $core.Iterable<Signal>? signals,
+    TrackState? peerTracks,
   }) {
     final result = Update._();
     if (call != null) result.call = call;
     if (answeredElsewhere != null) result.answeredElsewhere = answeredElsewhere;
     if (signals != null) result.signals.addAll(signals);
+    if (peerTracks != null) result.peerTracks = peerTracks;
     return result;
   }
 
@@ -796,6 +1037,8 @@ class Update extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'answeredElsewhere')
     ..pPM<Signal>(3, _omitFieldNames ? '' : 'signals',
         subBuilder: Signal.$_createMessage)
+    ..aOM<TrackState>(4, _omitFieldNames ? '' : 'peerTracks',
+        subBuilder: TrackState.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -840,6 +1083,17 @@ class Update extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbList<Signal> get signals => $_getList(2);
+
+  @$pb.TagNumber(4)
+  TrackState get peerTracks => $_getN(3);
+  @$pb.TagNumber(4)
+  set peerTracks(TrackState value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPeerTracks() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPeerTracks() => $_clearField(4);
+  @$pb.TagNumber(4)
+  TrackState ensurePeerTracks() => $_ensure(3);
 }
 
 class IceServer extends $pb.GeneratedMessage {
@@ -847,11 +1101,13 @@ class IceServer extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? urls,
     $core.String? username,
     $core.String? credential,
+    $fixnum.Int64? expiresAtMs,
   }) {
     final result = IceServer._();
     if (urls != null) result.urls.addAll(urls);
     if (username != null) result.username = username;
     if (credential != null) result.credential = credential;
+    if (expiresAtMs != null) result.expiresAtMs = expiresAtMs;
     return result;
   }
 
@@ -871,6 +1127,7 @@ class IceServer extends $pb.GeneratedMessage {
     ..pPS(1, _omitFieldNames ? '' : 'urls')
     ..aOS(2, _omitFieldNames ? '' : 'username')
     ..aOS(3, _omitFieldNames ? '' : 'credential')
+    ..aInt64(4, _omitFieldNames ? '' : 'expiresAtMs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -913,6 +1170,15 @@ class IceServer extends $pb.GeneratedMessage {
   $core.bool hasCredential() => $_has(2);
   @$pb.TagNumber(3)
   void clearCredential() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get expiresAtMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set expiresAtMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasExpiresAtMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearExpiresAtMs() => $_clearField(4);
 }
 
 class CallResponse extends $pb.GeneratedMessage {

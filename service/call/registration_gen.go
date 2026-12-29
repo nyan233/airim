@@ -44,6 +44,8 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Hangup", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Signal", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ManageRelay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "PollRelay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
 }
@@ -75,6 +77,16 @@ func (m *rpcHandlers) Signal(ctx *lrpcctx.Context, req *pb.SignalRequest) (*pb.C
 
 func (m *rpcHandlers) Sync(ctx *lrpcctx.Context, req *pb.SyncRequest) (*pb.CallResponse, error) {
 	response, err := m.server.Sync(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ManageRelay(ctx *lrpcctx.Context, req *pb.RelayRequest) (*pb.RelayResponse, error) {
+	response, err := m.server.ManageRelay(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) PollRelay(ctx *lrpcctx.Context, req *pb.RelayReport) (*pb.RelayResponse, error) {
+	response, err := m.server.PollRelay(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 
