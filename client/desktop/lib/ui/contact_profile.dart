@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -9,22 +10,27 @@ import '../core/social.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
+import 'account_page.dart';
+import 'profile_card.dart';
+import 'progress_ring.dart';
 import 'social_sheet.dart';
 import 'theme.dart';
+import 'timeline.dart';
 
 Future<ConversationState?> contactProfile(
   BuildContext context,
   ChatModel model,
   Int64 peer, {
   bool allowChat = false,
+  ValueChanged<bool>? dial,
+  ValueChanged<BuildContext>? privacy,
 }) {
   final api = SocialSession(model);
-  return showDialog<ConversationState>(
-    context: context,
-    useRootNavigator: false,
-    barrierDismissible: false,
-    builder: (_) => _Profile(api, peer, allowChat),
+  return openAccountPage<ConversationState>(
+    context,
+    (_) => _Profile(api, peer, allowChat, dial, privacy),
   );
 }
 
@@ -32,7 +38,9 @@ class _Profile extends StatefulWidget {
   final SocialSession api;
   final Int64 peer;
   final bool allowChat;
-  const _Profile(this.api, this.peer, this.allowChat);
+  final ValueChanged<bool>? dial;
+  final ValueChanged<BuildContext>? privacy;
+  const _Profile(this.api, this.peer, this.allowChat, this.dial, this.privacy);
   @override
   State<_Profile> createState() => _ProfileState();
 }
@@ -111,139 +119,299 @@ class _ProfileState extends State<_Profile> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final p = preview?.profile;
-    final row = preview?.contact;
-    final accepted = row?.state == contact.State.STATE_ACCEPTED;
-    final pending = row != null && model.activeApplication(row);
-    final incoming = pending && row.requestedBy == widget.peer;
-    final self = widget.peer == api.owner;
-    return SocialSheet(
-      title: context.l10n.profile,
-      height: 408,
-      busy: busy,
-      error: error,
-      actions: [
-        TextButton(
-          onPressed: () => load(),
-          child: Text(
-            error == null
-                ? context.l10n.refreshProfile
-                : context.l10n.viewAgain,
-          ),
-        ),
-        if (p != null && !self && !p.isBot)
-          if (accepted) ...[
-            if (widget.allowChat)
-              FilledButton(
-                onPressed: () => Navigator.pop(
-                  context,
-                  ConversationState(peerId: widget.peer),
-                ),
-                child: Text(context.l10n.messageContact),
-              ),
-          ] else if (incoming) ...[
-            TextButton(
-              onPressed: () => load(respond: false),
-              child: Text(context.l10n.decline),
-            ),
-            FilledButton(
-              onPressed: () => load(respond: true),
-              child: Text(context.l10n.accept),
-            ),
-          ] else if (!pending)
-            FilledButton(
-              onPressed: () => load(apply: true),
-              child: Text(context.l10n.sendFriendRequest),
-            ),
-      ],
-      child: p == null
-          ? const SizedBox()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(26, 24, 26, 10),
-              children: [
-                Row(
-                  children: [
-                    Avatar(p.name, url: p.avatarUrl, size: 80),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            p.isBot
-                                ? context.l10n.bots
-                                : self
-                                ? context.l10n.me
-                                : accepted
-                                ? context.l10n.alreadyFriends
-                                : pending
-                                ? (incoming
-                                      ? context.l10n.incomingFriend
-                                      : context.l10n.waitingForFriend)
-                                : context.l10n.notFriends,
-                            style: TextStyle(color: context.air.brand),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                const Divider(),
-                const SizedBox(height: 12),
-                if (p.signature.isNotEmpty)
-                  field(context.l10n.signature, p.signature),
-                if (p.mood.isNotEmpty) field(context.l10n.status, p.mood),
-                if (p.gender.isNotEmpty)
-                  field(
-                    context.l10n.gender,
-                    {
-                          'male': context.l10n.male,
-                          'female': context.l10n.female,
-                          'other': context.l10n.other,
-                        }[p.gender] ??
-                        p.gender,
-                  ),
-                if (row != null && row.remark.isNotEmpty)
-                  field(context.l10n.note, row.remark),
-                if (pending && row.expiresAtMs > Int64.ZERO)
-                  field(
-                    context.l10n.expires,
-                    dateTimeLabel(
-                      context,
-                      DateTime.fromMillisecondsSinceEpoch(
-                        row.expiresAtMs.toInt(),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+  Future<void> editRemark() async {
+    final value = await openAccountPage<String>(
+      context,
+      (_) => _Remark(preview!.contact.remark),
     );
+    if (!mounted || value == null || !api.current) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await model.setRemark(widget.peer, value);
+      api.check();
+      preview!.contact.remark = value;
+    } catch (e) {
+      if (mounted) error = context.l10n.errorText(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
-  Widget field(String label, String value) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 64,
-          child: Text(label, style: TextStyle(color: context.air.muted)),
+  Future<void> toggleBlock(bool blocked) async {
+    final l = context.l10n;
+    if (!blocked &&
+        !await confirmSocial(
+          context,
+          l.blockQuestion(preview!.profile.name),
+          l.blockHint,
+          l.block,
+        )) {
+      return;
+    }
+    if (!mounted || !api.current) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await model.setBlocked(widget.peer, !blocked);
+      if (mounted && api.current) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) error = context.l10n.errorText(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final peer = widget.peer;
+    final row = preview?.contact;
+    final cached = model.contacts.where((c) => c.peerId == peer).firstOrNull;
+    final p =
+        preview?.profile ??
+        model.profiles['$peer'] ??
+        user.Profile(
+          id: peer,
+          name: model.title(ConversationState(peerId: peer), l),
+        );
+    final self = peer == api.owner;
+    final known = preview != null && error == null && !busy;
+    final accepted = row?.state == contact.State.STATE_ACCEPTED;
+    final pending = row != null && model.activeApplication(row);
+    final incoming = pending && row.requestedBy == peer;
+    final blocked =
+        model.preferences[conversationKey(peer, '')]?.blocked == true;
+    final relation = !known
+        ? null
+        : p.isBot
+        ? l.bots
+        : self
+        ? l.me
+        : blocked
+        ? l.blockedByMe
+        : accepted
+        ? l.alreadyFriends
+        : pending
+        ? incoming
+              ? l.incomingFriend
+              : l.waitingForFriend
+        : l.notFriends;
+    final friend = known && !self && !p.isBot && accepted;
+    Widget shortcut(
+      IconData icon,
+      String label,
+      VoidCallback action,
+    ) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Material(
+          color: context.air.surface,
+          borderRadius: BorderRadius.circular(15),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: action,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+              child: Column(
+                children: [
+                  Icon(icon, color: context.air.brand),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: context.air.brand),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        Expanded(child: Text(value)),
-      ],
+      ),
+    );
+    return AccountPage(
+      title: Text(l.profile),
+      edge: true,
+      trailing: PopupMenuButton<String>(
+        tooltip: l.profileExtra,
+        icon: const Icon(Icons.more_horiz),
+        onSelected: (value) {
+          if (value == 'refresh') load();
+          if (value == 'block') toggleBlock(blocked);
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'refresh',
+            enabled: !busy,
+            child: Text(l.refreshProfile),
+          ),
+          if (friend)
+            PopupMenuItem(
+              value: 'block',
+              child: Text(blocked ? l.unblock : l.block),
+            ),
+        ],
+      ),
+      content: ListView(
+        children: [
+          ProfileCard(
+            p,
+            remark: row?.remark ?? cached?.remark,
+            relation: relation,
+          ),
+          if (busy)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Center(child: ProgressRing(label: l.loadingProfile)),
+            ),
+          if (error != null)
+            ListTile(
+              title: Text(error!),
+              trailing: TextButton(onPressed: load, child: Text(l.viewAgain)),
+            ),
+          if (friend && !blocked) ...[
+            if (widget.dial != null || widget.privacy != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
+                child: Row(
+                  children: [
+                    if (widget.dial != null) ...[
+                      shortcut(
+                        LucideIcons.phone,
+                        l.callAudio,
+                        () => widget.dial!(false),
+                      ),
+                      shortcut(
+                        LucideIcons.video,
+                        l.callVideo,
+                        () => widget.dial!(true),
+                      ),
+                    ],
+                    if (widget.privacy != null)
+                      shortcut(
+                        LucideIcons.shieldCheck,
+                        l.chatPrivacy,
+                        () => widget.privacy!(context),
+                      ),
+                  ],
+                ),
+              ),
+            if (widget.allowChat)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                child: FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(context, ConversationState(peerId: peer)),
+                  child: Text(l.messageContact),
+                ),
+              ),
+            AccountGroup([
+              AccountItem(
+                LucideIcons.compass,
+                l.moments,
+                () => openFriendTimeline(context, model, peer),
+              ),
+            ]),
+            AccountGroup([
+              AccountItem(
+                LucideIcons.pencil,
+                l.editRemark,
+                editRemark,
+                tint: Colors.orange,
+              ),
+            ]),
+          ] else if (friend && blocked)
+            AccountGroup([
+              AccountItem(LucideIcons.ban, l.unblock, () => toggleBlock(true)),
+            ])
+          else if (known && !p.isBot && !self && !accepted)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  if (pending && row.expiresAtMs > Int64.ZERO)
+                    Text(
+                      '${l.expires} ${dateTimeLabel(context, DateTime.fromMillisecondsSinceEpoch(row.expiresAtMs.toInt()))}',
+                    ),
+                  if (incoming)
+                    Wrap(
+                      spacing: 12,
+                      children: [
+                        TextButton(
+                          onPressed: () => load(respond: false),
+                          child: Text(l.decline),
+                        ),
+                        FilledButton(
+                          onPressed: () => load(respond: true),
+                          child: Text(l.accept),
+                        ),
+                      ],
+                    )
+                  else if (!pending)
+                    FilledButton(
+                      onPressed: () => load(apply: true),
+                      child: Text(l.sendFriendRequest),
+                    ),
+                ],
+              ),
+            ),
+          if (p.gender.isNotEmpty)
+            AccountGroup([
+              ListTile(
+                title: Text(l.gender),
+                trailing: Text(
+                  {
+                        'male': l.male,
+                        'female': l.female,
+                        'other': l.other,
+                      }[p.gender] ??
+                      p.gender,
+                ),
+              ),
+            ]),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _Remark extends StatefulWidget {
+  final String initial;
+  const _Remark(this.initial);
+  @override
+  State<_Remark> createState() => _RemarkState();
+}
+
+class _RemarkState extends State<_Remark> {
+  late final value = TextEditingController(text: widget.initial);
+  @override
+  void dispose() {
+    value.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AccountPage(
+    title: Text(context.l10n.editRemark),
+    scrollable: true,
+    trailing: TextButton(
+      onPressed: () => Navigator.pop(context, value.text.trim()),
+      child: Text(context.l10n.profileSave),
+    ),
+    content: TextField(
+      autofocus: true,
+      controller: value,
+      maxLength: 80,
+      decoration: InputDecoration(
+        labelText: context.l10n.note,
+        helperText: context.l10n.remarkHint,
+        helperMaxLines: 3,
+      ),
     ),
   );
 }

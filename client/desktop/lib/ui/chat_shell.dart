@@ -434,6 +434,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                           key: ValueKey(m.selected),
                                           model: m,
                                           conversation: active,
+                                          openChat: openChat,
                                           draftController: drafts.putIfAbsent(
                                             m.selected!,
                                             ConversationDraftController.new,

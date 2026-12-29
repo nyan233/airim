@@ -431,6 +431,7 @@ void main() {
     // List, header and incoming message must change behind the open dialog.
     expect(portraits('新昵称', 'new-avatar'), findsNWidgets(4));
     core.profileOverride = user.Profile(id: friend, name: '改名后');
+    await tap(tester, find.byTooltip('更多资料'));
     await tap(tester, find.text('刷新资料'));
     expect(portraits('改名后', ''), findsNWidgets(4));
     await tap(tester, find.byTooltip('关闭'));

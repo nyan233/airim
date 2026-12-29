@@ -58,15 +58,18 @@ class _MobileChatShellState extends State<MobileChatShell>
     try {
       await model.select(conversation, markAsRead: false);
       if (!mounted || !nav.mounted || !model.loggedIn) return;
-      await nav.push<void>(
+      final opened = nav.push<void>(
         MaterialPageRoute(
           builder: (_) => _MobileConversation(
             model: model,
             conversation: conversation,
+            openChat: openConversation,
             draft: drafts.putIfAbsent(key, ConversationDraftController.new),
           ),
         ),
       );
+      openingConversation = false;
+      await opened;
     } finally {
       openingConversation = false;
     }
@@ -356,11 +359,13 @@ class _MobileConversation extends StatefulWidget {
   final ChatModel model;
   final ConversationState conversation;
   final ConversationDraftController draft;
+  final ValueChanged<ConversationState> openChat;
 
   const _MobileConversation({
     required this.model,
     required this.conversation,
     required this.draft,
+    required this.openChat,
   });
 
   @override
@@ -415,6 +420,7 @@ class _MobileConversationState extends State<_MobileConversation> {
     }
     final shellVisible = _SessionVisibility.of(context);
     visible = (route?.isCurrent ?? false) && shellVisible;
+    if (visible) model.notifications?.visible = noticeVisible;
     scheduleRead();
   }
 
@@ -487,6 +493,7 @@ class _MobileConversationState extends State<_MobileConversation> {
                   conversation: current,
                   mobile: true,
                   draftController: widget.draft,
+                  openChat: widget.openChat,
                   onBack: () => Navigator.pop(context),
                   onInvite: () => showDialog<void>(
                     context: context,
