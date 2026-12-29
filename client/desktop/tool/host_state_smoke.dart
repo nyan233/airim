@@ -129,9 +129,15 @@ Future<void> main(List<String> args) async {
           f.createdAtMs,
       'moved local row',
     );
+    // Sending and classifying a rejection both read preferences. Only a new
+    // request during sync would indicate an automatic retry here.
+    final prefsBeforeSync = prefs;
     blocked = false;
     await core.invoke('runtime/Sync', Empty());
-    check(prefs == 2 && attempts.length == 2, 'unwanted auto retry');
+    check(
+      prefs == prefsBeforeSync && attempts.length == 2,
+      'unwanted auto retry',
+    );
     await core.invoke('runtime/SendOnce', send);
     check(
       attempts.length == 3 &&
