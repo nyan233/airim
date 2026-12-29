@@ -171,6 +171,11 @@ var schemaStatements = []string{
 		created_at INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL
 	)`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS background_palette TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS background_pattern TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS background_file_id TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS background_url TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS background_updated_at INTEGER NOT NULL DEFAULT 0`,
 	`CREATE INDEX IF NOT EXISTS users_name ON users(name,id)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS users_account ON users(account)`,
 	`CREATE TABLE IF NOT EXISTS user_invitation_codes (

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	database "github.com/nyan233/airim/infra/database"
+	mp "github.com/nyan233/airim/service/media/client/pb"
 	"github.com/nyan233/airim/service/user/client/pb"
 )
 
@@ -68,6 +69,15 @@ func (s *Server) UpdateProfile(ctx context.Context, req *pb.UpdateProfileRequest
 		}
 		set["mood"] = mood
 	}
+	if bg := req.Background; bg != nil {
+		url, err := s.backgroundPreview(ctx, user.Id, bg)
+		if err != nil {
+			return nil, err
+		}
+		set["background_palette"], set["background_pattern"] = bg.Palette, bg.Pattern
+		set["background_file_id"], set["background_url"] = bg.FileId, url
+		set["background_updated_at"] = s.now().UnixMicro()
+	}
 	if len(set) == 0 {
 		return &pb.ProfileResponse{Profile: s.toProfile(user)}, nil
 	}
@@ -80,4 +90,38 @@ func (s *Server) UpdateProfile(ctx context.Context, req *pb.UpdateProfileRequest
 		return nil, fmt.Errorf("reload profile: %w", err)
 	}
 	return &pb.ProfileResponse{Profile: s.toProfile(updated)}, nil
+}
+
+// A profile may reference one preset or a verified public rendition of
+// the caller's crop. Never accept a URL from an update request.
+func (s *Server) backgroundPreview(ctx context.Context, owner int64, bg *pb.ProfileBackground) (string, error) {
+	if bg.PreviewUrl != "" {
+		return "", ErrInvalidArgument
+	}
+	switch bg.Palette {
+	case "default":
+		if bg.FileId == "" && bg.Pattern == "" {
+			return "", nil
+		}
+	case "mint", "blue", "sunset", "violet":
+		if bg.FileId == "" && (bg.Pattern == "" || bg.Pattern == "bubbles" || bg.Pattern == "stars") {
+			return "", nil
+		}
+	case "":
+		if bg.FileId == "" || bg.Pattern != "" {
+			return "", ErrInvalidArgument
+		}
+		if s.uploader == nil {
+			return "", errors.New("media unavailable")
+		}
+		res, err := s.uploader.CheckAttachment(ctx, &mp.CheckAttachmentRequest{UserId: owner, ResourceId: bg.FileId})
+		if err != nil {
+			return "", err
+		}
+		a := res.GetAsset()
+		if a.GetReady() && a.ResourceId == bg.FileId && a.Purpose == "profile_background" && a.ThumbnailUrl != "" {
+			return a.ThumbnailUrl, nil
+		}
+	}
+	return "", ErrInvalidArgument
 }

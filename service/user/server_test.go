@@ -113,6 +113,16 @@ func (s *fakeStore) UpdateUser(_ context.Context, id int64, set database.Set) er
 			user.Signature = value.(string)
 		case "mood":
 			user.Mood = value.(string)
+		case "background_palette":
+			user.BackgroundPalette = value.(string)
+		case "background_pattern":
+			user.BackgroundPattern = value.(string)
+		case "background_file_id":
+			user.BackgroundFileId = value.(string)
+		case "background_url":
+			user.BackgroundUrl = value.(string)
+		case "background_updated_at":
+			user.BackgroundUpdatedAt = value.(int64)
 		case "avatar_file_id":
 			user.AvatarFileId = value.(string)
 		case "avatar_url":
@@ -173,6 +183,9 @@ func (f *fakeUploader) PreUpload(_ context.Context, request *mp.BeginUploadReque
 }
 
 func (f *fakeUploader) CheckAttachment(ctx context.Context, r *mp.CheckAttachmentRequest) (*mp.AssetResponse, error) {
+	if r.UserId == 1 && r.ResourceId == "background-file" {
+		return &mp.AssetResponse{Asset: &mp.Asset{ResourceId: r.ResourceId, Purpose: "profile_background", Ready: true, ThumbnailUrl: "https://objects.test/preview.jpg"}}, nil
+	}
 	if r.UserId != 1 || r.ResourceId != "avatar-file" {
 		return nil, ErrInvalidArgument
 	}
@@ -452,6 +465,36 @@ func TestApplyAvatarUploadWithoutMedia(t *testing.T) {
 	})
 	if err == nil || uploader.request != nil {
 		t.Fatalf("error = %v, uploader request = %v", err, uploader.request)
+	}
+}
+
+func TestProfileBackground(t *testing.T) {
+	server, _, _ := newTestServer(t)
+	auth := register(t, server)
+	change := func(bg *pb.ProfileBackground) (*pb.ProfileResponse, error) {
+		return server.UpdateProfile(t.Context(), &pb.UpdateProfileRequest{SessionToken: auth.SessionToken, Background: bg})
+	}
+	for _, bg := range []*pb.ProfileBackground{{Palette: "other"}, {Palette: "mint", Pattern: "unknown"}, {Palette: "blue", FileId: "background-file"}, {PreviewUrl: "https://external.test/"}, {FileId: "avatar-file"}, {FileId: "foreign"}} {
+		if _, e := change(bg); !errors.Is(e, ErrInvalidArgument) {
+			t.Fatalf("accepted invalid background: %v", e)
+		}
+	}
+	if r, e := change(&pb.ProfileBackground{Palette: "mint", Pattern: "stars"}); e != nil || r.Profile.GetBackground().GetPattern() != "stars" {
+		t.Fatalf("preset: %v %v", r, e)
+	}
+	if _, e := change(&pb.ProfileBackground{FileId: "background-file"}); e != nil {
+		t.Fatal(e)
+	}
+	signature := "only text"
+	if _, e := server.UpdateProfile(t.Context(), &pb.UpdateProfileRequest{SessionToken: auth.SessionToken, Signature: &signature}); e != nil {
+		t.Fatal(e)
+	}
+	r, e := server.GetProfile(t.Context(), &pb.GetProfileRequest{UserId: auth.Profile.Id})
+	if e != nil || r.Profile.GetBackground().GetPreviewUrl() != "https://objects.test/preview.jpg" || r.Profile.BackgroundUpdatedAt == 0 || r.Profile.Signature != signature {
+		t.Fatalf("public: %v %v", r, e)
+	}
+	if r, e := change(&pb.ProfileBackground{Palette: "default"}); e != nil || r.Profile.Background.GetFileId() != "" || r.Profile.Background.GetPreviewUrl() != "" || r.Profile.Background.GetPalette() != "default" {
+		t.Fatalf("reset: %v %v", r, e)
 	}
 }
 

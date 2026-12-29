@@ -163,7 +163,12 @@ func isBotAccount(account string) bool {
 }
 
 func (s *Server) toProfile(user *model.User) *pb.Profile {
+	var bg *pb.ProfileBackground
+	if user.BackgroundPalette != "" || user.BackgroundFileId != "" {
+		bg = &pb.ProfileBackground{Palette: user.BackgroundPalette, Pattern: user.BackgroundPattern, FileId: user.BackgroundFileId, PreviewUrl: user.BackgroundUrl}
+	}
 	return &pb.Profile{
+		Background: bg, BackgroundUpdatedAt: user.BackgroundUpdatedAt,
 		Id:        user.Id,
 		IsBot:     isBotAccount(user.Account),
 		Name:      user.Name,
