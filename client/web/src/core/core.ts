@@ -378,6 +378,7 @@ export class Core {
   }
 
   private merge(chat: ConversationState, entry: Entry) {
+    if(entry.msgId < chat.firstVisibleMsgId)return
     const rows = chat.messages
     const i = messageIndex(rows, entry.msgId)
     if (rows[i]?.msgId !== entry.msgId) rows.splice(i, 0, entry)
@@ -537,9 +538,9 @@ export class Core {
         return !!next && !rejoined
       })
       this.state.pendingSends = this.state.pendingSends.filter(p => !p.groupId || (groups.has(p.groupId) && !removed.has(p.groupId)))
-      for (const group of groups.values()) {
+      for (const group of targets) {
         const chat = this.chat(group)
-        if (!group.joinedRevision || chat.joinedRevision === group.joinedRevision) continue
+        if (!group.groupId || !group.joinedRevision || chat.joinedRevision === group.joinedRevision) continue
         if (group.firstVisibleMsgId > 1n) {
           Object.assign(chat, create(ConversationStateSchema, { groupId: group.groupId, cursor: group.firstVisibleMsgId - 1n,
             confirmedCursor: group.firstVisibleMsgId - 1n }))
@@ -569,6 +570,26 @@ export class Core {
           this.signal.throwIfAborted()
         }
       }
+    })
+  }
+
+  markGroupRead(groupId: string, ids: bigint[], all = false) {
+    return this.serial(async () => {
+      const chat = this.state.conversations.find(c=>c.groupId===groupId)
+      if (!chat || !ids.length) return
+      const ranges: {first:bigint;last:bigint}[]=[]
+      for(const id of ids) {
+        const last=ranges.at(-1)
+        if (last && last.last+1n===id) last.last=id
+        else ranges.push({first:id,last:id})
+      }
+      for(let offset=0;offset<ranges.length;offset+=100){
+        const {own}=await this.rpc(message.method.markRead,{groupId,...(all?{readThrough:ids[ids.length-1]}:{ranges:ranges.slice(offset,offset+100)})})
+        if(own)chat.ownRead=own
+        if(all)break
+      }
+      await this.save(this.state)
+      this.onChange?.()
     })
   }
 

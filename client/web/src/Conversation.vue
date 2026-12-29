@@ -96,8 +96,39 @@ function atLatest() {
     return false
   return el.scrollHeight - el.clientHeight - el.scrollTop < 3
 }
-function markVisible() {
-  if (atLatest()) void live?.read(props.chat)
+const mentions = computed(()=>props.chat.messages.filter(m=>m.mentionMe && m.unread))
+let readTimer:ReturnType<typeof setTimeout>
+function markVisible(){
+  clearTimeout(readTimer)
+  if(!props.chat.groupId){
+    if(atLatest())void live?.read(props.chat)
+    return
+  }
+  readTimer=setTimeout(()=>{
+    if(!live||panel.value||menuId.value||!feed.value||document.hidden||!document.hasFocus()||document.querySelector('dialog[open]'))return
+    const box=feed.value.getBoundingClientRect()
+    const visible = props.chat.messages.flatMap(m=>{
+      if(!m.remoteId||!m.unread)return []
+      const r=document.getElementById('msg-'+m.id)?.getBoundingClientRect()
+      if(!r)return []
+      return Math.min(box.bottom,r.bottom)-Math.max(box.top,r.top)>=Math.min(r.height,box.height)*.6 ? [m.remoteId] : []
+    })
+    void live.readGroup(props.chat,visible)
+  },250)
+}
+watch(()=>props.chat.unread,()=>nextTick(markVisible))
+function editFailure(row:Message){
+  const chat=props.chat
+  if(chat.draft)return emit('toast','请先处理当前草稿')
+  chat.draft=row.text
+  chat.mentions=[]
+  let offset=0
+  for(const part of row.parts??[]){
+    if(part.mentionUserId)chat.mentions.push({start:offset,end:offset+part.text.length,id:part.mentionUserId,label:part.text})
+    offset+=part.text.length
+  }
+  chat.messages=chat.messages.filter(r=>r!==row)
+  composer.value?.focus()
 }
 function bottom() {
   nextTick(() => {
@@ -112,6 +143,7 @@ function jump(id: number) {
   panel.value = undefined
   nextTick(() => {
     document.getElementById('msg-' + id)?.scrollIntoView({ block: 'center' })
+    markVisible()
     highlight.value = id
     clearTimeout(timer)
     timer = setTimeout(() => (highlight.value = undefined), 1800)
@@ -264,6 +296,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', markVisible)
 })
 onUnmounted(() => {
+  clearTimeout(readTimer)
   clearTimeout(timer)
   window.removeEventListener('focus', markVisible)
   document.removeEventListener('visibilitychange', markVisible)
@@ -333,6 +366,7 @@ onUnmounted(() => {
           <div v-if="i && !chat.messages[i - 1].time.includes(':') && m.time.includes(':')" class="date-label">
             <span>今天</span>
           </div>
+          <div v-if="chat.group?.self?.joinedAfterMsgId && m.remoteId && m.remoteId>chat.group.self.joinedAfterMsgId && (i===0||(chat.messages[i-1].remoteId??0n)<=chat.group.self.joinedAfterMsgId)" class="notice">{{i?'以上为入群前的消息':'你已加入群聊'}}</div>
           <div v-if="m.recalled" :id="'msg-' + m.id" class="notice">
             {{ m.from === 'me' ? '你' : people[m.from].name }}撤回了一条消息
           </div>
@@ -384,6 +418,7 @@ onUnmounted(() => {
                     </span>
                     <span class="download"><Download :size="17" /></span>
                   </a>
+                  <div v-else-if="m.parts?.length && chat.groupId" class="bubble text-msg"><template v-for="(part,k) in m.parts" :key="k"><button v-if="part.mentionUserId" class="mention-link" :aria-label="part.text+' '+part.mentionUserId" @click="showGroup(String(part.mentionUserId))">{{part.text}}</button><template v-else>{{part.text}}</template></template></div>
                   <div v-else class="bubble text-msg">{{ m.text }}</div>
                   <button
                     v-if="m.hearts"
@@ -450,6 +485,7 @@ onUnmounted(() => {
               </div>
               <div v-if="live && m.failure" class="send-error">
                 {{ m.failure }}
+                <button v-if="m.parts" @click="editFailure(m)">重新编辑</button>
                 <button :disabled="chat.sending" @click="live.send(chat, m)">重试</button>
               </div>
               <div v-else-if="live && m.pending" class="delivery">
@@ -467,6 +503,7 @@ onUnmounted(() => {
         </template>
       </div>
     </div>
+    <button v-if="mentions.length" class="mention-jump" @click="jump(mentions[0].id)">{{mentions.length}} 条 @ 我</button>
     <div class="compose-slot">
       <button v-if="showBottom" class="icon-btn jump-bottom" title="回到底部" aria-label="回到底部" @click="bottom">
         <ArrowDown :size="18" />
@@ -484,7 +521,7 @@ onUnmounted(() => {
   <template v-if="panel">
     <button class="panel-scrim" aria-label="收起侧边栏" @click="panel = undefined" />
     <Details
-      :key="panel"
+      :key="panel+(targetMember??String(groupPhoto))"
       :chat="chat"
       :mode="panel" :target="targetMember" :photo="groupPhoto"
       @close="panel = undefined"
@@ -495,3 +532,8 @@ onUnmounted(() => {
     />
   </template>
 </template>
+
+<style scoped>
+.mention-link {color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.mention-jump {margin:4px auto 10px;padding:9px 18px;border-radius:25px;background:var(--surface);color:var(--brand);box-shadow:var(--card-shadow);font-weight:600}
+</style>

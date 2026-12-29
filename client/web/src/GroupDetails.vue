@@ -185,6 +185,7 @@ function submitMembers(){
     <button class="setting" @click="open('我的群名片')">我的群名片<small class="end truncate">{{self?.card}}</small><ChevronRight :size="16"/></button>
     <button class="setting" role="switch" :aria-checked="!!chat.pinned" :disabled="busy" @click="run(()=>api.preferences(chat,{pinned:!chat.pinned}),false)">置顶聊天<i class="switch"/></button>
     <button class="setting" role="switch" :aria-checked="!!chat.muted" :disabled="busy" @click="run(()=>api.preferences(chat,{muted:!chat.muted}),false)">消息免打扰<i class="switch"/></button>
+    <button v-if="chat.unread" class="setting" @click="live?.readGroup(chat,chat.messages.flatMap(m=>m.remoteId?[m.remoteId]:[]),true)">全部标为已读</button>
     <button class="setting" @click="emit('search')"><Search/>查找聊天记录</button>
     <button class="setting danger" v-if="self&&self.role!==Role.OWNER" @click="change('退出群聊',self,null)">退出群聊</button>
     <small v-else-if="self">群主不能直接退出群聊</small>

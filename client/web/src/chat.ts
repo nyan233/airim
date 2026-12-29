@@ -50,6 +50,9 @@ export function release(file?: Attachment) {
 }
 
 export interface Message {
+  parts?: import('./core/mentions').TextPart[]
+  mentionMe?: boolean
+  unread?: boolean
   id: number
   from: string
   time: string
@@ -70,6 +73,7 @@ export interface Message {
 }
 
 export interface Chat {
+  mentions?: import('./core/mentions').Mention[]
   group?: import('./generated/group/api_pb').Group
   groupAvatar?: string
   loadingAvatar?: boolean

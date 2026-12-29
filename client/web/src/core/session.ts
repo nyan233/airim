@@ -15,6 +15,7 @@ import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
+import {draftParts,richParts,type TextPart} from './mentions'
 import {GroupActions,applyGroup,releaseAvatar} from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
@@ -120,7 +121,7 @@ export class LiveSession {
       const chat = this.state.chats.find((c) => c.id === chatId(pending))
       if (!chat || this.stopped) return
       const row = this.failed(chat, pending.clientMsgId, body(pending), error)
-      if (row) attachMedia(row, pending)
+      if (row) {attachMedia(row, pending);row.parts=richParts(pending)}
     }
   }
   async login(account: string, password: string) {
@@ -399,6 +400,7 @@ export class LiveSession {
         if(chat.group?.self?.joinedRevision && chat.group.self.joinedRevision!==g.self?.joinedRevision){
           chat.files.forEach(release)
           chat.messages.forEach(m=>release(m.attachment))
+          chat.mentions=undefined
           Object.assign(chat,newGroup(id,g.name,[]))
           releaseAvatar(chat)
         }
@@ -469,6 +471,8 @@ export class LiveSession {
     c.sending = true
     try {
       const draft = c.draft
+      const mentions=c.mentions
+      const parts=draftParts(c)
       const files = [...c.files]
       if (!c.groupId) await this.core.requireRegularChat(BigInt(c.id))
       if (this.stopped) return
@@ -482,9 +486,10 @@ export class LiveSession {
         await this.dispatch(c, '', file)
       }
       // Edits made during a transfer belong to the next message.
-      if (!this.stopped && draft.trim() && c.draft === draft) {
+      if (!this.stopped && draft.trim() && c.draft === draft && mentions===c.mentions) {
         c.draft = ''
-        await this.dispatch(c, draft.trim())
+        c.mentions=undefined
+        await this.dispatch(c, parts?draft:draft.trim(),undefined,undefined,parts)
       }
     } catch (e) {
       this.report(e)
@@ -492,10 +497,11 @@ export class LiveSession {
       c.sending = false
     }
   }
-  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message) {
+  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message, parts?:TextPart[]) {
+    parts??=retry?.parts
     const nonce = retry?.nonce ?? file?.requestId ?? crypto.randomUUID()
     c.submitting = nonce
-    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file })
+    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file,parts })
     local.pending = true
     local.failure = undefined
     if (!retry) c.messages.push(local)
@@ -504,11 +510,11 @@ export class LiveSession {
         {
           ...target(c),
           clientMsgId: nonce,
-          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : msg.Kind.TEXT,
+          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : parts?msg.Kind.RICH_TEXT:msg.Kind.TEXT,
           content: {
             body: file
               ? { case: 'media', value: { resourceId: file.resourceId } }
-              : { case: 'text', value: { text } },
+              : parts ? {case:'richText',value:{nodes:parts}} : { case: 'text', value: { text } },
           },
         },
         !!retry,
@@ -520,6 +526,7 @@ export class LiveSession {
         return
       }
       this.failed(c, nonce, text, e)
+      if(c.groupId)void this.groupActions.load(c).catch(this.report)
       // The snapshot wins for ambiguous failures retained in the resend queue.
       this.refresh()
     } finally {
@@ -546,7 +553,15 @@ export class LiveSession {
       this.report(e)
     }
   }
+  async readGroup(c:Chat,ids:bigint[],all=false){
+    if(!c.groupId || !ids.length)return
+    try{
+      await this.core.markGroupRead(c.groupId,ids,all)
+      this.refresh()
+    }catch(e){this.report(e)}
+  }
   async read(c: Chat) {
+    if(c.groupId)return
     const last = c.messages.findLast((m) => m.remoteId)?.remoteId
     if (!last || !c.unread || last <= (c.localRead ?? 0n)) return
     const before = c.localRead
