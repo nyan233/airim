@@ -26,6 +26,8 @@ class Outgoing {
   SendStage stage;
   Object? error;
   UploadTask? upload, thumbnail;
+  SentImage? image;
+  bool holdsUploadSlot = false;
   bool cancelled = false;
   bool running = false;
 
@@ -61,6 +63,18 @@ class ChatOutbox {
   Iterable<Outgoing> get items => _jobs.values;
   final _waiting = <Outgoing>[];
   int _active = 0;
+  final _images = Expando<SentImage>();
+  SentImage? takeImage(msg.Entry confirmed) {
+    final image = _images[confirmed];
+    _images[confirmed] = null;
+    if (image == null ||
+        confirmed.revokedAtMs != Int64.ZERO ||
+        !_model.media.cache.canWrite(CacheKind.image, image.revision)) {
+      return null;
+    }
+    return image;
+  }
+
   int revision = 0;
   String? latestChat;
 
@@ -119,13 +133,16 @@ class ChatOutbox {
       final job = _waiting.removeAt(0);
       if (!_current(job)) continue;
       _active++;
-      unawaited(
-        _run(job).whenComplete(() {
-          _active--;
-          _drain();
-        }),
-      );
+      job.holdsUploadSlot = true;
+      unawaited(_run(job).whenComplete(() => _releaseUpload(job)));
     }
+  }
+
+  void _releaseUpload(Outgoing job) {
+    if (!job.holdsUploadSlot) return;
+    job.holdsUploadSlot = false;
+    _active--;
+    _drain();
   }
 
   void sendFile(
@@ -135,6 +152,7 @@ class ChatOutbox {
     Set<String>? devices,
   }) {
     Set<String>? recipients = devices == null ? null : {...devices};
+    final revision = _model.media.cache.version(CacheKind.image);
     enqueue(
       chat,
       msg.Entry(
@@ -202,7 +220,10 @@ class ChatOutbox {
           coverSize,
           coverId: coverId,
         );
+        _check(job);
+        job.image ??= await media.retainImage(job.upload!, revision);
         stage(job, SendStage.sending);
+        _releaseUpload(job);
         await _model.sendAttachment(job.target, attachment, job.id, recipients);
       },
       file: file,
@@ -324,6 +345,9 @@ class ChatOutbox {
           .where((m) => m.senderId == _model.myId && m.clientMsgId == job.id)
           .firstOrNull;
       if (confirmed != null) {
+        if (job.image != null && confirmed.revokedAtMs == Int64.ZERO) {
+          _images[confirmed] = job.image;
+        }
         // Later local rows cannot move above an earlier confirmed send.
         for (final next in items.skipWhile((j) => j != job).skip(1)) {
           if (next.key == job.key && next.anchor < confirmed.msgId) {

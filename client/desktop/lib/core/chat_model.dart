@@ -23,6 +23,7 @@ import 'call_settings.dart';
 import 'calls.dart';
 import 'client_issue.dart';
 import 'failed_messages.dart';
+import 'media_cache.dart';
 import 'media_transfers.dart';
 import 'native_core.dart';
 import 'platform_secret_store.dart';

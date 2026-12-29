@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:io';
 import 'dart:math';
 
@@ -287,6 +288,19 @@ class UploadTask {
   );
 }
 
+typedef SentImage = ({
+  Attachment attachment,
+  File? original,
+  Uint8List? bytes,
+  int revision,
+});
+
+Future<Uint8List?> _readVerified(File file, int size, String digest) async {
+  if (await file.length() != size) return null;
+  final bytes = await file.readAsBytes();
+  return sha256.convert(bytes).toString() == digest ? bytes : null;
+}
+
 class MediaTransfers {
   final ClientCore core;
   final RuntimeState Function() state;
@@ -297,6 +311,61 @@ class MediaTransfers {
   MediaTransfers(this.core, this.state, this.directory, {this.active});
   static const chunkSize = 192 * 1024;
   static const autoImageLimit = 5 * 1024 * 1024;
+
+  /// Reuse the verified selection on the first paint after acknowledgement.
+  /// Private images are handed off in memory only. Cache failures are not
+  /// failures to send a resource that the server has already verified.
+  Future<SentImage?> retainImage(UploadTask task, int revision) async {
+    final a = task.uploaded;
+    if (a == null || a.kind != msg.Kind.KIND_IMAGE || task._owner != _owner) {
+      return null;
+    }
+    final storage = cache;
+    final source = task.file, size = task.size, digest = task.sha;
+    if (!storage.canWrite(CacheKind.image, revision)) return null;
+    try {
+      if (a.key != null) {
+        if (size >= autoImageLimit) return null;
+        final bytes = await Isolate.run(
+          () => _readVerified(source, size, digest),
+        );
+        if (bytes == null || !storage.canWrite(CacheKind.image, revision)) {
+          return null;
+        }
+        return (
+          attachment: a,
+          original: null,
+          bytes: bytes,
+          revision: revision,
+        );
+      }
+      final target = await _cacheFile(a, task._owner);
+      await target.parent.create(recursive: true);
+      final part = File('${target.path}.${newMessageId()}.part');
+      try {
+        await source.copy(part.path);
+        if (!await _matches(part, size, digest)) return null;
+        final original = await storage.publish(
+          part,
+          target,
+          CacheKind.image,
+          revision,
+        );
+        await a.remember(storage, CacheKind.image, revision, digest: digest);
+        return (
+          attachment: a,
+          original: original,
+          bytes: null,
+          revision: revision,
+        );
+      } finally {
+        if (await part.exists()) await part.delete();
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   _Owner get _owner {
     final s = state();
     return (s.gatewayEndpoint, s.session.profile.id, s.session.deviceId);

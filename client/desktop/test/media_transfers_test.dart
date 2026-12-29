@@ -101,6 +101,45 @@ class MediaCore implements ClientCore {
 }
 
 void main() {
+  test(
+    'sender reuses a verified image without a second GET and respects clear',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('airim-outgoing-');
+      addTearDown(() => dir.delete(recursive: true));
+      final core = MediaCore();
+      final files = MediaTransfers(core, RuntimeState.new, () async => dir);
+      final source = await File(
+        '${dir.path}/selected.jpg',
+      ).writeAsBytes([1, 2, 3]);
+      final selected = await ChatFile.inspect(source.path);
+      expect(core.reservations, isEmpty);
+      final upload = await selected.prepare(files, encrypted: false);
+      await files.upload(upload, (_) {});
+      final image = await files.retainImage(upload, 0);
+      expect(image?.original, isNotNull);
+      core.authorized = false;
+      final got = await files.loadChatAttachment(
+        ConversationState(peerId: Int64(9)),
+        msg.Entry(
+          msgId: Int64.ONE,
+          kind: msg.Kind.KIND_IMAGE,
+          content: msg.MessageContent(
+            media: msg.MediaContent(resourceId: fileId),
+          ),
+        ),
+        onPreview: (_) => fail('unexpected fallback'),
+        progress: (_) => fail('unexpected download'),
+      );
+      expect(await got.original!.readAsBytes(), [1, 2, 3]);
+      expect(core.gets, 0);
+      await files.cache.clear({CacheKind.image});
+      expect(await files.retainImage(upload, 0), isNull);
+      expect(await source.readAsBytes(), [1, 2, 3]);
+      await source.writeAsBytes([3, 2, 1]);
+      expect(await files.retainImage(upload, 1), isNull);
+    },
+  );
+
   for (final (kind, category, mime) in [
     (msg.Kind.KIND_FILE, CacheKind.file, 'application/pdf'),
     (msg.Kind.KIND_AUDIO, CacheKind.audio, 'audio/aac'),

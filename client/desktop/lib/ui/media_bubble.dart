@@ -534,7 +534,18 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   void initState() {
     super.initState();
     storage.addListener(cacheCleared);
-    load();
+    final sent = widget.model.outbox.takeImage(widget.entry);
+    if (sent != null &&
+        sent.attachment.resourceId ==
+            (widget.privateAttachment?.resourceId ??
+                widget.entry.content.media.resourceId)) {
+      attachment = sent.attachment;
+      file = sent.original;
+      image = sent.bytes;
+      loading = false;
+    } else {
+      load();
+    }
   }
 
   void cacheCleared() {
