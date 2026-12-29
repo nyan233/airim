@@ -71,12 +71,14 @@ test('fails generation when a selected RPC becomes internal', () => {
   assert.throws(() => project(changed, 'go'), /Invalid client route message\/Send/)
 })
 
-test('web RPC selection matches the calls in the TypeScript core', () => {
-  const core = join(root, 'client/web/src/core')
+test('web RPC selection matches the calls in the core and notification modules', () => {
   const calls = new Set()
-  for (const name of readdirSync(core).filter(n => n.endsWith('.ts'))) {
-    const src = readFileSync(join(core, name), 'utf8')
-    for (const [, service, method] of src.matchAll(/\b(\w+)\.method\.(\w+)/g)) calls.add(service + '/' + method)
+  for (const dir of ['core', 'notifications']) {
+    const folder = join(root, 'client/web/src', dir)
+    for (const name of readdirSync(folder).filter(n => n.endsWith('.ts'))) {
+      const src = readFileSync(join(folder, name), 'utf8')
+      for (const [, service, method] of src.matchAll(/\b(\w+)\.method\.(\w+)/g)) calls.add(service + '/' + method)
+    }
   }
   const { methods } = project(source, 'web')
   assert.deepEqual(new Set(methods.map(m => m.parent.name + '/' + m.localName)), calls)
