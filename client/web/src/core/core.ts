@@ -437,7 +437,7 @@ export class Core {
     if (revoked.size) {
       const unchecked = [...revoked].filter((id) => {
         const row = chat.messages[messageIndex(chat.messages, id)]
-        return row?.msgId !== id || !row.revokedAtMs
+        return id >= chat.firstVisibleMsgId && (row?.msgId !== id || !row.revokedAtMs)
       })
       await this.checkRevocations(chat, key, unchecked)
     }
@@ -509,14 +509,6 @@ export class Core {
 
   sync() {
     return this.serial(async () => {
-      for (const pending of [...this.state.pendingSends]) {
-        try {
-          await this.deliver(pending, true)
-        } catch (e) {
-          this.onError?.(e)
-          this.signal.throwIfAborted()
-        }
-      }
       const targets: Conversation[] = []
       let afterConversationId = 0n
       for (;;) {
@@ -533,6 +525,41 @@ export class Core {
         if (!page.nextGroupId) break
         if (page.nextGroupId <= afterGroupId) throw new Error('群会话分页异常')
         afterGroupId = page.nextGroupId
+      }
+      // Reconcile the complete roster before replaying an offline group send.
+      const groups = new Map(targets.filter(t => t.groupId).map(t => [t.groupId, t]))
+      const removed = new Set<string>()
+      this.state.conversations = this.state.conversations.filter(chat => {
+        if (!chat.groupId) return true
+        const next = groups.get(chat.groupId)
+        const rejoined = next?.joinedRevision && chat.joinedRevision && chat.joinedRevision !== next.joinedRevision
+        if (!next || rejoined) removed.add(chat.groupId)
+        return !!next && !rejoined
+      })
+      this.state.pendingSends = this.state.pendingSends.filter(p => !p.groupId || (groups.has(p.groupId) && !removed.has(p.groupId)))
+      for (const group of groups.values()) {
+        const chat = this.chat(group)
+        if (!group.joinedRevision || chat.joinedRevision === group.joinedRevision) continue
+        if (group.firstVisibleMsgId > 1n) {
+          Object.assign(chat, create(ConversationStateSchema, { groupId: group.groupId, cursor: group.firstVisibleMsgId - 1n,
+            confirmedCursor: group.firstVisibleMsgId - 1n }))
+        }
+        chat.joinedRevision = group.joinedRevision
+        chat.joinedAfterMsgId = group.joinedAfterMsgId
+        chat.firstVisibleMsgId = group.firstVisibleMsgId
+        chat.ownRead = group.ownRead
+      }
+      if (removed.size) {
+        await this.save(this.state)
+        this.onChange?.()
+      }
+      for (const pending of [...this.state.pendingSends]) {
+        try {
+          await this.deliver(pending, true)
+        } catch (e) {
+          this.onError?.(e)
+          this.signal.throwIfAborted()
+        }
       }
       for (const target of targets) {
         try {

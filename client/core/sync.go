@@ -73,7 +73,7 @@ func messageIndex(chat *clientpb.ConversationState, id int64) (int, bool) {
 
 func mergeEntries(chat *clientpb.ConversationState, entries ...*messagepb.Entry) {
 	for _, entry := range entries {
-		if entry.GetMsgId() <= 0 {
+		if entry.GetMsgId() <= 0 || entry.MsgId < chat.FirstVisibleMsgId {
 			continue
 		}
 		i, found := messageIndex(chat, entry.MsgId)
@@ -218,6 +218,9 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 			return context.Canceled
 		}
 		for _, pending := range slices.Clone(state.PendingSends) {
+			if pending.GroupId != "" && slices.ContainsFunc(state.Conversations, func(c *clientpb.ConversationState) bool { return c.GroupId == pending.GroupId && c.JoinedRevision != 0 }) {
+				continue
+			}
 			if _, err := r.sendPending(ctx, state, token, pending, true); err != nil {
 				state = r.cloneState()
 				// Definitive rejections already emitted SEND_FAILED.
@@ -254,6 +257,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 		}
 		after = next
 	}
+	active := map[string]bool{}
 	for after := ""; ; {
 		page, err := invoke[*messagepb.ListGroupConversationsResponse](ctx, r, "message/ListGroupConversations", &messagepb.ListGroupConversationsRequest{SessionToken: token, AfterGroupId: after, Limit: 50})
 		if err != nil {
@@ -265,8 +269,30 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 				state = r.cloneState()
 			}
 		}
+		for _, group := range page.Conversations {
+			active[group.GroupId] = true
+		}
 		next := page.GetNextGroupId()
 		if next == "" {
+			oldChats, oldQueue := len(state.Conversations), len(state.PendingSends)
+			state.Conversations = slices.DeleteFunc(state.Conversations, func(c *clientpb.ConversationState) bool { return c.GroupId != "" && !active[c.GroupId] })
+			state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return p.GroupId != "" && !active[p.GroupId] })
+			if oldChats != len(state.Conversations) || oldQueue != len(state.PendingSends) {
+				if err := r.commit(state); err != nil {
+					return errors.Join(failures, err)
+				}
+			}
+			for _, p := range slices.Clone(state.PendingSends) {
+				if p.GroupId == "" {
+					continue
+				}
+				if _, err := r.sendPending(ctx, state, token, p, true); err != nil {
+					state = r.cloneState()
+					if slices.ContainsFunc(state.PendingSends, func(v *clientpb.PendingSend) bool { return sameSend(v, p) }) {
+						r.emitError(err)
+					}
+				}
+			}
 			return failures
 		}
 		if next <= after {
@@ -282,6 +308,11 @@ func (r *Runtime) reconcile(ctx context.Context, state *clientpb.RuntimeState, t
 		return errors.New("invalid conversation summary")
 	}
 	chat := conversationFor(state, key)
+	if applyMembership(state, chat, summary) {
+		if err := r.commit(state); err != nil {
+			return err
+		}
+	}
 	// New pages already include tombstones committed by the list snapshot.
 	if err := r.syncRevocations(ctx, state, token, chat, summary.LatestRevocationSeq); err != nil {
 		return err
@@ -389,4 +420,26 @@ func (r *Runtime) pullRead(ctx context.Context, state *clientpb.RuntimeState, to
 	}
 	conversation.OwnRead, conversation.PeerRead = response.Own, response.Peer
 	return r.commit(state)
+}
+
+// A new membership is a distinct visibility window, even if two snapshots
+// have the same latest message ID. Drop stale sends before replaying them.
+func applyMembership(state *clientpb.RuntimeState, chat *clientpb.ConversationState, c *messagepb.Conversation) bool {
+	if c.GroupId == "" || c.JoinedRevision == 0 || c.JoinedRevision == chat.JoinedRevision {
+		return false
+	}
+	if chat.JoinedRevision != 0 || c.FirstVisibleMsgId > 1 {
+		if chat.JoinedRevision != 0 {
+			state.PendingSends = slices.DeleteFunc(state.PendingSends, func(p *clientpb.PendingSend) bool { return p.GroupId == c.GroupId })
+		}
+		chat.Reset()
+		chat.GroupId = c.GroupId
+		chat.Cursor = max(0, c.FirstVisibleMsgId-1)
+		chat.ConfirmedCursor = chat.Cursor
+	}
+	chat.JoinedRevision = c.JoinedRevision
+	chat.JoinedAfterMsgId = c.JoinedAfterMsgId
+	chat.FirstVisibleMsgId = c.FirstVisibleMsgId
+	chat.OwnRead = c.OwnRead
+	return true
 }
