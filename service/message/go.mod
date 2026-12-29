@@ -12,6 +12,7 @@ require (
 	github.com/nyan233/airim/service/group v0.0.0
 	github.com/nyan233/airim/service/key v0.0.0
 	github.com/nyan233/airim/service/media v0.0.0
+	github.com/nyan233/airim/service/syspush v0.0.0
 	github.com/nyan233/airim/service/user v0.0.0
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1
 	github.com/nyan233/littlerpc v0.6.0
@@ -36,6 +37,7 @@ require (
 	github.com/prometheus/client_model v0.6.2 // indirect
 	github.com/prometheus/common v0.66.1 // indirect
 	github.com/prometheus/procfs v0.16.1 // indirect
+	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/valkey-io/valkey-go v1.0.69 // indirect
 	github.com/zbh255/bilog v0.3.4 // indirect
@@ -60,3 +62,5 @@ replace github.com/nyan233/airim/service/key => ../key
 replace github.com/nyan233/airim/service/media => ../media
 
 replace github.com/nyan233/airim/service/group => ../group
+
+replace github.com/nyan233/airim/service/syspush => ../syspush

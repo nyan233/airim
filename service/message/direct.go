@@ -44,6 +44,7 @@ type directDelivery struct {
 // at dispatch time, not from the sending device's filtered Send response.
 type directHint struct {
 	eventID, kind, groupID                 string
+	senderName, groupName                  string
 	userID, peerID, convID, msgID, blockID int64
 	excludeDeviceID                        string
 	entry                                  *pb.Entry
@@ -78,6 +79,7 @@ func (h directHint) event() (*mqpb.Message, error) {
 	hint := &pb.NotificationHint{GroupId: h.groupID, PeerId: h.peerID, MsgId: h.msgID}
 	if h.kind == "message.new" {
 		hint.ExcludeDeviceId = h.excludeDeviceID
+		hint.PushSenderName, hint.PushGroupName = h.senderName, h.groupName
 		if h.entry == nil {
 			return nil, errors.New("missing committed message entry")
 		}

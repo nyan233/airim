@@ -12,10 +12,10 @@ import (
 )
 
 type conversationTarget struct {
-	owner, peer int64
-	group       string
-	device      string
-	canSend     bool
+	owner, peer      int64
+	group, groupName string
+	device           string
+	canSend          bool
 }
 
 type targetRequest interface {
@@ -47,7 +47,7 @@ func (s *Server) target(ctx context.Context, req targetRequest) (conversationTar
 	if !access.CanRead {
 		return t, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "group membership required")
 	}
-	return conversationTarget{owner: identity.UserId, group: req.GetGroupId(), device: identity.DeviceId, canSend: access.CanSend}, nil
+	return conversationTarget{owner: identity.UserId, group: req.GetGroupId(), device: identity.DeviceId, canSend: access.CanSend, groupName: access.GroupName}, nil
 }
 
 type stream struct{ id, latest int64 }

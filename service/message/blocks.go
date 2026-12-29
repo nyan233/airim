@@ -52,6 +52,7 @@ func (s *Server) botTarget(ctx context.Context, owner, peer int64, group string)
 			return t, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "bot is not a member")
 		}
 		t.canSend = a.CanSend
+		t.groupName = a.GroupName
 	}
 	return t, nil
 }
@@ -168,6 +169,12 @@ func (s *Server) AppendBlock(ctx context.Context, req *pb.AppendBlockRequest) (*
 		return nil, err
 	}
 	fp := fmt.Sprintf("%x", sha256.Sum256(append([]byte{byte(req.Kind)}, raw...)))
+	if req.Kind == pb.Kind_KIND_FILE {
+		raw, err = proto.Marshal(input.Content)
+		if err != nil {
+			return nil, err
+		}
+	}
 	res := &pb.BlockResponse{}
 	err = s.writeWithHints(ctx, func(tx *db.Tx, hints *directHints) error {
 		row, err := blockMeta(ctx, tx, t, ref.MsgId)

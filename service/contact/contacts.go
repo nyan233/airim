@@ -134,7 +134,7 @@ func (s *Server) change(ctx context.Context, owner, peer int64, requestID string
 		if previous != row.State || version != row.ApplicationVersion {
 			transition = row.State
 		}
-		hints, err = changeHints(row, previous, s.now().UnixMilli())
+		hints, err = changeHints(row, previous, version, s.now().UnixMilli())
 		return err
 	})
 	// Replayed requests, no-op mutations and failed attempts do not count.
@@ -154,7 +154,7 @@ func (s *Server) change(ctx context.Context, owner, peer int64, requestID string
 	return response, err
 }
 
-func changeHints(row *model.Pair, previous, now int64) ([]model.Outbox, error) {
+func changeHints(row *model.Pair, previous, version, now int64) ([]model.Outbox, error) {
 	var hints []model.Outbox
 	if row.State == declined {
 		return nil, nil
@@ -168,6 +168,11 @@ func changeHints(row *model.Pair, previous, now int64) ([]model.Outbox, error) {
 		hint := model.Outbox{
 			Id: fmt.Sprintf("contact-%s-%d", hex.EncodeToString(nonce[:]), target), UserId: target, PeerId: peer,
 			DueAtMs: now, EventType: "contact.changed", ApplicationVersion: row.ApplicationVersion,
+		}
+		if row.State == pending && row.ApplicationVersion != version && target != row.RequestedBy {
+			hint.EventType = "contact.requested"
+			hint.DueAtMs = row.AppliedAtMs
+			hint.Id = fmt.Sprintf("contact.requested-%d-%d-%d", target, peer, row.ApplicationVersion)
 		}
 		if previous == pending && row.State == accepted && target == row.RequestedBy {
 			hint.EventType = "contact.accepted"

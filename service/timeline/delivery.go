@@ -2,6 +2,7 @@ package timeline
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 
 	db "github.com/nyan233/airim/infra/database"
@@ -119,7 +120,11 @@ func (s *Server) deliver(ctx context.Context, row model.Outbox) error {
 				return err
 			}
 		}
-		return user.PublishHint(ctx, s.mqtt, s.users, id, hint)
+		// This is only a refresh hint. Sync repairs a missed notification.
+		if err := user.PublishHint(ctx, s.mqtt, s.users, id, hint); err != nil {
+			slog.DebugContext(ctx, "timeline MQTT hint skipped", "kind", row.EventType)
+		}
+		return nil
 	}
 	if row.RecipientId != 0 {
 		return send(row.RecipientId)

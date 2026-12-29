@@ -35,6 +35,10 @@ func encodeContent(req *pb.SendRequest, block bool) ([]byte, error) {
 	if content == nil || !clientIDPattern.MatchString(req.GetClientMsgId()) {
 		return nil, invalidContent("client_msg_id and structured content required")
 	}
+	if media := content.GetMedia(); media != nil {
+		// File names are a server snapshot, never part of a client's retry key.
+		media.Filename = ""
+	}
 	if content.GetBody() == nil || proto.Size(content) > 12<<10 {
 		return nil, invalidContent("provide exactly one content variant within 12 KiB")
 	}
@@ -176,6 +180,9 @@ func (s *Server) validateDeliveryContent(ctx context.Context, t conversationTarg
 			return err
 		}
 		asset := res.GetAsset()
+		if req.Kind == pb.Kind_KIND_FILE && content.GetMedia() != nil {
+			content.GetMedia().Filename = pushFilename(asset.GetFilename())
+		}
 		if (asset.GetMode() == mediapb.Mode_MODE_CLIENT_ENCRYPTED) != (content.GetEncrypted() != nil) {
 			return invalidContent("attachment encryption mode must match the message")
 		}

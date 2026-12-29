@@ -3,8 +3,6 @@ package message
 import (
 	"context"
 	"errors"
-	gp "github.com/nyan233/airim/service/group/client/pb"
-	user "github.com/nyan233/airim/service/user/client"
 	"log/slog"
 	"sync"
 
@@ -12,7 +10,10 @@ import (
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mp "github.com/nyan233/airim/infra/service/mqtt/client/pb"
+	gp "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
+	push "github.com/nyan233/airim/service/syspush/client"
+	user "github.com/nyan233/airim/service/user/client"
 	"github.com/spaolacci/murmur3"
 	"google.golang.org/protobuf/proto"
 )
@@ -25,6 +26,8 @@ type broadcast struct {
 	topic, kind   string
 	inputs        []int
 	latest, other *groupUpdate
+	remote        []*remoteMessage
+	offline       offlineBatch
 }
 
 // Only the origin of the greatest watermark needs an alternative. Retain
@@ -76,6 +79,10 @@ func broadcasts(req *mqpb.DeliveryBatchRequest) ([]*broadcast, error) {
 				groups[h.GroupId] = g
 			}
 		}
+		if len(h.Entries) == 1 && push.Enabled() {
+			g.remote = append(g.remote, &remoteMessage{input: i, source: m.EventId, entry: h.Entries[0], group: h.GroupId, groupName: h.PushGroupName, senderName: h.PushSenderName})
+		}
+		h.PushGroupName, h.PushSenderName = "", ""
 		origin := h.ExcludeDeviceId
 		h.ExcludeDeviceId = ""
 		g.add(i, &groupUpdate{m.EventId, origin, h})
@@ -157,10 +164,10 @@ func (s *Server) HandleGroupPush(ctx context.Context, req *mqpb.DeliveryBatchReq
 			if target.Subscription {
 				target = &gp.PushTarget{Paginated: true}
 			}
-			return s.publishMembers(ctx, r, target)
+			return s.publishMembers(ctx, r, target, g)
 		}
 		if !target.Subscription {
-			return s.publishMembers(ctx, r, target)
+			return s.publishMembers(ctx, r, target, g)
 		}
 		nodes, err := discover()
 		if err != nil {
@@ -204,7 +211,7 @@ func (s *Server) deliverBroadcasts(req *mqpb.DeliveryBatchRequest, groups []*bro
 		err := send(g)
 		for _, i := range g.inputs {
 			r := &mqpb.DeliveryResponse{Status: &pb.Status{Source: ServiceName}}
-			if err != nil {
+			if err != nil || g.offline.failed[i] != nil {
 				s.direct.retried.Add(1)
 				r.Retryable = true
 				r.Status.Code = int32(pb.ErrorCode_MESSAGE_PUSH_RETRY)
@@ -231,7 +238,7 @@ func memberHints(r *mp.PublishSubscriptionRequest, ids []int64) []user.Hint {
 	return hints
 }
 
-func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRequest, target *gp.PushTarget) error {
+func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRequest, target *gp.PushTarget, group *broadcast) error {
 	var after int64
 	for {
 		ids := target.UserIds
@@ -251,7 +258,23 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 		}
 		if len(ids) > 0 {
 			jobs := memberHints(r, ids)
-			if err := errors.Join(user.PublishHints(ctx, s.mqtt, s.users, jobs)...); err != nil {
+			if len(group.remote) > 0 {
+				for i := range jobs {
+					uid := jobs[i].UserID
+					jobs[i].Report = func(device string, online bool) {
+						if !online {
+							for _, m := range group.remote {
+								group.offline.add(m, uid, device)
+							}
+						}
+					}
+				}
+			}
+			err := errors.Join(user.PublishHints(ctx, s.mqtt, s.users, jobs)...)
+			if len(group.offline.devices) > 0 {
+				s.fallback(ctx, &group.offline)
+			}
+			if err != nil {
 				return err
 			}
 		}

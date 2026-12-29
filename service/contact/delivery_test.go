@@ -72,7 +72,7 @@ func TestContactHandoffAfterCommit(t *testing.T) {
 		t.Fatal(err, rows)
 	}
 	for _, m := range bus.events() {
-		if m.Topic != "contact.notifications.v1" || m.SchemaVersion != 1 || m.EventType != "contact.changed" || m.PartitionKey == "" {
+		if m.Topic != "contact.notifications.v1" || m.SchemaVersion != 1 || (m.EventType != "contact.changed" && m.EventType != "contact.requested") || m.PartitionKey == "" {
 			t.Fatal(m)
 		}
 	}

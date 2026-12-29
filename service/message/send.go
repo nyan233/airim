@@ -152,6 +152,13 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		return nil, err
 	}
 	content := req.Content
+	if req.Kind == pb.Kind_KIND_FILE {
+		data, err = proto.Marshal(content)
+		if err != nil {
+			return nil, err
+		}
+	}
+	senderName := s.pushSenderName(ctx, t.owner, req.Kind)
 	if card := content.GetContactCard(); card != nil {
 		if card.ContactId == t.owner {
 			return nil, invalidContent("cannot recommend yourself")
@@ -221,7 +228,9 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		if multi {
 			entry.Content = nil
 		}
-		t.notifyMessage(hints, c, row.MsgId, "message.new").entry = entry
+		hint := t.notifyMessage(hints, c, row.MsgId, "message.new")
+		hint.entry = entry
+		hint.senderName, hint.groupName = senderName, t.groupName
 		response.Message = entryForDevice(entry, t.owner, t.device)
 		return nil
 	})

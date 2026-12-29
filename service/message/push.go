@@ -9,6 +9,7 @@ import (
 	mqpb "github.com/nyan233/airim/infra/service/mq/client/pb"
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
+	push "github.com/nyan233/airim/service/syspush/client"
 	user "github.com/nyan233/airim/service/user/client"
 	"google.golang.org/protobuf/proto"
 )
@@ -25,6 +26,7 @@ type pushUpdate struct {
 	id, excludeDeviceID string
 	update              *pb.ConversationUpdate
 	entry               *pb.Entry
+	remote              *remoteMessage
 }
 
 // Only message.new represents a monotonic sync watermark. A revocation,
@@ -36,7 +38,7 @@ func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
 	users := map[int64]*pushGroup{}
 	peers := map[[2]int64]int64{}
 	var groups []*pushGroup
-	add := func(i int, userID, peerID int64, m *mqpb.Message, u *pb.ConversationUpdate, entry *pb.Entry, exclude string) error {
+	add := func(i int, userID, peerID int64, m *mqpb.Message, u *pb.ConversationUpdate, entry *pb.Entry, exclude, senderName string) error {
 		key := [2]int64{userID, u.ConversationId}
 		if peer := peers[key]; peer != 0 && peer != peerID {
 			return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "inconsistent conversation peers")
@@ -54,6 +56,9 @@ func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
 			id: m.EventId, excludeDeviceID: exclude, entry: entry,
 			update: &pb.ConversationUpdate{ConversationId: u.ConversationId, PeerId: peerID, LastMsgId: u.LastMsgId},
 		})
+		if entry != nil && entry.SenderId != userID && push.Enabled() {
+			g.updates[len(g.updates)-1].remote = &remoteMessage{input: i, source: m.EventId, conversation: u.ConversationId, entry: entry, senderName: senderName}
+		}
 		return nil
 	}
 	for i, item := range req.Items {
@@ -80,13 +85,13 @@ func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
 					return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid private message content")
 				}
 				entry = u.Entries[0]
-				if err := add(i, h.PeerId, uid, m, u, entry, ""); err != nil {
+				if err := add(i, h.PeerId, uid, m, u, entry, "", h.PushSenderName); err != nil {
 					return nil, err
 				}
 			} else if len(u.Entries) != 0 {
 				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unexpected content in legacy event")
 			}
-			if err := add(i, uid, h.PeerId, m, u, entry, h.ExcludeDeviceId); err != nil {
+			if err := add(i, uid, h.PeerId, m, u, entry, h.ExcludeDeviceId, h.PushSenderName); err != nil {
 				return nil, err
 			}
 		case "message.read", "message.peer_read", "message.revoked", blockWritten:
@@ -204,6 +209,7 @@ func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchR
 		n := min(100, len(groups))
 		var jobs []user.Hint
 		var sent []*pushGroup
+		var offline offlineBatch
 		for _, g := range groups[:n] {
 			if g.kind == "message.peer_read" {
 				share, err := s.receiptsAllowed(ctx, g.user, g.hint.PeerId)
@@ -219,6 +225,21 @@ func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchR
 			}
 			if g.kind == "message.new" {
 				job.Prepare = g.prepare()
+				var remote []*remoteMessage
+				for _, u := range g.updates {
+					if u.remote != nil {
+						remote = append(remote, u.remote)
+					}
+				}
+				if len(remote) > 0 {
+					job.Report = func(device string, online bool) {
+						if !online {
+							for _, m := range remote {
+								offline.add(m, g.user, device)
+							}
+						}
+					}
+				}
 			}
 			jobs = append(jobs, job)
 			sent = append(sent, g)
@@ -228,6 +249,10 @@ func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchR
 			results := publish(ctx, jobs)
 			for i, g := range sent {
 				complete(g, results[i])
+			}
+			s.fallback(ctx, &offline)
+			for i, err := range offline.failed {
+				complete(&pushGroup{inputs: []int{i}}, err)
 			}
 		}
 		groups = groups[n:]

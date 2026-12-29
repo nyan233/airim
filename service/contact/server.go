@@ -16,6 +16,7 @@ import (
 
 type Server struct {
 	notifications *mq.Notifications[model.Outbox]
+	pushBus       mq.BatchPublisher
 	now           func() time.Time
 	db            *db.ORM
 	users         *user.Client
@@ -34,7 +35,8 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			_ = orm.Close()
 		}
 	}()
-	s := &Server{notifications: mq.NewNotifications(mq.NewClient(os.Getenv("AIRIM_MQ_ADDR")), ServiceName, notificationEvent), now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	bus := mq.NewClient(os.Getenv("AIRIM_MQ_ADDR"))
+	s := &Server{pushBus: bus, notifications: mq.NewNotifications(bus, ServiceName, notificationEvent), now: time.Now, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), db: orm, users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
 	if err := s.migrate(ctx); err != nil {
 		return nil, err
 	}

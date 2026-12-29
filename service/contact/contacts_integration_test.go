@@ -163,10 +163,18 @@ func TestApplicationTransactions(t *testing.T) {
 	if acceptedEvents != 1 {
 		t.Fatal("expected one acceptance")
 	}
+	requests := 0
 	for _, row := range hints(y, 4) {
-		if row.EventType != "contact.changed" {
+		switch row.EventType {
+		case "contact.requested":
+			requests++
+		case "contact.changed":
+		default:
 			t.Fatal(row)
 		}
+	}
+	if requests != 3 {
+		t.Fatalf("expected three incoming versions, got %d", requests)
 	}
 	_, err = s.Remove(ctx, &pb.PeerRequest{SessionToken: b.SessionToken, PeerId: x})
 	must(err)
