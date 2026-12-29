@@ -32,6 +32,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
 # Keep C++/WinRT coroutine support and exception handling local to camera capture.
 add_library(contact_camera STATIC contact_camera.cpp)
+# The runner directory also serves as the distributable bundle.
+set_target_properties(contact_camera PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/camera")
 target_compile_features(contact_camera PRIVATE cxx_std_20)
 target_compile_definitions(contact_camera PRIVATE NOMINMAX)
 target_link_libraries(contact_camera PRIVATE flutter flutter_wrapper_app windowsapp.lib)

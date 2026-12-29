@@ -17,6 +17,6 @@ if (-not $Wix) {
 
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $OutputFile = Join-Path $OutputDir "AirIM-$Version-x64.msi"
-& $Wix.Source build -arch x64 -d "ReleaseDir=$ReleaseDir" -d "AppVersion=$Version" -o $OutputFile (Join-Path $PSScriptRoot 'windows_installer.wxs')
+& $Wix.Source build -arch x64 -dcl high -d "ReleaseDir=$ReleaseDir" -d "AppVersion=$Version" -o $OutputFile (Join-Path $PSScriptRoot 'windows_installer.wxs')
 if ($LASTEXITCODE -ne 0) { throw 'WiX MSI build failed.' }
 Write-Output $OutputFile
