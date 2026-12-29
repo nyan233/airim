@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
 
 export const profileTitles = {
+  qr: '我的二维码',
   profile: '个人资料', edit: '编辑个人资料', avatar: '更换头像', background: '个人背景',
   remark: '设置备注', privacy: '会话与隐私', settings: '设置', defaults: '私聊默认设置',
   notifications: '系统通知', appearance: '外观与输入', mediaCache: '媒体缓存', blocked: '黑名单管理',

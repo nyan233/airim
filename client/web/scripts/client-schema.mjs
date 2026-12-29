@@ -27,7 +27,7 @@ const browser = {
   group: 'AddMember BindSubscriptions Create ListMembers ListMyGroups',
   media: 'CompleteUpload Get PreUpload',
   message: 'CheckStatus ConfirmSync GetReadState ListConversations ListGroupConversations MarkRead Revoke Send Sync',
-  user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile ListBlockedUsers Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences UpdateProfile',
+  user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile IssueContactQR ListBlockedUsers Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences UpdateProfile',
 }
 
 export function describe(tmp) {

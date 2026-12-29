@@ -2,6 +2,8 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ArrowLeft, Ban, Bell, Camera, Check, ChevronRight, Eye, HardDrive, Image, LockKeyhole, Moon, Palette, Pencil, RefreshCw, Settings, ShieldCheck, UserRound, X } from '@lucide/vue'
 import { workspace } from './context'
+import { QrCode } from '@lucide/vue'
+import ContactCode from './ContactCode.vue'
 import { type ProfileCover } from './chat'
 import { State, type Contact } from './generated/contact/api_pb'
 import { profileTitles, type ProfileRoute, type ProfilePage } from './profileNavigation'
@@ -30,6 +32,7 @@ const title = computed(() => page.value === 'profile' && me.value ? '我的资�
 const entries = computed(() => self.value ? [
   { page: 'profile', label: '个人资料', icon: UserRound },
   { page: 'background', label: '个人背景', icon: Image },
+  ...(live ? [{ page: 'qr', label: '我的二维码', icon: QrCode }] as const : []),
   { page: 'public', label: '对外预览', icon: Eye },
 ] as const : [
   { page: 'profile', label: '个人资料', icon: UserRound },
@@ -225,6 +228,7 @@ function respond(accept: boolean) {
               <p v-if="person.signature" class="profile-signature">{{ person.signature }}</p>
             </div>
             <div v-if="me && page === 'profile'" class="account-block">
+              <button v-if="live" class="setting" @click="go('qr')"><QrCode />我的二维码<ChevronRight class="end" /></button>
               <button class="setting" @click="picker?.click()"><Camera />更换头像<ChevronRight class="end" /></button>
               <button class="setting" @click="go('background')"><Image />个人背景<ChevronRight class="end" /></button>
               <button class="setting" @click="go('public')"><Eye />对外预览<ChevronRight class="end" /></button>
@@ -279,6 +283,7 @@ function respond(accept: boolean) {
             <AvatarEditor v-if="file" :file="file" :background="page === 'background'" @replace="picker?.click()" @saving="busy = $event" @close="file = undefined; wall = undefined; emit('back')" />
             <button v-else-if="page === 'avatar'" class="setting" @click="picker?.click()">选择头像</button>
           </div>
+          <ContactCode v-else-if="page === 'qr' && live" :live="live" />
           <div v-else-if="page === 'blocked'" class="account-block">
             <p v-if="!blocked.length && !fetching && !error">暂无黑名单联系人</p>
             <button v-for="peer in blocked" :key="peer" class="setting" :disabled="busy" @click="block(peer,false)">

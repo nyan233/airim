@@ -11,7 +11,8 @@ import {
   type Message,
 } from '../chat'
 import { type RuntimeState } from '../generated/client/runtime_pb'
-import { user, type Profile } from '../generated/user/api_pb'
+import { toBinary } from '@bufbuild/protobuf'
+import { user, type Profile, ContactQRCodeSchema } from '../generated/user/api_pb'
 import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
@@ -340,6 +341,14 @@ export class LiveSession {
     this.state.people[id].remark = relation?.remark
     this.acceptProfile(id, profile)
     return relation
+  }
+
+  async myCode(refresh: boolean) {
+    const { code } = await this.core.rpc(user.method.issueContactQR, { refresh })
+    if (this.stopped || !code || code.userId !== this.state.owner || !code.proof.length ||
+        !code.issuer || code.purpose !== 'airim.contact' || Number(code.expiresAt) * 1000 <= Date.now())
+      throw new Error('个人二维码不可用，请重试')
+    return { bytes: toBinary(ContactQRCodeSchema, code), expires: Number(code.expiresAt) * 1000 }
   }
 
   async editProfile(patch: { name?: string; signature?: string; mood?: string; gender?: string; background?: ProfileCover }) {

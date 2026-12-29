@@ -1,4 +1,68 @@
 import { expect, test } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+
+test('正式登录路径使用独立背景文件，回执丢失后重读资料，二维码按需签发', async ({ page, baseURL }) => {
+  const now = Math.floor(Date.now() / 1000)
+  const profile = { id: 11, name: '测试用户', background: undefined as undefined | {file_id:string;preview_url:string} }
+  let size = 0, uploads = 0, updates = 0, issues = 0
+  await page.routeWebSocket('**/mqtt', () => {})
+  await page.route('**/preview.jpg', route => route.fulfill({path:'src/demo/forest.jpg'}))
+  await page.route('**/crop?*', async route => {
+    const req = route.request()
+    expect(req.headers().im_session_id).toBeUndefined()
+    expect(req.postDataBuffer()?.length).toBe(size + Math.ceil(size/(192*1024-16))*16)
+    uploads++
+    return route.fulfill({headers:{ETag:'"ok"'}})
+  })
+  await page.route('**/api/**', async route => {
+    const req = route.request(), body = req.postDataJSON()
+    const send = (json: object) => route.fulfill({json})
+    switch(req.url().split('/').pop()) {
+      case 'Login': return send({
+        profile, session_token: randomBytes(32).toString('hex'), expires_at: now + 3600,
+        device_id: 'd_' + randomBytes(16).toString('hex'), device_key: randomBytes(32).toString('base64url'),
+        mqtt_topic: 'test', mqtt_url: baseURL!.replace('http:','ws:') + '/mqtt',
+      })
+      case 'GetMyProfile': return send({profile})
+      case 'PreUpload':
+        expect(body.purpose).toBe('profile_background')
+        expect(body.media_type).toBe('image/png')
+        size=body.size
+        return send({
+          upload_id:'test', expires_at:now+60, upload_deadline:now+900,
+          asset:{resource_id:'cover1', size, mode:1, chunk_size:192*1024-16, purpose:body.purpose},
+          aes_key:randomBytes(32).toString('base64'),
+          encryption:{version:1, plaintext_chunk_size:192*1024-16,nonce_prefix:randomBytes(8).toString('base64'),context_id:randomBytes(16).toString('base64')},
+          parts:[{number:1, size:size+Math.ceil(size/(192*1024-16))*16,
+            upload_url:baseURL+'/crop?X-Amz-Signature=mock&X-Amz-Algorithm=AWS4-HMAC-SHA256&uploadId=test&partNumber=1'}],
+        })
+      case 'CompleteUpload': return send({asset:{resource_id:'cover1',ready:true}})
+      case 'UpdateProfile':
+        expect(body).toEqual({background:{file_id:'cover1'}})
+        updates++
+        profile.background={file_id:'cover1',preview_url:baseURL+'/preview.jpg'}
+        return route.abort()
+      case 'IssueContactQR':
+        issues++
+        return send({code:{version:1,user_id:11,purpose:'airim.contact',issuer:'test',generated_at:now,expires_at:now+3600,proof:randomBytes(32).toString('base64')}})
+    }
+    return send({})
+  })
+  await page.goto('/')
+  const button = (name:string)=>page.getByRole('button',{name,exact:true})
+  await page.getByLabel('账号',{exact:true}).fill('profile_test')
+  await page.getByLabel('密码',{exact:true}).fill(randomBytes(16).toString('hex'))
+  await button('登录').click()
+  await button('我的资料').click()
+  await button('更换背景').click()
+  await page.locator('.account-page input[type=file]').setInputFiles('src/demo/forest.jpg')
+  await button('保存并展示').click()
+  await expect(page.locator('.identity-card .profile-banner img')).toHaveAttribute('src',baseURL+'/preview.jpg')
+  expect([uploads,updates,issues]).toEqual([1,1,0])
+  await page.locator('.account-page').getByText('我的二维码').click()
+  await expect(page.getByRole('img',{ name:'我的二维码' })).toHaveAttribute('src',/^data:image\/png/)
+  expect(issues).toBe(1)
+})
 
 test('窄屏逐层返回，头像始终位于完整横幅下方', async ({ page }) => {
   await page.setViewportSize({width:390,height:844})
