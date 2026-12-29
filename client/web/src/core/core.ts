@@ -708,8 +708,8 @@ export class Core {
         last = row.msgId
       }
       if (last === after || page.cursor !== last) throw new Error('会话同步游标异常')
-      for (const row of page.messages) this.merge(chat, row)
       if (last > chat.cursor) chat.cursor = last
+      this.mergeDelivered(chat, page.messages)
       await this.save(this.state)
       this.onChange?.()
     }

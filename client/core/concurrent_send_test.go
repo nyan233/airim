@@ -117,3 +117,57 @@ func TestSendAndSyncDuringDelayedConfirmation(t *testing.T) {
 		t.Fatal("late confirmation lost a concurrent commit")
 	}
 }
+
+func TestSendWhileHistoryPageIsDelayed(t *testing.T) {
+	fetching, release := make(chan struct{}), make(chan struct{})
+	r := avatarRuntime(t, NewMemoryStore(), func(ctx context.Context, in proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "message/ListConversations":
+			return &msg.ListResponse{Conversations: []*msg.Conversation{{PeerId: 8, LatestMsgId: 1, LatestRevocationSeq: proto.Int64(0)}}}, nil
+		case "message/ListGroupConversations":
+			return &msg.ListGroupConversationsResponse{}, nil
+		case "message/Sync":
+			after := in.(*msg.SyncRequest).GetAfter()
+			if after != 0 {
+				return &msg.PageResponse{Cursor: after}, nil
+			}
+			close(fetching)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			return &msg.PageResponse{Cursor: 1, Messages: []*msg.Entry{{SenderId: 8, MsgId: 1}}}, nil
+		case "message/ConfirmSync":
+			return &msg.CursorResponse{SyncedThrough: in.(*msg.ConfirmSyncRequest).SyncedThrough}, nil
+		case "message/GetReadState":
+			return &msg.ReadResponse{}, nil
+		case "message/Send":
+			p := in.(*msg.SendRequest)
+			return &msg.MessageResponse{Message: &msg.Entry{SenderId: 100, MsgId: 2, ClientMsgId: p.ClientMsgId, Content: p.Content, Kind: p.Kind}}, nil
+		default:
+			return nil, fmt.Errorf("unexpected route %s", route)
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- r.Sync(ctx) }()
+	select {
+	case <-fetching:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := r.Send(ctx, 8, "local"); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	chat := r.Snapshot().Conversations[0]
+	rows := chat.Messages
+	if chat.Cursor != 2 || chat.ConfirmedCursor != 2 || len(rows) != 2 || rows[0].MsgId != 1 || rows[1].Content.GetText().Text != "local" {
+		t.Fatal("stale page overwrote concurrent send")
+	}
+}
