@@ -11,6 +11,7 @@ import {
 } from '@bufbuild/protobuf'
 import { parse, stringify } from 'lossless-json'
 import { ServiceErrorSchema, type ServiceError } from '../generated/client/protocol_pb'
+import {ErrorCode as GroupError} from '../generated/group/api_pb'
 import { ErrorCode as UserError } from '../generated/user/api_pb'
 import { ErrorCode as MessageError } from '../generated/message/api_pb'
 import { ErrorCode as MediaError } from '../generated/media/api_pb'
@@ -36,6 +37,13 @@ export function explain(error: unknown, login = false) {
   if (httpStatus === 429 || (source === 'gateway' && code === GatewayError.GATEWAY_RATE_LIMITED))
     return retryAfter ? '操作频繁，请在 ' + retryAfter + ' 秒后重试' : '操作频繁，请稍后重试'
   if (source === 'user' && code === UserError.USER_ACCOUNT_DISABLED) return '此账号已停用'
+  if (source === 'group') {
+    if (code === GroupError.GROUP_VERSION_CONFLICT) return '群资料或成员身份已变化，请刷新后重新确认'
+    if (code === GroupError.GROUP_FORBIDDEN) return '你已不在群内或没有操作权限'
+    if (code === GroupError.GROUP_MENTION_TARGET_INVALID) return '提及的成员已离群，请重新选择'
+    if (code === GroupError.GROUP_FULL) return '群人数已达上限'
+    if (code === GroupError.GROUP_REQUEST_CONFLICT) return '操作内容已变化，请重新提交'
+  }
   if (source === 'media') {
     if (code === MediaError.MEDIA_FORBIDDEN || code === MediaError.MEDIA_NOT_FOUND)
       return '附件不可用或已被撤回'

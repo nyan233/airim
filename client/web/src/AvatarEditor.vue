@@ -3,7 +3,7 @@ import { onUnmounted, ref, watch } from 'vue'
 import { RotateCcw, ZoomIn } from '@lucide/vue'
 import { workspace } from './context'
 
-const props = defineProps<{ file: File }>()
+const props = defineProps<{ file: File; saveImage?:(png:Blob,id:string)=>Promise<void> }>()
 const emit = defineEmits<{ replace: []; close: []; saving: [busy: boolean] }>()
 const { live, people } = workspace()
 const canvas = ref<HTMLCanvasElement>()
@@ -121,7 +121,8 @@ async function save() {
       if (!png) throw new Error('无法生成头像，请换一张')
       pending = { png, requestId: live ? crypto.randomUUID() : '' }
     }
-    if (live) await live.saveAvatar(pending.png, pending.requestId)
+    if (props.saveImage) await props.saveImage(pending.png,pending.requestId)
+    else if (live) await live.saveAvatar(pending.png, pending.requestId)
     else {
       if (people.me.avatar) URL.revokeObjectURL(people.me.avatar)
       people.me.avatar = URL.createObjectURL(pending.png)

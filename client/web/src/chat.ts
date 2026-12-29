@@ -70,6 +70,9 @@ export interface Message {
 }
 
 export interface Chat {
+  group?: import('./generated/group/api_pb').Group
+  groupAvatar?: string
+  loadingAvatar?: boolean
   id: string
   name: string
   kind: 'direct' | 'group' | 'bot'

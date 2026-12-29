@@ -165,6 +165,7 @@ async function start() {
   if (!selected.value.length) return
   const name = groupName.value.trim() || selected.value.map((id) => people[id].name).join('、') + '和我'
   if (live) {
+    if (!window.confirm('群创建后将直接添加 '+selected.value.length+' 人，新成员最多可查看入群前最近 100 条消息。')) return
     creating.value = true
     createError.value = ''
     try {

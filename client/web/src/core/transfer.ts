@@ -194,11 +194,13 @@ export async function upload(
   requestId: string,
   mediaType: string,
   progress: Progress,
+  avatarGroupId?: string,
 ) {
   const begin = () =>
     core.rpc(media.method.preUpload, {
       requestId,
       filename: file.name,
+      ...(avatarGroupId ? {avatarGroupId, purpose:"group_avatar"} : {}),
       size: BigInt(file.size),
       mediaType,
       mode: Mode.SERVER_ENCRYPTED,
@@ -247,7 +249,7 @@ export async function upload(
   return completeUpload(core, resourceId, uploadId, etags)
 }
 
-type Resource = { resourceId: string; msgId: bigint; peerId?: bigint; groupId?: string }
+type Resource = { avatarGroupId?:string; resourceId: string; msgId: bigint; peerId?: bigint; groupId?: string }
 
 // Allowlist only the fields needed to render and verify an offline copy.
 // Neither signed URLs nor raw key bytes are part of the saved descriptor.

@@ -35,6 +35,14 @@ const emit = defineEmits<{
 const feed = ref<HTMLElement>()
 const composer = ref<InstanceType<typeof Composer>>()
 const panel = ref<'search' | 'details'>()
+const targetMember=ref<string>()
+const groupPhoto=ref(false)
+function showGroup(target?:string, photo=false) {
+  targetMember.value=target
+  groupPhoto.value=photo
+  panel.value='details'
+}
+watch(panel, value=>{if(!value){targetMember.value=undefined;groupPhoto.value=false}})
 const menuId = ref<number>()
 const highlight = ref<number>()
 const drop = ref(false)
@@ -272,6 +280,7 @@ onUnmounted(() => {
     <div v-if="drop" class="dropzone" @dragleave="drop = false">松开添加到「{{ chat.name }}」</div>
     <header class="conversation-head">
       <button class="icon-btn mobile" aria-label="返回会话列表" @click="emit('back')"><ArrowLeft /></button>
+      <button v-if="live&&chat.groupId" aria-label="查看群头像" @click="showGroup(undefined,true)"><img class="avatar" :src="portrait(chat.id)" alt="群头像"></button>
       <button class="conversation-title" aria-label="查看会话信息" @click="togglePanel('details')">
         <span class="topic">
           <strong class="truncate">{{ chat.name }}</strong>
@@ -283,7 +292,7 @@ onUnmounted(() => {
         </span>
       </button>
       <button
-        v-if="isGroup"
+        v-if="isGroup&&!live"
         class="participants"
         aria-label="群成员"
         title="群成员"
@@ -338,7 +347,7 @@ onUnmounted(() => {
               v-if="groupStart(m, i)"
               class="author"
               :aria-label="'查看' + people[m.from].name + '的资料'"
-              @click="emit('profile', m.from)"
+              @click="live && chat.groupId ? showGroup(m.from==='me'?String(live.state.owner):m.from) : emit('profile', m.from)"
             >
               <img :src="portrait(m.from)" class="avatar" alt="" />
             </button>
@@ -477,7 +486,7 @@ onUnmounted(() => {
     <Details
       :key="panel"
       :chat="chat"
-      :mode="panel"
+      :mode="panel" :target="targetMember" :photo="groupPhoto"
       @close="panel = undefined"
       @search="panel = 'search'"
       @profile="emit('profile', $event)"

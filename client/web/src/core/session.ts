@@ -15,6 +15,7 @@ import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
+import {GroupActions,applyGroup,releaseAvatar} from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
@@ -48,6 +49,7 @@ export class LiveSession {
     owner: 0n,
     temporary: false,
   })
+  readonly groupActions: GroupActions
   private readonly core: Core
   readonly notifications: Notifications
   readonly media: MediaTransfer
@@ -84,6 +86,7 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
+    this.groupActions = new GroupActions(this.core,async()=>{await this.groups();await this.core.sync()})
     this.notifications = new Notifications(this.id, this.core, this)
     this.core.onNotice = (event) => {
       if (this.stopped || !this.notifications.state.enabled) return
@@ -181,6 +184,7 @@ export class LiveSession {
   close() {
     this.stopped = true
     this.notifications.close()
+    this.state.chats.forEach(chat=>{chat.group=undefined;releaseAvatar(chat)})
     this.profileQueue.length = 0
     this.media.close()
     this.channel?.close()
@@ -319,6 +323,10 @@ export class LiveSession {
   }
 
   portrait(id: string) {
+    if (id.startsWith('g:')) {
+      const photo=this.state.chats.find(c=>c.id===id)?.groupAvatar
+      if(photo)return photo
+    }
     const p = this.state.people[id]
     if (p?.avatar && /^https?:\/\//i.test(p.avatar)) return p.avatar
     const name = p?.name || this.state.chats.find((c) => c.id === id)?.name || '群'
@@ -361,7 +369,7 @@ export class LiveSession {
   }
   opened(chat: Chat) {
     chat.opened = true
-    if (chat.groupId) void this.members(chat).catch(this.report)
+    if (chat.groupId) void this.groupActions.load(chat).catch(this.report)
     else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
   }
   private async groups() {
@@ -388,9 +396,13 @@ export class LiveSession {
       for (const g of page.groups) {
         const id = 'g:' + g.groupId
         const chat = this.state.chats.find((c) => c.id === id) ?? newGroup(id, g.name, [])
-        const changed = chat.opened && chat.memberCount !== Number(g.memberCount)
-        Object.assign(chat, { groupId: g.groupId, name: g.name, memberCount: Number(g.memberCount) })
-        if (changed) void this.members(chat).catch(this.report)
+        if(chat.group?.self?.joinedRevision && chat.group.self.joinedRevision!==g.self?.joinedRevision){
+          chat.files.forEach(release)
+          chat.messages.forEach(m=>release(m.attachment))
+          Object.assign(chat,newGroup(id,g.name,[]))
+          releaseAvatar(chat)
+        }
+        applyGroup(chat,g)
         chats.push(chat)
       }
       if (page.nextGroupId && page.nextGroupId === afterGroupId) throw new Error('群列表分页异常')
@@ -398,34 +410,18 @@ export class LiveSession {
     } while (afterGroupId)
     for (const previous of this.state.chats) {
       if (previous.groupId && !chats.includes(previous)) {
+        previous.group=undefined
+        releaseAvatar(previous)
         previous.files.forEach(release)
         previous.messages.forEach((m) => release(m.attachment))
       }
     }
     this.state.chats = [...this.state.chats.filter((c) => !c.groupId), ...chats]
+    for(const c of this.state.chats) if(c.groupId){
+      void this.groupActions.avatar(c).catch(()=>{})
+      if(c.pinned===undefined) void this.groupActions.preferences(c).catch(this.report)
+    }
     this.refresh()
-  }
-  private async members(chat: Chat) {
-    const ids = ['me']
-    let afterUserId = 0n
-    do {
-      const page = await this.core.rpc(group.method.listMembers, {
-        groupId: chat.groupId,
-        afterUserId,
-        limit: 100,
-      })
-      if (this.stopped) return
-      for (const member of page.members)
-        if (member.userId !== this.state.owner) {
-          const id = String(member.userId)
-          this.ensurePerson(id)
-          ids.push(id)
-        }
-      if (page.nextUserId && page.nextUserId <= afterUserId) throw new Error('群成员分页异常')
-      afterUserId = page.nextUserId
-    } while (afterUserId)
-    chat.members = ids
-    chat.memberCount = ids.length
   }
   async createGroup(name: string, ids: string[]) {
     const key = JSON.stringify([name, ...ids])
@@ -436,7 +432,7 @@ export class LiveSession {
     const failed: string[] = []
     for (const id of ids) {
       try {
-        await this.core.rpc(group.method.addMember, { groupId, userId: BigInt(id) })
+        await this.core.rpc(group.method.addMember, { groupId, userId: BigInt(id),expectedHistoryLimit:result.group?.newMemberHistoryLimit??100,requestId:crypto.randomUUID() })
       } catch {
         failed.push(this.state.people[id].name)
       }
