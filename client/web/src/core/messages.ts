@@ -81,6 +81,8 @@ export function reconcile(
         mentioned(entry, owner, source.joinedRevision),
       text: recalled ? '' : body(entry),
       pending: false,
+      sending: undefined,
+      uploadProgress: undefined,
       failure: undefined,
       recalled,
       encrypted: entry.kind === Kind.ENCRYPTED,
@@ -110,7 +112,22 @@ export function reconcile(
     rows.push(row)
     mine.delete(item.clientMsgId)
   }
-  for (const row of mine.values()) if (row.failure || row.nonce === chat.submitting) rows.push(row)
+  for (const row of mine.values()) if (row.failure || row.sending) rows.push(row)
+  // Keep local rows anchored at the last confirmed message visible on submit.
+  // An earlier local row receiving its ID must not jump past the next one.
+  if (rows.some(r => !r.remoteId && r.anchor !== undefined)) {
+    let last = 0n
+    const ranks = new Map<number, bigint>()
+    for (const row of chat.messages) {
+      if (row.remoteId && row.remoteId > last) last = row.remoteId
+      if (!row.remoteId && row.anchor !== undefined)
+        ranks.set(row.id, row.anchor > last ? row.anchor : last)
+    }
+    const end = source?.messages.at(-1)?.msgId ?? 0n
+    const rank = (m: Message) => m.remoteId ?? ranks.get(m.id) ?? end
+    rows.sort((a,b) => rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 :
+      Number(!!b.remoteId) - Number(!!a.remoteId) || a.id - b.id)
+  }
   const kept = new Set(rows.map((r) => r.id))
   for (const row of chat.messages) if (!kept.has(row.id)) release(row.attachment)
   chat.messages = rows

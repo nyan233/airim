@@ -159,7 +159,8 @@ function key(e: KeyboardEvent) {
   if (e.key === 'Enter') onEnter(e)
 }
 const replied = computed(() => props.chat.messages.find((m) => m.id === props.chat.reply))
-const ready = computed(() => !props.chat.sending && Boolean(props.chat.draft.trim() || props.chat.files.length))
+const ready = computed(() => Boolean(props.chat.draft.trim() || props.chat.files.length))
+
 
 function insert(value: string) {
   const el = editor.value!
@@ -269,15 +270,11 @@ defineExpose({ focus: () => editor.value?.focus() })
           <button
             class="icon-btn"
             :aria-label="'移除 ' + f.name"
-            :disabled="chat.sending"
             @click="emit('remove', i)"
           >
             <X :size="16" />
           </button>
         </div>
-      </div>
-      <div v-if="chat.files[0]?.error" class="upload-error" role="alert">
-        {{ chat.files[0].error }} · 重新发送可继续上传
       </div>
       <textarea
         ref="editor"
@@ -294,8 +291,8 @@ defineExpose({ focus: () => editor.value?.focus() })
       />
       <div class="send-line">
         <span>{{ enterSends ? 'Enter 发送，Shift + Enter 换行' : 'Ctrl + Enter 发送' }}</span>
-        <button class="primary send" :aria-disabled="!ready" @click="submit">
-          {{ chat.sending ? '发送中' : chat.files[0]?.error ? '重试' : '发送' }}
+        <button class="primary send" :aria-disabled="!ready" @mousedown.prevent @click="submit">
+          发送
           <SendHorizontal :size="16" />
         </button>
       </div>

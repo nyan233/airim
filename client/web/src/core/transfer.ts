@@ -122,12 +122,12 @@ function objectURL(link: string, upload: boolean) {
   return url
 }
 
-function options(core: Core): RequestInit {
+function options(core: Core, transfer?: AbortSignal): RequestInit {
   return {
     credentials: 'omit',
     redirect: 'error',
     cache: 'no-store',
-    signal: AbortSignal.any([core.signal, AbortSignal.timeout(90000)]),
+    signal: AbortSignal.any([core.signal, AbortSignal.timeout(90000), ...(transfer ? [transfer] : [])]),
   }
 }
 
@@ -138,18 +138,18 @@ async function putPart(
   encrypt: Awaited<ReturnType<typeof frames>>,
   part: number,
   size: number,
-  progress?: Progress,
+  signal?: AbortSignal,
 ) {
   const url = objectURL(link, true)
   const data = new Uint8Array(size)
   for (let offset = 0; offset < size; offset += cipherChunk) {
     const index = (part * partSize + offset) / cipherChunk
     const bytes = await file.slice(index * plainChunk, (index + 1) * plainChunk).arrayBuffer()
-    if (progress && !progress(index * plainChunk)) return
+    signal?.throwIfAborted()
     data.set(await encrypt(index, new Uint8Array(bytes)), offset)
   }
   const response = await fetch(url, {
-    ...options(core),
+    ...options(core, signal),
     method: 'PUT',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: data,
@@ -193,7 +193,8 @@ export async function upload(
   file: File,
   requestId: string,
   mediaType: string,
-  progress: Progress,
+  signal: AbortSignal,
+  progress: (fraction: number) => void,
   purpose?: 'profile_background',
   avatarGroupId?: string,
 ) {
@@ -208,6 +209,7 @@ export async function upload(
       mode: Mode.SERVER_ENCRYPTED,
     })
   let grant = await begin()
+  signal.throwIfAborted()
   const { asset, uploadId, aesKey, encryption, uploadDeadline } = grant
   checkAsset(asset)
   if (asset.size !== BigInt(file.size) || !uploadId) throw new Error('上传信息无效')
@@ -218,6 +220,7 @@ export async function upload(
   const count = Math.ceil(total / partSize)
   const etags: string[] = []
   for (let i = 0; i < count; i++) {
+    signal.throwIfAborted()
     if (grant.expiresAt <= now()) {
       grant = await begin()
       checkAsset(grant.asset)
@@ -243,10 +246,12 @@ export async function upload(
       grant.expiresAt > uploadDeadline
     )
       throw new Error('上传分片授权无效')
-    const etag = part.uploaded ? part.etag : await putPart(core, file, part.uploadUrl, encrypt, i, size, progress)
-    if (etag === undefined) return
+    const etag = part.uploaded ? part.etag : await putPart(core, file, part.uploadUrl, encrypt, i, size, signal)
+    signal.throwIfAborted()
+    if (!etag) throw new Error('上传分片缺少回执')
     etags.push(etag)
-    if (!progress(Math.min(file.size, (((i + 1) * partSize) / cipherChunk) * plainChunk))) return
+    // Encryption and buffering alone are not transfer progress.
+    progress((i * partSize + size) / total)
   }
   return completeUpload(core, resourceId, uploadId, etags)
 }

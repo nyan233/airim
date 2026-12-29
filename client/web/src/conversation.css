@@ -1,4 +1,7 @@
 /* Chat stream */
+.send-label { flex: none; font-size: 12px; font-style: normal; color: var(--brand) }
+.send-label.failed { color: #ce4949 }
+.message .send-error button { min-width: 44px; min-height: 36px }
 .conversation { display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--chat); position: relative; container-type: inline-size }
 .conversation-head, .head-actions, .topic, .participants, .status { display: flex; align-items: center }
 .conversation-head { padding: 0 var(--space); flex: 0 0 var(--bar-height); background: var(--surface); border-bottom: 1px solid var(--outline); gap: 16px }

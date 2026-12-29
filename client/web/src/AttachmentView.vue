@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { Download, RotateCw, Image } from '@lucide/vue'
+import { Download, RotateCw, Image, X } from '@lucide/vue'
 import MediaProgressRing from './MediaProgressRing.vue'
 import { workspace } from './context'
 import { fileSize, releaseThumbnail, type Message, type Chat, type Attachment } from './chat'
@@ -9,6 +9,8 @@ const props = defineProps<{ chat: Chat; row: Message; compact?: boolean }>()
 const emit = defineEmits<{ preview: [file: Attachment]; resized: []; menu: [event: PointerEvent] }>()
 const { live } = workspace()
 const file = computed(() => props.row.attachment!)
+const transferring = computed(() => !props.compact &&
+  ['queued', 'uploading', 'verifying'].includes(props.row.sending ?? ''))
 const root = ref<HTMLElement>()
 const visible = ref(false)
 let observer: IntersectionObserver | undefined
@@ -87,7 +89,7 @@ const label = computed(() => {
 })
 </script>
 <template>
-  <div ref="root" class="attachment-view" :class="{ compact }">
+  <div ref="root" class="attachment-view" :class="{ compact, transferring }">
     <button
       v-if="file.image"
       class="photo"
@@ -149,7 +151,7 @@ const label = computed(() => {
         <strong class="truncate">{{ file.name }}</strong>
         <small :class="{ 'send-error': file.error }">{{ status }}</small>
       </span>
-      <span class="download">
+      <span v-if="!transferring" class="download">
         <MediaProgressRing
           v-if="file.progress !== undefined"
           label="附件下载进度"
@@ -159,11 +161,41 @@ const label = computed(() => {
         <Download v-else :size="17" />
       </span>
     </button>
+    <button
+      v-if="transferring" class="upload-ring" :class="{ overlay: file.image }"
+      :aria-label="'取消上传 ' + file.name" title="取消上传"
+      @click.stop="live?.cancelUpload(row)"
+    >
+      <MediaProgressRing
+        :label="'上传 ' + file.name"
+        :value="row.sending === 'uploading' ? row.uploadProgress : undefined"
+      />
+      <X class="cancel-icon" :size="17" aria-hidden="true" />
+    </button>
     <div v-if="!compact && row.text" class="attachment-caption">{{ row.text }}</div>
   </div>
 </template>
 
 <style scoped>
+.transferring { position: relative; max-width: 100% }
+.transferring .photo { min-width: 60px; min-height: 60px }
+.transferring .document { padding-right: 62px; opacity: 1 }
+.upload-ring {
+  display: grid; place-items: center; position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; background: rgb(7 157 116 / 4%); border-radius: 50%; color: var(--brand);
+}
+.upload-ring > * { grid-area: 1 / 1 }
+.upload-ring .media-ring { width: 100%; height: 100%; stroke-width: 1.3; color: inherit; opacity: .72 }
+.upload-ring.overlay {
+  width: 52px; height: 52px; right: 50%; transform: translate(50%, -50%);
+  background: rgb(12 29 29 / 18%); color: white;
+}
+.overlay > * { filter: drop-shadow(0 1px 1px rgb(0 14 16 / 45%)) }
+.overlay .media-ring { opacity: .82 }
+.overlay:is(:hover, :focus-visible) { background: rgb(12 29 29 / 34%) }
+@media (hover: hover) and (pointer: fine) {
+  .upload-ring:not(:hover,:focus-visible) .cancel-icon { visibility: hidden }
+}
 .document[aria-busy="true"] { opacity: 1; cursor: progress }
 .photo { position: relative }
 .photo[aria-busy="true"] { cursor: progress }

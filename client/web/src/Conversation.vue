@@ -8,6 +8,7 @@ import {
   Bookmark,
   Check,
   CheckCheck,
+  Clock3,
   Copy,
   Download,
   Ellipsis,
@@ -177,6 +178,7 @@ function jump(id: number) {
   })
 }
 function attach(files: FileList) {
+  props.chat.draftRevision = (props.chat.draftRevision ?? 0) + 1
   for (const file of files) {
     if (live) {
       try {
@@ -201,7 +203,8 @@ function remove(index: number) {
 function send() {
   const c = props.chat
   if (live) {
-    void live.send(c).then(bottom)
+    void live.send(c)
+    bottom()
     return
   }
   const time = clockTime()
@@ -554,10 +557,19 @@ onUnmounted(() => {
                   </div>
                 </template>
               </div>
-              <div v-if="live && m.failure" class="send-error">
+              <div v-if="live && m.failure" class="send-error" :class="{ 'upload-error': m.attachment && !m.attachment.resourceId }">
                 {{ m.failure }}
                 <button v-if="m.parts" @click="editFailure(m)">重新编辑</button>
-                <button :disabled="chat.sending" @click="live.send(chat, m)">重试</button>
+                <button @click="live.send(chat, m)">重试</button>
+                <button @click="live.discard(chat, m)">移除</button>
+              </div>
+              <div v-else-if="live && m.sending" class="delivery">
+                <time>{{ m.time }}</time>
+                <template v-if="m.sending !== 'uploading'">
+                  <Clock3 :size="14" role="img" aria-label="发送中" />
+                  <span v-if="m.sending === 'queued'">排队中</span>
+                  <span v-if="m.sending === 'verifying'">正在校验</span>
+                </template>
               </div>
               <div v-else-if="live && m.pending" class="delivery">
                 等待确认

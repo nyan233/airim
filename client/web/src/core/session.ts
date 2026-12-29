@@ -17,7 +17,7 @@ import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
-import { draftParts, richParts, type TextPart } from './mentions'
+import { draftParts, richParts } from './mentions'
 import { GroupActions, applyGroup, releaseAvatar } from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
@@ -429,17 +429,7 @@ export class LiveSession {
 
   async uploadBackground(png: Blob, requestId: string, progress: (ratio: number) => void) {
     const file = new File([png], 'background.png', { type: 'image/png' })
-    const id = await upload(
-      this.core,
-      file,
-      requestId,
-      file.type,
-      (n) => {
-        progress(n / file.size)
-        return !this.stopped
-      },
-      'profile_background',
-    )
+    const id = await upload(this.core, file, requestId, file.type, this.core.signal, progress, 'profile_background')
     if (!id || this.stopped) throw new Error('上传已取消')
     return id
   }
@@ -591,7 +581,7 @@ export class LiveSession {
         const chat = this.state.chats.find((c) => c.id === id) ?? newGroup(id, g.name, [])
         if (chat.group?.self?.joinedRevision && chat.group.self.joinedRevision !== g.self?.joinedRevision) {
           chat.files.forEach(release)
-          chat.messages.forEach((m) => release(m.attachment))
+          chat.messages.forEach((m) => { this.cancelUpload(m); release(m.attachment) })
           chat.cards = undefined
           chat.mentions = undefined
           Object.assign(chat, newGroup(id, g.name, []))
@@ -609,7 +599,7 @@ export class LiveSession {
         previous.group = undefined
         releaseAvatar(previous)
         previous.files.forEach(release)
-        previous.messages.forEach((m) => release(m.attachment))
+        previous.messages.forEach((m) => { this.cancelUpload(m); release(m.attachment) })
       }
     }
     this.state.chats = [...this.state.chats.filter((c) => !c.groupId), ...chats]
@@ -671,46 +661,124 @@ export class LiveSession {
     if (patch?.shareReadReceipts !== undefined || patch?.inheritShareReadReceipts) void this.sync()
     return preferences
   }
+  private readonly uploads = new Map<number, AbortController>()
+  private readonly uploadQueue: Array<() => void> = []
+  private uploading = 0
+
+  cancelUpload(row: Message) {
+    this.uploads.get(row.id)?.abort()
+  }
+
+  discard(c: Chat, row: Message) {
+    if (!row.failure || row.remoteId || row.pending) return
+    c.messages = c.messages.filter(m => m.id !== row.id)
+    release(row.attachment)
+  }
+
   async send(c: Chat, retry?: Message) {
-    if (c.sending || this.stopped) return
-    c.sending = true
+    if (this.stopped || (retry && (!retry.failure || retry.remoteId || retry.pending))) return
+    const draft = c.draft
+    const files = retry ? [] : c.files.slice()
+    const revision = c.draftRevision ?? 0
+    const anchor = c.messages.findLast(m => m.remoteId)?.remoteId ?? 0n
+    const local = (text: string, attachment?: Attachment) => reactive(message('me', clockTime(), text, {
+      nonce: crypto.randomUUID(), sentAt: Date.now(), anchor, attachment, submitted: false,
+    }))
+    const rows = retry ? [retry] : files.map(file => local('', file))
+    if (!retry && draft.trim()) {
+      const text = local(draft)
+      text.parts = draftParts(c)
+      rows.push(text)
+    }
+    if (!rows.length) return
+    for (const row of rows) {
+      row.sending = 'checking'
+      row.failure = undefined
+      row.pending = true
+    }
+    if (!retry) {
+      c.draft = ''
+      c.mentions = undefined
+      c.files = []
+      c.draftRevision = revision + 1
+      c.messages.push(...rows)
+    }
+    // No await before taking ownership of the entire submission. A private
+    // chat still needs an up-to-date policy before any bytes leave the tab.
     try {
-      const draft = c.draft
-      const mentions = c.mentions
-      const parts = draftParts(c)
-      const files = [...c.files]
       if (!c.groupId) await this.core.requireRegularChat(BigInt(c.id))
-      if (this.stopped) return
-      if (retry) return await this.dispatch(c, retry.text, retry.attachment, retry)
-      for (const file of files) {
-        if (this.stopped) return
-        if (file.removed) continue
-        if (!file.resourceId) await this.media.upload(file)
-        if (!file.resourceId || this.stopped || file.removed) return
-        c.files.splice(c.files.indexOf(file), 1)
-        await this.dispatch(c, '', file)
-      }
-      // Edits made during a transfer belong to the next message.
-      if (!this.stopped && draft.trim() && c.draft === draft && mentions === c.mentions) {
-        c.draft = ''
-        c.mentions = undefined
-        await this.dispatch(c, parts ? draft : draft.trim(), undefined, undefined, parts)
-      }
     } catch (e) {
-      this.report(e)
+      if (this.stopped) return
+      if (!retry && c.draftRevision === revision + 1 && !c.draft && !c.files.length) {
+        c.messages = c.messages.filter(m => !rows.some(row => row.id === m.id))
+        c.files = files
+        c.draft = draft
+        this.report(e)
+      } else {
+        for (const row of rows) this.failed(c, row.nonce!, row.text, e)
+        if (e instanceof RpcError && e.expired) this.report(e)
+      }
+      return
+    }
+    if (this.stopped) return
+    await Promise.all(rows.map(row => this.dispatch(c, row, !!retry)))
+  }
+
+  // Only file work competes for a slot. The UI and message requests never
+  // join this queue, and cancelling a queued item releases its local preview.
+  private async transfer(row: Message) {
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, this.core.signal])
+    this.uploads.set(row.id, controller)
+    let acquired = false
+    try {
+      if (this.uploading >= 3) {
+        row.sending = 'queued'
+        await new Promise<void>((resolve, reject) => {
+          const grant = () => {
+            signal.removeEventListener('abort', cancel)
+            resolve()
+          }
+          const cancel = () => {
+            this.uploadQueue.splice(this.uploadQueue.indexOf(grant), 1)
+            reject(signal.reason)
+          }
+          this.uploadQueue.push(grant)
+          signal.addEventListener('abort', cancel, { once: true })
+        })
+      } else this.uploading++
+      acquired = true
+      signal.throwIfAborted()
+      row.sending = 'uploading'
+      await this.media.upload(row.attachment!, signal, fraction => {
+        if (fraction === 1) row.sending = 'verifying'
+        else row.uploadProgress = fraction * 100
+      })
+      signal.throwIfAborted()
+    } catch (e) {
+      throw controller.signal.aborted ? new Error('已取消上传') : e
     } finally {
-      c.sending = false
+      this.uploads.delete(row.id)
+      row.uploadProgress = undefined
+      if (acquired) {
+        const next = this.uploadQueue.shift()
+        if (next) next()
+        else this.uploading--
+      }
     }
   }
-  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message, parts?: TextPart[]) {
-    parts ??= retry?.parts
-    const nonce = retry?.nonce ?? file?.requestId ?? crypto.randomUUID()
-    c.submitting = nonce
-    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file, parts })
-    local.pending = true
-    local.failure = undefined
-    if (!retry) c.messages.push(local)
+
+  private async dispatch(c: Chat, row: Message, retry: boolean) {
+    const { text, attachment: file, parts } = row
+    const joined = c.group?.self?.joinedRevision
+    const nonce = row.nonce!
     try {
+      if (file && !file.resourceId) await this.transfer(row)
+      if (this.stopped || row.remoteId || (file && (!file.resourceId || file.removed))) return
+      if (c.groupId && (joined !== c.group?.self?.joinedRevision || !c.messages.includes(row))) return
+      row.sending = 'sending'
+      const once = retry && row.submitted !== false
+      row.submitted = true
       await this.core.send(
         {
           ...target(c),
@@ -724,20 +792,21 @@ export class LiveSession {
                 : { case: 'text', value: { text } },
           },
         },
-        !!retry,
+        once,
       )
-      this.refresh()
     } catch (e) {
+      if (this.stopped || (c.groupId && joined !== c.group?.self?.joinedRevision)) return
       if (e instanceof RpcError && e.expired) {
         this.report(e)
         return
       }
       this.failed(c, nonce, text, e)
       if (c.groupId) void this.groupActions.load(c).catch(this.report)
-      // The snapshot wins for ambiguous failures retained in the resend queue.
-      this.refresh()
     } finally {
-      c.submitting = undefined
+      // Only the core may replay ambiguous results. A snapshot takes priority
+      // over a late error, including when sync got our own entry first.
+      row.sending = undefined
+      this.refresh()
     }
   }
   private failed(c: Chat, nonce: string, text: string, e: unknown) {

@@ -273,6 +273,8 @@ defineExpose({ focusSearch, switchMode })
           </span>
           <span class="item-summary">
             <em v-if="chat.groupId && chat.messages.some((m) => m.mentionMe && m.unread)">[有人 @ 我]</em>
+            <em v-if="mode === '聊天' && chat.messages.some(m => m.failure)" class="send-label failed">[发送失败]</em>
+            <em v-else-if="mode === '聊天' && chat.messages.some(m => m.pending)" class="send-label">[发送中]</em>
             <span v-if="mode === '通讯录'" class="truncate">
               {{
                 chat.groupId

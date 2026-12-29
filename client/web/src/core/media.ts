@@ -125,30 +125,14 @@ export class MediaTransfer {
     }
   }
 
-  async upload(item: Attachment) {
+  async upload(item: Attachment, signal: AbortSignal, progress: (fraction: number) => void) {
     const file = item.file
     if (!file || !item.requestId) throw new Error('请重新选择文件')
-    item.progress = 0
-    item.error = undefined
-    try {
-      const resourceId = await upload(
-        this.core,
-        file,
-        item.requestId,
-        item.mediaType ?? file.type,
-        (done) => {
-          item.progress = Math.min(99, Math.floor((done * 100) / item.size))
-          return !this.closed && !item.removed
-        },
-      )
-      if (!resourceId || this.closed || item.removed) return
-      item.resourceId = resourceId
-      item.file = undefined
-    } catch (e) {
-      item.error = this.error(e)
-    } finally {
-      item.progress = undefined
-    }
+    const id = await upload(this.core, file, item.requestId, item.mediaType ?? file.type, signal, progress)
+    signal.throwIfAborted()
+    if (this.closed || item.removed) return
+    item.resourceId = id
+    item.file = undefined
   }
 
   // Only visible items request metadata. Ordinary files transfer no bytes until clicked.

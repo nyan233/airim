@@ -11,6 +11,7 @@ export function targetAt(text: string, caret: number) {
 // Hold identities only for unchanged text outside the edit. Offsets index
 // UTF-16 code units, as do selectionStart and selectionEnd.
 export function editDraft(chat: Chat, value: string, start: number, oldEnd: number) {
+  chat.draftRevision = (chat.draftRevision ?? 0) + 1
   const delta = value.length - chat.draft.length
   chat.mentions = chat.mentions
     ?.flatMap((m) => {

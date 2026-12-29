@@ -80,6 +80,10 @@ export interface Message {
   recalled?: boolean
   remoteId?: bigint
   nonce?: string
+  anchor?: bigint
+  sending?: 'checking' | 'queued' | 'uploading' | 'verifying' | 'sending'
+  uploadProgress?: number
+  submitted?: boolean
   sentAt?: number
   pending?: boolean
   failure?: string
@@ -104,8 +108,7 @@ export interface Chat {
   files: Attachment[]
   groupId?: string
   memberCount?: number
-  sending?: boolean
-  submitting?: string
+  draftRevision?: number
   opened?: boolean
   greeting?: boolean
   localRead?: bigint
