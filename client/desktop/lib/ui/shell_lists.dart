@@ -139,7 +139,7 @@ class ProfileButton extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: context.l10n.editProfile,
+    tooltip: context.l10n.myProfileTitle,
     padding: const EdgeInsets.all(2),
     onPressed: onPressed,
     icon: Stack(

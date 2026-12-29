@@ -8,6 +8,8 @@ import 'package:airim_desktop/generated/group/api.pb.dart' as group;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_desktop/ui/profile_card.dart';
+import 'package:airim_desktop/ui/profile_background.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -166,6 +168,8 @@ void main() {
     await _start(tester, core, width: 320);
     await tester.tap(find.widgetWithText(NavigationDestination, '我'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('私聊默认设置'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('read-receipts-switch')), findsOneWidget);
@@ -174,7 +178,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.defaultE2ee, isTrue);
     await capture(tester, 'mobile/chat-defaults-320');
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('设置'), findsOneWidget);
+    await tester.dragFrom(const Offset(2, 240), const Offset(275, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(NavigationDestination, '聊天'));
     await tester.pumpAndSettle();
@@ -292,19 +299,31 @@ void main() {
 
     await tester.tap(find.widgetWithText(NavigationDestination, '我'));
     await tester.pumpAndSettle();
-    final account = find.widgetWithText(ListTile, '手机用户');
+    final account = find.widgetWithText(ProfileCard, '手机用户');
     expect(account, findsOneWidget);
     expect(find.text('ID $_myId'), findsNothing);
     await tester.tap(
       find.descendant(of: account, matching: find.byType(Avatar)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('设置'), findsOneWidget);
-    expect(find.widgetWithText(Tab, '个人资料'), findsOneWidget);
-    await tester.tap(find.text('关闭'));
+    expect(find.text('我的资料'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    final image = find.descendant(
+      of: find.byType(ProfileCard),
+      matching: find.byType(Avatar),
+    );
+    expect(
+      tester.getTopLeft(image).dy -
+          tester.getBottomLeft(find.byType(ProfileBanner)).dy,
+      16,
+    );
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     expect(find.text('黑名单管理'), findsOneWidget);
     expect(find.text('退出登录'), findsOneWidget);
+    await tester.ensureVisible(find.text('切换账号'));
     await tester.tap(find.text('切换账号'));
     await tester.pumpAndSettle();
     expect(accountSwitches, 1);
