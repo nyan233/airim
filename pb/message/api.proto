@@ -240,6 +240,7 @@ message StatusResponse {
   airim.common.Status status = 1;
   repeated EntryStatus messages = 2;
   int64 checked_at_ms = 3;
+  optional int64 scanned_through = 4;
 }
 message ReadRange { int64 first = 1; int64 last = 2; }
 message MarkReadRequest {
@@ -292,7 +293,11 @@ message NotificationHint {
   string push_group_name = 9;
 }
 
-message ListGroupConversationsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
+message ListGroupConversationsRequest {
+  string session_token = 1; string after_group_id = 2; uint32 limit = 3;
+  // Understands scanned_through for filtered or entirely hidden pages.
+  bool scoped_revocations = 4;
+}
 message ListGroupConversationsResponse { airim.common.Status status = 1; repeated Conversation conversations = 2; string next_group_id = 3; }
 message AuthorizeMediaRequest {
   string session_token = 1; int64 peer_id = 2; string group_id = 3;
