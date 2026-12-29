@@ -32,6 +32,33 @@ class ProfileEditor extends StatefulWidget {
   State<ProfileEditor> createState() => _ProfileEditorState();
 }
 
+Future<bool> changeProfilePhoto(
+  BuildContext context,
+  ChatModel model, {
+  AvatarPicker? picker,
+}) async {
+  final owner = model.myId, session = model.timelineSession;
+  bool current() =>
+      !model.disposed &&
+      owner == model.myId &&
+      identical(session, model.timelineSession);
+  final pick = picker ?? () => pickAvatarImage(context);
+  final file = await pick();
+  if (file == null || !context.mounted || !current()) return false;
+  final saved = await openAccountPage<bool>(
+    context,
+    (_) => AvatarEditor(
+      initialFile: file,
+      pick: pick,
+      save: (bytes) {
+        if (!current()) throw ClientIssue.accountSwitched;
+        return model.uploadAvatar(bytes);
+      },
+    ),
+  );
+  return saved == true && current();
+}
+
 class _ProfileEditorState extends State<ProfileEditor> {
   final name = TextEditingController(),
       signature = TextEditingController(),
@@ -141,18 +168,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
     if (loading || saving || editingAvatar) return;
     setState(() => editingAvatar = true);
     try {
-      final pick = widget.pickAvatar ?? () => pickAvatarImage(context);
-      final file = await pick();
-      if (file == null || !mounted) return;
-      final saved = await openAccountPage<bool>(
+      final saved = await changeProfilePhoto(
         context,
-        (_) => AvatarEditor(
-          initialFile: file,
-          pick: pick,
-          save: widget.model.uploadAvatar,
-        ),
+        widget.model,
+        picker: widget.pickAvatar,
       );
-      if (saved == true && mounted) {
+      if (saved && mounted) {
         setState(() {
           avatarUrl = widget.model.state.session.profile.avatarUrl;
           notice = context.l10n.avatarSaved;

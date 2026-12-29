@@ -559,5 +559,8 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, '我'));
     await tester.pumpAndSettle();
     await capture(tester, 'mobile/account');
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await capture(tester, 'mobile/settings');
   }, skip: Platform.environment['AIRIM_MOBILE_SCREENSHOTS'] != '1');
 }

@@ -12,6 +12,7 @@ import 'conversation_settings.dart';
 import 'language.dart';
 import 'media_cache_dialog.dart';
 import 'notification_settings.dart';
+import 'platform_media.dart';
 import 'profile_background.dart';
 import 'profile_card.dart';
 import 'progress_ring.dart';
@@ -59,6 +60,7 @@ class _MyProfile extends StatefulWidget {
 class _MyProfileState extends State<_MyProfile> {
   ChatModel get m => widget.model;
   bool loading = false;
+  bool picking = false;
   String? error;
   @override
   void initState() {
@@ -77,6 +79,23 @@ class _MyProfileState extends State<_MyProfile> {
       if (mounted) error = context.l10n.errorText(e);
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> changePhoto() async {
+    if (picking) return;
+    picking = true;
+    try {
+      final saved = await changeProfilePhoto(context, m);
+      if (saved && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.avatarSaved)));
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = pickerErrorMessage(e, context.l10n));
+    } finally {
+      picking = false;
     }
   }
 
@@ -128,11 +147,7 @@ class _MyProfileState extends State<_MyProfile> {
               if (!preview) ...[
                 _ResumeEdits(m),
                 AccountGroup([
-                  AccountItem(
-                    LucideIcons.userRound,
-                    l.editProfile,
-                    () => showUserSettings(context, m),
-                  ),
+                  AccountItem(LucideIcons.camera, l.changeAvatar, changePhoto),
                   AccountItem(
                     LucideIcons.qrCode,
                     l.myCode,
@@ -273,6 +288,11 @@ class SettingsDirectory extends StatelessWidget {
     );
     final appearance = context
         .dependOnInheritedWidgetOfExactType<AppearanceScope>();
+    final language = LanguageScope.of(context);
+    Widget current(String value) => Text(
+      value,
+      style: TextStyle(fontSize: 12, color: context.air.secondary),
+    );
     return ListView(
       key: PageStorageKey(personal ? 'personal' : 'settings'),
       children: [
@@ -343,13 +363,23 @@ class SettingsDirectory extends StatelessWidget {
                 LucideIcons.palette,
                 l.appearanceTitle,
                 () => showAppearance(context),
+                trailing: current(switch (appearance!.mode) {
+                  ThemeMode.light => l.lightMode,
+                  ThemeMode.dark => l.darkMode,
+                  ThemeMode.system => l.systemLanguage,
+                }),
                 tint: Colors.deepPurpleAccent,
               ),
-            if (LanguageScope.of(context)?.onChanged != null)
+            if (language?.onChanged != null)
               AccountItem(
                 LucideIcons.languages,
                 l.language,
                 () => chooseLanguage(context),
+                trailing: current(switch (language?.locale?.languageCode) {
+                  'zh' => '简体中文',
+                  'en' => 'English',
+                  _ => l.systemLanguage,
+                }),
                 tint: Colors.blue,
               ),
             item(

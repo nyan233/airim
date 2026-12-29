@@ -96,12 +96,18 @@ void main() {
                 await tap(find.text('保存图片'));
                 expect(calls, ['chooseDestination', 'save']);
                 calls.clear();
-                await tap(find.byTooltip('关闭').last);
+                await tap(find.byTooltip('返回'));
               }
               await tap(find.text('扫一扫'));
               expect(calls, ['start', 'frame', 'stop']);
               expect(find.text('发送好友申请'), findsOneWidget);
-              await tap(find.byTooltip('关闭').last);
+              await tap(
+                find
+                    .byTooltip(
+                      Platform.isAndroid || Platform.isIOS ? '返回' : '关闭',
+                    )
+                    .last,
+              );
             } finally {
               messenger.setMockMethodCallHandler(camera, null);
             }
@@ -110,7 +116,11 @@ void main() {
           await tap(find.text('搜索'));
           await tap(find.text('周末去看海'));
           expect(find.text('发送好友申请'), findsOneWidget);
-          await tap(find.byTooltip('关闭').last);
+          await tap(
+            find
+                .byTooltip(Platform.isAndroid || Platform.isIOS ? '返回' : '关闭')
+                .last,
+          );
           await tap(find.byTooltip('关闭'));
           if (Platform.isAndroid) {
             await tap(find.byTooltip('添加朋友或创建群聊'));

@@ -181,10 +181,15 @@ void main() {
         await _settle(tester);
         await tester.tap(find.text(_myName));
         await _settle(tester);
+        expect(find.text('我的资料'), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+        await screenshot('05-profile');
+        await tester.tap(find.text('编辑'));
+        await _settle(tester);
         expect(find.text('账号：airim_ui_fixture'), findsOneWidget);
         final profile = find.byKey(const ValueKey('profile-name'));
         expect(tester.widget<TextField>(profile).controller!.text, _myName);
-        await screenshot('05-profile');
+        await screenshot('06-profile-edit');
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await model.shutdown();
