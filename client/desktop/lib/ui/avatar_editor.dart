@@ -185,12 +185,14 @@ bool _isStaticImage(Uint8List data) =>
 
 class AvatarEditor extends StatefulWidget {
   final XFile initialFile;
+  final bool staticOnly;
   final AvatarPicker pick;
   final Future<void> Function(Uint8List) save;
 
   const AvatarEditor({
     super.key,
     required this.initialFile,
+    this.staticOnly = false,
     required this.pick,
     required this.save,
   });
@@ -228,6 +230,10 @@ class _AvatarEditorState extends State<AvatarEditor> {
       if (!mounted) {
         data.dispose();
         return;
+      }
+      if (widget.staticOnly && data.gif != null) {
+        data.dispose();
+        throw ValidationError(context.l10n.avatarFormat);
       }
       preview?.dispose();
       setState(() {

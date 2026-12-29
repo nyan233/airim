@@ -23,6 +23,8 @@ import 'media_bubble.dart';
 import 'media_composer.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
+import 'group_details.dart';
+import '../generated/group/api.pb.dart' as group;
 
 class ConversationDraftController extends TextEditingController {
   bool _sending = false;
@@ -199,6 +201,24 @@ class _ConversationPaneState extends State<ConversationPane> {
     super.dispose();
   }
 
+  Future<void> details({bool photo = false, Int64? member}) async {
+    final left = await groupDetails(
+      context,
+      m,
+      c,
+      photo: photo,
+      member: member,
+    );
+    if (mounted && left == true && widget.mobile) widget.onBack?.call();
+  }
+
+  bool get mayInvite {
+    final g = m.room(c.groupId);
+    return g == null ||
+        !g.hasSelf() ||
+        g.self.role.value >= group.Role.ROLE_ADMIN.value;
+  }
+
   Future<void> send() async {
     final activeDraft = draft;
     final text = activeDraft.text;
@@ -320,8 +340,13 @@ class _ConversationPaneState extends State<ConversationPane> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                  ] else if (widget.mobile)
-                    const SizedBox(width: 4),
+                  ] else ...[
+                    InkWell(
+                      onTap: () => details(photo: true),
+                      child: RoomAvatar(m, c.groupId, size: 44),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: Column(
                       mainAxisSize: widget.mobile
@@ -330,13 +355,16 @@ class _ConversationPaneState extends State<ConversationPane> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          m.title(c, context.l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
+                        InkWell(
+                          onTap: c.groupId.isEmpty ? null : () => details(),
+                          child: Text(
+                            m.title(c, context.l10n),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -375,7 +403,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       model: m,
                       groupId: c.groupId,
                       count: memberCount,
-                      onInvite: widget.onInvite,
+                      onInvite: () => details(),
                     ),
                   if (!widget.mobile && (c.groupId.isNotEmpty || isBot))
                     IconButton(
@@ -402,6 +430,12 @@ class _ConversationPaneState extends State<ConversationPane> {
                     ),
                   ],
                   if (!widget.mobile && c.groupId.isNotEmpty)
+                    IconButton(
+                      tooltip: context.l10n.roomDetails,
+                      onPressed: () => details(),
+                      icon: const Icon(LucideIcons.ellipsis),
+                    ),
+                  if (!widget.mobile && c.groupId.isNotEmpty && mayInvite)
                     IconButton(
                       onPressed: widget.onInvite,
                       tooltip: context.l10n.inviteMembers,
@@ -553,11 +587,23 @@ class _ConversationPaneState extends State<ConversationPane> {
                   ],
                 ),
               ),
-            ListenableBuilder(
-              listenable: draft,
-              builder: (_, _) =>
-                  composer(horizontalPadding, box.maxWidth, box.maxHeight),
-            ),
+            if (c.groupId.isNotEmpty &&
+                m.room(c.groupId)?.hasSelf() == true &&
+                !m.room(c.groupId)!.canSend)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  m.room(c.groupId)!.self.muted
+                      ? context.l10n.roomSelfMuted
+                      : context.l10n.roomEveryoneMuted,
+                ),
+              )
+            else
+              ListenableBuilder(
+                listenable: draft,
+                builder: (_, _) =>
+                    composer(horizontalPadding, box.maxWidth, box.maxHeight),
+              ),
           ],
         );
       },
@@ -576,6 +622,8 @@ class _ConversationPaneState extends State<ConversationPane> {
           unawaited(robots());
         case 'profile':
           contactProfile(context, m, c.peerId);
+        case 'details':
+          unawaited(details());
         case 'invite':
           widget.onInvite();
         case 'settings':
@@ -588,6 +636,8 @@ class _ConversationPaneState extends State<ConversationPane> {
       if (c.groupId.isNotEmpty || isBot)
         PopupMenuItem(value: 'bots', child: Text(context.l10n.botMenu)),
       if (c.groupId.isNotEmpty)
+        PopupMenuItem(value: 'details', child: Text(context.l10n.roomDetails)),
+      if (c.groupId.isNotEmpty && mayInvite)
         PopupMenuItem(value: 'invite', child: Text(context.l10n.inviteMembers))
       else if (direct) ...[
         PopupMenuItem(value: 'audioCall', child: Text(context.l10n.callAudio)),
@@ -1271,8 +1321,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 }
 
-// Fetch one small page for the header. The invite dialog still loads the
-// complete membership list to exclude everyone already in the group.
+// The header requests only the first few members.
 class _GroupPortraits extends StatefulWidget {
   const _GroupPortraits({
     required super.key,

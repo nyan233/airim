@@ -742,10 +742,16 @@ class ChatModel extends ChangeNotifier {
     if (markAsRead) await markRead(c);
   }
 
-  Future<void> markRead(ConversationState c) async {
+  Future<void> markRead(
+    ConversationState c, {
+    Set<Int64>? visible,
+    bool all = false,
+  }) async {
+    if (c.groupId.isNotEmpty && visible == null && !all) return;
     if (calls.current != null) return;
     final ranges = <msg.ReadRange>[];
     for (final e in c.messages) {
+      if (visible != null && !visible.contains(e.msgId)) continue;
       if (e.msgId <= c.ownRead.readThrough ||
           c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last)) {
         continue;
