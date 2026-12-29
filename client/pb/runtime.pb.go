@@ -564,6 +564,9 @@ type ConversationState struct {
 	// Resume a pre-upgrade cache check at this ID. Keep revocation_seq at the
 	// head observed before the first batch so concurrent revocations replay.
 	RevocationCheckNextId int64 `protobuf:"varint,11,opt,name=revocation_check_next_id,json=revocationCheckNextId,proto3" json:"revocation_check_next_id,omitempty"`
+	JoinedRevision        int64 `protobuf:"varint,12,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	JoinedAfterMsgId      int64 `protobuf:"varint,13,opt,name=joined_after_msg_id,json=joinedAfterMsgId,proto3" json:"joined_after_msg_id,omitempty"`
+	FirstVisibleMsgId     int64 `protobuf:"varint,14,opt,name=first_visible_msg_id,json=firstVisibleMsgId,proto3" json:"first_visible_msg_id,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -671,6 +674,27 @@ func (x *ConversationState) GetPendingStreamIds() []int64 {
 func (x *ConversationState) GetRevocationCheckNextId() int64 {
 	if x != nil {
 		return x.RevocationCheckNextId
+	}
+	return 0
+}
+
+func (x *ConversationState) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *ConversationState) GetJoinedAfterMsgId() int64 {
+	if x != nil {
+		return x.JoinedAfterMsgId
+	}
+	return 0
+}
+
+func (x *ConversationState) GetFirstVisibleMsgId() int64 {
+	if x != nil {
+		return x.FirstVisibleMsgId
 	}
 	return 0
 }
@@ -986,7 +1010,7 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x11GreetingDismissal\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\x03R\aownerId\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12/\n" +
-	"\x13application_version\x18\x03 \x01(\x03R\x12applicationVersion\"\xfc\x03\n" +
+	"\x13application_version\x18\x03 \x01(\x03R\x12applicationVersion\"\x85\x05\n" +
 	"\x11ConversationState\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x16\n" +
@@ -999,7 +1023,10 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x0erevocation_seq\x18\t \x01(\x03H\x00R\rrevocationSeq\x88\x01\x01\x12,\n" +
 	"\x12pending_stream_ids\x18\n" +
 	" \x03(\x03R\x10pendingStreamIds\x127\n" +
-	"\x18revocation_check_next_id\x18\v \x01(\x03R\x15revocationCheckNextIdB\x11\n" +
+	"\x18revocation_check_next_id\x18\v \x01(\x03R\x15revocationCheckNextId\x12'\n" +
+	"\x0fjoined_revision\x18\f \x01(\x03R\x0ejoinedRevision\x12-\n" +
+	"\x13joined_after_msg_id\x18\r \x01(\x03R\x10joinedAfterMsgId\x12/\n" +
+	"\x14first_visible_msg_id\x18\x0e \x01(\x03R\x11firstVisibleMsgIdB\x11\n" +
 	"\x0f_revocation_seq\"\xcd\x01\n" +
 	"\vPendingSend\x12\"\n" +
 	"\rclient_msg_id\x18\x01 \x01(\tR\vclientMsgId\x12\x17\n" +

@@ -268,10 +268,11 @@ func (x *RichTextNode) GetMentionUserId() int64 {
 }
 
 type RichTextContent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Nodes         []*RichTextNode        `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Nodes           []*RichTextNode        `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	MentionRevision int64                  `protobuf:"varint,2,opt,name=mention_revision,json=mentionRevision,proto3" json:"mention_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RichTextContent) Reset() {
@@ -309,6 +310,13 @@ func (x *RichTextContent) GetNodes() []*RichTextNode {
 		return x.Nodes
 	}
 	return nil
+}
+
+func (x *RichTextContent) GetMentionRevision() int64 {
+	if x != nil {
+		return x.MentionRevision
+	}
+	return 0
 }
 
 type MediaContent struct {
@@ -2287,6 +2295,9 @@ type Conversation struct {
 	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	// Independent of latest_msg_id. Absent on servers without a revocation log.
 	LatestRevocationSeq *int64 `protobuf:"varint,7,opt,name=latest_revocation_seq,json=latestRevocationSeq,proto3,oneof" json:"latest_revocation_seq,omitempty"`
+	JoinedRevision      int64  `protobuf:"varint,8,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	JoinedAfterMsgId    int64  `protobuf:"varint,9,opt,name=joined_after_msg_id,json=joinedAfterMsgId,proto3" json:"joined_after_msg_id,omitempty"`
+	FirstVisibleMsgId   int64  `protobuf:"varint,10,opt,name=first_visible_msg_id,json=firstVisibleMsgId,proto3" json:"first_visible_msg_id,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -2366,6 +2377,27 @@ func (x *Conversation) GetGroupId() string {
 func (x *Conversation) GetLatestRevocationSeq() int64 {
 	if x != nil && x.LatestRevocationSeq != nil {
 		return *x.LatestRevocationSeq
+	}
+	return 0
+}
+
+func (x *Conversation) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *Conversation) GetJoinedAfterMsgId() int64 {
+	if x != nil {
+		return x.JoinedAfterMsgId
+	}
+	return 0
+}
+
+func (x *Conversation) GetFirstVisibleMsgId() int64 {
+	if x != nil {
+		return x.FirstVisibleMsgId
 	}
 	return 0
 }
@@ -3022,9 +3054,10 @@ const file_message_api_proto_rawDesc = "" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"J\n" +
 	"\fRichTextNode\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12&\n" +
-	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"D\n" +
+	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"o\n" +
 	"\x0fRichTextContent\x121\n" +
-	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\"e\n" +
+	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\x12)\n" +
+	"\x10mention_revision\x18\x02 \x01(\x03R\x0fmentionRevision\"e\n" +
 	"\fMediaContent\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12\x18\n" +
@@ -3169,7 +3202,7 @@ const file_message_api_proto_rawDesc = "" +
 	"\vListRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x122\n" +
 	"\x15after_conversation_id\x18\x02 \x01(\x03R\x13afterConversationId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xa5\x02\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xae\x03\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
@@ -3177,7 +3210,11 @@ const file_message_api_proto_rawDesc = "" +
 	"\x0esynced_through\x18\x04 \x01(\x03R\rsyncedThrough\x123\n" +
 	"\bown_read\x18\x05 \x01(\v2\x18.airim.message.ReadStateR\aownRead\x12\x19\n" +
 	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x127\n" +
-	"\x15latest_revocation_seq\x18\a \x01(\x03H\x00R\x13latestRevocationSeq\x88\x01\x01B\x18\n" +
+	"\x15latest_revocation_seq\x18\a \x01(\x03H\x00R\x13latestRevocationSeq\x88\x01\x01\x12'\n" +
+	"\x0fjoined_revision\x18\b \x01(\x03R\x0ejoinedRevision\x12-\n" +
+	"\x13joined_after_msg_id\x18\t \x01(\x03R\x10joinedAfterMsgId\x12/\n" +
+	"\x14first_visible_msg_id\x18\n" +
+	" \x01(\x03R\x11firstVisibleMsgIdB\x18\n" +
 	"\x16_latest_revocation_seq\"\xb1\x01\n" +
 	"\fListResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12A\n" +

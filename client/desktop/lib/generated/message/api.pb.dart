@@ -151,9 +151,11 @@ class RichTextNode extends $pb.GeneratedMessage {
 class RichTextContent extends $pb.GeneratedMessage {
   factory RichTextContent({
     $core.Iterable<RichTextNode>? nodes,
+    $fixnum.Int64? mentionRevision,
   }) {
     final result = RichTextContent._();
     if (nodes != null) result.nodes.addAll(nodes);
+    if (mentionRevision != null) result.mentionRevision = mentionRevision;
     return result;
   }
 
@@ -172,6 +174,7 @@ class RichTextContent extends $pb.GeneratedMessage {
       createEmptyInstance: RichTextContent.$_createMessage)
     ..pPM<RichTextNode>(1, _omitFieldNames ? '' : 'nodes',
         subBuilder: RichTextNode.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'mentionRevision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -198,6 +201,15 @@ class RichTextContent extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<RichTextNode> get nodes => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get mentionRevision => $_getI64(1);
+  @$pb.TagNumber(2)
+  set mentionRevision($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMentionRevision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMentionRevision() => $_clearField(2);
 }
 
 class MediaContent extends $pb.GeneratedMessage {
@@ -2838,6 +2850,9 @@ class Conversation extends $pb.GeneratedMessage {
     ReadState? ownRead,
     $core.String? groupId,
     $fixnum.Int64? latestRevocationSeq,
+    $fixnum.Int64? joinedRevision,
+    $fixnum.Int64? joinedAfterMsgId,
+    $fixnum.Int64? firstVisibleMsgId,
   }) {
     final result = Conversation._();
     if (id != null) result.id = id;
@@ -2848,6 +2863,9 @@ class Conversation extends $pb.GeneratedMessage {
     if (groupId != null) result.groupId = groupId;
     if (latestRevocationSeq != null)
       result.latestRevocationSeq = latestRevocationSeq;
+    if (joinedRevision != null) result.joinedRevision = joinedRevision;
+    if (joinedAfterMsgId != null) result.joinedAfterMsgId = joinedAfterMsgId;
+    if (firstVisibleMsgId != null) result.firstVisibleMsgId = firstVisibleMsgId;
     return result;
   }
 
@@ -2872,6 +2890,9 @@ class Conversation extends $pb.GeneratedMessage {
         subBuilder: ReadState.$_createMessage)
     ..aOS(6, _omitFieldNames ? '' : 'groupId')
     ..aInt64(7, _omitFieldNames ? '' : 'latestRevocationSeq')
+    ..aInt64(8, _omitFieldNames ? '' : 'joinedRevision')
+    ..aInt64(9, _omitFieldNames ? '' : 'joinedAfterMsgId')
+    ..aInt64(10, _omitFieldNames ? '' : 'firstVisibleMsgId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2961,6 +2982,33 @@ class Conversation extends $pb.GeneratedMessage {
   $core.bool hasLatestRevocationSeq() => $_has(6);
   @$pb.TagNumber(7)
   void clearLatestRevocationSeq() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get joinedRevision => $_getI64(7);
+  @$pb.TagNumber(8)
+  set joinedRevision($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasJoinedRevision() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearJoinedRevision() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get joinedAfterMsgId => $_getI64(8);
+  @$pb.TagNumber(9)
+  set joinedAfterMsgId($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasJoinedAfterMsgId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearJoinedAfterMsgId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get firstVisibleMsgId => $_getI64(9);
+  @$pb.TagNumber(10)
+  set firstVisibleMsgId($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasFirstVisibleMsgId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearFirstVisibleMsgId() => $_clearField(10);
 }
 
 class ListResponse extends $pb.GeneratedMessage {
