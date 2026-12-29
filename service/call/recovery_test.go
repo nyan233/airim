@@ -2,6 +2,7 @@ package call
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -71,6 +72,10 @@ func TestRecoveryFromCallee(t *testing.T) {
 	}
 	if sync(caller, &pb.SyncRequest{Generation: 1}).Call.RecoveryId != key {
 		t.Fatal("lost recovery notification")
+	}
+	tick(3100)
+	if repeated := sync(phone, q); repeated.Call.RecoveryId != key || repeated.Call.Version <= first.Call.Version || repeated.Call.RecoveryReady {
+		t.Fatal("pending request did not retry a missed notification")
 	}
 	assertCode(t, send(caller, 2, false), pb.ErrorCode_CALL_CONFLICT)
 	if !sync(caller, &pb.SyncRequest{Generation: 1, RequestRecovery: "recovery-request-02"}).Call.RecoveryReady {
@@ -184,5 +189,40 @@ func TestRelayGrantScope(t *testing.T) {
 	}
 	if len(s.ice(phone, actor{uid: 2, device: "phone"}, first.Update.Call)) != 0 {
 		t.Fatal("issued grant after hangup")
+	}
+}
+
+func TestRelayGrantsRateLimitOnlyNewIssues(t *testing.T) {
+	s, _ := fixture(t)
+	s.turn = []string{"turn:test:3478?transport=udp"}
+	s.stun = []string{"stun:test"}
+	s.secret = strings.Repeat("x", 32)
+	limit := int(defaults().GrantsPerMinute)
+	for i := 0; i <= limit; i++ {
+		inv, err := s.Invite(caller, &pb.InviteRequest{RequestId: fmt.Sprintf("quota-probe-%06d", i), PeerId: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		action := &pb.ActionRequest{CallId: inv.Update.Call.CallId}
+		grant, err := s.Accept(phone, action)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := 2
+		if i == limit {
+			expected = 1
+		}
+		if len(grant.IceServers) != expected || grant.IceServers[0].Credential != "" {
+			t.Fatal("unexpected grant scope", i)
+		}
+		for range 3 {
+			again, err := s.Sync(phone, &pb.SyncRequest{CallId: action.CallId})
+			if err != nil || len(again.IceServers) != expected {
+				t.Fatal("heartbeat exhausted the quota", i)
+			}
+		}
+		if _, err = s.Hangup(phone, action); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
