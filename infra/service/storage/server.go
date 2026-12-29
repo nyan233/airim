@@ -89,7 +89,7 @@ func (s *Server) ApplyUpload(ctx context.Context, r *pb.ApplyUploadRequest) (*pb
 		return nil, reject(pb.ErrorCode_STORAGE_INVALID, "invalid upload parameters")
 	}
 	switch r.Scope + "/" + r.Purpose {
-	case "im/file", "im/avatar", "im/cover":
+	case "im/file", "im/avatar", "im/cover", "im/profile_background":
 		if mimeType != "application/octet-stream" {
 			return nil, reject(pb.ErrorCode_STORAGE_INVALID, "encrypted file required")
 		}

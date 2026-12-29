@@ -276,6 +276,24 @@ func TestDeadlineAndMissingReply(t *testing.T) {
 		t.Fatal("cross-scope route accepted")
 	}
 }
+func TestProfileBackgroundOnlyPublishesItsPreview(t *testing.T) {
+	s, origin, _ := testServer(t, memoryRepo{})
+	ctx := t.Context()
+	r := &pb.ApplyUploadRequest{Scope: "im", Purpose: "profile_background", RequestId: "profile-background", ExpectedBytes: 3, MediaType: "image/png", ApplyToken: s.applySecret}
+	if _, err := s.ApplyUpload(ctx, r); err == nil {
+		t.Fatal("plaintext profile background accepted")
+	}
+	r.MediaType = "application/octet-stream"
+	grant, err := s.ApplyUpload(ctx, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin.parts[1] = []byte("abc")
+	out, err := s.ConfirmUpload(ctx, lookupRequest(s, grant))
+	if err != nil || out.State != "confirmed" || out.FileUrl != "" || len(origin.objects) != 1 {
+		t.Fatalf("background original must stay private: %v %v", out, err)
+	}
+}
 func TestAdminAndPrivateAreIsolated(t *testing.T) {
 	s, _, _ := testServer(t, memoryRepo{})
 	ctx := t.Context()
