@@ -60,12 +60,18 @@ func (c *Client) Call(data []byte) ([]byte, error) {
 	if len(data) > MaxRequestBytes {
 		return nil, errors.New("request exceeds 16 MiB")
 	}
-	ctx, cancel := context.WithTimeout(c.ctx, 30*time.Second)
-	defer cancel()
 	request := new(pb.InvokeRequest)
 	if err := proto.Unmarshal(data, request); err != nil {
 		return nil, fmt.Errorf("decode invoke request: %w", err)
 	}
+	timeout := 30 * time.Second
+	if request.Route == "media/UploadChunk" {
+		// A 6 MiB signed part may take longer than a normal RPC. Respect
+		// the object client's existing budget; individual cancellation is immediate.
+		timeout = 90 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, timeout)
+	defer cancel()
 	response, err := c.invoke(ctx, request)
 	if err == nil {
 		var payload *anypb.Any
