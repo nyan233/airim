@@ -159,8 +159,8 @@ async function putPart(
   return etag
 }
 
-async function completeUpload(core: Core, resourceId: string, uploadId: string, etags: string[]) {
-  const result = await core.rpc(media.method.completeUpload, { resourceId, uploadId, etags })
+async function completeUpload(core: Core, resourceId: string, uploadId: string, etags: string[], signal?: AbortSignal) {
+  const result = await core.rpc(media.method.completeUpload, { resourceId, uploadId, etags }, signal)
   if (!result.asset?.ready || result.asset.resourceId !== resourceId) throw new Error('上传未完成，请重试')
   return resourceId
 }
@@ -207,7 +207,7 @@ export async function upload(
       size: BigInt(file.size),
       mediaType,
       mode: Mode.SERVER_ENCRYPTED,
-    })
+    }, signal)
   let grant = await begin()
   signal.throwIfAborted()
   const { asset, uploadId, aesKey, encryption, uploadDeadline } = grant
@@ -253,7 +253,7 @@ export async function upload(
     // Encryption and buffering alone are not transfer progress.
     progress((i * partSize + size) / total)
   }
-  return completeUpload(core, resourceId, uploadId, etags)
+  return completeUpload(core, resourceId, uploadId, etags, signal)
 }
 
 type Resource = { avatarGroupId?:string; resourceId: string; msgId: bigint; peerId?: bigint; groupId?: string }

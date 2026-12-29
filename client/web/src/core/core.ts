@@ -102,8 +102,13 @@ export class Core {
     this.save = state => this.writes = this.writes.then(() => store(state))
   }
 
-  rpc<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, input: MessageInitShape<I>) {
-    return request(method, input, this.state.session?.sessionToken ?? '', this.signal)
+  rpc<I extends DescMessage, O extends DescMessage>(
+    method: DescMethodUnary<I, O>,
+    input: MessageInitShape<I>,
+    signal?: AbortSignal,
+  ) {
+    return request(method, input, this.state.session?.sessionToken ?? '',
+      signal ? AbortSignal.any([this.signal, signal]) : this.signal)
   }
 
   private serial<T>(run: () => Promise<T>) {

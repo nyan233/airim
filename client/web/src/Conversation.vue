@@ -308,6 +308,22 @@ function quote(id: number) {
   return people[msg.from].name + '：' + content(msg)
 }
 defineExpose({ jump, atLatest, bottom })
+// When an upload gets its final sequence, reordering must not move the
+// message the reader is currently looking at.
+watch(() => props.chat.messages, () => {
+  const el = feed.value
+  if (!live || !el || !showBottom.value) return
+  const top = el.getBoundingClientRect().top
+  const anchor = Array.from(el.querySelectorAll<HTMLElement>('article.message'))
+    .find(node => node.getBoundingClientRect().bottom > top)
+  if (!anchor) return
+  const before = anchor.getBoundingClientRect().top
+  const scroll = el.scrollTop
+  nextTick(() => {
+    if (el === feed.value && anchor.isConnected && scroll === el.scrollTop)
+      el.scrollTop += anchor.getBoundingClientRect().top - before
+  })
+})
 watch(
   () => props.chat.messages.at(-1)?.id,
   () => {

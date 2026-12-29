@@ -11,6 +11,14 @@ const { live } = workspace()
 const file = computed(() => props.row.attachment!)
 const transferring = computed(() => !props.compact &&
   ['queued', 'uploading', 'verifying'].includes(props.row.sending ?? ''))
+const video = ref('')
+watch(() => file.value?.file, (source, _, cleanup) => {
+  video.value = ''
+  if (props.compact || !source?.type.startsWith('video/')) return
+  const url = URL.createObjectURL(source)
+  video.value = url
+  cleanup(() => URL.revokeObjectURL(url))
+}, { immediate: true })
 const root = ref<HTMLElement>()
 const visible = ref(false)
 let observer: IntersectionObserver | undefined
@@ -90,8 +98,12 @@ const label = computed(() => {
 </script>
 <template>
   <div ref="root" class="attachment-view" :class="{ compact, transferring }">
+    <div v-if="video" class="video-draft">
+      <video muted playsinline preload="metadata" :src="video" />
+      <small class="truncate">{{ file.name }} · {{ fileSize(file.size) }}</small>
+    </div>
     <button
-      v-if="file.image"
+      v-else-if="file.image"
       class="photo"
       :aria-label="label"
       :aria-busy="file.progress !== undefined"
@@ -162,8 +174,9 @@ const label = computed(() => {
       </span>
     </button>
     <button
-      v-if="transferring" class="upload-ring" :class="{ overlay: file.image }"
+      v-if="transferring" class="upload-ring" :class="{ overlay: file.image || !!video }"
       :aria-label="'取消上传 ' + file.name" title="取消上传"
+      :aria-description="row.uploadProgress == null ? '正在上传' : '已上传 ' + Math.floor(row.uploadProgress) + '%'"
       @click.stop="live?.cancelUpload(row)"
     >
       <MediaProgressRing
@@ -178,6 +191,9 @@ const label = computed(() => {
 
 <style scoped>
 .transferring { position: relative; max-width: 100% }
+.video-draft { width: min(280px, 54cqw); aspect-ratio: 16 / 9; position: relative; background: #1f2d30; border-radius: 10px; overflow: hidden }
+.video-draft video { width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+.video-draft small { position: absolute; bottom: 6px; left: 6px; max-width: calc(100% - 12px); background: #0008; color: white; padding: 2px 6px; border-radius: 4px }
 .transferring .photo { min-width: 60px; min-height: 60px }
 .transferring .document { padding-right: 62px; opacity: 1 }
 .upload-ring {

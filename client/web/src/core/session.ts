@@ -725,7 +725,7 @@ export class LiveSession {
   }
 
   // Only file work competes for a slot. The UI and message requests never
-  // join this queue, and cancelling a queued item releases its local preview.
+  // join this queue. Cancelled items keep their local preview until discarded.
   private async transfer(row: Message) {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, this.core.signal])
@@ -817,6 +817,7 @@ export class LiveSession {
       c.messages.push(row)
     }
     row.pending = false
+    row.sending = undefined
     row.failure = explain(e)
     return row
   }
