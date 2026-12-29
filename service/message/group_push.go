@@ -282,9 +282,7 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 					jobs[i].Report = func(device string, online bool) {
 						if !online {
 							for _, m := range group.remote {
-								if m.entry.MsgId > joined[uid] {
-									group.offline.add(m, uid, device)
-								}
+								group.offline.addAfter(m, uid, device, joined[uid])
 							}
 						}
 					}
