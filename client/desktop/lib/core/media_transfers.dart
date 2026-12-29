@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:math';
 
@@ -165,6 +167,95 @@ class _FileDigest implements Sink<Digest> {
 
 typedef _Owner = (String, Int64, String);
 
+/// The confirmation sheet only inspects metadata. Hash the selected bytes
+/// after the bubble is visible, off the UI isolate.
+class ChatFile {
+  final String path, filename;
+  final int size;
+  final DateTime modified;
+  final msg.Kind kind;
+  final bool asFile;
+  ChatFile._(
+    this.path,
+    this.filename,
+    this.size,
+    this.modified,
+    this.kind,
+    this.asFile,
+  );
+
+  static Future<ChatFile> inspect(
+    String path, {
+    bool asFile = false,
+    bool encrypted = false,
+    bool cover = false,
+  }) async {
+    final file = File(path);
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file) {
+      throw ClientIssue.incompleteRead;
+    }
+    _checkSize(stat.size, encrypted, cover);
+    return ChatFile._(
+      path,
+      p.basename(path),
+      stat.size,
+      stat.modified,
+      asFile ? msg.Kind.KIND_FILE : mediaKind(fileMime(path)),
+      asFile,
+    );
+  }
+
+  Future<UploadTask> prepare(
+    MediaTransfers media, {
+    required bool encrypted,
+    bool cover = false,
+  }) async {
+    final stat = await File(path).stat();
+    if (stat.modified != modified || stat.size != size) {
+      throw ClientIssue.fileChanged;
+    }
+    final result = await media.prepare(
+      path,
+      encrypted: encrypted,
+      asFile: asFile,
+      cover: cover,
+    );
+    if ((await File(path).stat()).modified != modified || result.size != size) {
+      throw ClientIssue.fileChanged;
+    }
+    return result;
+  }
+}
+
+void _checkSize(int size, bool encrypted, bool cover) {
+  const chunk = MediaTransfers.chunkSize - 16;
+  final wireSize = size + (encrypted ? ((size + chunk - 1) ~/ chunk) * 16 : 0);
+  if (size <= 0 || wireSize > 100 * 1048576) throw ClientIssue.fileSizeLimit;
+  if (cover && size > 5 * 1048576) throw ClientIssue.coverSizeLimit;
+}
+
+Future<(List<String>, String)> _digests(File file, int size, int chunk) async {
+  final hashes = <String>[];
+  final digest = _FileDigest();
+  final hasher = sha256.startChunkedConversion(digest);
+  final handle = await file.open();
+  try {
+    for (var offset = 0; offset < size; offset += chunk) {
+      final data = await handle.read(min(chunk, size - offset));
+      if (data.length != min(chunk, size - offset)) {
+        throw ClientIssue.incompleteRead;
+      }
+      hasher.add(data);
+      hashes.add(sha256.convert(data).toString());
+    }
+  } finally {
+    await handle.close();
+  }
+  hasher.close();
+  return (hashes, digest.value.toString());
+}
+
 class UploadTask {
   String _id = newMessageId();
   String get id => _id;
@@ -247,14 +338,7 @@ class MediaTransfers {
     }
     final file = File(path), size = await File(path).length();
     const chunk = chunkSize - 16;
-    final wireSize =
-        size + (encrypted ? ((size + chunk - 1) ~/ chunk) * 16 : 0);
-    if (size <= 0 || wireSize > 100 * 1048576) {
-      throw ClientIssue.fileSizeLimit;
-    }
-    if ((cover || background) && size > 5 * 1048576) {
-      throw ClientIssue.coverSizeLimit;
-    }
+    _checkSize(size, encrypted, cover || background);
     final key = encrypted
         ? MediaKey.fromBuffer(
             await core.invoke(
@@ -263,23 +347,9 @@ class MediaTransfers {
             ),
           )
         : null;
-    final hashes = <String>[];
-    final digest = _FileDigest();
-    final hasher = sha256.startChunkedConversion(digest);
-    final handle = await file.open();
-    try {
-      for (var offset = 0; offset < size; offset += chunk) {
-        final data = await handle.read(min(chunk, size - offset));
-        if (data.length != min(chunk, size - offset)) {
-          throw ClientIssue.incompleteRead;
-        }
-        hasher.add(data);
-        hashes.add(sha256.convert(data).toString());
-      }
-    } finally {
-      await handle.close();
-    }
-    hasher.close();
+    final (hashes, digest) = size >= 1048576
+        ? await Isolate.run(() => _digests(file, size, chunk))
+        : await _digests(file, size, chunk);
     if (_owner != owner) throw ClientIssue.accountSwitched;
     final mime = fileMime(path);
     return UploadTask._(
@@ -291,7 +361,7 @@ class MediaTransfers {
       asFile ? msg.Kind.KIND_FILE : mediaKind(mime),
       key,
       hashes,
-      digest.value.toString(),
+      digest,
       background
           ? 'profile_background'
           : cover
@@ -323,10 +393,76 @@ class MediaTransfers {
     }
   }
 
+  Future<void> cancelUpload(UploadTask task) async {
+    task.cancelled = true;
+    if (task._owner != _owner) return;
+    try {
+      await core.invoke(
+        'runtime/ControlUpload',
+        UploadControl(
+          requestId: task.id,
+          sessionToken: state().session.sessionToken,
+          cancel: true,
+        ),
+      );
+    } catch (_) {
+      // The local cancellation flag also gates completion and submission.
+    }
+  }
+
+  Future<Attachment> uploadChat(
+    UploadTask task,
+    void Function(double) progress,
+    void Function() verifying, {
+    String coverId = '',
+  }) async {
+    final token = state().session.sessionToken;
+    bool polling = false, finished = false;
+    final timer = Timer.periodic(const Duration(milliseconds: 140), (_) async {
+      if (polling || finished || task.cancelled || task._owner != _owner) {
+        return;
+      }
+      polling = true;
+      try {
+        final p = UploadProgress.fromBuffer(
+          await core.invoke(
+            'runtime/ControlUpload',
+            UploadControl(requestId: task.id, sessionToken: token),
+          ),
+        );
+        if (!finished &&
+            !task.cancelled &&
+            p.totalBytes > Int64.ZERO &&
+            p.transferredBytes > Int64.ZERO) {
+          progress(p.transferredBytes.toInt() / p.totalBytes.toInt());
+        }
+      } catch (_) {
+        // No reading yet. The upload itself owns all terminal errors.
+      } finally {
+        polling = false;
+      }
+    });
+    try {
+      return await upload(
+        task,
+        progress,
+        coverId: coverId,
+        onVerify: () {
+          finished = true;
+          verifying();
+        },
+      );
+    } finally {
+      finished = true;
+      timer.cancel();
+    }
+  }
+
   Future<Attachment> upload(
     UploadTask task,
     void Function(double) progress, {
     String coverId = '',
+    void Function()? onVerify,
   }) async {
     void check() {
       if (_owner != task._owner) throw ClientIssue.accountSwitched;
@@ -390,7 +526,7 @@ class MediaTransfers {
     task._deadline = grant.uploadDeadline.toInt();
     var result = grant;
     if (!grant.asset.ready) {
-      progress(next / task.hashes.length);
+      if (onVerify == null) progress(next / task.hashes.length);
       final handle = await task.file.open();
       try {
         if (await handle.length() != task.size) throw ClientIssue.fileChanged;
@@ -433,12 +569,13 @@ class MediaTransfers {
               receipt.asset.resourceId != id) {
             throw ClientIssue.uploadIncomplete;
           }
-          progress((index + 1) / task.hashes.length);
+          if (onVerify == null) progress((index + 1) / task.hashes.length);
         }
       } finally {
         await handle.close();
       }
       check();
+      onVerify?.call();
       result = media.UploadResponse.fromBuffer(
         await core.invoke(
           'media/CompleteUpload',
