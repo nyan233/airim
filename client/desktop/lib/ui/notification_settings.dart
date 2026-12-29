@@ -109,7 +109,14 @@ Future<void> showNotificationSettings(BuildContext context, ChatModel m) async {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l.notifyBackground),
-                    subtitle: n.trayReady ? null : Text(l.notifyStayFailed),
+                    subtitle: Text(
+                      !n.trayReady
+                          ? l.notifyStayFailed
+                          : Platform.isWindows
+                          ? l.notifyTrayHint
+                          : l.notifyMenuBarHint,
+                      style: hint,
+                    ),
                     value: n.trayReady && settings.resident,
                     onChanged: n.trayReady ? n.stayResident : null,
                   ),

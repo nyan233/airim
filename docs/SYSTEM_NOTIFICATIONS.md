@@ -228,16 +228,16 @@ User 在 `user_push_endpoints` 保存安装实例、账号、设备、应用配�
 - 开启 FCM 时，将该 worker 的注册对象和 VAPID 公钥显式传给 [Web SDK](https://firebase.google.com/docs/reference/js/messaging.registeroptions)。使用 data 消息，前台 `onMessage` 和后台 `onBackgroundMessage` 共享同一去重记录，只有一个执行者展示。worker 使用收到的标题和摘要展示通知，不持有登录令牌或打开 MQTT。点击时聚焦匹配标签页或打开同源 IM 入口，由页面恢复身份并补拉。[FCM Web 接收规则](https://firebase.google.com/docs/cloud-messaging/web/receive-messages)
 - [当前站点 CSP](../infra/deploy/web.toml) 只允许有限的连接目标。将 SDK 与 worker 一起构建，不从 CDN 加载脚本。联调时仅对 IM 站增加实际所需的 Firebase 注册和 Installations 连接源，验证 worker 脚本路径、MIME 和更新，不放宽管理站策略。
 
-**macOS / Windows**　[桌面客户端](../client/desktop/lib/main.dart) 提供可选的「关闭窗口后继续接收」，安装后默认关闭。开启后隐藏到菜单栏或托盘，提供恢复窗口、暂停通知和退出。明确退出时停止本地运行时，保持登录且已启用 FCM 的 Mac 仍可接收远程提醒。
+**macOS / Windows**　[桌面客户端](../client/desktop/lib/main.dart) 默认开启「关闭窗口后继续接收」，无需通知权限。旧版每次保存通知设置都会写入 `resident`，无法区分自动写入的关闭值和手动选择。升级后统一默认开启，之后按本机保存的 `closeToTray` 选择执行。托盘初始化期间关窗会先最小化，初始化失败或系统未注册图标时可选择最小化或退出。明确退出时停止本地运行时，保持登录且已启用 FCM 的 Mac 仍可接收远程提醒。
 
 | 桌面交互 | Windows | macOS |
 | --- | --- | --- |
 | 后台收信 | [右下角横幅](syspush.prototype.html?platform=win&view=banner)展示应用名、头像、会话名、未读数和最新摘要 | [右上角横幅](syspush.prototype.html?platform=mac&view=banner)展示紧凑摘要。离线提醒使用应用图标 |
 | 收起与清除 | 收起横幅后可从[通知中心](syspush.prototype.html?platform=win&view=shade)打开。移除或全部清除不标已读 | 从[通知中心](syspush.prototype.html?platform=mac&view=shade)查看或清除，未读规则相同 |
-| 关闭窗口后继续接收 | 开启后隐藏至[系统托盘](syspush.prototype.html?platform=win&view=tray)，右键 AirIM 图标打开菜单 | 开启后从[菜单栏](syspush.prototype.html?platform=mac&view=tray)图标打开菜单 |
+| 关闭窗口后继续接收 | 点 × 收起到[系统托盘](syspush.prototype.html?platform=win&view=tray)，单击 AirIM 图标恢复窗口，右键打开菜单 | 关闭窗口后从[菜单栏](syspush.prototype.html?platform=mac&view=tray)图标打开菜单 |
 | 暂停通知与退出 | 暂停只关闭提醒，继续同步。退出后停止接收，下次打开补拉 | 暂停时也停用远程提醒。退出后仅在远程提醒已启用且绑定有效时可用 FCM |
 
-在原型中点击本机通知，恢复已有的[三栏聊天窗口](syspush.prototype.html?platform=win&view=chat)并定位会话。看到消息后只清除该会话的通知和未读数。当前会话可见时静默，前台收到其他会话消息时显示应用内提示。点击远程聊天通知时先同步并打开会话列表。可在「通知设置」和驻留菜单调整同一个「关闭窗口后继续接收」选项，关闭该选项后，关窗即退出。原型为便于对比预设开启驻留，横幅保留到手动收起。
+在原型中点击本机通知，恢复已有的[三栏聊天窗口](syspush.prototype.html?platform=win&view=chat)并定位会话。看到消息后只清除该会话的通知和未读数。当前会话可见时静默，前台收到其他会话消息时显示应用内提示。点击远程聊天通知时先同步并打开会话列表。可在「通知设置」和驻留菜单调整同一个「关闭窗口后继续接收」选项，关闭该选项后，关窗即退出。原型中的横幅保留到手动收起。
 
 - macOS 使用 [UserNotifications](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app)，统一处理本地和远程点击。Windows 使用[现有 Win32 应用的通知插件](../client/desktop/lib/core/notification_platform.dart)，应用标识为 `io.airim.desktop`，通过 COM 处理激活。已运行时把点击转交原进程，避免同时打开同一份数据库。
 - [FlutterFire Messaging 支持的平台](https://pub.dev/packages/firebase_messaging)不含 Windows。Windows 客户端只提供本机通知和驻留，不显示不可用的远程开关。独立 Web 会话有自己的设备身份，不借用它给原生程序代发。
@@ -322,7 +322,7 @@ admin 用 `admin_push_tests` 记录手动操作，以 `(admin_id, request_id)` �
 
 [Compose](../infra/deploy/compose.yaml) 和 [Swarm](../infra/deploy/stack.yaml) 包含 `syspush`，只在内部网络监听 RPC。常规部署不需要 Firebase 文件。User 启动时创建 `user_push_endpoints`，admin 创建 `admin_push_tests`。首次升级需保证两个服务有各自表的建表权限。先更新服务注册表、User 和 Group，再升级 Message、Contact、管理台和客户端。由于好友申请扩展了原 MQ 事件类型，升级 Contact 时先停旧消费者。
 
-客户端在「设置 → 系统通知」授权。Android 默认保持进程内 MQTT，桌面端可选关闭窗口后驻留。使用[管理台单设备测试](#7-管理台系统推送测试)先验证在线设备。未启用远程提醒时，测试页仍可查看设备的权限和在线状态。
+客户端在「设置 → 系统通知」授权。Android 默认保持进程内 MQTT，桌面端默认关闭窗口后驻留。使用[管理台单设备测试](#7-管理台系统推送测试)先验证在线设备。未启用远程提醒时，测试页仍可查看设备的权限和在线状态。
 
 ### 可选 FCM
 

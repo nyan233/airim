@@ -28,7 +28,8 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterContactCamera(flutter_controller_->engine()->messenger());
-  RegisterNotificationSettings(flutter_controller_->engine()->messenger());
+  RegisterNotificationSettings(flutter_controller_->engine()->messenger(),
+                               GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

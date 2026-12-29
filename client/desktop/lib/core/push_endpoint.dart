@@ -32,7 +32,7 @@ class PushEndpoint extends ChangeNotifier {
   String _binding = '';
   bool _registered = false;
   bool paused = false;
-  bool resident = false;
+  bool? _closeToTray;
   bool prompted = false;
   bool failed = false;
   bool pending = false;
@@ -46,6 +46,7 @@ class PushEndpoint extends ChangeNotifier {
   Future<void> _syncing = Future.value();
   int _generation = 0;
 
+  bool get resident => _closeToTray ?? true;
   bool get remote => owner.isNotEmpty && _remoteOwner == owner;
   bool get _wanted => remote && !paused && _permission && firebase.configured;
   bool accepts(String? ref) =>
@@ -61,7 +62,9 @@ class PushEndpoint extends ChangeNotifier {
         if (data['remote'] is String) _remoteOwner = data['remote'];
         _registered = data['registered'] == true;
         prompted = data['prompted'] == true;
-        resident = data['resident'] == true;
+        // Older versions wrote resident=false on every ordinary sync, even
+        // when the user had never chosen to quit on close.
+        if (data['closeToTray'] is bool) _closeToTray = data['closeToTray'];
         paused = data['paused'] == true;
       }
     } on FileSystemException {
@@ -86,7 +89,7 @@ class PushEndpoint extends ChangeNotifier {
       'registered': _registered,
       'remote': _remoteOwner,
       'prompted': prompted,
-      'resident': resident,
+      if (_closeToTray != null) 'closeToTray': _closeToTray,
       'paused': paused,
     });
     return _writing = _writing
@@ -111,7 +114,7 @@ class PushEndpoint extends ChangeNotifier {
   }
 
   void setResident(bool enabled) {
-    resident = enabled;
+    _closeToTray = enabled;
     unawaited(save());
     _notify();
   }

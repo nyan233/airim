@@ -39,6 +39,7 @@ Future<void> main() async {
   if (!_isMobile) {
     MediaKit.ensureInitialized();
     await windowManager.ensureInitialized();
+    await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(
       const WindowOptions(
         size: Size(1120, 760),
@@ -74,6 +75,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   DesktopProxy? proxy;
   bool opening = false;
   bool closing = false;
+  bool handlingClose = false;
   bool initialized = false;
   bool active = true;
   bool suspended = false;
@@ -93,7 +95,6 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       WidgetsBinding.instance.addObserver(this);
     } else {
       windowManager.addListener(this);
-      unawaited(windowManager.setPreventClose(true));
     }
     unawaited(initialize());
   }
@@ -375,14 +376,36 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
   final navigatorKey = GlobalKey<NavigatorState>();
   @override
   void onWindowClose() async {
-    if (closing) return;
-    final n = notifications;
-    if (n != null && n.trayReady && n.endpoint.resident) {
-      setActive(false);
-      await windowManager.hide();
+    if (closing || handlingClose) return;
+    if (Platform.isLinux || notifications?.endpoint.resident == false) {
+      await quit();
       return;
     }
-    await quit();
+    handlingClose = true;
+    try {
+      final canHide = await tray?.canHideWindow() == true;
+      if (!mounted || closing) return;
+      if (canHide) {
+        setActive(false);
+        await windowManager.hide();
+        return;
+      }
+
+      // Keep a way back to the window while the tray starts or if it fails.
+      final nav = navigatorKey.currentContext;
+      if (!opening && nav != null && nav.mounted) {
+        final minimize = await showTrayUnavailableDialog(nav);
+        if (!mounted || closing || minimize == null) return;
+        if (!minimize) {
+          await quit();
+          return;
+        }
+      }
+      setActive(false);
+      await windowManager.minimize();
+    } finally {
+      handlingClose = false;
+    }
   }
 
   Future<void> restoreWindow() async {

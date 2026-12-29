@@ -1,10 +1,31 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import '../core/chat_model.dart';
 import '../core/system_notifications.dart';
+import '../l10n/strings.dart';
+
+Future<bool?> showTrayUnavailableDialog(BuildContext context) =>
+    showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.notifyStayFailed),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.notifyQuit),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.notifyMinimize),
+          ),
+        ],
+      ),
+    );
 
 class NotificationTray with TrayListener {
   NotificationTray(this.notifications, this.quit, this.settings);
@@ -13,6 +34,7 @@ class NotificationTray with TrayListener {
   final Future<void> Function() settings;
   ChatModel? _model;
   Object? _last;
+  bool _initialized = false;
 
   void bind(ChatModel? model) {
     _model?.removeListener(_refresh);
@@ -31,17 +53,26 @@ class NotificationTray with TrayListener {
       trayManager.addListener(this);
       notifications.endpoint.addListener(_refresh);
       await _menu();
-      notifications.trayReady = true;
+      _initialized = true;
+      await canHideWindow();
     } catch (_) {
       await close();
     }
   }
 
+  // Explorer can lose or recreate the icon after the plugin has started.
+  Future<bool> canHideWindow() async {
+    if (!_initialized) return false;
+    final present = await notifications.platform.hasTrayIcon();
+    notifications.trayReady = _initialized && present;
+    return notifications.trayReady;
+  }
+
   void _refresh() {
-    if (!notifications.trayReady) return;
+    if (!_initialized) return;
     unawaited(
       _menu().catchError((Object _) {
-        notifications.trayReady = false;
+        _initialized = notifications.trayReady = false;
         unawaited(notifications.restore());
       }),
     );
@@ -130,7 +161,7 @@ class NotificationTray with TrayListener {
   }
 
   Future<void> close() async {
-    notifications.trayReady = false;
+    _initialized = notifications.trayReady = false;
     bind(null);
     notifications.endpoint.removeListener(_refresh);
     trayManager.removeListener(this);

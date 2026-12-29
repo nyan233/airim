@@ -131,6 +131,15 @@ class NotificationPlatform {
     }
   }
 
+  Future<bool> hasTrayIcon() async {
+    if (!Platform.isWindows) return true;
+    try {
+      return await _channel.invokeMethod<bool>('hasTrayIcon') == true;
+    } on Exception {
+      return false;
+    }
+  }
+
   Future<void> openSettings() async {
     if (Platform.isWindows) {
       await launchUrl(Uri.parse('ms-settings:notifications'));
