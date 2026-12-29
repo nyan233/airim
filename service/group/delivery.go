@@ -99,12 +99,18 @@ func (s *Server) ResolvePushTargets(ctx context.Context, req *pb.PushTargetsRequ
 			return nil
 		}
 		var members []model.Member
-		if err := tx.Select(ctx, &members, db.Query{Columns: []string{"group_id", "user_id"}, Where: []db.Where{db.In("group_id", direct)}}); err != nil {
+		if err := tx.Select(ctx, &members, db.Query{Columns: []string{"group_id", "user_id", "joined_after_msg_id"}, Where: []db.Where{db.In("group_id", direct)}}); err != nil {
 			return err
 		}
 		for _, m := range members {
 			t := res.Groups[m.GroupId]
 			t.UserIds = append(t.UserIds, m.UserId)
+			if m.JoinedAfterMsgId > 0 {
+				if t.JoinedAfter == nil {
+					t.JoinedAfter = map[int64]int64{}
+				}
+				t.JoinedAfter[m.UserId] = m.JoinedAfterMsgId
+			}
 		}
 		for _, g := range groups {
 			t := res.Groups[g.Id]

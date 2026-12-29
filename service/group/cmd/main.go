@@ -17,6 +17,7 @@ func main() {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		go server.RefreshSubscriptions(ctx)
+		go server.BackfillCards(ctx)
 		return service.Serve(ctx, server)
 	})
 }
