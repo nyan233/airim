@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/infra/rpc"
+	callclient "github.com/nyan233/airim/service/call/client"
 	"github.com/nyan233/airim/service/call/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 )
@@ -20,6 +21,7 @@ import (
 // identity as gateway, without advertising a test node to any real gateway.
 func TestGatewayWire(t *testing.T) {
 	s, _ := fixture(t)
+	s.relay = &relayControl{store: &testRelayStore{}}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -101,5 +103,14 @@ func TestGatewayWire(t *testing.T) {
 	}
 	if err = invoke("2", "Hangup", action).RPCError(); err != nil {
 		t.Fatal(err)
+	}
+	admin, err := rpc.StartRootCall(ctx, "admin", "admin-relay-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin = rpc.WithIdentity(admin, rpc.Identity{Type: "admin", Key: "1", RBACKey: "admin:1"})
+	relay, err := callclient.NewClient(addr).ManageRelay(admin, &pb.RelayRequest{})
+	if err != nil || relay.GetState().GetPolicy().GetTotalQuota() != 32 {
+		t.Fatalf("admin identity or policy missing: %v", err)
 	}
 }

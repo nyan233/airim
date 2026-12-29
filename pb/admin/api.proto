@@ -543,4 +543,5 @@ message CallRelayRequest {
 message CallRelayResponse {
   airim.common.Status status = 1;
   airim.call.RelayState state = 2;
+  bool can_write = 3;
 }

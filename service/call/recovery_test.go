@@ -9,6 +9,7 @@ import (
 	meta "github.com/nyan233/airim/infra/service/metakv/client/pb"
 	client "github.com/nyan233/airim/service/call/client"
 	"github.com/nyan233/airim/service/call/client/pb"
+	jjs "github.com/nyan233/jjs-go"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -128,6 +129,10 @@ func TestRelayManagement(t *testing.T) {
 	req.Policy.CapacityKbps = 20000
 	if _, err = s.ManageRelay(ctx, req); err != nil {
 		t.Fatal(err)
+	}
+	var doc *pb.RelayPolicy
+	if e := jjs.Unmarshal(s.relay.store.(*testRelayStore).current.Value, &doc); e != nil || !proto.Equal(doc, req.Policy) {
+		t.Fatal("watcher could not decode the saved policy")
 	}
 	_, err = s.ManageRelay(ctx, req)
 	assertCode(t, err, pb.ErrorCode_CALL_CONFLICT)

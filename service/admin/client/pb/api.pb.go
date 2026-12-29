@@ -5751,6 +5751,7 @@ type CallRelayResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	State         *pb7.RelayState        `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	CanWrite      bool                   `protobuf:"varint,3,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5797,6 +5798,13 @@ func (x *CallRelayResponse) GetState() *pb7.RelayState {
 		return x.State
 	}
 	return nil
+}
+
+func (x *CallRelayResponse) GetCanWrite() bool {
+	if x != nil {
+		return x.CanWrite
+	}
+	return false
 }
 
 var File_admin_api_proto protoreflect.FileDescriptor
@@ -6283,10 +6291,11 @@ const file_admin_api_proto_rawDesc = "" +
 	"\x10expected_version\x18\x02 \x01(\x04H\x00R\x0fexpectedVersion\x88\x01\x01\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12/\n" +
 	"\x06policy\x18\x04 \x01(\v2\x17.airim.call.RelayPolicyR\x06policyB\x13\n" +
-	"\x11_expected_version\"o\n" +
+	"\x11_expected_version\"\x8c\x01\n" +
 	"\x11CallRelayResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12,\n" +
-	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state*\xb7\x02\n" +
+	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state\x12\x1b\n" +
+	"\tcan_write\x18\x03 \x01(\bR\bcanWrite*\xb7\x02\n" +
 	"\tErrorCode\x12 \n" +
 	"\x1cADMIN_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x16ADMIN_INVALID_ARGUMENT\x10\x90N\x12\x1a\n" +
