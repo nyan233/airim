@@ -23,6 +23,7 @@ const query=ref(''), filter=ref('all'), next=ref(0n), loading=ref(false)
 const busy=ref(false),error=ref(''),searchError=ref(''),mode=ref('')
 let serial=0, timer:ReturnType<typeof setTimeout>, disposed=false
 const name=ref(''),description=ref(''),card=ref(''),limit=ref('100')
+const cardVersion=ref(0n)
 const expected=ref(0n),newPhoto=ref<string>(),localPhoto=ref('')
 const file=shallowRef<File>(), input=ref<HTMLInputElement>(),progress=ref<number>()
 const picks=ref<string[]>([]), friends=ref<string[]>([]),friendQuery=ref('')
@@ -47,6 +48,7 @@ function open(view:string,m?:Member){
   description.value=info.value?.description??''
   limit.value=String(info.value?.newMemberHistoryLimit??100)
   card.value=self.value?.card??''
+  cardVersion.value=self.value?.version??0n
   expected.value=info.value?.profileVersion??0n
   ids.clear()
 }
@@ -95,7 +97,7 @@ function change(label:string,m:Member,patch:{role?:Role;muted?:boolean}|null){
  if(!window.confirm(chat.name+' · '+label+' '+memberName(m)+'（'+m.userId+'）？'+(patch?'':'退出或移出后将不能访问群历史及附件。')))return
  void run(async()=>{
    await api.change(chat,m,patch,request(label))
-   if(m.userId===self.value?.userId&&!patch)emit('close')
+   if(m.userId===live!.state.owner&&!patch)emit('close')
  })
 }
 function update(patch:Parameters<typeof api.update>[1]){
@@ -218,7 +220,7 @@ function submitMembers(){
       </template>
       <template v-else-if="mode==='我的群名片'&&self">
         <input v-model="card" maxlength="32" aria-label="我的群名片"><button @click="card=people.me.name">使用当前昵称</button>
-        <button class="primary" :disabled="busy||!card.trim()" @click="run(()=>api.card(chat,card,self!.version,request(card)))">保存</button>
+        <button class="primary" :disabled="busy||!card.trim()" @click="run(()=>api.card(chat,card,cardVersion,request(card)))">保存</button>
       </template>
       <template v-else-if="mode==='群成员资料'&&selected">
         <strong>{{memberName(selected)}}（{{selected.userId}}）</strong>

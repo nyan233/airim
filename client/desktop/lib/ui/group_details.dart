@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
@@ -684,6 +685,7 @@ class _EditRoomState extends State<_EditRoom> {
     if (selected == null || !mounted) return;
     String? id;
     Uint8List? data;
+    String? uploadId;
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -692,9 +694,8 @@ class _EditRoomState extends State<_EditRoom> {
         pick: () => pickAvatarImage(context),
         staticOnly: true,
         save: (bytes) async {
-          final request = identical(data, bytes)
-              ? id ?? newMessageId()
-              : newMessageId();
+          if (!listEquals(data, bytes)) uploadId = newMessageId();
+          final request = uploadId!;
           data = bytes;
           id = await widget.model.uploadRoomPhoto(
             widget.room.groupId,

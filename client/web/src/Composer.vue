@@ -47,8 +47,11 @@ function queryMembers(){
       const chat=props.chat
       let rows:Candidate[]
       if(live) {
-        const result=await live.groupActions.search(chat,q)
-        rows=result.members.filter(m=>m.userId!==live.state.owner&&!m.isBot).map(m=>({
+        const recent=q?[]:[...new Set(chat.messages.slice(-50).reverse().filter(m=>m.from!=='me'&&!m.recalled).map(m=>BigInt(m.from)))].slice(0,12)
+        const [result,known]=await Promise.all([live.groupActions.search(chat,q),recent.length?live.groupActions.lookup(chat,recent):undefined])
+        const members=new Map([...known?.members??[],...result.members].map(m=>[m.userId,m]))
+        const ordered=[...new Set([...recent,...members.keys()])].flatMap(id=>members.get(id)??[])
+        rows=ordered.filter(m=>m.userId!==live.state.owner&&!m.isBot).map(m=>({
           id:String(m.userId),label:memberName(m),role:roleName(m.role),avatar:m.avatarUrl||portrait(String(m.userId))
         }))
       } else rows=chat.members.filter(id=>id!=='me'&&people[id].name.includes(q)).map(id=>({id,label:people[id].name,role:'',avatar:portrait(id)}))

@@ -364,7 +364,29 @@ class _ConversationPaneState extends State<ConversationPane> {
     final request = _memberRequest;
     _memberTimer = Timer(const Duration(milliseconds: 120), () async {
       try {
-        final page = await m.findMembers(id, q.query);
+        final model = m;
+        final recent = q.query.isEmpty
+            ? c.messages.reversed
+                  .take(50)
+                  .where(
+                    (e) => e.senderId != account && e.revokedAtMs == Int64.ZERO,
+                  )
+                  .map((e) => e.senderId)
+                  .toSet()
+                  .take(12)
+                  .toList()
+            : <Int64>[];
+        final page = await model.findMembers(id, q.query);
+        if (!mounted || request != _memberRequest || account != model.myId)
+          return;
+        final known = await model.lookupMembers(id, recent);
+        final members = {
+          for (final p in [...known, ...page.members]) p.userId: p,
+        };
+        final ordered = {
+          ...recent,
+          ...members.keys,
+        }.map((uid) => members[uid]).whereType<group.Member>();
         if (!mounted ||
             request != _memberRequest ||
             id != c.groupId ||
@@ -372,7 +394,7 @@ class _ConversationPaneState extends State<ConversationPane> {
           return;
         }
         setState(() {
-          _choices = page.members
+          _choices = ordered
               .where((p) => p.userId != account && !p.isBot)
               .toList();
           _finding = false;
