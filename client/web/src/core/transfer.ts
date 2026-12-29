@@ -257,17 +257,17 @@ export async function download(
   resource: Resource,
   asset: Asset,
   progress: Progress,
-  image?: { cached?: Blob; save?: (ciphertext: Blob) => void },
+  cache?: { cached?: Blob; save?: (ciphertext: Blob) => void },
 ) {
   const size = Number(asset.size)
   const total = encryptedSize(size)
-  if (image?.cached && image.cached.size !== total) throw new Error('图片缓存不完整')
+  if (cache?.cached && cache.cached.size !== total) throw new Error('附件缓存不完整')
   const decrypt = await frames(asset.decryptKey, asset.encryption, size, 'decrypt')
   const data = new Uint8Array(size)
   const parts: Blob[] = []
   let grant = asset
   async function part(start: number, end: number) {
-    if (image?.cached) return new Uint8Array(await image.cached.slice(start, end).arrayBuffer())
+    if (cache?.cached) return new Uint8Array(await cache.cached.slice(start, end).arrayBuffer())
     const get = () =>
       fetch(objectURL(grant.fileUrl, false), {
         ...options(core),
@@ -304,7 +304,7 @@ export async function download(
     const end = Math.min(start + partSize, total)
     const bytes = await part(start, end)
     if (bytes.length !== end - start) throw new Error('附件分块不完整，请重试')
-    if (image?.save) parts.push(new Blob([bytes]))
+    if (cache?.save) parts.push(new Blob([bytes]))
     for (let offset = 0; offset < bytes.length; offset += cipherChunk) {
       const index = (start + offset) / cipherChunk
       const frame = await decrypt(index, bytes.subarray(offset, offset + cipherChunk))
@@ -315,6 +315,6 @@ export async function download(
   }
   if (hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))) !== asset.fileSha256)
     throw new Error('文件摘要不匹配')
-  image?.save?.(new Blob(parts))
+  cache?.save?.(new Blob(parts))
   return data
 }

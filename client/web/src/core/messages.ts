@@ -36,7 +36,8 @@ export function attachMedia(row: Message, entry: Entry | PendingSend) {
   }
   if (resourceId && !row.attachment) {
     const image = entry.kind === Kind.IMAGE
-    row.attachment = { resourceId, image, url: '', size: 0, name: image ? '图片' : '文件' }
+    const mediaKind = entry.kind === Kind.AUDIO ? 'audio' : entry.kind === Kind.VIDEO ? 'video' : undefined
+    row.attachment = { resourceId, image, mediaKind, url: '', size: 0, name: image ? '图片' : '文件' }
   }
 }
 function read(state: ReadState | undefined, id: bigint) {

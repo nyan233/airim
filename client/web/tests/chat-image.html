@@ -13,8 +13,9 @@
     import { MediaTransfer } from '/src/core/media.ts'
     import { upload } from '/src/core/transfer.ts'
     import { hex } from '/src/core/network.ts'
-    import { forget, imageCache, persist } from '/src/core/vault.ts'
+    import { forget, mediaCache, persist } from '/src/core/vault.ts'
     import AttachmentView from '/src/AttachmentView.vue'
+    import MediaCache from '/src/MediaCache.vue'
     import '/src/style.css'
 
     const query = new URLSearchParams(location.search)
@@ -27,13 +28,13 @@
     const fileUrl = location.origin + '/test-range?X-Amz-Signature=test&X-Amz-Algorithm=AWS4-HMAC-SHA256'
     const resourceId = 'photo-' + size
     const asset = {
-      resourceId, fileUrl, size: BigInt(size), filename: file.name, mediaType: 'image/jpeg',
+      resourceId, fileUrl, size: BigInt(size), filename: file.name, mediaType: query.get('mime') || 'image/jpeg',
       fileSha256: hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))),
       ready: false, mode: Mode.SERVER_ENCRYPTED, chunkSize: BigInt(chunk), expiresAt: 4102444800n,
       thumbnailUrl: preview, decryptKey: new Uint8Array(32),
       encryption: { version: 1, plaintextChunkSize: BigInt(chunk), noncePrefix: new Uint8Array(8), contextId: new Uint8Array(16) },
     }
-    const storage = imageCache('fixture')
+    const storage = mediaCache('fixture')
     await persist('fixture', () => {})(create(RuntimeStateSchema, { session: {} }))
     const requests = ref(0)
     const core = {
@@ -45,6 +46,7 @@
           parts: [{ number: 1, size: BigInt(total), uploadUrl: fileUrl + '&uploadId=item&partNumber=1' }],
         }
         if (method === media.method.get && query.has('denied')) throw new Error('附件不可用')
+        if (method === media.method.get && query.has('expired')) return { asset: { ...asset, expiresAt: 1n } }
         asset.ready = true
         return { asset }
       },
@@ -74,19 +76,40 @@
     const chat = newGroup('trip', '周末出游', [])
     chat.groupId = 'trip'
     const row = reactive(message('xia', '12:00', '', {
-      remoteId: 1n, attachment: { image: true, resourceId, name: '图片', url: '', size: 0 },
+      remoteId: 1n, attachment: { image: !query.has('mime'), resourceId, name: '图片', url: '', size: 0 },
     }))
     const transfer = new MediaTransfer(core, (e) => e.message, storage)
+    chat.messages.push(row)
+    const managing = ref(false)
     const button = (label, onClick) => h('button', { onClick }, label)
     const app = createApp(() => h('div', [
       h(AttachmentView, { chat, row }),
       h('output', String(requests.value)),
+      button('媒体缓存', () => { managing.value = !managing.value }),
+      managing.value ? h(MediaCache, { media: transfer, chats: [chat] }) : null,
       button('完成', () => finish(false)), button('中断', () => finish(true)),
       button('撤回', () => { row.recalled = true; release(row.attachment) }),
     ]))
     app.provide(liveKey, { media: transfer, state: { people: {} } })
     app.mount('#fixture')
     window.checkCache = async (action) => {
+      if (action === 'seed') {
+        await storage.write('audio', new Blob(['hello']), 'audio')
+        await storage.write('video', new Blob(['video!']), 'video')
+        await storage.write('file', new Blob(['docs']), 'file')
+      }
+      if (action === 'large') {
+        const large = new Blob(Array(65).fill(new Blob([new Uint8Array(1024 * 1024)])))
+        await storage.write('first', large)
+        await storage.write('second', large)
+        return (await storage.usage()).image.bytes
+      }
+      if (action === 'thumbnail') return (await storage.usage()).thumbnail.count
+      if (['file', 'audio', 'video'].includes(action)) return (await storage.usage())[action].count
+      if (action === 'clear') await transfer.clear(new Set(['image', 'thumbnail']), [chat])
+      if (action === 'other') {
+        await mediaCache('other').clear(new Set(['image'])).catch(() => {})
+      }
       if (action === 'corrupt') await storage.write(resourceId, new Blob([new Uint8Array(total)]))
       if (action === 'logout') await forget('fixture')
       return (await storage.read(resourceId))?.size ?? 0

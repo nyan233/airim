@@ -9,7 +9,8 @@ import AvatarEditor from './AvatarEditor.vue'
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
 import Modal from './Modal.vue'
-import { asset, content, demoChats, fileSize, newGroup, type Attachment, type Chat, type Message } from './chat'
+import MediaCache from './MediaCache.vue'
+import { asset, content, demoChats, fileSize, newGroup, releaseThumbnail, type Attachment, type Chat, type Message } from './chat'
 
 const props = defineProps<{ live?: LiveSession }>()
 const { live, people, portrait } = workspace(props.live)
@@ -45,6 +46,7 @@ const titles = {
   contacts: '添加朋友',
   profile: '个人资料',
   settings: '设置',
+  mediaCache: '媒体缓存',
   moments: '朋友圈',
   saved: '我的收藏',
   image: '',
@@ -223,6 +225,7 @@ onUnmounted(() => {
   for (const c of chats.value) {
     for (const file of [...c.files, ...c.messages.map((m) => m.attachment)]) {
       if (file?.url.startsWith('blob:')) URL.revokeObjectURL(file.url)
+      if (file) releaseThumbnail(file)
     }
   }
 })
@@ -332,6 +335,7 @@ onUnmounted(() => {
         <button v-else-if="profileId !== 'me'" class="primary full" @click="show('contacts')">添加朋友</button>
         <button v-else class="primary full" @click="show('settings')">打开设置</button>
       </template>
+      <MediaCache v-else-if="dialog === 'mediaCache' && live" :media="live.media" :chats="chats" />
       <template v-else-if="dialog === 'settings'">
         <button class="setting" @click="show('profile')">
           <UserRound />
@@ -350,6 +354,11 @@ onUnmounted(() => {
         </button>
         <template v-if="live">
           <ChatPrivacy :live="live" />
+          <button class="setting" @click="show('mediaCache')">
+            <Download />
+            媒体缓存
+            <ChevronRight class="end" />
+          </button>
           <button class="setting" @click="live.sync">
             {{ live.state.syncing ? '正在同步…' : '同步消息和通讯录' }}
           </button>

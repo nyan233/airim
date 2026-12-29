@@ -19,7 +19,7 @@ import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
 import { uploadAvatar } from './transfer'
-import { acquireDevice, forget, imageCache, resume, type Resume } from './vault'
+import { acquireDevice, forget, mediaCache, resume, type Resume } from './vault'
 
 function person(profile: Profile): Person {
   return {
@@ -82,7 +82,7 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
-    this.media = new MediaTransfer(this.core, (e) => this.actionError(e), imageCache(id))
+    this.media = new MediaTransfer(this.core, (e) => this.actionError(e), mediaCache(id))
     this.channel?.addEventListener('message', (e) => {
       if (!this.stopped && e.data === this.id) this.end('其他页面已退出或切换账号')
       if (!this.stopped && e.data?.take === this.id) this.end('会话已转到另一个标签页')

@@ -3,7 +3,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { Download, RotateCw, Image } from '@lucide/vue'
 import MediaProgressRing from './MediaProgressRing.vue'
 import { workspace } from './context'
-import { fileSize, type Message, type Chat, type Attachment } from './chat'
+import { fileSize, releaseThumbnail, type Message, type Chat, type Attachment } from './chat'
 
 const props = defineProps<{ chat: Chat; row: Message; compact?: boolean }>()
 const emit = defineEmits<{ preview: [file: Attachment]; resized: []; menu: [event: PointerEvent] }>()
@@ -45,7 +45,7 @@ onUnmounted(() => {
   cancelPress()
 })
 watch(
-  () => [visible.value, props.row.remoteId],
+  () => [visible.value, props.row.remoteId, file.value?.downloaded],
   () => {
     if (visible.value && props.row.remoteId) void live?.media.load(props.chat, props.row)
   },
@@ -64,7 +64,7 @@ function invalidImage(event: Event) {
   if (!item || item.removed) return
   const failed = (event.target as HTMLImageElement).currentSrc
   if (failed === item.thumbnailUrl || !item.url) {
-    item.thumbnailUrl = undefined
+    releaseThumbnail(item)
     return
   }
   URL.revokeObjectURL(item.url)
@@ -102,6 +102,7 @@ const label = computed(() => {
     >
       <img
         v-if="file.url || file.thumbnailUrl"
+        :class="{ thumbnail: !file.url }"
         :src="file.url || file.thumbnailUrl"
         :alt="file.name"
         referrerpolicy="no-referrer"

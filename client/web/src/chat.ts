@@ -23,6 +23,8 @@ export interface Attachment {
   size: number
   url: string
   thumbnailUrl?: string
+  downloaded?: boolean
+  mediaKind?: 'audio' | 'video'
   image: boolean
   file?: File
   requestId?: string
@@ -33,11 +35,16 @@ export interface Attachment {
   removed?: boolean
 }
 
+export function releaseThumbnail(file: Attachment) {
+  if (file.thumbnailUrl?.startsWith('blob:')) URL.revokeObjectURL(file.thumbnailUrl)
+  file.thumbnailUrl = undefined
+}
+
 export function release(file?: Attachment) {
   if (!file) return
   if (file.url.startsWith('blob:')) URL.revokeObjectURL(file.url)
   file.url = ''
-  file.thumbnailUrl = undefined
+  releaseThumbnail(file)
   file.file = undefined
   file.removed = true
 }
@@ -106,6 +113,7 @@ export function portrait(id: string) {
 export function fileSize(bytes: number) {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 ** 2) return Math.round(bytes / 1024) + ' KB'
+  if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(2) + ' GB'
   return (bytes / 1024 ** 2).toFixed(1) + ' MB'
 }
 
