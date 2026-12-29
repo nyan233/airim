@@ -19,7 +19,7 @@ func (s *Server) profiles(ctx context.Context, ids []int64) map[int64]*user.Prof
 	if len(ids) == 0 {
 		return result
 	}
-	call, cancel := context.WithTimeout(ctx, 2*time.Second)
+	call, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
 	page, err := s.users.BatchGetPublicProfiles(call, &user.BatchProfilesRequest{UserIds: ids})
 	if err == nil {
