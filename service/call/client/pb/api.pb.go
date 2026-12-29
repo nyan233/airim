@@ -889,6 +889,7 @@ type TrackState struct {
 	SendingAudio  *bool                  `protobuf:"varint,3,opt,name=sending_audio,json=sendingAudio,proto3,oneof" json:"sending_audio,omitempty"`
 	SendingVideo  *bool                  `protobuf:"varint,4,opt,name=sending_video,json=sendingVideo,proto3,oneof" json:"sending_video,omitempty"`
 	Relayed       *bool                  `protobuf:"varint,5,opt,name=relayed,proto3,oneof" json:"relayed,omitempty"`
+	VideoStalled  bool                   `protobuf:"varint,6,opt,name=video_stalled,json=videoStalled,proto3" json:"video_stalled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -954,6 +955,13 @@ func (x *TrackState) GetSendingVideo() bool {
 func (x *TrackState) GetRelayed() bool {
 	if x != nil && x.Relayed != nil {
 		return *x.Relayed
+	}
+	return false
+}
+
+func (x *TrackState) GetVideoStalled() bool {
+	if x != nil {
+		return x.VideoStalled
 	}
 	return false
 }
@@ -1667,7 +1675,7 @@ const file_call_api_proto_rawDesc = "" +
 	"\tready_for\x18\b \x01(\tR\breadyFor\x12'\n" +
 	"\x0fcancel_recovery\x18\t \x01(\tR\x0ecancelRecovery\x12.\n" +
 	"\x06tracks\x18\n" +
-	" \x01(\v2\x16.airim.call.TrackStateR\x06tracks\"\xe4\x01\n" +
+	" \x01(\v2\x16.airim.call.TrackStateR\x06tracks\"\x89\x02\n" +
 	"\n" +
 	"TrackState\x12\x14\n" +
 	"\x05muted\x18\x01 \x01(\bR\x05muted\x12\x1d\n" +
@@ -1675,7 +1683,8 @@ const file_call_api_proto_rawDesc = "" +
 	"camera_off\x18\x02 \x01(\bR\tcameraOff\x12(\n" +
 	"\rsending_audio\x18\x03 \x01(\bH\x00R\fsendingAudio\x88\x01\x01\x12(\n" +
 	"\rsending_video\x18\x04 \x01(\bH\x01R\fsendingVideo\x88\x01\x01\x12\x1d\n" +
-	"\arelayed\x18\x05 \x01(\bH\x02R\arelayed\x88\x01\x01B\x10\n" +
+	"\arelayed\x18\x05 \x01(\bH\x02R\arelayed\x88\x01\x01\x12#\n" +
+	"\rvideo_stalled\x18\x06 \x01(\bR\fvideoStalledB\x10\n" +
 	"\x0e_sending_audioB\x10\n" +
 	"\x0e_sending_videoB\n" +
 	"\n" +

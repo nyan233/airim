@@ -907,6 +907,7 @@ class TrackState extends $pb.GeneratedMessage {
     $core.bool? sendingAudio,
     $core.bool? sendingVideo,
     $core.bool? relayed,
+    $core.bool? videoStalled,
   }) {
     final result = TrackState._();
     if (muted != null) result.muted = muted;
@@ -914,6 +915,7 @@ class TrackState extends $pb.GeneratedMessage {
     if (sendingAudio != null) result.sendingAudio = sendingAudio;
     if (sendingVideo != null) result.sendingVideo = sendingVideo;
     if (relayed != null) result.relayed = relayed;
+    if (videoStalled != null) result.videoStalled = videoStalled;
     return result;
   }
 
@@ -935,6 +937,7 @@ class TrackState extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'sendingAudio')
     ..aOB(4, _omitFieldNames ? '' : 'sendingVideo')
     ..aOB(5, _omitFieldNames ? '' : 'relayed')
+    ..aOB(6, _omitFieldNames ? '' : 'videoStalled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1001,6 +1004,15 @@ class TrackState extends $pb.GeneratedMessage {
   $core.bool hasRelayed() => $_has(4);
   @$pb.TagNumber(5)
   void clearRelayed() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get videoStalled => $_getBF(5);
+  @$pb.TagNumber(6)
+  set videoStalled($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasVideoStalled() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearVideoStalled() => $_clearField(6);
 }
 
 /// MQTT payload. No TURN credentials or session tokens on the notification channel.

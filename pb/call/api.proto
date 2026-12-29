@@ -119,6 +119,7 @@ message TrackState {
   optional bool sending_audio = 3;
   optional bool sending_video = 4;
   optional bool relayed = 5;
+  bool video_stalled = 6;
 }
 // MQTT payload. No TURN credentials or session tokens on the notification channel.
 message Update {
