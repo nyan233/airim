@@ -193,3 +193,42 @@ var tableForPushRetry = database.Table{
 }
 
 func (PushRetry) DatabaseTable() *database.Table { return &tableForPushRetry }
+
+type RevocationHead struct {
+	ConversationId int64
+	Seq            int64
+}
+
+var tableForRevocationHead = database.Table{
+	Name: "message_revocation_heads",
+	Columns: []database.Column{
+		{Name: "conversation_id", Field: "ConversationId", Type: "INTEGER", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "seq", Field: "Seq", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (RevocationHead) DatabaseTable() *database.Table { return &tableForRevocationHead }
+
+type Revocation struct {
+	Key            string
+	ConversationId int64
+	Seq            int64
+	MsgId          int64
+	RevokedAtMs    int64
+}
+
+var tableForRevocation = database.Table{
+	Name: "message_revocations",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "Key", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "conversation_id", Field: "ConversationId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "seq", Field: "Seq", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "msg_id", Field: "MsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "revoked_at_ms", Field: "RevokedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "message_revocation_seq", Columns: []string{"conversation_id", "seq"}, Unique: true},
+	},
+}
+
+func (Revocation) DatabaseTable() *database.Table { return &tableForRevocation }

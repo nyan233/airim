@@ -610,6 +610,9 @@ class ConversationState extends $pb.GeneratedMessage {
     $3.ReadState? ownRead,
     $3.ReadState? peerRead,
     $core.Iterable<$3.Block>? blocks,
+    $fixnum.Int64? revocationSeq,
+    $core.Iterable<$fixnum.Int64>? pendingStreamIds,
+    $fixnum.Int64? revocationCheckNextId,
   }) {
     final result = ConversationState._();
     if (peerId != null) result.peerId = peerId;
@@ -620,6 +623,11 @@ class ConversationState extends $pb.GeneratedMessage {
     if (ownRead != null) result.ownRead = ownRead;
     if (peerRead != null) result.peerRead = peerRead;
     if (blocks != null) result.blocks.addAll(blocks);
+    if (revocationSeq != null) result.revocationSeq = revocationSeq;
+    if (pendingStreamIds != null)
+      result.pendingStreamIds.addAll(pendingStreamIds);
+    if (revocationCheckNextId != null)
+      result.revocationCheckNextId = revocationCheckNextId;
     return result;
   }
 
@@ -648,6 +656,10 @@ class ConversationState extends $pb.GeneratedMessage {
         subBuilder: $3.ReadState.$_createMessage)
     ..pPM<$3.Block>(8, _omitFieldNames ? '' : 'blocks',
         subBuilder: $3.Block.$_createMessage)
+    ..aInt64(9, _omitFieldNames ? '' : 'revocationSeq')
+    ..p<$fixnum.Int64>(
+        10, _omitFieldNames ? '' : 'pendingStreamIds', $pb.PbFieldType.K6)
+    ..aInt64(11, _omitFieldNames ? '' : 'revocationCheckNextId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -735,6 +747,31 @@ class ConversationState extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(8)
   $pb.PbList<$3.Block> get blocks => $_getList(7);
+
+  /// Absent on snapshots that predate incremental revocation sync.
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get revocationSeq => $_getI64(8);
+  @$pb.TagNumber(9)
+  set revocationSeq($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasRevocationSeq() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearRevocationSeq() => $_clearField(9);
+
+  /// Only unfinished multi-block messages need periodic catch-up.
+  @$pb.TagNumber(10)
+  $pb.PbList<$fixnum.Int64> get pendingStreamIds => $_getList(9);
+
+  /// Resume a pre-upgrade cache check at this ID. Keep revocation_seq at the
+  /// head observed before the first batch so concurrent revocations replay.
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get revocationCheckNextId => $_getI64(10);
+  @$pb.TagNumber(11)
+  set revocationCheckNextId($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRevocationCheckNextId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRevocationCheckNextId() => $_clearField(11);
 }
 
 class PendingSend extends $pb.GeneratedMessage {

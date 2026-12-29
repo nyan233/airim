@@ -2160,12 +2160,15 @@ class CheckStatusRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? peerId,
     $core.Iterable<$fixnum.Int64>? msgIds,
     $core.String? groupId,
+    $fixnum.Int64? afterRevocationSeq,
   }) {
     final result = CheckStatusRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (peerId != null) result.peerId = peerId;
     if (msgIds != null) result.msgIds.addAll(msgIds);
     if (groupId != null) result.groupId = groupId;
+    if (afterRevocationSeq != null)
+      result.afterRevocationSeq = afterRevocationSeq;
     return result;
   }
 
@@ -2186,6 +2189,7 @@ class CheckStatusRequest extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'peerId')
     ..p<$fixnum.Int64>(3, _omitFieldNames ? '' : 'msgIds', $pb.PbFieldType.K6)
     ..aOS(4, _omitFieldNames ? '' : 'groupId')
+    ..aInt64(5, _omitFieldNames ? '' : 'afterRevocationSeq')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2239,16 +2243,28 @@ class CheckStatusRequest extends $pb.GeneratedMessage {
   $core.bool hasGroupId() => $_has(3);
   @$pb.TagNumber(4)
   void clearGroupId() => $_clearField(4);
+
+  /// Exclusive with msg_ids. Returns up to 100 revocations in commit order.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get afterRevocationSeq => $_getI64(4);
+  @$pb.TagNumber(5)
+  set afterRevocationSeq($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAfterRevocationSeq() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAfterRevocationSeq() => $_clearField(5);
 }
 
 class EntryStatus extends $pb.GeneratedMessage {
   factory EntryStatus({
     $fixnum.Int64? msgId,
     $fixnum.Int64? revokedAtMs,
+    $fixnum.Int64? revocationSeq,
   }) {
     final result = EntryStatus._();
     if (msgId != null) result.msgId = msgId;
     if (revokedAtMs != null) result.revokedAtMs = revokedAtMs;
+    if (revocationSeq != null) result.revocationSeq = revocationSeq;
     return result;
   }
 
@@ -2267,6 +2283,7 @@ class EntryStatus extends $pb.GeneratedMessage {
       createEmptyInstance: EntryStatus.$_createMessage)
     ..aInt64(1, _omitFieldNames ? '' : 'msgId')
     ..aInt64(2, _omitFieldNames ? '' : 'revokedAtMs')
+    ..aInt64(3, _omitFieldNames ? '' : 'revocationSeq')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2308,6 +2325,16 @@ class EntryStatus extends $pb.GeneratedMessage {
   $core.bool hasRevokedAtMs() => $_has(1);
   @$pb.TagNumber(2)
   void clearRevokedAtMs() => $_clearField(2);
+
+  /// Only populated for incremental CheckStatus pages.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get revocationSeq => $_getI64(2);
+  @$pb.TagNumber(3)
+  set revocationSeq($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRevocationSeq() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRevocationSeq() => $_clearField(3);
 }
 
 class StatusResponse extends $pb.GeneratedMessage {
@@ -2798,6 +2825,7 @@ class Conversation extends $pb.GeneratedMessage {
     $fixnum.Int64? syncedThrough,
     ReadState? ownRead,
     $core.String? groupId,
+    $fixnum.Int64? latestRevocationSeq,
   }) {
     final result = Conversation._();
     if (id != null) result.id = id;
@@ -2806,6 +2834,8 @@ class Conversation extends $pb.GeneratedMessage {
     if (syncedThrough != null) result.syncedThrough = syncedThrough;
     if (ownRead != null) result.ownRead = ownRead;
     if (groupId != null) result.groupId = groupId;
+    if (latestRevocationSeq != null)
+      result.latestRevocationSeq = latestRevocationSeq;
     return result;
   }
 
@@ -2829,6 +2859,7 @@ class Conversation extends $pb.GeneratedMessage {
     ..aOM<ReadState>(5, _omitFieldNames ? '' : 'ownRead',
         subBuilder: ReadState.$_createMessage)
     ..aOS(6, _omitFieldNames ? '' : 'groupId')
+    ..aInt64(7, _omitFieldNames ? '' : 'latestRevocationSeq')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2908,6 +2939,16 @@ class Conversation extends $pb.GeneratedMessage {
   $core.bool hasGroupId() => $_has(5);
   @$pb.TagNumber(6)
   void clearGroupId() => $_clearField(6);
+
+  /// Independent of latest_msg_id. Absent on servers without a revocation log.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get latestRevocationSeq => $_getI64(6);
+  @$pb.TagNumber(7)
+  set latestRevocationSeq($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLatestRevocationSeq() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLatestRevocationSeq() => $_clearField(7);
 }
 
 class ListResponse extends $pb.GeneratedMessage {
@@ -2996,11 +3037,13 @@ class ConversationUpdate extends $pb.GeneratedMessage {
     $fixnum.Int64? conversationId,
     $fixnum.Int64? peerId,
     $fixnum.Int64? lastMsgId,
+    $core.Iterable<Entry>? entries,
   }) {
     final result = ConversationUpdate._();
     if (conversationId != null) result.conversationId = conversationId;
     if (peerId != null) result.peerId = peerId;
     if (lastMsgId != null) result.lastMsgId = lastMsgId;
+    if (entries != null) result.entries.addAll(entries);
     return result;
   }
 
@@ -3020,6 +3063,8 @@ class ConversationUpdate extends $pb.GeneratedMessage {
     ..aInt64(1, _omitFieldNames ? '' : 'conversationId')
     ..aInt64(2, _omitFieldNames ? '' : 'peerId')
     ..aInt64(3, _omitFieldNames ? '' : 'lastMsgId')
+    ..pPM<Entry>(4, _omitFieldNames ? '' : 'entries',
+        subBuilder: Entry.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3070,6 +3115,11 @@ class ConversationUpdate extends $pb.GeneratedMessage {
   $core.bool hasLastMsgId() => $_has(2);
   @$pb.TagNumber(3)
   void clearLastMsgId() => $_clearField(3);
+
+  /// Optional committed entries for this device, sorted by msg_id.
+  /// The watermark alone never acknowledges delivery or closes a gap.
+  @$pb.TagNumber(4)
+  $pb.PbList<Entry> get entries => $_getList(3);
 }
 
 class NotificationHint extends $pb.GeneratedMessage {
@@ -3080,6 +3130,7 @@ class NotificationHint extends $pb.GeneratedMessage {
     $fixnum.Int64? blockId,
     $core.Iterable<ConversationUpdate>? updates,
     $core.String? excludeDeviceId,
+    $core.Iterable<Entry>? entries,
   }) {
     final result = NotificationHint._();
     if (peerId != null) result.peerId = peerId;
@@ -3088,6 +3139,7 @@ class NotificationHint extends $pb.GeneratedMessage {
     if (blockId != null) result.blockId = blockId;
     if (updates != null) result.updates.addAll(updates);
     if (excludeDeviceId != null) result.excludeDeviceId = excludeDeviceId;
+    if (entries != null) result.entries.addAll(entries);
     return result;
   }
 
@@ -3111,6 +3163,8 @@ class NotificationHint extends $pb.GeneratedMessage {
     ..pPM<ConversationUpdate>(5, _omitFieldNames ? '' : 'updates',
         subBuilder: ConversationUpdate.$_createMessage)
     ..aOS(6, _omitFieldNames ? '' : 'excludeDeviceId')
+    ..pPM<Entry>(7, _omitFieldNames ? '' : 'entries',
+        subBuilder: Entry.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3135,7 +3189,7 @@ class NotificationHint extends $pb.GeneratedMessage {
           NotificationHint.$_createMessage);
   static NotificationHint? _defaultInstance;
 
-  /// Legacy fields identify the first update. Group and other events are unchanged.
+  /// Legacy fields identify the first update.
   @$pb.TagNumber(1)
   $fixnum.Int64 get peerId => $_getI64(0);
   @$pb.TagNumber(1)
@@ -3184,6 +3238,10 @@ class NotificationHint extends $pb.GeneratedMessage {
   $core.bool hasExcludeDeviceId() => $_has(5);
   @$pb.TagNumber(6)
   void clearExcludeDeviceId() => $_clearField(6);
+
+  /// Group message.new entries. Private entries belong to their update.
+  @$pb.TagNumber(7)
+  $pb.PbList<Entry> get entries => $_getList(6);
 }
 
 class ListGroupConversationsRequest extends $pb.GeneratedMessage {

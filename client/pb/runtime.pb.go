@@ -553,8 +553,15 @@ type ConversationState struct {
 	OwnRead         *message.ReadState     `protobuf:"bytes,6,opt,name=own_read,json=ownRead,proto3" json:"own_read,omitempty"`
 	PeerRead        *message.ReadState     `protobuf:"bytes,7,opt,name=peer_read,json=peerRead,proto3" json:"peer_read,omitempty"`
 	Blocks          []*message.Block       `protobuf:"bytes,8,rep,name=blocks,proto3" json:"blocks,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Absent on snapshots that predate incremental revocation sync.
+	RevocationSeq *int64 `protobuf:"varint,9,opt,name=revocation_seq,json=revocationSeq,proto3,oneof" json:"revocation_seq,omitempty"`
+	// Only unfinished multi-block messages need periodic catch-up.
+	PendingStreamIds []int64 `protobuf:"varint,10,rep,packed,name=pending_stream_ids,json=pendingStreamIds,proto3" json:"pending_stream_ids,omitempty"`
+	// Resume a pre-upgrade cache check at this ID. Keep revocation_seq at the
+	// head observed before the first batch so concurrent revocations replay.
+	RevocationCheckNextId int64 `protobuf:"varint,11,opt,name=revocation_check_next_id,json=revocationCheckNextId,proto3" json:"revocation_check_next_id,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ConversationState) Reset() {
@@ -641,6 +648,27 @@ func (x *ConversationState) GetBlocks() []*message.Block {
 		return x.Blocks
 	}
 	return nil
+}
+
+func (x *ConversationState) GetRevocationSeq() int64 {
+	if x != nil && x.RevocationSeq != nil {
+		return *x.RevocationSeq
+	}
+	return 0
+}
+
+func (x *ConversationState) GetPendingStreamIds() []int64 {
+	if x != nil {
+		return x.PendingStreamIds
+	}
+	return nil
+}
+
+func (x *ConversationState) GetRevocationCheckNextId() int64 {
+	if x != nil {
+		return x.RevocationCheckNextId
+	}
+	return 0
 }
 
 type PendingSend struct {
@@ -954,7 +982,7 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x11GreetingDismissal\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\x03R\aownerId\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12/\n" +
-	"\x13application_version\x18\x03 \x01(\x03R\x12applicationVersion\"\xd6\x02\n" +
+	"\x13application_version\x18\x03 \x01(\x03R\x12applicationVersion\"\xfc\x03\n" +
 	"\x11ConversationState\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x16\n" +
@@ -963,7 +991,12 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\bmessages\x18\x05 \x03(\v2\x14.airim.message.EntryR\bmessages\x123\n" +
 	"\bown_read\x18\x06 \x01(\v2\x18.airim.message.ReadStateR\aownRead\x125\n" +
 	"\tpeer_read\x18\a \x01(\v2\x18.airim.message.ReadStateR\bpeerRead\x12,\n" +
-	"\x06blocks\x18\b \x03(\v2\x14.airim.message.BlockR\x06blocks\"\xcd\x01\n" +
+	"\x06blocks\x18\b \x03(\v2\x14.airim.message.BlockR\x06blocks\x12*\n" +
+	"\x0erevocation_seq\x18\t \x01(\x03H\x00R\rrevocationSeq\x88\x01\x01\x12,\n" +
+	"\x12pending_stream_ids\x18\n" +
+	" \x03(\x03R\x10pendingStreamIds\x127\n" +
+	"\x18revocation_check_next_id\x18\v \x01(\x03R\x15revocationCheckNextIdB\x11\n" +
+	"\x0f_revocation_seq\"\xcd\x01\n" +
 	"\vPendingSend\x12\"\n" +
 	"\rclient_msg_id\x18\x01 \x01(\tR\vclientMsgId\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x19\n" +
@@ -1082,6 +1115,7 @@ func file_client_runtime_proto_init() {
 		return
 	}
 	file_client_protocol_proto_init()
+	file_client_runtime_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

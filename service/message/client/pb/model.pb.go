@@ -639,6 +639,134 @@ func (x *ModelPushRetry) GetPayload() []byte {
 	return nil
 }
 
+type ModelRevocationHead struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ConversationId int64                  `protobuf:"varint,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	Seq            int64                  `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ModelRevocationHead) Reset() {
+	*x = ModelRevocationHead{}
+	mi := &file_message_model_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelRevocationHead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelRevocationHead) ProtoMessage() {}
+
+func (x *ModelRevocationHead) ProtoReflect() protoreflect.Message {
+	mi := &file_message_model_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelRevocationHead.ProtoReflect.Descriptor instead.
+func (*ModelRevocationHead) Descriptor() ([]byte, []int) {
+	return file_message_model_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ModelRevocationHead) GetConversationId() int64 {
+	if x != nil {
+		return x.ConversationId
+	}
+	return 0
+}
+
+func (x *ModelRevocationHead) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+type ModelRevocation struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Key            string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	ConversationId int64                  `protobuf:"varint,2,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	Seq            int64                  `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
+	MsgId          int64                  `protobuf:"varint,4,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	RevokedAtMs    int64                  `protobuf:"varint,5,opt,name=revoked_at_ms,json=revokedAtMs,proto3" json:"revoked_at_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ModelRevocation) Reset() {
+	*x = ModelRevocation{}
+	mi := &file_message_model_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelRevocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelRevocation) ProtoMessage() {}
+
+func (x *ModelRevocation) ProtoReflect() protoreflect.Message {
+	mi := &file_message_model_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelRevocation.ProtoReflect.Descriptor instead.
+func (*ModelRevocation) Descriptor() ([]byte, []int) {
+	return file_message_model_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ModelRevocation) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ModelRevocation) GetConversationId() int64 {
+	if x != nil {
+		return x.ConversationId
+	}
+	return 0
+}
+
+func (x *ModelRevocation) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ModelRevocation) GetMsgId() int64 {
+	if x != nil {
+		return x.MsgId
+	}
+	return 0
+}
+
+func (x *ModelRevocation) GetRevokedAtMs() int64 {
+	if x != nil {
+		return x.RevokedAtMs
+	}
+	return 0
+}
+
 var File_message_model_proto protoreflect.FileDescriptor
 
 const file_message_model_proto_rawDesc = "" +
@@ -773,7 +901,27 @@ const file_message_model_proto_rawDesc = "" +
 	"\x02id\x18\x01R\x02id\x12'\n" +
 	"\apayload\x18\x02 \x01(\fB\r\xda\xf3\x18\t\n" +
 	"\apayloadR\apayload:\x18\xd2\xf3\x18\x14\n" +
-	"\x12message_push_retryB7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
+	"\x12message_push_retry\"\x94\x01\n" +
+	"\x13ModelRevocationHead\x12@\n" +
+	"\x0fconversation_id\x18\x01 \x01(\x03B\x17\xda\xf3\x18\x13\n" +
+	"\x0fconversation_id\x18\x01R\x0econversationId\x12\x1b\n" +
+	"\x03seq\x18\x02 \x01(\x03B\t\xda\xf3\x18\x05\n" +
+	"\x03seqR\x03seq:\x1e\xd2\xf3\x18\x1a\n" +
+	"\x18message_revocation_heads\"\xbf\x02\n" +
+	"\x0fModelRevocation\x12$\n" +
+	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
+	"\n" +
+	"record_key\x18\x01R\x03key\x12>\n" +
+	"\x0fconversation_id\x18\x02 \x01(\x03B\x15\xda\xf3\x18\x11\n" +
+	"\x0fconversation_idR\x0econversationId\x12\x1b\n" +
+	"\x03seq\x18\x03 \x01(\x03B\t\xda\xf3\x18\x05\n" +
+	"\x03seqR\x03seq\x12#\n" +
+	"\x06msg_id\x18\x04 \x01(\x03B\f\xda\xf3\x18\b\n" +
+	"\x06msg_idR\x05msgId\x127\n" +
+	"\rrevoked_at_ms\x18\x05 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rrevoked_at_msR\vrevokedAtMs:K\xd2\xf3\x18G\n" +
+	"\x13message_revocations\x120\n" +
+	"\x16message_revocation_seq\x12\x0fconversation_id\x12\x03seq\x18\x01B7Z5github.com/nyan233/airim/service/message/client/pb;pbb\x06proto3"
 
 var (
 	file_message_model_proto_rawDescOnce sync.Once
@@ -787,16 +935,18 @@ func file_message_model_proto_rawDescGZIP() []byte {
 	return file_message_model_proto_rawDescData
 }
 
-var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_message_model_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_message_model_proto_goTypes = []any{
-	(*ModelConversation)(nil), // 0: airim.message.ModelConversation
-	(*ModelMeta)(nil),         // 1: airim.message.ModelMeta
-	(*ModelPayload)(nil),      // 2: airim.message.ModelPayload
-	(*ModelGroupStream)(nil),  // 3: airim.message.ModelGroupStream
-	(*ModelCursor)(nil),       // 4: airim.message.ModelCursor
-	(*ModelRead)(nil),         // 5: airim.message.ModelRead
-	(*ModelBlock)(nil),        // 6: airim.message.ModelBlock
-	(*ModelPushRetry)(nil),    // 7: airim.message.ModelPushRetry
+	(*ModelConversation)(nil),   // 0: airim.message.ModelConversation
+	(*ModelMeta)(nil),           // 1: airim.message.ModelMeta
+	(*ModelPayload)(nil),        // 2: airim.message.ModelPayload
+	(*ModelGroupStream)(nil),    // 3: airim.message.ModelGroupStream
+	(*ModelCursor)(nil),         // 4: airim.message.ModelCursor
+	(*ModelRead)(nil),           // 5: airim.message.ModelRead
+	(*ModelBlock)(nil),          // 6: airim.message.ModelBlock
+	(*ModelPushRetry)(nil),      // 7: airim.message.ModelPushRetry
+	(*ModelRevocationHead)(nil), // 8: airim.message.ModelRevocationHead
+	(*ModelRevocation)(nil),     // 9: airim.message.ModelRevocation
 }
 var file_message_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -817,7 +967,7 @@ func file_message_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_message_model_proto_rawDesc), len(file_message_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1772,13 +1772,15 @@ func (x *CursorResponse) GetSyncedThrough() int64 {
 }
 
 type CheckStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	PeerId        int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
-	MsgIds        []int64                `protobuf:"varint,3,rep,packed,name=msg_ids,json=msgIds,proto3" json:"msg_ids,omitempty"`
-	GroupId       string                 `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	PeerId       int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	MsgIds       []int64                `protobuf:"varint,3,rep,packed,name=msg_ids,json=msgIds,proto3" json:"msg_ids,omitempty"`
+	GroupId      string                 `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Exclusive with msg_ids. Returns up to 100 revocations in commit order.
+	AfterRevocationSeq *int64 `protobuf:"varint,5,opt,name=after_revocation_seq,json=afterRevocationSeq,proto3,oneof" json:"after_revocation_seq,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CheckStatusRequest) Reset() {
@@ -1839,10 +1841,19 @@ func (x *CheckStatusRequest) GetGroupId() string {
 	return ""
 }
 
+func (x *CheckStatusRequest) GetAfterRevocationSeq() int64 {
+	if x != nil && x.AfterRevocationSeq != nil {
+		return *x.AfterRevocationSeq
+	}
+	return 0
+}
+
 type EntryStatus struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MsgId         int64                  `protobuf:"varint,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
-	RevokedAtMs   int64                  `protobuf:"varint,2,opt,name=revoked_at_ms,json=revokedAtMs,proto3" json:"revoked_at_ms,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	MsgId       int64                  `protobuf:"varint,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	RevokedAtMs int64                  `protobuf:"varint,2,opt,name=revoked_at_ms,json=revokedAtMs,proto3" json:"revoked_at_ms,omitempty"`
+	// Only populated for incremental CheckStatus pages.
+	RevocationSeq int64 `protobuf:"varint,3,opt,name=revocation_seq,json=revocationSeq,proto3" json:"revocation_seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1887,6 +1898,13 @@ func (x *EntryStatus) GetMsgId() int64 {
 func (x *EntryStatus) GetRevokedAtMs() int64 {
 	if x != nil {
 		return x.RevokedAtMs
+	}
+	return 0
+}
+
+func (x *EntryStatus) GetRevocationSeq() int64 {
+	if x != nil {
+		return x.RevocationSeq
 	}
 	return 0
 }
@@ -2259,8 +2277,10 @@ type Conversation struct {
 	SyncedThrough int64                  `protobuf:"varint,4,opt,name=synced_through,json=syncedThrough,proto3" json:"synced_through,omitempty"`
 	OwnRead       *ReadState             `protobuf:"bytes,5,opt,name=own_read,json=ownRead,proto3" json:"own_read,omitempty"`
 	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Independent of latest_msg_id. Absent on servers without a revocation log.
+	LatestRevocationSeq *int64 `protobuf:"varint,7,opt,name=latest_revocation_seq,json=latestRevocationSeq,proto3,oneof" json:"latest_revocation_seq,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
@@ -2335,6 +2355,13 @@ func (x *Conversation) GetGroupId() string {
 	return ""
 }
 
+func (x *Conversation) GetLatestRevocationSeq() int64 {
+	if x != nil && x.LatestRevocationSeq != nil {
+		return *x.LatestRevocationSeq
+	}
+	return 0
+}
+
 type ListResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Status             *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -2401,8 +2428,11 @@ type ConversationUpdate struct {
 	ConversationId int64                  `protobuf:"varint,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	PeerId         int64                  `protobuf:"varint,2,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	LastMsgId      int64                  `protobuf:"varint,3,opt,name=last_msg_id,json=lastMsgId,proto3" json:"last_msg_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional committed entries for this device, sorted by msg_id.
+	// The watermark alone never acknowledges delivery or closes a gap.
+	Entries       []*Entry `protobuf:"bytes,4,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConversationUpdate) Reset() {
@@ -2456,9 +2486,16 @@ func (x *ConversationUpdate) GetLastMsgId() int64 {
 	return 0
 }
 
+func (x *ConversationUpdate) GetEntries() []*Entry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 type NotificationHint struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Legacy fields identify the first update. Group and other events are unchanged.
+	// Legacy fields identify the first update.
 	PeerId  int64                 `protobuf:"varint,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
 	MsgId   int64                 `protobuf:"varint,2,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
 	GroupId string                `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
@@ -2466,8 +2503,10 @@ type NotificationHint struct {
 	Updates []*ConversationUpdate `protobuf:"bytes,5,rep,name=updates,proto3" json:"updates,omitempty"`
 	// Internal message.new routing only. Never included in an MQTT payload.
 	ExcludeDeviceId string `protobuf:"bytes,6,opt,name=exclude_device_id,json=excludeDeviceId,proto3" json:"exclude_device_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Group message.new entries. Private entries belong to their update.
+	Entries       []*Entry `protobuf:"bytes,7,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NotificationHint) Reset() {
@@ -2540,6 +2579,13 @@ func (x *NotificationHint) GetExcludeDeviceId() string {
 		return x.ExcludeDeviceId
 	}
 	return ""
+}
+
+func (x *NotificationHint) GetEntries() []*Entry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
 }
 
 type ListGroupConversationsRequest struct {
@@ -3062,15 +3108,18 @@ const file_message_api_proto_rawDesc = "" +
 	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"e\n" +
 	"\x0eCursorResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12%\n" +
-	"\x0esynced_through\x18\x02 \x01(\x03R\rsyncedThrough\"\x86\x01\n" +
+	"\x0esynced_through\x18\x02 \x01(\x03R\rsyncedThrough\"\xd6\x01\n" +
 	"\x12CheckStatusRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x17\n" +
 	"\amsg_ids\x18\x03 \x03(\x03R\x06msgIds\x12\x19\n" +
-	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"H\n" +
+	"\bgroup_id\x18\x04 \x01(\tR\agroupId\x125\n" +
+	"\x14after_revocation_seq\x18\x05 \x01(\x03H\x00R\x12afterRevocationSeq\x88\x01\x01B\x17\n" +
+	"\x15_after_revocation_seq\"o\n" +
 	"\vEntryStatus\x12\x15\n" +
 	"\x06msg_id\x18\x01 \x01(\x03R\x05msgId\x12\"\n" +
-	"\rrevoked_at_ms\x18\x02 \x01(\x03R\vrevokedAtMs\"\x9a\x01\n" +
+	"\rrevoked_at_ms\x18\x02 \x01(\x03R\vrevokedAtMs\x12%\n" +
+	"\x0erevocation_seq\x18\x03 \x01(\x03R\rrevocationSeq\"\x9a\x01\n" +
 	"\x0eStatusResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x126\n" +
 	"\bmessages\x18\x02 \x03(\v2\x1a.airim.message.EntryStatusR\bmessages\x12\"\n" +
@@ -3094,29 +3143,33 @@ const file_message_api_proto_rawDesc = "" +
 	"\vListRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x122\n" +
 	"\x15after_conversation_id\x18\x02 \x01(\x03R\x13afterConversationId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xd2\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xa5\x02\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
 	"\rlatest_msg_id\x18\x03 \x01(\x03R\vlatestMsgId\x12%\n" +
 	"\x0esynced_through\x18\x04 \x01(\x03R\rsyncedThrough\x123\n" +
 	"\bown_read\x18\x05 \x01(\v2\x18.airim.message.ReadStateR\aownRead\x12\x19\n" +
-	"\bgroup_id\x18\x06 \x01(\tR\agroupId\"\xb1\x01\n" +
+	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x127\n" +
+	"\x15latest_revocation_seq\x18\a \x01(\x03H\x00R\x13latestRevocationSeq\x88\x01\x01B\x18\n" +
+	"\x16_latest_revocation_seq\"\xb1\x01\n" +
 	"\fListResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12A\n" +
 	"\rconversations\x18\x02 \x03(\v2\x1b.airim.message.ConversationR\rconversations\x120\n" +
-	"\x14next_conversation_id\x18\x03 \x01(\x03R\x12nextConversationId\"v\n" +
+	"\x14next_conversation_id\x18\x03 \x01(\x03R\x12nextConversationId\"\xa6\x01\n" +
 	"\x12ConversationUpdate\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\x03R\x0econversationId\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x1e\n" +
-	"\vlast_msg_id\x18\x03 \x01(\x03R\tlastMsgId\"\xf3\x01\n" +
+	"\vlast_msg_id\x18\x03 \x01(\x03R\tlastMsgId\x12.\n" +
+	"\aentries\x18\x04 \x03(\v2\x14.airim.message.EntryR\aentries\"\xa3\x02\n" +
 	"\x10NotificationHint\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x15\n" +
 	"\x06msg_id\x18\x02 \x01(\x03R\x05msgId\x12\x19\n" +
 	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12\x1e\n" +
 	"\bblock_id\x18\x04 \x01(\x03H\x00R\ablockId\x88\x01\x01\x12;\n" +
 	"\aupdates\x18\x05 \x03(\v2!.airim.message.ConversationUpdateR\aupdates\x12*\n" +
-	"\x11exclude_device_id\x18\x06 \x01(\tR\x0fexcludeDeviceIdB\v\n" +
+	"\x11exclude_device_id\x18\x06 \x01(\tR\x0fexcludeDeviceId\x12.\n" +
+	"\aentries\x18\a \x03(\v2\x14.airim.message.EntryR\aentriesB\v\n" +
 	"\t_block_id\"\x80\x01\n" +
 	"\x1dListGroupConversationsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
@@ -3272,19 +3325,21 @@ var file_message_api_proto_depIdxs = []int32{
 	31, // 29: airim.message.Conversation.own_read:type_name -> airim.message.ReadState
 	44, // 30: airim.message.ListResponse.status:type_name -> airim.common.Status
 	34, // 31: airim.message.ListResponse.conversations:type_name -> airim.message.Conversation
-	36, // 32: airim.message.NotificationHint.updates:type_name -> airim.message.ConversationUpdate
-	44, // 33: airim.message.ListGroupConversationsResponse.status:type_name -> airim.common.Status
-	34, // 34: airim.message.ListGroupConversationsResponse.conversations:type_name -> airim.message.Conversation
-	44, // 35: airim.message.BlockResponse.status:type_name -> airim.common.Status
-	1,  // 36: airim.message.Block.kind:type_name -> airim.message.Kind
-	11, // 37: airim.message.Block.content:type_name -> airim.message.MessageContent
-	44, // 38: airim.message.BlocksResponse.status:type_name -> airim.common.Status
-	42, // 39: airim.message.BlocksResponse.blocks:type_name -> airim.message.Block
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	12, // 32: airim.message.ConversationUpdate.entries:type_name -> airim.message.Entry
+	36, // 33: airim.message.NotificationHint.updates:type_name -> airim.message.ConversationUpdate
+	12, // 34: airim.message.NotificationHint.entries:type_name -> airim.message.Entry
+	44, // 35: airim.message.ListGroupConversationsResponse.status:type_name -> airim.common.Status
+	34, // 36: airim.message.ListGroupConversationsResponse.conversations:type_name -> airim.message.Conversation
+	44, // 37: airim.message.BlockResponse.status:type_name -> airim.common.Status
+	1,  // 38: airim.message.Block.kind:type_name -> airim.message.Kind
+	11, // 39: airim.message.Block.content:type_name -> airim.message.MessageContent
+	44, // 40: airim.message.BlocksResponse.status:type_name -> airim.common.Status
+	42, // 41: airim.message.BlocksResponse.blocks:type_name -> airim.message.Block
+	42, // [42:42] is the sub-list for method output_type
+	42, // [42:42] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_message_api_proto_init() }
@@ -3302,6 +3357,8 @@ func file_message_api_proto_init() {
 		(*MessageContent_Call)(nil),
 	}
 	file_message_api_proto_msgTypes[15].OneofWrappers = []any{}
+	file_message_api_proto_msgTypes[24].OneofWrappers = []any{}
+	file_message_api_proto_msgTypes[32].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[35].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[39].OneofWrappers = []any{}
 	type x struct{}
