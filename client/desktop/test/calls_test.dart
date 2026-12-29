@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:airim_desktop/core/call_media.dart';
+import 'package:airim_desktop/core/call_health.dart';
 import 'package:airim_desktop/core/call_settings.dart';
 import 'package:airim_desktop/core/calls.dart';
 import 'package:airim_desktop/core/chat_model.dart';
@@ -171,7 +172,272 @@ class _Media extends WebRtcMedia {
   }
 }
 
+class _RecoveryCore extends _Core {
+  bool peerStalled = false;
+  bool loseAck = true;
+  int requests = 0;
+  final retries = <List<int>>[];
+  @override
+  Future<List<int>> invoke(String route, GeneratedMessage request) async {
+    if (request is SyncRequest && state != null) {
+      if (request.requestRecovery.isNotEmpty) {
+        requests++;
+        state!
+          ..recoveryId = request.requestRecovery
+          ..recoveryReady = true;
+      }
+      if (request.connected &&
+          request.generation > 1 &&
+          request.generation == state!.generation) {
+        state!
+          ..phase = Phase.CONNECTED
+          ..version = Int64(12);
+      }
+    }
+    if (request is SignalRequest &&
+        request.signal.kind == SignalKind.OFFER &&
+        request.signal.generation > 1) {
+      final sig = request.signal;
+      retries.add(sig.writeToBuffer());
+      state!
+        ..phase = Phase.CONNECTING
+        ..generation = sig.generation
+        ..version = Int64(6 + sig.generation)
+        ..recoveryId = ''
+        ..recoveryReady = false
+        ..rebuilt = sig.rebuild;
+      replay = [
+        Signal(
+          kind: SignalKind.ANSWER,
+          generation: sig.generation,
+          seq: 1,
+          sdp: 'test',
+        ),
+      ];
+      if (loseAck) {
+        loseAck = false;
+        throw TimeoutException('lost reply');
+      }
+    }
+    final data = await super.invoke(route, request);
+    if (request is SyncRequest && peerStalled) {
+      final response = CallResponse.fromBuffer(data);
+      response.update.peerTracks = TrackState(videoStalled: true);
+      return response.writeToBuffer();
+    }
+    return data;
+  }
+}
+
+class _RecoveringMedia extends _Media {
+  _RecoveringMedia(super.send, super.connection, super.refresh);
+  int frames = 0, packets = 0, restarts = 0, rebuilds = 0;
+  bool stoppedPath = false, stoppedVideo = false, needRebuild = false;
+  int videoRepairs = 0;
+  @override
+  Future<void> refreshVideoSender() async {
+    videoRepairs++;
+  }
+
+  @override
+  Future<List<StatsReport>> getStats() async {
+    if (!stoppedPath) {
+      packets += 20;
+      if (!stoppedVideo) frames += 10;
+    }
+    return [
+      StatsReport('in-a', 'inbound-rtp', 0, {
+        'kind': 'audio',
+        'packetsReceived': packets,
+      }),
+      StatsReport('in-v', 'inbound-rtp', 0, {
+        'kind': 'video',
+        'packetsReceived': frames,
+        'framesDecoded': frames,
+      }),
+    ];
+  }
+
+  @override
+  Future<void> offer({bool restart = false}) async {
+    if (restart) restarts++;
+    await super.offer(restart: restart);
+  }
+
+  @override
+  Future<void> rebuild(List<IceServer> servers) async {
+    rebuilds++;
+  }
+
+  @override
+  Future<bool> isConnected() async => !stoppedPath;
+  @override
+  Future<void> receive(Signal s) async {
+    await super.receive(s);
+    if (s.generation > 1 && (!needRebuild || s.generation == 3)) {
+      stoppedPath = false;
+    }
+  }
+}
+
 void main() {
+  test(
+    'voice detects confirmed lost RTP but respects silence, missing samples and stream replacement',
+    () {
+      final h = CallHealth();
+      void sample(int tick, int packets, int ssrc) => h.sample([
+        StatsReport('audio', 'inbound-rtp', tick.toDouble(), {
+          'kind': 'audio',
+          'ssrc': ssrc,
+          'packetsReceived': packets,
+        }),
+      ], tick);
+      final peer = TrackState(sendingAudio: true);
+      bool lost() => h.lostPath(peer, video: false, changedNetwork: false);
+      for (var n = 0; n <= 6; n++) {
+        sample(n, 40, 1);
+      }
+      expect(lost(), isTrue);
+      peer.muted = true;
+      expect(lost(), isFalse);
+      peer.muted = false;
+      peer.sendingAudio = false;
+      expect(lost(), isFalse);
+      peer.sendingAudio = true;
+      sample(7, 0, 2);
+      expect(lost(), isFalse);
+      h.sample([], 8);
+      sample(21, 0, 2);
+      expect(lost(), isFalse);
+    },
+  );
+  test('restart requires both new ICE attributes and TURN is UDP-only', () {
+    const sdp = 'a=ice-ufrag:x\r\na=ice-pwd:p\r\n';
+    expect(newIceCredentials(sdp, sdp), isFalse);
+    expect(newIceCredentials(sdp, sdp.replaceFirst(':x', ':y')), isFalse);
+    expect(newIceCredentials(sdp, 'a=ice-ufrag:y\na=ice-pwd:q\n'), isTrue);
+    final config = peerConfiguration([
+      IceServer(
+        urls: [
+          'turn:a?transport=tcp',
+          'turns:b',
+          'turn:c?transport=udp',
+          'stun:d',
+        ],
+      ),
+    ]);
+    expect(config['iceServers'].toString(), contains('transport=udp'));
+    expect(config['iceServers'].toString(), isNot(contains('tcp')));
+    expect(config['tcpCandidatePolicy'], 'disabled');
+  });
+  for (final rebuild in [false, true]) {
+    testWidgets(
+      'frozen RTP without failed recovers with lost offer ack, rebuild=$rebuild',
+      (tester) async {
+        final core = _RecoveryCore();
+        late _RecoveringMedia media;
+        final ctl = CallController(
+          core,
+          createMedia: (a, b, c) => media = _RecoveringMedia(a, b, c),
+        );
+        addTearDown(() async {
+          ctl.dispose();
+          await core.close();
+        });
+        ctl.bind(Int64.ONE, 'session');
+        await tester.pump();
+        await ctl.dial(Int64(2), true);
+        core.state = _call(Phase.CONNECTING)..recoverySupported = true;
+        ctl.event('call.accepted', Update(call: core.state).writeToBuffer());
+        await tester.pump();
+        core.state = _call(Phase.CONNECTED)
+          ..recoverySupported = true
+          ..connectedAtMs = Int64(1);
+        core.replay = [
+          Signal(kind: SignalKind.ANSWER, seq: 1, generation: 1, sdp: 'answer'),
+        ];
+        media.connection(true);
+        Future<void> tick(int n) async {
+          for (var i = 0; i < n; i++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
+        }
+
+        await tick(4);
+        expect(media.frames, greaterThan(0));
+        core.peerStalled = true;
+        ctl.sync();
+        await tester.pump();
+        ctl.sync();
+        await tester.pump();
+        expect(media.videoRepairs, 1);
+        core.peerStalled = false;
+        media.stoppedVideo = true;
+        await tick(7);
+        expect(ctl.videoStalled, isTrue);
+        expect(core.requests, 0);
+        media.stoppedVideo = false;
+        await tick(3);
+        expect(ctl.videoStalled, isFalse);
+        final before = media.frames;
+        media
+          ..needRebuild = rebuild
+          ..stoppedPath = true;
+        ctl.toggleMic();
+        ctl.toggleVideo();
+        ctl.networkChanged();
+        await tick(7);
+        expect(ctl.reconnecting, isTrue);
+        await tick(rebuild ? 17 : 7);
+        expect(media.frames, greaterThan(before));
+        expect(media.restarts, 1);
+        expect(media.rebuilds, rebuild ? 1 : 0);
+        expect(core.retries[0], core.retries[1]);
+        expect(ctl.reconnecting, isFalse);
+        expect(ctl.current?.phase, Phase.CONNECTED);
+        expect(ctl.muted && ctl.cameraOff, isTrue);
+        expect(core.routes.where((s) => s == 'call/Invite'), hasLength(1));
+        await ctl.end();
+        expect(media.stopped, isTrue);
+      },
+    );
+  }
+  testWidgets(
+    'callee requests repair after disconnection and hangup cancels all work',
+    (tester) async {
+      final core = _RecoveryCore();
+      late _RecoveringMedia media;
+      final ctl = CallController(
+        core,
+        createMedia: (a, b, c) => media = _RecoveringMedia(a, b, c),
+      );
+      ctl.bind(Int64(2), 'session');
+      await tester.pump();
+      core.state = _call(Phase.RINGING);
+      ctl.event('call.invite', Update(call: core.state).writeToBuffer());
+      await tester.pump();
+      await ctl.accept();
+      core.state = _call(Phase.CONNECTED)
+        ..recoverySupported = true
+        ..connectedAtMs = Int64(1);
+      core.replay = [
+        Signal(kind: SignalKind.OFFER, generation: 1, seq: 1, sdp: 'test'),
+      ];
+      media.connection(true);
+      await tester.pump();
+      media.stoppedPath = true;
+      media.onDisconnected!();
+      await tester.pump(const Duration(seconds: 3));
+      expect(core.requests, greaterThan(0));
+      expect(media.restarts, 0);
+      await ctl.end();
+      await tester.pump(const Duration(seconds: 65));
+      expect(core.routes.last, 'call/Hangup');
+      expect(ctl.current, isNull);
+      ctl.dispose();
+      await core.close();
+    },
+  );
   for (final size in [
     const Size(320, 640),
     const Size(640, 280),

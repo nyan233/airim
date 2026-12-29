@@ -128,6 +128,8 @@
   "callWaiting": "Waiting for an answer…",
   "callIncoming": "Incoming call",
   "callConnecting": "Connecting…",
+  "callReconnecting": "Reconnecting…",
+  "callVideoRecovering": "Restoring video, audio available",
   "callMute": "Mute",
   "callUnmute": "Unmute",
   "callVideoOff": "Turn camera off",

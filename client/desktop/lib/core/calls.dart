@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:protobuf/protobuf.dart';
 
 import '../generated/call/api.pb.dart';
+import 'call_health.dart';
 import 'call_media.dart';
 import 'call_settings.dart';
 import 'media_transfers.dart' show newMessageId;
 import 'native_core.dart';
+
+part 'call_recovery.dart';
 
 enum CallNotice {
   unavailable,
@@ -35,6 +39,17 @@ class CallController extends ChangeNotifier {
   CallMedia? media;
   bool muted = false, cameraOff = false, waiting = false;
   bool mediaReady = false, switchFailed = false;
+  bool reconnecting = false, videoStalled = false;
+  CallHealth _health = CallHealth();
+  TrackState? _peerTracks;
+  final _outbox = <Signal>[];
+  Timer? _monitor, _fallback, _deadline;
+  StreamSubscription<dynamic>? _network;
+  int? _disconnectedAt;
+  int _lastVideoRepair = -30;
+  int _networkUntil = -1, _healthy = 0, _lastRebind = -30;
+  bool _sampling = false, _rebuilding = false, _needsRebuild = false;
+  String _request = '', _cancel = '';
   bool _alive = true, _connected = false, _syncQueued = false;
   String? _consent;
   int _epoch = 0, _sent = 0, _received = 0, _generation = 1;
@@ -123,6 +138,7 @@ class CallController extends ChangeNotifier {
       peerId: target,
       video: video,
       requestId: newMessageId(),
+      recoverySupported: true,
     );
     return _run((epoch) async {
       final res = await _rpc('Invite', req, retry: true);
@@ -161,7 +177,11 @@ class CallController extends ChangeNotifier {
     _consent = current!.callId;
     _ring?.cancel();
     _refresh();
-    final req = ActionRequest(sessionToken: _token, callId: current!.callId);
+    final req = ActionRequest(
+      sessionToken: _token,
+      callId: current!.callId,
+      recoverySupported: true,
+    );
     return _run((epoch) async {
       final res = await _rpc('Accept', req, retry: true);
       if (!_valid(epoch)) {
@@ -218,7 +238,7 @@ class CallController extends ChangeNotifier {
   void event(String type, List<int> payload) {
     if (!_alive || _token.isEmpty) return;
     if (type == 'call.resync') {
-      sync();
+      networkChanged();
       return;
     }
     Update u;
@@ -231,6 +251,12 @@ class CallController extends ChangeNotifier {
     if (!u.hasCall() || u.call.callId.isEmpty) return;
     if (u.call.callerId != _me && u.call.calleeId != _me) return;
     if (_ended.contains(u.call.callId)) return;
+    if (type == 'call.video_stalled' &&
+        current?.callId == u.call.callId &&
+        u.call.generation == _generation) {
+      sync();
+      return;
+    }
     if (u.call.phase == Phase.ENDED || u.answeredElsewhere) {
       _remember(u.call.callId);
       if (current?.callId == u.call.callId) {
@@ -266,6 +292,9 @@ class CallController extends ChangeNotifier {
   }
 
   Future<void> _sync(int epoch) async {
+    final c = current;
+    final supported =
+        c?.recoverySupported == true && c?.phase == Phase.CONNECTED;
     final r = await _rpc(
       'Sync',
       SyncRequest(
@@ -274,11 +303,34 @@ class CallController extends ChangeNotifier {
         generation: _generation,
         afterSeq: _received,
         ringing: incoming,
-        connected: _connected,
+        connected: _connected && _received > 0 && _sent > 0,
+        tracks: mediaReady
+            ? (_health.tracks(muted, cameraOff)..videoStalled = videoStalled)
+            : null,
+        requestRecovery: supported ? _request : '',
+        readyFor: supported && _cancel.isEmpty ? c?.recoveryId : null,
+        cancelRecovery: supported ? _cancel : '',
       ),
     );
     if (!_valid(epoch) || !r.hasUpdate()) return;
+    if (r.update.hasPeerTracks()) _peerTracks = r.update.peerTracks;
+    if (_cancel.isNotEmpty && r.update.call.recoveryId != _cancel) _cancel = '';
     await _apply(epoch, r.update, servers: r.iceServers, fromSync: true);
+    if (!_valid(epoch) || current == null) return;
+    await _drainSignals(epoch);
+    if (_valid(epoch)) await _coordinate(epoch);
+    if (_valid(epoch) &&
+        !reconnecting &&
+        !cameraOff &&
+        current?.video == true &&
+        r.update.call.generation == _generation &&
+        r.update.peerTracks.videoStalled &&
+        current?.phase == Phase.CONNECTED &&
+        _monitor != null &&
+        _monitor!.tick - _lastVideoRepair >= 20) {
+      _lastVideoRepair = _monitor!.tick;
+      await media?.refreshVideoSender();
+    }
   }
 
   Future<void> _apply(
@@ -313,10 +365,13 @@ class CallController extends ChangeNotifier {
     }
     if (c.generation < _generation) return;
     if (c.generation > _generation) {
-      _generation = c.generation;
-      _sent = 0;
-      _received = 0;
-      _connected = false;
+      // MQTT has no refreshed TURN credentials. Sync replays the full new
+      // generation before an answerer starts collecting candidates.
+      if (!fromSync && mediaReady) {
+        sync();
+        return;
+      }
+      _switchGeneration(c.generation);
     }
     if (c.phase == Phase.RINGING &&
         c.expiresAtMs.toInt() <= DateTime.now().millisecondsSinceEpoch) {
@@ -325,6 +380,28 @@ class CallController extends ChangeNotifier {
     }
     if (servers != null) _servers = servers;
     current = c;
+    if (c.recoveryId.isNotEmpty && !fromSync) sync();
+    if (c.phase == Phase.CONNECTING && c.connectedAtMs != Int64.ZERO) {
+      _showRecovery();
+      if (origin && c.recoverySupported && !c.rebuilt && _fallback == null) {
+        _fallback = Timer(const Duration(seconds: 8), () {
+          if (!_valid(epoch) || current?.phase != Phase.CONNECTING) {
+            return;
+          }
+          // One side may already be receiving. Only the server knows when
+          // both legs completed this generation.
+          _needsRebuild = true;
+          sync();
+        });
+      }
+    }
+    if (c.phase == Phase.CONNECTED &&
+        c.generation == _generation &&
+        _connected &&
+        c.recoveryId.isEmpty &&
+        _request.isEmpty) {
+      _recovered();
+    }
     notice = null;
     waiting = false;
     _dismiss?.cancel();
@@ -349,7 +426,7 @@ class CallController extends ChangeNotifier {
         _ => 62,
       };
       // The local deadline also stops capture if HTTP and MQTT are both lost.
-      final timeout = c.phase == Phase.CONNECTED
+      final timeout = c.phase == Phase.CONNECTED && !reconnecting
           ? seconds * 1000
           : (c.expiresAtMs.toInt() -
                     DateTime.now().millisecondsSinceEpoch +
@@ -383,6 +460,7 @@ class CallController extends ChangeNotifier {
         await m.open(c.video, _servers, settings);
         if (!_valid(epoch)) return;
         mediaReady = true;
+        _startMonitor(epoch, m);
         _refresh();
         if (origin) await m.offer();
       } catch (_) {
@@ -397,6 +475,18 @@ class CallController extends ChangeNotifier {
         if (!fromSync) sync();
         return;
       }
+      if (sig.kind == SignalKind.OFFER && sig.generation > 1) {
+        if (sig.rebuild) {
+          await media!.rebuild(_servers);
+        } else {
+          try {
+            await media!.prepareIce(_servers);
+          } on RestartUnavailable {
+            // A fresh peer connection needs a matching rebuild offer.
+          }
+        }
+        if (!_valid(epoch)) return;
+      }
       await media!.receive(sig);
       if (!_valid(epoch)) return;
       _received = sig.seq;
@@ -410,46 +500,28 @@ class CallController extends ChangeNotifier {
   }
 
   void _send(Signal sig) {
-    final gen = _generation;
-    unawaited(
-      _run((epoch) async {
-        if (gen != _generation || current == null) return;
-        sig.generation = gen;
-        sig.seq = ++_sent;
-        final r = await _rpc(
-          'Signal',
-          SignalRequest(
-            sessionToken: _token,
-            callId: current!.callId,
-            signal: sig,
-          ),
-          retry: true,
-        );
-        if (_valid(epoch) && r.update.call.phase == Phase.ENDED) {
-          _clear(_result(r.update.call.reason));
-        }
-      }),
-    );
+    if (current == null) return;
+    sig.generation = _generation;
+    sig.seq = ++_sent;
+    if (sig.kind == SignalKind.OFFER && _rebuilding) sig.rebuild = true;
+    _outbox.add(sig);
+    if (_outbox.length == 1) unawaited(_run(_drainSignals));
   }
 
   void _connection(bool ok) {
-    _connected = ok;
+    final c = current;
+    if (c == null) return;
     if (ok) {
+      _disconnectedAt = null;
+      if (_generation > 1 && c.recoverySupported && reconnecting) return;
+      _connected = true;
       sync();
       return;
     }
-    if (origin && current?.phase == Phase.CONNECTED && _generation < 3) {
-      unawaited(
-        _run((epoch) async {
-          _generation++;
-          _sent = 0;
-          _received = 0;
-          await media!.offer(restart: true);
-        }),
-      );
-    } else if (!origin && current?.phase == Phase.CONNECTED) {
-      sync();
-    } else {
+    _connected = false;
+    if (c.phase == Phase.CONNECTED) {
+      _requestRecovery();
+    } else if (c.connectedAtMs == Int64.ZERO) {
       _abort(CallNotice.failed);
     }
   }
@@ -458,6 +530,7 @@ class CallController extends ChangeNotifier {
     if (!mediaReady) return;
     muted = !muted;
     media?.microphone(!muted);
+    sync();
     _refresh();
   }
 
@@ -465,6 +538,7 @@ class CallController extends ChangeNotifier {
     if (!mediaReady || current?.video != true) return;
     cameraOff = !cameraOff;
     media?.camera(!cameraOff);
+    sync();
     _refresh();
   }
 
@@ -495,6 +569,7 @@ class CallController extends ChangeNotifier {
   }
 
   void _clear([CallNotice? reason]) {
+    _stopMonitor();
     if (current != null) _remember(current!.callId);
     _epoch++;
     _pending = Future.value();

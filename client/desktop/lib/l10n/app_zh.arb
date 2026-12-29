@@ -126,6 +126,8 @@
   "callWaiting": "等待对方接听…",
   "callIncoming": "邀请你通话",
   "callConnecting": "正在连接…",
+  "callReconnecting": "网络不稳定，正在重连…",
+  "callVideoRecovering": "视频恢复中，语音可用",
   "callMute": "静音",
   "callUnmute": "取消静音",
   "callVideoOff": "关闭摄像头",
