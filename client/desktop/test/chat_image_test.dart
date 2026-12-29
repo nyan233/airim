@@ -453,6 +453,7 @@ void main() {
     await capture(t, 'chat-image-viewer');
     core.failDownload = true;
     await t.tap(find.text('查看原图'));
+    await _pumpUntil(t, () => find.text('附件下载不完整').evaluate().isNotEmpty);
     await t.pumpAndSettle();
     expect(find.text('附件下载不完整'), findsOneWidget);
     expect(find.text('查看原图'), findsOneWidget);
@@ -464,6 +465,7 @@ void main() {
     expect(find.text('撤回'), findsNothing);
     await capture(t, 'chat-image-menu');
     await t.tap(find.text('查看原图'));
+    await _pumpUntil(t, () => find.text('附件下载不完整').evaluate().isNotEmpty);
     await t.pumpAndSettle();
     expect(find.text('附件下载不完整'), findsOneWidget);
     expect(core.requests, 3);

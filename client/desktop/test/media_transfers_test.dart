@@ -15,6 +15,7 @@ import 'package:protobuf/protobuf.dart';
 const fileId = 'a_1234567890abcdef1234567890abcdef';
 
 class MediaCore implements ClientCore {
+  int gets = 0;
   bool corrupt = false;
   final reservations = <media.BeginUploadRequest>[];
   final frames = <int>[];
@@ -38,6 +39,7 @@ class MediaCore implements ClientCore {
   Future<void> close() async {}
   @override
   Future<List<int>> invoke(String route, GeneratedMessage request) async {
+    if (route == 'media/Get') gets++;
     if (!authorized) throw CoreException('media', 10002, 'forbidden');
     if (route == 'media/PreUpload') {
       final r = request as media.BeginUploadRequest;
@@ -99,6 +101,150 @@ class MediaCore implements ClientCore {
 }
 
 void main() {
+  for (final (kind, category, mime) in [
+    (msg.Kind.KIND_FILE, CacheKind.file, 'application/pdf'),
+    (msg.Kind.KIND_AUDIO, CacheKind.audio, 'audio/aac'),
+    (msg.Kind.KIND_VIDEO, CacheKind.video, 'video/mp4'),
+    (msg.Kind.KIND_FILE, CacheKind.video, 'video/mp4'),
+  ]) {
+    test(
+      'cached $kind ($mime) survives expiry and restart until cleared',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('airim-local-media-');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final core = MediaCore();
+        MediaTransfers open() =>
+            MediaTransfers(core, RuntimeState.new, () async => dir);
+        final conversation = ConversationState(groupId: 'group');
+        final entry = msg.Entry(
+          msgId: Int64.ONE,
+          kind: kind,
+          content: msg.MessageContent(
+            media: msg.MediaContent(resourceId: fileId),
+          ),
+        );
+        final item = Attachment(
+          resourceId: fileId,
+          filename: '录音和文件.bin',
+          mime: mime,
+          size: 3,
+          kind: kind,
+          durationMs: 2134,
+        );
+        await open().download(conversation, entry, item);
+        core.authorized = false;
+        final restarted = open();
+        final cached = await restarted.loadChatAttachment(
+          conversation,
+          entry,
+          onPreview: (_) => fail('preview'),
+          progress: (_) => fail('download'),
+        );
+        expect(cached.attachment.filename, item.filename);
+        expect(cached.attachment.durationMs, 2134);
+        final file = await restarted.download(
+          conversation,
+          entry,
+          cached.attachment,
+        );
+        expect(await file.readAsBytes(), [1, 2, 3]);
+        expect(core.gets, 1);
+        expect(core.reads, 1);
+        await restarted.cache.clear({category});
+        expect(await file.parent.list().isEmpty, isTrue);
+        await expectLater(
+          restarted.download(conversation, entry, cached.attachment),
+          throwsA(isA<CoreException>()),
+        );
+      },
+    );
+  }
+
+  test(
+    'old local downloads are indexed without a grant, then checked for changes',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('airim-local-legacy-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final core = MediaCore()..authorized = false;
+      final transfer = MediaTransfers(core, RuntimeState.new, () async => dir);
+      final conversation = ConversationState(peerId: Int64(2));
+      final entry = msg.Entry(
+        msgId: Int64.ONE,
+        kind: msg.Kind.KIND_FILE,
+        content: msg.MessageContent(
+          media: msg.MediaContent(resourceId: fileId),
+        ),
+      );
+      final directory = (await transfer.cache.original(
+        fileId,
+        '.pdf',
+        CacheKind.file,
+      )).parent;
+      await directory.create(recursive: true);
+      final file = await File.fromUri(
+        directory.uri.resolve('$fileId.pdf'),
+      ).writeAsBytes([1, 2, 3]);
+      final item = await transfer.describe(conversation, entry);
+      expect(item.mime, 'application/pdf');
+      expect(
+        (await transfer.download(conversation, entry, item)).path,
+        file.path,
+      );
+      expect(core.gets, 0);
+      await file.writeAsBytes([1, 2, 4]);
+      await expectLater(
+        transfer.download(conversation, entry, item),
+        throwsA(isA<CoreException>()),
+      );
+    },
+  );
+
+  test(
+    'cached preview alone survives restart without treating it as an original',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('airim-local-thumbnail-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final core = MediaCore()..authorized = false;
+      MediaTransfers open() =>
+          MediaTransfers(core, RuntimeState.new, () async => dir);
+      final conversation = ConversationState(peerId: Int64(2));
+      final entry = msg.Entry(
+        msgId: Int64.ONE,
+        kind: msg.Kind.KIND_IMAGE,
+        content: msg.MessageContent(
+          media: msg.MediaContent(resourceId: fileId),
+        ),
+      );
+      final item = Attachment(
+        resourceId: fileId,
+        filename: 'photo.png',
+        mime: 'image/png',
+        size: 8 * 1048576,
+        kind: entry.kind,
+        thumbnailUrl: 'https://example.test/thumb.jpg',
+      );
+      final cache = open().cache;
+      await cache.saveThumbnail(item.thumbnailUrl, Uint8List(8), 0);
+      await item.remember(cache, CacheKind.thumbnail, 0);
+      final restarted = open();
+      final hit = await restarted.loadChatAttachment(
+        conversation,
+        entry,
+        onPreview: (_) => fail('no download'),
+        progress: (_) => fail('no download'),
+      );
+      expect(hit.original, isNull);
+      expect(hit.attachment.thumbnailUrl, item.thumbnailUrl);
+      expect(core.gets, 0);
+      await expectLater(
+        restarted.download(conversation, entry, hit.attachment),
+        throwsA(isA<CoreException>()),
+      );
+      await restarted.cache.clear({CacheKind.thumbnail});
+      expect(dir.listSync(recursive: true).whereType<File>(), isEmpty);
+    },
+  );
+
   test(
     'clearing a category stops its in-flight file from being published',
     () async {
@@ -144,7 +290,7 @@ void main() {
   );
 
   test(
-    'Chat cache checks the grant, owner and digest even at the 5 MiB limit',
+    'Chat cache skips grants but checks revocation, owner and digest at the 5 MiB limit',
     () async {
       const limit = 5 * 1024 * 1024;
       final core = MediaCore()..content = Uint8List(limit);
@@ -178,10 +324,33 @@ void main() {
         initial.attachment,
       );
       final reads = core.reads;
+      final gets = core.gets;
       expect((await load()).original?.path, saved.path);
       expect(core.reads, reads);
       core.authorized = false;
-      await expectLater(load(), throwsA(isA<CoreException>()));
+      expect((await load()).original?.path, saved.path);
+      final restarted = MediaTransfers(core, () => state, () async => dir);
+      final cached = await restarted.describe(conversation, entry);
+      expect(
+        (await restarted.download(conversation, entry, cached)).path,
+        saved.path,
+      );
+      entry.revokedAtMs = Int64.ONE;
+      await expectLater(load(), throwsA(ClientIssue.chatClosed));
+      await expectLater(
+        restarted.download(conversation, entry, cached),
+        throwsA(ClientIssue.chatClosed),
+      );
+      entry.revokedAtMs = Int64.ZERO;
+      state.conversations.add(
+        ConversationState(
+          peerId: conversation.peerId,
+          messages: [msg.Entry(msgId: entry.msgId, revokedAtMs: Int64.ONE)],
+        ),
+      );
+      await expectLater(load(), throwsA(ClientIssue.chatClosed));
+      state.conversations.clear();
+      expect(core.gets, gets);
       core.authorized = true;
       state.gatewayEndpoint = 'other';
       expect((await load()).original, isNull);
@@ -204,49 +373,52 @@ void main() {
     },
   );
 
-  test(
-    'Shared download completes; cached data still requires authorization',
-    () async {
-      final core = MediaCore();
-      final dir = await Directory.systemTemp.createTemp('airim-transfer-test-');
-      addTearDown(() => dir.delete(recursive: true));
-      final transfer = MediaTransfers(core, RuntimeState.new, () async => dir);
-      final conversation = ConversationState(peerId: Int64(2));
-      final entry = msg.Entry(msgId: Int64(1));
-      final attachment = Attachment(
-        resourceId: fileId,
-        filename: 'x.bin',
-        mime: 'application/octet-stream',
-        size: 3,
-        kind: msg.Kind.KIND_FILE,
-      );
-      final result = await Future.wait([
-        transfer.download(conversation, entry, attachment),
-        transfer.download(conversation, entry, attachment),
-      ]).timeout(const Duration(seconds: 3));
-      expect(await result.first.readAsBytes(), [1, 2, 3]);
-      expect(core.reads, 1);
-      await transfer.download(conversation, entry, attachment);
-      expect(core.reads, 1);
-      await result.first.writeAsBytes([9, 9, 9]);
-      final repaired = await transfer.download(conversation, entry, attachment);
-      expect(await repaired.readAsBytes(), [1, 2, 3]);
-      expect(core.reads, 2);
-      await repaired.delete();
-      core.corrupt = true;
-      await expectLater(
-        transfer.download(conversation, entry, attachment),
-        throwsA(ClientIssue.downloadIncomplete),
-      );
-      expect(await repaired.exists(), isFalse);
-      expect(repaired.parent.listSync(), isEmpty);
-      core.authorized = false;
-      await expectLater(
-        transfer.download(conversation, entry, attachment),
-        throwsA(isA<CoreException>()),
-      );
-    },
-  );
+  test('Shared downloads use local bytes unless missing or damaged', () async {
+    final core = MediaCore();
+    final dir = await Directory.systemTemp.createTemp('airim-transfer-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final transfer = MediaTransfers(core, RuntimeState.new, () async => dir);
+    final conversation = ConversationState(peerId: Int64(2));
+    final entry = msg.Entry(msgId: Int64(1));
+    final attachment = Attachment(
+      resourceId: fileId,
+      filename: 'x.bin',
+      mime: 'application/octet-stream',
+      size: 3,
+      kind: msg.Kind.KIND_FILE,
+    );
+    final result = await Future.wait([
+      transfer.download(conversation, entry, attachment),
+      transfer.download(conversation, entry, attachment),
+    ]).timeout(const Duration(seconds: 3));
+    expect(await result.first.readAsBytes(), [1, 2, 3]);
+    expect(core.reads, 1);
+    core.authorized = false;
+    await transfer.download(conversation, entry, attachment);
+    expect(core.gets, 1);
+    core.authorized = true;
+    expect(core.reads, 1);
+    await result.first.writeAsBytes([9, 9, 9]);
+    final repaired = await transfer.download(conversation, entry, attachment);
+    expect(await repaired.readAsBytes(), [1, 2, 3]);
+    expect(core.reads, 2);
+    await repaired.delete();
+    core.corrupt = true;
+    await expectLater(
+      transfer.download(conversation, entry, attachment),
+      throwsA(ClientIssue.downloadIncomplete),
+    );
+    expect(await repaired.exists(), isFalse);
+    expect(
+      repaired.parent.listSync().where((e) => !e.path.endsWith('.pb')),
+      isEmpty,
+    );
+    core.authorized = false;
+    await expectLater(
+      transfer.download(conversation, entry, attachment),
+      throwsA(isA<CoreException>()),
+    );
+  });
   test(
     'Resume from the durable receipt, preserve the digest and bind the cover',
     () async {

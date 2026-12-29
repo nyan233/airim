@@ -27,6 +27,9 @@ class MediaCache extends ChangeNotifier {
     r'^a_[a-f0-9]{32}\.(?:(image|audio|video|file)\.)?([a-z0-9]{1,8})$',
   );
   static final _preview = RegExp(r'^thumb-[a-f0-9]{64}\.jpg$');
+  static final _info = RegExp(
+    r'^info-a_[a-f0-9]{32}\.(image|audio|video|file|thumbnail)\.pb$',
+  );
   static const maxThumbnailBytes = 1024 * 1024;
 
   final _versions = <CacheKind, int>{};
@@ -97,13 +100,19 @@ class MediaCache extends ChangeNotifier {
     };
   }
 
-  Stream<(File, CacheKind)> _entries() async* {
+  Stream<(File, CacheKind)> _entries({bool includeInfo = false}) async* {
     final dir = await _directory();
     if (!await dir.exists()) return;
     await for (final entry in dir.list(followLinks: false)) {
       if (entry is! File) continue;
-      final kind = _classify(p.basename(entry.path));
-      if (kind != null) yield (entry, kind);
+      final name = p.basename(entry.path);
+      final kind = _classify(name);
+      if (kind != null) {
+        yield (entry, kind);
+      } else if (includeInfo) {
+        final meta = _info.firstMatch(name);
+        if (meta != null) yield (entry, CacheKind.values.byName(meta[1]!));
+      }
     }
   }
 
@@ -144,12 +153,14 @@ class MediaCache extends ChangeNotifier {
           // The writer handles failure and disposes its .part file.
         }
       }
-      await for (final (file, kind) in _entries()) {
+      await for (final (file, kind) in _entries(includeInfo: true)) {
         if (!cleared.contains(kind)) continue;
         _check();
         try {
           await file.delete();
-          onRemoved?.call(file, kind);
+          if (!_info.hasMatch(p.basename(file.path))) {
+            onRemoved?.call(file, kind);
+          }
         } on FileSystemException {
           if (await file.exists()) failed++;
         }
@@ -184,6 +195,57 @@ class MediaCache extends ChangeNotifier {
   static String thumbnailName(String url) =>
       'thumb-${sha256.convert(utf8.encode(url))}.jpg';
 
+  // Older versions saved the verified bytes but no filename or checksum.
+  // Index old names at most once per account, not once per visible row.
+  Future<Map<String, File>>? _legacy;
+  Future<Map<String, File>> _indexLegacy() async {
+    final files = <String, File>{};
+    await for (final (file, kind) in _entries()) {
+      if (kind == CacheKind.thumbnail) continue;
+      files[p.basename(file.path).split('.').first] = file;
+    }
+    return files;
+  }
+
+  Future<File?> legacy(String id) async {
+    final files = await (_legacy ??= _indexLegacy());
+    _check();
+    final file = files[id];
+    if (file == null ||
+        await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      return null;
+    }
+    return file;
+  }
+
+  Future<File> _infoFile(String id, CacheKind kind) async {
+    final name = 'info-$id.${kind.name}.pb';
+    if (!_info.hasMatch(name)) throw ClientIssue.invalidMetadata;
+    return File(p.join((await _directory()).path, name));
+  }
+
+  Future<Uint8List?> readInfo(String id, CacheKind kind) async {
+    final file = await _infoFile(id, kind);
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return null;
+    if (type != FileSystemEntityType.file || await file.length() > 16384) {
+      throw FileSystemException('Invalid cache metadata', file.path);
+    }
+    return file.readAsBytes();
+  }
+
+  Future<void> saveInfo(
+    String id,
+    CacheKind kind,
+    Uint8List bytes,
+    int revision,
+  ) async {
+    if (!canWrite(kind, revision)) return;
+    final file = await _infoFile(id, kind);
+    await _save(file, bytes, kind, revision);
+  }
+
   Future<File> _thumbnail(String url) async =>
       File(p.join((await _directory()).path, thumbnailName(url)));
 
@@ -204,14 +266,23 @@ class MediaCache extends ChangeNotifier {
       return;
     }
     final file = await _thumbnail(url);
+    await _save(file, data, CacheKind.thumbnail, revision);
+  }
+
+  Future<void> _save(
+    File file,
+    Uint8List data,
+    CacheKind kind,
+    int revision,
+  ) async {
     await file.parent.create(recursive: true);
     final part = File(
       '${file.path}.${DateTime.now().microsecondsSinceEpoch}.part',
     );
     try {
       await part.writeAsBytes(data);
-      if (canWrite(CacheKind.thumbnail, revision)) {
-        await publish(part, file, CacheKind.thumbnail, revision);
+      if (canWrite(kind, revision)) {
+        await publish(part, file, kind, revision);
       }
     } finally {
       if (await part.exists()) await part.delete();

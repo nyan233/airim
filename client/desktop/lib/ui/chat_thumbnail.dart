@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/media_cache.dart';
+import '../core/media_transfers.dart';
 import 'proxy_scope.dart';
 
 typedef ThumbnailKey = ({String scope, String name, int version});
@@ -36,8 +37,9 @@ class ChatThumbnail extends ImageProvider<ThumbnailKey> {
   final ImageProvider source;
   final Uri uri;
   final ThumbnailKey key;
+  final Attachment? attachment;
 
-  ChatThumbnail(this.cache, this.source, this.uri)
+  ChatThumbnail(this.cache, this.source, this.uri, {this.attachment})
     : key = (
         scope: cache.scope,
         name: MediaCache.thumbnailName(uri.toString()),
@@ -59,7 +61,11 @@ class ChatThumbnail extends ImageProvider<ThumbnailKey> {
         decode(await ui.ImmutableBuffer.fromUint8List(data));
     try {
       final bytes = await cache.readThumbnail(uri.toString());
-      if (bytes != null) return await codec(bytes);
+      if (bytes != null) {
+        final image = await codec(bytes);
+        unawaited(_upgrade().catchError((Object _) {}));
+        return image;
+      }
     } catch (_) {
       // A damaged or inaccessible disk cache must not break the live preview.
     }
@@ -69,15 +75,25 @@ class ChatThumbnail extends ImageProvider<ThumbnailKey> {
           ? await route.fetch()
           : await _direct();
       final image = await codec(bytes);
-      unawaited(
-        cache
-            .saveThumbnail(uri.toString(), bytes, key.version)
-            .catchError((Object _) {}),
-      );
+      unawaited(_save(bytes).catchError((Object _) {}));
       return image;
     } catch (_) {
       await evict();
       rethrow;
+    }
+  }
+
+  Future<void> _save(Uint8List bytes) async {
+    if (bytes.length > MediaCache.maxThumbnailBytes) return;
+    await cache.saveThumbnail(uri.toString(), bytes, key.version);
+    await attachment?.remember(cache, CacheKind.thumbnail, key.version);
+  }
+
+  Future<void> _upgrade() async {
+    final item = attachment;
+    if (item != null &&
+        await cache.readInfo(item.resourceId, CacheKind.thumbnail) == null) {
+      await item.remember(cache, CacheKind.thumbnail, key.version);
     }
   }
 

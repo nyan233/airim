@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:path/path.dart' as p;
+import 'package:protobuf/protobuf.dart' show InvalidProtocolBufferException;
 
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
@@ -73,6 +74,45 @@ class Attachment {
     this.durationMs = 0,
     this.key,
   });
+
+  // Only store display fields and the checksum, never a download grant or a
+  // private attachment key. Previews keep their own copy of the display data.
+  Future<void> remember(
+    MediaCache cache,
+    CacheKind category,
+    int revision, {
+    String? digest,
+  }) async {
+    if (key != null) return;
+    final uri = Uri.tryParse(thumbnailUrl);
+    final public =
+        uri != null &&
+        ['https', 'http'].contains(uri.scheme) &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment;
+    final info = media.Asset(
+      fileId: resourceId,
+      fileContentType: mime,
+      filename: filename,
+      fileSize: Int64(size),
+      fileSha256: digest,
+      duration: Int64(durationMs),
+      thumbnailUrl: public ? thumbnailUrl : '',
+    );
+    try {
+      await cache.saveInfo(
+        resourceId,
+        category,
+        info.writeToBuffer(),
+        revision,
+      );
+    } on FileSystemException {
+      // The completed file remains usable if the device is out of space.
+    }
+  }
+
   Map<String, dynamic> toJson() => {
     'type': 'media',
     'version': 1,
@@ -413,12 +453,42 @@ class MediaTransfers {
     groupId: conversation.groupId,
     msgId: entry.msgId,
   );
+  void _checkMessage(media.DownloadRequest req, msg.Entry entry) {
+    if (entry.revokedAtMs != Int64.ZERO ||
+        entry.msgId <= Int64.ZERO ||
+        (entry.content.hasMedia() &&
+            entry.content.media.resourceId != req.resourceId)) {
+      throw ClientIssue.chatClosed;
+    }
+    // An open viewer can still hold the entry from a previous snapshot.
+    for (final chat in state().conversations) {
+      if (chat.groupId != req.groupId || chat.peerId != req.peerId) continue;
+      for (final row in chat.messages.reversed) {
+        if (row.msgId == req.msgId) {
+          if (row.revokedAtMs != Int64.ZERO ||
+              (row.content.hasMedia() &&
+                  row.content.media.resourceId != req.resourceId)) {
+            throw ClientIssue.chatClosed;
+          }
+          break;
+        }
+      }
+      break;
+    }
+  }
+
   Future<Attachment> describe(
     ConversationState conversation,
     msg.Entry entry,
   ) async {
     final req = request(conversation, entry, entry.content.media.resourceId);
-    return (await _describe(req, entry.kind)).attachment;
+    _checkMessage(req, entry);
+    final local = await _local(req, entry.kind);
+    _checkMessage(req, entry);
+    if (local != null) return local.attachment;
+    final result = await _describe(req, entry.kind);
+    _checkMessage(req, entry);
+    return result.attachment;
   }
 
   Future<({Attachment attachment, media.Asset asset})> _describe(
@@ -439,31 +509,144 @@ class MediaTransfers {
     if (asset.mode != media.Mode.MODE_SERVER_ENCRYPTED) {
       throw ClientIssue.missingFileKey;
     }
-    final a = Attachment(
-      resourceId: asset.fileId,
-      filename: asset.filename,
-      mime: asset.fileContentType,
-      size: asset.fileSize.toInt(),
-      thumbnailUrl: asset.thumbnailUrl,
-      durationMs: asset.duration.toInt(),
-      kind: kind,
-    );
-    return (attachment: a, asset: asset);
+    return (attachment: _attachment(asset, kind), asset: asset);
   }
 
-  // Resolve an ordinary chat attachment with one fresh, message-scoped grant.
-  // A cache hit skips both the thumbnail request and the download indicator.
+  Attachment _attachment(media.Asset asset, msg.Kind kind) => Attachment(
+    resourceId: asset.fileId,
+    filename: asset.filename,
+    mime: asset.fileContentType,
+    size: asset.fileSize.toInt(),
+    thumbnailUrl: asset.thumbnailUrl,
+    durationMs: asset.duration.toInt(),
+    kind: kind,
+  );
+  // A local hit is scoped to this account and a live message. A thumbnail
+  // alone can restore the bubble, but never stands in for a full download.
+  Future<({Attachment attachment, File? original})?> _local(
+    media.DownloadRequest req,
+    msg.Kind kind, {
+    Attachment? expected,
+  }) async {
+    final storage = cache;
+    final id = req.resourceId;
+    if (!RegExp(r'^a_[a-f0-9]{32}$').hasMatch(id)) return null;
+    final category = expected != null ? _category(expected) : _kind(kind);
+    final kinds = [
+      category,
+      if (category == CacheKind.file && expected == null) ...[
+        CacheKind.audio,
+        CacheKind.video,
+      ],
+    ];
+    final revisions = {
+      for (final k in [...kinds, CacheKind.thumbnail]) k: storage.version(k),
+    };
+    final owner = _owner;
+    try {
+      var recorded = false;
+      for (final k in kinds) {
+        final data = await storage.readInfo(id, k);
+        if (data == null) continue;
+        recorded = true;
+        final info = media.Asset.fromBuffer(data);
+        final a = _attachment(info, kind);
+        if (info.fileId != id ||
+            a.size <= 0 ||
+            a.size > 100 * 1048576 ||
+            (expected != null && a.size != expected.size) ||
+            _category(a) != k) {
+          continue;
+        }
+        final file = await _cacheFile(a, owner);
+        // Rendering a file card must not hash an entire video. Opening or
+        // exporting it goes back through _local with an expected attachment.
+        if (expected == null &&
+            kind != msg.Kind.KIND_IMAGE &&
+            await FileSystemEntity.type(file.path, followLinks: false) ==
+                FileSystemEntityType.file &&
+            await file.length() == a.size &&
+            storage.canWrite(k, revisions[k]!)) {
+          return (attachment: a, original: null);
+        }
+        if (await _matches(file, a.size, info.fileSha256) &&
+            storage.canWrite(k, revisions[k]!)) {
+          return (attachment: a, original: file);
+        }
+      }
+      if (!recorded) {
+        final file = await storage.legacy(id);
+        if (file != null) {
+          final size = await file.length();
+          final a =
+              expected ??
+              Attachment(
+                resourceId: id,
+                kind: kind,
+                filename: '$id${p.extension(file.path)}',
+                mime: fileMime(file.path),
+                size: size,
+              );
+          final k = _category(a);
+          if (size > 0 &&
+              size <= 100 * 1048576 &&
+              size == a.size &&
+              revisions.containsKey(k) &&
+              (await _cacheFile(a, owner)).path == file.path) {
+            final hash = (await sha256.bind(file.openRead()).single).toString();
+            await a.remember(storage, k, revisions[k]!, digest: hash);
+            if (storage.canWrite(k, revisions[k]!)) {
+              return (attachment: a, original: file);
+            }
+          }
+        }
+      }
+      if (expected == null &&
+          (kind == msg.Kind.KIND_IMAGE || kind == msg.Kind.KIND_VIDEO)) {
+        final data = await storage.readInfo(id, CacheKind.thumbnail);
+        if (data != null) {
+          final a = _attachment(media.Asset.fromBuffer(data), kind);
+          if (a.resourceId == id &&
+              a.thumbnailUrl.isNotEmpty &&
+              a.size > 0 &&
+              a.size <= 100 * 1048576 &&
+              await storage.readThumbnail(a.thumbnailUrl) != null &&
+              storage.canWrite(
+                CacheKind.thumbnail,
+                revisions[CacheKind.thumbnail]!,
+              )) {
+            return (attachment: a, original: null);
+          }
+        }
+      }
+    } on FileSystemException {
+      // Fall back to the normal download for unreadable or damaged entries.
+    } on InvalidProtocolBufferException {
+      // Invalid local descriptor.
+    }
+    if (!identical(cache, storage) || !(active?.call() ?? true)) {
+      throw ClientIssue.accountSwitched;
+    }
+    return null;
+  }
+
   Future<({Attachment attachment, File? original})> loadChatAttachment(
     ConversationState conversation,
     msg.Entry entry, {
     required void Function(Attachment) onPreview,
     required void Function(double) progress,
+    bool retry = false,
   }) async {
     final owner = _owner;
     final storage = cache;
     final revision = storage.version(CacheKind.image);
     final req = request(conversation, entry, entry.content.media.resourceId);
+    _checkMessage(req, entry);
+    final local = await _local(req, entry.kind);
+    _checkMessage(req, entry);
+    if (local != null && (local.original != null || !retry)) return local;
     final (attachment: a, :asset) = await _describe(req, entry.kind);
+    _checkMessage(req, entry);
     File? original;
     if (a.kind == msg.Kind.KIND_IMAGE) {
       final File file;
@@ -475,6 +658,12 @@ class MediaTransfers {
         rethrow;
       }
       if (await _matches(file, a.size, asset.fileSha256)) {
+        await a.remember(
+          storage,
+          CacheKind.image,
+          revision,
+          digest: asset.fileSha256,
+        );
         original = file;
       } else if (a.size < autoImageLimit &&
           storage.canWrite(CacheKind.image, revision)) {
@@ -482,12 +671,18 @@ class MediaTransfers {
         onPreview(a);
         original = await _shared(
           req,
-          () =>
-              _download(req, a, progress, prepared: (asset: asset, file: file)),
+          () => _download(
+            req,
+            entry,
+            a,
+            progress,
+            prepared: (asset: asset, file: file),
+          ),
         );
       }
       if (owner != _owner) throw ClientIssue.accountSwitched;
     }
+    _checkMessage(req, entry);
     return (attachment: a, original: original);
   }
 
@@ -501,12 +696,13 @@ class MediaTransfers {
     return cache.original(a.resourceId, _extension(a.filename), _category(a));
   }
 
-  CacheKind _category(Attachment a) => switch (a.kind) {
+  CacheKind _category(Attachment a) => _kind(a.kind, a.mime);
+  CacheKind _kind(msg.Kind kind, [String mime = '']) => switch (kind) {
     msg.Kind.KIND_IMAGE => CacheKind.image,
     msg.Kind.KIND_AUDIO => CacheKind.audio,
     msg.Kind.KIND_VIDEO => CacheKind.video,
-    _ when a.mime.startsWith('audio/') => CacheKind.audio,
-    _ when a.mime.startsWith('video/') => CacheKind.video,
+    _ when mime.startsWith('audio/') => CacheKind.audio,
+    _ when mime.startsWith('video/') => CacheKind.video,
     _ => CacheKind.file,
   };
 
@@ -526,13 +722,19 @@ class MediaTransfers {
     msg.Entry entry,
     Attachment attachment, {
     void Function(double)? progress,
-  }) {
+  }) async {
     final req = request(conversation, entry, attachment.resourceId);
+    _checkMessage(req, entry);
     // Private plaintext is temporary and never reused between views.
     if (attachment.key != null) {
-      return _download(req, attachment, progress);
+      return _download(req, entry, attachment, progress);
     }
-    return _shared(req, () => _download(req, attachment, progress));
+    final result = await _shared(
+      req,
+      () => _download(req, entry, attachment, progress),
+    );
+    _checkMessage(req, entry);
+    return result;
   }
 
   Future<File> _shared(
@@ -550,6 +752,7 @@ class MediaTransfers {
 
   Future<File> _download(
     media.DownloadRequest req,
+    msg.Entry entry,
     Attachment a,
     void Function(double)? progress, {
     ({media.Asset asset, File file})? prepared,
@@ -565,6 +768,12 @@ class MediaTransfers {
       }
     }
 
+    if (prepared == null && a.key == null) {
+      final local = await _local(req, a.kind, expected: a);
+      checkOwner();
+      _checkMessage(req, entry);
+      if (local?.original != null) return local!.original!;
+    }
     final asset =
         prepared?.asset ??
         media.AssetResponse.fromBuffer(
@@ -574,6 +783,7 @@ class MediaTransfers {
     final chunks = (a.size + plainChunk - 1) ~/ plainChunk;
     final expected = a.size + (a.key != null ? chunks * 16 : 0);
     checkOwner();
+    _checkMessage(req, entry);
     if (!asset.ready ||
         !RegExp(r'^a_[a-f0-9]{32}$').hasMatch(a.resourceId) ||
         asset.fileId != a.resourceId ||
@@ -587,6 +797,7 @@ class MediaTransfers {
     if (a.key == null) {
       file = prepared?.file ?? await _cacheFile(a, owner);
       if (prepared == null && await _matches(file, a.size, asset.fileSha256)) {
+        await a.remember(storage, category, revision, digest: asset.fileSha256);
         checkOwner();
         return file;
       }
@@ -649,8 +860,10 @@ class MediaTransfers {
         await handle.close();
       }
       checkOwner();
+      _checkMessage(req, entry);
       if (a.key != null) return await pending.rename(file.path);
       final saved = await storage.publish(pending, file, category, revision);
+      await a.remember(storage, category, revision, digest: asset.fileSha256);
       checkOwner();
       return saved;
     } catch (_) {

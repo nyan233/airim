@@ -50,6 +50,9 @@ class RichMessage extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    if (entry.revokedAtMs != Int64.ZERO) {
+      return Text(context.l10n.messageRecalled);
+    }
     final payload = model.privatePayload(conversation, entry);
     final privateMedia = payload?['type'] == 'media';
     Widget child;
@@ -58,6 +61,12 @@ class RichMessage extends StatelessWidget {
         // The download API requires a real server message ID.
         if (entry.msgId != Int64.ZERO) {
           return AttachmentBubble(
+            key: ValueKey((
+              model,
+              conversation.peerId,
+              conversation.groupId,
+              entry.msgId,
+            )),
             model: model,
             conversation: conversation,
             entry: entry,
@@ -359,6 +368,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
 
   Future<void> load() async {
     final imageVersion = storage.version(CacheKind.image);
+    final retry = error != null;
     setState(() {
       previewCleared = false;
       loading = true;
@@ -371,6 +381,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
         final result = await widget.model.media.loadChatAttachment(
           widget.conversation,
           widget.entry,
+          retry: retry,
           onPreview: (a) {
             if (!mounted) throw ClientIssue.chatClosed;
             setState(() => attachment = a);
@@ -476,7 +487,7 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       } else {
         final source = await download();
         if (!mounted) return;
-        await showDialog<void>(
+        final route = DialogRoute<void>(
           context: context,
           barrierDismissible: false,
           builder: (_) => usesMobilePlayback
@@ -487,6 +498,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
                 )
               : PlaybackDialog(file: source, attachment: a),
         );
+        viewer = route;
+        await Navigator.of(context).push(route);
+        viewer = null;
       }
     } catch (e) {
       if (mounted) setState(() => error = context.l10n.errorText(e));
@@ -517,7 +531,9 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
       return null;
     }
     final source = ProxyScope.publicImage(context, a.thumbnailUrl, uri);
-    return source == null ? null : ChatThumbnail(storage, source, uri);
+    return source == null
+        ? null
+        : ChatThumbnail(storage, source, uri, attachment: a);
   }
 
   Widget videoThumbnail(Attachment a) {
