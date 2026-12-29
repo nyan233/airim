@@ -245,14 +245,19 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 		if state.GetSession().GetSessionToken() != key.token {
 			return ErrNoSession
 		}
-		chat := conversationFor(state, key.conversationKey)
 		if err != nil {
-			for _, saved := range chat.Messages {
-				if saved.SenderId == state.OwnerId && saved.ClientMsgId == key.id {
-					entry = saved
-					err = nil
-					break
+			for _, chat := range state.Conversations {
+				if chat.PeerId != key.peer || chat.GroupId != key.group {
+					continue
 				}
+				for _, saved := range chat.Messages {
+					if saved.SenderId == state.OwnerId && saved.ClientMsgId == key.id {
+						entry = saved
+						err = nil
+						break
+					}
+				}
+				break
 			}
 			if err != nil && queue && !definitiveFailure(err) {
 				return err
@@ -262,7 +267,7 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 		if err != nil {
 			return r.reportSendFailure(state, pending, err)
 		}
-		mergeDelivered(chat, entry)
+		mergeDelivered(conversationFor(state, key.conversationKey), entry)
 		return r.commit(state)
 	})
 	if result != nil {
