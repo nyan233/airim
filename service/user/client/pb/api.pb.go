@@ -3928,6 +3928,102 @@ func (x *ResolvedPushEndpoint) GetLocale() string {
 	return ""
 }
 
+type BatchProfilesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserIds       []int64                `protobuf:"varint,1,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchProfilesRequest) Reset() {
+	*x = BatchProfilesRequest{}
+	mi := &file_user_api_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchProfilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchProfilesRequest) ProtoMessage() {}
+
+func (x *BatchProfilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchProfilesRequest.ProtoReflect.Descriptor instead.
+func (*BatchProfilesRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *BatchProfilesRequest) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+type BatchProfilesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Profiles      []*Profile             `protobuf:"bytes,2,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchProfilesResponse) Reset() {
+	*x = BatchProfilesResponse{}
+	mi := &file_user_api_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchProfilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchProfilesResponse) ProtoMessage() {}
+
+func (x *BatchProfilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchProfilesResponse.ProtoReflect.Descriptor instead.
+func (*BatchProfilesResponse) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *BatchProfilesResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *BatchProfilesResponse) GetProfiles() []*Profile {
+	if x != nil {
+		return x.Profiles
+	}
+	return nil
+}
+
 var File_user_api_proto protoreflect.FileDescriptor
 
 const file_user_api_proto_rawDesc = "" +
@@ -4257,7 +4353,12 @@ const file_user_api_proto_rawDesc = "" +
 	"\x03fid\x18\x02 \x01(\tR\x03fid\x12\x1a\n" +
 	"\bplatform\x18\x03 \x01(\tR\bplatform\x12\x15\n" +
 	"\x06app_id\x18\x04 \x01(\tR\x05appId\x12\x16\n" +
-	"\x06locale\x18\x05 \x01(\tR\x06locale*\x86\x03\n" +
+	"\x06locale\x18\x05 \x01(\tR\x06locale\"1\n" +
+	"\x14BatchProfilesRequest\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\x03R\auserIds\"v\n" +
+	"\x15BatchProfilesResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12/\n" +
+	"\bprofiles\x18\x02 \x03(\v2\x13.airim.user.ProfileR\bprofiles*\x86\x03\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bUSER_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15USER_INVALID_ARGUMENT\x10\x90N\x12\x19\n" +
@@ -4270,7 +4371,7 @@ const file_user_api_proto_rawDesc = "" +
 	"\x19USER_INVITATION_CODE_USED\x10\x97N\x12\"\n" +
 	"\x1dUSER_INVITATION_CODE_DISABLED\x10\x98N\x12\x17\n" +
 	"\x12USER_PRESENCE_BUSY\x10\x99N\x12\x14\n" +
-	"\x0fUSER_PUSH_RETRY\x10\x9aN\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\fUSER_SUCCESS*\vUSER_SYSTEM2\x8b\x1b\n" +
+	"\x0fUSER_PUSH_RETRY\x10\x9aN\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\fUSER_SUCCESS*\vUSER_SYSTEM2\xff\x1b\n" +
 	"\x04user\x12{\n" +
 	"\x14RegisterPushEndpoint\x12'.airim.user.RegisterPushEndpointRequest\x1a .airim.user.PushEndpointResponse\"\x18\xca\xf3\x18\x10push_endpoint.go\xd0\xf3\x18\x02\x12t\n" +
 	"\x16UnregisterPushEndpoint\x12\x1e.airim.user.PushBindingRequest\x1a .airim.user.PushEndpointResponse\"\x18\xca\xf3\x18\x10push_endpoint.go\xd0\xf3\x18\x02\x12m\n" +
@@ -4285,7 +4386,8 @@ const file_user_api_proto_rawDesc = "" +
 	"\x12h\n" +
 	"\x0eIssueContactQR\x12!.airim.user.IssueContactQRRequest\x1a\x1d.airim.user.ContactQRResponse\"\x14\xca\xf3\x18\fdiscovery.go\xd0\xf3\x18\x02\x12j\n" +
 	"\x10ResolveContactQR\x12#.airim.user.ResolveContactQRRequest\x1a\x1b.airim.user.ProfileResponse\"\x14\xca\xf3\x18\fdiscovery.go\xd0\xf3\x18\x02\x12g\n" +
-	"\fAllowedPeers\x12\x1f.airim.user.AllowedPeersRequest\x1a .airim.user.AllowedPeersResponse\"\x14\xca\xf3\x18\fdiscovery.go\xd0\xf3\x18\x01\x12R\n" +
+	"\fAllowedPeers\x12\x1f.airim.user.AllowedPeersRequest\x1a .airim.user.AllowedPeersResponse\"\x14\xca\xf3\x18\fdiscovery.go\xd0\xf3\x18\x01\x12r\n" +
+	"\x16BatchGetPublicProfiles\x12 .airim.user.BatchProfilesRequest\x1a!.airim.user.BatchProfilesResponse\"\x13\xca\xf3\x18\vprofiles.go\xd0\xf3\x18\x01\x12R\n" +
 	"\n" +
 	"GetProfile\x12\x1d.airim.user.GetProfileRequest\x1a\x1b.airim.user.ProfileResponse\"\b\xd0\xf3\x18\x02\x88\xf4\x18\x01\x12T\n" +
 	"\fGetMyProfile\x12\x1f.airim.user.GetMyProfileRequest\x1a\x1d.airim.user.MyProfileResponse\"\x04\xd0\xf3\x18\x02\x12T\n" +
@@ -4322,7 +4424,7 @@ func file_user_api_proto_rawDescGZIP() []byte {
 }
 
 var file_user_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
+var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_user_api_proto_goTypes = []any{
 	(ErrorCode)(0),                              // 0: airim.user.ErrorCode
 	(*Profile)(nil),                             // 1: airim.user.Profile
@@ -4385,122 +4487,128 @@ var file_user_api_proto_goTypes = []any{
 	(*PushTarget)(nil),                          // 58: airim.user.PushTarget
 	(*PushTargetsResponse)(nil),                 // 59: airim.user.PushTargetsResponse
 	(*ResolvedPushEndpoint)(nil),                // 60: airim.user.ResolvedPushEndpoint
-	nil,                                         // 61: airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
-	(*rpcerror.Status)(nil),                     // 62: airim.common.Status
-	(*pb.DeliveryRequest)(nil),                  // 63: airim.mq.DeliveryRequest
-	(*pb.DeliveryResponse)(nil),                 // 64: airim.mq.DeliveryResponse
+	(*BatchProfilesRequest)(nil),                // 61: airim.user.BatchProfilesRequest
+	(*BatchProfilesResponse)(nil),               // 62: airim.user.BatchProfilesResponse
+	nil,                                         // 63: airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
+	(*rpcerror.Status)(nil),                     // 64: airim.common.Status
+	(*pb.DeliveryRequest)(nil),                  // 65: airim.mq.DeliveryRequest
+	(*pb.DeliveryResponse)(nil),                 // 66: airim.mq.DeliveryResponse
 }
 var file_user_api_proto_depIdxs = []int32{
 	1,  // 0: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
-	62, // 1: airim.user.AuthResponse.status:type_name -> airim.common.Status
-	62, // 2: airim.user.LogoutResponse.status:type_name -> airim.common.Status
+	64, // 1: airim.user.AuthResponse.status:type_name -> airim.common.Status
+	64, // 2: airim.user.LogoutResponse.status:type_name -> airim.common.Status
 	1,  // 3: airim.user.ProfileResponse.profile:type_name -> airim.user.Profile
-	62, // 4: airim.user.ProfileResponse.status:type_name -> airim.common.Status
+	64, // 4: airim.user.ProfileResponse.status:type_name -> airim.common.Status
 	1,  // 5: airim.user.MyProfileResponse.profile:type_name -> airim.user.Profile
-	62, // 6: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
-	62, // 7: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
-	62, // 8: airim.user.InspectSessionResponse.status:type_name -> airim.common.Status
-	62, // 9: airim.user.ActiveSessionDevicesResponse.status:type_name -> airim.common.Status
-	61, // 10: airim.user.ActiveSessionDevicesResponse.expires_at:type_name -> airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
-	62, // 11: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
+	64, // 6: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
+	64, // 7: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
+	64, // 8: airim.user.InspectSessionResponse.status:type_name -> airim.common.Status
+	64, // 9: airim.user.ActiveSessionDevicesResponse.status:type_name -> airim.common.Status
+	63, // 10: airim.user.ActiveSessionDevicesResponse.expires_at:type_name -> airim.user.ActiveSessionDevicesResponse.ExpiresAtEntry
+	64, // 11: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
 	20, // 12: airim.user.ChatDefaultsResponse.defaults:type_name -> airim.user.ChatDefaults
-	62, // 13: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
+	64, // 13: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
 	24, // 14: airim.user.PreferencesResponse.preferences:type_name -> airim.user.ConversationPreferences
-	62, // 15: airim.user.ChatPolicyResponse.status:type_name -> airim.common.Status
+	64, // 15: airim.user.ChatPolicyResponse.status:type_name -> airim.common.Status
 	1,  // 16: airim.user.ManagedUser.profile:type_name -> airim.user.Profile
-	62, // 17: airim.user.AdminUserResponse.status:type_name -> airim.common.Status
+	64, // 17: airim.user.AdminUserResponse.status:type_name -> airim.common.Status
 	30, // 18: airim.user.AdminUserResponse.user:type_name -> airim.user.ManagedUser
-	62, // 19: airim.user.AdminUsersResponse.status:type_name -> airim.common.Status
+	64, // 19: airim.user.AdminUsersResponse.status:type_name -> airim.common.Status
 	30, // 20: airim.user.AdminUsersResponse.users:type_name -> airim.user.ManagedUser
-	62, // 21: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
-	62, // 22: airim.user.InvitationCodesResponse.status:type_name -> airim.common.Status
+	64, // 21: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
+	64, // 22: airim.user.InvitationCodesResponse.status:type_name -> airim.common.Status
 	38, // 23: airim.user.InvitationCodesResponse.invitations:type_name -> airim.user.InvitationCode
-	62, // 24: airim.user.InvitationCodeResponse.status:type_name -> airim.common.Status
+	64, // 24: airim.user.InvitationCodeResponse.status:type_name -> airim.common.Status
 	38, // 25: airim.user.InvitationCodeResponse.invitation:type_name -> airim.user.InvitationCode
-	62, // 26: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
+	64, // 26: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
 	1,  // 27: airim.user.SearchProfilesResponse.profiles:type_name -> airim.user.Profile
-	62, // 28: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
+	64, // 28: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
 	46, // 29: airim.user.ContactQRResponse.code:type_name -> airim.user.ContactQRCode
 	46, // 30: airim.user.ResolveContactQRRequest.code:type_name -> airim.user.ContactQRCode
-	62, // 31: airim.user.AllowedPeersResponse.status:type_name -> airim.common.Status
-	62, // 32: airim.user.PushEndpointResponse.status:type_name -> airim.common.Status
+	64, // 31: airim.user.AllowedPeersResponse.status:type_name -> airim.common.Status
+	64, // 32: airim.user.PushEndpointResponse.status:type_name -> airim.common.Status
 	56, // 33: airim.user.PushTargetsRequest.candidates:type_name -> airim.user.PushCandidate
-	62, // 34: airim.user.PushTargetsResponse.status:type_name -> airim.common.Status
+	64, // 34: airim.user.PushTargetsResponse.status:type_name -> airim.common.Status
 	58, // 35: airim.user.PushTargetsResponse.targets:type_name -> airim.user.PushTarget
-	62, // 36: airim.user.ResolvedPushEndpoint.status:type_name -> airim.common.Status
-	53, // 37: airim.user.user.RegisterPushEndpoint:input_type -> airim.user.RegisterPushEndpointRequest
-	54, // 38: airim.user.user.UnregisterPushEndpoint:input_type -> airim.user.PushBindingRequest
-	57, // 39: airim.user.user.BatchPushTargets:input_type -> airim.user.PushTargetsRequest
-	54, // 40: airim.user.user.ResolvePushEndpoint:input_type -> airim.user.PushBindingRequest
-	54, // 41: airim.user.user.InvalidatePushEndpoint:input_type -> airim.user.PushBindingRequest
-	52, // 42: airim.user.user.CreateBotAccount:input_type -> airim.user.CreateBotAccountRequest
-	2,  // 43: airim.user.user.Register:input_type -> airim.user.RegisterRequest
-	3,  // 44: airim.user.user.Login:input_type -> airim.user.LoginRequest
-	5,  // 45: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
-	44, // 46: airim.user.user.SearchProfiles:input_type -> airim.user.SearchProfilesRequest
-	47, // 47: airim.user.user.IssueContactQR:input_type -> airim.user.IssueContactQRRequest
-	49, // 48: airim.user.user.ResolveContactQR:input_type -> airim.user.ResolveContactQRRequest
-	50, // 49: airim.user.user.AllowedPeers:input_type -> airim.user.AllowedPeersRequest
-	7,  // 50: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
-	9,  // 51: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
-	11, // 52: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
-	12, // 53: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
-	14, // 54: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
-	16, // 55: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
-	18, // 56: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
-	15, // 57: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
-	21, // 58: airim.user.user.GetChatDefaults:input_type -> airim.user.GetChatDefaultsRequest
-	22, // 59: airim.user.user.SetChatDefaults:input_type -> airim.user.SetChatDefaultsRequest
-	25, // 60: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
-	26, // 61: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
-	36, // 62: airim.user.user.ListBlockedUsers:input_type -> airim.user.ListBlockedUsersRequest
-	28, // 63: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
-	31, // 64: airim.user.user.AdminGetUser:input_type -> airim.user.AdminGetUserRequest
-	32, // 65: airim.user.user.AdminListUsers:input_type -> airim.user.AdminListUsersRequest
-	33, // 66: airim.user.user.AdminUpdateUser:input_type -> airim.user.AdminUpdateUserRequest
-	39, // 67: airim.user.user.AdminGenerateInvitationCodes:input_type -> airim.user.AdminGenerateInvitationCodesRequest
-	40, // 68: airim.user.user.AdminListInvitationCodes:input_type -> airim.user.AdminListInvitationCodesRequest
-	41, // 69: airim.user.user.AdminDisableInvitationCode:input_type -> airim.user.AdminDisableInvitationCodeRequest
-	63, // 70: airim.user.user.HandleNotification:input_type -> airim.mq.DeliveryRequest
-	55, // 71: airim.user.user.RegisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
-	55, // 72: airim.user.user.UnregisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
-	59, // 73: airim.user.user.BatchPushTargets:output_type -> airim.user.PushTargetsResponse
-	60, // 74: airim.user.user.ResolvePushEndpoint:output_type -> airim.user.ResolvedPushEndpoint
-	55, // 75: airim.user.user.InvalidatePushEndpoint:output_type -> airim.user.PushEndpointResponse
-	8,  // 76: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
-	4,  // 77: airim.user.user.Register:output_type -> airim.user.AuthResponse
-	4,  // 78: airim.user.user.Login:output_type -> airim.user.AuthResponse
-	6,  // 79: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
-	45, // 80: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
-	48, // 81: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
-	8,  // 82: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
-	51, // 83: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
-	8,  // 84: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
-	10, // 85: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
-	8,  // 86: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
-	13, // 87: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
-	8,  // 88: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
-	17, // 89: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
-	19, // 90: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
-	4,  // 91: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
-	23, // 92: airim.user.user.GetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
-	23, // 93: airim.user.user.SetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
-	27, // 94: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	27, // 95: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
-	37, // 96: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
-	29, // 97: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
-	34, // 98: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
-	35, // 99: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
-	34, // 100: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
-	42, // 101: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	42, // 102: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
-	43, // 103: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
-	64, // 104: airim.user.user.HandleNotification:output_type -> airim.mq.DeliveryResponse
-	71, // [71:105] is the sub-list for method output_type
-	37, // [37:71] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	64, // 36: airim.user.ResolvedPushEndpoint.status:type_name -> airim.common.Status
+	64, // 37: airim.user.BatchProfilesResponse.status:type_name -> airim.common.Status
+	1,  // 38: airim.user.BatchProfilesResponse.profiles:type_name -> airim.user.Profile
+	53, // 39: airim.user.user.RegisterPushEndpoint:input_type -> airim.user.RegisterPushEndpointRequest
+	54, // 40: airim.user.user.UnregisterPushEndpoint:input_type -> airim.user.PushBindingRequest
+	57, // 41: airim.user.user.BatchPushTargets:input_type -> airim.user.PushTargetsRequest
+	54, // 42: airim.user.user.ResolvePushEndpoint:input_type -> airim.user.PushBindingRequest
+	54, // 43: airim.user.user.InvalidatePushEndpoint:input_type -> airim.user.PushBindingRequest
+	52, // 44: airim.user.user.CreateBotAccount:input_type -> airim.user.CreateBotAccountRequest
+	2,  // 45: airim.user.user.Register:input_type -> airim.user.RegisterRequest
+	3,  // 46: airim.user.user.Login:input_type -> airim.user.LoginRequest
+	5,  // 47: airim.user.user.Logout:input_type -> airim.user.LogoutRequest
+	44, // 48: airim.user.user.SearchProfiles:input_type -> airim.user.SearchProfilesRequest
+	47, // 49: airim.user.user.IssueContactQR:input_type -> airim.user.IssueContactQRRequest
+	49, // 50: airim.user.user.ResolveContactQR:input_type -> airim.user.ResolveContactQRRequest
+	50, // 51: airim.user.user.AllowedPeers:input_type -> airim.user.AllowedPeersRequest
+	61, // 52: airim.user.user.BatchGetPublicProfiles:input_type -> airim.user.BatchProfilesRequest
+	7,  // 53: airim.user.user.GetProfile:input_type -> airim.user.GetProfileRequest
+	9,  // 54: airim.user.user.GetMyProfile:input_type -> airim.user.GetMyProfileRequest
+	11, // 55: airim.user.user.UpdateProfile:input_type -> airim.user.UpdateProfileRequest
+	12, // 56: airim.user.user.ApplyAvatarUpload:input_type -> airim.user.ApplyAvatarUploadRequest
+	14, // 57: airim.user.user.SetAvatar:input_type -> airim.user.SetAvatarRequest
+	16, // 58: airim.user.user.InspectSession:input_type -> airim.user.InspectSessionRequest
+	18, // 59: airim.user.user.ListActiveSessionDevices:input_type -> airim.user.ActiveSessionDevicesRequest
+	15, // 60: airim.user.user.RefreshSession:input_type -> airim.user.RefreshSessionRequest
+	21, // 61: airim.user.user.GetChatDefaults:input_type -> airim.user.GetChatDefaultsRequest
+	22, // 62: airim.user.user.SetChatDefaults:input_type -> airim.user.SetChatDefaultsRequest
+	25, // 63: airim.user.user.GetConversationPreferences:input_type -> airim.user.GetConversationPreferencesRequest
+	26, // 64: airim.user.user.SetConversationPreferences:input_type -> airim.user.SetConversationPreferencesRequest
+	36, // 65: airim.user.user.ListBlockedUsers:input_type -> airim.user.ListBlockedUsersRequest
+	28, // 66: airim.user.user.GetChatPolicy:input_type -> airim.user.ChatPolicyRequest
+	31, // 67: airim.user.user.AdminGetUser:input_type -> airim.user.AdminGetUserRequest
+	32, // 68: airim.user.user.AdminListUsers:input_type -> airim.user.AdminListUsersRequest
+	33, // 69: airim.user.user.AdminUpdateUser:input_type -> airim.user.AdminUpdateUserRequest
+	39, // 70: airim.user.user.AdminGenerateInvitationCodes:input_type -> airim.user.AdminGenerateInvitationCodesRequest
+	40, // 71: airim.user.user.AdminListInvitationCodes:input_type -> airim.user.AdminListInvitationCodesRequest
+	41, // 72: airim.user.user.AdminDisableInvitationCode:input_type -> airim.user.AdminDisableInvitationCodeRequest
+	65, // 73: airim.user.user.HandleNotification:input_type -> airim.mq.DeliveryRequest
+	55, // 74: airim.user.user.RegisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
+	55, // 75: airim.user.user.UnregisterPushEndpoint:output_type -> airim.user.PushEndpointResponse
+	59, // 76: airim.user.user.BatchPushTargets:output_type -> airim.user.PushTargetsResponse
+	60, // 77: airim.user.user.ResolvePushEndpoint:output_type -> airim.user.ResolvedPushEndpoint
+	55, // 78: airim.user.user.InvalidatePushEndpoint:output_type -> airim.user.PushEndpointResponse
+	8,  // 79: airim.user.user.CreateBotAccount:output_type -> airim.user.ProfileResponse
+	4,  // 80: airim.user.user.Register:output_type -> airim.user.AuthResponse
+	4,  // 81: airim.user.user.Login:output_type -> airim.user.AuthResponse
+	6,  // 82: airim.user.user.Logout:output_type -> airim.user.LogoutResponse
+	45, // 83: airim.user.user.SearchProfiles:output_type -> airim.user.SearchProfilesResponse
+	48, // 84: airim.user.user.IssueContactQR:output_type -> airim.user.ContactQRResponse
+	8,  // 85: airim.user.user.ResolveContactQR:output_type -> airim.user.ProfileResponse
+	51, // 86: airim.user.user.AllowedPeers:output_type -> airim.user.AllowedPeersResponse
+	62, // 87: airim.user.user.BatchGetPublicProfiles:output_type -> airim.user.BatchProfilesResponse
+	8,  // 88: airim.user.user.GetProfile:output_type -> airim.user.ProfileResponse
+	10, // 89: airim.user.user.GetMyProfile:output_type -> airim.user.MyProfileResponse
+	8,  // 90: airim.user.user.UpdateProfile:output_type -> airim.user.ProfileResponse
+	13, // 91: airim.user.user.ApplyAvatarUpload:output_type -> airim.user.ApplyAvatarUploadResponse
+	8,  // 92: airim.user.user.SetAvatar:output_type -> airim.user.ProfileResponse
+	17, // 93: airim.user.user.InspectSession:output_type -> airim.user.InspectSessionResponse
+	19, // 94: airim.user.user.ListActiveSessionDevices:output_type -> airim.user.ActiveSessionDevicesResponse
+	4,  // 95: airim.user.user.RefreshSession:output_type -> airim.user.AuthResponse
+	23, // 96: airim.user.user.GetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
+	23, // 97: airim.user.user.SetChatDefaults:output_type -> airim.user.ChatDefaultsResponse
+	27, // 98: airim.user.user.GetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	27, // 99: airim.user.user.SetConversationPreferences:output_type -> airim.user.PreferencesResponse
+	37, // 100: airim.user.user.ListBlockedUsers:output_type -> airim.user.BlockedUsersResponse
+	29, // 101: airim.user.user.GetChatPolicy:output_type -> airim.user.ChatPolicyResponse
+	34, // 102: airim.user.user.AdminGetUser:output_type -> airim.user.AdminUserResponse
+	35, // 103: airim.user.user.AdminListUsers:output_type -> airim.user.AdminUsersResponse
+	34, // 104: airim.user.user.AdminUpdateUser:output_type -> airim.user.AdminUserResponse
+	42, // 105: airim.user.user.AdminGenerateInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	42, // 106: airim.user.user.AdminListInvitationCodes:output_type -> airim.user.InvitationCodesResponse
+	43, // 107: airim.user.user.AdminDisableInvitationCode:output_type -> airim.user.InvitationCodeResponse
+	66, // 108: airim.user.user.HandleNotification:output_type -> airim.mq.DeliveryResponse
+	74, // [74:109] is the sub-list for method output_type
+	39, // [39:74] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_user_api_proto_init() }
@@ -4520,7 +4628,7 @@ func file_user_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_api_proto_rawDesc), len(file_user_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   61,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

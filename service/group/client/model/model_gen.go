@@ -7,15 +7,19 @@ import (
 )
 
 type Group struct {
-	Id           string
-	Name         string
-	Description  string
-	OwnerId      int64
-	MemberCount  int64
-	Muted        bool
-	RequestId    string
-	Fingerprint  string
-	DeliveryMode int64
+	Id             string
+	Name           string
+	Description    string
+	OwnerId        int64
+	MemberCount    int64
+	Muted          bool
+	RequestId      string
+	Fingerprint    string
+	DeliveryMode   int64
+	Revision       int64
+	ProfileVersion int64
+	HistoryLimit   int64
+	AvatarFileId   string
 }
 
 var tableForGroup = database.Table{
@@ -30,6 +34,10 @@ var tableForGroup = database.Table{
 		{Name: "request_id", Field: "RequestId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "fingerprint", Field: "Fingerprint", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "delivery_mode", Field: "DeliveryMode", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "revision", Field: "Revision", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "profile_version", Field: "ProfileVersion", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "history_limit", Field: "HistoryLimit", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "avatar_file_id", Field: "AvatarFileId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "groups_create", Columns: []string{"owner_id", "request_id"}, Unique: true},
@@ -60,12 +68,19 @@ var tableForSubscriptionState = database.Table{
 func (SubscriptionState) DatabaseTable() *database.Table { return &tableForSubscriptionState }
 
 type Member struct {
-	Key        string
-	GroupId    string
-	UserId     int64
-	Role       int64
-	Muted      bool
-	Subscribed bool
+	Key               string
+	GroupId           string
+	UserId            int64
+	Role              int64
+	Muted             bool
+	Subscribed        bool
+	Card              string
+	SearchName        string
+	IsBot             bool
+	Version           int64
+	JoinedRevision    int64
+	JoinedAfterMsgId  int64
+	FirstVisibleMsgId int64
 }
 
 var tableForMember = database.Table{
@@ -77,6 +92,13 @@ var tableForMember = database.Table{
 		{Name: "role", Field: "Role", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "muted", Field: "Muted", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "subscribed", Field: "Subscribed", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "card", Field: "Card", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "search_name", Field: "SearchName", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "is_bot", Field: "IsBot", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "version", Field: "Version", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "joined_revision", Field: "JoinedRevision", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "joined_after_msg_id", Field: "JoinedAfterMsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "first_visible_msg_id", Field: "FirstVisibleMsgId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "group_roster", Columns: []string{"group_id", "user_id"}, Unique: true},
@@ -85,3 +107,20 @@ var tableForMember = database.Table{
 }
 
 func (Member) DatabaseTable() *database.Table { return &tableForMember }
+
+type Action struct {
+	Key         string
+	Fingerprint string
+	Result      []byte
+}
+
+var tableForAction = database.Table{
+	Name: "group_actions",
+	Columns: []database.Column{
+		{Name: "record_key", Field: "Key", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "fingerprint", Field: "Fingerprint", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "result", Field: "Result", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+}
+
+func (Action) DatabaseTable() *database.Table { return &tableForAction }

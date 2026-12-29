@@ -47,6 +47,10 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "SetMember", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListMyGroups", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SearchMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "LookupMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SetMyCard", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResolveMentions", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CheckAccess", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ResolvePushTargets", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListDeliveryMembers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
@@ -96,6 +100,26 @@ func (m *rpcHandlers) ListMembers(ctx *lrpcctx.Context, req *pb.ListMembersReque
 
 func (m *rpcHandlers) ListMyGroups(ctx *lrpcctx.Context, req *pb.ListMyGroupsRequest) (*pb.GroupsResponse, error) {
 	response, err := m.server.ListMyGroups(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SearchMembers(ctx *lrpcctx.Context, req *pb.SearchMembersRequest) (*pb.MembersResponse, error) {
+	response, err := m.server.SearchMembers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) LookupMembers(ctx *lrpcctx.Context, req *pb.LookupRequest) (*pb.MembersResponse, error) {
+	response, err := m.server.LookupMembers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetMyCard(ctx *lrpcctx.Context, req *pb.CardRequest) (*pb.MemberResponse, error) {
+	response, err := m.server.SetMyCard(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ResolveMentions(ctx *lrpcctx.Context, req *pb.MentionRequest) (*pb.MembersResponse, error) {
+	response, err := m.server.ResolveMentions(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

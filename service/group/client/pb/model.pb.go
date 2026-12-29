@@ -23,18 +23,22 @@ const (
 )
 
 type ModelGroup struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	OwnerId       int64                  `protobuf:"varint,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	MemberCount   int64                  `protobuf:"varint,5,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
-	Muted         bool                   `protobuf:"varint,6,opt,name=muted,proto3" json:"muted,omitempty"`
-	RequestId     string                 `protobuf:"bytes,7,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Fingerprint   string                 `protobuf:"bytes,8,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	DeliveryMode  int64                  `protobuf:"varint,9,opt,name=delivery_mode,json=deliveryMode,proto3" json:"delivery_mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description    string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	OwnerId        int64                  `protobuf:"varint,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	MemberCount    int64                  `protobuf:"varint,5,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
+	Muted          bool                   `protobuf:"varint,6,opt,name=muted,proto3" json:"muted,omitempty"`
+	RequestId      string                 `protobuf:"bytes,7,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Fingerprint    string                 `protobuf:"bytes,8,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	DeliveryMode   int64                  `protobuf:"varint,9,opt,name=delivery_mode,json=deliveryMode,proto3" json:"delivery_mode,omitempty"`
+	Revision       int64                  `protobuf:"varint,10,opt,name=revision,proto3" json:"revision,omitempty"`
+	ProfileVersion int64                  `protobuf:"varint,11,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
+	HistoryLimit   int64                  `protobuf:"varint,12,opt,name=history_limit,json=historyLimit,proto3" json:"history_limit,omitempty"`
+	AvatarFileId   string                 `protobuf:"bytes,13,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ModelGroup) Reset() {
@@ -130,6 +134,34 @@ func (x *ModelGroup) GetDeliveryMode() int64 {
 	return 0
 }
 
+func (x *ModelGroup) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *ModelGroup) GetProfileVersion() int64 {
+	if x != nil {
+		return x.ProfileVersion
+	}
+	return 0
+}
+
+func (x *ModelGroup) GetHistoryLimit() int64 {
+	if x != nil {
+		return x.HistoryLimit
+	}
+	return 0
+}
+
+func (x *ModelGroup) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
 type ModelSubscriptionState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -207,15 +239,22 @@ func (x *ModelSubscriptionState) GetNotify() bool {
 }
 
 type ModelMember struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	UserId        int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Role          int64                  `protobuf:"varint,4,opt,name=role,proto3" json:"role,omitempty"`
-	Muted         bool                   `protobuf:"varint,5,opt,name=muted,proto3" json:"muted,omitempty"`
-	Subscribed    bool                   `protobuf:"varint,6,opt,name=subscribed,proto3" json:"subscribed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Key               string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	GroupId           string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	UserId            int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role              int64                  `protobuf:"varint,4,opt,name=role,proto3" json:"role,omitempty"`
+	Muted             bool                   `protobuf:"varint,5,opt,name=muted,proto3" json:"muted,omitempty"`
+	Subscribed        bool                   `protobuf:"varint,6,opt,name=subscribed,proto3" json:"subscribed,omitempty"`
+	Card              string                 `protobuf:"bytes,7,opt,name=card,proto3" json:"card,omitempty"`
+	SearchName        string                 `protobuf:"bytes,8,opt,name=search_name,json=searchName,proto3" json:"search_name,omitempty"`
+	IsBot             bool                   `protobuf:"varint,9,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	Version           int64                  `protobuf:"varint,10,opt,name=version,proto3" json:"version,omitempty"`
+	JoinedRevision    int64                  `protobuf:"varint,11,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	JoinedAfterMsgId  int64                  `protobuf:"varint,12,opt,name=joined_after_msg_id,json=joinedAfterMsgId,proto3" json:"joined_after_msg_id,omitempty"`
+	FirstVisibleMsgId int64                  `protobuf:"varint,13,opt,name=first_visible_msg_id,json=firstVisibleMsgId,proto3" json:"first_visible_msg_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ModelMember) Reset() {
@@ -290,11 +329,120 @@ func (x *ModelMember) GetSubscribed() bool {
 	return false
 }
 
+func (x *ModelMember) GetCard() string {
+	if x != nil {
+		return x.Card
+	}
+	return ""
+}
+
+func (x *ModelMember) GetSearchName() string {
+	if x != nil {
+		return x.SearchName
+	}
+	return ""
+}
+
+func (x *ModelMember) GetIsBot() bool {
+	if x != nil {
+		return x.IsBot
+	}
+	return false
+}
+
+func (x *ModelMember) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ModelMember) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *ModelMember) GetJoinedAfterMsgId() int64 {
+	if x != nil {
+		return x.JoinedAfterMsgId
+	}
+	return 0
+}
+
+func (x *ModelMember) GetFirstVisibleMsgId() int64 {
+	if x != nil {
+		return x.FirstVisibleMsgId
+	}
+	return 0
+}
+
+type ModelAction struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Fingerprint   string                 `protobuf:"bytes,2,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	Result        []byte                 `protobuf:"bytes,3,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelAction) Reset() {
+	*x = ModelAction{}
+	mi := &file_group_model_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelAction) ProtoMessage() {}
+
+func (x *ModelAction) ProtoReflect() protoreflect.Message {
+	mi := &file_group_model_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelAction.ProtoReflect.Descriptor instead.
+func (*ModelAction) Descriptor() ([]byte, []int) {
+	return file_group_model_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ModelAction) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ModelAction) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *ModelAction) GetResult() []byte {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
 var File_group_model_proto protoreflect.FileDescriptor
 
 const file_group_model_proto_rawDesc = "" +
 	"\n" +
-	"\x11group/model.proto\x12\vairim.group\x1a\x11orm/options.proto\"\xde\x03\n" +
+	"\x11group/model.proto\x12\vairim.group\x1a\x11orm/options.proto\"\xc0\x05\n" +
 	"\n" +
 	"ModelGroup\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
@@ -319,7 +467,17 @@ const file_group_model_proto_rawDesc = "" +
 	"\vfingerprint\x18\b \x01(\tB\x11\xda\xf3\x18\r\n" +
 	"\vfingerprintR\vfingerprint\x128\n" +
 	"\rdelivery_mode\x18\t \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
-	"\rdelivery_modeR\fdeliveryMode::\xd2\xf3\x186\n" +
+	"\rdelivery_modeR\fdeliveryMode\x12*\n" +
+	"\brevision\x18\n" +
+	" \x01(\x03B\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\brevisionR\brevision\x12>\n" +
+	"\x0fprofile_version\x18\v \x01(\x03B\x15\xda\xf3\x18\x11\n" +
+	"\x0fprofile_versionR\x0eprofileVersion\x128\n" +
+	"\rhistory_limit\x18\f \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rhistory_limitR\fhistoryLimit\x12:\n" +
+	"\x0eavatar_file_id\x18\r \x01(\tB\x14\xda\xf3\x18\x10\n" +
+	"\x0eavatar_file_idR\favatarFileId::\xd2\xf3\x186\n" +
 	"\vgroups_info\x12'\n" +
 	"\rgroups_create\x12\bowner_id\x12\n" +
 	"request_id\x18\x01\"\x83\x02\n" +
@@ -334,7 +492,7 @@ const file_group_model_proto_rawDesc = "" +
 	"\arefreshR\arefresh\x12$\n" +
 	"\x06notify\x18\x05 \x01(\bB\f\xda\xf3\x18\b\n" +
 	"\x06notifyR\x06notify:\x1e\xd2\xf3\x18\x1a\n" +
-	"\x18group_subscription_state\"\xd6\x02\n" +
+	"\x18group_subscription_state\"\xcf\x05\n" +
 	"\vModelMember\x12$\n" +
 	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
 	"\n" +
@@ -353,11 +511,37 @@ const file_group_model_proto_rawDesc = "" +
 	"subscribed\x18\x06 \x01(\bB\x10\xda\xf3\x18\f\n" +
 	"\n" +
 	"subscribedR\n" +
-	"subscribed:Y\xd2\xf3\x18U\n" +
+	"subscribed\x12\x1e\n" +
+	"\x04card\x18\a \x01(\tB\n" +
+	"\xda\xf3\x18\x06\n" +
+	"\x04cardR\x04card\x122\n" +
+	"\vsearch_name\x18\b \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\vsearch_nameR\n" +
+	"searchName\x12#\n" +
+	"\x06is_bot\x18\t \x01(\bB\f\xda\xf3\x18\b\n" +
+	"\x06is_botR\x05isBot\x12'\n" +
+	"\aversion\x18\n" +
+	" \x01(\x03B\r\xda\xf3\x18\t\n" +
+	"\aversionR\aversion\x12>\n" +
+	"\x0fjoined_revision\x18\v \x01(\x03B\x15\xda\xf3\x18\x11\n" +
+	"\x0fjoined_revisionR\x0ejoinedRevision\x12H\n" +
+	"\x13joined_after_msg_id\x18\f \x01(\x03B\x19\xda\xf3\x18\x15\n" +
+	"\x13joined_after_msg_idR\x10joinedAfterMsgId\x12K\n" +
+	"\x14first_visible_msg_id\x18\r \x01(\x03B\x1a\xda\xf3\x18\x16\n" +
+	"\x14first_visible_msg_idR\x11firstVisibleMsgId:Y\xd2\xf3\x18U\n" +
 	"\rgroup_members\x12#\n" +
 	"\fgroup_roster\x12\bgroup_id\x12\auser_id\x18\x01\x12\x1f\n" +
 	"\n" +
-	"group_user\x12\auser_id\x12\bgroup_idB5Z3github.com/nyan233/airim/service/group/client/pb;pbb\x06proto3"
+	"group_user\x12\auser_id\x12\bgroup_id\"\xa3\x01\n" +
+	"\vModelAction\x12$\n" +
+	"\x03key\x18\x01 \x01(\tB\x12\xda\xf3\x18\x0e\n" +
+	"\n" +
+	"record_key\x18\x01R\x03key\x123\n" +
+	"\vfingerprint\x18\x02 \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\vfingerprintR\vfingerprint\x12$\n" +
+	"\x06result\x18\x03 \x01(\fB\f\xda\xf3\x18\b\n" +
+	"\x06resultR\x06result:\x13\xd2\xf3\x18\x0f\n" +
+	"\rgroup_actionsB5Z3github.com/nyan233/airim/service/group/client/pb;pbb\x06proto3"
 
 var (
 	file_group_model_proto_rawDescOnce sync.Once
@@ -371,11 +555,12 @@ func file_group_model_proto_rawDescGZIP() []byte {
 	return file_group_model_proto_rawDescData
 }
 
-var file_group_model_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_group_model_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_group_model_proto_goTypes = []any{
 	(*ModelGroup)(nil),             // 0: airim.group.ModelGroup
 	(*ModelSubscriptionState)(nil), // 1: airim.group.ModelSubscriptionState
 	(*ModelMember)(nil),            // 2: airim.group.ModelMember
+	(*ModelAction)(nil),            // 3: airim.group.ModelAction
 }
 var file_group_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -396,7 +581,7 @@ func file_group_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_model_proto_rawDesc), len(file_group_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

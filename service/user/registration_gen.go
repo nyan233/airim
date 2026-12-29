@@ -52,6 +52,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "IssueContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ResolveContactQR", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "AllowedPeers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "BatchGetPublicProfiles", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
 			{Name: "GetMyProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UpdateProfile", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -139,6 +140,11 @@ func (m *rpcHandlers) ResolveContactQR(ctx *lrpcctx.Context, req *pb.ResolveCont
 
 func (m *rpcHandlers) AllowedPeers(ctx *lrpcctx.Context, req *pb.AllowedPeersRequest) (*pb.AllowedPeersResponse, error) {
 	response, err := m.server.AllowedPeers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) BatchGetPublicProfiles(ctx *lrpcctx.Context, req *pb.BatchProfilesRequest) (*pb.BatchProfilesResponse, error) {
+	response, err := m.server.BatchGetPublicProfiles(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

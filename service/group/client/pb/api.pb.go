@@ -31,6 +31,9 @@ const (
 	ErrorCode_GROUP_FORBIDDEN              ErrorCode = 10001
 	ErrorCode_GROUP_NOT_FOUND              ErrorCode = 10002
 	ErrorCode_GROUP_FULL                   ErrorCode = 10003
+	ErrorCode_GROUP_VERSION_CONFLICT       ErrorCode = 10004
+	ErrorCode_GROUP_MENTION_TARGET_INVALID ErrorCode = 10005
+	ErrorCode_GROUP_REQUEST_CONFLICT       ErrorCode = 10006
 )
 
 // Enum value maps for ErrorCode.
@@ -41,6 +44,9 @@ var (
 		10001: "GROUP_FORBIDDEN",
 		10002: "GROUP_NOT_FOUND",
 		10003: "GROUP_FULL",
+		10004: "GROUP_VERSION_CONFLICT",
+		10005: "GROUP_MENTION_TARGET_INVALID",
+		10006: "GROUP_REQUEST_CONFLICT",
 	}
 	ErrorCode_value = map[string]int32{
 		"GROUP_ERROR_CODE_UNSPECIFIED": 0,
@@ -48,6 +54,9 @@ var (
 		"GROUP_FORBIDDEN":              10001,
 		"GROUP_NOT_FOUND":              10002,
 		"GROUP_FULL":                   10003,
+		"GROUP_VERSION_CONFLICT":       10004,
+		"GROUP_MENTION_TARGET_INVALID": 10005,
+		"GROUP_REQUEST_CONFLICT":       10006,
 	}
 )
 
@@ -227,15 +236,21 @@ func (x *BindSubscriptionsResponse) GetVersion() uint64 {
 }
 
 type Group struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	OwnerId       int64                  `protobuf:"varint,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	MemberCount   int64                  `protobuf:"varint,5,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
-	Muted         bool                   `protobuf:"varint,6,opt,name=muted,proto3" json:"muted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	GroupId               string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Name                  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description           string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	OwnerId               int64                  `protobuf:"varint,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	MemberCount           int64                  `protobuf:"varint,5,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
+	Muted                 bool                   `protobuf:"varint,6,opt,name=muted,proto3" json:"muted,omitempty"`
+	Self                  *Member                `protobuf:"bytes,7,opt,name=self,proto3" json:"self,omitempty"`
+	Revision              int64                  `protobuf:"varint,8,opt,name=revision,proto3" json:"revision,omitempty"`
+	ProfileVersion        int64                  `protobuf:"varint,9,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
+	AvatarFileId          string                 `protobuf:"bytes,10,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
+	NewMemberHistoryLimit *uint32                `protobuf:"varint,11,opt,name=new_member_history_limit,json=newMemberHistoryLimit,proto3,oneof" json:"new_member_history_limit,omitempty"`
+	CanSend               bool                   `protobuf:"varint,12,opt,name=can_send,json=canSend,proto3" json:"can_send,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Group) Reset() {
@@ -310,13 +325,63 @@ func (x *Group) GetMuted() bool {
 	return false
 }
 
+func (x *Group) GetSelf() *Member {
+	if x != nil {
+		return x.Self
+	}
+	return nil
+}
+
+func (x *Group) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *Group) GetProfileVersion() int64 {
+	if x != nil {
+		return x.ProfileVersion
+	}
+	return 0
+}
+
+func (x *Group) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
+func (x *Group) GetNewMemberHistoryLimit() uint32 {
+	if x != nil && x.NewMemberHistoryLimit != nil {
+		return *x.NewMemberHistoryLimit
+	}
+	return 0
+}
+
+func (x *Group) GetCanSend() bool {
+	if x != nil {
+		return x.CanSend
+	}
+	return false
+}
+
 type Member struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Role          Role                   `protobuf:"varint,2,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
-	Muted         bool                   `protobuf:"varint,3,opt,name=muted,proto3" json:"muted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	UserId            int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role              Role                   `protobuf:"varint,2,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
+	Muted             bool                   `protobuf:"varint,3,opt,name=muted,proto3" json:"muted,omitempty"`
+	Card              string                 `protobuf:"bytes,4,opt,name=card,proto3" json:"card,omitempty"`
+	Name              string                 `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	AvatarUrl         string                 `protobuf:"bytes,6,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	IsBot             bool                   `protobuf:"varint,7,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	Version           int64                  `protobuf:"varint,8,opt,name=version,proto3" json:"version,omitempty"`
+	JoinedRevision    int64                  `protobuf:"varint,9,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	JoinedAfterMsgId  int64                  `protobuf:"varint,10,opt,name=joined_after_msg_id,json=joinedAfterMsgId,proto3" json:"joined_after_msg_id,omitempty"`
+	FirstVisibleMsgId int64                  `protobuf:"varint,11,opt,name=first_visible_msg_id,json=firstVisibleMsgId,proto3" json:"first_visible_msg_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Member) Reset() {
@@ -370,14 +435,71 @@ func (x *Member) GetMuted() bool {
 	return false
 }
 
+func (x *Member) GetCard() string {
+	if x != nil {
+		return x.Card
+	}
+	return ""
+}
+
+func (x *Member) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Member) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+func (x *Member) GetIsBot() bool {
+	if x != nil {
+		return x.IsBot
+	}
+	return false
+}
+
+func (x *Member) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *Member) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *Member) GetJoinedAfterMsgId() int64 {
+	if x != nil {
+		return x.JoinedAfterMsgId
+	}
+	return 0
+}
+
+func (x *Member) GetFirstVisibleMsgId() int64 {
+	if x != nil {
+		return x.FirstVisibleMsgId
+	}
+	return 0
+}
+
 type CreateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	RequestId     string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken          string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	Name                  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description           string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	RequestId             string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	NewMemberHistoryLimit *uint32                `protobuf:"varint,5,opt,name=new_member_history_limit,json=newMemberHistoryLimit,proto3,oneof" json:"new_member_history_limit,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *CreateRequest) Reset() {
@@ -438,6 +560,13 @@ func (x *CreateRequest) GetRequestId() string {
 	return ""
 }
 
+func (x *CreateRequest) GetNewMemberHistoryLimit() uint32 {
+	if x != nil && x.NewMemberHistoryLimit != nil {
+		return *x.NewMemberHistoryLimit
+	}
+	return 0
+}
+
 type GroupRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
@@ -491,14 +620,18 @@ func (x *GroupRequest) GetGroupId() string {
 }
 
 type UpdateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Name          *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Description   *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Muted         *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken          string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId               string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Name                  *string                `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Description           *string                `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	AvatarFileId          *string                `protobuf:"bytes,8,opt,name=avatar_file_id,json=avatarFileId,proto3,oneof" json:"avatar_file_id,omitempty"`
+	NewMemberHistoryLimit *uint32                `protobuf:"varint,9,opt,name=new_member_history_limit,json=newMemberHistoryLimit,proto3,oneof" json:"new_member_history_limit,omitempty"`
+	Muted                 *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
+	RequestId             string                 `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedVersion       *int64                 `protobuf:"varint,7,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *UpdateRequest) Reset() {
@@ -559,11 +692,39 @@ func (x *UpdateRequest) GetDescription() string {
 	return ""
 }
 
+func (x *UpdateRequest) GetAvatarFileId() string {
+	if x != nil && x.AvatarFileId != nil {
+		return *x.AvatarFileId
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetNewMemberHistoryLimit() uint32 {
+	if x != nil && x.NewMemberHistoryLimit != nil {
+		return *x.NewMemberHistoryLimit
+	}
+	return 0
+}
+
 func (x *UpdateRequest) GetMuted() bool {
 	if x != nil && x.Muted != nil {
 		return *x.Muted
 	}
 	return false
+}
+
+func (x *UpdateRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetExpectedVersion() int64 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
 }
 
 type GroupResponse struct {
@@ -619,12 +780,15 @@ func (x *GroupResponse) GetGroup() *Group {
 }
 
 type MemberRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	UserId        int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken         string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId              string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	UserId               int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	RequestId            string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedVersion      *int64                 `protobuf:"varint,5,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	ExpectedHistoryLimit *uint32                `protobuf:"varint,6,opt,name=expected_history_limit,json=expectedHistoryLimit,proto3,oneof" json:"expected_history_limit,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *MemberRequest) Reset() {
@@ -678,15 +842,38 @@ func (x *MemberRequest) GetUserId() int64 {
 	return 0
 }
 
+func (x *MemberRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *MemberRequest) GetExpectedVersion() int64 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
+}
+
+func (x *MemberRequest) GetExpectedHistoryLimit() uint32 {
+	if x != nil && x.ExpectedHistoryLimit != nil {
+		return *x.ExpectedHistoryLimit
+	}
+	return 0
+}
+
 type SetMemberRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	UserId        int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Role          *Role                  `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role,oneof" json:"role,omitempty"`
-	Muted         *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken    string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId         string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	UserId          int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role            *Role                  `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role,oneof" json:"role,omitempty"`
+	Muted           *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
+	RequestId       string                 `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedVersion *int64                 `protobuf:"varint,7,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SetMemberRequest) Reset() {
@@ -752,6 +939,20 @@ func (x *SetMemberRequest) GetMuted() bool {
 		return *x.Muted
 	}
 	return false
+}
+
+func (x *SetMemberRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *SetMemberRequest) GetExpectedVersion() int64 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
 }
 
 type MemberResponse struct {
@@ -879,6 +1080,7 @@ type MembersResponse struct {
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Members       []*Member              `protobuf:"bytes,2,rep,name=members,proto3" json:"members,omitempty"`
 	NextUserId    int64                  `protobuf:"varint,3,opt,name=next_user_id,json=nextUserId,proto3" json:"next_user_id,omitempty"`
+	Revision      int64                  `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -930,6 +1132,13 @@ func (x *MembersResponse) GetMembers() []*Member {
 func (x *MembersResponse) GetNextUserId() int64 {
 	if x != nil {
 		return x.NextUserId
+	}
+	return 0
+}
+
+func (x *MembersResponse) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
 	}
 	return 0
 }
@@ -1113,6 +1322,8 @@ type AccessResponse struct {
 	CanSend       bool                   `protobuf:"varint,3,opt,name=can_send,json=canSend,proto3" json:"can_send,omitempty"`
 	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
 	GroupName     string                 `protobuf:"bytes,5,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
+	Self          *Member                `protobuf:"bytes,6,opt,name=self,proto3" json:"self,omitempty"`
+	AvatarFileId  string                 `protobuf:"bytes,7,opt,name=avatar_file_id,json=avatarFileId,proto3" json:"avatar_file_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1182,6 +1393,20 @@ func (x *AccessResponse) GetGroupName() string {
 	return ""
 }
 
+func (x *AccessResponse) GetSelf() *Member {
+	if x != nil {
+		return x.Self
+	}
+	return nil
+}
+
+func (x *AccessResponse) GetAvatarFileId() string {
+	if x != nil {
+		return x.AvatarFileId
+	}
+	return ""
+}
+
 type PushTargetsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GroupIds      []string               `protobuf:"bytes,1,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
@@ -1231,7 +1456,8 @@ type PushTarget struct {
 	Subscription bool                   `protobuf:"varint,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
 	UserIds      []int64                `protobuf:"varint,2,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
 	// During promotion the roster may exceed one batch. Read it via ListDeliveryMembers.
-	Paginated     bool `protobuf:"varint,3,opt,name=paginated,proto3" json:"paginated,omitempty"`
+	Paginated     bool            `protobuf:"varint,3,opt,name=paginated,proto3" json:"paginated,omitempty"`
+	JoinedAfter   map[int64]int64 `protobuf:"bytes,4,rep,name=joined_after,json=joinedAfter,proto3" json:"joined_after,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1285,6 +1511,13 @@ func (x *PushTarget) GetPaginated() bool {
 		return x.Paginated
 	}
 	return false
+}
+
+func (x *PushTarget) GetJoinedAfter() map[int64]int64 {
+	if x != nil {
+		return x.JoinedAfter
+	}
+	return nil
 }
 
 type PushTargetsResponse struct {
@@ -1404,6 +1637,7 @@ type DeliveryResponse struct {
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	UserIds       []int64                `protobuf:"varint,2,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
 	NextUserId    int64                  `protobuf:"varint,3,opt,name=next_user_id,json=nextUserId,proto3" json:"next_user_id,omitempty"`
+	JoinedAfter   map[int64]int64        `protobuf:"bytes,4,rep,name=joined_after,json=joinedAfter,proto3" json:"joined_after,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1459,6 +1693,301 @@ func (x *DeliveryResponse) GetNextUserId() int64 {
 	return 0
 }
 
+func (x *DeliveryResponse) GetJoinedAfter() map[int64]int64 {
+	if x != nil {
+		return x.JoinedAfter
+	}
+	return nil
+}
+
+type SearchMembersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Query         string                 `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
+	AfterUserId   int64                  `protobuf:"varint,4,opt,name=after_user_id,json=afterUserId,proto3" json:"after_user_id,omitempty"`
+	Limit         uint32                 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	Role          *Role                  `protobuf:"varint,6,opt,name=role,proto3,enum=airim.group.Role,oneof" json:"role,omitempty"`
+	Muted         *bool                  `protobuf:"varint,7,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchMembersRequest) Reset() {
+	*x = SearchMembersRequest{}
+	mi := &file_group_api_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchMembersRequest) ProtoMessage() {}
+
+func (x *SearchMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchMembersRequest.ProtoReflect.Descriptor instead.
+func (*SearchMembersRequest) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SearchMembersRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *SearchMembersRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *SearchMembersRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchMembersRequest) GetAfterUserId() int64 {
+	if x != nil {
+		return x.AfterUserId
+	}
+	return 0
+}
+
+func (x *SearchMembersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SearchMembersRequest) GetRole() Role {
+	if x != nil && x.Role != nil {
+		return *x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *SearchMembersRequest) GetMuted() bool {
+	if x != nil && x.Muted != nil {
+		return *x.Muted
+	}
+	return false
+}
+
+type LookupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	UserIds       []int64                `protobuf:"varint,3,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookupRequest) Reset() {
+	*x = LookupRequest{}
+	mi := &file_group_api_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupRequest) ProtoMessage() {}
+
+func (x *LookupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupRequest.ProtoReflect.Descriptor instead.
+func (*LookupRequest) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *LookupRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *LookupRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *LookupRequest) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+type CardRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken    string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId         string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Card            string                 `protobuf:"bytes,3,opt,name=card,proto3" json:"card,omitempty"`
+	RequestId       string                 `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedVersion *int64                 `protobuf:"varint,5,opt,name=expected_version,json=expectedVersion,proto3,oneof" json:"expected_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CardRequest) Reset() {
+	*x = CardRequest{}
+	mi := &file_group_api_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CardRequest) ProtoMessage() {}
+
+func (x *CardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CardRequest.ProtoReflect.Descriptor instead.
+func (*CardRequest) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *CardRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *CardRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *CardRequest) GetCard() string {
+	if x != nil {
+		return x.Card
+	}
+	return ""
+}
+
+func (x *CardRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CardRequest) GetExpectedVersion() int64 {
+	if x != nil && x.ExpectedVersion != nil {
+		return *x.ExpectedVersion
+	}
+	return 0
+}
+
+type MentionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	SenderId      int64                  `protobuf:"varint,2,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
+	UserIds       []int64                `protobuf:"varint,3,rep,packed,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MentionRequest) Reset() {
+	*x = MentionRequest{}
+	mi := &file_group_api_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MentionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MentionRequest) ProtoMessage() {}
+
+func (x *MentionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_group_api_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MentionRequest.ProtoReflect.Descriptor instead.
+func (*MentionRequest) Descriptor() ([]byte, []int) {
+	return file_group_api_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *MentionRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *MentionRequest) GetSenderId() int64 {
+	if x != nil {
+		return x.SenderId
+	}
+	return 0
+}
+
+func (x *MentionRequest) GetUserIds() []int64 {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
 var File_group_api_proto protoreflect.FileDescriptor
 
 const file_group_api_proto_rawDesc = "" +
@@ -1468,51 +1997,89 @@ const file_group_api_proto_rawDesc = "" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"c\n" +
 	"\x19BindSubscriptionsResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x04R\aversion\"\xac\x01\n" +
+	"\aversion\x18\x02 \x01(\x04R\aversion\"\xb6\x03\n" +
 	"\x05Group\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x19\n" +
 	"\bowner_id\x18\x04 \x01(\x03R\aownerId\x12!\n" +
 	"\fmember_count\x18\x05 \x01(\x03R\vmemberCount\x12\x14\n" +
-	"\x05muted\x18\x06 \x01(\bR\x05muted\"^\n" +
+	"\x05muted\x18\x06 \x01(\bR\x05muted\x12'\n" +
+	"\x04self\x18\a \x01(\v2\x13.airim.group.MemberR\x04self\x12\x1a\n" +
+	"\brevision\x18\b \x01(\x03R\brevision\x12'\n" +
+	"\x0fprofile_version\x18\t \x01(\x03R\x0eprofileVersion\x12$\n" +
+	"\x0eavatar_file_id\x18\n" +
+	" \x01(\tR\favatarFileId\x12<\n" +
+	"\x18new_member_history_limit\x18\v \x01(\rH\x00R\x15newMemberHistoryLimit\x88\x01\x01\x12\x19\n" +
+	"\bcan_send\x18\f \x01(\bR\acanSendB\x1b\n" +
+	"\x19_new_member_history_limit\"\xdf\x02\n" +
 	"\x06Member\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12%\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x11.airim.group.RoleR\x04role\x12\x14\n" +
-	"\x05muted\x18\x03 \x01(\bR\x05muted\"\x89\x01\n" +
+	"\x05muted\x18\x03 \x01(\bR\x05muted\x12\x12\n" +
+	"\x04card\x18\x04 \x01(\tR\x04card\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\x06 \x01(\tR\tavatarUrl\x12\x15\n" +
+	"\x06is_bot\x18\a \x01(\bR\x05isBot\x12\x18\n" +
+	"\aversion\x18\b \x01(\x03R\aversion\x12'\n" +
+	"\x0fjoined_revision\x18\t \x01(\x03R\x0ejoinedRevision\x12-\n" +
+	"\x13joined_after_msg_id\x18\n" +
+	" \x01(\x03R\x10joinedAfterMsgId\x12/\n" +
+	"\x14first_visible_msg_id\x18\v \x01(\x03R\x11firstVisibleMsgId\"\xe4\x01\n" +
 	"\rCreateRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tR\trequestId\"N\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12<\n" +
+	"\x18new_member_history_limit\x18\x05 \x01(\rH\x00R\x15newMemberHistoryLimit\x88\x01\x01B\x1b\n" +
+	"\x19_new_member_history_limit\"N\n" +
 	"\fGroupRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
-	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"\xcd\x01\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"\xca\x03\n" +
 	"\rUpdateRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x17\n" +
 	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
-	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x19\n" +
-	"\x05muted\x18\x05 \x01(\bH\x02R\x05muted\x88\x01\x01B\a\n" +
+	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12)\n" +
+	"\x0eavatar_file_id\x18\b \x01(\tH\x02R\favatarFileId\x88\x01\x01\x12<\n" +
+	"\x18new_member_history_limit\x18\t \x01(\rH\x03R\x15newMemberHistoryLimit\x88\x01\x01\x12\x19\n" +
+	"\x05muted\x18\x05 \x01(\bH\x04R\x05muted\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x06 \x01(\tR\trequestId\x12.\n" +
+	"\x10expected_version\x18\a \x01(\x03H\x05R\x0fexpectedVersion\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
-	"\f_descriptionB\b\n" +
-	"\x06_muted\"g\n" +
+	"\f_descriptionB\x11\n" +
+	"\x0f_avatar_file_idB\x1b\n" +
+	"\x19_new_member_history_limitB\b\n" +
+	"\x06_mutedB\x13\n" +
+	"\x11_expected_version\"g\n" +
 	"\rGroupResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12(\n" +
-	"\x05group\x18\x02 \x01(\v2\x12.airim.group.GroupR\x05group\"h\n" +
+	"\x05group\x18\x02 \x01(\v2\x12.airim.group.GroupR\x05group\"\xa2\x02\n" +
 	"\rMemberRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x17\n" +
-	"\auser_id\x18\x03 \x01(\x03R\x06userId\"\xc5\x01\n" +
+	"\auser_id\x18\x03 \x01(\x03R\x06userId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12.\n" +
+	"\x10expected_version\x18\x05 \x01(\x03H\x00R\x0fexpectedVersion\x88\x01\x01\x129\n" +
+	"\x16expected_history_limit\x18\x06 \x01(\rH\x01R\x14expectedHistoryLimit\x88\x01\x01B\x13\n" +
+	"\x11_expected_versionB\x19\n" +
+	"\x17_expected_history_limit\"\xa9\x02\n" +
 	"\x10SetMemberRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\x03R\x06userId\x12*\n" +
 	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleH\x00R\x04role\x88\x01\x01\x12\x19\n" +
-	"\x05muted\x18\x05 \x01(\bH\x01R\x05muted\x88\x01\x01B\a\n" +
+	"\x05muted\x18\x05 \x01(\bH\x01R\x05muted\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x06 \x01(\tR\trequestId\x12.\n" +
+	"\x10expected_version\x18\a \x01(\x03H\x02R\x0fexpectedVersion\x88\x01\x01B\a\n" +
 	"\x05_roleB\b\n" +
-	"\x06_muted\"k\n" +
+	"\x06_mutedB\x13\n" +
+	"\x11_expected_version\"k\n" +
 	"\x0eMemberResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12+\n" +
 	"\x06member\x18\x02 \x01(\v2\x13.airim.group.MemberR\x06member\"\x8e\x01\n" +
@@ -1520,12 +2087,13 @@ const file_group_api_proto_rawDesc = "" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x03 \x01(\x03R\vafterUserId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\rR\x05limit\"\x90\x01\n" +
+	"\x05limit\x18\x04 \x01(\rR\x05limit\"\xac\x01\n" +
 	"\x0fMembersResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12-\n" +
 	"\amembers\x18\x02 \x03(\v2\x13.airim.group.MemberR\amembers\x12 \n" +
 	"\fnext_user_id\x18\x03 \x01(\x03R\n" +
-	"nextUserId\"v\n" +
+	"nextUserId\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\x03R\brevision\"v\n" +
 	"\x13ListMyGroupsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
 	"\x0eafter_group_id\x18\x02 \x01(\tR\fafterGroupId\x12\x14\n" +
@@ -1536,21 +2104,27 @@ const file_group_api_proto_rawDesc = "" +
 	"\rnext_group_id\x18\x03 \x01(\tR\vnextGroupId\"C\n" +
 	"\rAccessRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\xba\x01\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x89\x02\n" +
 	"\x0eAccessResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\bcan_read\x18\x02 \x01(\bR\acanRead\x12\x19\n" +
 	"\bcan_send\x18\x03 \x01(\bR\acanSend\x12%\n" +
 	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\x12\x1d\n" +
 	"\n" +
-	"group_name\x18\x05 \x01(\tR\tgroupName\"1\n" +
+	"group_name\x18\x05 \x01(\tR\tgroupName\x12'\n" +
+	"\x04self\x18\x06 \x01(\v2\x13.airim.group.MemberR\x04self\x12$\n" +
+	"\x0eavatar_file_id\x18\a \x01(\tR\favatarFileId\"1\n" +
 	"\x12PushTargetsRequest\x12\x1b\n" +
-	"\tgroup_ids\x18\x01 \x03(\tR\bgroupIds\"i\n" +
+	"\tgroup_ids\x18\x01 \x03(\tR\bgroupIds\"\xf6\x01\n" +
 	"\n" +
 	"PushTarget\x12\"\n" +
 	"\fsubscription\x18\x01 \x01(\bR\fsubscription\x12\x19\n" +
 	"\buser_ids\x18\x02 \x03(\x03R\auserIds\x12\x1c\n" +
-	"\tpaginated\x18\x03 \x01(\bR\tpaginated\"\xdd\x01\n" +
+	"\tpaginated\x18\x03 \x01(\bR\tpaginated\x12K\n" +
+	"\fjoined_after\x18\x04 \x03(\v2(.airim.group.PushTarget.JoinedAfterEntryR\vjoinedAfter\x1a>\n" +
+	"\x10JoinedAfterEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\xdd\x01\n" +
 	"\x13PushTargetsResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12D\n" +
 	"\x06groups\x18\x02 \x03(\v2,.airim.group.PushTargetsResponse.GroupsEntryR\x06groups\x1aR\n" +
@@ -1560,26 +2134,59 @@ const file_group_api_proto_rawDesc = "" +
 	"\x0fDeliveryRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\"\n" +
 	"\rafter_user_id\x18\x02 \x01(\x03R\vafterUserId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"}\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\x90\x02\n" +
 	"\x10DeliveryResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\buser_ids\x18\x02 \x03(\x03R\auserIds\x12 \n" +
 	"\fnext_user_id\x18\x03 \x01(\x03R\n" +
-	"nextUserId*\xbc\x01\n" +
+	"nextUserId\x12Q\n" +
+	"\fjoined_after\x18\x04 \x03(\v2..airim.group.DeliveryResponse.JoinedAfterEntryR\vjoinedAfter\x1a>\n" +
+	"\x10JoinedAfterEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x80\x02\n" +
+	"\x14SearchMembersRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x14\n" +
+	"\x05query\x18\x03 \x01(\tR\x05query\x12\"\n" +
+	"\rafter_user_id\x18\x04 \x01(\x03R\vafterUserId\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\rR\x05limit\x12*\n" +
+	"\x04role\x18\x06 \x01(\x0e2\x11.airim.group.RoleH\x00R\x04role\x88\x01\x01\x12\x19\n" +
+	"\x05muted\x18\a \x01(\bH\x01R\x05muted\x88\x01\x01B\a\n" +
+	"\x05_roleB\b\n" +
+	"\x06_muted\"j\n" +
+	"\rLookupRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x19\n" +
+	"\buser_ids\x18\x03 \x03(\x03R\auserIds\"\xc5\x01\n" +
+	"\vCardRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
+	"\x04card\x18\x03 \x01(\tR\x04card\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12.\n" +
+	"\x10expected_version\x18\x05 \x01(\x03H\x00R\x0fexpectedVersion\x88\x01\x01B\x13\n" +
+	"\x11_expected_version\"c\n" +
+	"\x0eMentionRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x1b\n" +
+	"\tsender_id\x18\x02 \x01(\x03R\bsenderId\x12\x19\n" +
+	"\buser_ids\x18\x03 \x03(\x03R\auserIds*\x99\x02\n" +
 	"\tErrorCode\x12 \n" +
 	"\x1cGROUP_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x16GROUP_INVALID_ARGUMENT\x10\x90N\x12\x14\n" +
 	"\x0fGROUP_FORBIDDEN\x10\x91N\x12\x14\n" +
 	"\x0fGROUP_NOT_FOUND\x10\x92N\x12\x0f\n" +
 	"\n" +
-	"GROUP_FULL\x10\x93N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\rGROUP_SUCCESS*\fGROUP_SYSTEM*M\n" +
+	"GROUP_FULL\x10\x93N\x12\x1b\n" +
+	"\x16GROUP_VERSION_CONFLICT\x10\x94N\x12!\n" +
+	"\x1cGROUP_MENTION_TARGET_INVALID\x10\x95N\x12\x1b\n" +
+	"\x16GROUP_REQUEST_CONFLICT\x10\x96N\"\x16\b\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01*\rGROUP_SUCCESS*\fGROUP_SYSTEM*M\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vROLE_MEMBER\x10\x01\x12\x0e\n" +
 	"\n" +
 	"ROLE_ADMIN\x10\x02\x12\x0e\n" +
 	"\n" +
-	"ROLE_OWNER\x10\x032\x8c\b\n" +
+	"ROLE_OWNER\x10\x032\x93\v\n" +
 	"\x05group\x12|\n" +
 	"\x11BindSubscriptions\x12%.airim.group.BindSubscriptionsRequest\x1a&.airim.group.BindSubscriptionsResponse\"\x18\xca\xf3\x18\x10subscriptions.go\xd0\xf3\x18\x02\x12F\n" +
 	"\x06Create\x12\x1a.airim.group.CreateRequest\x1a\x1a.airim.group.GroupResponse\"\x04\xd0\xf3\x18\x02\x12B\n" +
@@ -1589,7 +2196,11 @@ const file_group_api_proto_rawDesc = "" +
 	"\fRemoveMember\x12\x1a.airim.group.MemberRequest\x1a\x1b.airim.group.MemberResponse\"\x04\xd0\xf3\x18\x02\x12M\n" +
 	"\tSetMember\x12\x1d.airim.group.SetMemberRequest\x1a\x1b.airim.group.MemberResponse\"\x04\xd0\xf3\x18\x02\x12R\n" +
 	"\vListMembers\x12\x1f.airim.group.ListMembersRequest\x1a\x1c.airim.group.MembersResponse\"\x04\xd0\xf3\x18\x02\x12S\n" +
-	"\fListMyGroups\x12 .airim.group.ListMyGroupsRequest\x1a\x1b.airim.group.GroupsResponse\"\x04\xd0\xf3\x18\x02\x12L\n" +
+	"\fListMyGroups\x12 .airim.group.ListMyGroupsRequest\x1a\x1b.airim.group.GroupsResponse\"\x04\xd0\xf3\x18\x02\x12f\n" +
+	"\rSearchMembers\x12!.airim.group.SearchMembersRequest\x1a\x1c.airim.group.MembersResponse\"\x14\xca\xf3\x18\fdirectory.go\xd0\xf3\x18\x02\x12_\n" +
+	"\rLookupMembers\x12\x1a.airim.group.LookupRequest\x1a\x1c.airim.group.MembersResponse\"\x14\xca\xf3\x18\fdirectory.go\xd0\xf3\x18\x02\x12X\n" +
+	"\tSetMyCard\x12\x18.airim.group.CardRequest\x1a\x1b.airim.group.MemberResponse\"\x14\xca\xf3\x18\fdirectory.go\xd0\xf3\x18\x02\x12b\n" +
+	"\x0fResolveMentions\x12\x1b.airim.group.MentionRequest\x1a\x1c.airim.group.MembersResponse\"\x14\xca\xf3\x18\fdirectory.go\xd0\xf3\x18\x01\x12L\n" +
 	"\vCheckAccess\x12\x1a.airim.group.AccessRequest\x1a\x1b.airim.group.AccessResponse\"\x04\xd0\xf3\x18\x01\x12l\n" +
 	"\x12ResolvePushTargets\x12\x1f.airim.group.PushTargetsRequest\x1a .airim.group.PushTargetsResponse\"\x13\xca\xf3\x18\vdelivery.go\xd0\xf3\x18\x01\x12X\n" +
 	"\x13ListDeliveryMembers\x12\x1c.airim.group.DeliveryRequest\x1a\x1d.airim.group.DeliveryResponse\"\x04\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B5Z3github.com/nyan233/airim/service/group/client/pb;pbb\x06proto3"
@@ -1607,7 +2218,7 @@ func file_group_api_proto_rawDescGZIP() []byte {
 }
 
 var file_group_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_group_api_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_group_api_proto_goTypes = []any{
 	(ErrorCode)(0),                    // 0: airim.group.ErrorCode
 	(Role)(0),                         // 1: airim.group.Role
@@ -1633,56 +2244,75 @@ var file_group_api_proto_goTypes = []any{
 	(*PushTargetsResponse)(nil),       // 21: airim.group.PushTargetsResponse
 	(*DeliveryRequest)(nil),           // 22: airim.group.DeliveryRequest
 	(*DeliveryResponse)(nil),          // 23: airim.group.DeliveryResponse
-	nil,                               // 24: airim.group.PushTargetsResponse.GroupsEntry
-	(*rpcerror.Status)(nil),           // 25: airim.common.Status
+	(*SearchMembersRequest)(nil),      // 24: airim.group.SearchMembersRequest
+	(*LookupRequest)(nil),             // 25: airim.group.LookupRequest
+	(*CardRequest)(nil),               // 26: airim.group.CardRequest
+	(*MentionRequest)(nil),            // 27: airim.group.MentionRequest
+	nil,                               // 28: airim.group.PushTarget.JoinedAfterEntry
+	nil,                               // 29: airim.group.PushTargetsResponse.GroupsEntry
+	nil,                               // 30: airim.group.DeliveryResponse.JoinedAfterEntry
+	(*rpcerror.Status)(nil),           // 31: airim.common.Status
 }
 var file_group_api_proto_depIdxs = []int32{
-	25, // 0: airim.group.BindSubscriptionsResponse.status:type_name -> airim.common.Status
-	1,  // 1: airim.group.Member.role:type_name -> airim.group.Role
-	25, // 2: airim.group.GroupResponse.status:type_name -> airim.common.Status
-	4,  // 3: airim.group.GroupResponse.group:type_name -> airim.group.Group
-	1,  // 4: airim.group.SetMemberRequest.role:type_name -> airim.group.Role
-	25, // 5: airim.group.MemberResponse.status:type_name -> airim.common.Status
-	5,  // 6: airim.group.MemberResponse.member:type_name -> airim.group.Member
-	25, // 7: airim.group.MembersResponse.status:type_name -> airim.common.Status
-	5,  // 8: airim.group.MembersResponse.members:type_name -> airim.group.Member
-	25, // 9: airim.group.GroupsResponse.status:type_name -> airim.common.Status
-	4,  // 10: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
-	25, // 11: airim.group.AccessResponse.status:type_name -> airim.common.Status
-	1,  // 12: airim.group.AccessResponse.role:type_name -> airim.group.Role
-	25, // 13: airim.group.PushTargetsResponse.status:type_name -> airim.common.Status
-	24, // 14: airim.group.PushTargetsResponse.groups:type_name -> airim.group.PushTargetsResponse.GroupsEntry
-	25, // 15: airim.group.DeliveryResponse.status:type_name -> airim.common.Status
-	20, // 16: airim.group.PushTargetsResponse.GroupsEntry.value:type_name -> airim.group.PushTarget
-	2,  // 17: airim.group.group.BindSubscriptions:input_type -> airim.group.BindSubscriptionsRequest
-	6,  // 18: airim.group.group.Create:input_type -> airim.group.CreateRequest
-	7,  // 19: airim.group.group.Get:input_type -> airim.group.GroupRequest
-	8,  // 20: airim.group.group.Update:input_type -> airim.group.UpdateRequest
-	10, // 21: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
-	10, // 22: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
-	11, // 23: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
-	13, // 24: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
-	15, // 25: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
-	17, // 26: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
-	19, // 27: airim.group.group.ResolvePushTargets:input_type -> airim.group.PushTargetsRequest
-	22, // 28: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
-	3,  // 29: airim.group.group.BindSubscriptions:output_type -> airim.group.BindSubscriptionsResponse
-	9,  // 30: airim.group.group.Create:output_type -> airim.group.GroupResponse
-	9,  // 31: airim.group.group.Get:output_type -> airim.group.GroupResponse
-	9,  // 32: airim.group.group.Update:output_type -> airim.group.GroupResponse
-	12, // 33: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
-	12, // 34: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
-	12, // 35: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
-	14, // 36: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
-	16, // 37: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
-	18, // 38: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
-	21, // 39: airim.group.group.ResolvePushTargets:output_type -> airim.group.PushTargetsResponse
-	23, // 40: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
-	29, // [29:41] is the sub-list for method output_type
-	17, // [17:29] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	31, // 0: airim.group.BindSubscriptionsResponse.status:type_name -> airim.common.Status
+	5,  // 1: airim.group.Group.self:type_name -> airim.group.Member
+	1,  // 2: airim.group.Member.role:type_name -> airim.group.Role
+	31, // 3: airim.group.GroupResponse.status:type_name -> airim.common.Status
+	4,  // 4: airim.group.GroupResponse.group:type_name -> airim.group.Group
+	1,  // 5: airim.group.SetMemberRequest.role:type_name -> airim.group.Role
+	31, // 6: airim.group.MemberResponse.status:type_name -> airim.common.Status
+	5,  // 7: airim.group.MemberResponse.member:type_name -> airim.group.Member
+	31, // 8: airim.group.MembersResponse.status:type_name -> airim.common.Status
+	5,  // 9: airim.group.MembersResponse.members:type_name -> airim.group.Member
+	31, // 10: airim.group.GroupsResponse.status:type_name -> airim.common.Status
+	4,  // 11: airim.group.GroupsResponse.groups:type_name -> airim.group.Group
+	31, // 12: airim.group.AccessResponse.status:type_name -> airim.common.Status
+	1,  // 13: airim.group.AccessResponse.role:type_name -> airim.group.Role
+	5,  // 14: airim.group.AccessResponse.self:type_name -> airim.group.Member
+	28, // 15: airim.group.PushTarget.joined_after:type_name -> airim.group.PushTarget.JoinedAfterEntry
+	31, // 16: airim.group.PushTargetsResponse.status:type_name -> airim.common.Status
+	29, // 17: airim.group.PushTargetsResponse.groups:type_name -> airim.group.PushTargetsResponse.GroupsEntry
+	31, // 18: airim.group.DeliveryResponse.status:type_name -> airim.common.Status
+	30, // 19: airim.group.DeliveryResponse.joined_after:type_name -> airim.group.DeliveryResponse.JoinedAfterEntry
+	1,  // 20: airim.group.SearchMembersRequest.role:type_name -> airim.group.Role
+	20, // 21: airim.group.PushTargetsResponse.GroupsEntry.value:type_name -> airim.group.PushTarget
+	2,  // 22: airim.group.group.BindSubscriptions:input_type -> airim.group.BindSubscriptionsRequest
+	6,  // 23: airim.group.group.Create:input_type -> airim.group.CreateRequest
+	7,  // 24: airim.group.group.Get:input_type -> airim.group.GroupRequest
+	8,  // 25: airim.group.group.Update:input_type -> airim.group.UpdateRequest
+	10, // 26: airim.group.group.AddMember:input_type -> airim.group.MemberRequest
+	10, // 27: airim.group.group.RemoveMember:input_type -> airim.group.MemberRequest
+	11, // 28: airim.group.group.SetMember:input_type -> airim.group.SetMemberRequest
+	13, // 29: airim.group.group.ListMembers:input_type -> airim.group.ListMembersRequest
+	15, // 30: airim.group.group.ListMyGroups:input_type -> airim.group.ListMyGroupsRequest
+	24, // 31: airim.group.group.SearchMembers:input_type -> airim.group.SearchMembersRequest
+	25, // 32: airim.group.group.LookupMembers:input_type -> airim.group.LookupRequest
+	26, // 33: airim.group.group.SetMyCard:input_type -> airim.group.CardRequest
+	27, // 34: airim.group.group.ResolveMentions:input_type -> airim.group.MentionRequest
+	17, // 35: airim.group.group.CheckAccess:input_type -> airim.group.AccessRequest
+	19, // 36: airim.group.group.ResolvePushTargets:input_type -> airim.group.PushTargetsRequest
+	22, // 37: airim.group.group.ListDeliveryMembers:input_type -> airim.group.DeliveryRequest
+	3,  // 38: airim.group.group.BindSubscriptions:output_type -> airim.group.BindSubscriptionsResponse
+	9,  // 39: airim.group.group.Create:output_type -> airim.group.GroupResponse
+	9,  // 40: airim.group.group.Get:output_type -> airim.group.GroupResponse
+	9,  // 41: airim.group.group.Update:output_type -> airim.group.GroupResponse
+	12, // 42: airim.group.group.AddMember:output_type -> airim.group.MemberResponse
+	12, // 43: airim.group.group.RemoveMember:output_type -> airim.group.MemberResponse
+	12, // 44: airim.group.group.SetMember:output_type -> airim.group.MemberResponse
+	14, // 45: airim.group.group.ListMembers:output_type -> airim.group.MembersResponse
+	16, // 46: airim.group.group.ListMyGroups:output_type -> airim.group.GroupsResponse
+	14, // 47: airim.group.group.SearchMembers:output_type -> airim.group.MembersResponse
+	14, // 48: airim.group.group.LookupMembers:output_type -> airim.group.MembersResponse
+	12, // 49: airim.group.group.SetMyCard:output_type -> airim.group.MemberResponse
+	14, // 50: airim.group.group.ResolveMentions:output_type -> airim.group.MembersResponse
+	18, // 51: airim.group.group.CheckAccess:output_type -> airim.group.AccessResponse
+	21, // 52: airim.group.group.ResolvePushTargets:output_type -> airim.group.PushTargetsResponse
+	23, // 53: airim.group.group.ListDeliveryMembers:output_type -> airim.group.DeliveryResponse
+	38, // [38:54] is the sub-list for method output_type
+	22, // [22:38] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_group_api_proto_init() }
@@ -1690,15 +2320,20 @@ func file_group_api_proto_init() {
 	if File_group_api_proto != nil {
 		return
 	}
+	file_group_api_proto_msgTypes[2].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[4].OneofWrappers = []any{}
 	file_group_api_proto_msgTypes[6].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[8].OneofWrappers = []any{}
 	file_group_api_proto_msgTypes[9].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[22].OneofWrappers = []any{}
+	file_group_api_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_group_api_proto_rawDesc), len(file_group_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
