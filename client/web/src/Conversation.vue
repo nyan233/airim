@@ -12,6 +12,7 @@ import {
   Download,
   Ellipsis,
   Heart,
+  LockKeyhole,
   Reply,
   Search,
   Undo2,
@@ -56,7 +57,13 @@ let timer: ReturnType<typeof setTimeout>
 
 function groupStart(m: Message, i: number) {
   const prev = props.chat.messages[i - 1]
-  return !prev || prev.from !== m.from || prev.time !== m.time || prev.recalled
+  // A run shares its byline and delivery marks. Never borrow a neighbour's receipt.
+  if (!prev || prev.from !== m.from || prev.recalled || m.recalled) return true
+  if (prev.pending || m.pending || prev.failure || m.failure) return true
+  if (!!prev.encrypted !== !!m.encrypted || !!prev.read !== !!m.read) return true
+  return prev.sentAt && m.sentAt
+    ? Math.floor(prev.sentAt / 60000) !== Math.floor(m.sentAt / 60000)
+    : prev.time !== m.time
 }
 function atEnd(i: number) {
   const next = props.chat.messages[i + 1]
@@ -335,6 +342,7 @@ onUnmounted(() => {
             <div class="message-body">
               <div v-if="m.from !== 'me' && groupStart(m, i)" class="byline">
                 <span v-if="isGroup">{{ people[m.from].name }}</span>
+                <LockKeyhole v-if="m.encrypted" class="private-mark" :size="13" role="img" aria-label="私密" />
                 <time v-if="m.time.includes(':')">{{ m.time }}</time>
               </div>
               <div class="payload">
@@ -437,9 +445,10 @@ onUnmounted(() => {
                 <button @click="live.sync">重新同步</button>
               </div>
               <div v-else-if="m.from === 'me' && atEnd(i)" class="delivery">
+                <LockKeyhole v-if="m.encrypted" class="private-mark" :size="13" role="img" aria-label="私密" />
                 <time v-if="m.time.includes(':')">{{ m.time }}</time>
-                <CheckCheck v-if="m.read" :size="16" aria-label="已读" />
-                <Check v-else :size="15" aria-label="已发送" />
+                <CheckCheck v-if="m.read && !isGroup" :size="16" role="img" aria-label="已读" />
+                <Check v-else :size="15" role="img" aria-label="已发送" />
               </div>
             </div>
           </article>

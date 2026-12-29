@@ -74,7 +74,8 @@ export function reconcile(
       pending: false,
       failure: undefined,
       recalled,
-      read: from === 'me' && read(source?.peerRead, entry.msgId),
+      encrypted: entry.kind === Kind.ENCRYPTED,
+      read: from === 'me' && chat.kind !== 'group' && read(source?.peerRead, entry.msgId),
     })
     attachMedia(row, entry)
     if (recalled) row.saved = false

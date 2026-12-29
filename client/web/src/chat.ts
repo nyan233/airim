@@ -50,6 +50,7 @@ export interface Message {
   attachment?: Attachment
   reply?: number
   read?: boolean
+  encrypted?: boolean
   saved?: boolean
   hearts?: number
   liked?: boolean
