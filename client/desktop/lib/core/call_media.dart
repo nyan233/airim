@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
@@ -7,6 +8,12 @@ import 'call_settings.dart';
 
 /// Tracks and textures never pass through the Go ABI.
 abstract interface class CallMedia {
+  set onDisconnected(void Function()? callback);
+  Future<void> prepareIce(List<IceServer> servers);
+  Future<void> rebuild(List<IceServer> servers);
+  Future<bool> isConnected();
+  void rebindVideo();
+  Future<void> refreshVideoSender();
   RTCVideoRenderer? get local;
   RTCVideoRenderer? get remote;
   Future<void> open(bool video, List<IceServer> servers, CallSettings settings);
@@ -17,6 +24,49 @@ abstract interface class CallMedia {
   void camera(bool enabled);
   Future<void> switchCamera();
   Future<void> close();
+}
+
+class RestartUnavailable implements Exception {}
+
+// Unified Plan with BUNDLE may repeat one credential pair on several m-lines.
+Set<String> _iceValues(String sdp, String key) => RegExp(
+  '^a=ice-$key:([^\\s]+)',
+  multiLine: true,
+).allMatches(sdp).map((match) => match.group(1)!).toSet();
+
+bool newIceCredentials(String before, String after) =>
+    ['ufrag', 'pwd'].every((key) {
+      final a = _iceValues(before, key), b = _iceValues(after, key);
+      return a.isNotEmpty && b.isNotEmpty && a.intersection(b).isEmpty;
+    });
+
+Map<String, dynamic> peerConfiguration(List<IceServer> servers) {
+  final rows = <Map<String, dynamic>>[];
+  for (final s in servers) {
+    for (final url in s.urls) {
+      if (!url.startsWith('stun:') &&
+          !(url.startsWith('turn:') &&
+              (!url.contains('?') || url.endsWith('?transport=udp')))) {
+        continue;
+      }
+      rows.add({
+        'urls': [url],
+        if (s.username.isNotEmpty) 'username': s.username,
+        if (s.credential.isNotEmpty) 'credential': s.credential,
+      });
+    }
+  }
+  // The desktop plugin has eight server slots and uses one URL per slot.
+  rows.sort(
+    (a, b) =>
+        (b.containsKey('credential') ? 1 : 0) -
+        (a.containsKey('credential') ? 1 : 0),
+  );
+  return {
+    'sdpSemantics': 'unified-plan',
+    'tcpCandidatePolicy': 'disabled',
+    'iceServers': rows.take(8).toList(),
+  };
 }
 
 typedef MediaFactory =
@@ -32,6 +82,8 @@ class WebRtcMedia implements CallMedia {
   final void Function(bool) connection;
   final void Function() refresh;
   @override
+  void Function()? onDisconnected;
+  @override
   RTCVideoRenderer? local;
   @override
   RTCVideoRenderer? remote;
@@ -43,12 +95,31 @@ class WebRtcMedia implements CallMedia {
   bool _first = true;
   bool _ready = false;
   bool _complete = false;
+  bool _gathering = false;
+  Set<String> _ufrags = {};
+  List<IceServer> _configured = [];
+  Future<List<StatsReport>>? _inFlight;
+  final Stopwatch _age = Stopwatch();
+  List<StatsReport>? _recent;
 
   @override
   Future<List<StatsReport>> getStats() async {
     final pc = _pc;
     if (_closed || pc == null) return [];
-    return pc.getStats();
+    if (_recent != null && _age.elapsedMilliseconds < 850) return _recent!;
+    if (_inFlight != null) return _inFlight!;
+    final pending = pc.getStats().timeout(const Duration(seconds: 3));
+    _inFlight = pending;
+    try {
+      final reports = await pending;
+      if (pc != _pc || _closed) return [];
+      _age
+        ..reset()
+        ..start();
+      return _recent = reports;
+    } finally {
+      if (_inFlight == pending) _inFlight = null;
+    }
   }
 
   @override
@@ -91,30 +162,110 @@ class WebRtcMedia implements CallMedia {
       remote = incoming;
       refresh();
     }
-    final pc = await createPeerConnection({
-      'sdpSemantics': 'unified-plan',
-      'iceServers': [
-        for (final s in servers)
-          {
-            'urls': s.urls.toList(),
-            if (s.username.isNotEmpty) 'username': s.username,
-            if (s.credential.isNotEmpty) 'credential': s.credential,
-          },
-      ],
-    });
+    await _create(servers);
+  }
+
+  @override
+  Future<void> prepareIce(List<IceServer> servers) async {
+    final pc = _pc;
+    if (pc == null || _closed) return;
+    if (servers.length == _configured.length &&
+        servers.asMap().entries.every((e) => e.value == _configured[e.key])) {
+      return;
+    }
+    if (Platform.isWindows || Platform.isLinux) throw RestartUnavailable();
+    await pc.setConfiguration(peerConfiguration(servers));
+    _configured = List.of(servers);
+  }
+
+  @override
+  Future<void> rebuild(List<IceServer> servers) async {
+    if (_closed) return;
+    final old = _pc;
+    _pc = null;
+    _resetIce();
+    _inFlight = null;
+    remote?.srcObject = null;
+    refresh();
+    await old?.dispose();
+    if (!_closed) await _create(servers);
+  }
+
+  @override
+  Future<bool> isConnected() async {
+    final pc = _pc;
+    if (pc == null) return false;
+    final state = await pc.getConnectionState();
+    return pc == _pc &&
+        !_closed &&
+        state == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
+  }
+
+  @override
+  void rebindVideo() {
+    final view = remote;
+    final src = view?.srcObject;
+    if (_closed || view == null || src == null) return;
+    view.srcObject = null;
+    view.srcObject = src;
+    refresh();
+  }
+
+  @override
+  Future<void> refreshVideoSender() async {
+    final pc = _pc;
+    final track = _stream?.getVideoTracks().firstOrNull;
+    if (_closed || pc == null || track == null || !track.enabled) return;
+    for (final sender in await pc.getSenders()) {
+      if (sender.track?.kind != 'video' || pc != _pc || _closed) continue;
+      // Reattach the existing source without touching the microphone or
+      // acquiring another camera. Keep track.enabled under user control.
+      await sender.replaceTrack(null);
+      if (!_closed && pc == _pc) {
+        try {
+          await sender.replaceTrack(track);
+        } catch (_) {
+          if (!_closed && pc == _pc) {
+            await sender.setTrack(track, takeOwnership: false);
+          }
+        }
+      }
+      return;
+    }
+  }
+
+  Future<void> _create(List<IceServer> servers) async {
+    final stream = _stream!;
+    final pc = await createPeerConnection(peerConfiguration(servers));
     if (_closed) {
       await pc.dispose();
       return;
     }
     _pc = pc;
+    _configured = List.of(servers);
     pc.onTrack = (event) {
-      if (!_closed && event.streams.isNotEmpty && event.track.kind == 'video') {
+      if (!_closed &&
+          pc == _pc &&
+          event.streams.isNotEmpty &&
+          event.track.kind == 'video') {
         remote?.srcObject = event.streams.first;
         refresh();
       }
     };
+    pc.onIceConnectionState = (state) {
+      if (_closed || pc != _pc) return;
+      if (state == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        onDisconnected?.call();
+      }
+      if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        connection(false);
+      }
+    };
     pc.onConnectionState = (state) {
-      if (_closed) return;
+      if (_closed || pc != _pc) return;
+      if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        onDisconnected?.call();
+      }
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
         connection(true);
       }
@@ -123,7 +274,20 @@ class WebRtcMedia implements CallMedia {
       }
     };
     pc.onIceCandidate = (ice) {
-      if (_closed || ice.candidate == null || ice.candidate!.isEmpty) return;
+      if (_closed ||
+          pc != _pc ||
+          ice.candidate == null ||
+          ice.candidate!.isEmpty) {
+        return;
+      }
+      final fragment = RegExp(
+        r'\bufrag\s+(\S+)',
+      ).firstMatch(ice.candidate!)?.group(1);
+      if (fragment != null &&
+          _ufrags.isNotEmpty &&
+          !_ufrags.contains(fragment)) {
+        return;
+      }
       _candidates.add(
         Candidate(
           candidate: ice.candidate,
@@ -139,7 +303,11 @@ class WebRtcMedia implements CallMedia {
       }
     };
     pc.onIceGatheringState = (state) {
-      if (_closed ||
+      if (_closed || pc != _pc) return;
+      if (state == RTCIceGatheringState.RTCIceGatheringStateGathering) {
+        _gathering = true;
+      }
+      if (!_gathering ||
           state != RTCIceGatheringState.RTCIceGatheringStateComplete) {
         return;
       }
@@ -174,6 +342,9 @@ class WebRtcMedia implements CallMedia {
     _batch = null;
     _candidates.clear();
     _first = true;
+    _recent = null;
+    _gathering = false;
+    _ufrags = {};
     _ready = false;
     _complete = false;
   }
@@ -183,6 +354,7 @@ class WebRtcMedia implements CallMedia {
     SignalKind kind,
   ) async {
     if (_closed) return;
+    _ufrags = _iceValues(description.sdp ?? '', 'ufrag');
     await _pc!.setLocalDescription(description);
     if (_closed) return;
     send(Signal(kind: kind, sdp: description.sdp));
@@ -193,7 +365,13 @@ class WebRtcMedia implements CallMedia {
   @override
   Future<void> offer({bool restart = false}) async {
     _resetIce();
-    final o = await _pc!.createOffer({if (restart) 'iceRestart': true});
+    final pc = _pc!;
+    final before = restart ? (await pc.getLocalDescription())?.sdp : null;
+    if (restart) await pc.restartIce();
+    final o = await pc.createOffer({});
+    if (restart && !newIceCredentials(before ?? '', o.sdp ?? '')) {
+      throw RestartUnavailable();
+    }
     await _describe(o, SignalKind.OFFER);
   }
 
@@ -252,6 +430,8 @@ class WebRtcMedia implements CallMedia {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _recent = null;
+    onDisconnected = null;
     _batch?.cancel();
     local?.srcObject = null;
     remote?.srcObject = null;

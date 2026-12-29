@@ -6,16 +6,50 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.EventChannel
 
 // Only create a chat engine for an actual launch. An FCM wake-up must never
 // open the SQLite database or start a second MQTT session.
 class AirIMApplication : Application() {
-    val chatEngine by lazy { FlutterEngine(this) }
+    val chatEngine by lazy { FlutterEngine(this).also { engine ->
+        EventChannel(engine.dartExecutor.binaryMessenger, "airim/call_network")
+            .setStreamHandler(CallNetwork(this))
+    } }
     val notifications by lazy { AirIMNotifications(this, chatEngine.dartExecutor.binaryMessenger) }
+}
+
+// Keep only an application reference. The shared chat engine outlives an
+// Activity recreation, but the callback is needed only during a call.
+private class CallNetwork(context: Context) : EventChannel.StreamHandler {
+    private val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val main = Handler(Looper.getMainLooper())
+    private var callback: ConnectivityManager.NetworkCallback? = null
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+        if (Build.VERSION.SDK_INT < 24) return
+        onCancel(null)
+        val listener = object : ConnectivityManager.NetworkCallback() {
+            private fun notifyChange() {
+                main.post { if (callback === this) events.success(true) }
+            }
+            override fun onAvailable(network: Network) = notifyChange()
+            override fun onLost(network: Network) = notifyChange()
+        }
+        manager.registerDefaultNetworkCallback(listener)
+        callback = listener
+    }
+    override fun onCancel(arguments: Any?) {
+        callback?.let { manager.unregisterNetworkCallback(it) }
+        callback = null
+    }
 }
 
 class MainActivity : FlutterActivity() {
