@@ -25,12 +25,16 @@ const props = defineProps<{
   chats: Chat[]
   active: string
   dark: boolean
+  area?: 'self' | 'settings' | 'peer'
 }>()
+const browsing = computed(() => !props.area || props.area === 'peer')
 
 const emit = defineEmits<{
   open: [chat: Chat, message?: Message]
   dialog: [name: 'profile' | 'settings' | 'new' | 'moments' | 'saved' | 'contacts']
   theme: []
+  leave: []
+  profile: [id: string]
   resize: [event: PointerEvent]
   nudge: [amount: number]
 }>()
@@ -73,6 +77,7 @@ const results = computed(() =>
 )
 
 function switchMode(value: typeof mode.value) {
+  emit('leave')
   mode.value = value
   query.value = ''
   filter.value = '全部'
@@ -99,14 +104,14 @@ defineExpose({ focusSearch, switchMode })
 
 <template>
   <nav class="rail" aria-label="主导航">
-    <button class="profile" title="我的资料" aria-label="我的资料" @click="emit('dialog', 'profile')">
+    <button class="profile" :class="{selected: area === 'self'}" title="我的资料" aria-label="我的资料" @click="emit('dialog', 'profile')">
       <img class="avatar" :src="portrait('me')" alt="" />
       <i v-if="!live || live.state.connected" class="presence" />
     </button>
     <div class="rail-main">
       <button
         class="rail-btn"
-        :class="{ selected: mode === '聊天' }"
+        :class="{ selected: browsing && mode === '聊天' }"
         title="聊天"
         aria-label="聊天"
         @click="switchMode('聊天')"
@@ -129,7 +134,7 @@ defineExpose({ focusSearch, switchMode })
       </button>
       <button
         class="rail-btn"
-        :class="{ selected: mode === '通讯录' }"
+        :class="{ selected: browsing && mode === '通讯录' }"
         title="通讯录"
         aria-label="通讯录"
         @click="switchMode('通讯录')"
@@ -145,7 +150,7 @@ defineExpose({ focusSearch, switchMode })
       <button
         v-if="!live"
         class="rail-btn"
-        :class="{ selected: mode === '机器人' }"
+        :class="{ selected: browsing && mode === '机器人' }"
         title="机器人"
         aria-label="机器人"
         @click="switchMode('机器人')"
@@ -168,14 +173,14 @@ defineExpose({ focusSearch, switchMode })
         <Sun v-if="dark" />
         <Moon v-else />
       </button>
-      <button class="rail-btn" title="设置" aria-label="设置" @click="emit('dialog', 'settings')">
+      <button class="rail-btn" :class="{selected: area === 'settings'}" title="设置" aria-label="设置" @click="emit('dialog', 'settings')">
         <Settings />
       </button>
     </div>
   </nav>
   <section class="index" :aria-label="mode">
     <div class="index-head">
-      <button class="profile mobile" title="设置" aria-label="设置" @click="emit('dialog', 'settings')">
+      <button class="profile mobile" title="我的资料" aria-label="我的资料" @click="emit('dialog', 'profile')">
         <img class="avatar" :src="portrait('me')" alt="" />
         <i v-if="!live || live.state.connected" class="presence" />
       </button>
@@ -184,6 +189,7 @@ defineExpose({ focusSearch, switchMode })
         AirIM
       </h1>
       <h1 v-else>{{ mode }}</h1>
+      <button class="icon-btn mobile" title="设置" aria-label="设置" @click="emit('dialog', 'settings')"><Settings /></button>
       <button class="icon-btn new-button" title="发起聊天" aria-label="发起聊天" @click="emit('dialog', 'new')">
         <Plus />
       </button>
@@ -252,7 +258,7 @@ defineExpose({ focusSearch, switchMode })
         class="chat-item"
         :class="{ current: chat.id === active && mode === '聊天' }"
         :aria-current="chat.id === active"
-        @click="choose(chat)"
+        @click="mode === '通讯录' && !people[chat.id]?.isBot ? emit('profile', chat.id) : choose(chat)"
       >
         <span class="portrait">
           <img class="avatar" :src="portrait(chat.id)" alt="" />

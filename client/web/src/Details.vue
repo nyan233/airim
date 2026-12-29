@@ -31,7 +31,7 @@ onMounted(() => input.value?.focus())
 </script>
 
 <template>
-  <aside class="details" aria-label="会话侧边栏" @keydown.esc="emit('close')">
+  <aside class="details" aria-label="会话侧边栏" @keydown.esc.stop="emit('close')">
     <header>
       <h2>{{ mode === 'search' ? '查找聊天记录' : chat.groupId ? '群详情' : '聊天详情' }}</h2>
       <button aria-label="关闭侧边栏" class="icon-btn" @click="emit('close')"><X :size="20" /></button>

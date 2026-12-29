@@ -53,9 +53,12 @@ test('头像只保存方框内的像素，重置与取消不改变资料', async
   expect(await saved.evaluate(async (img: HTMLImageElement) => {
     await img.decode()
     const ctx = document.createElement('canvas').getContext('2d')!
-    ctx.drawImage(img, 0, 0, 1, 1)
-    return [img.naturalWidth, img.naturalHeight, ...ctx.getImageData(0, 0, 1, 1).data]
-  })).toEqual([1024, 1024, 255, 0, 0, 255])
+    // Sample the stored PNG directly. Downscaling 1024 pixels to one can
+    // change a channel by one due to the browser's interpolation rounding.
+    ctx.canvas.width = ctx.canvas.height = 1024
+    ctx.drawImage(img, 0, 0)
+    return [img.naturalWidth, img.naturalHeight, ...[16, 512, 1007].map(x => Array.from(ctx.getImageData(x, 512, 1, 1).data))]
+  })).toEqual([1024, 1024, ...Array(3).fill([255, 0, 0, 255])])
   await page.keyboard.press('Escape')
   await expect(page.locator('.author img').first()).toHaveCSS('width', '44px')
   await expect(page.locator('.chat-item img').first()).toHaveCSS('width', '54px')
@@ -68,7 +71,7 @@ test.describe('手机头像', () => {
     await page.goto('/?demo=1')
     await page.getByRole('button', { name: '设置', exact: true }).tap()
     await page.getByRole('button', { name: '个人资料' }).tap()
-    await page.locator('dialog input[type=file]').setInputFiles({
+    await page.locator('.account-page input[type=file]').setInputFiles({
       name: '损坏.png', mimeType: 'image/png', buffer: Buffer.from('bad data'),
     })
     await expect(page.getByRole('alert')).toContainText('无法读取')
@@ -157,7 +160,7 @@ test('头像加密上传，资料写入失败重试时复用已完成的文件',
   await page.getByRole('slider').press('End')
   const save = page.getByRole('button', { name: '保存头像' })
   await save.click()
-  await expect(page.locator('dialog [role=alert]')).toContainText('无法确认')
+  await expect(page.locator('.account-page [role=alert]')).toContainText('无法确认')
   await expect(profile.locator('img')).not.toHaveAttribute('src', avatar)
   await expect(page.getByRole('slider')).toHaveValue('4')
   await save.click()

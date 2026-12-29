@@ -16,6 +16,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'bot_hub.dart';
+import 'account_home.dart';
 import 'contact_profile.dart';
 import 'conversation_settings.dart';
 import 'emoji_picker.dart';
@@ -53,6 +54,7 @@ class ConversationPane extends StatefulWidget {
   final VoidCallback onInvite;
   final bool mobile;
   final VoidCallback? onBack;
+  final ValueChanged<ConversationState>? openChat;
   final ConversationDraftController? draftController;
   const ConversationPane({
     super.key,
@@ -61,6 +63,7 @@ class ConversationPane extends StatefulWidget {
     required this.onInvite,
     this.mobile = false,
     this.onBack,
+    this.openChat,
     this.draftController,
   });
   @override
@@ -280,15 +283,43 @@ class _ConversationPaneState extends State<ConversationPane> {
     focus.requestFocus();
   }
 
-  Future<void> settings() async {
+  Future<void> person(Int64 id) async {
+    if (id == m.myId) {
+      await showMyProfile(context, m);
+      return;
+    }
+    if (m.profiles['$id']?.isBot == true) {
+      await robots();
+      return;
+    }
+    final current = direct && id == c.peerId;
+    final selected = await contactProfile(
+      context,
+      m,
+      id,
+      allowChat: !current && widget.openChat != null,
+      dial: current
+          ? (video) {
+              if (mounted && c.peerId == id) _dial(video);
+            }
+          : null,
+      privacy: current
+          ? (ctx) {
+              if (mounted && c.peerId == id) settings(ctx);
+            }
+          : null,
+    );
+    if (mounted && selected != null) widget.openChat?.call(selected);
+  }
+
+  Future<void> settings([BuildContext? source]) async {
     if (sending || loadingPrivacy) return;
     final activeDraft = draft;
     final devices = await showConversationSettings(
-      context,
+      source ?? context,
       m,
       c,
       selectedDevices,
-      useRootNavigator: !widget.mobile,
     );
     if (mounted && identical(draft, activeDraft)) {
       setState(() {
@@ -686,9 +717,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     ),
                   if (c.groupId.isEmpty) ...[
                     InkWell(
-                      onTap: isBot
-                          ? robots
-                          : () => contactProfile(context, m, c.peerId),
+                      onTap: isBot ? robots : () => person(c.peerId),
                       child: Avatar(
                         m.title(c, context.l10n),
                         size: 44,
@@ -704,16 +733,18 @@ class _ConversationPaneState extends State<ConversationPane> {
                     const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: Column(
-                      mainAxisSize: widget.mobile
-                          ? MainAxisSize.min
-                          : MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        InkWell(
-                          onTap: c.groupId.isEmpty ? null : () => details(),
-                          child: Text(
+                    child: InkWell(
+                      onTap: c.groupId.isEmpty
+                          ? () => person(c.peerId)
+                          : () => details(),
+                      child: Column(
+                        mainAxisSize: widget.mobile
+                            ? MainAxisSize.min
+                            : MainAxisSize.max,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
                             m.title(c, context.l10n),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -722,30 +753,30 @@ class _ConversationPaneState extends State<ConversationPane> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          c.groupId.isNotEmpty
-                              ? memberCount > 0
-                                    ? context.l10n.memberTotal(memberCount)
-                                    : context.l10n.groupChat
-                              : isBot
-                              ? context.l10n.botHint
-                              : !privacyReady
-                              ? (loadingPrivacy
-                                    ? context.l10n.loading
-                                    : context.l10n.privacyLoadFailed)
-                              : privateSend
-                              ? context.l10n.privateChat
-                              : context.l10n.directChat,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: context.air.muted,
-                            fontSize: 12,
+                          const SizedBox(height: 2),
+                          Text(
+                            c.groupId.isNotEmpty
+                                ? memberCount > 0
+                                      ? context.l10n.memberTotal(memberCount)
+                                      : context.l10n.groupChat
+                                : isBot
+                                ? context.l10n.botHint
+                                : !privacyReady
+                                ? (loadingPrivacy
+                                      ? context.l10n.loading
+                                      : context.l10n.privacyLoadFailed)
+                                : privateSend
+                                ? context.l10n.privateChat
+                                : context.l10n.directChat,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.air.muted,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   if (widget.mobile)
@@ -1036,7 +1067,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         case 'bots':
           unawaited(robots());
         case 'profile':
-          contactProfile(context, m, c.peerId);
+          person(c.peerId);
         case 'details':
           unawaited(details());
         case 'invite':
@@ -1584,12 +1615,19 @@ class _ConversationPaneState extends State<ConversationPane> {
       max(0.0, rowWidth - avatarSize - gap - oppositeMargin),
     );
     final avatar = first
-        ? Avatar(
-            name,
-            size: avatarSize,
-            url: mine
-                ? m.state.session.profile.avatarUrl
-                : m.profiles['${e.senderId}']?.avatarUrl,
+        ? Semantics(
+            label: context.l10n.viewProfile,
+            button: true,
+            child: InkWell(
+              onTap: () => person(e.senderId),
+              child: Avatar(
+                name,
+                size: avatarSize,
+                url: mine
+                    ? m.state.session.profile.avatarUrl
+                    : m.profiles['${e.senderId}']?.avatarUrl,
+              ),
+            ),
           )
         : const SizedBox(width: avatarSize);
     const round = Radius.circular(15), tip = Radius.circular(4);
@@ -1600,6 +1638,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         model: m,
         conversation: c,
         entry: e,
+        openProfile: person,
         selectable: !widget.mobile,
         frame: (child, {image}) => GestureDetector(
           onSecondaryTapUp: (d) =>

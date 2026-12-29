@@ -2,8 +2,11 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { RotateCcw, ZoomIn } from '@lucide/vue'
 import { workspace } from './context'
+import MediaProgressRing from './MediaProgressRing.vue'
 
-const props = defineProps<{ file: File; saveImage?:(png:Blob,id:string)=>Promise<void> }>()
+const props = defineProps<{ file: File; background?: boolean; saveImage?: (png: Blob, id: string) => Promise<void> }>()
+const ratio = props.background ? 2.5 : 1
+const progress = ref<number>()
 const emit = defineEmits<{ replace: []; close: []; saving: [busy: boolean] }>()
 const { live, people } = workspace()
 const canvas = ref<HTMLCanvasElement>()
@@ -15,7 +18,7 @@ let image: ImageBitmap | undefined
 let left = 0
 let top = 0
 let side = 0
-let pending: { png: Blob; requestId: string } | undefined
+let pending: { png: Blob; requestId: string; fileId?: string } | undefined
 let closed = false
 
 type Point = { x: number; y: number }
@@ -23,30 +26,30 @@ const center = { x: 0.5, y: 0.5 }
 const pointers = new Map<number, Point>()
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 
-// The visible canvas is also the PNG we upload. Only the square is exported.
+// Only export the visible crop, without the original photo metadata.
 function draw() {
   const target = canvas.value!
   const ctx = target.getContext('2d')!
   ctx.fillStyle = 'white'
   ctx.fillRect(0, 0, target.width, target.height)
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(image!, left, top, side, side, 0, 0, target.width, target.height)
+  ctx.drawImage(image!, left, top, side, side / ratio, 0, 0, target.width, target.height)
   pending = undefined
 }
 function reset() {
   zoom.value = 1
-  side = Math.min(image!.width, image!.height)
+  side = Math.min(image!.width, image!.height * ratio)
   left = (image!.width - side) / 2
-  top = (image!.height - side) / 2
+  top = (image!.height - side / ratio) / 2
   draw()
 }
 // Keep the source pixel under the finger in place while zooming.
 function adjust(scale: number, from = center, to = from) {
   if (!image || busy.value) return
   zoom.value = clamp(scale, 1, 4)
-  const next = Math.min(image.width, image.height) / zoom.value
+  const next = Math.min(image.width, image.height * ratio) / zoom.value
   left = clamp(left + from.x * side - to.x * next, 0, image.width - next)
-  top = clamp(top + from.y * side - to.y * next, 0, image.height - next)
+  top = clamp(top + (from.y * side - to.y * next) / ratio, 0, image.height - next / ratio)
   side = next
   draw()
 }
@@ -66,7 +69,7 @@ function move(e: PointerEvent) {
   pointers.set(e.pointerId, to)
   for (const [id, other] of pointers) {
     if (id === e.pointerId) continue
-    const distance = (p: Point) => Math.hypot(p.x - other.x, p.y - other.y)
+    const distance = (p: Point) => Math.hypot(p.x - other.x, (p.y - other.y) / ratio)
     const midpoint = (p: Point) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 })
     if (distance(from) > 0) adjust(zoom.value * distance(to) / distance(from), midpoint(from), midpoint(to))
     return
@@ -87,6 +90,7 @@ watch(() => props.file, async (file, _, onCleanup) => {
   let stale = false
   onCleanup(() => (stale = true))
   busy.value = true
+  ready.value = false
   error.value = ''
   try {
     if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) throw new Error('请选择 JPG、PNG、WebP 或 AVIF 图片')
@@ -118,11 +122,21 @@ async function save() {
     if (!pending) {
       const png = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, 'image/png'))
       if (closed) return
-      if (!png) throw new Error('无法生成头像，请换一张')
+      if (!png) throw new Error('无法生成图片，请换一张')
       pending = { png, requestId: live ? crypto.randomUUID() : '' }
     }
     if (props.saveImage) await props.saveImage(pending.png,pending.requestId)
-    else if (live) await live.saveAvatar(pending.png, pending.requestId)
+    else if (props.background) {
+      if (live) {
+        pending.fileId ??= await live.uploadBackground(pending.png, pending.requestId, (v) => progress.value = 100 * v)
+        if (closed) return
+        await live.saveBackground({ fileId: pending.fileId })
+      } else {
+        const old = people.me.background?.previewUrl
+        people.me.background = { previewUrl: URL.createObjectURL(pending.png) }
+        if (old?.startsWith('blob:')) URL.revokeObjectURL(old)
+      }
+    } else if (live) await live.saveAvatar(pending.png, pending.requestId)
     else {
       if (people.me.avatar) URL.revokeObjectURL(people.me.avatar)
       people.me.avatar = URL.createObjectURL(pending.png)
@@ -132,11 +146,13 @@ async function save() {
     error.value = live ? live.actionError(e) : '保存失败，请重试'
   } finally {
     busy.value = false
+    progress.value = undefined
     emit('saving', false)
   }
 }
 onUnmounted(() => {
   closed = true
+  emit('saving', false)
   image?.close()
 })
 </script>
@@ -146,10 +162,11 @@ onUnmounted(() => {
     <canvas
       v-show="ready"
       ref="canvas"
-      width="1024"
-      height="1024"
+      :width="background ? 1500 : 1024"
+      :height="background ? 600 : 1024"
+      :class="{ banner: background }"
       tabindex="0"
-      aria-label="新头像预览，拖动或按方向键调整位置"
+      :aria-label="(background ? '背景预览' : '新头像预览') + '，拖动或按方向键调整位置'"
       @pointerdown="start"
       @pointermove="move"
       @lostpointercapture="pointers.delete($event.pointerId)"
@@ -162,7 +179,7 @@ onUnmounted(() => {
         <ZoomIn :size="19" />
         <input
           type="range"
-          aria-label="缩放头像"
+          :aria-label="background ? '缩放背景' : '缩放头像'"
           :aria-valuetext="Math.round(zoom * 100) + '%'"
           min="1" max="4" step="0.01" :value="zoom" :disabled="busy"
           @input="adjust(($event.target as HTMLInputElement).valueAsNumber)"
@@ -173,11 +190,12 @@ onUnmounted(() => {
     </template>
     <p v-else-if="busy" role="status">正在读取图片…</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <MediaProgressRing v-if="busy" label="处理中" :value="progress" />
     <footer>
       <button :disabled="busy" @click="emit('replace')">换一张</button>
       <button :disabled="busy" @click="emit('close')">取消</button>
       <button class="primary" :disabled="busy || !ready" @click="save">
-        {{ busy && ready ? '处理中…' : '保存头像' }}
+        {{ busy && ready ? '处理中…' : background ? '保存并展示' : '保存头像' }}
       </button>
     </footer>
   </div>
@@ -187,7 +205,7 @@ onUnmounted(() => {
 .avatar-editor { color: var(--secondary) }
 canvas {
   display: block;
-  width: min(100%, max(160px, 88dvh - 248px));
+  width: min(100%, 360px, max(160px, 88dvh - 248px));
   height: auto;
   margin: auto;
   outline: 1px solid #0002;
@@ -196,6 +214,8 @@ canvas {
   touch-action: none;
 }
 canvas:active { cursor: grabbing }
+canvas.banner { width: 100%; border-radius: 12px }
+footer { flex-wrap: wrap }
 p { margin-top: 12px; font-size: 13px; line-height: 1.5; text-align: center }
 p[role=alert] { color: var(--red) }
 .crop-tools, footer, button { display: flex; align-items: center; gap: 10px }

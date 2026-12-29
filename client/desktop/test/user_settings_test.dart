@@ -61,8 +61,9 @@ class SettingsModel extends ChatModel {
     String name,
     String gender,
     String signature,
-    String mood,
-  ) async {
+    String mood, {
+    user.Profile? original,
+  }) async {
     if (fail) throw StateError('保存失败');
     saved = name;
   }

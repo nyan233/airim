@@ -239,9 +239,12 @@ class MediaTransfers {
     required bool encrypted,
     bool asFile = false,
     bool cover = false,
+    bool background = false,
   }) async {
     final owner = _owner;
-    if (cover && encrypted) throw ClientIssue.invalidMedia;
+    if ((cover && encrypted) || (background && (encrypted || cover))) {
+      throw ClientIssue.invalidMedia;
+    }
     final file = File(path), size = await File(path).length();
     const chunk = chunkSize - 16;
     final wireSize =
@@ -249,7 +252,9 @@ class MediaTransfers {
     if (size <= 0 || wireSize > 100 * 1048576) {
       throw ClientIssue.fileSizeLimit;
     }
-    if (cover && size > 5 * 1048576) throw ClientIssue.coverSizeLimit;
+    if ((cover || background) && size > 5 * 1048576) {
+      throw ClientIssue.coverSizeLimit;
+    }
     final key = encrypted
         ? MediaKey.fromBuffer(
             await core.invoke(
@@ -287,9 +292,35 @@ class MediaTransfers {
       key,
       hashes,
       digest.value.toString(),
-      cover ? 'cover' : 'file',
+      background
+          ? 'profile_background'
+          : cover
+          ? 'cover'
+          : 'file',
       owner,
     );
+  }
+
+  // Write only the exported crop. A retry of the same pixels reuses the
+  // reservation, including when the completion acknowledgement was lost.
+  Future<String> uploadBackground(
+    List<int> png,
+    String requestId,
+    void Function(double) progress,
+  ) async {
+    final owner = _owner;
+    final tmp = await Directory.systemTemp.createTemp('airim-background-');
+    try {
+      final file = await File(
+        p.join(tmp.path, 'background.png'),
+      ).writeAsBytes(png);
+      final task = await prepare(file.path, encrypted: false, background: true);
+      if (owner != _owner) throw ClientIssue.accountSwitched;
+      task._id = requestId;
+      return (await upload(task, progress)).resourceId;
+    } finally {
+      await tmp.delete(recursive: true);
+    }
   }
 
   Future<Attachment> upload(

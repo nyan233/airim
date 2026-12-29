@@ -11,52 +11,62 @@ import 'theme.dart';
 const _outputEdge = 1024;
 const _maxZoom = 4.0;
 
-/// Keep the square in source pixels so resizing the dialog never changes it.
+/// Keep the crop in source pixels so resizing the window never changes it.
 class AvatarCrop {
   final ui.Image image;
-  late final double _edge = math.min(image.width, image.height).toDouble();
+  final bool banner;
+  double get ratio => banner ? 2.5 : 1;
+  late final double _edge = math.min(
+    image.width.toDouble(),
+    image.height * ratio,
+  );
   late Rect rect;
   double get zoom => _edge / rect.width;
 
-  AvatarCrop(this.image) {
+  AvatarCrop(this.image, {this.banner = false}) {
     reset();
   }
 
   void reset() {
     rect = Rect.fromLTWH(
       (image.width - _edge) / 2,
-      (image.height - _edge) / 2,
+      (image.height - _edge / ratio) / 2,
       _edge,
-      _edge,
+      _edge / ratio,
     );
   }
 
-  // Focal points are fractions of the square, from top left to bottom right.
+  // Focal coordinates are fractions of the crop, from top left to bottom right.
   void adjust(
     double scale, {
     Offset focal = const Offset(.5, .5),
     Offset delta = Offset.zero,
   }) {
     final side = _edge / scale.clamp(1.0, _maxZoom);
-    final origin = rect.topLeft + (focal - delta) * rect.width - focal * side;
+    final origin =
+        rect.topLeft +
+        (focal - delta).scale(rect.width, rect.height) -
+        focal.scale(side, side / ratio);
     rect = Rect.fromLTWH(
       origin.dx.clamp(0.0, image.width - side),
-      origin.dy.clamp(0.0, image.height - side),
+      origin.dy.clamp(0.0, image.height - side / ratio),
       side,
-      side,
+      side / ratio,
     );
   }
 
   Future<Uint8List> encode(AppLocalizations l10n) async {
     final recorder = ui.PictureRecorder();
+    final width = banner ? 1500 : _outputEdge;
+    final height = banner ? 600 : _outputEdge;
     _CropPainter(
       image,
       rect,
-    ).paint(ui.Canvas(recorder), Size.square(_outputEdge.toDouble()));
+    ).paint(ui.Canvas(recorder), Size(width.toDouble(), height.toDouble()));
     final picture = recorder.endRecording();
     ui.Image? result;
     try {
-      result = await picture.toImage(_outputEdge, _outputEdge);
+      result = await picture.toImage(width, height);
       final png = await result.toByteData(format: ui.ImageByteFormat.png);
       if (png == null) throw ValidationError(l10n.avatarEncode);
       return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
@@ -116,13 +126,14 @@ class _AvatarCropViewState extends State<AvatarCropView> {
   Widget preview(BuildContext context, BoxConstraints constraints) {
     final crop = widget.crop;
     final edge = constraints.maxWidth;
+    Offset normalized(Offset value) => value.scale(1 / edge, crop.ratio / edge);
     void onScroll(PointerSignalEvent event) {
       if (event is! PointerScrollEvent) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         setState(
           () => crop.adjust(
             crop.zoom - event.scrollDelta.dy / 400,
-            focal: event.localPosition / edge,
+            focal: normalized(event.localPosition),
           ),
         );
       });
@@ -132,14 +143,16 @@ class _AvatarCropViewState extends State<AvatarCropView> {
       setState(
         () => crop.adjust(
           startZoom * d.scale,
-          focal: d.localFocalPoint / edge,
-          delta: d.focalPointDelta / edge,
+          focal: normalized(d.localFocalPoint),
+          delta: normalized(d.focalPointDelta),
         ),
       );
     }
 
     return Semantics(
-      label: context.l10n.avatarPreview,
+      label: crop.banner
+          ? context.l10n.profileBackground
+          : context.l10n.avatarPreview,
       image: true,
       child: MouseRegion(
         cursor: widget.enabled
@@ -175,7 +188,7 @@ class _AvatarCropViewState extends State<AvatarCropView> {
         SizedBox(
           width: widget.edge,
           child: AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: crop.ratio,
             child: LayoutBuilder(builder: preview),
           ),
         ),
@@ -190,7 +203,9 @@ class _AvatarCropViewState extends State<AvatarCropView> {
             Icon(Icons.zoom_in, color: context.air.muted, size: 20),
             Expanded(
               child: Semantics(
-                label: context.l10n.avatarZoom,
+                label: crop.banner
+                    ? context.l10n.backgroundZoom
+                    : context.l10n.avatarZoom,
                 child: Slider(
                   value: zoom,
                   min: 1,

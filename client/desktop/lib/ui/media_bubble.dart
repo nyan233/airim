@@ -41,12 +41,14 @@ class RichMessage extends StatelessWidget {
   final bool selectable;
   // Stream blocks share their parent message's frame and context menu.
   final MessageFrame? frame;
+  final ValueChanged<Int64>? openProfile;
   const RichMessage({
     super.key,
     required this.model,
     required this.conversation,
     required this.entry,
     this.selectable = true,
+    this.openProfile,
     this.frame,
   });
   @override
@@ -128,7 +130,9 @@ class RichMessage extends StatelessWidget {
       return Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => contactProfile(context, model, card.contactId),
+          onTap: openProfile != null
+              ? () => openProfile!(card.contactId)
+              : () => contactProfile(context, model, card.contactId),
           child: SizedBox(
             width: 236,
             child: Column(

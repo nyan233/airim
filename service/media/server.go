@@ -272,7 +272,7 @@ func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentReq
 		if req.AvatarGroupId == "" || req.AvatarGroupId != row.AvatarGroupId || row.Purpose != "group_avatar" {
 			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group avatar mismatch")
 		}
-	} else if (caller == "user" && row.Purpose != "avatar") || (caller != "user" && row.Purpose != "file") {
+	} else if (caller == "user" && row.Purpose != "avatar" && row.Purpose != "profile_background") || (caller != "user" && row.Purpose != "file") {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "file purpose mismatch")
 	}
 	if !row.Ready {

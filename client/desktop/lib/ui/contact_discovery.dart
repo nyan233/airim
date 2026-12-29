@@ -13,6 +13,7 @@ import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
+import 'account_page.dart';
 import 'contact_camera.dart';
 import 'contact_profile.dart';
 import 'platform_media.dart';
@@ -264,12 +265,7 @@ class _DiscoveryState extends State<_Discovery> {
 }
 
 Future<void> showMyQR(BuildContext context, SocialSession api) =>
-    showDialog<void>(
-      context: context,
-      useRootNavigator: false,
-      barrierDismissible: false,
-      builder: (_) => _MyQR(api),
-    );
+    openAccountPage<void>(context, (_) => _MyQR(api));
 
 class _MyQR extends StatefulWidget {
   final SocialSession api;
@@ -364,35 +360,43 @@ class _MyQRState extends State<_MyQR> {
   Widget build(BuildContext context) {
     final img = code;
     final p = widget.api.model.state.session.profile;
-    return SocialSheet(
-      title: context.l10n.myCode,
-      height: 494,
-      busy: busy,
-      error: error,
+    return AccountPage(
+      title: Text(context.l10n.myCode),
       actions: [
-        TextButton(
-          onPressed: () => load(img != null),
-          child: Text(
-            img == null ? context.l10n.retry : context.l10n.refreshCode,
-          ),
-        ),
-        if (img != null && Platform.isAndroid)
-          TextButton(onPressed: save, child: Text(context.l10n.saveImage)),
-        if (img != null)
-          FilledButton(
-            onPressed: () => save(share: usesMobileMediaPicker),
+        if (!busy) ...[
+          TextButton(
+            onPressed: () => load(img != null),
             child: Text(
-              usesMobileMediaPicker
-                  ? context.l10n.shareImage
-                  : context.l10n.saveImage,
+              img == null ? context.l10n.retry : context.l10n.refreshCode,
             ),
           ),
+          if (img != null && Platform.isAndroid)
+            TextButton(onPressed: save, child: Text(context.l10n.saveImage)),
+          if (img != null)
+            FilledButton(
+              onPressed: () => save(share: usesMobileMediaPicker),
+              child: Text(
+                usesMobileMediaPicker
+                    ? context.l10n.shareImage
+                    : context.l10n.saveImage,
+              ),
+            ),
+        ],
       ],
-      child: img == null
-          ? const SizedBox()
+      content: busy
+          ? const Center(child: CircularProgressIndicator())
+          : img == null
+          ? Center(child: Text(error ?? ''))
           : ListView(
               padding: const EdgeInsets.all(18),
               children: [
+                if (error != null)
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 Center(
                   child: Text(
                     p.name,

@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
-import 'adaptive_dialog.dart';
+import 'account_page.dart';
 import 'avatar_editor.dart';
 import 'platform_media.dart';
 import 'theme.dart';
@@ -13,44 +14,13 @@ Future<void> showUserSettings(
   BuildContext context,
   ChatModel model, {
   bool blacklist = false,
-}) => showDialog<void>(
-  context: context,
-  useRootNavigator: !usesMobileLayout(context),
-  builder: (_) => DefaultTabController(
-    length: 2,
-    initialIndex: blacklist ? 1 : 0,
-    child: AdaptiveDialog(
-      title: Text(context.l10n.settings),
-      content: SizedBox(
-        width: 500,
-        height: 480,
-        child: Column(
-          children: [
-            TabBar(
-              tabs: [
-                Tab(text: context.l10n.profile),
-                Tab(text: context.l10n.blockedContacts),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  ProfileEditor(model: model),
-                  BlacklistEditor(model: model),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.close),
-        ),
-      ],
-    ),
+}) => openAccountPage<void>(
+  context,
+  (ctx) => AccountPage(
+    title: Text(blacklist ? ctx.l10n.blockedContacts : ctx.l10n.editProfile),
+    content: blacklist
+        ? BlacklistEditor(model: model)
+        : ProfileEditor(model: model),
   ),
 );
 
@@ -62,13 +32,62 @@ class ProfileEditor extends StatefulWidget {
   State<ProfileEditor> createState() => _ProfileEditorState();
 }
 
+Future<bool> changeProfilePhoto(
+  BuildContext context,
+  ChatModel model, {
+  AvatarPicker? picker,
+}) async {
+  final owner = model.myId, session = model.timelineSession;
+  bool current() =>
+      !model.disposed &&
+      owner == model.myId &&
+      identical(session, model.timelineSession);
+  final pick = picker ?? () => pickAvatarImage(context);
+  final file = await pick();
+  if (file == null || !context.mounted || !current()) return false;
+  final saved = await openAccountPage<bool>(
+    context,
+    (_) => AvatarEditor(
+      initialFile: file,
+      pick: pick,
+      save: (bytes) {
+        if (!current()) throw ClientIssue.accountSwitched;
+        return model.uploadAvatar(bytes);
+      },
+    ),
+  );
+  return saved == true && current();
+}
+
 class _ProfileEditorState extends State<ProfileEditor> {
   final name = TextEditingController(),
       signature = TextEditingController(),
       mood = TextEditingController();
   String account = '', gender = '', avatarUrl = '';
+  user.Profile? original;
   bool loading = true, saving = false, editingAvatar = false;
   String? error, notice;
+  void remember([String? _]) {
+    final base = original;
+    if (base == null || loading) return;
+    final delta = user.UpdateProfileRequest(
+      name: name.text == base.name ? null : name.text,
+      gender: gender == base.gender ? null : gender,
+      signature: signature.text == base.signature ? null : signature.text,
+      mood: mood.text == base.mood ? null : mood.text,
+    );
+    setState(() {
+      widget.model.profileDraft =
+          delta.hasName() ||
+              delta.hasGender() ||
+              delta.hasSignature() ||
+              delta.hasMood()
+          ? delta
+          : null;
+      notice = null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -83,12 +102,18 @@ class _ProfileEditorState extends State<ProfileEditor> {
     try {
       final result = await widget.model.myProfile();
       if (!mounted) return;
-      name.text = result.profile.name;
-      signature.text = result.profile.signature;
-      mood.text = result.profile.mood;
+      final draft = widget.model.profileDraft;
+      name.text = draft?.hasName() == true ? draft!.name : result.profile.name;
+      original = result.profile;
+      signature.text = draft?.hasSignature() == true
+          ? draft!.signature
+          : result.profile.signature;
+      mood.text = draft?.hasMood() == true ? draft!.mood : result.profile.mood;
       setState(() {
         account = result.account;
-        gender = result.profile.gender;
+        gender = draft?.hasGender() == true
+            ? draft!.gender
+            : result.profile.gender;
         avatarUrl = result.profile.avatarUrl;
       });
     } catch (e) {
@@ -114,8 +139,17 @@ class _ProfileEditorState extends State<ProfileEditor> {
         gender,
         signature.text.trim(),
         mood.text.trim(),
+        original: original,
       );
-      if (mounted) setState(() => notice = context.l10n.profileSaved);
+      if (!mounted) return;
+      widget.model.profileDraft = null;
+      original = user.Profile(
+        name: name.text.trim(),
+        gender: gender,
+        signature: signature.text.trim(),
+        mood: mood.text.trim(),
+      );
+      setState(() => notice = context.l10n.profileSaved);
     } catch (e) {
       if (mounted) {
         setState(
@@ -134,20 +168,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
     if (loading || saving || editingAvatar) return;
     setState(() => editingAvatar = true);
     try {
-      final pick = widget.pickAvatar ?? () => pickAvatarImage(context);
-      final file = await pick();
-      if (file == null || !mounted) return;
-      final saved = await showDialog<bool>(
-        context: context,
-        useRootNavigator: false,
-        barrierDismissible: false,
-        builder: (_) => AvatarEditor(
-          initialFile: file,
-          pick: pick,
-          save: widget.model.uploadAvatar,
-        ),
+      final saved = await changeProfilePhoto(
+        context,
+        widget.model,
+        picker: widget.pickAvatar,
       );
-      if (saved == true && mounted) {
+      if (saved && mounted) {
         setState(() {
           avatarUrl = widget.model.state.session.profile.avatarUrl;
           notice = context.l10n.avatarSaved;
@@ -242,6 +268,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           const SizedBox(height: 16),
           TextField(
             key: const ValueKey('profile-name'),
+            onChanged: remember,
             controller: name,
             enabled: !saving,
             decoration: InputDecoration(labelText: context.l10n.displayName),
@@ -265,11 +292,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
             ],
             onChanged: saving
                 ? null
-                : (value) => setState(() => gender = value!),
+                : (value) {
+                    gender = value!;
+                    remember();
+                  },
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('profile-signature'),
+            onChanged: remember,
             controller: signature,
             enabled: !saving,
             maxLines: 2,
@@ -278,6 +309,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('profile-mood'),
+            onChanged: remember,
             controller: mood,
             enabled: !saving,
             decoration: InputDecoration(labelText: context.l10n.mood),
@@ -302,14 +334,27 @@ class _ProfileEditorState extends State<ProfileEditor> {
               ),
             ),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: saving || editingAvatar ? null : save,
-              child: Text(
-                saving ? context.l10n.saving : context.l10n.saveProfile,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            children: [
+              if (widget.model.profileDraft != null)
+                TextButton(
+                  onPressed: saving || editingAvatar
+                      ? null
+                      : () {
+                          widget.model.profileDraft = null;
+                          load();
+                        },
+                  child: Text(context.l10n.profileDiscard),
+                ),
+              FilledButton(
+                onPressed: saving || editingAvatar ? null : save,
+                child: Text(
+                  saving ? context.l10n.saving : context.l10n.saveProfile,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

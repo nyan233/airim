@@ -57,6 +57,10 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group administrator required")
 		}
 	case "file":
+	case "profile_background":
+		if mediaType != "image/png" || r.Size > 5<<20 {
+			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid profile background")
+		}
 	case "avatar", "cover":
 		if !strings.HasPrefix(mediaType, "image/") || r.Size > 5<<20 {
 			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid image")

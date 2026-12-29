@@ -7,7 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
-import 'adaptive_dialog.dart';
+import 'account_page.dart';
+
 import 'avatar_crop.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
@@ -77,7 +78,16 @@ class _Avatar {
   void dispose() => photo?.dispose();
 }
 
-Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
+Future<AvatarCrop> readBackgroundCrop(
+  XFile file,
+  AppLocalizations l10n,
+) async => (await _readAvatar(file, l10n, banner: true)).photo!;
+
+Future<_Avatar> _readAvatar(
+  XFile file,
+  AppLocalizations l10n, {
+  bool banner = false,
+}) async {
   if (await file.length() > _maxSourceBytes) {
     throw ValidationError(l10n.avatarTooLarge);
   }
@@ -90,6 +100,7 @@ Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
   }
   final source = bytes.takeBytes();
   final gif = _isGif(source);
+  if (gif && banner) throw ValidationError(l10n.staticBackground);
   if (!gif && !_isStaticImage(source)) {
     throw ValidationError(l10n.avatarFormat);
   }
@@ -134,7 +145,9 @@ Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
           ? math.min(decodeLimit, descriptor.height)
           : null,
     );
-    return _Avatar.photo(AvatarCrop((await codec.getNextFrame()).image));
+    return _Avatar.photo(
+      AvatarCrop((await codec.getNextFrame()).image, banner: banner),
+    );
   } on ValidationError {
     rethrow;
   } catch (_) {
@@ -277,7 +290,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     final edge = (MediaQuery.sizeOf(context).height - 300).clamp(176.0, 352.0);
     return PopScope(
       canPop: !saving,
-      child: AdaptiveDialog(
+      child: AccountPage(
         title: Text(context.l10n.changeAvatar),
         content: SizedBox(
           width: 352,

@@ -7,10 +7,12 @@ import {
   type Attachment,
   type Chat,
   type Person,
+  type ProfileCover,
   type Message,
 } from '../chat'
 import { type RuntimeState } from '../generated/client/runtime_pb'
-import { user, type Profile } from '../generated/user/api_pb'
+import { toBinary } from '@bufbuild/protobuf'
+import { user, type Profile, ContactQRCodeSchema } from '../generated/user/api_pb'
 import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
@@ -20,7 +22,7 @@ import { GroupActions, applyGroup, releaseAvatar } from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
-import { uploadAvatar } from './transfer'
+import { publicThumbnail, upload, uploadAvatar } from './transfer'
 import { acquireDevice, forget, mediaCache, resume, type Resume } from './vault'
 import { Notifications } from '../notifications/controller'
 
@@ -29,6 +31,14 @@ function person(profile: Profile): Person {
     name: profile.name || '用户 ' + profile.id,
     isBot: profile.isBot,
     signature: profile.signature,
+    mood: profile.mood,
+    gender: profile.gender,
+    updatedAt: profile.updatedAt,
+    backgroundUpdatedAt: profile.backgroundUpdatedAt,
+    background: profile.background && {
+      palette: profile.background.palette, pattern: profile.background.pattern,
+      fileId: profile.background.fileId, previewUrl: publicThumbnail(profile.background.previewUrl),
+    },
     avatar: profile.avatarUrl,
   }
 }
@@ -267,6 +277,7 @@ export class LiveSession {
       const peer = this.ensurePerson(id)
       const relation = peers.get(id)
       peer.friend = !!relation
+      peer.remark = relation?.remark
       const name = relation?.remark || peer.name
       if (!byId.has(id))
         byId.set(id, {
@@ -325,11 +336,7 @@ export class LiveSession {
         try {
           const { profile } = await this.core.rpc(user.method.getProfile, { userId: BigInt(id) })
           if (!profile || this.stopped) continue
-          const target = this.state.people[id]
-          const previous = target.name
-          Object.assign(target, person(profile))
-          const chat = this.state.chats.find((c) => c.id === id)
-          if (chat?.name === previous) chat.name = target.name
+          this.acceptProfile(id, profile)
         } catch {
           this.profiles.delete(id)
         }
@@ -338,6 +345,90 @@ export class LiveSession {
       this.resolvingProfiles = false
     }
   }
+  private acceptProfile(id: string, profile: Profile) {
+    const target = this.state.people[id]
+    if (this.stopped || !target || profile.id !== (id === 'me' ? this.state.owner : BigInt(id)) ||
+        (target.updatedAt ?? 0n) > profile.updatedAt ||
+        (target.backgroundUpdatedAt ?? 0n) > profile.backgroundUpdatedAt) return
+    Object.assign(target, person(profile))
+    const chat = this.state.chats.find((c) => c.id === id)
+    if (chat) chat.name = target.remark || target.name
+  }
+
+  async viewProfile(id: string) {
+    if (id === 'me') return this.acceptProfile(id, await this.core.profile())
+    const peerId = BigInt(id)
+    const [{ profile }, { contact: relation }] = await Promise.all([
+      this.core.rpc(user.method.getProfile, { userId: peerId }),
+      this.core.rpc(contact.method.get, { peerId }),
+    ])
+    if (!profile || profile.id !== peerId || (relation && relation.peerId !== peerId))
+      throw new Error('无法确认联系人资料')
+    if (this.stopped) return
+    this.state.people[id].remark = relation?.remark
+    this.acceptProfile(id, profile)
+    return relation
+  }
+
+  async myCode(refresh: boolean) {
+    const { code } = await this.core.rpc(user.method.issueContactQR, { refresh })
+    if (this.stopped || !code || code.userId !== this.state.owner || !code.proof.length ||
+        !code.issuer || code.purpose !== 'airim.contact' || Number(code.expiresAt) * 1000 <= Date.now())
+      throw new Error('个人二维码不可用，请重试')
+    return { bytes: toBinary(ContactQRCodeSchema, code), expires: Number(code.expiresAt) * 1000 }
+  }
+
+  async editProfile(patch: { name?: string; signature?: string; mood?: string; gender?: string; background?: ProfileCover }) {
+    this.acceptProfile('me', await this.core.profile(patch))
+  }
+
+  async saveBackground(background: ProfileCover) {
+    try {
+      await this.editProfile({ background })
+    } catch (error) {
+      // An update can have committed even if the response was lost.
+      const fresh = await this.core.profile().catch(() => undefined)
+      if (fresh) this.acceptProfile('me', fresh)
+      const b = fresh?.background
+      if (!b || b.fileId !== (background.fileId || '') || b.palette !== (background.palette || '') ||
+          b.pattern !== (background.pattern || '') || (background.fileId && !b.previewUrl)) throw error
+    }
+  }
+
+  async uploadBackground(png: Blob, requestId: string, progress: (ratio: number) => void) {
+    const file = new File([png], 'background.png', { type: 'image/png' })
+    const id = await upload(this.core, file, requestId, file.type, (n) => {
+      progress(n / file.size)
+      return !this.stopped
+    }, 'profile_background')
+    if (!id || this.stopped) throw new Error('上传已取消')
+    return id
+  }
+
+  async remark(id: string, remark: string) {
+    await this.core.rpc(contact.method.update, { peerId: BigInt(id), remark })
+    await this.contacts()
+  }
+
+  async blocked() {
+    const ids: string[] = []
+    let afterPeerId = 0n
+    while (!this.stopped) {
+      const page = await this.core.rpc(user.method.listBlockedUsers, { afterPeerId, limit: 100 })
+      for (const id of page.userIds) {
+        ids.push(String(id))
+        this.ensurePerson(String(id))
+      }
+      if (page.nextPeerId <= afterPeerId) break
+      afterPeerId = page.nextPeerId
+    }
+    return ids
+  }
+
+  async block(id: string, blocked: boolean) {
+    await this.core.rpc(user.method.setConversationPreferences, { peerId: BigInt(id), blocked })
+  }
+
   async saveAvatar(png: Blob, requestId: string) {
     const fileId = await uploadAvatar(this.core, png, requestId)
     if (this.stopped) return
@@ -372,8 +463,8 @@ export class LiveSession {
     const matches = result.profiles.filter((p) => p.id !== this.state.owner && !p.isBot)
     for (const profile of matches) {
       const id = String(profile.id)
-      this.state.people[id] = { ...this.state.people[id], ...person(profile) }
-      this.profiles.add(id)
+      // Search supplies only a summary. Never erase an existing full profile.
+      this.state.people[id] ??= person(profile)
     }
     return matches.map((p) => String(p.id))
   }

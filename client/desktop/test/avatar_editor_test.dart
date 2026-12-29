@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:airim_desktop/ui/avatar_crop.dart';
+import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/avatar_editor.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:file_selector/file_selector.dart';
@@ -174,6 +175,27 @@ Future<void> savePhoto(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'Background crops stay 5:2 while zooming and clamp to source pixels',
+    (tester) async {
+      await tester.runAsync(() async {
+        final crop = await readBackgroundCrop(
+          XFile.fromData(await avatarSource()),
+          defaultStrings,
+        );
+        addTearDown(crop.dispose);
+        expect(crop.rect, const Rect.fromLTWH(3, 0, 30, 12));
+        crop.adjust(2, delta: const Offset(-1, 1));
+        expect(crop.rect, const Rect.fromLTWH(21, 0, 15, 6));
+        final bytes = await crop.encode(defaultStrings);
+        final codec = await ui.instantiateImageCodec(bytes);
+        final result = await codec.getNextFrame();
+        expect([result.image.width, result.image.height], [1500, 600]);
+        result.image.dispose();
+        codec.dispose();
+      });
+    },
+  );
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Default avatar is a center-cropped 1024x1024 PNG', () async {
@@ -274,7 +296,8 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(760, 560);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byTooltip('关闭'), findsOneWidget);
     final center = tester.getCenter(preview);
     await tester.sendEventToBinding(
       PointerScrollEvent(position: center, scrollDelta: const Offset(0, -400)),

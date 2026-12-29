@@ -5,21 +5,15 @@ import '../core/chat_model.dart';
 import '../core/notification_content.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
+import 'account_home.dart';
 import 'bot_hub.dart';
-import 'call_settings_dialog.dart';
 import 'contact_discovery.dart';
 import 'conversation_pane.dart';
-import 'conversation_settings.dart';
 import 'group_invite_dialog.dart';
-import 'appearance.dart';
-import 'language.dart';
-import 'media_cache_dialog.dart';
-import 'notification_settings.dart';
 import 'shell_dialogs.dart';
 import 'shell_lists.dart';
 import 'theme.dart';
 import 'timeline.dart';
-import 'user_settings.dart';
 
 class MobileChatShell extends StatefulWidget {
   final ChatModel model;
@@ -64,11 +58,12 @@ class _MobileChatShellState extends State<MobileChatShell>
     try {
       await model.select(conversation, markAsRead: false);
       if (!mounted || !nav.mounted || !model.loggedIn) return;
-      await nav.push<void>(
+      final opened = nav.push<void>(
         MaterialPageRoute(
           builder: (_) => _MobileConversation(
             model: model,
             conversation: conversation,
+            openChat: openConversation,
             draft: drafts.putIfAbsent(
               model.draftKey(key),
               ConversationDraftController.new,
@@ -76,6 +71,8 @@ class _MobileChatShellState extends State<MobileChatShell>
           ),
         ),
       );
+      openingConversation = false;
+      await opened;
     } finally {
       openingConversation = false;
     }
@@ -210,7 +207,7 @@ class _MobileHomeState extends State<_MobileHome> {
     animation: model,
     builder: (context, _) => Scaffold(
       backgroundColor: context.air.surface,
-      appBar: tab == 2
+      appBar: tab >= 2
           ? null
           : AppBar(
               backgroundColor: context.air.surface,
@@ -224,7 +221,7 @@ class _MobileHomeState extends State<_MobileHome> {
                       child: ProfileButton(
                         model: model,
                         size: 44,
-                        onPressed: () => showUserSettings(context, model),
+                        onPressed: () => showMyProfile(context, model),
                       ),
                     )
                   : null,
@@ -263,7 +260,7 @@ class _MobileHomeState extends State<_MobileHome> {
               ],
             ),
       body: SafeArea(
-        top: false,
+        top: tab == 3,
         bottom: false,
         child: Column(
           children: [
@@ -353,87 +350,10 @@ class _MobileHomeState extends State<_MobileHome> {
         mobile: true,
       ),
       2 => TimelinePage(model: model),
-      _ => ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        children: [
-          ListTile(
-            title: Row(
-              children: [
-                Avatar(
-                  model.myName,
-                  url: model.state.session.profile.avatarUrl,
-                  size: 68,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    model.myName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            trailing: const Icon(LucideIcons.chevronRight),
-            onTap: () => showUserSettings(context, model),
-          ),
-          const Divider(),
-          const AppearanceButton(tile: true),
-          ListTile(
-            leading: const Icon(LucideIcons.lockKeyhole),
-            title: Text(context.l10n.chatDefaults),
-            onTap: () => showChatDefaults(context, model),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.ban),
-            title: Text(context.l10n.blockedContacts),
-            onTap: () => showUserSettings(context, model, blacklist: true),
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.sync,
-              color: model.online ? context.air.brand : const Color(0xffaa681d),
-            ),
-            title: Text(context.l10n.reconnect),
-            subtitle: Text(
-              model.online ? context.l10n.online : context.l10n.offline,
-            ),
-            onTap: model.sync,
-          ),
-          if (model.notifications != null)
-            ListTile(
-              leading: const Icon(LucideIcons.bell),
-              title: Text(context.l10n.notifySettings),
-              onTap: () => showNotificationSettings(context, model),
-            ),
-          ListTile(
-            leading: const Icon(LucideIcons.video),
-            title: Text(context.l10n.callVideoSettings),
-            onTap: () => showCallSettings(context, model.calls.settings),
-          ),
-          if (LanguageScope.of(context)?.onChanged != null)
-            ListTile(
-              leading: const Icon(LucideIcons.languages),
-              title: Text(context.l10n.language),
-              onTap: () => chooseLanguage(context),
-            ),
-          ListTile(
-            leading: const Icon(Icons.storage_rounded),
-            title: Text(context.l10n.mediaCache),
-            onTap: () => showMediaCache(context, model.media.cache),
-          ),
-          if (widget.switchAccount != null)
-            ListTile(
-              leading: const Icon(Icons.switch_account_outlined),
-              title: Text(context.l10n.switchAccount),
-              onTap: widget.switchAccount,
-            ),
-          ListTile(
-            leading: const Icon(LucideIcons.logOut),
-            title: Text(context.l10n.signOut),
-            onTap: logout,
-          ),
-        ],
+      _ => MePage(
+        model: model,
+        logout: logout,
+        switchAccount: widget.switchAccount,
       ),
     };
   }
@@ -443,11 +363,13 @@ class _MobileConversation extends StatefulWidget {
   final ChatModel model;
   final ConversationState conversation;
   final ConversationDraftController draft;
+  final ValueChanged<ConversationState> openChat;
 
   const _MobileConversation({
     required this.model,
     required this.conversation,
     required this.draft,
+    required this.openChat,
   });
 
   @override
@@ -502,6 +424,7 @@ class _MobileConversationState extends State<_MobileConversation> {
     }
     final shellVisible = _SessionVisibility.of(context);
     visible = (route?.isCurrent ?? false) && shellVisible;
+    if (visible) model.notifications?.visible = noticeVisible;
     scheduleRead();
   }
 
@@ -586,6 +509,7 @@ class _MobileConversationState extends State<_MobileConversation> {
                   conversation: current,
                   mobile: true,
                   draftController: widget.draft,
+                  openChat: widget.openChat,
                   onBack: () => Navigator.pop(context),
                   onInvite: () => showDialog<void>(
                     context: context,

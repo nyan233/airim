@@ -9,6 +9,18 @@ import (
 	"testing"
 )
 
+func TestProfileBackgroundRendition(t *testing.T) {
+	spec := previewFor("profile_background")
+	if spec.prefix == previewFor("avatar").prefix || spec.prefix == previewFor("file").prefix {
+		t.Fatal("profile backgrounds require independent thumbnail reservations")
+	}
+	data := spec.jpeg(image.NewRGBA(image.Rect(0, 0, 1500, 600)))
+	got, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil || got.Width != 1500 || got.Height != 600 || len(data) > 1<<20 {
+		t.Fatalf("background preview: %dx%d, %d bytes, %v", got.Width, got.Height, len(data), err)
+	}
+}
+
 func TestPreviewJPEGSize(t *testing.T) {
 	for _, tc := range []struct{ w, h, wantW, wantH int }{
 		{1080, 2400, 230, 512},

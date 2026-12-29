@@ -78,6 +78,7 @@ export class GroupActions {
         progress(n / data.size)
         return !this.core.signal.aborted
       },
+      undefined,
       chat.groupId,
     )
     if (!id) throw new Error('头像上传已中断')

@@ -298,6 +298,9 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 	}
 	r.Width = int64(cfg.Width)
 	r.Height = int64(cfg.Height)
+	if r.Purpose == "profile_background" && (cfg.Width > 1500 || cfg.Width*2 != cfg.Height*5) {
+		return nil, badFile
+	}
 	if int64(len(head)) < r.Size {
 		return nil, nil
 	}
@@ -320,6 +323,9 @@ type previewSpec struct {
 }
 
 func previewFor(purpose string) previewSpec {
+	if purpose == "profile_background" {
+		return previewSpec{1500, 92, "profile-bg-v1-"}
+	}
 	if purpose == "avatar" {
 		return previewSpec{1024, 94, "avatar-thumb-v1-"}
 	}

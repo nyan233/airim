@@ -24,9 +24,10 @@ import Details from './Details.vue'
 import { clockTime, content, fileSize, message, release, type Attachment, type Chat, type Message } from './chat'
 const { live, people, portrait } = workspace()
 
-const props = defineProps<{ chat: Chat; enterSends: boolean }>()
+const props = defineProps<{ chat: Chat; enterSends: boolean; panel?: 'search' | 'details'; covered: boolean }>()
 const emit = defineEmits<{
   back: []
+  panel: [value: 'search' | 'details' | undefined]
   sent: []
   preview: [file: Attachment, original?: boolean]
   profile: [id: string]
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 }>()
 const feed = ref<HTMLElement>()
 const composer = ref<InstanceType<typeof Composer>>()
-const panel = ref<'search' | 'details'>()
+const panel = computed({ get: () => props.panel, set: value => emit('panel', value) })
 const targetMember = ref<string>()
 const groupPhoto = ref(false)
 function showGroup(target?: string, photo = false) {
@@ -96,7 +97,7 @@ function atLatest() {
     !document.hasFocus() ||
     document.hidden ||
     document.querySelector('dialog[open]') ||
-    panel.value
+    props.covered
   )
     return false
   return el.scrollHeight - el.clientHeight - el.scrollTop < 3
@@ -113,6 +114,7 @@ function markVisible() {
     if (
       !live ||
       panel.value ||
+      props.covered ||
       menuId.value ||
       !feed.value ||
       document.hidden ||
@@ -165,7 +167,7 @@ function bottom() {
   })
 }
 function jump(id: number) {
-  panel.value = undefined
+  if (panel.value) panel.value = undefined
   nextTick(() => {
     document.getElementById('msg-' + id)?.scrollIntoView({ block: 'center' })
     markVisible()
@@ -266,7 +268,7 @@ function togglePanel(target: typeof panel.value) {
 }
 function escape() {
   if (menuId.value !== undefined) menuId.value = undefined
-  else panel.value = undefined
+  else if (panel.value) panel.value = undefined
 }
 async function showMenu(e: MouseEvent, id: number) {
   if (window.getSelection()?.toString()) return
@@ -314,7 +316,7 @@ watch(
       })
   },
 )
-watch(panel, () => nextTick(markVisible))
+watch(() => props.covered, () => nextTick(markVisible))
 onMounted(() => {
   bottom()
   window.addEventListener('focus', markVisible)
@@ -331,7 +333,7 @@ onUnmounted(() => {
 <template>
   <div
     class="conversation"
-    @keydown.esc="escape"
+    @keydown.esc="menuId !== undefined && (escape(), $event.preventDefault())"
     @dragover.prevent="drop = !!$event.dataTransfer?.types.includes('Files')"
     @drop.prevent="onDrop"
   >
@@ -341,7 +343,7 @@ onUnmounted(() => {
       <button v-if="live && chat.groupId" aria-label="查看群头像" @click="showGroup(undefined, true)">
         <img class="avatar" :src="portrait(chat.id)" alt="群头像" />
       </button>
-      <button class="conversation-title" aria-label="查看会话信息" @click="togglePanel('details')">
+      <button class="conversation-title" aria-label="查看会话信息" @click="isGroup || chat.kind === 'bot' || people[chat.id]?.isBot ? togglePanel('details') : emit('profile', chat.id)">
         <span class="topic">
           <strong class="truncate">{{ chat.name }}</strong>
           <BellOff v-if="chat.muted" :size="15" />
@@ -581,7 +583,6 @@ onUnmounted(() => {
     </div>
   </div>
   <template v-if="panel">
-    <button class="panel-scrim" aria-label="收起侧边栏" @click="panel = undefined" />
     <Details
       :key="panel + (targetMember ?? String(groupPhoto))"
       :chat="chat"

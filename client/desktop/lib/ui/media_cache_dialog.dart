@@ -3,14 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/media_cache.dart';
 import '../core/media_transfers.dart';
 import '../l10n/strings.dart';
+import 'account_page.dart';
 import 'chat_thumbnail.dart';
 import 'progress_ring.dart';
 
 Future<void> showMediaCache(BuildContext context, MediaCache cache) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => _MediaCacheDialog(cache),
-    );
+    openAccountPage<void>(context, (_) => _MediaCacheDialog(cache));
 
 class _MediaCacheDialog extends StatefulWidget {
   final MediaCache cache;
@@ -77,8 +75,7 @@ class _MediaCacheDialogState extends State<_MediaCacheDialog> {
     final data = usage;
     final available = CacheKind.values.where((k) => (data?[k]?.count ?? 0) > 0);
     final all = selected.length == available.length;
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    return AccountPage(
       scrollable: true,
       title: Text(confirming ? l.cacheConfirm : l.mediaCache),
       content: SizedBox(
@@ -159,12 +156,11 @@ class _MediaCacheDialogState extends State<_MediaCacheDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: confirming
-              ? () => setState(() => confirming = false)
-              : () => Navigator.pop(context),
-          child: Text(confirming ? l.cancel : l.close),
-        ),
+        if (confirming)
+          TextButton(
+            onPressed: () => setState(() => confirming = false),
+            child: Text(l.cancel),
+          ),
         if (!busy && available.isNotEmpty)
           FilledButton(
             style: confirming

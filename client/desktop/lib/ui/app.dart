@@ -51,6 +51,7 @@ class AirimApp extends StatelessWidget {
         locale: locale,
         onChanged: onLocaleChanged,
         child: AppearanceScope(
+          mode: themeMode,
           onChanged: onThemeChanged,
           child: MaterialApp(
             navigatorKey: navigatorKey,

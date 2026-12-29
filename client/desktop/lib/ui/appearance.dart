@@ -34,7 +34,9 @@ class AppearancePreference {
 
 class AppearanceScope extends InheritedWidget {
   final ValueChanged<ThemeMode>? onChanged;
+  final ThemeMode mode;
   const AppearanceScope({
+    required this.mode,
     super.key,
     required this.onChanged,
     required super.child,
@@ -42,7 +44,7 @@ class AppearanceScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppearanceScope oldWidget) =>
-      onChanged != oldWidget.onChanged;
+      mode != oldWidget.mode || onChanged != oldWidget.onChanged;
 }
 
 class AppearanceButton extends StatelessWidget {

@@ -87,6 +87,9 @@ class ChatModel extends ChangeNotifier {
   late final Timer _autoTimer;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
+  // Keep only edited text for the lifetime of this login. It never goes
+  // into the runtime session or a public profile until Save succeeds.
+  user.UpdateProfileRequest? profileDraft;
   final timelineRevision = ValueNotifier<int>(0);
   RealtimeMode _mode = RealtimeMode.FOREGROUND;
   bool get inForeground => _mode == RealtimeMode.FOREGROUND;
@@ -298,7 +301,9 @@ class ChatModel extends ChangeNotifier {
     final key = '${profile.id}';
     final previous = profiles[key];
     if (previous != null &&
-        (previous == profile || previous.updatedAt > profile.updatedAt)) {
+        (previous == profile ||
+            previous.updatedAt > profile.updatedAt ||
+            previous.backgroundUpdatedAt > profile.backgroundUpdatedAt)) {
       return previous;
     }
     profiles[key] = profile;
@@ -378,6 +383,7 @@ class ChatModel extends ChangeNotifier {
       preferences.clear();
     }
     if (before != state.session.sessionToken) {
+      profileDraft = null;
       _connectionError = _syncError = null;
       timelineSession = Object();
       invalidateTimeline();
@@ -602,6 +608,7 @@ class ChatModel extends ChangeNotifier {
     await core.invoke('runtime/Logout', Empty());
     calls.bind(Int64.ZERO, '');
     state = RuntimeState();
+    profileDraft = null;
     _error = _connectionError = _syncError = null;
     failedSends = const [];
     invalidateTimeline();
@@ -1182,20 +1189,63 @@ class ChatModel extends ChangeNotifier {
     String name,
     String gender,
     String signature,
-    String mood,
-  ) async {
+    String mood, {
+    user.Profile? original,
+  }) async {
+    final token = state.session.sessionToken;
     final result = await call(
       'user/UpdateProfile',
       user.UpdateProfileRequest(
-        name: name,
-        gender: gender,
-        signature: signature,
-        mood: mood,
+        name: original?.name == name ? null : name,
+        gender: original?.gender == gender ? null : gender,
+        signature: original?.signature == signature ? null : signature,
+        mood: original?.mood == mood ? null : mood,
       ),
       user.ProfileResponse.fromBuffer,
     );
+    _checkSession(token);
     profiles['$myId'] = result.profile;
     await refresh();
+  }
+
+  Future<void> saveBackground(user.ProfileBackground background) async {
+    final token = state.session.sessionToken;
+    bool matches(user.Profile p) =>
+        p.id == myId &&
+        p.hasBackground() &&
+        p.background.palette == background.palette &&
+        p.background.pattern == background.pattern &&
+        p.background.fileId == background.fileId &&
+        (background.fileId.isEmpty || p.background.previewUrl.isNotEmpty);
+    try {
+      final result = await call(
+        'user/UpdateProfile',
+        user.UpdateProfileRequest(background: background),
+        user.ProfileResponse.fromBuffer,
+      );
+      _checkSession(token);
+      if (!matches(result.profile)) throw ClientIssue.invalidMetadata;
+      await refresh();
+      _checkSession(token);
+    } catch (e, stack) {
+      _checkSession(token);
+      try {
+        if (matches((await myProfile()).profile)) return;
+      } catch (_) {
+        /* Keep the original typed failure. */
+      }
+      Error.throwWithStackTrace(e, stack);
+    }
+  }
+
+  Future<void> setRemark(Int64 peer, String remark) async {
+    final token = state.session.sessionToken;
+    await core.invoke(
+      'contact/Update',
+      contact.UpdateRequest(peerId: peer, remark: remark),
+    );
+    _checkSession(token);
+    await refresh(directory: true);
   }
 
   Future<void> uploadAvatar(Uint8List data) async {

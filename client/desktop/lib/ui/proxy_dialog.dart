@@ -3,15 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../core/desktop_proxy.dart';
 import '../generated/client/bindings.pb.dart';
 import '../l10n/strings.dart';
+import 'account_page.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
 Future<void> showProxySettings(BuildContext context) async {
   final scope = ProxyScope.of(context);
   if (scope == null) return;
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (_) => const _ProxyDialog(),
+  final saved = await openAccountPage<bool>(
+    context,
+    (_) => const _ProxyDialog(),
   );
   if (!context.mounted || saved == null) return;
   ScaffoldMessenger.of(context).showSnackBar(
@@ -129,7 +130,7 @@ class _ProxyDialogState extends State<_ProxyDialog> {
         : Theme.of(context).colorScheme.error;
     return PopScope(
       canPop: status != _Status.saving,
-      child: AlertDialog(
+      child: AccountPage(
         scrollable: true,
         title: Text(text.proxyTitle),
         content: SizedBox(

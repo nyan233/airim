@@ -103,6 +103,12 @@ class FakeCore implements ClientCore {
 }
 
 Future<void> loadFonts() async {
+  final icons = await rootBundle.load(
+    'packages/lucide_icons_flutter/assets/lucide.ttf',
+  );
+  final lucide = FontLoader('packages/lucide_icons_flutter/Lucide')
+    ..addFont(Future.value(icons));
+  await lucide.load();
   final fonts = <String, String>{
     'Roboto': Platform.isWindows
         ? 'C:/Windows/Fonts/segoeui.ttf'
@@ -491,7 +497,7 @@ void main() {
           .value,
       isTrue,
     );
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
