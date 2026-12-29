@@ -25,6 +25,10 @@ func (r *UserResponse) RPCError() error                 { return r.GetStatus().R
 func (r *UserResponse) SetStatus(s *Status)             { r.Status = s }
 func (r *UsersResponse) RPCError() error                { return r.GetStatus().RPCError() }
 func (r *UsersResponse) SetStatus(s *Status)            { r.Status = s }
+func (r *PushTestDevicesResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *PushTestDevicesResponse) SetStatus(s *Status)  { r.Status = s }
+func (r *PushTestResponse) RPCError() error             { return r.GetStatus().RPCError() }
+func (r *PushTestResponse) SetStatus(s *Status)         { r.Status = s }
 func (r *RoleResponse) RPCError() error                 { return r.GetStatus().RPCError() }
 func (r *RoleResponse) SetStatus(s *Status)             { r.Status = s }
 func (r *RolesResponse) RPCError() error                { return r.GetStatus().RPCError() }

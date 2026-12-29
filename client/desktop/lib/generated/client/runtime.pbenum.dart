@@ -40,6 +40,10 @@ class EventKind extends $pb.ProtobufEnum {
   static const EventKind SEND_FAILED =
       EventKind._(12, _omitEnumNames ? '' : 'SEND_FAILED');
 
+  /// One candidate per conversation, only after durable MQTT processing.
+  static const EventKind REALTIME_NOTICE =
+      EventKind._(13, _omitEnumNames ? '' : 'REALTIME_NOTICE');
+
   static const $core.List<EventKind> values = <EventKind>[
     EVENT_UNSPECIFIED,
     STATE,
@@ -54,10 +58,11 @@ class EventKind extends $pb.ProtobufEnum {
     TIMELINE_CHANGED,
     MESSAGE_BLOCK_WRITTEN,
     SEND_FAILED,
+    REALTIME_NOTICE,
   ];
 
   static final $core.List<EventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 12);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static EventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

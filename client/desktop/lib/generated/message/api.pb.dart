@@ -204,10 +204,12 @@ class MediaContent extends $pb.GeneratedMessage {
   factory MediaContent({
     $core.String? resourceId,
     $core.String? caption,
+    $core.String? filename,
   }) {
     final result = MediaContent._();
     if (resourceId != null) result.resourceId = resourceId;
     if (caption != null) result.caption = caption;
+    if (filename != null) result.filename = filename;
     return result;
   }
 
@@ -226,6 +228,7 @@ class MediaContent extends $pb.GeneratedMessage {
       createEmptyInstance: MediaContent.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'resourceId')
     ..aOS(2, _omitFieldNames ? '' : 'caption')
+    ..aOS(3, _omitFieldNames ? '' : 'filename')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -267,6 +270,15 @@ class MediaContent extends $pb.GeneratedMessage {
   $core.bool hasCaption() => $_has(1);
   @$pb.TagNumber(2)
   void clearCaption() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get filename => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set filename($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFilename() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFilename() => $_clearField(3);
 }
 
 class LinkContent extends $pb.GeneratedMessage {
@@ -3131,6 +3143,8 @@ class NotificationHint extends $pb.GeneratedMessage {
     $core.Iterable<ConversationUpdate>? updates,
     $core.String? excludeDeviceId,
     $core.Iterable<Entry>? entries,
+    $core.String? pushSenderName,
+    $core.String? pushGroupName,
   }) {
     final result = NotificationHint._();
     if (peerId != null) result.peerId = peerId;
@@ -3140,6 +3154,8 @@ class NotificationHint extends $pb.GeneratedMessage {
     if (updates != null) result.updates.addAll(updates);
     if (excludeDeviceId != null) result.excludeDeviceId = excludeDeviceId;
     if (entries != null) result.entries.addAll(entries);
+    if (pushSenderName != null) result.pushSenderName = pushSenderName;
+    if (pushGroupName != null) result.pushGroupName = pushGroupName;
     return result;
   }
 
@@ -3165,6 +3181,8 @@ class NotificationHint extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'excludeDeviceId')
     ..pPM<Entry>(7, _omitFieldNames ? '' : 'entries',
         subBuilder: Entry.$_createMessage)
+    ..aOS(8, _omitFieldNames ? '' : 'pushSenderName')
+    ..aOS(9, _omitFieldNames ? '' : 'pushGroupName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3242,6 +3260,25 @@ class NotificationHint extends $pb.GeneratedMessage {
   /// Group message.new entries. Private entries belong to their update.
   @$pb.TagNumber(7)
   $pb.PbList<Entry> get entries => $_getList(6);
+
+  /// Display snapshot for the business MQ callback only. Stripped before MQTT.
+  @$pb.TagNumber(8)
+  $core.String get pushSenderName => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set pushSenderName($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPushSenderName() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPushSenderName() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get pushGroupName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set pushGroupName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPushGroupName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPushGroupName() => $_clearField(9);
 }
 
 class ListGroupConversationsRequest extends $pb.GeneratedMessage {

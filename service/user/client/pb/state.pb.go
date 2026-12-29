@@ -318,6 +318,130 @@ func (x *ModelPolicyOutbox) GetDueAtMs() int64 {
 	return 0
 }
 
+type ModelPushEndpoint struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId         string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	UserId           int64                  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Platform         string                 `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
+	AppId            string                 `protobuf:"bytes,4,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	InstallationHash string                 `protobuf:"bytes,5,opt,name=installation_hash,json=installationHash,proto3" json:"installation_hash,omitempty"`
+	FidHash          string                 `protobuf:"bytes,6,opt,name=fid_hash,json=fidHash,proto3" json:"fid_hash,omitempty"`
+	EncryptedFid     []byte                 `protobuf:"bytes,7,opt,name=encrypted_fid,json=encryptedFid,proto3" json:"encrypted_fid,omitempty"`
+	Locale           string                 `protobuf:"bytes,8,opt,name=locale,proto3" json:"locale,omitempty"`
+	Permission       bool                   `protobuf:"varint,9,opt,name=permission,proto3" json:"permission,omitempty"`
+	BindingRef       string                 `protobuf:"bytes,10,opt,name=binding_ref,json=bindingRef,proto3" json:"binding_ref,omitempty"`
+	BoundAtMs        int64                  `protobuf:"varint,11,opt,name=bound_at_ms,json=boundAtMs,proto3" json:"bound_at_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ModelPushEndpoint) Reset() {
+	*x = ModelPushEndpoint{}
+	mi := &file_user_state_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelPushEndpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelPushEndpoint) ProtoMessage() {}
+
+func (x *ModelPushEndpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_user_state_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelPushEndpoint.ProtoReflect.Descriptor instead.
+func (*ModelPushEndpoint) Descriptor() ([]byte, []int) {
+	return file_user_state_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ModelPushEndpoint) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ModelPushEndpoint) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetInstallationHash() string {
+	if x != nil {
+		return x.InstallationHash
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetFidHash() string {
+	if x != nil {
+		return x.FidHash
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetEncryptedFid() []byte {
+	if x != nil {
+		return x.EncryptedFid
+	}
+	return nil
+}
+
+func (x *ModelPushEndpoint) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetPermission() bool {
+	if x != nil {
+		return x.Permission
+	}
+	return false
+}
+
+func (x *ModelPushEndpoint) GetBindingRef() string {
+	if x != nil {
+		return x.BindingRef
+	}
+	return ""
+}
+
+func (x *ModelPushEndpoint) GetBoundAtMs() int64 {
+	if x != nil {
+		return x.BoundAtMs
+	}
+	return 0
+}
+
 var File_user_state_proto protoreflect.FileDescriptor
 
 const file_user_state_proto_rawDesc = "" +
@@ -380,7 +504,41 @@ const file_user_state_proto_rawDesc = "" +
 	"\auser_idR\x06userId\x12+\n" +
 	"\tdue_at_ms\x18\x03 \x01(\x03B\x0f\xda\xf3\x18\v\n" +
 	"\tdue_at_msR\adueAtMs:\x18\xd2\xf3\x18\x14\n" +
-	"\x12user_policy_outboxB4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
+	"\x12user_policy_outbox\"\xa9\x05\n" +
+	"\x11ModelPushEndpoint\x12.\n" +
+	"\tdevice_id\x18\x01 \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\tdevice_id\x18\x01R\bdeviceId\x12&\n" +
+	"\auser_id\x18\x02 \x01(\x03B\r\xda\xf3\x18\t\n" +
+	"\auser_idR\x06userId\x12*\n" +
+	"\bplatform\x18\x03 \x01(\tB\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bplatformR\bplatform\x12#\n" +
+	"\x06app_id\x18\x04 \x01(\tB\f\xda\xf3\x18\b\n" +
+	"\x06app_idR\x05appId\x12D\n" +
+	"\x11installation_hash\x18\x05 \x01(\tB\x17\xda\xf3\x18\x13\n" +
+	"\x11installation_hashR\x10installationHash\x12)\n" +
+	"\bfid_hash\x18\x06 \x01(\tB\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\bfid_hashR\afidHash\x128\n" +
+	"\rencrypted_fid\x18\a \x01(\fB\x13\xda\xf3\x18\x0f\n" +
+	"\rencrypted_fidR\fencryptedFid\x12$\n" +
+	"\x06locale\x18\b \x01(\tB\f\xda\xf3\x18\b\n" +
+	"\x06localeR\x06locale\x120\n" +
+	"\n" +
+	"permission\x18\t \x01(\bB\x10\xda\xf3\x18\f\n" +
+	"\n" +
+	"permissionR\n" +
+	"permission\x122\n" +
+	"\vbinding_ref\x18\n" +
+	" \x01(\tB\x11\xda\xf3\x18\r\n" +
+	"\vbinding_refR\n" +
+	"bindingRef\x121\n" +
+	"\vbound_at_ms\x18\v \x01(\x03B\x11\xda\xf3\x18\r\n" +
+	"\vbound_at_msR\tboundAtMs:\x80\x01\xd2\xf3\x18|\n" +
+	"\x13user_push_endpoints\x12\x1e\n" +
+	"\ruser_push_ref\x12\vbinding_ref\x18\x01\x12\x1b\n" +
+	"\ruser_push_fid\x12\bfid_hash\x18\x01\x12(\n" +
+	"\x11user_push_install\x12\x11installation_hash\x18\x01B4Z2github.com/nyan233/airim/service/user/client/pb;pbb\x06proto3"
 
 var (
 	file_user_state_proto_rawDescOnce sync.Once
@@ -394,12 +552,13 @@ func file_user_state_proto_rawDescGZIP() []byte {
 	return file_user_state_proto_rawDescData
 }
 
-var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_user_state_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_user_state_proto_goTypes = []any{
 	(*ModelSessionDevice)(nil), // 0: airim.user.ModelSessionDevice
 	(*ModelChatDefaults)(nil),  // 1: airim.user.ModelChatDefaults
 	(*ModelPreference)(nil),    // 2: airim.user.ModelPreference
 	(*ModelPolicyOutbox)(nil),  // 3: airim.user.ModelPolicyOutbox
+	(*ModelPushEndpoint)(nil),  // 4: airim.user.ModelPushEndpoint
 }
 var file_user_state_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -420,7 +579,7 @@ func file_user_state_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_state_proto_rawDesc), len(file_user_state_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

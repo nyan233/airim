@@ -315,6 +315,7 @@ type MediaContent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ResourceId    string                 `protobuf:"bytes,1,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
 	Caption       string                 `protobuf:"bytes,2,opt,name=caption,proto3" json:"caption,omitempty"`
+	Filename      string                 `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -359,6 +360,13 @@ func (x *MediaContent) GetResourceId() string {
 func (x *MediaContent) GetCaption() string {
 	if x != nil {
 		return x.Caption
+	}
+	return ""
+}
+
+func (x *MediaContent) GetFilename() string {
+	if x != nil {
+		return x.Filename
 	}
 	return ""
 }
@@ -2504,9 +2512,12 @@ type NotificationHint struct {
 	// Internal message.new routing only. Never included in an MQTT payload.
 	ExcludeDeviceId string `protobuf:"bytes,6,opt,name=exclude_device_id,json=excludeDeviceId,proto3" json:"exclude_device_id,omitempty"`
 	// Group message.new entries. Private entries belong to their update.
-	Entries       []*Entry `protobuf:"bytes,7,rep,name=entries,proto3" json:"entries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Entries []*Entry `protobuf:"bytes,7,rep,name=entries,proto3" json:"entries,omitempty"`
+	// Display snapshot for the business MQ callback only. Stripped before MQTT.
+	PushSenderName string `protobuf:"bytes,8,opt,name=push_sender_name,json=pushSenderName,proto3" json:"push_sender_name,omitempty"`
+	PushGroupName  string `protobuf:"bytes,9,opt,name=push_group_name,json=pushGroupName,proto3" json:"push_group_name,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *NotificationHint) Reset() {
@@ -2586,6 +2597,20 @@ func (x *NotificationHint) GetEntries() []*Entry {
 		return x.Entries
 	}
 	return nil
+}
+
+func (x *NotificationHint) GetPushSenderName() string {
+	if x != nil {
+		return x.PushSenderName
+	}
+	return ""
+}
+
+func (x *NotificationHint) GetPushGroupName() string {
+	if x != nil {
+		return x.PushGroupName
+	}
+	return ""
 }
 
 type ListGroupConversationsRequest struct {
@@ -2999,11 +3024,12 @@ const file_message_api_proto_rawDesc = "" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12&\n" +
 	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"D\n" +
 	"\x0fRichTextContent\x121\n" +
-	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\"I\n" +
+	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\"e\n" +
 	"\fMediaContent\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12\x18\n" +
-	"\acaption\x18\x02 \x01(\tR\acaption\"r\n" +
+	"\acaption\x18\x02 \x01(\tR\acaption\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\"r\n" +
 	"\vLinkContent\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -3161,7 +3187,7 @@ const file_message_api_proto_rawDesc = "" +
 	"\x0fconversation_id\x18\x01 \x01(\x03R\x0econversationId\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\x1e\n" +
 	"\vlast_msg_id\x18\x03 \x01(\x03R\tlastMsgId\x12.\n" +
-	"\aentries\x18\x04 \x03(\v2\x14.airim.message.EntryR\aentries\"\xa3\x02\n" +
+	"\aentries\x18\x04 \x03(\v2\x14.airim.message.EntryR\aentries\"\xf5\x02\n" +
 	"\x10NotificationHint\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x15\n" +
 	"\x06msg_id\x18\x02 \x01(\x03R\x05msgId\x12\x19\n" +
@@ -3169,7 +3195,9 @@ const file_message_api_proto_rawDesc = "" +
 	"\bblock_id\x18\x04 \x01(\x03H\x00R\ablockId\x88\x01\x01\x12;\n" +
 	"\aupdates\x18\x05 \x03(\v2!.airim.message.ConversationUpdateR\aupdates\x12*\n" +
 	"\x11exclude_device_id\x18\x06 \x01(\tR\x0fexcludeDeviceId\x12.\n" +
-	"\aentries\x18\a \x03(\v2\x14.airim.message.EntryR\aentriesB\v\n" +
+	"\aentries\x18\a \x03(\v2\x14.airim.message.EntryR\aentries\x12(\n" +
+	"\x10push_sender_name\x18\b \x01(\tR\x0epushSenderName\x12&\n" +
+	"\x0fpush_group_name\x18\t \x01(\tR\rpushGroupNameB\v\n" +
 	"\t_block_id\"\x80\x01\n" +
 	"\x1dListGroupConversationsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +

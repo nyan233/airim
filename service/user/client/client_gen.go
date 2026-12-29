@@ -32,6 +32,46 @@ func NewClient(addr string, options ...Option) *Client {
 	return c
 }
 
+func (c *Client) RegisterPushEndpoint(ctx context.Context, req *pb.RegisterPushEndpointRequest) (*pb.PushEndpointResponse, error) {
+	response := new(pb.PushEndpointResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "RegisterPushEndpoint", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) UnregisterPushEndpoint(ctx context.Context, req *pb.PushBindingRequest) (*pb.PushEndpointResponse, error) {
+	response := new(pb.PushEndpointResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "UnregisterPushEndpoint", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) BatchPushTargets(ctx context.Context, req *pb.PushTargetsRequest) (*pb.PushTargetsResponse, error) {
+	response := new(pb.PushTargetsResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "BatchPushTargets", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ResolvePushEndpoint(ctx context.Context, req *pb.PushBindingRequest) (*pb.ResolvedPushEndpoint, error) {
+	response := new(pb.ResolvedPushEndpoint)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "ResolvePushEndpoint", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) InvalidatePushEndpoint(ctx context.Context, req *pb.PushBindingRequest) (*pb.PushEndpointResponse, error) {
+	response := new(pb.PushEndpointResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "InvalidatePushEndpoint", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) CreateBotAccount(ctx context.Context, req *pb.CreateBotAccountRequest) (*pb.ProfileResponse, error) {
 	response := new(pb.ProfileResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "CreateBotAccount", req, response, c.codec); err != nil {

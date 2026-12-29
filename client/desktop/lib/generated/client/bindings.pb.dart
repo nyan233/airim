@@ -17,8 +17,11 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../contact/api.pb.dart' as $1;
 import '../user/api.pb.dart' as $0;
+import 'bindings.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'bindings.pbenum.dart';
 
 class RuntimeCredentials extends $pb.GeneratedMessage {
   factory RuntimeCredentials({
@@ -193,6 +196,65 @@ class RuntimeSendText extends $pb.GeneratedMessage {
   $core.bool hasText() => $_has(2);
   @$pb.TagNumber(3)
   void clearText() => $_clearField(3);
+}
+
+class RuntimeRealtimeMode extends $pb.GeneratedMessage {
+  factory RuntimeRealtimeMode({
+    RealtimeMode? mode,
+  }) {
+    final result = RuntimeRealtimeMode._();
+    if (mode != null) result.mode = mode;
+    return result;
+  }
+
+  RuntimeRealtimeMode._();
+
+  factory RuntimeRealtimeMode.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeRealtimeMode()..mergeFromBuffer(data, registry);
+  factory RuntimeRealtimeMode.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RuntimeRealtimeMode()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RuntimeRealtimeMode',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: RuntimeRealtimeMode.$_createMessage)
+    ..aE<RealtimeMode>(1, _omitFieldNames ? '' : 'mode',
+        enumValues: RealtimeMode.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeRealtimeMode clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RuntimeRealtimeMode copyWith(void Function(RuntimeRealtimeMode) updates) =>
+      super.copyWith((message) => updates(message as RuntimeRealtimeMode))
+          as RuntimeRealtimeMode;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RuntimeRealtimeMode() / RuntimeRealtimeMode.new instead')
+  static RuntimeRealtimeMode create() => RuntimeRealtimeMode._();
+  static $pb.GeneratedMessage $_createMessage() => RuntimeRealtimeMode._();
+  @$core.override
+  RuntimeRealtimeMode createEmptyInstance() => RuntimeRealtimeMode._();
+  @$core.pragma('dart2js:noInline')
+  static RuntimeRealtimeMode getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RuntimeRealtimeMode>(
+          RuntimeRealtimeMode.$_createMessage);
+  static RuntimeRealtimeMode? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RealtimeMode get mode => $_getN(0);
+  @$pb.TagNumber(1)
+  set mode(RealtimeMode value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMode() => $_clearField(1);
 }
 
 class RuntimeActive extends $pb.GeneratedMessage {

@@ -47,3 +47,10 @@ func (r *ContactQRResponse) SetStatus(s *Status) { r.Status = s }
 
 func (r *AllowedPeersResponse) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *AllowedPeersResponse) SetStatus(s *Status) { r.Status = s }
+
+func (r *PushEndpointResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *PushEndpointResponse) SetStatus(s *Status) { r.Status = s }
+func (r *PushTargetsResponse) RPCError() error      { return r.GetStatus().RPCError() }
+func (r *PushTargetsResponse) SetStatus(s *Status)  { r.Status = s }
+func (r *ResolvedPushEndpoint) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *ResolvedPushEndpoint) SetStatus(s *Status) { r.Status = s }

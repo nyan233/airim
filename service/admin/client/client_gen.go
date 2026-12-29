@@ -160,6 +160,30 @@ func (c *Client) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.U
 	return response, nil
 }
 
+func (c *Client) ListPushTestDevices(ctx context.Context, req *pb.ListPushTestDevicesRequest) (*pb.PushTestDevicesResponse, error) {
+	response := new(pb.PushTestDevicesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "ListPushTestDevices", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SendPushTest(ctx context.Context, req *pb.SendPushTestRequest) (*pb.PushTestResponse, error) {
+	response := new(pb.PushTestResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "SendPushTest", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetPushTest(ctx context.Context, req *pb.GetPushTestRequest) (*pb.PushTestResponse, error) {
+	response := new(pb.PushTestResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "GetPushTest", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*pb.UserResponse, error) {
 	response := new(pb.UserResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "admin", "UpdateUser", req, response, c.codec); err != nil {

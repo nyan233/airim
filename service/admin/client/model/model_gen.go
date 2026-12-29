@@ -53,3 +53,43 @@ var tableForSession = database.Table{
 }
 
 func (Session) DatabaseTable() *database.Table { return &tableForSession }
+
+type PushTest struct {
+	Id             int64
+	AdminId        int64
+	RequestId      string
+	TestId         string
+	UserId         int64
+	DeviceId       string
+	Reason         string
+	CreatedAtMs    int64
+	ExpiresAtMs    int64
+	OperatorWindow int64
+	DeviceWindow   int64
+	Result         []byte
+}
+
+var tableForPushTest = database.Table{
+	Name: "admin_push_tests",
+	Columns: []database.Column{
+		{Name: "id", Field: "Id", Type: "INTEGER", PrimaryKey: true, AutoIncrement: true, Nullable: false},
+		{Name: "admin_id", Field: "AdminId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "request_id", Field: "RequestId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "test_id", Field: "TestId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "device_id", Field: "DeviceId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "reason", Field: "Reason", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "created_at_ms", Field: "CreatedAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "expires_at_ms", Field: "ExpiresAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "operator_window", Field: "OperatorWindow", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "device_window", Field: "DeviceWindow", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "result", Field: "Result", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "admin_push_request", Columns: []string{"admin_id", "request_id"}, Unique: true},
+		{Name: "admin_push_operator_limit", Columns: []string{"admin_id", "operator_window"}, Unique: true},
+		{Name: "admin_push_device_limit", Columns: []string{"device_id", "device_window"}, Unique: true},
+	},
+}
+
+func (PushTest) DatabaseTable() *database.Table { return &tableForPushTest }

@@ -174,6 +174,138 @@ func (x *ModelSession) GetAccountVersion() int64 {
 	return 0
 }
 
+type ModelPushTest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	AdminId        int64                  `protobuf:"varint,2,opt,name=admin_id,json=adminId,proto3" json:"admin_id,omitempty"`
+	RequestId      string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	TestId         string                 `protobuf:"bytes,4,opt,name=test_id,json=testId,proto3" json:"test_id,omitempty"`
+	UserId         int64                  `protobuf:"varint,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	DeviceId       string                 `protobuf:"bytes,6,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Reason         string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	CreatedAtMs    int64                  `protobuf:"varint,8,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	ExpiresAtMs    int64                  `protobuf:"varint,9,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	OperatorWindow int64                  `protobuf:"varint,10,opt,name=operator_window,json=operatorWindow,proto3" json:"operator_window,omitempty"`
+	DeviceWindow   int64                  `protobuf:"varint,11,opt,name=device_window,json=deviceWindow,proto3" json:"device_window,omitempty"`
+	Result         []byte                 `protobuf:"bytes,12,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ModelPushTest) Reset() {
+	*x = ModelPushTest{}
+	mi := &file_admin_model_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelPushTest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelPushTest) ProtoMessage() {}
+
+func (x *ModelPushTest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_model_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelPushTest.ProtoReflect.Descriptor instead.
+func (*ModelPushTest) Descriptor() ([]byte, []int) {
+	return file_admin_model_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ModelPushTest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetAdminId() int64 {
+	if x != nil {
+		return x.AdminId
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ModelPushTest) GetTestId() string {
+	if x != nil {
+		return x.TestId
+	}
+	return ""
+}
+
+func (x *ModelPushTest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *ModelPushTest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ModelPushTest) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetOperatorWindow() int64 {
+	if x != nil {
+		return x.OperatorWindow
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetDeviceWindow() int64 {
+	if x != nil {
+		return x.DeviceWindow
+	}
+	return 0
+}
+
+func (x *ModelPushTest) GetResult() []byte {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
 var File_admin_model_proto protoreflect.FileDescriptor
 
 const file_admin_model_proto_rawDesc = "" +
@@ -210,7 +342,40 @@ const file_admin_model_proto_rawDesc = "" +
 	"\x0eadmin_sessions\x120\n" +
 	"\x16admin_sessions_account\x12\n" +
 	"account_id\x12\n" +
-	"expires_atB5Z3github.com/nyan233/airim/service/admin/client/pb;pbb\x06proto3"
+	"expires_at\"\xf4\x05\n" +
+	"\rModelPushTest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\x03B\b\xda\xf3\x18\x04\x18\x01 \x01R\x02id\x12)\n" +
+	"\badmin_id\x18\x02 \x01(\x03B\x0e\xda\xf3\x18\n" +
+	"\n" +
+	"\badmin_idR\aadminId\x12/\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\x10\xda\xf3\x18\f\n" +
+	"\n" +
+	"request_idR\trequestId\x12&\n" +
+	"\atest_id\x18\x04 \x01(\tB\r\xda\xf3\x18\t\n" +
+	"\atest_idR\x06testId\x12&\n" +
+	"\auser_id\x18\x05 \x01(\x03B\r\xda\xf3\x18\t\n" +
+	"\auser_idR\x06userId\x12,\n" +
+	"\tdevice_id\x18\x06 \x01(\tB\x0f\xda\xf3\x18\v\n" +
+	"\tdevice_idR\bdeviceId\x12$\n" +
+	"\x06reason\x18\a \x01(\tB\f\xda\xf3\x18\b\n" +
+	"\x06reasonR\x06reason\x127\n" +
+	"\rcreated_at_ms\x18\b \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rcreated_at_msR\vcreatedAtMs\x127\n" +
+	"\rexpires_at_ms\x18\t \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rexpires_at_msR\vexpiresAtMs\x12>\n" +
+	"\x0foperator_window\x18\n" +
+	" \x01(\x03B\x15\xda\xf3\x18\x11\n" +
+	"\x0foperator_windowR\x0eoperatorWindow\x128\n" +
+	"\rdevice_window\x18\v \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
+	"\rdevice_windowR\fdeviceWindow\x12$\n" +
+	"\x06result\x18\f \x01(\fB\f\xda\xf3\x18\b\n" +
+	"\x06resultR\x06result:\xb6\x01\xd2\xf3\x18\xb1\x01\n" +
+	"\x10admin_push_tests\x12,\n" +
+	"\x12admin_push_request\x12\badmin_id\x12\n" +
+	"request_id\x18\x01\x128\n" +
+	"\x19admin_push_operator_limit\x12\badmin_id\x12\x0foperator_window\x18\x01\x125\n" +
+	"\x17admin_push_device_limit\x12\tdevice_id\x12\rdevice_window\x18\x01B5Z3github.com/nyan233/airim/service/admin/client/pb;pbb\x06proto3"
 
 var (
 	file_admin_model_proto_rawDescOnce sync.Once
@@ -224,10 +389,11 @@ func file_admin_model_proto_rawDescGZIP() []byte {
 	return file_admin_model_proto_rawDescData
 }
 
-var file_admin_model_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_admin_model_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_admin_model_proto_goTypes = []any{
-	(*ModelAccount)(nil), // 0: airim.admin.ModelAccount
-	(*ModelSession)(nil), // 1: airim.admin.ModelSession
+	(*ModelAccount)(nil),  // 0: airim.admin.ModelAccount
+	(*ModelSession)(nil),  // 1: airim.admin.ModelSession
+	(*ModelPushTest)(nil), // 2: airim.admin.ModelPushTest
 }
 var file_admin_model_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -248,7 +414,7 @@ func file_admin_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_model_proto_rawDesc), len(file_admin_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

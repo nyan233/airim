@@ -55,6 +55,9 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "SetAccountDisabled", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GetUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListUsers", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ListPushTestDevices", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "SendPushTest", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "GetPushTest", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "UpdateUser", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "GenerateInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListInvitationCodes", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -166,6 +169,21 @@ func (m *rpcHandlers) GetUser(ctx *lrpcctx.Context, req *pb.UserRequest) (*pb.Us
 
 func (m *rpcHandlers) ListUsers(ctx *lrpcctx.Context, req *pb.ListUsersRequest) (*pb.UsersResponse, error) {
 	response, err := m.server.ListUsers(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ListPushTestDevices(ctx *lrpcctx.Context, req *pb.ListPushTestDevicesRequest) (*pb.PushTestDevicesResponse, error) {
+	response, err := m.server.ListPushTestDevices(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SendPushTest(ctx *lrpcctx.Context, req *pb.SendPushTestRequest) (*pb.PushTestResponse, error) {
+	response, err := m.server.SendPushTest(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetPushTest(ctx *lrpcctx.Context, req *pb.GetPushTestRequest) (*pb.PushTestResponse, error) {
+	response, err := m.server.GetPushTest(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

@@ -1112,6 +1112,7 @@ type AccessResponse struct {
 	CanRead       bool                   `protobuf:"varint,2,opt,name=can_read,json=canRead,proto3" json:"can_read,omitempty"`
 	CanSend       bool                   `protobuf:"varint,3,opt,name=can_send,json=canSend,proto3" json:"can_send,omitempty"`
 	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=airim.group.Role" json:"role,omitempty"`
+	GroupName     string                 `protobuf:"bytes,5,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1172,6 +1173,13 @@ func (x *AccessResponse) GetRole() Role {
 		return x.Role
 	}
 	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *AccessResponse) GetGroupName() string {
+	if x != nil {
+		return x.GroupName
+	}
+	return ""
 }
 
 type PushTargetsRequest struct {
@@ -1528,12 +1536,14 @@ const file_group_api_proto_rawDesc = "" +
 	"\rnext_group_id\x18\x03 \x01(\tR\vnextGroupId\"C\n" +
 	"\rAccessRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x9b\x01\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\xba\x01\n" +
 	"\x0eAccessResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x19\n" +
 	"\bcan_read\x18\x02 \x01(\bR\acanRead\x12\x19\n" +
 	"\bcan_send\x18\x03 \x01(\bR\acanSend\x12%\n" +
-	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\"1\n" +
+	"\x04role\x18\x04 \x01(\x0e2\x11.airim.group.RoleR\x04role\x12\x1d\n" +
+	"\n" +
+	"group_name\x18\x05 \x01(\tR\tgroupName\"1\n" +
 	"\x12PushTargetsRequest\x12\x1b\n" +
 	"\tgroup_ids\x18\x01 \x03(\tR\bgroupIds\"i\n" +
 	"\n" +

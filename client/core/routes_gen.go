@@ -80,6 +80,8 @@ var publicRoutes = map[string]gatewayMethod{
 	"timeline/ListNotifications":      bindGatewayMethod((*timelinepb.ListNotificationsRequest)(nil), (*timelinepb.NotificationsResponse)(nil)),
 	"timeline/MarkNotificationsRead":  bindGatewayMethod((*timelinepb.MarkNotificationsReadRequest)(nil), (*timelinepb.NotificationsResponse)(nil)),
 	"timeline/CheckVisibility":        bindGatewayMethod((*timelinepb.CheckVisibilityRequest)(nil), (*timelinepb.VisibilityResponse)(nil)),
+	"user/RegisterPushEndpoint":       bindGatewayMethod((*userpb.RegisterPushEndpointRequest)(nil), (*userpb.PushEndpointResponse)(nil)),
+	"user/UnregisterPushEndpoint":     bindGatewayMethod((*userpb.PushBindingRequest)(nil), (*userpb.PushEndpointResponse)(nil)),
 	"user/Register":                   bindGatewayMethod((*userpb.RegisterRequest)(nil), (*userpb.AuthResponse)(nil)),
 	"user/Login":                      bindGatewayMethod((*userpb.LoginRequest)(nil), (*userpb.AuthResponse)(nil)),
 	"user/Logout":                     bindGatewayMethod((*userpb.LogoutRequest)(nil), (*userpb.LogoutResponse)(nil)),

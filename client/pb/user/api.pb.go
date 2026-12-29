@@ -2165,6 +2165,203 @@ func (x *ResolveContactQRRequest) GetCode() *ContactQRCode {
 	return nil
 }
 
+// Device and owner are always derived from the authenticated session.
+type RegisterPushEndpointRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken   string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	Platform       string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"` // android, ios, macos, web, windows
+	AppId          string                 `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	Fid            string                 `protobuf:"bytes,4,opt,name=fid,proto3" json:"fid,omitempty"`
+	Permission     bool                   `protobuf:"varint,5,opt,name=permission,proto3" json:"permission,omitempty"`
+	Locale         string                 `protobuf:"bytes,6,opt,name=locale,proto3" json:"locale,omitempty"`
+	InstallationId string                 `protobuf:"bytes,7,opt,name=installation_id,json=installationId,proto3" json:"installation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RegisterPushEndpointRequest) Reset() {
+	*x = RegisterPushEndpointRequest{}
+	mi := &file_user_api_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterPushEndpointRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterPushEndpointRequest) ProtoMessage() {}
+
+func (x *RegisterPushEndpointRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterPushEndpointRequest.ProtoReflect.Descriptor instead.
+func (*RegisterPushEndpointRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *RegisterPushEndpointRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *RegisterPushEndpointRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *RegisterPushEndpointRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *RegisterPushEndpointRequest) GetFid() string {
+	if x != nil {
+		return x.Fid
+	}
+	return ""
+}
+
+func (x *RegisterPushEndpointRequest) GetPermission() bool {
+	if x != nil {
+		return x.Permission
+	}
+	return false
+}
+
+func (x *RegisterPushEndpointRequest) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *RegisterPushEndpointRequest) GetInstallationId() string {
+	if x != nil {
+		return x.InstallationId
+	}
+	return ""
+}
+
+type PushBindingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	BindingRef    string                 `protobuf:"bytes,2,opt,name=binding_ref,json=bindingRef,proto3" json:"binding_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushBindingRequest) Reset() {
+	*x = PushBindingRequest{}
+	mi := &file_user_api_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushBindingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushBindingRequest) ProtoMessage() {}
+
+func (x *PushBindingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushBindingRequest.ProtoReflect.Descriptor instead.
+func (*PushBindingRequest) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *PushBindingRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *PushBindingRequest) GetBindingRef() string {
+	if x != nil {
+		return x.BindingRef
+	}
+	return ""
+}
+
+type PushEndpointResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	BindingRef    string                 `protobuf:"bytes,2,opt,name=binding_ref,json=bindingRef,proto3" json:"binding_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushEndpointResponse) Reset() {
+	*x = PushEndpointResponse{}
+	mi := &file_user_api_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushEndpointResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushEndpointResponse) ProtoMessage() {}
+
+func (x *PushEndpointResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_api_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushEndpointResponse.ProtoReflect.Descriptor instead.
+func (*PushEndpointResponse) Descriptor() ([]byte, []int) {
+	return file_user_api_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *PushEndpointResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *PushEndpointResponse) GetBindingRef() string {
+	if x != nil {
+		return x.BindingRef
+	}
+	return ""
+}
+
 var File_user_api_proto protoreflect.FileDescriptor
 
 const file_user_api_proto_rawDesc = "" +
@@ -2350,7 +2547,25 @@ const file_user_api_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\v2\x19.airim.user.ContactQRCodeR\x04code\"m\n" +
 	"\x17ResolveContactQRRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12-\n" +
-	"\x04code\x18\x02 \x01(\v2\x19.airim.user.ContactQRCodeR\x04code*\x86\x03\n" +
+	"\x04code\x18\x02 \x01(\v2\x19.airim.user.ContactQRCodeR\x04code\"\xe8\x01\n" +
+	"\x1bRegisterPushEndpointRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1a\n" +
+	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x10\n" +
+	"\x03fid\x18\x04 \x01(\tR\x03fid\x12\x1e\n" +
+	"\n" +
+	"permission\x18\x05 \x01(\bR\n" +
+	"permission\x12\x16\n" +
+	"\x06locale\x18\x06 \x01(\tR\x06locale\x12'\n" +
+	"\x0finstallation_id\x18\a \x01(\tR\x0einstallationId\"Z\n" +
+	"\x12PushBindingRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
+	"\vbinding_ref\x18\x02 \x01(\tR\n" +
+	"bindingRef\"e\n" +
+	"\x14PushEndpointResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12\x1f\n" +
+	"\vbinding_ref\x18\x02 \x01(\tR\n" +
+	"bindingRef*\x86\x03\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bUSER_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15USER_INVALID_ARGUMENT\x10\x90N\x12\x19\n" +
@@ -2378,7 +2593,7 @@ func file_user_api_proto_rawDescGZIP() []byte {
 }
 
 var file_user_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_user_api_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_user_api_proto_goTypes = []any{
 	(ErrorCode)(0),                            // 0: airim.user.ErrorCode
 	(*Profile)(nil),                           // 1: airim.user.Profile
@@ -2412,32 +2627,36 @@ var file_user_api_proto_goTypes = []any{
 	(*IssueContactQRRequest)(nil),             // 29: airim.user.IssueContactQRRequest
 	(*ContactQRResponse)(nil),                 // 30: airim.user.ContactQRResponse
 	(*ResolveContactQRRequest)(nil),           // 31: airim.user.ResolveContactQRRequest
-	(*rpcerror.Status)(nil),                   // 32: airim.common.Status
+	(*RegisterPushEndpointRequest)(nil),       // 32: airim.user.RegisterPushEndpointRequest
+	(*PushBindingRequest)(nil),                // 33: airim.user.PushBindingRequest
+	(*PushEndpointResponse)(nil),              // 34: airim.user.PushEndpointResponse
+	(*rpcerror.Status)(nil),                   // 35: airim.common.Status
 }
 var file_user_api_proto_depIdxs = []int32{
 	1,  // 0: airim.user.AuthResponse.profile:type_name -> airim.user.Profile
-	32, // 1: airim.user.AuthResponse.status:type_name -> airim.common.Status
-	32, // 2: airim.user.LogoutResponse.status:type_name -> airim.common.Status
+	35, // 1: airim.user.AuthResponse.status:type_name -> airim.common.Status
+	35, // 2: airim.user.LogoutResponse.status:type_name -> airim.common.Status
 	1,  // 3: airim.user.ProfileResponse.profile:type_name -> airim.user.Profile
-	32, // 4: airim.user.ProfileResponse.status:type_name -> airim.common.Status
+	35, // 4: airim.user.ProfileResponse.status:type_name -> airim.common.Status
 	1,  // 5: airim.user.MyProfileResponse.profile:type_name -> airim.user.Profile
-	32, // 6: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
-	32, // 7: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
-	32, // 8: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
+	35, // 6: airim.user.MyProfileResponse.status:type_name -> airim.common.Status
+	35, // 7: airim.user.ApplyAvatarUploadResponse.status:type_name -> airim.common.Status
+	35, // 8: airim.user.ChatDefaultsResponse.status:type_name -> airim.common.Status
 	16, // 9: airim.user.ChatDefaultsResponse.defaults:type_name -> airim.user.ChatDefaults
-	32, // 10: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
+	35, // 10: airim.user.PreferencesResponse.status:type_name -> airim.common.Status
 	20, // 11: airim.user.PreferencesResponse.preferences:type_name -> airim.user.ConversationPreferences
-	32, // 12: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
-	32, // 13: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
+	35, // 12: airim.user.BlockedUsersResponse.status:type_name -> airim.common.Status
+	35, // 13: airim.user.SearchProfilesResponse.status:type_name -> airim.common.Status
 	1,  // 14: airim.user.SearchProfilesResponse.profiles:type_name -> airim.user.Profile
-	32, // 15: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
+	35, // 15: airim.user.ContactQRResponse.status:type_name -> airim.common.Status
 	28, // 16: airim.user.ContactQRResponse.code:type_name -> airim.user.ContactQRCode
 	28, // 17: airim.user.ResolveContactQRRequest.code:type_name -> airim.user.ContactQRCode
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	35, // 18: airim.user.PushEndpointResponse.status:type_name -> airim.common.Status
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_user_api_proto_init() }
@@ -2454,7 +2673,7 @@ func file_user_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_api_proto_rawDesc), len(file_user_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   31,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -229,3 +229,41 @@ var tableForPolicyOutbox = database.Table{
 }
 
 func (PolicyOutbox) DatabaseTable() *database.Table { return &tableForPolicyOutbox }
+
+type PushEndpoint struct {
+	DeviceId         string
+	UserId           int64
+	Platform         string
+	AppId            string
+	InstallationHash string
+	FidHash          string
+	EncryptedFid     []byte
+	Locale           string
+	Permission       bool
+	BindingRef       string
+	BoundAtMs        int64
+}
+
+var tableForPushEndpoint = database.Table{
+	Name: "user_push_endpoints",
+	Columns: []database.Column{
+		{Name: "device_id", Field: "DeviceId", Type: "TEXT", PrimaryKey: true, AutoIncrement: false, Nullable: false},
+		{Name: "user_id", Field: "UserId", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "platform", Field: "Platform", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "app_id", Field: "AppId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "installation_hash", Field: "InstallationHash", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "fid_hash", Field: "FidHash", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "encrypted_fid", Field: "EncryptedFid", Type: "BLOB", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "locale", Field: "Locale", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "permission", Field: "Permission", Type: "BOOLEAN", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "binding_ref", Field: "BindingRef", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "bound_at_ms", Field: "BoundAtMs", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+	},
+	Indexes: []database.Index{
+		{Name: "user_push_ref", Columns: []string{"binding_ref"}, Unique: true},
+		{Name: "user_push_fid", Columns: []string{"fid_hash"}, Unique: true},
+		{Name: "user_push_install", Columns: []string{"installation_hash"}, Unique: true},
+	},
+}
+
+func (PushEndpoint) DatabaseTable() *database.Table { return &tableForPushEndpoint }

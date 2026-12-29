@@ -39,6 +39,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "user",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "RegisterPushEndpoint", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "UnregisterPushEndpoint", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "BatchPushTargets", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "ResolvePushEndpoint", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "InvalidatePushEndpoint", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "CreateBotAccount", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Register", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
 			{Name: "Login", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100, AllowAnonymous: true},
@@ -70,6 +75,31 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "HandleNotification", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) RegisterPushEndpoint(ctx *lrpcctx.Context, req *pb.RegisterPushEndpointRequest) (*pb.PushEndpointResponse, error) {
+	response, err := m.server.RegisterPushEndpoint(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) UnregisterPushEndpoint(ctx *lrpcctx.Context, req *pb.PushBindingRequest) (*pb.PushEndpointResponse, error) {
+	response, err := m.server.UnregisterPushEndpoint(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) BatchPushTargets(ctx *lrpcctx.Context, req *pb.PushTargetsRequest) (*pb.PushTargetsResponse, error) {
+	response, err := m.server.BatchPushTargets(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) ResolvePushEndpoint(ctx *lrpcctx.Context, req *pb.PushBindingRequest) (*pb.ResolvedPushEndpoint, error) {
+	response, err := m.server.ResolvePushEndpoint(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) InvalidatePushEndpoint(ctx *lrpcctx.Context, req *pb.PushBindingRequest) (*pb.PushEndpointResponse, error) {
+	response, err := m.server.InvalidatePushEndpoint(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) CreateBotAccount(ctx *lrpcctx.Context, req *pb.CreateBotAccountRequest) (*pb.ProfileResponse, error) {

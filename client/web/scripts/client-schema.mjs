@@ -18,7 +18,7 @@ const routes = {
   media: 'PreUpload CompleteUpload Get',
   message: 'Send Revoke ListBlocks CancelStream Sync BatchSync History ConfirmSync CheckStatus MarkRead GetReadState ListConversations ListGroupConversations',
   timeline: 'GetSettings SetSettings GetPeerPermission SetPeerPermission PublishPost RevokePost GetPost ListFeed ListUserPosts ListLikes ListComments SetLike AddComment ListNotifications MarkNotificationsRead CheckVisibility',
-  user: 'Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetChatDefaults SetChatDefaults GetConversationPreferences SetConversationPreferences ListBlockedUsers',
+  user: 'RegisterPushEndpoint UnregisterPushEndpoint Register Login Logout SearchProfiles IssueContactQR ResolveContactQR GetProfile GetMyProfile UpdateProfile ApplyAvatarUpload SetAvatar RefreshSession GetChatDefaults SetChatDefaults GetConversationPreferences SetConversationPreferences ListBlockedUsers',
 }
 
 // The browser calls these methods directly using protobuf-es descriptors.
@@ -27,7 +27,7 @@ const browser = {
   group: 'AddMember BindSubscriptions Create ListMembers ListMyGroups',
   media: 'CompleteUpload Get PreUpload',
   message: 'CheckStatus ConfirmSync GetReadState ListConversations ListGroupConversations MarkRead Revoke Send Sync',
-  user: 'ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences',
+  user: 'RegisterPushEndpoint UnregisterPushEndpoint ApplyAvatarUpload GetChatDefaults GetConversationPreferences GetMyProfile GetProfile Login Logout SearchProfiles SetAvatar SetChatDefaults SetConversationPreferences',
 }
 
 export function describe(tmp) {
@@ -101,6 +101,7 @@ export function project(source, target) {
   // MQTT payloads are opaque bytes in Notification. Errors are forwarded by
   // source and numeric code, so neither is reachable from the RPC fields.
   use('airim.message.NotificationHint')
+  use('airim.contact.NotificationHint')
   use('airim.gateway.ErrorCode')
   if (web) {
     use('airim.client.RuntimeState')

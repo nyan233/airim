@@ -23,6 +23,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RealtimeMode int32
+
+const (
+	RealtimeMode_SUSPENDED  RealtimeMode = 0
+	RealtimeMode_FOREGROUND RealtimeMode = 1
+	RealtimeMode_BACKGROUND RealtimeMode = 2
+)
+
+// Enum value maps for RealtimeMode.
+var (
+	RealtimeMode_name = map[int32]string{
+		0: "SUSPENDED",
+		1: "FOREGROUND",
+		2: "BACKGROUND",
+	}
+	RealtimeMode_value = map[string]int32{
+		"SUSPENDED":  0,
+		"FOREGROUND": 1,
+		"BACKGROUND": 2,
+	}
+)
+
+func (x RealtimeMode) Enum() *RealtimeMode {
+	p := new(RealtimeMode)
+	*p = x
+	return p
+}
+
+func (x RealtimeMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RealtimeMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_client_bindings_proto_enumTypes[0].Descriptor()
+}
+
+func (RealtimeMode) Type() protoreflect.EnumType {
+	return &file_client_bindings_proto_enumTypes[0]
+}
+
+func (x RealtimeMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RealtimeMode.Descriptor instead.
+func (RealtimeMode) EnumDescriptor() ([]byte, []int) {
+	return file_client_bindings_proto_rawDescGZIP(), []int{0}
+}
+
 type RuntimeCredentials struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Account  string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
@@ -152,6 +201,50 @@ func (x *RuntimeSendText) GetText() string {
 	return ""
 }
 
+type RuntimeRealtimeMode struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mode          RealtimeMode           `protobuf:"varint,1,opt,name=mode,proto3,enum=airim.client.RealtimeMode" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuntimeRealtimeMode) Reset() {
+	*x = RuntimeRealtimeMode{}
+	mi := &file_client_bindings_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuntimeRealtimeMode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuntimeRealtimeMode) ProtoMessage() {}
+
+func (x *RuntimeRealtimeMode) ProtoReflect() protoreflect.Message {
+	mi := &file_client_bindings_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuntimeRealtimeMode.ProtoReflect.Descriptor instead.
+func (*RuntimeRealtimeMode) Descriptor() ([]byte, []int) {
+	return file_client_bindings_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RuntimeRealtimeMode) GetMode() RealtimeMode {
+	if x != nil {
+		return x.Mode
+	}
+	return RealtimeMode_SUSPENDED
+}
+
 type RuntimeActive struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Active        bool                   `protobuf:"varint,1,opt,name=active,proto3" json:"active,omitempty"`
@@ -161,7 +254,7 @@ type RuntimeActive struct {
 
 func (x *RuntimeActive) Reset() {
 	*x = RuntimeActive{}
-	mi := &file_client_bindings_proto_msgTypes[2]
+	mi := &file_client_bindings_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +266,7 @@ func (x *RuntimeActive) String() string {
 func (*RuntimeActive) ProtoMessage() {}
 
 func (x *RuntimeActive) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[2]
+	mi := &file_client_bindings_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +279,7 @@ func (x *RuntimeActive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeActive.ProtoReflect.Descriptor instead.
 func (*RuntimeActive) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{2}
+	return file_client_bindings_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RuntimeActive) GetActive() bool {
@@ -207,7 +300,7 @@ type RuntimeContactTarget struct {
 
 func (x *RuntimeContactTarget) Reset() {
 	*x = RuntimeContactTarget{}
-	mi := &file_client_bindings_proto_msgTypes[3]
+	mi := &file_client_bindings_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -219,7 +312,7 @@ func (x *RuntimeContactTarget) String() string {
 func (*RuntimeContactTarget) ProtoMessage() {}
 
 func (x *RuntimeContactTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[3]
+	mi := &file_client_bindings_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -232,7 +325,7 @@ func (x *RuntimeContactTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeContactTarget.ProtoReflect.Descriptor instead.
 func (*RuntimeContactTarget) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{3}
+	return file_client_bindings_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RuntimeContactTarget) GetOwnerId() int64 {
@@ -259,7 +352,7 @@ type RuntimeContactPreview struct {
 
 func (x *RuntimeContactPreview) Reset() {
 	*x = RuntimeContactPreview{}
-	mi := &file_client_bindings_proto_msgTypes[4]
+	mi := &file_client_bindings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -271,7 +364,7 @@ func (x *RuntimeContactPreview) String() string {
 func (*RuntimeContactPreview) ProtoMessage() {}
 
 func (x *RuntimeContactPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[4]
+	mi := &file_client_bindings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -284,7 +377,7 @@ func (x *RuntimeContactPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeContactPreview.ProtoReflect.Descriptor instead.
 func (*RuntimeContactPreview) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{4}
+	return file_client_bindings_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RuntimeContactPreview) GetProfile() *user.Profile {
@@ -312,7 +405,7 @@ type RuntimeContactImage struct {
 
 func (x *RuntimeContactImage) Reset() {
 	*x = RuntimeContactImage{}
-	mi := &file_client_bindings_proto_msgTypes[5]
+	mi := &file_client_bindings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -324,7 +417,7 @@ func (x *RuntimeContactImage) String() string {
 func (*RuntimeContactImage) ProtoMessage() {}
 
 func (x *RuntimeContactImage) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[5]
+	mi := &file_client_bindings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -337,7 +430,7 @@ func (x *RuntimeContactImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeContactImage.ProtoReflect.Descriptor instead.
 func (*RuntimeContactImage) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{5}
+	return file_client_bindings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RuntimeContactImage) GetImage() []byte {
@@ -365,7 +458,7 @@ type RuntimeProxy struct {
 
 func (x *RuntimeProxy) Reset() {
 	*x = RuntimeProxy{}
-	mi := &file_client_bindings_proto_msgTypes[6]
+	mi := &file_client_bindings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +470,7 @@ func (x *RuntimeProxy) String() string {
 func (*RuntimeProxy) ProtoMessage() {}
 
 func (x *RuntimeProxy) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[6]
+	mi := &file_client_bindings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +483,7 @@ func (x *RuntimeProxy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeProxy.ProtoReflect.Descriptor instead.
 func (*RuntimeProxy) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{6}
+	return file_client_bindings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RuntimeProxy) GetAddress() string {
@@ -410,7 +503,7 @@ type RuntimeAvatarRequest struct {
 
 func (x *RuntimeAvatarRequest) Reset() {
 	*x = RuntimeAvatarRequest{}
-	mi := &file_client_bindings_proto_msgTypes[7]
+	mi := &file_client_bindings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -422,7 +515,7 @@ func (x *RuntimeAvatarRequest) String() string {
 func (*RuntimeAvatarRequest) ProtoMessage() {}
 
 func (x *RuntimeAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[7]
+	mi := &file_client_bindings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -435,7 +528,7 @@ func (x *RuntimeAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeAvatarRequest.ProtoReflect.Descriptor instead.
 func (*RuntimeAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{7}
+	return file_client_bindings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RuntimeAvatarRequest) GetUrl() string {
@@ -454,7 +547,7 @@ type RuntimeAvatarResponse struct {
 
 func (x *RuntimeAvatarResponse) Reset() {
 	*x = RuntimeAvatarResponse{}
-	mi := &file_client_bindings_proto_msgTypes[8]
+	mi := &file_client_bindings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +559,7 @@ func (x *RuntimeAvatarResponse) String() string {
 func (*RuntimeAvatarResponse) ProtoMessage() {}
 
 func (x *RuntimeAvatarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_client_bindings_proto_msgTypes[8]
+	mi := &file_client_bindings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +572,7 @@ func (x *RuntimeAvatarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeAvatarResponse.ProtoReflect.Descriptor instead.
 func (*RuntimeAvatarResponse) Descriptor() ([]byte, []int) {
-	return file_client_bindings_proto_rawDescGZIP(), []int{8}
+	return file_client_bindings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RuntimeAvatarResponse) GetData() []byte {
@@ -502,7 +595,9 @@ const file_client_bindings_proto_rawDesc = "" +
 	"\x0fRuntimeSendText\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"'\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"E\n" +
+	"\x13RuntimeRealtimeMode\x12.\n" +
+	"\x04mode\x18\x01 \x01(\x0e2\x1a.airim.client.RealtimeModeR\x04mode\"'\n" +
 	"\rRuntimeActive\x12\x16\n" +
 	"\x06active\x18\x01 \x01(\bR\x06active\"J\n" +
 	"\x14RuntimeContactTarget\x12\x19\n" +
@@ -520,7 +615,13 @@ const file_client_bindings_proto_rawDesc = "" +
 	"\x14RuntimeAvatarRequest\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\"+\n" +
 	"\x15RuntimeAvatarResponse\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04dataB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"\x04data\x18\x01 \x01(\fR\x04data*=\n" +
+	"\fRealtimeMode\x12\r\n" +
+	"\tSUSPENDED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"FOREGROUND\x10\x01\x12\x0e\n" +
+	"\n" +
+	"BACKGROUND\x10\x02B'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_bindings_proto_rawDescOnce sync.Once
@@ -534,28 +635,32 @@ func file_client_bindings_proto_rawDescGZIP() []byte {
 	return file_client_bindings_proto_rawDescData
 }
 
-var file_client_bindings_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_client_bindings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_client_bindings_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_client_bindings_proto_goTypes = []any{
-	(*RuntimeCredentials)(nil),    // 0: airim.client.RuntimeCredentials
-	(*RuntimeSendText)(nil),       // 1: airim.client.RuntimeSendText
-	(*RuntimeActive)(nil),         // 2: airim.client.RuntimeActive
-	(*RuntimeContactTarget)(nil),  // 3: airim.client.RuntimeContactTarget
-	(*RuntimeContactPreview)(nil), // 4: airim.client.RuntimeContactPreview
-	(*RuntimeContactImage)(nil),   // 5: airim.client.RuntimeContactImage
-	(*RuntimeProxy)(nil),          // 6: airim.client.RuntimeProxy
-	(*RuntimeAvatarRequest)(nil),  // 7: airim.client.RuntimeAvatarRequest
-	(*RuntimeAvatarResponse)(nil), // 8: airim.client.RuntimeAvatarResponse
-	(*user.Profile)(nil),          // 9: airim.user.Profile
-	(*contact.Contact)(nil),       // 10: airim.contact.Contact
+	(RealtimeMode)(0),             // 0: airim.client.RealtimeMode
+	(*RuntimeCredentials)(nil),    // 1: airim.client.RuntimeCredentials
+	(*RuntimeSendText)(nil),       // 2: airim.client.RuntimeSendText
+	(*RuntimeRealtimeMode)(nil),   // 3: airim.client.RuntimeRealtimeMode
+	(*RuntimeActive)(nil),         // 4: airim.client.RuntimeActive
+	(*RuntimeContactTarget)(nil),  // 5: airim.client.RuntimeContactTarget
+	(*RuntimeContactPreview)(nil), // 6: airim.client.RuntimeContactPreview
+	(*RuntimeContactImage)(nil),   // 7: airim.client.RuntimeContactImage
+	(*RuntimeProxy)(nil),          // 8: airim.client.RuntimeProxy
+	(*RuntimeAvatarRequest)(nil),  // 9: airim.client.RuntimeAvatarRequest
+	(*RuntimeAvatarResponse)(nil), // 10: airim.client.RuntimeAvatarResponse
+	(*user.Profile)(nil),          // 11: airim.user.Profile
+	(*contact.Contact)(nil),       // 12: airim.contact.Contact
 }
 var file_client_bindings_proto_depIdxs = []int32{
-	9,  // 0: airim.client.RuntimeContactPreview.profile:type_name -> airim.user.Profile
-	10, // 1: airim.client.RuntimeContactPreview.contact:type_name -> airim.contact.Contact
-	2,  // [2:2] is the sub-list for method output_type
-	2,  // [2:2] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	0,  // 0: airim.client.RuntimeRealtimeMode.mode:type_name -> airim.client.RealtimeMode
+	11, // 1: airim.client.RuntimeContactPreview.profile:type_name -> airim.user.Profile
+	12, // 2: airim.client.RuntimeContactPreview.contact:type_name -> airim.contact.Contact
+	3,  // [3:3] is the sub-list for method output_type
+	3,  // [3:3] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_client_bindings_proto_init() }
@@ -568,13 +673,14 @@ func file_client_bindings_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_client_bindings_proto_rawDesc), len(file_client_bindings_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   9,
+			NumEnums:      1,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_client_bindings_proto_goTypes,
 		DependencyIndexes: file_client_bindings_proto_depIdxs,
+		EnumInfos:         file_client_bindings_proto_enumTypes,
 		MessageInfos:      file_client_bindings_proto_msgTypes,
 	}.Build()
 	File_client_bindings_proto = out.File

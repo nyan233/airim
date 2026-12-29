@@ -853,6 +853,89 @@ class ListResponse extends $pb.GeneratedMessage {
   void clearNextPeerId() => $_clearField(3);
 }
 
+/// contact.changed is an invalidation hint; clients fetch authoritative contact state.
+class NotificationHint extends $pb.GeneratedMessage {
+  factory NotificationHint({
+    $fixnum.Int64? peerId,
+    $fixnum.Int64? applicationVersion,
+    $fixnum.Int64? appliedAtMs,
+  }) {
+    final result = NotificationHint._();
+    if (peerId != null) result.peerId = peerId;
+    if (applicationVersion != null)
+      result.applicationVersion = applicationVersion;
+    if (appliedAtMs != null) result.appliedAtMs = appliedAtMs;
+    return result;
+  }
+
+  NotificationHint._();
+
+  factory NotificationHint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotificationHint()..mergeFromBuffer(data, registry);
+  factory NotificationHint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      NotificationHint()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'NotificationHint',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.contact'),
+      createEmptyInstance: NotificationHint.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'peerId')
+    ..aInt64(2, _omitFieldNames ? '' : 'applicationVersion')
+    ..aInt64(3, _omitFieldNames ? '' : 'appliedAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotificationHint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  NotificationHint copyWith(void Function(NotificationHint) updates) =>
+      super.copyWith((message) => updates(message as NotificationHint))
+          as NotificationHint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use NotificationHint() / NotificationHint.new instead')
+  static NotificationHint create() => NotificationHint._();
+  static $pb.GeneratedMessage $_createMessage() => NotificationHint._();
+  @$core.override
+  NotificationHint createEmptyInstance() => NotificationHint._();
+  @$core.pragma('dart2js:noInline')
+  static NotificationHint getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NotificationHint>(
+          NotificationHint.$_createMessage);
+  static NotificationHint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get peerId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set peerId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get applicationVersion => $_getI64(1);
+  @$pb.TagNumber(2)
+  set applicationVersion($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApplicationVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApplicationVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get appliedAtMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set appliedAtMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAppliedAtMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAppliedAtMs() => $_clearField(3);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

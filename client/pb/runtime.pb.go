@@ -42,6 +42,8 @@ const (
 	EventKind_TIMELINE_CHANGED      EventKind = 10
 	EventKind_MESSAGE_BLOCK_WRITTEN EventKind = 11
 	EventKind_SEND_FAILED           EventKind = 12
+	// One candidate per conversation, only after durable MQTT processing.
+	EventKind_REALTIME_NOTICE EventKind = 13
 )
 
 // Enum value maps for EventKind.
@@ -60,6 +62,7 @@ var (
 		10: "TIMELINE_CHANGED",
 		11: "MESSAGE_BLOCK_WRITTEN",
 		12: "SEND_FAILED",
+		13: "REALTIME_NOTICE",
 	}
 	EventKind_value = map[string]int32{
 		"EVENT_UNSPECIFIED":     0,
@@ -75,6 +78,7 @@ var (
 		"TIMELINE_CHANGED":      10,
 		"MESSAGE_BLOCK_WRITTEN": 11,
 		"SEND_FAILED":           12,
+		"REALTIME_NOTICE":       13,
 	}
 )
 
@@ -1020,7 +1024,7 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x06blocks\x18\n" +
 	" \x03(\v2\x14.airim.message.BlockR\x06blocks\x12-\n" +
 	"\x04send\x18\v \x01(\v2\x19.airim.client.PendingSendR\x04send\x12!\n" +
-	"\ffailed_route\x18\f \x01(\tR\vfailedRoute*\xfc\x01\n" +
+	"\ffailed_route\x18\f \x01(\tR\vfailedRoute*\x91\x02\n" +
 	"\tEventKind\x12\x15\n" +
 	"\x11EVENT_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05STATE\x10\x01\x12\r\n" +
@@ -1035,7 +1039,8 @@ const file_client_runtime_proto_rawDesc = "" +
 	"\x10TIMELINE_CHANGED\x10\n" +
 	"\x12\x19\n" +
 	"\x15MESSAGE_BLOCK_WRITTEN\x10\v\x12\x0f\n" +
-	"\vSEND_FAILED\x10\fB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"\vSEND_FAILED\x10\f\x12\x13\n" +
+	"\x0fREALTIME_NOTICE\x10\rB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_runtime_proto_rawDescOnce sync.Once

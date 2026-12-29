@@ -2924,6 +2924,284 @@ class ResolveContactQRRequest extends $pb.GeneratedMessage {
   ContactQRCode ensureCode() => $_ensure(1);
 }
 
+/// Device and owner are always derived from the authenticated session.
+class RegisterPushEndpointRequest extends $pb.GeneratedMessage {
+  factory RegisterPushEndpointRequest({
+    $core.String? sessionToken,
+    $core.String? platform,
+    $core.String? appId,
+    $core.String? fid,
+    $core.bool? permission,
+    $core.String? locale,
+    $core.String? installationId,
+  }) {
+    final result = RegisterPushEndpointRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (platform != null) result.platform = platform;
+    if (appId != null) result.appId = appId;
+    if (fid != null) result.fid = fid;
+    if (permission != null) result.permission = permission;
+    if (locale != null) result.locale = locale;
+    if (installationId != null) result.installationId = installationId;
+    return result;
+  }
+
+  RegisterPushEndpointRequest._();
+
+  factory RegisterPushEndpointRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RegisterPushEndpointRequest()..mergeFromBuffer(data, registry);
+  factory RegisterPushEndpointRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RegisterPushEndpointRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RegisterPushEndpointRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: RegisterPushEndpointRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'platform')
+    ..aOS(3, _omitFieldNames ? '' : 'appId')
+    ..aOS(4, _omitFieldNames ? '' : 'fid')
+    ..aOB(5, _omitFieldNames ? '' : 'permission')
+    ..aOS(6, _omitFieldNames ? '' : 'locale')
+    ..aOS(7, _omitFieldNames ? '' : 'installationId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RegisterPushEndpointRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RegisterPushEndpointRequest copyWith(
+          void Function(RegisterPushEndpointRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as RegisterPushEndpointRequest))
+          as RegisterPushEndpointRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RegisterPushEndpointRequest() / RegisterPushEndpointRequest.new instead')
+  static RegisterPushEndpointRequest create() =>
+      RegisterPushEndpointRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RegisterPushEndpointRequest._();
+  @$core.override
+  RegisterPushEndpointRequest createEmptyInstance() =>
+      RegisterPushEndpointRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RegisterPushEndpointRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RegisterPushEndpointRequest>(
+          RegisterPushEndpointRequest.$_createMessage);
+  static RegisterPushEndpointRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get platform => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set platform($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPlatform() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPlatform() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get appId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set appId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAppId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAppId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get fid => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set fid($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFid() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFid() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get permission => $_getBF(4);
+  @$pb.TagNumber(5)
+  set permission($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPermission() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPermission() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get locale => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set locale($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLocale() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLocale() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get installationId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set installationId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasInstallationId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearInstallationId() => $_clearField(7);
+}
+
+class PushBindingRequest extends $pb.GeneratedMessage {
+  factory PushBindingRequest({
+    $core.String? sessionToken,
+    $core.String? bindingRef,
+  }) {
+    final result = PushBindingRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (bindingRef != null) result.bindingRef = bindingRef;
+    return result;
+  }
+
+  PushBindingRequest._();
+
+  factory PushBindingRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushBindingRequest()..mergeFromBuffer(data, registry);
+  factory PushBindingRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushBindingRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PushBindingRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: PushBindingRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'bindingRef')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushBindingRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushBindingRequest copyWith(void Function(PushBindingRequest) updates) =>
+      super.copyWith((message) => updates(message as PushBindingRequest))
+          as PushBindingRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PushBindingRequest() / PushBindingRequest.new instead')
+  static PushBindingRequest create() => PushBindingRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PushBindingRequest._();
+  @$core.override
+  PushBindingRequest createEmptyInstance() => PushBindingRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PushBindingRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PushBindingRequest>(
+          PushBindingRequest.$_createMessage);
+  static PushBindingRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get bindingRef => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set bindingRef($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBindingRef() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBindingRef() => $_clearField(2);
+}
+
+class PushEndpointResponse extends $pb.GeneratedMessage {
+  factory PushEndpointResponse({
+    $0.Status? status,
+    $core.String? bindingRef,
+  }) {
+    final result = PushEndpointResponse._();
+    if (status != null) result.status = status;
+    if (bindingRef != null) result.bindingRef = bindingRef;
+    return result;
+  }
+
+  PushEndpointResponse._();
+
+  factory PushEndpointResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushEndpointResponse()..mergeFromBuffer(data, registry);
+  factory PushEndpointResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PushEndpointResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PushEndpointResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.user'),
+      createEmptyInstance: PushEndpointResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'bindingRef')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushEndpointResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PushEndpointResponse copyWith(void Function(PushEndpointResponse) updates) =>
+      super.copyWith((message) => updates(message as PushEndpointResponse))
+          as PushEndpointResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PushEndpointResponse() / PushEndpointResponse.new instead')
+  static PushEndpointResponse create() => PushEndpointResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PushEndpointResponse._();
+  @$core.override
+  PushEndpointResponse createEmptyInstance() => PushEndpointResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PushEndpointResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PushEndpointResponse>(
+          PushEndpointResponse.$_createMessage);
+  static PushEndpointResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get bindingRef => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set bindingRef($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBindingRef() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBindingRef() => $_clearField(2);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

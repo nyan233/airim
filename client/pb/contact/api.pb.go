@@ -739,6 +739,67 @@ func (x *ListResponse) GetNextPeerId() int64 {
 	return 0
 }
 
+// contact.changed is an invalidation hint; clients fetch authoritative contact state.
+type NotificationHint struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	PeerId             int64                  `protobuf:"varint,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	ApplicationVersion int64                  `protobuf:"varint,2,opt,name=application_version,json=applicationVersion,proto3" json:"application_version,omitempty"`
+	AppliedAtMs        int64                  `protobuf:"varint,3,opt,name=applied_at_ms,json=appliedAtMs,proto3" json:"applied_at_ms,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *NotificationHint) Reset() {
+	*x = NotificationHint{}
+	mi := &file_contact_api_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NotificationHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NotificationHint) ProtoMessage() {}
+
+func (x *NotificationHint) ProtoReflect() protoreflect.Message {
+	mi := &file_contact_api_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NotificationHint.ProtoReflect.Descriptor instead.
+func (*NotificationHint) Descriptor() ([]byte, []int) {
+	return file_contact_api_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *NotificationHint) GetPeerId() int64 {
+	if x != nil {
+		return x.PeerId
+	}
+	return 0
+}
+
+func (x *NotificationHint) GetApplicationVersion() int64 {
+	if x != nil {
+		return x.ApplicationVersion
+	}
+	return 0
+}
+
+func (x *NotificationHint) GetAppliedAtMs() int64 {
+	if x != nil {
+		return x.AppliedAtMs
+	}
+	return 0
+}
+
 var File_contact_api_proto protoreflect.FileDescriptor
 
 const file_contact_api_proto_rawDesc = "" +
@@ -793,7 +854,11 @@ const file_contact_api_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x122\n" +
 	"\bcontacts\x18\x02 \x03(\v2\x16.airim.contact.ContactR\bcontacts\x12 \n" +
 	"\fnext_peer_id\x18\x03 \x01(\x03R\n" +
-	"nextPeerId*\xe7\x01\n" +
+	"nextPeerId\"\x80\x01\n" +
+	"\x10NotificationHint\x12\x17\n" +
+	"\apeer_id\x18\x01 \x01(\x03R\x06peerId\x12/\n" +
+	"\x13application_version\x18\x02 \x01(\x03R\x12applicationVersion\x12\"\n" +
+	"\rapplied_at_ms\x18\x03 \x01(\x03R\vappliedAtMs*\xe7\x01\n" +
 	"\tErrorCode\x12\"\n" +
 	"\x1eCONTACT_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x18CONTACT_INVALID_ARGUMENT\x10\x90N\x12\x16\n" +
@@ -821,7 +886,7 @@ func file_contact_api_proto_rawDescGZIP() []byte {
 }
 
 var file_contact_api_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_contact_api_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_contact_api_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_contact_api_proto_goTypes = []any{
 	(ErrorCode)(0),              // 0: airim.contact.ErrorCode
 	(State)(0),                  // 1: airim.contact.State
@@ -834,14 +899,15 @@ var file_contact_api_proto_goTypes = []any{
 	(*ContactResponse)(nil),     // 8: airim.contact.ContactResponse
 	(*ListRequest)(nil),         // 9: airim.contact.ListRequest
 	(*ListResponse)(nil),        // 10: airim.contact.ListResponse
-	(*rpcerror.Status)(nil),     // 11: airim.common.Status
+	(*NotificationHint)(nil),    // 11: airim.contact.NotificationHint
+	(*rpcerror.Status)(nil),     // 12: airim.common.Status
 }
 var file_contact_api_proto_depIdxs = []int32{
 	1,  // 0: airim.contact.Contact.state:type_name -> airim.contact.State
-	11, // 1: airim.contact.ContactResponse.status:type_name -> airim.common.Status
+	12, // 1: airim.contact.ContactResponse.status:type_name -> airim.common.Status
 	2,  // 2: airim.contact.ContactResponse.contact:type_name -> airim.contact.Contact
 	1,  // 3: airim.contact.ListRequest.state:type_name -> airim.contact.State
-	11, // 4: airim.contact.ListResponse.status:type_name -> airim.common.Status
+	12, // 4: airim.contact.ListResponse.status:type_name -> airim.common.Status
 	2,  // 5: airim.contact.ListResponse.contacts:type_name -> airim.contact.Contact
 	6,  // [6:6] is the sub-list for method output_type
 	6,  // [6:6] is the sub-list for method input_type
@@ -862,7 +928,7 @@ func file_contact_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_contact_api_proto_rawDesc), len(file_contact_api_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
