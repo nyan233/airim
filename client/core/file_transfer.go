@@ -13,26 +13,35 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nyan233/airim/client/internal/filetransfer"
+	clientpb "github.com/nyan233/airim/client/pb"
 	media "github.com/nyan233/airim/client/pb/media"
 	"google.golang.org/protobuf/proto"
 )
 
-// Runtime.operation serializes access. Host chunk callbacks stay unchanged,
-// while the client combines encrypted frames into provider-sized PUTs.
+// Runtime.mu guards the upload registry. Downloads still use Runtime.operation.
 type fileTransfers struct {
-	owner     int64
 	uploads   map[string]*outgoing
 	downloads map[string]*incoming
 }
 type outgoing struct {
-	grant   *media.UploadResponse
-	request *media.BeginUploadRequest
-	buffer  []byte
-	next    int64
-	part    int
+	mu          sync.Mutex
+	ctx         context.Context
+	cancel      context.CancelFunc
+	resource    string
+	deadline    int64
+	total       int64
+	transferred atomic.Int64
+	confirmed   int64
+	grant       *media.UploadResponse
+	request     *media.BeginUploadRequest
+	buffer      []byte
+	next        int64
+	part        int
 }
 type incoming struct {
 	request *media.DownloadRequest
@@ -87,9 +96,16 @@ func (r *Runtime) objectRequest(ctx context.Context, method, link string, data [
 }
 
 func (r *Runtime) putFilePart(ctx context.Context, link string, data []byte) (string, error) {
+	return r.putPart(ctx, link, data, nil)
+}
+
+func (r *Runtime) putPart(ctx context.Context, link string, data []byte, progress *atomic.Int64) (string, error) {
 	req, e := r.objectRequest(ctx, "PUT", link, data)
 	if e != nil {
 		return "", e
+	}
+	if progress != nil {
+		req.Body = &partReader{ReadCloser: req.Body, progress: progress, offset: progress.Load()}
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, e := r.fileHTTP().Do(req)
@@ -107,69 +123,177 @@ func (r *Runtime) putFilePart(ctx context.Context, link string, data []byte) (st
 	return tag, nil
 }
 
-func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route string, owner int64) (proto.Message, error) {
-	if !strings.HasPrefix(route, "media/") {
-		return r.gateway.Invoke(ctx, req, route)
+type partReader struct {
+	io.ReadCloser
+	progress *atomic.Int64
+	offset   int64
+}
+
+func (p *partReader) Read(b []byte) (int, error) {
+	n, err := p.ReadCloser.Read(b)
+	p.offset += int64(n)
+	p.progress.Store(p.offset)
+	return n, err
+}
+
+// ControlUpload can interrupt a PUT even while the part's worker is blocked.
+// No credentials, keys or signed storage URLs leave the runtime.
+func (r *Runtime) ControlUpload(req *clientpb.UploadControl) (*clientpb.UploadProgress, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if req.GetSessionToken() == "" || req.SessionToken != r.state.GetSession().GetSessionToken() {
+		return nil, ErrNoSession
+	}
+	o := r.transfers.uploads[req.RequestId]
+	if o == nil {
+		return &clientpb.UploadProgress{}, nil
+	}
+	if req.Cancel {
+		o.cancel()
+		delete(r.transfers.uploads, req.RequestId)
+	}
+	return &clientpb.UploadProgress{TransferredBytes: o.transferred.Load(), TotalBytes: o.total}, nil
+}
+
+// Each task owns its ordered frames. Hold the registry lock only long enough to
+// validate the login and claim a task; neither network nor crypto needs r.op.
+func (r *Runtime) claimUpload(request proto.Message, route string) (*outgoing, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ctx.Err() != nil {
+		return nil, ErrClosed
+	}
+	token, err := sessionToken(r.state)
+	if err != nil {
+		return nil, err
+	}
+	if request == nil || !request.ProtoReflect().IsValid() {
+		return nil, errors.New("invalid upload")
 	}
 	t := &r.transfers
-	if t.owner != owner || t.uploads == nil {
-		*t = fileTransfers{owner: owner, uploads: make(map[string]*outgoing), downloads: make(map[string]*incoming)}
-	}
-	switch route {
-	case "media/PreUpload":
-		b, ok := req.(*media.BeginUploadRequest)
-		if !ok {
-			return nil, errors.New("invalid media request")
+	var resource, given string
+	switch b := request.(type) {
+	case *media.BeginUploadRequest:
+		if route != "media/PreUpload" || b.RequestId == "" {
+			return nil, errors.New("invalid upload")
 		}
-		g, e := invoke[*media.UploadResponse](ctx, r, "media/PreUpload", b)
+		if b.SessionToken != "" && b.SessionToken != token {
+			return nil, ErrNoSession
+		}
+		if t.uploads == nil {
+			t.uploads = make(map[string]*outgoing)
+		}
+		var oldest *outgoing
+		for _, o := range t.uploads {
+			if !o.mu.TryLock() {
+				continue
+			}
+			o.mu.Unlock()
+			if o.deadline <= time.Now().Unix() || o.request.RequestId == b.RequestId {
+				o.cancel()
+				delete(t.uploads, o.request.RequestId)
+			} else if oldest == nil || o.deadline < oldest.deadline {
+				oldest = o
+			}
+		}
+		if t.uploads[b.RequestId] != nil {
+			return nil, errors.New("upload already running")
+		}
+		if len(t.uploads) >= 16 {
+			if oldest == nil {
+				return nil, errors.New("too many uploads")
+			}
+			oldest.cancel()
+			delete(t.uploads, oldest.request.RequestId)
+		}
+		req := proto.CloneOf(b)
+		req.SessionToken = token
+		ctx, cancel := context.WithCancel(r.ctx)
+		o := &outgoing{ctx: ctx, cancel: cancel, request: req}
+		o.mu.Lock()
+		t.uploads[b.RequestId] = o
+		r.worker.Add(1)
+		return o, nil
+	case *media.UploadChunkRequest:
+		if route != "media/UploadChunk" {
+			return nil, errors.New("invalid frame")
+		}
+		resource, given = b.ResourceId, b.SessionToken
+	case *media.CompleteUploadRequest:
+		if route != "media/CompleteUpload" {
+			return nil, errors.New("invalid upload completion")
+		}
+		resource, given = b.ResourceId, b.SessionToken
+	default:
+		return nil, errors.New("invalid upload request")
+	}
+	if given != "" && given != token {
+		return nil, ErrNoSession
+	}
+	for _, o := range t.uploads {
+		if resource != "" && resource == o.resource && o.mu.TryLock() {
+			r.worker.Add(1)
+			return o, nil
+		}
+	}
+	return nil, errors.New("请重新获取上传进度")
+}
+
+func (r *Runtime) invokeUpload(ctx context.Context, request proto.Message, route string) (response proto.Message, err error) {
+	o, err := r.claimUpload(request, route)
+	if err != nil {
+		return nil, err
+	}
+	defer r.worker.Done()
+	defer o.mu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(o.ctx, cancel)
+	defer stop()
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.transfers.uploads[o.request.RequestId] != o || o.ctx.Err() != nil {
+			response, err = nil, context.Canceled
+			return
+		}
+		if (route == "media/PreUpload" && (err != nil || o.grant == nil)) || (route == "media/CompleteUpload" && err == nil) {
+			delete(r.transfers.uploads, o.request.RequestId)
+			o.cancel()
+		}
+	}()
+	switch b := request.(type) {
+	case *media.BeginUploadRequest:
+		g, e := invoke[*media.UploadResponse](ctx, r, route, o.request)
 		if e != nil {
 			return nil, e
 		}
-		a := g.GetAsset()
-		if !validGrant(b, g) {
+		if !validGrant(o.request, g) {
 			return nil, errors.New("invalid upload grant")
 		}
-		next := g.NextChunk
-		if a.Ready {
-			delete(t.uploads, a.ResourceId)
-		} else {
+		a := g.Asset
+		if !a.Ready {
 			if len(g.Parts) == 0 {
 				return nil, errors.New("文件仍在处理中，请重试")
 			}
-			for id, o := range t.uploads {
-				if time.Now().Unix() >= o.grant.UploadDeadline {
-					delete(t.uploads, id)
-				}
-			}
-			if len(t.uploads) >= 16 && t.uploads[a.ResourceId] == nil {
-				// Evict an old cancelled host operation. PreUpload can resume it
-				// from the last part committed by storage.
-				var oldest string
-				for id, pending := range t.uploads {
-					if oldest == "" || pending.grant.UploadDeadline < t.uploads[oldest].grant.UploadDeadline {
-						oldest = id
-					}
-				}
-				delete(t.uploads, oldest)
-			}
-			o := &outgoing{grant: g, request: proto.CloneOf(b)}
+			o.grant = g
 			for o.part < len(g.Parts) && g.Parts[o.part].Uploaded {
-				o.next += (g.Parts[o.part].Size + filetransfer.CipherChunk - 1) / filetransfer.CipherChunk
+				size := g.Parts[o.part].Size
+				o.confirmed += size
+				o.next += (size + filetransfer.CipherChunk - 1) / filetransfer.CipherChunk
 				o.part++
 			}
-			next = o.next
-			t.uploads[a.ResourceId] = o
+			o.transferred.Store(o.confirmed)
+			r.mu.Lock()
+			o.resource, o.deadline = a.ResourceId, g.UploadDeadline
+			for _, p := range g.Parts {
+				o.total += p.Size
+			}
+			r.mu.Unlock()
 		}
-		// The Runtime owns transfer credentials. Hosts get IDs, deadlines and
-		// the first frame not covered by a durable part receipt.
-		return &media.UploadResponse{Asset: proto.CloneOf(a), NextChunk: next, UploadId: g.UploadId, UploadDeadline: g.UploadDeadline, ExpiresAt: g.ExpiresAt}, nil
-	case "media/UploadChunk":
-		b, ok := req.(*media.UploadChunkRequest)
-		if !ok {
-			return nil, errors.New("invalid chunk")
-		}
-		o := t.uploads[b.ResourceId]
-		if o == nil || b.Index != o.next || o.part >= len(o.grant.Parts) || o.request.SessionToken != b.SessionToken {
+		return &media.UploadResponse{Asset: proto.CloneOf(a), NextChunk: o.next, UploadId: g.UploadId, UploadDeadline: g.UploadDeadline, ExpiresAt: g.ExpiresAt}, nil
+	case *media.UploadChunkRequest:
+		if b.Index != o.next || o.part >= len(o.grant.Parts) {
 			return nil, errors.New("请重新获取上传进度")
 		}
 		if time.Now().Unix() >= o.grant.ExpiresAt {
@@ -201,8 +325,9 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 			return nil, errors.New("invalid part size")
 		}
 		if size == p.Size {
+			o.transferred.Store(o.confirmed)
 			if !p.Uploaded {
-				etag, e := r.putFilePart(ctx, p.UploadUrl, append(o.buffer, data...))
+				etag, e := r.putPart(ctx, p.UploadUrl, append(o.buffer, data...), &o.transferred)
 				if errors.Is(e, errGrantExpired) {
 					o.grant.ExpiresAt = 0
 				}
@@ -212,6 +337,8 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 				p.Etag = etag
 				p.Uploaded = true
 			}
+			o.confirmed += p.Size
+			o.transferred.Store(o.confirmed)
 			o.buffer = nil
 			o.part++
 		} else {
@@ -219,28 +346,28 @@ func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route s
 		}
 		o.next++
 		return &media.UploadResponse{Asset: proto.CloneOf(a), NextChunk: o.next}, nil
-	case "media/CompleteUpload":
-		if b, ok := req.(*media.CompleteUploadRequest); ok {
-			if o := t.uploads[b.ResourceId]; o != nil {
-				if o.part != len(o.grant.Parts) {
-					return nil, errors.New("文件尚未上传完成")
-				}
-				copy := proto.CloneOf(b)
-				copy.UploadId = o.grant.UploadId
-				copy.Etags = nil
-				for _, p := range o.grant.Parts {
-					copy.Etags = append(copy.Etags, p.Etag)
-				}
-				req = copy
-			}
+	case *media.CompleteUploadRequest:
+		if o.part != len(o.grant.Parts) {
+			return nil, errors.New("文件尚未上传完成")
 		}
-		res, e := r.gateway.Invoke(ctx, req, route)
-		if e == nil {
-			if b, ok := req.(*media.CompleteUploadRequest); ok {
-				delete(t.uploads, b.ResourceId)
-			}
+		done := &media.CompleteUploadRequest{SessionToken: o.request.SessionToken, ResourceId: o.resource, UploadId: o.grant.UploadId}
+		for _, p := range o.grant.Parts {
+			done.Etags = append(done.Etags, p.Etag)
 		}
-		return res, e
+		return r.gateway.Invoke(ctx, done, route)
+	}
+	return nil, errors.New("invalid upload")
+}
+
+func (r *Runtime) invokeTransfer(ctx context.Context, req proto.Message, route string, owner int64) (proto.Message, error) {
+	if !strings.HasPrefix(route, "media/") {
+		return r.gateway.Invoke(ctx, req, route)
+	}
+	t := &r.transfers
+	if t.downloads == nil {
+		t.downloads = make(map[string]*incoming)
+	}
+	switch route {
 	case "media/Get":
 		res, e := r.gateway.Invoke(ctx, req, route)
 		if e != nil {

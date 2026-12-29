@@ -12,12 +12,84 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/internal/filetransfer"
+	clientpb "github.com/nyan233/airim/client/pb"
 	media "github.com/nyan233/airim/client/pb/media"
+	msg "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
 )
 
 const getQuery = "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=test%2Bsig"
 const partQuery = getQuery + "&uploadId=upload&partNumber=1"
+
+func TestChatSendWhileUploadWaitsForReceipt(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
+		close(entered)
+		select {
+		case <-release:
+		case <-req.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+	key := filetransfer.NewKey()
+	r := avatarRuntime(t, NewMemoryStore(), func(ctx context.Context, in proto.Message, route string) (proto.Message, error) {
+		switch route {
+		case "media/PreUpload":
+			return &media.UploadResponse{Asset: &media.Asset{ResourceId: "file", Size: 7, ChunkSize: filetransfer.PlainChunk, Mode: media.Mode_MODE_SERVER_ENCRYPTED},
+				UploadId: "job", AesKey: key.Key, Encryption: &media.Encryption{NoncePrefix: key.Prefix, ContextId: key.Context, Version: 1, PlaintextChunkSize: filetransfer.PlainChunk},
+				ExpiresAt: time.Now().Add(time.Minute).Unix(), UploadDeadline: time.Now().Add(time.Hour).Unix(),
+				Parts: []*media.UploadPart{{Number: 1, Size: 23, UploadUrl: srv.URL + partQuery}}}, nil
+		case "message/Send":
+			b := in.(*msg.SendRequest)
+			return &msg.MessageResponse{Message: &msg.Entry{ClientMsgId: b.ClientMsgId, MsgId: 1, Content: b.Content, Kind: b.Kind}}, nil
+		default:
+			return nil, fmt.Errorf("unexpected route %s", route)
+		}
+	})
+	r.endpoint = "http://127.0.0.1"
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err := r.Invoke(ctx, &media.BeginUploadRequest{RequestId: "test", Size: 7, Mode: media.Mode_MODE_SERVER_ENCRYPTED}, "media/PreUpload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		_, err := r.Invoke(ctx, &media.UploadChunkRequest{ResourceId: "file", Data: []byte("payload")}, "media/UploadChunk")
+		result <- err
+	}()
+	select {
+	case <-entered:
+	case err := <-result:
+		t.Fatalf("PUT missing: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	control := &clientpb.UploadControl{SessionToken: "session", RequestId: "test"}
+	if p, err := r.ControlUpload(control); err != nil || p.TransferredBytes != 23 || p.TotalBytes != 23 {
+		t.Fatalf("progress %v: %v", p, err)
+	}
+	if err = r.Send(ctx, 8, "send during PUT"); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Snapshot().PendingSends) != 0 {
+		t.Fatal("text not confirmed")
+	}
+	control.Cancel = true
+	if _, err = r.ControlUpload(control); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err = <-result:
+		if err != context.Canceled {
+			t.Fatalf("cancel result %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+}
 
 func TestMediaTransferEncryptsBeforePUT(t *testing.T) {
 	key := filetransfer.NewKey()

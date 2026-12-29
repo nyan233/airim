@@ -289,6 +289,9 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
+		for _, task := range r.transfers.uploads {
+			task.cancel()
+		}
 		r.transfers = fileTransfers{}
 		r.clearEventsLocked()
 		r.timelineGeneration++
@@ -462,6 +465,10 @@ func sessionToken(state *clientpb.RuntimeState) (string, error) {
 // Invoke calls a gateway operation using the active token when the request's
 // session_token field is empty.
 func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route string) (proto.Message, error) {
+	switch route {
+	case "media/PreUpload", "media/UploadChunk", "media/CompleteUpload":
+		return r.invokeUpload(ctx, request, route)
+	}
 	if strings.HasPrefix(route, "call/") {
 		return r.invokeCall(ctx, request, route)
 	}
