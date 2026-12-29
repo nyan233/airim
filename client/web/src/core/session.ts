@@ -687,7 +687,12 @@ export class LiveSession {
     const rows = retry ? [retry] : files.map(file => local('', file))
     if (!retry && draft.trim()) {
       const text = local(draft)
-      text.parts = draftParts(c)
+      try {
+        text.parts = draftParts(c)
+      } catch (e) {
+        this.report(e)
+        return
+      }
       rows.push(text)
     }
     if (!rows.length) return

@@ -74,10 +74,8 @@ export class GroupActions {
       new File([data], 'group.png', { type: 'image/png' }),
       requestId,
       'image/png',
-      (n) => {
-        progress(n / data.size)
-        return !this.core.signal.aborted
-      },
+      this.core.signal,
+      progress,
       undefined,
       chat.groupId,
     )
