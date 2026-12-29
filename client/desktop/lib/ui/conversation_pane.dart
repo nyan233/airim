@@ -30,16 +30,17 @@ import 'progress_ring.dart';
 import '../generated/group/api.pb.dart' as group;
 
 class ConversationDraftController extends MentionDraft {
-  bool _sending = false;
+  int _revision = 0;
+  @override
+  set value(TextEditingValue next) {
+    if (next.text != value.text) _revision++;
+    super.value = next;
+  }
+
   Set<String> _selectedDevices = {};
   bot.Installation? _mention;
   ({String text, Set<String>? devices, String? mention, String id})? _retry;
   bool _disposed = false;
-
-  void _setSending(bool sending) {
-    _sending = sending;
-    notifyListeners();
-  }
 
   @override
   void dispose() {
@@ -209,7 +210,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   bool expanded = false;
-  bool get sending => draft._sending;
+  late int _outboxRevision;
   bool loadingPrivacy = false;
   int? _privacyFailedAt;
   bool get privacyFailed => _privacyFailedAt != null;
@@ -227,6 +228,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     focus.onKeyEvent = _memberKeys;
     unawaited(_loadSpeakers());
     feed.addListener(_scheduleRead);
+    _outboxRevision = m.outbox.revision;
     unawaited(loadPrivacy());
   }
 
@@ -267,7 +269,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> regular() async {
-    if (sending || !privacyReady || !privateSend) return;
+    if (!privacyReady || !privateSend) return;
     final activeDraft = draft;
     setState(() => loadingPrivacy = true);
     final ok = await m.run(() => m.setChatPrivacy(c, e2ee: false));
@@ -311,7 +313,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> robots() async {
-    if (privateSend || sending) return;
+    if (privateSend) return;
     final choice = await botHub(context, m, chat: c);
     if (!mounted || choice == null || !choice.mention) return;
     setState(() => draft._mention = choice.item);
@@ -348,7 +350,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> settings([BuildContext? source]) async {
-    if (sending || loadingPrivacy) return;
+    if (loadingPrivacy) return;
     final activeDraft = draft;
     final devices = await showConversationSettings(
       source ?? context,
@@ -596,7 +598,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   Future<void> send() async {
     final activeDraft = draft;
     final text = activeDraft.text;
-    if (sending || loadingPrivacy || text.trim().isEmpty) return;
+    if (loadingPrivacy || text.trim().isEmpty) return;
     if (direct && privacyFailed) {
       await loadPrivacy();
       if (!mounted ||
@@ -628,67 +630,81 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
     setState(_closeMembers);
     final retry = activeDraft._retry;
-    if (retry == null ||
-        retry.text != text ||
-        retry.mention != fingerprint ||
-        !setEquals(retry.devices, devices)) {
-      activeDraft._retry = (
-        text: text,
-        devices: devices,
-        mention: fingerprint,
-        id: newMessageId(),
-      );
-    }
-    final id = activeDraft._retry!.id;
+    final id =
+        retry != null &&
+            retry.text == text &&
+            retry.mention == fingerprint &&
+            setEquals(retry.devices, devices)
+        ? retry.id
+        : newMessageId();
     final model = m;
     final conversation = c;
-    activeDraft._setSending(true);
-    final ok = await model.run(
-      () => parts != null
-          ? model.submit(
-              msg.SendRequest(
-                groupId: conversation.groupId,
-                clientMsgId: id,
-                kind: msg.Kind.KIND_RICH_TEXT,
-                content: msg.MessageContent(
-                  richText: msg.RichTextContent(
-                    nodes: [
-                      if (mention != null) ...[
-                        msg.RichTextNode(
-                          text: '@${mention.bot.username}',
-                          mentionUserId: mention.peerId,
-                        ),
-                        msg.RichTextNode(text: ' '),
-                      ],
-                      ...parts,
-                    ],
-                  ),
-                ),
-              ),
-            )
-          : mention == null
-          ? model.send(conversation, text, id, encryptedDevices: devices)
-          : SocialSession(model).mention(conversation, mention, text, id),
+    final rich = parts!=null||mention!=null;
+    final body=rich?msg.MessageContent(richText:msg.RichTextContent(nodes:[
+       if(mention!=null)...[
+         msg.RichTextNode(text:'@${mention.bot.username}',mentionUserId:mention.peerId),
+         msg.RichTextNode(text:' '),
+       ],
+       if(parts!=null)...parts else msg.RichTextNode(text:text),
+    ])):msg.MessageContent(text:msg.TextContent(text:text));
+    activeDraft._retry = null;
+    activeDraft._mention = null;
+    activeDraft.clear();
+    final revision = activeDraft._revision;
+    model.outbox.enqueue(
+      conversation,
+      msg.Entry(
+        clientMsgId: id,
+        kind:rich?msg.Kind.KIND_RICH_TEXT:msg.Kind.KIND_TEXT,
+        content:body,
+      ),
+      (job)=>rich?model.submit(msg.SendRequest(
+        sessionToken:job.token,groupId:job.target.groupId,peerId:job.target.peerId,
+        clientMsgId:id,kind:msg.Kind.KIND_RICH_TEXT,content:body,
+      )):model.send(job.target,text,id,encryptedDevices:devices),
+      private: devices != null,
+      restore: (error) {
+        if (activeDraft._disposed ||
+            activeDraft._revision != revision ||
+            activeDraft._mention != null) {
+          return false;
+        }
+        activeDraft._retry = (
+          text: text,
+          devices: devices,
+          mention: fingerprint,
+          id: id,
+        );
+        activeDraft._mention = mention;
+        if(parts==null){activeDraft.text=text;}else{activeDraft.restoreNodes(parts);}
+        return true;
+      },
     );
-    if (activeDraft._disposed) return;
-    if (ok) {
-      activeDraft._retry = null;
-      if (activeDraft.text == text &&
-          activeDraft.hasMembers == (parts != null) &&
-          (parts == null || listEquals(parts, activeDraft.nodes()))) {
-        activeDraft._mention = null;
-        activeDraft.clear();
-        if (mounted) setState(() {});
-      }
-    }
-    activeDraft._setSending(false);
-    if (!widget.mobile && mounted && identical(draft, activeDraft)) {
-      focus.requestFocus();
+    if (mounted && identical(draft, activeDraft)) {
+      setState(() {});
+      if (!widget.mobile || focus.hasFocus) focus.requestFocus();
     }
   }
 
+  Key rowKey(msg.Entry e) => e.senderId == m.myId && e.clientMsgId.isNotEmpty
+      ? ValueKey((conversationKey(c.peerId, c.groupId), e.clientMsgId))
+      : ValueKey(e.msgId);
+
   @override
   Widget build(BuildContext context) {
+    if (_outboxRevision != m.outbox.revision) {
+      _outboxRevision = m.outbox.revision;
+      final key = conversationKey(c.peerId, c.groupId);
+      if (m.outbox.latestChat == key) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              feed.hasClients &&
+              conversationKey(c.peerId, c.groupId) == key) {
+            feed.jumpTo(0);
+          }
+        });
+      }
+    }
     final messages = m.chatRows(c);
     final mentions = m.mentionsFor(c);
     if (c.groupId.isNotEmpty && m.unread(c) > 0) {
@@ -708,17 +724,10 @@ class _ConversationPaneState extends State<ConversationPane> {
     // open viewer attached to its message until that message actually leaves.
     late final rowIndex = {
       for (var i = 0; i < messages.length; i++)
-        if (messages[i].failure == null)
-          ValueKey(messages[i].entry.msgId): messages.length - 1 - i,
+        rowKey(messages[i].entry): messages.length - 1 - i,
     };
     final hasMoreHistory =
         m.historyMore[conversationKey(c.peerId, c.groupId)] != false;
-    final pending = m.state.pendingSends
-        .where(
-          (p) =>
-              p.peerId == c.peerId && p.groupId == c.groupId && !m.isSending(p),
-        )
-        .toList();
     return LayoutBuilder(
       builder: (context, box) {
         final horizontalPadding = widget.mobile
@@ -846,7 +855,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                         ),
                       ),
                     IconButton(
-                      onPressed: loadingPrivacy || sending ? null : settings,
+                      onPressed: loadingPrivacy ? null : settings,
                       tooltip: context.l10n.chatPrivacy,
                       icon: const Icon(LucideIcons.slidersHorizontal, size: 21),
                     ),
@@ -893,7 +902,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                             ),
                             itemCount:
                                 messages.length +
-                                (messages.any((row) => row.failure == null)
+                                (messages.any(
+                                      (row) => row.entry.msgId > Int64.ZERO,
+                                    )
                                     ? 1
                                     : 0),
                             itemBuilder: (_, index) {
@@ -1042,32 +1053,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                   padding: const EdgeInsets.only(left: 12, bottom: 4),
                   child: InputChip(
                     label: Text('@${draft._mention!.bot.username}'),
-                    onDeleted: sending
-                        ? null
-                        : () => setState(() => draft._mention = null),
+                    onDeleted: () => setState(() => draft._mention = null),
                   ),
-                ),
-              ),
-            if (pending.isNotEmpty)
-              Container(
-                color: context.air.warning,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 6,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.l10n.pendingMessages(pending.length),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: m.sync,
-                      child: Text(context.l10n.retry),
-                    ),
-                  ],
                 ),
               ),
             if (c.groupId.isNotEmpty &&
@@ -1128,13 +1115,12 @@ class _ConversationPaneState extends State<ConversationPane> {
         PopupMenuItem(value: 'profile', child: Text(context.l10n.viewProfile)),
         PopupMenuItem(
           value: 'settings',
-          enabled: !sending && !loadingPrivacy,
+          enabled: !loadingPrivacy,
           child: Text(context.l10n.chatPrivacy),
         ),
         if (privateSend)
           PopupMenuItem(
             value: 'ordinary',
-            enabled: !sending,
             child: Text(context.l10n.switchRegular),
           ),
       ],
@@ -1155,17 +1141,13 @@ class _ConversationPaneState extends State<ConversationPane> {
         IconButton(
           key: const ValueKey('attach-media'),
           tooltip: context.l10n.mediaTypes,
-          onPressed: !sending && privacyReady
-              ? () => chooseAttachment('media')
-              : null,
+          onPressed: privacyReady ? () => chooseAttachment('media') : null,
           icon: const Icon(LucideIcons.image),
         ),
         IconButton(
           key: const ValueKey('attach-file'),
           tooltip: context.l10n.file,
-          onPressed: !sending && privacyReady
-              ? () => chooseAttachment('file')
-              : null,
+          onPressed: privacyReady ? () => chooseAttachment('file') : null,
           icon: const Icon(LucideIcons.folderClosed),
         ),
       ],
@@ -1332,7 +1314,7 @@ class _ConversationPaneState extends State<ConversationPane> {
         minimumSize: const Size(0, 30),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      onPressed: sending || !privacyReady
+      onPressed: !privacyReady
           ? null
           : () {
               if (privateSend) {
@@ -1399,12 +1381,10 @@ class _ConversationPaneState extends State<ConversationPane> {
   Widget sendButton() {
     final mobile = widget.mobile;
     final keyboard = mobile && View.of(context).viewInsets.bottom > 0;
-    final label = sending ? context.l10n.sending : context.l10n.send;
+    final label = context.l10n.send;
     return FilledButton(
       key: const ValueKey('send-message'),
-      onPressed: sending || loadingPrivacy || draft.text.trim().isEmpty
-          ? null
-          : send,
+      onPressed: loadingPrivacy || draft.text.trim().isEmpty ? null : send,
       style: FilledButton.styleFrom(
         minimumSize: mobile ? Size(keyboard ? 44 : 58, 44) : const Size(86, 35),
         padding: EdgeInsets.symmetric(horizontal: mobile ? 9 : 15),
@@ -1419,10 +1399,7 @@ class _ConversationPaneState extends State<ConversationPane> {
       child: keyboard
           ? Tooltip(
               message: label,
-              child: Icon(
-                sending ? LucideIcons.ellipsis : LucideIcons.sendHorizontal,
-                size: 20,
-              ),
+              child: Icon(LucideIcons.sendHorizontal, size: 20),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -1450,7 +1427,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   void chooseAttachment(String value) {
-    if (sending || !privacyReady) return;
+    if (!privacyReady) return;
     final devices = privateSend ? {...selectedDevices} : null;
     if (value == 'card') {
       if (devices == null) shareContact(context, m, c);
@@ -1476,7 +1453,7 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   Widget mediaMenu() => PopupMenuButton<String>(
     key: const ValueKey('media-menu'),
-    enabled: !sending && privacyReady,
+    enabled: privacyReady,
     tooltip: context.l10n.attach,
     icon: Icon(LucideIcons.circlePlus, size: 20, color: context.air.secondary),
     padding: EdgeInsets.zero,
@@ -1579,7 +1556,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   // and attachment state even if an adjacent message is recalled or retried.
   bool continues(ChatRow earlier, ChatRow later) {
     final a = earlier.entry, b = later.entry;
-    return earlier.failure == null &&
+    return earlier.outgoing == null &&
+        later.outgoing == null &&
+        earlier.failure == null &&
         later.failure == null &&
         a.revokedAtMs == Int64.ZERO &&
         b.revokedAtMs == Int64.ZERO &&
@@ -1622,10 +1601,11 @@ class _ConversationPaneState extends State<ConversationPane> {
   }) {
     final e = row.entry;
     final failure = row.failure;
+    final job = row.outgoing;
     final mine = e.senderId == m.myId;
     if (e.revokedAtMs > Int64.ZERO) {
       return Padding(
-        key: ValueKey(e.msgId),
+        key: rowKey(e),
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Center(
           child: Text(
@@ -1644,7 +1624,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
                   : context.l10n.userId(e.senderId));
-    final isPrivate = e.kind == msg.Kind.KIND_ENCRYPTED;
+    final isPrivate = job?.private == true || e.kind == msg.Kind.KIND_ENCRYPTED;
     final clock = timeLabel(context, e.sentAtMs);
     final meta = TextStyle(color: context.air.quiet, fontSize: 11.5);
     const avatarSize = 44.0;
@@ -1675,46 +1655,50 @@ class _ConversationPaneState extends State<ConversationPane> {
     const round = Radius.circular(15), tip = Radius.circular(4);
     final content = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
-      child: RichMessage(
-        key: ValueKey((e.msgId, e.clientMsgId, e.content.encrypted.protocol)),
-        model: m,
-        conversation: c,
-        entry: e,
-        openProfile: person,
-        selectable: !widget.mobile,
-        frame: (child, {image}) => GestureDetector(
-          onSecondaryTapUp: (d) =>
-              messageActions(e, d.globalPosition, image: image),
-          onLongPressStart: widget.mobile
-              ? (d) => messageActions(e, d.globalPosition, image: image)
-              : null,
-          child: image != null
-              ? child
-              : Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.mobile ? 12 : 15,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: mine ? context.air.outgoing : context.air.bubble,
-                    borderRadius: BorderRadius.only(
-                      topLeft: mine ? round : tip,
-                      topRight: mine ? tip : round,
-                      bottomLeft: round,
-                      bottomRight: round,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x160f3029),
-                        offset: Offset(0, 1),
-                        blurRadius: 1.6,
+      child: job?.file != null
+          ? OutgoingAttachment(model: m, job: job!, mobile: widget.mobile)
+          : RichMessage(
+              key: ValueKey(('body', rowKey(e))),
+              model: m,
+              conversation: c,
+              entry: e,
+              openProfile: person,
+              selectable: !widget.mobile,
+              frame: (child, {image}) => GestureDetector(
+                onSecondaryTapUp: (d) =>
+                    messageActions(e, d.globalPosition, image: image),
+                onLongPressStart: widget.mobile
+                    ? (d) => messageActions(e, d.globalPosition, image: image)
+                    : null,
+                child: image != null
+                    ? child
+                    : Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: widget.mobile ? 12 : 15,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: mine
+                              ? context.air.outgoing
+                              : context.air.bubble,
+                          borderRadius: BorderRadius.only(
+                            topLeft: mine ? round : tip,
+                            topRight: mine ? tip : round,
+                            bottomLeft: round,
+                            bottomRight: round,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x160f3029),
+                              offset: Offset(0, 1),
+                              blurRadius: 1.6,
+                            ),
+                          ],
+                        ),
+                        child: child,
                       ),
-                    ],
-                  ),
-                  child: child,
-                ),
-        ),
-      ),
+              ),
+            ),
     );
     final body = Flexible(
       child: Column(
@@ -1766,7 +1750,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                 Flexible(child: content),
               ],
             )
-          else if (!widget.mobile)
+          else if (!widget.mobile && job == null)
             _MessageHover(
               wide: rowWidth >= 480,
               mine: mine,
@@ -1789,6 +1773,28 @@ class _ConversationPaneState extends State<ConversationPane> {
                 ),
               ),
             ),
+          if (job != null && job.stage == SendStage.failed)
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  context.l10n.errorText(job.error!),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => m.outbox.retry(job),
+                  child: Text(context.l10n.retry),
+                ),
+                TextButton(
+                  onPressed: () => m.outbox.discard(job),
+                  child: Text(context.l10n.remove),
+                ),
+              ],
+            ),
           if (mine && last)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -1799,6 +1805,28 @@ class _ConversationPaneState extends State<ConversationPane> {
                 children: [
                   if (isPrivate) privateMark(),
                   Text(clock, style: meta),
+                  if (job != null) ...[
+                    if (job.stage == SendStage.sending)
+                      statusIcon(
+                        LucideIcons.clock,
+                        context.l10n.sending,
+                        15,
+                        context.air.quiet,
+                      ),
+                    if (job.stage == SendStage.waiting) ...[
+                      Text(context.l10n.waitingConfirmation, style: meta),
+                      TextButton(
+                        onPressed: m.sync,
+                        child: Text(context.l10n.retry),
+                      ),
+                    ],
+                    if (job.stage == SendStage.queued)
+                      Text(context.l10n.uploadQueued, style: meta),
+                    if (job.stage == SendStage.preparing)
+                      Text(context.l10n.preparingAttachment, style: meta),
+                    if (job.stage == SendStage.verifying)
+                      Text(context.l10n.uploadVerifying, style: meta),
+                  ],
                   if (failure == null && e.msgId > Int64.ZERO) deliveryMark(e),
                 ],
               ),
@@ -1807,7 +1835,7 @@ class _ConversationPaneState extends State<ConversationPane> {
       ),
     );
     return Padding(
-      key: failure == null ? ValueKey(e.msgId) : null,
+      key: rowKey(e),
       padding: EdgeInsets.only(bottom: last ? 13 : 8),
       child: Row(
         mainAxisAlignment: mine

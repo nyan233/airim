@@ -404,18 +404,21 @@ class _ShellConversationListState extends State<ShellConversationList> {
     final greeting = m.greeting(c);
     final latest = m.chatRows(c).lastOrNull;
     final last = latest?.entry;
-    final failed = latest?.failure != null;
+    final failed =
+        latest?.failure != null || latest?.outgoing?.stage == SendStage.failed;
     final key = conversationKey(c.peerId, c.groupId);
     final selected = !mobile && m.selected == key;
     final hasDraft = !selected && !failed && widget.hasDraft?.call(key) == true;
     final String preview;
-    if (!failed && greeting != null) {
+    if (!failed && greeting != null && latest?.outgoing == null) {
       preview = context.l10n.greeting;
     } else if (last == null) {
       preview = context.l10n.noMessages;
     } else {
       final summary =
-          last.kind == msg.Kind.KIND_ENCRYPTED && last.revokedAtMs == Int64.ZERO
+          (last.kind == msg.Kind.KIND_ENCRYPTED ||
+                  latest?.outgoing?.private == true) &&
+              last.revokedAtMs == Int64.ZERO
           ? context.l10n.privatePreview
           : m.displayText(c, last, context.l10n).replaceAll('\n', ' ');
       final sender = last.senderId == m.myId
@@ -423,6 +426,8 @@ class _ShellConversationListState extends State<ShellConversationList> {
           : m.profiles['${last.senderId}']?.name;
       preview = failed
           ? context.l10n.failedPreview(summary)
+          : latest?.outgoing != null
+          ? '${context.l10n.sending} $summary'
           : c.groupId.isNotEmpty &&
                 sender != null &&
                 sender.isNotEmpty &&

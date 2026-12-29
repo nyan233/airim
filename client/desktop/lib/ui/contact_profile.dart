@@ -10,6 +10,7 @@ import '../core/social.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'account_page.dart';
@@ -462,7 +463,18 @@ class _ShareCardState extends State<_ShareCard> {
       error = null;
     });
     try {
-      await api.sendCard(widget.chat, id, ids.putIfAbsent(id, newMessageId));
+      api.check();
+      api.model.outbox.enqueue(
+        widget.chat,
+        msg.Entry(
+          clientMsgId: ids.putIfAbsent(id, newMessageId),
+          kind: msg.Kind.KIND_CONTACT_CARD,
+          content: msg.MessageContent(
+            contactCard: msg.ContactCardContent(contactId: id, userName: name),
+          ),
+        ),
+        (job) => api.sendCard(job.target, id, job.id),
+      );
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
