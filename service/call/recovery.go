@@ -41,9 +41,17 @@ func applyRecovery(v *pb.Stored, r *pb.SyncRequest, caller bool, now int64) (boo
 		ready = &v.CallerReady
 	}
 	if *ready {
+		// A missed MQTT notification must not cost a full 20s heartbeat.
+		// Until both devices acknowledge, bound repeat hints to one per 3s.
+		if !c.RecoveryReady && r.RequestRecovery == c.RecoveryId && now-v.RecoveryStarted >= 3000 {
+			v.RecoveryStarted = now
+			c.Version++
+			return true, nil
+		}
 		return false, nil
 	}
 	*ready = true
+	v.RecoveryStarted = now
 	c.RecoveryReady = v.CallerReady && v.CalleeReady
 	c.Version++
 	return true, nil

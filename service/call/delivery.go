@@ -41,7 +41,7 @@ func notifications(v *pb.Stored, kind string, sig *pb.Signal, from int64) []user
 			callee.Notification = packet(true)
 		}
 	}
-	if sig != nil {
+	if sig != nil || kind == "call.video_stalled" {
 		if from == c.CallerId {
 			return []user.Hint{callee}
 		}

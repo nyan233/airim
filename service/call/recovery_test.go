@@ -15,7 +15,7 @@ import (
 
 func TestRecoveryFromCallee(t *testing.T) {
 	s, tick := fixture(t)
-	id, err := s.Invite(caller, &pb.InviteRequest{PeerId: 2, RequestId: "test-recovery-01", RecoverySupported: true})
+	id, err := s.Invite(caller, &pb.InviteRequest{PeerId: 2, Video: true, RequestId: "test-recovery-01", RecoverySupported: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +51,16 @@ func TestRecoveryFromCallee(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := connect(1).ConnectedAtMs
+	sync(phone, &pb.SyncRequest{Generation: 1, Tracks: &pb.TrackState{VideoStalled: true}})
+	if !sync(caller, &pb.SyncRequest{Generation: 1}).GetPeerTracks().GetVideoStalled() {
+		t.Fatal("peer video health unavailable")
+	}
+	s.relay = &relayControl{store: &testRelayStore{}}
+	actor := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "admin", Key: "1"})
+	report, err := s.ManageRelay(actor, &pb.RelayRequest{})
+	if err != nil || report.State.ActiveCalls != 1 || report.State.RelayedCalls != 1 {
+		t.Fatal("call statistics should count the call once")
+	}
 	key := "recovery-request-01"
 	q := &pb.SyncRequest{Generation: 1, RequestRecovery: key, CallId: action.CallId}
 	_, err = s.Sync(pc, q)
@@ -97,6 +107,10 @@ func TestRecoveryFromCallee(t *testing.T) {
 	}
 	if c := sync(caller, q).Call; c.Phase != pb.Phase_ENDED || c.RecoveryReady {
 		t.Fatal("late signal resumed call")
+	}
+	report, err = s.ManageRelay(actor, &pb.RelayRequest{})
+	if err != nil || report.State.ActiveCalls != 0 {
+		t.Fatal("ended call still counted")
 	}
 }
 

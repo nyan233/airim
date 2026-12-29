@@ -166,9 +166,9 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 	} else if !callID.MatchString(id) {
 		return nil, invalid()
 	}
-	becameConnected, recoveryChanged := false, false
+	becameConnected, recoveryChanged, videoStalled := false, false, false
 	v, changed, err := s.mutate(ctx, id, nil, func(v *pb.Stored, now int64) (bool, error) {
-		becameConnected, recoveryChanged = false, false
+		becameConnected, recoveryChanged, videoStalled = false, false, false
 		c := v.Call
 		if c.Phase == pb.Phase_RINGING && a.uid == c.CalleeId && req.GetRinging() && req.CallId == id && v.RetryAt != 0 {
 			v.RetryAt = 0
@@ -195,6 +195,7 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 				dest = &v.CallerTracks
 			}
 			if !proto.Equal(*dest, req.Tracks) {
+				videoStalled = c.Video && c.RecoverySupported && req.Tracks.VideoStalled && !(*dest).GetVideoStalled()
 				*dest = req.Tracks
 				trackChange = true
 			}
@@ -239,6 +240,8 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 		s.notify(ctx, v, "call.connected", nil, 0)
 	} else if changed && recoveryChanged && v.Call.Phase == pb.Phase_CONNECTED {
 		s.notify(ctx, v, "call.recovery", nil, 0)
+	} else if changed && videoStalled && v.Call.Phase == pb.Phase_CONNECTED {
+		s.notify(ctx, v, "call.video_stalled", nil, a.uid)
 	}
 	return s.response(ctx, a, v, req)
 }
