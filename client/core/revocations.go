@@ -104,14 +104,21 @@ func (r *Runtime) syncRevocations(ctx context.Context, state *clientpb.RuntimeSt
 		if err != nil {
 			return err
 		}
-		if len(page.GetMessages()) == 0 || len(page.Messages) > 100 {
+		scoped := page.ScannedThrough != nil
+		end := page.GetScannedThrough()
+		if len(page.Messages) > 100 || (!scoped && len(page.Messages) == 0) ||
+			scoped && (chat.FirstVisibleMsgId <= 1 || end <= after || end-after > 100) {
 			return errors.New("invalid message revocation page")
 		}
 		for _, change := range page.Messages {
-			if change.GetRevocationSeq() != after+1 || change.GetMsgId() <= 0 || change.GetRevokedAtMs() <= 0 {
+			seq := change.GetRevocationSeq()
+			if seq <= after || scoped && seq > end || !scoped && seq != after+1 || change.GetMsgId() < max(1, chat.FirstVisibleMsgId) || change.GetRevokedAtMs() <= 0 {
 				return errors.New("invalid message revocation sequence")
 			}
-			after++
+			after = seq
+		}
+		if scoped {
+			after = end
 		}
 		for _, change := range page.Messages {
 			applyRevocation(chat, change)

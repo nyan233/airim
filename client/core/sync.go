@@ -259,7 +259,7 @@ func (r *Runtime) syncConversations(ctx context.Context, state *clientpb.Runtime
 	}
 	active := map[string]bool{}
 	for after := ""; ; {
-		page, err := invoke[*messagepb.ListGroupConversationsResponse](ctx, r, "message/ListGroupConversations", &messagepb.ListGroupConversationsRequest{SessionToken: token, AfterGroupId: after, Limit: 50})
+		page, err := invoke[*messagepb.ListGroupConversationsResponse](ctx, r, "message/ListGroupConversations", &messagepb.ListGroupConversationsRequest{SessionToken: token, AfterGroupId: after, Limit: 50, ScopedRevocations: true})
 		if err != nil {
 			return errors.Join(failures, err)
 		}

@@ -536,7 +536,11 @@ export class Core {
       }
       let afterGroupId = ''
       for (;;) {
-        const page = await this.rpc(message.method.listGroupConversations, { afterGroupId, limit: 50 })
+        const page = await this.rpc(message.method.listGroupConversations, {
+          afterGroupId,
+          limit: 50,
+          scopedRevocations: true,
+        })
         targets.push(...page.conversations)
         if (!page.nextGroupId) break
         if (page.nextGroupId <= afterGroupId) throw new Error('群会话分页异常')
@@ -714,18 +718,31 @@ export class Core {
     if (head === undefined || chat.revocationSeq === undefined) return
     let after: bigint = chat.revocationSeq
     while (after < head) {
-      const { messages } = await this.rpc(message.method.checkStatus, {
+      const { messages, scannedThrough } = await this.rpc(message.method.checkStatus, {
         ...target,
         afterRevocationSeq: after,
       })
+      const scoped = scannedThrough !== undefined
       if (
-        !messages.length ||
         messages.length > 100 ||
-        messages.some((m, i) => m.revocationSeq !== after + BigInt(i + 1) || m.msgId <= 0n || m.revokedAtMs <= 0n)
+        (!scoped && !messages.length) ||
+        (scoped && (chat.firstVisibleMsgId <= 1n || scannedThrough <= after || scannedThrough - after > 100n))
       )
-        throw new Error('撤回记录不连续')
+        throw new Error('撤回记录分页异常')
+      let position: bigint = after
+      for (const m of messages) {
+        if (
+          m.msgId <= 0n ||
+          m.msgId < chat.firstVisibleMsgId ||
+          m.revokedAtMs <= 0n ||
+          m.revocationSeq <= position ||
+          (scoped ? m.revocationSeq > scannedThrough : m.revocationSeq !== position + 1n)
+        )
+          throw new Error('撤回记录不连续')
+        position = m.revocationSeq
+      }
       this.applyRevocations(chat, messages)
-      after = messages[messages.length - 1].revocationSeq
+      after = scannedThrough ?? position
       chat.revocationSeq = after
     }
   }
