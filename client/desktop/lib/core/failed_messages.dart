@@ -22,8 +22,6 @@ class FailedSend {
   }) : createdAtMs = createdAtMs ?? Int64.ZERO;
 }
 
-typedef ChatRow = ({msg.Entry entry, FailedSend? failure});
-
 extension FailedMessage on FailedSend {
   bool belongsTo(ConversationState c) =>
       send.peerId == c.peerId && send.groupId == c.groupId;

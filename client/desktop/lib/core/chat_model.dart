@@ -30,6 +30,7 @@ import 'privacy.dart';
 import 'system_notifications.dart';
 
 part 'group_session.dart';
+part 'outbox.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -77,6 +78,7 @@ String messageText(msg.Entry e, AppLocalizations l10n) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  late final outbox = ChatOutbox(this);
   final SystemNotifications? notifications;
   late final MediaTransfers media;
   late final CallController calls;
@@ -372,6 +374,7 @@ class ChatModel extends ChangeNotifier {
     if (loggedIn) profiles['$myId'] = state.session.profile;
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
+    outbox.reconcile();
   }
 
   Future<void> _load(bool directory) async {
@@ -473,6 +476,11 @@ class ChatModel extends ChangeNotifier {
           groupId: f.send.groupId,
         );
         await privacy.decrypt(state, chat, [f.forDisplay(myId)]);
+      }
+      for (final j in outbox.items.toList()) {
+        if (j.entry.kind == msg.Kind.KIND_ENCRYPTED) {
+          await privacy.decrypt(state, j.target, [j.entry]);
+        }
       }
     }
     _notify();
@@ -603,6 +611,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    outbox.reset();
     await notifications?.signOut();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
@@ -685,6 +694,10 @@ class ChatModel extends ChangeNotifier {
       );
     }
     final failedTimes = <String, Int64>{};
+    for (final j in outbox.items) {
+      values.putIfAbsent(j.key, () => j.target);
+      failedTimes[j.key] = j.entry.sentAtMs;
+    }
     for (final f in failedSends) {
       if (f.send.groupId.isNotEmpty &&
           _groupsLoaded &&
@@ -696,7 +709,9 @@ class ChatModel extends ChangeNotifier {
         key,
         () => ConversationState(peerId: f.send.peerId, groupId: f.send.groupId),
       );
-      failedTimes[key] = f.createdAtMs;
+      if ((failedTimes[key] ?? Int64.ZERO) < f.createdAtMs) {
+        failedTimes[key] = f.createdAtMs;
+      }
     }
     final result = values.values.toList();
     Int64 time(ConversationState c) {
@@ -740,23 +755,41 @@ class ChatModel extends ChangeNotifier {
 
   List<ChatRow> chatRows(ConversationState c) {
     final rows = <ChatRow>[];
+    final local = outbox.items
+        .where(
+          (j) => j.target.peerId == c.peerId && j.target.groupId == c.groupId,
+        )
+        .iterator;
+    var hasLocal = local.moveNext();
+    void appendLocal() {
+      final j = local.current;
+      rows.add((entry: j.entry, failure: null, outgoing: j));
+      hasLocal = local.moveNext();
+    }
+
     final failed = failedSends.where((f) => f.belongsTo(c)).iterator;
     var more = failed.moveNext();
     void appendFailure() {
       final f = failed.current;
-      rows.add((entry: f.forDisplay(myId), failure: f));
+      rows.add((entry: f.forDisplay(myId), failure: f, outgoing: null));
       more = failed.moveNext();
     }
 
     // Preserve server sequence order, including when timestamps tie.
     for (final e in messages(c)) {
+      while (hasLocal && local.current.anchor < e.msgId) {
+        appendLocal();
+      }
       while (more && failed.current.createdAtMs < e.sentAtMs) {
         appendFailure();
       }
-      rows.add((entry: e, failure: null));
+      rows.add((entry: e, failure: null, outgoing: null));
     }
     while (more) {
       appendFailure();
+    }
+    while (hasLocal) {
+      appendLocal();
     }
     return rows;
   }
@@ -832,23 +865,24 @@ class ChatModel extends ChangeNotifier {
     String clientMsgId, {
     Set<String>? encryptedDevices,
   }) async {
-    await submit(
-      encryptedDevices != null
-          ? await privacy.seal(
-              state,
-              c.peerId,
-              clientMsgId,
-              text,
-              encryptedDevices,
-            )
-          : msg.SendRequest(
-              peerId: c.peerId,
-              groupId: c.groupId,
-              clientMsgId: clientMsgId,
-              kind: msg.Kind.KIND_TEXT,
-              content: msg.MessageContent(text: msg.TextContent(text: text)),
-            ),
-    );
+    final token = state.session.sessionToken;
+    final request = encryptedDevices != null
+        ? await privacy.seal(
+            state,
+            c.peerId,
+            clientMsgId,
+            text,
+            encryptedDevices,
+          )
+        : msg.SendRequest(
+            peerId: c.peerId,
+            groupId: c.groupId,
+            clientMsgId: clientMsgId,
+            kind: msg.Kind.KIND_TEXT,
+            content: msg.MessageContent(text: msg.TextContent(text: text)),
+          );
+    _checkSession(token);
+    await submit(request..sessionToken = token);
   }
 
   final _sending = <(Int64, Int64, String, String)>{};
@@ -959,6 +993,7 @@ class ChatModel extends ChangeNotifier {
     String id,
     Set<String>? devices,
   ) async {
+    final token = state.session.sessionToken;
     final request = devices == null
         ? msg.SendRequest(
             peerId: c.peerId,
@@ -978,7 +1013,8 @@ class ChatModel extends ChangeNotifier {
             resourceIds: [attachment.resourceId],
             mediaPayload: true,
           );
-    await submit(request);
+    _checkSession(token);
+    await submit(request..sessionToken = token);
   }
 
   Future<void> sendLink(
@@ -987,6 +1023,7 @@ class ChatModel extends ChangeNotifier {
     String id,
     Set<String>? devices,
   ) async {
+    final token = state.session.sessionToken;
     final privateLink = link.deepCopy();
     if (privateLink.logoPng.length > 1024) privateLink.clearLogoPng();
     final request = devices == null
@@ -1009,7 +1046,8 @@ class ChatModel extends ChangeNotifier {
             devices,
             mediaPayload: true,
           );
-    await submit(request);
+    _checkSession(token);
+    await submit(request..sessionToken = token);
   }
 
   Future<void>? _syncing;
@@ -1326,6 +1364,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> shutdown() async {
+    outbox.reset();
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
@@ -1337,6 +1376,7 @@ class ChatModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    outbox.reset();
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
