@@ -51,7 +51,9 @@ func (s *Server) change(ctx context.Context, action string, req changeRequest, o
 		}
 		receipt = &model.Action{Key: memberKey(id, actor) + ":" + rid, Fingerprint: fmt.Sprintf("%s:%x", action, sha256.Sum256(data))}
 	}
+	var revision int64
 	err = s.db.Transact(ctx, false, func(tx *db.Tx) error {
+		revision = 0
 		proto.Reset(out)
 		me, err := member(ctx, tx, id, actor)
 		if err != nil {
@@ -89,6 +91,7 @@ func (s *Server) change(ctx context.Context, action string, req changeRequest, o
 		if err := apply(tx, g, me); err != nil {
 			return err
 		}
+		revision = g.Revision
 		if _, err = tx.Update(ctx, g, db.Set{"revision": g.Revision}, eq("id", id)); err != nil {
 			return err
 		}
@@ -104,6 +107,12 @@ func (s *Server) change(ctx context.Context, action string, req changeRequest, o
 	})
 	if err == nil {
 		s.scheduleRefresh()
+		if revision > 0 && action == "update" {
+			select {
+			case s.profileChanges <- &pb.Group{GroupId: id, Revision: revision}:
+			default:
+			}
+		}
 	}
 	return err
 }

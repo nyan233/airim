@@ -213,6 +213,23 @@ class ChatModel extends ChangeNotifier {
       }
       if (event.kind == EventKind.DISCONNECTED) online = false;
       if (event.kind == EventKind.NOTIFICATION &&
+          event.notification.eventType == 'group.profile.changed') {
+        try {
+          final change = group.Group.fromBuffer(event.notification.payload);
+          final previous = room(change.groupId);
+          if (previous != null && change.revision > previous.revision) {
+            unawaited(
+              run(() async {
+                await roomInfo(change.groupId);
+              }),
+            );
+          }
+        } on InvalidProtocolBufferException {
+          // The next directory refresh also reconciles profile versions.
+        }
+        return;
+      }
+      if (event.kind == EventKind.NOTIFICATION &&
           event.notification.eventType == 'syspush.test') {
         notifications?.realtime(this, event);
         return;

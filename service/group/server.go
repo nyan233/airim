@@ -31,13 +31,14 @@ var groupID = regexp.MustCompile("^g_[a-f0-9]{32}$")
 var requestID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
-	db          *db.ORM
-	users       *user.Client
-	messages    *message.Client
-	media       *media.Client
-	mqtt        *mqtt.Client
-	wake        chan struct{}
-	directLimit int64
+	profileChanges chan *pb.Group
+	db             *db.ORM
+	users          *user.Client
+	messages       *message.Client
+	media          *media.Client
+	mqtt           *mqtt.Client
+	wake           chan struct{}
+	directLimit    int64
 
 	directTargets, subscriptionTargets, pagedTargets, directMembers atomic.Uint64
 }
@@ -59,7 +60,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			return nil, fmt.Errorf("AIRIM_GROUP_DIRECT_LIMIT must be between 1 and 100")
 		}
 	}
-	s := &Server{messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")), media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")), directLimit: limit, db: orm, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), wake: make(chan struct{}, 1), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
+	s := &Server{profileChanges: make(chan *pb.Group, 128), messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")), media: media.NewClient(os.Getenv("AIRIM_MEDIA_ADDR")), directLimit: limit, db: orm, mqtt: mqtt.NewClient(os.Getenv("AIRIM_MQTT_ADDR")), wake: make(chan struct{}, 1), users: user.NewClient(os.Getenv("AIRIM_USER_ADDR"))}
 	err = s.db.Migrate(ctx,
 		`CREATE TABLE IF NOT EXISTS groups_info (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
 			owner_id INTEGER NOT NULL, member_count INTEGER NOT NULL, muted BOOLEAN NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL)`,

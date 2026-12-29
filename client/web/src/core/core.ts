@@ -20,7 +20,7 @@ import {
 import {
   contact, NotificationHintSchema as ContactHintSchema, State, type Contact,
 } from '../generated/contact/api_pb'
-import { group } from '../generated/group/api_pb'
+import { group, GroupSchema } from '../generated/group/api_pb'
 import {
   ErrorCode as MessageError,
   Kind,
@@ -84,6 +84,7 @@ export class Core {
   onTemporary?: () => void
   onConnection?: (online: boolean) => void
   onGroups?: () => void
+  onGroupProfile?: (id:string,revision:bigint)=>void
   onError?: (error: unknown) => void
   onFailed?: (pending: PendingSend, error: unknown) => void
 
@@ -188,6 +189,11 @@ export class Core {
             if (request) this.onNotice?.({ kind: 'contact.requested', contact: request, eventId })
           }).catch(this.onError)
         }
+        if (eventType === 'group.profile.changed') {
+          const {groupId,revision}=fromBinary(GroupSchema,payload)
+          this.onGroupProfile?.(groupId,revision)
+          return
+        }
         if (eventType === 'group.membership.changed') {
           this.onGroups?.()
           void this.sync().catch(this.onError)
@@ -227,7 +233,7 @@ export class Core {
         }
       },
     )
-    const timer = setInterval(refresh, 60000)
+    const timer = setInterval(()=>{this.onGroups?.();refresh()}, 60000)
     this.signal.addEventListener(
       'abort',
       () => {

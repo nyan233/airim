@@ -116,6 +116,12 @@ export class LiveSession {
       if (online) this.core.onGroups?.()
     }
     this.core.onGroups = () => void this.groups().catch(this.report)
+    this.core.onGroupProfile=(id,version)=>{
+      const chat=this.state.chats.find(c=>c.groupId===id)
+      if(chat && version>(chat.group?.revision??0n)){
+        void this.groupActions.load(chat).then(()=>this.groupActions.avatar(chat)).catch(this.report)
+      }
+    }
     this.core.onError = this.report
     this.core.onFailed = (pending, error) => {
       const chat = this.state.chats.find((c) => c.id === chatId(pending))

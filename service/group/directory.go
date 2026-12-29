@@ -135,7 +135,11 @@ func (s *Server) LookupMembers(ctx context.Context, r *pb.LookupRequest) (*pb.Me
 	if err != nil {
 		return nil, err
 	}
-	return s.lookup(ctx, r.GetGroupId(), uid, r.GetUserIds(), false)
+	res, err := s.lookup(ctx, r.GetGroupId(), uid, r.GetUserIds(), false)
+	if err == nil && len(r.UserIds) == 1 {
+		s.enrich(ctx, res)
+	}
+	return res, err
 }
 func (s *Server) ResolveMentions(ctx context.Context, r *pb.MentionRequest) (*pb.MembersResponse, error) {
 	if rpc.HeadersFromContext(ctx).FromService != "message" {

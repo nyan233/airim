@@ -18,6 +18,7 @@ func main() {
 		defer cancel()
 		go server.RefreshSubscriptions(ctx)
 		go server.BackfillCards(ctx)
+		go server.NotifyProfiles(ctx)
 		return service.Serve(ctx, server)
 	})
 }
