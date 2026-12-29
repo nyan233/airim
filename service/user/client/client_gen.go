@@ -136,6 +136,14 @@ func (c *Client) AllowedPeers(ctx context.Context, req *pb.AllowedPeersRequest) 
 	return response, nil
 }
 
+func (c *Client) BatchGetPublicProfiles(ctx context.Context, req *pb.BatchProfilesRequest) (*pb.BatchProfilesResponse, error) {
+	response := new(pb.BatchProfilesResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "user", "BatchGetPublicProfiles", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetProfile(ctx context.Context, req *pb.GetProfileRequest) (*pb.ProfileResponse, error) {
 	response := new(pb.ProfileResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "user", "GetProfile", req, response, c.codec); err != nil {

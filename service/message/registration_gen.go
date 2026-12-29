@@ -47,6 +47,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ListBlocks", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "CancelStream", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "GetBotVisibleMessage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
+			{Name: "GetGroupJoinBoundary", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "GetConversationBoundary", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Send", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
 			{Name: "Revoke", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 500, Burst: 500},
@@ -99,6 +100,11 @@ func (m *rpcHandlers) CancelStream(ctx *lrpcctx.Context, req *pb.MessageRequest)
 
 func (m *rpcHandlers) GetBotVisibleMessage(ctx *lrpcctx.Context, req *pb.BotEvent) (*pb.MessageResponse, error) {
 	response, err := m.server.GetBotVisibleMessage(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetGroupJoinBoundary(ctx *lrpcctx.Context, req *pb.GroupBoundaryRequest) (*pb.BoundaryResponse, error) {
+	response, err := m.server.GetGroupJoinBoundary(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

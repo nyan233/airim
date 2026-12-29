@@ -14,6 +14,8 @@ import (
 	"github.com/nyan233/airim/infra/rpc"
 	storage "github.com/nyan233/airim/infra/service/storage/client"
 	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
+	group "github.com/nyan233/airim/service/group/client"
+	gp "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
 	message "github.com/nyan233/airim/service/message/client"
@@ -31,12 +33,15 @@ var resourceID = regexp.MustCompile("^a_[a-f0-9]{32}$")
 var uploadID = regexp.MustCompile("^[A-Za-z0-9_.-]{8,100}$")
 
 type Server struct {
-	verifyQueue              chan string
-	stopWorkers              context.CancelFunc
-	workers                  sync.WaitGroup
-	db                       *db.ORM
-	users                    *user.Client
-	messages                 *message.Client
+	verifyQueue chan string
+	stopWorkers context.CancelFunc
+	workers     sync.WaitGroup
+	db          *db.ORM
+	users       *user.Client
+	messages    *message.Client
+	groups      interface {
+		CheckAccess(context.Context, *gp.AccessRequest) (*gp.AccessResponse, error)
+	}
 	timeline                 *timeline.Client
 	cipher                   cipher.AEAD
 	storage                  storeClient
@@ -64,7 +69,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 		db:       orm,
 		users:    user.NewClient(os.Getenv("AIRIM_USER_ADDR")),
 		timeline: timeline.NewClient(os.Getenv("AIRIM_TIMELINE_ADDR")),
-		messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
+		groups:   group.NewClient(os.Getenv("AIRIM_GROUP_ADDR")), messages: message.NewClient(os.Getenv("AIRIM_MESSAGE_ADDR")),
 	}
 	if err = s.configureStorage(); err != nil {
 		return nil, err
@@ -80,6 +85,7 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
  file_sha256 TEXT NOT NULL,cover_file_id TEXT NOT NULL,thumbnail_url TEXT NOT NULL,
  duration INTEGER NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,next_check_at INTEGER NOT NULL,
  upload_deadline INTEGER NOT NULL)`,
+		`ALTER TABLE media_files ADD COLUMN IF NOT EXISTS avatar_group_id TEXT NOT NULL DEFAULT ''`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_operation ON media_files(owner_id,request_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_file_upload ON media_files(upload_id) WHERE upload_id<>''`,
 		`CREATE INDEX IF NOT EXISTS media_pending ON media_files(next_check_at) WHERE next_check_at>0`)
@@ -150,6 +156,26 @@ func (s *Server) readable(ctx context.Context, req *pb.DownloadRequest) (*model.
 	// A scoped read must always satisfy its source's current policy, even
 	// when the viewer originally uploaded the asset.
 	hasMessage := req.PeerId != 0 || req.GroupId != "" || req.MsgId != 0
+	if req.AvatarGroupId != "" {
+		if hasMessage || req.PostId != "" || req.AvatarUserId != 0 || req.ParentFileId != "" {
+			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "mixed group avatar context")
+		}
+		g, err := s.groups.CheckAccess(ctx, &gp.AccessRequest{GroupId: req.AvatarGroupId, UserId: user})
+		if err != nil {
+			return nil, err
+		}
+		if !g.CanRead || g.AvatarFileId != req.ResourceId {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group avatar changed")
+		}
+		row, err := findAsset(ctx, s.db, req.ResourceId)
+		if err != nil {
+			return nil, err
+		}
+		if !row.Ready || row.Purpose != "group_avatar" || row.AvatarGroupId != req.AvatarGroupId {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "invalid group avatar")
+		}
+		return row, nil
+	}
 	if req.ParentFileId != "" {
 		parent, err := s.readable(ctx, &pb.DownloadRequest{SessionToken: req.SessionToken, ResourceId: req.ParentFileId, PostId: req.PostId, PeerId: req.PeerId, GroupId: req.GroupId, MsgId: req.MsgId})
 		if err != nil {
@@ -210,6 +236,9 @@ func (s *Server) readable(ctx context.Context, req *pb.DownloadRequest) (*model.
 	if err != nil {
 		return nil, err
 	}
+	if row.Purpose == "group_avatar" {
+		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group avatar context required")
+	}
 	if req.AvatarUserId == 0 && !hasMessage && req.PostId == "" && row.OwnerId != user {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "media access denied")
 	}
@@ -229,7 +258,7 @@ func (s *Server) Get(ctx context.Context, req *pb.DownloadRequest) (*pb.AssetRes
 
 func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentRequest) (*pb.AssetResponse, error) {
 	caller := rpc.HeadersFromContext(ctx).FromService
-	if caller != "message" && caller != "timeline" && caller != "user" {
+	if caller != "message" && caller != "timeline" && caller != "user" && caller != "group" {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "internal method")
 	}
 	row, err := findAsset(ctx, s.db, req.GetResourceId())
@@ -239,7 +268,11 @@ func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentReq
 	if row.OwnerId != req.GetUserId() {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "attachment owner required")
 	}
-	if (caller == "user" && row.Purpose != "avatar" && row.Purpose != "profile_background") || (caller != "user" && row.Purpose != "file") {
+	if caller == "group" {
+		if req.AvatarGroupId == "" || req.AvatarGroupId != row.AvatarGroupId || row.Purpose != "group_avatar" {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group avatar mismatch")
+		}
+	} else if (caller == "user" && row.Purpose != "avatar" && row.Purpose != "profile_background") || (caller != "user" && row.Purpose != "file") {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "file purpose mismatch")
 	}
 	if !row.Ready {

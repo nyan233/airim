@@ -36,6 +36,22 @@ service group {
   rpc ListMyGroups(ListMyGroupsRequest) returns (GroupsResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
   }
+  rpc SearchMembers(SearchMembersRequest) returns (MembersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "directory.go";
+  }
+  rpc LookupMembers(LookupRequest) returns (MembersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "directory.go";
+  }
+  rpc SetMyCard(CardRequest) returns (MemberResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "directory.go";
+  }
+  rpc ResolveMentions(MentionRequest) returns (MembersResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
+    option (airim.impl_file) = "directory.go";
+  }
   rpc CheckAccess(AccessRequest) returns (AccessResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
   }
@@ -60,6 +76,9 @@ enum ErrorCode {
   GROUP_FORBIDDEN = 10001;
   GROUP_NOT_FOUND = 10002;
   GROUP_FULL = 10003;
+  GROUP_VERSION_CONFLICT = 10004;
+  GROUP_MENTION_TARGET_INVALID = 10005;
+  GROUP_REQUEST_CONFLICT = 10006;
 }
 
 enum Role { ROLE_UNSPECIFIED = 0; ROLE_MEMBER = 1; ROLE_ADMIN = 2; ROLE_OWNER = 3; }
@@ -70,40 +89,71 @@ message Group {
   int64 owner_id = 4;
   int64 member_count = 5;
   bool muted = 6;
+  Member self = 7;
+  int64 revision = 8;
+  int64 profile_version = 9;
+  string avatar_file_id = 10;
+  optional uint32 new_member_history_limit = 11;
+  bool can_send = 12;
 }
-message Member { int64 user_id = 1; Role role = 2; bool muted = 3; }
-message CreateRequest { string session_token = 1; string name = 2; string description = 3; string request_id = 4; }
+message Member {
+  int64 user_id = 1; Role role = 2; bool muted = 3;
+  string card = 4;
+  string name = 5;
+  string avatar_url = 6;
+  bool is_bot = 7;
+  int64 version = 8;
+  int64 joined_revision = 9;
+  int64 joined_after_msg_id = 10;
+  int64 first_visible_msg_id = 11;
+}
+message CreateRequest { string session_token = 1; string name = 2; string description = 3; string request_id = 4; optional uint32 new_member_history_limit = 5; }
 message GroupRequest { string session_token = 1; string group_id = 2; }
 message UpdateRequest {
   string session_token = 1; string group_id = 2;
   optional string name = 3;
   optional string description = 4;
+  optional string avatar_file_id = 8;
+  optional uint32 new_member_history_limit = 9;
   optional bool muted = 5;
+  string request_id = 6;
+  optional int64 expected_version = 7;
 }
 message GroupResponse { airim.common.Status status = 1; Group group = 2; }
-message MemberRequest { string session_token = 1; string group_id = 2; int64 user_id = 3; }
+message MemberRequest { string session_token = 1; string group_id = 2; int64 user_id = 3; string request_id = 4; optional int64 expected_version = 5; optional uint32 expected_history_limit = 6; }
 message SetMemberRequest {
   string session_token = 1; string group_id = 2; int64 user_id = 3;
   optional Role role = 4;
   optional bool muted = 5;
+  string request_id = 6;
+  optional int64 expected_version = 7;
 }
 message MemberResponse { airim.common.Status status = 1; Member member = 2; }
 message ListMembersRequest { string session_token = 1; string group_id = 2; int64 after_user_id = 3; uint32 limit = 4; }
-message MembersResponse { airim.common.Status status = 1; repeated Member members = 2; int64 next_user_id = 3; }
+message MembersResponse { airim.common.Status status = 1; repeated Member members = 2; int64 next_user_id = 3; int64 revision = 4; }
 message ListMyGroupsRequest { string session_token = 1; string after_group_id = 2; uint32 limit = 3; }
 message GroupsResponse { airim.common.Status status = 1; repeated Group groups = 2; string next_group_id = 3; }
 message AccessRequest { string group_id = 1; int64 user_id = 2; }
-message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; string group_name = 5; }
+message AccessResponse { airim.common.Status status = 1; bool can_read = 2; bool can_send = 3; Role role = 4; string group_name = 5; Member self = 6; string avatar_file_id = 7; }
 message PushTargetsRequest { repeated string group_ids = 1; }
 message PushTarget {
   bool subscription = 1;
   repeated int64 user_ids = 2;
   // During promotion the roster may exceed one batch. Read it via ListDeliveryMembers.
   bool paginated = 3;
+  map<int64, int64> joined_after = 4;
 }
 message PushTargetsResponse {
   airim.common.Status status = 1;
   map<string, PushTarget> groups = 2;
 }
 message DeliveryRequest { string group_id = 1; int64 after_user_id = 2; uint32 limit = 3; }
-message DeliveryResponse { airim.common.Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; }
+message DeliveryResponse { airim.common.Status status = 1; repeated int64 user_ids = 2; int64 next_user_id = 3; map<int64, int64> joined_after = 4; }
+
+message SearchMembersRequest {
+  string session_token = 1; string group_id = 2; string query = 3;
+  int64 after_user_id = 4; uint32 limit = 5; optional Role role = 6; optional bool muted = 7;
+}
+message LookupRequest { string session_token = 1; string group_id = 2; repeated int64 user_ids = 3; }
+message CardRequest { string session_token = 1; string group_id = 2; string card = 3; string request_id = 4; optional int64 expected_version = 5; }
+message MentionRequest { string group_id = 1; int64 sender_id = 2; repeated int64 user_ids = 3; }

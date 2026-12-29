@@ -542,6 +542,7 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     $core.String? fileSha256,
     $core.String? coverFileId,
     $fixnum.Int64? duration,
+    $core.String? avatarGroupId,
   }) {
     final result = BeginUploadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -554,6 +555,7 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     if (fileSha256 != null) result.fileSha256 = fileSha256;
     if (coverFileId != null) result.coverFileId = coverFileId;
     if (duration != null) result.duration = duration;
+    if (avatarGroupId != null) result.avatarGroupId = avatarGroupId;
     return result;
   }
 
@@ -580,6 +582,7 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'fileSha256')
     ..aOS(9, _omitFieldNames ? '' : 'coverFileId')
     ..aInt64(10, _omitFieldNames ? '' : 'duration')
+    ..aOS(11, _omitFieldNames ? '' : 'avatarGroupId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -693,6 +696,15 @@ class BeginUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasDuration() => $_has(9);
   @$pb.TagNumber(10)
   void clearDuration() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get avatarGroupId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set avatarGroupId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAvatarGroupId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearAvatarGroupId() => $_clearField(11);
 }
 
 /// Client core frame operations stay local. Only grants and confirmation use RPC.
@@ -1047,6 +1059,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     $core.String? postId,
     $fixnum.Int64? avatarUserId,
     $core.String? parentFileId,
+    $core.String? avatarGroupId,
   }) {
     final result = DownloadRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -1057,6 +1070,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     if (postId != null) result.postId = postId;
     if (avatarUserId != null) result.avatarUserId = avatarUserId;
     if (parentFileId != null) result.parentFileId = parentFileId;
+    if (avatarGroupId != null) result.avatarGroupId = avatarGroupId;
     return result;
   }
 
@@ -1081,6 +1095,7 @@ class DownloadRequest extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'postId')
     ..aInt64(7, _omitFieldNames ? '' : 'avatarUserId')
     ..aOS(8, _omitFieldNames ? '' : 'parentFileId')
+    ..aOS(9, _omitFieldNames ? '' : 'avatarGroupId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1176,6 +1191,15 @@ class DownloadRequest extends $pb.GeneratedMessage {
   $core.bool hasParentFileId() => $_has(7);
   @$pb.TagNumber(8)
   void clearParentFileId() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get avatarGroupId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set avatarGroupId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAvatarGroupId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAvatarGroupId() => $_clearField(9);
 }
 
 class DownloadChunkRequest extends $pb.GeneratedMessage {

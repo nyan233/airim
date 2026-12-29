@@ -36,6 +36,7 @@ const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login AC
 /avatar PNG_OR_GIF    /send FILE    /save MESSAGE_ID NEW_FILE
 /tl help    /tl feed    /tl inbox    /tl text TEXT
 /newgroup NAME    /invite USER_ID    /group GROUP_ID
+In groups, enter @ or @?NAME to list members, then use the printed @{ID} in a message.
 /bots [SEARCH]    /mybots [group]    /bot-use USERNAME [group]
 /bot-add ID MODE [send] [group]    /bot-invite CODE [MODE] [send] [group]
 /bot-mode MODE [send]    /bot-remove    /at TEXT    /stop MESSAGE_ID
@@ -56,6 +57,7 @@ func (c conversation) String() string {
 }
 
 type terminal struct {
+	choices    mentionChoices
 	startupBot string
 	bot        *botpb.Installation
 	stream     func(string, string)
@@ -201,11 +203,15 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		if t.chat == (conversation{}) {
 			return errors.New("select a chat with /peer USER_ID or /group GROUP_ID")
 		}
+		if t.chat.group != "" && (line == "@" || strings.HasPrefix(line, "@?")) {
+			return t.findMentions(ctx, strings.TrimPrefix(strings.TrimPrefix(line, "@"), "?"))
+		}
 		request := &messagepb.SendRequest{
 			PeerId: t.chat.peer, GroupId: t.chat.group,
 			Kind:    messagepb.Kind_KIND_TEXT,
 			Content: &messagepb.MessageContent{Body: &messagepb.MessageContent_Text{Text: &messagepb.TextContent{Text: line}}},
 		}
+		t.bindMentions(request, line)
 		entry, err := t.runtime.SendMessage(ctx, request)
 		if err != nil {
 			return err
@@ -579,6 +585,14 @@ func (t *terminal) entryLine(chat conversation, entry *messagepb.Entry) string {
 			plain.WriteString(node.Text)
 		}
 		content = plain.String()
+		if chat.group != "" && t.owner > 0 && entry.SenderId != t.owner && rich.MentionRevision > 0 {
+			for _, n := range rich.Nodes {
+				if n.MentionUserId == t.owner {
+					content = "[@me] " + content
+					break
+				}
+			}
+		}
 	}
 	if card := entry.GetContent().GetContactCard(); card != nil {
 		content = "[个人名片] " + card.UserName

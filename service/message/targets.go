@@ -12,10 +12,11 @@ import (
 )
 
 type conversationTarget struct {
-	owner, peer      int64
-	group, groupName string
-	device           string
-	canSend          bool
+	owner, peer                               int64
+	group, groupName                          string
+	device                                    string
+	canSend                                   bool
+	firstVisible, joinedAfter, joinedRevision int64
 }
 
 type targetRequest interface {
@@ -47,7 +48,7 @@ func (s *Server) target(ctx context.Context, req targetRequest) (conversationTar
 	if !access.CanRead {
 		return t, reject(pb.ErrorCode_MESSAGE_FORBIDDEN, "group membership required")
 	}
-	return conversationTarget{owner: identity.UserId, group: req.GetGroupId(), device: identity.DeviceId, canSend: access.CanSend, groupName: access.GroupName}, nil
+	return conversationTarget{owner: identity.UserId, group: req.GetGroupId(), device: identity.DeviceId, canSend: access.CanSend, firstVisible: access.Self.GetFirstVisibleMsgId(), joinedAfter: access.Self.GetJoinedAfterMsgId(), joinedRevision: access.Self.GetJoinedRevision(), groupName: access.GroupName}, nil
 }
 
 type stream struct{ id, latest int64 }
@@ -142,7 +143,7 @@ func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupCo
 	res := &pb.ListGroupConversationsResponse{NextGroupId: page.NextGroupId}
 	byGroup := make(map[string]*pb.Conversation, len(page.Groups))
 	for _, group := range page.Groups {
-		entry := &pb.Conversation{GroupId: group.GroupId, OwnRead: &pb.ReadState{}, LatestRevocationSeq: proto.Int64(0)}
+		entry := &pb.Conversation{GroupId: group.GroupId, JoinedRevision: group.Self.GetJoinedRevision(), FirstVisibleMsgId: group.Self.GetFirstVisibleMsgId(), JoinedAfterMsgId: group.Self.GetJoinedAfterMsgId(), OwnRead: &pb.ReadState{}, LatestRevocationSeq: proto.Int64(0)}
 		byGroup[group.GroupId] = entry
 		res.Conversations = append(res.Conversations, entry)
 	}
@@ -157,7 +158,19 @@ func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupCo
 			entry.LatestMsgId = row.LatestMsgId
 			byID[-row.Id] = entry
 		}
-		return loadProgress(ctx, tx, identity.UserId, identity.DeviceId, byID)
+		if err := loadProgress(ctx, tx, identity.UserId, identity.DeviceId, byID); err != nil {
+			return err
+		}
+		for _, c := range byID {
+			c.OwnRead = mergeRead(c.OwnRead, nil, c.JoinedAfterMsgId)
+			c.SyncedThrough = max(c.SyncedThrough, c.FirstVisibleMsgId-1)
+			// Older clients expect contiguous item sequences and cannot
+			// advance over a fully filtered page.
+			if c.FirstVisibleMsgId > 1 && !req.ScopedRevocations {
+				c.LatestRevocationSeq = nil
+			}
+		}
+		return nil
 	})
 	return res, err
 }
@@ -171,6 +184,9 @@ func (s *Server) AuthorizeMedia(ctx context.Context, req *pb.AuthorizeMediaReque
 		return nil, err
 	}
 	res := &pb.AuthorizeMediaResponse{}
+	if req.MsgId < t.firstVisible {
+		return res, nil
+	}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
 		c, err := t.find(ctx, tx)
 		if err != nil || c == nil {

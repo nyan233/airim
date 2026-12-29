@@ -29,6 +29,7 @@ type Asset struct {
 	Height         int64
 	NextCheckAt    int64
 	UploadDeadline int64
+	AvatarGroupId  string
 }
 
 var tableForAsset = database.Table{
@@ -56,6 +57,7 @@ var tableForAsset = database.Table{
 		{Name: "height", Field: "Height", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "next_check_at", Field: "NextCheckAt", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 		{Name: "upload_deadline", Field: "UploadDeadline", Type: "INTEGER", PrimaryKey: false, AutoIncrement: false, Nullable: false},
+		{Name: "avatar_group_id", Field: "AvatarGroupId", Type: "TEXT", PrimaryKey: false, AutoIncrement: false, Nullable: false},
 	},
 	Indexes: []database.Index{
 		{Name: "media_upload_operation", Columns: []string{"owner_id", "request_id"}, Unique: true},

@@ -126,6 +126,9 @@ extension ErrorMessages on AppLocalizations {
         group.ErrorCode.GROUP_FORBIDDEN => groupDenied,
         group.ErrorCode.GROUP_NOT_FOUND => groupMissing,
         group.ErrorCode.GROUP_FULL => groupFull,
+        group.ErrorCode.GROUP_VERSION_CONFLICT => roomChanged,
+        group.ErrorCode.GROUP_MENTION_TARGET_INVALID => roomGone,
+        group.ErrorCode.GROUP_REQUEST_CONFLICT => roomBadId,
         _ => unknown,
       },
       'message' => switch (msg.ErrorCode.valueOf(error.code)) {

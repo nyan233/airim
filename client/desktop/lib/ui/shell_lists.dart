@@ -11,6 +11,7 @@ import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'contact_profile.dart';
 import 'theme.dart';
+import 'group_details.dart';
 import 'timeline.dart';
 
 class ShellSearch extends StatelessWidget {
@@ -454,14 +455,16 @@ class _ShellConversationListState extends State<ShellConversationList> {
               ),
               child: Row(
                 children: [
-                  Avatar(
-                    m.title(c, context.l10n),
-                    group: c.groupId.isNotEmpty,
-                    size: mobile ? 54 : 36,
-                    url:
-                        m.profiles['${c.peerId}']?.avatarUrl ??
-                        greeting?.avatarUrl,
-                  ),
+                  if (c.groupId.isNotEmpty)
+                    RoomAvatar(m, c.groupId, size: mobile ? 54 : 36)
+                  else
+                    Avatar(
+                      m.title(c, context.l10n),
+                      size: mobile ? 54 : 36,
+                      url:
+                          m.profiles['${c.peerId}']?.avatarUrl ??
+                          greeting?.avatarUrl,
+                    ),
                   SizedBox(width: mobile ? 12 : 10),
                   Expanded(
                     child: Column(
@@ -522,6 +525,14 @@ class _ShellConversationListState extends State<ShellConversationList> {
                         SizedBox(height: mobile ? 6 : 2),
                         Row(
                           children: [
+                            if (m.mentionsFor(c).isNotEmpty)
+                              Text(
+                                '[${context.l10n.roomMentionMe}] ',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 12,
+                                ),
+                              ),
                             if (hasDraft)
                               Text(
                                 '${context.l10n.draftLabel} ',
@@ -714,12 +725,13 @@ class ShellContactList extends StatelessWidget {
         onTap: c.groupId.isNotEmpty || m.profiles['${c.peerId}']?.isBot == true
             ? null
             : () => viewProfile(context, c.peerId),
-        child: Avatar(
-          m.title(c, context.l10n),
-          group: c.groupId.isNotEmpty,
-          size: mobile ? 48 : 44,
-          url: m.profiles['${c.peerId}']?.avatarUrl,
-        ),
+        child: c.groupId.isNotEmpty
+            ? RoomAvatar(m, c.groupId, size: mobile ? 48 : 44)
+            : Avatar(
+                m.title(c, context.l10n),
+                size: mobile ? 48 : 44,
+                url: m.profiles['${c.peerId}']?.avatarUrl,
+              ),
       ),
       title: Text(
         m.title(c, context.l10n),

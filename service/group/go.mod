@@ -22,6 +22,8 @@ require (
 	github.com/lafikl/consistent v0.0.0-20220512074542-bdd3606bfc3e // indirect
 	github.com/minio/blake2b-simd v0.0.0-20160723061019-3f5f724cb5b1 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
+	github.com/nyan233/airim/service/media v0.0.0
+	github.com/nyan233/airim/service/message v0.0.0
 	github.com/nyan233/ddio v0.3.1 // indirect
 	github.com/nyan233/jjs-go v0.0.0-20261124175705-bdd2556bfda1 // indirect
 	github.com/pelletier/go-toml/v2 v2.3.1 // indirect
@@ -41,3 +43,7 @@ require (
 replace github.com/nyan233/airim/infra => ../../infra
 
 replace github.com/nyan233/airim/service/user => ../user
+
+replace github.com/nyan233/airim/service/message => ../message
+
+replace github.com/nyan233/airim/service/media => ../media

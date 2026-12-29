@@ -56,6 +56,9 @@ func priorSend(ctx context.Context, tx *db.Tx, conversation *stream, t conversat
 	if row == nil || err != nil {
 		return nil, err
 	}
+	if row.MsgId < t.firstVisible {
+		return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
+	}
 	if row.Fingerprint != fingerprint {
 		return nil, reject(pb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT, "client_msg_id was used for different content")
 	}
@@ -99,6 +102,10 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 
 func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendRequest, bot *pb.BotSendRequest) (*pb.MessageResponse, error) {
 	multi := bot.GetMultiBlock()
+	if req.GetContent().GetRichText() != nil {
+		req = proto.Clone(req).(*pb.SendRequest)
+		req.Content.GetRichText().MentionRevision = 0
+	}
 	data, err := encodeContent(req, multi)
 	if err != nil {
 		return nil, err
@@ -152,7 +159,12 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		return nil, err
 	}
 	content := req.Content
-	if req.Kind == pb.Kind_KIND_FILE {
+	// Preserve the original retry fingerprint, but store the server's
+	// canonical labels and membership snapshot in the shared payload.
+	if proto.Size(content) > 12<<10 {
+		return nil, invalidContent("message too large")
+	}
+	if req.Kind == pb.Kind_KIND_FILE || req.Kind == pb.Kind_KIND_RICH_TEXT {
 		data, err = proto.Marshal(content)
 		if err != nil {
 			return nil, err
@@ -247,6 +259,9 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 	}
 	if req.GetMsgId() <= 0 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid msg_id")
+	}
+	if req.MsgId < t.firstVisible {
+		return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
 	}
 	notifyBot := s.revokeMayReachBot(ctx, t)
 	var event *pb.BotEvent

@@ -54,3 +54,6 @@ func (r *PushTargetsResponse) RPCError() error      { return r.GetStatus().RPCEr
 func (r *PushTargetsResponse) SetStatus(s *Status)  { r.Status = s }
 func (r *ResolvedPushEndpoint) RPCError() error     { return r.GetStatus().RPCError() }
 func (r *ResolvedPushEndpoint) SetStatus(s *Status) { r.Status = s }
+
+func (r *BatchProfilesResponse) RPCError() error     { return r.GetStatus().RPCError() }
+func (r *BatchProfilesResponse) SetStatus(s *Status) { r.Status = s }

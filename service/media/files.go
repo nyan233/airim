@@ -293,6 +293,9 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 	if e != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 32768 || cfg.Height > 32768 || int64(cfg.Width)*int64(cfg.Height) > 25_000_000 {
 		return nil, badFile
 	}
+	if r.Purpose == "group_avatar" && (cfg.Width != 1024 || cfg.Height != 1024 || int64(len(head)) < r.Size) {
+		return nil, badFile
+	}
 	r.Width = int64(cfg.Width)
 	r.Height = int64(cfg.Height)
 	if r.Purpose == "profile_background" && (cfg.Width > 1500 || cfg.Width*2 != cfg.Height*5) {
@@ -304,6 +307,10 @@ func (s *Server) inspect(ctx context.Context, r *model.Asset, link string) ([]by
 	img, _, e := image.Decode(bytes.NewReader(head))
 	if e != nil {
 		return nil, badFile
+	}
+	// Group avatars are membership scoped. Never create a public thumbnail.
+	if r.Purpose == "group_avatar" {
+		return nil, nil
 	}
 	return previewFor(r.Purpose).jpeg(img), nil
 }

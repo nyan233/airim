@@ -25,6 +25,12 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10002, _omitEnumNames ? '' : 'GROUP_NOT_FOUND');
   static const ErrorCode GROUP_FULL =
       ErrorCode._(10003, _omitEnumNames ? '' : 'GROUP_FULL');
+  static const ErrorCode GROUP_VERSION_CONFLICT =
+      ErrorCode._(10004, _omitEnumNames ? '' : 'GROUP_VERSION_CONFLICT');
+  static const ErrorCode GROUP_MENTION_TARGET_INVALID =
+      ErrorCode._(10005, _omitEnumNames ? '' : 'GROUP_MENTION_TARGET_INVALID');
+  static const ErrorCode GROUP_REQUEST_CONFLICT =
+      ErrorCode._(10006, _omitEnumNames ? '' : 'GROUP_REQUEST_CONFLICT');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     GROUP_ERROR_CODE_UNSPECIFIED,
@@ -32,6 +38,9 @@ class ErrorCode extends $pb.ProtobufEnum {
     GROUP_FORBIDDEN,
     GROUP_NOT_FOUND,
     GROUP_FULL,
+    GROUP_VERSION_CONFLICT,
+    GROUP_MENTION_TARGET_INVALID,
+    GROUP_REQUEST_CONFLICT,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

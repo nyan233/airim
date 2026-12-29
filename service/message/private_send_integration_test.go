@@ -89,6 +89,11 @@ func (p *privateChecks) GetProfile(_ *lrpcctx.Context, req *userpb.GetProfileReq
 
 func (p *privateChecks) serve(t *testing.T, name, env string) {
 	t.Helper()
+	serveFixture(t, name, env, p)
+}
+
+func serveFixture(t *testing.T, name, env string, p any) {
+	t.Helper()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

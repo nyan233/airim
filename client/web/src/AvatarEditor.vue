@@ -4,7 +4,7 @@ import { RotateCcw, ZoomIn } from '@lucide/vue'
 import { workspace } from './context'
 import MediaProgressRing from './MediaProgressRing.vue'
 
-const props = defineProps<{ file: File; background?: boolean }>()
+const props = defineProps<{ file: File; background?: boolean; saveImage?: (png: Blob, id: string) => Promise<void> }>()
 const ratio = props.background ? 2.5 : 1
 const progress = ref<number>()
 const emit = defineEmits<{ replace: []; close: []; saving: [busy: boolean] }>()
@@ -125,7 +125,8 @@ async function save() {
       if (!png) throw new Error('无法生成图片，请换一张')
       pending = { png, requestId: live ? crypto.randomUUID() : '' }
     }
-    if (props.background) {
+    if (props.saveImage) await props.saveImage(pending.png,pending.requestId)
+    else if (props.background) {
       if (live) {
         pending.fileId ??= await live.uploadBackground(pending.png, pending.requestId, (v) => progress.value = 100 * v)
         if (closed) return

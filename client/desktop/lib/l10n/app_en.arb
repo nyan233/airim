@@ -897,5 +897,85 @@
   "proxyReadFailed": "Can’t read the proxy settings. Save them again, then retry.",
   "proxyEnabled": "SOCKS5 proxy enabled.",
   "proxyDisabled": "SOCKS5 proxy disabled.",
-  "proxyAuthHint": "Use a SOCKS5 server that does not require authentication."
+  "proxyAuthHint": "Use a SOCKS5 server that does not require authentication.",
+  "roomDetails": "Group details",
+  "roomAvatar": "Group picture",
+  "roomEdit": "Edit group",
+  "roomReset": "Use default",
+  "roomMgmt": "Manage group",
+  "roomHost": "Owner",
+  "roomAdmin": "Admin",
+  "roomRegular": "Member",
+  "roomName": "Group name",
+  "roomIntro": "Description",
+  "roomHistory": "History for new members",
+  "roomHistoryHint": "Limit for messages sent before joining. Only affects future joins. Enter 0 for none.",
+  "roomCount": "{n} messages",
+  "@roomCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roomHistoryRule": "New members can see up to {n} earlier messages.",
+  "@roomHistoryRule": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roomNoHistory": "New members can only see messages sent after joining.",
+  "roomBefore": "Earlier messages were sent before you joined",
+  "roomAfter": "You joined the group",
+  "roomMuteAll": "Restrict posting to admins",
+  "roomMuteAllHelp": "Only the owner and unmuted admins can post. Individual restrictions remain when switched off.",
+  "roomMine": "My settings",
+  "roomCard": "My group name",
+  "roomAdopt": "Use current nickname",
+  "roomPin": "Pin chat",
+  "roomQuiet": "Mute notifications",
+  "roomLeave": "Leave group",
+  "roomLost": "Leaving or removal ends access to history and attachments.",
+  "roomNoExit": "The owner cannot leave the group directly.",
+  "roomSearch": "Find a group name or user ID",
+  "roomEmpty": "No matching members",
+  "roomAll": "All",
+  "roomMuted": "Restricted",
+  "roomSpeak": "Can post",
+  "roomBan": "Restrict posting",
+  "roomAllow": "Allow posting",
+  "roomPromote": "Make admin",
+  "roomDemote": "Remove admin role",
+  "roomRemove": "Remove from group",
+  "roomMore": "Show more",
+  "roomConfirm": "Confirm",
+  "roomSelfMuted": "You cannot post. Your draft is preserved.",
+  "roomEveryoneMuted": "Only the owner and admins can post.",
+  "roomMentionMe": "Mentioned you",
+  "roomJump": "Mentions ({n})",
+  "@roomJump": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "roomLimit": "Mention up to 16 people per message.",
+  "roomReadAll": "Mark all as read",
+  "roomChanged": "Group details or membership changed. Refresh and try again.",
+  "roomGone": "A mentioned member left. Choose another member.",
+  "roomBadId": "The request changed. Please submit again.",
+  "roomAdd": "Add members",
+  "roomReedit": "Edit again",
+  "roomDefault": "Default",
+  "roomDirectAdd": "Add {n} now",
+  "@roomDirectAdd": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

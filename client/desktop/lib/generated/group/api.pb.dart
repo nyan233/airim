@@ -167,6 +167,12 @@ class Group extends $pb.GeneratedMessage {
     $fixnum.Int64? ownerId,
     $fixnum.Int64? memberCount,
     $core.bool? muted,
+    Member? self,
+    $fixnum.Int64? revision,
+    $fixnum.Int64? profileVersion,
+    $core.String? avatarFileId,
+    $core.int? newMemberHistoryLimit,
+    $core.bool? canSend,
   }) {
     final result = Group._();
     if (groupId != null) result.groupId = groupId;
@@ -175,6 +181,13 @@ class Group extends $pb.GeneratedMessage {
     if (ownerId != null) result.ownerId = ownerId;
     if (memberCount != null) result.memberCount = memberCount;
     if (muted != null) result.muted = muted;
+    if (self != null) result.self = self;
+    if (revision != null) result.revision = revision;
+    if (profileVersion != null) result.profileVersion = profileVersion;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
+    if (newMemberHistoryLimit != null)
+      result.newMemberHistoryLimit = newMemberHistoryLimit;
+    if (canSend != null) result.canSend = canSend;
     return result;
   }
 
@@ -197,6 +210,14 @@ class Group extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'ownerId')
     ..aInt64(5, _omitFieldNames ? '' : 'memberCount')
     ..aOB(6, _omitFieldNames ? '' : 'muted')
+    ..aOM<Member>(7, _omitFieldNames ? '' : 'self',
+        subBuilder: Member.$_createMessage)
+    ..aInt64(8, _omitFieldNames ? '' : 'revision')
+    ..aInt64(9, _omitFieldNames ? '' : 'profileVersion')
+    ..aOS(10, _omitFieldNames ? '' : 'avatarFileId')
+    ..aI(11, _omitFieldNames ? '' : 'newMemberHistoryLimit',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOB(12, _omitFieldNames ? '' : 'canSend')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -272,6 +293,62 @@ class Group extends $pb.GeneratedMessage {
   $core.bool hasMuted() => $_has(5);
   @$pb.TagNumber(6)
   void clearMuted() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  Member get self => $_getN(6);
+  @$pb.TagNumber(7)
+  set self(Member value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSelf() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSelf() => $_clearField(7);
+  @$pb.TagNumber(7)
+  Member ensureSelf() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get revision => $_getI64(7);
+  @$pb.TagNumber(8)
+  set revision($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRevision() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRevision() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get profileVersion => $_getI64(8);
+  @$pb.TagNumber(9)
+  set profileVersion($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasProfileVersion() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearProfileVersion() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get avatarFileId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set avatarFileId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAvatarFileId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAvatarFileId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get newMemberHistoryLimit => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set newMemberHistoryLimit($core.int value) => $_setUnsignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasNewMemberHistoryLimit() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearNewMemberHistoryLimit() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.bool get canSend => $_getBF(11);
+  @$pb.TagNumber(12)
+  set canSend($core.bool value) => $_setBool(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasCanSend() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearCanSend() => $_clearField(12);
 }
 
 class Member extends $pb.GeneratedMessage {
@@ -279,11 +356,27 @@ class Member extends $pb.GeneratedMessage {
     $fixnum.Int64? userId,
     Role? role,
     $core.bool? muted,
+    $core.String? card,
+    $core.String? name,
+    $core.String? avatarUrl,
+    $core.bool? isBot,
+    $fixnum.Int64? version,
+    $fixnum.Int64? joinedRevision,
+    $fixnum.Int64? joinedAfterMsgId,
+    $fixnum.Int64? firstVisibleMsgId,
   }) {
     final result = Member._();
     if (userId != null) result.userId = userId;
     if (role != null) result.role = role;
     if (muted != null) result.muted = muted;
+    if (card != null) result.card = card;
+    if (name != null) result.name = name;
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (isBot != null) result.isBot = isBot;
+    if (version != null) result.version = version;
+    if (joinedRevision != null) result.joinedRevision = joinedRevision;
+    if (joinedAfterMsgId != null) result.joinedAfterMsgId = joinedAfterMsgId;
+    if (firstVisibleMsgId != null) result.firstVisibleMsgId = firstVisibleMsgId;
     return result;
   }
 
@@ -303,6 +396,14 @@ class Member extends $pb.GeneratedMessage {
     ..aInt64(1, _omitFieldNames ? '' : 'userId')
     ..aE<Role>(2, _omitFieldNames ? '' : 'role', enumValues: Role.values)
     ..aOB(3, _omitFieldNames ? '' : 'muted')
+    ..aOS(4, _omitFieldNames ? '' : 'card')
+    ..aOS(5, _omitFieldNames ? '' : 'name')
+    ..aOS(6, _omitFieldNames ? '' : 'avatarUrl')
+    ..aOB(7, _omitFieldNames ? '' : 'isBot')
+    ..aInt64(8, _omitFieldNames ? '' : 'version')
+    ..aInt64(9, _omitFieldNames ? '' : 'joinedRevision')
+    ..aInt64(10, _omitFieldNames ? '' : 'joinedAfterMsgId')
+    ..aInt64(11, _omitFieldNames ? '' : 'firstVisibleMsgId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -351,6 +452,78 @@ class Member extends $pb.GeneratedMessage {
   $core.bool hasMuted() => $_has(2);
   @$pb.TagNumber(3)
   void clearMuted() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get card => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set card($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCard() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCard() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get name => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set name($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearName() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get avatarUrl => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set avatarUrl($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAvatarUrl() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAvatarUrl() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get isBot => $_getBF(6);
+  @$pb.TagNumber(7)
+  set isBot($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIsBot() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIsBot() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get version => $_getI64(7);
+  @$pb.TagNumber(8)
+  set version($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasVersion() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearVersion() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get joinedRevision => $_getI64(8);
+  @$pb.TagNumber(9)
+  set joinedRevision($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasJoinedRevision() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearJoinedRevision() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get joinedAfterMsgId => $_getI64(9);
+  @$pb.TagNumber(10)
+  set joinedAfterMsgId($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasJoinedAfterMsgId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearJoinedAfterMsgId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get firstVisibleMsgId => $_getI64(10);
+  @$pb.TagNumber(11)
+  set firstVisibleMsgId($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasFirstVisibleMsgId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearFirstVisibleMsgId() => $_clearField(11);
 }
 
 class CreateRequest extends $pb.GeneratedMessage {
@@ -359,12 +532,15 @@ class CreateRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.String? requestId,
+    $core.int? newMemberHistoryLimit,
   }) {
     final result = CreateRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (requestId != null) result.requestId = requestId;
+    if (newMemberHistoryLimit != null)
+      result.newMemberHistoryLimit = newMemberHistoryLimit;
     return result;
   }
 
@@ -385,6 +561,8 @@ class CreateRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'description')
     ..aOS(4, _omitFieldNames ? '' : 'requestId')
+    ..aI(5, _omitFieldNames ? '' : 'newMemberHistoryLimit',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -444,6 +622,15 @@ class CreateRequest extends $pb.GeneratedMessage {
   $core.bool hasRequestId() => $_has(3);
   @$pb.TagNumber(4)
   void clearRequestId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get newMemberHistoryLimit => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set newMemberHistoryLimit($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNewMemberHistoryLimit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNewMemberHistoryLimit() => $_clearField(5);
 }
 
 class GroupRequest extends $pb.GeneratedMessage {
@@ -522,6 +709,10 @@ class UpdateRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.bool? muted,
+    $core.String? requestId,
+    $fixnum.Int64? expectedVersion,
+    $core.String? avatarFileId,
+    $core.int? newMemberHistoryLimit,
   }) {
     final result = UpdateRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -529,6 +720,11 @@ class UpdateRequest extends $pb.GeneratedMessage {
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (muted != null) result.muted = muted;
+    if (requestId != null) result.requestId = requestId;
+    if (expectedVersion != null) result.expectedVersion = expectedVersion;
+    if (avatarFileId != null) result.avatarFileId = avatarFileId;
+    if (newMemberHistoryLimit != null)
+      result.newMemberHistoryLimit = newMemberHistoryLimit;
     return result;
   }
 
@@ -550,6 +746,11 @@ class UpdateRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'name')
     ..aOS(4, _omitFieldNames ? '' : 'description')
     ..aOB(5, _omitFieldNames ? '' : 'muted')
+    ..aOS(6, _omitFieldNames ? '' : 'requestId')
+    ..aInt64(7, _omitFieldNames ? '' : 'expectedVersion')
+    ..aOS(8, _omitFieldNames ? '' : 'avatarFileId')
+    ..aI(9, _omitFieldNames ? '' : 'newMemberHistoryLimit',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -618,6 +819,42 @@ class UpdateRequest extends $pb.GeneratedMessage {
   $core.bool hasMuted() => $_has(4);
   @$pb.TagNumber(5)
   void clearMuted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get requestId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set requestId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRequestId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRequestId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get expectedVersion => $_getI64(6);
+  @$pb.TagNumber(7)
+  set expectedVersion($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasExpectedVersion() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearExpectedVersion() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get avatarFileId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set avatarFileId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAvatarFileId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAvatarFileId() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get newMemberHistoryLimit => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set newMemberHistoryLimit($core.int value) => $_setUnsignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNewMemberHistoryLimit() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNewMemberHistoryLimit() => $_clearField(9);
 }
 
 class GroupResponse extends $pb.GeneratedMessage {
@@ -700,11 +937,18 @@ class MemberRequest extends $pb.GeneratedMessage {
     $core.String? sessionToken,
     $core.String? groupId,
     $fixnum.Int64? userId,
+    $core.String? requestId,
+    $fixnum.Int64? expectedVersion,
+    $core.int? expectedHistoryLimit,
   }) {
     final result = MemberRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (groupId != null) result.groupId = groupId;
     if (userId != null) result.userId = userId;
+    if (requestId != null) result.requestId = requestId;
+    if (expectedVersion != null) result.expectedVersion = expectedVersion;
+    if (expectedHistoryLimit != null)
+      result.expectedHistoryLimit = expectedHistoryLimit;
     return result;
   }
 
@@ -724,6 +968,10 @@ class MemberRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
     ..aOS(2, _omitFieldNames ? '' : 'groupId')
     ..aInt64(3, _omitFieldNames ? '' : 'userId')
+    ..aOS(4, _omitFieldNames ? '' : 'requestId')
+    ..aInt64(5, _omitFieldNames ? '' : 'expectedVersion')
+    ..aI(6, _omitFieldNames ? '' : 'expectedHistoryLimit',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -774,6 +1022,33 @@ class MemberRequest extends $pb.GeneratedMessage {
   $core.bool hasUserId() => $_has(2);
   @$pb.TagNumber(3)
   void clearUserId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get requestId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set requestId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRequestId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRequestId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get expectedVersion => $_getI64(4);
+  @$pb.TagNumber(5)
+  set expectedVersion($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExpectedVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExpectedVersion() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get expectedHistoryLimit => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set expectedHistoryLimit($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpectedHistoryLimit() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpectedHistoryLimit() => $_clearField(6);
 }
 
 class SetMemberRequest extends $pb.GeneratedMessage {
@@ -783,6 +1058,8 @@ class SetMemberRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? userId,
     Role? role,
     $core.bool? muted,
+    $core.String? requestId,
+    $fixnum.Int64? expectedVersion,
   }) {
     final result = SetMemberRequest._();
     if (sessionToken != null) result.sessionToken = sessionToken;
@@ -790,6 +1067,8 @@ class SetMemberRequest extends $pb.GeneratedMessage {
     if (userId != null) result.userId = userId;
     if (role != null) result.role = role;
     if (muted != null) result.muted = muted;
+    if (requestId != null) result.requestId = requestId;
+    if (expectedVersion != null) result.expectedVersion = expectedVersion;
     return result;
   }
 
@@ -811,6 +1090,8 @@ class SetMemberRequest extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'userId')
     ..aE<Role>(4, _omitFieldNames ? '' : 'role', enumValues: Role.values)
     ..aOB(5, _omitFieldNames ? '' : 'muted')
+    ..aOS(6, _omitFieldNames ? '' : 'requestId')
+    ..aInt64(7, _omitFieldNames ? '' : 'expectedVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -879,6 +1160,24 @@ class SetMemberRequest extends $pb.GeneratedMessage {
   $core.bool hasMuted() => $_has(4);
   @$pb.TagNumber(5)
   void clearMuted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get requestId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set requestId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRequestId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRequestId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get expectedVersion => $_getI64(6);
+  @$pb.TagNumber(7)
+  set expectedVersion($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasExpectedVersion() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearExpectedVersion() => $_clearField(7);
 }
 
 class MemberResponse extends $pb.GeneratedMessage {
@@ -1054,11 +1353,13 @@ class MembersResponse extends $pb.GeneratedMessage {
     $0.Status? status,
     $core.Iterable<Member>? members,
     $fixnum.Int64? nextUserId,
+    $fixnum.Int64? revision,
   }) {
     final result = MembersResponse._();
     if (status != null) result.status = status;
     if (members != null) result.members.addAll(members);
     if (nextUserId != null) result.nextUserId = nextUserId;
+    if (revision != null) result.revision = revision;
     return result;
   }
 
@@ -1080,6 +1381,7 @@ class MembersResponse extends $pb.GeneratedMessage {
     ..pPM<Member>(2, _omitFieldNames ? '' : 'members',
         subBuilder: Member.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'nextUserId')
+    ..aInt64(4, _omitFieldNames ? '' : 'revision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1126,6 +1428,15 @@ class MembersResponse extends $pb.GeneratedMessage {
   $core.bool hasNextUserId() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextUserId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get revision => $_getI64(3);
+  @$pb.TagNumber(4)
+  set revision($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRevision() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRevision() => $_clearField(4);
 }
 
 class ListMyGroupsRequest extends $pb.GeneratedMessage {
@@ -1287,6 +1598,316 @@ class GroupsResponse extends $pb.GeneratedMessage {
   $core.bool hasNextGroupId() => $_has(2);
   @$pb.TagNumber(3)
   void clearNextGroupId() => $_clearField(3);
+}
+
+class SearchMembersRequest extends $pb.GeneratedMessage {
+  factory SearchMembersRequest({
+    $core.String? sessionToken,
+    $core.String? groupId,
+    $core.String? query,
+    $fixnum.Int64? afterUserId,
+    $core.int? limit,
+    Role? role,
+    $core.bool? muted,
+  }) {
+    final result = SearchMembersRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (groupId != null) result.groupId = groupId;
+    if (query != null) result.query = query;
+    if (afterUserId != null) result.afterUserId = afterUserId;
+    if (limit != null) result.limit = limit;
+    if (role != null) result.role = role;
+    if (muted != null) result.muted = muted;
+    return result;
+  }
+
+  SearchMembersRequest._();
+
+  factory SearchMembersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchMembersRequest()..mergeFromBuffer(data, registry);
+  factory SearchMembersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchMembersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchMembersRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: SearchMembersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'query')
+    ..aInt64(4, _omitFieldNames ? '' : 'afterUserId')
+    ..aI(5, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+    ..aE<Role>(6, _omitFieldNames ? '' : 'role', enumValues: Role.values)
+    ..aOB(7, _omitFieldNames ? '' : 'muted')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchMembersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchMembersRequest copyWith(void Function(SearchMembersRequest) updates) =>
+      super.copyWith((message) => updates(message as SearchMembersRequest))
+          as SearchMembersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchMembersRequest() / SearchMembersRequest.new instead')
+  static SearchMembersRequest create() => SearchMembersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SearchMembersRequest._();
+  @$core.override
+  SearchMembersRequest createEmptyInstance() => SearchMembersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SearchMembersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchMembersRequest>(
+          SearchMembersRequest.$_createMessage);
+  static SearchMembersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get query => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set query($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasQuery() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearQuery() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get afterUserId => $_getI64(3);
+  @$pb.TagNumber(4)
+  set afterUserId($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAfterUserId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAfterUserId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get limit => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set limit($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLimit() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLimit() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  Role get role => $_getN(5);
+  @$pb.TagNumber(6)
+  set role(Role value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRole() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRole() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get muted => $_getBF(6);
+  @$pb.TagNumber(7)
+  set muted($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMuted() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMuted() => $_clearField(7);
+}
+
+class LookupRequest extends $pb.GeneratedMessage {
+  factory LookupRequest({
+    $core.String? sessionToken,
+    $core.String? groupId,
+    $core.Iterable<$fixnum.Int64>? userIds,
+  }) {
+    final result = LookupRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (groupId != null) result.groupId = groupId;
+    if (userIds != null) result.userIds.addAll(userIds);
+    return result;
+  }
+
+  LookupRequest._();
+
+  factory LookupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LookupRequest()..mergeFromBuffer(data, registry);
+  factory LookupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LookupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LookupRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: LookupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..p<$fixnum.Int64>(3, _omitFieldNames ? '' : 'userIds', $pb.PbFieldType.K6)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LookupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LookupRequest copyWith(void Function(LookupRequest) updates) =>
+      super.copyWith((message) => updates(message as LookupRequest))
+          as LookupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LookupRequest() / LookupRequest.new instead')
+  static LookupRequest create() => LookupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => LookupRequest._();
+  @$core.override
+  LookupRequest createEmptyInstance() => LookupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static LookupRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LookupRequest>(
+          LookupRequest.$_createMessage);
+  static LookupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$fixnum.Int64> get userIds => $_getList(2);
+}
+
+class CardRequest extends $pb.GeneratedMessage {
+  factory CardRequest({
+    $core.String? sessionToken,
+    $core.String? groupId,
+    $core.String? card,
+    $core.String? requestId,
+    $fixnum.Int64? expectedVersion,
+  }) {
+    final result = CardRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (groupId != null) result.groupId = groupId;
+    if (card != null) result.card = card;
+    if (requestId != null) result.requestId = requestId;
+    if (expectedVersion != null) result.expectedVersion = expectedVersion;
+    return result;
+  }
+
+  CardRequest._();
+
+  factory CardRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CardRequest()..mergeFromBuffer(data, registry);
+  factory CardRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CardRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CardRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.group'),
+      createEmptyInstance: CardRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'card')
+    ..aOS(4, _omitFieldNames ? '' : 'requestId')
+    ..aInt64(5, _omitFieldNames ? '' : 'expectedVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CardRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CardRequest copyWith(void Function(CardRequest) updates) =>
+      super.copyWith((message) => updates(message as CardRequest))
+          as CardRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CardRequest() / CardRequest.new instead')
+  static CardRequest create() => CardRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CardRequest._();
+  @$core.override
+  CardRequest createEmptyInstance() => CardRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CardRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CardRequest>(
+          CardRequest.$_createMessage);
+  static CardRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get card => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set card($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCard() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCard() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get requestId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set requestId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRequestId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRequestId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get expectedVersion => $_getI64(4);
+  @$pb.TagNumber(5)
+  set expectedVersion($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExpectedVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExpectedVersion() => $_clearField(5);
 }
 
 const $core.bool _omitFieldNames =

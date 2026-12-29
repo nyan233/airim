@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -155,23 +156,20 @@ func (s *Server) validateDeliveryContent(ctx context.Context, t conversationTarg
 			return err
 		}
 	}
-	mentions := make(map[int64]bool)
-	for _, node := range content.GetRichText().GetNodes() {
-		id := node.GetMentionUserId()
-		if id == 0 || id == t.owner || id == t.peer || mentions[id] {
-			continue
-		}
-		if t.group == "" || len(mentions) >= 16 {
-			return invalidContent("mention must refer to a conversation participant")
-		}
-		access, err := s.groups.CheckAccess(ctx, &grouppb.AccessRequest{GroupId: t.group, UserId: id})
+	if rich := content.GetRichText(); rich != nil {
+		ids, err := mentionIDs(t, rich)
 		if err != nil {
 			return err
 		}
-		if !access.CanRead {
-			return invalidContent("mention must refer to a group member")
+		if len(ids) > 0 {
+			group, err := s.groups.ResolveMentions(ctx, &grouppb.MentionRequest{GroupId: t.group, SenderId: t.owner, UserIds: ids})
+			if err != nil {
+				return err
+			}
+			if err := bindMentions(rich, group); err != nil {
+				return err
+			}
 		}
-		mentions[id] = true
 	}
 	prefixes := map[pb.Kind]string{pb.Kind_KIND_IMAGE: "image/", pb.Kind_KIND_AUDIO: "audio/", pb.Kind_KIND_VIDEO: "video/"}
 	for _, id := range attachmentIDs(content) {
@@ -190,5 +188,50 @@ func (s *Server) validateDeliveryContent(ctx context.Context, t conversationTarg
 			return invalidContent("media MIME type must match the message kind")
 		}
 	}
+	return nil
+}
+
+func mentionIDs(t conversationTarget, rich *pb.RichTextContent) ([]int64, error) {
+	var ids []int64
+	seen := map[int64]bool{}
+	for _, node := range rich.Nodes {
+		id := node.GetMentionUserId()
+		if id == 0 || seen[id] {
+			continue
+		}
+		if t.group == "" && (id == t.owner || id == t.peer) {
+			continue
+		}
+		if t.group == "" || id == t.owner || len(ids) >= 16 {
+			return nil, invalidContent("invalid mention target or count")
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func bindMentions(rich *pb.RichTextContent, group *grouppb.MembersResponse) error {
+	members := map[int64]*grouppb.Member{}
+	for _, m := range group.Members {
+		members[m.UserId] = m
+	}
+	for _, node := range rich.Nodes {
+		if node.MentionUserId == 0 {
+			continue
+		}
+		m := members[node.MentionUserId]
+		if m == nil {
+			return invalidContent("unknown group member")
+		}
+		if !m.IsBot {
+			name := m.Card
+			if name == "" {
+				name = strconv.FormatInt(m.UserId, 10)
+			}
+			node.Text = "@" + name
+		}
+	}
+	rich.MentionRevision = group.Revision
 	return nil
 }

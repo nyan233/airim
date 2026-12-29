@@ -31,6 +31,12 @@ func cursorKey(conversation, owner int64, device string) string {
 	return fmt.Sprintf("%d:%d:%s", conversation, owner, device)
 }
 
+func progressDevice(device string, revision int64) string {
+	if device == "" || revision <= 1 {
+		return device
+	}
+	return fmt.Sprintf("group:%d:%s", revision, device)
+}
 func cursor(ctx context.Context, tx *db.Tx, conversation, owner int64, device string) (*model.Cursor, error) {
 	return db.First[model.Cursor](ctx, tx, eq("record_key", cursorKey(conversation, owner, device)))
 }
@@ -91,7 +97,7 @@ func readPage(ctx context.Context, tx *db.Tx, target conversationTarget, c *stre
 	if bound != nil {
 		position = *bound
 	} else {
-		previous, err := cursor(ctx, tx, c.id, target.owner, target.device)
+		previous, err := cursor(ctx, tx, c.id, target.owner, progressDevice(target.device, target.joinedRevision))
 		if err != nil {
 			return err
 		}
@@ -99,11 +105,17 @@ func readPage(ctx context.Context, tx *db.Tx, target conversationTarget, c *stre
 			position = previous.SyncedThrough
 		}
 	}
+	if !history {
+		position = max(position, target.firstVisible-1)
+	}
 	res.Cursor = position
 	if !history && position == c.latest {
 		return nil
 	}
 	where := []db.Where{eq("conversation_id", c.id)}
+	if target.firstVisible > 1 {
+		where = append(where, rangeWhere("msg_id", db.GreaterOrEqual, target.firstVisible))
+	}
 	if history {
 		if position > 0 {
 			where = append(where, rangeWhere("msg_id", db.Less, position))
@@ -175,6 +187,13 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 	} else if len(req.GetMsgIds()) == 0 || len(req.GetMsgIds()) > 100 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "provide 1 to 100 message IDs")
 	}
+	if target.firstVisible > 1 {
+		for _, id := range req.MsgIds {
+			if id < target.firstVisible {
+				return nil, reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "message not found")
+			}
+		}
+	}
 	res := &pb.StatusResponse{CheckedAtMs: time.Now().UnixMilli() - 1}
 	err = s.db.Transact(ctx, true, func(tx *db.Tx) error {
 		c, err := target.find(ctx, tx)
@@ -185,7 +204,7 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
 		}
 		if req.AfterRevocationSeq != nil {
-			return listRevocations(ctx, tx, c.id, req.GetAfterRevocationSeq(), res)
+			return listRevocations(ctx, tx, c.id, req.GetAfterRevocationSeq(), target.firstVisible, res)
 		}
 		var rows []*model.Meta
 		if err := tx.Select(ctx, &rows, db.Query{
@@ -270,7 +289,7 @@ func loadProgress(ctx context.Context, tx *db.Tx, owner int64, device string, ch
 		chat.LatestRevocationSeq = proto.Int64(0)
 		reads[key(id, owner)] = chat.OwnRead
 		if device != "" {
-			cursors[cursorKey(id, owner, device)] = chat
+			cursors[cursorKey(id, owner, progressDevice(device, chat.JoinedRevision))] = chat
 		}
 	}
 	var heads []model.RevocationHead
@@ -300,13 +319,13 @@ func loadProgress(ctx context.Context, tx *db.Tx, owner int64, device string, ch
 }
 
 func confirmPosition(ctx context.Context, tx *db.Tx, target conversationTarget, c *stream, position int64, res *pb.CursorResponse) error {
-	old, err := cursor(ctx, tx, c.id, target.owner, target.device)
+	old, err := cursor(ctx, tx, c.id, target.owner, progressDevice(target.device, target.joinedRevision))
 	if err != nil {
 		return err
 	}
 	res.SyncedThrough = position
 	if old == nil {
-		_, err = tx.Insert(ctx, &model.Cursor{Key: cursorKey(c.id, target.owner, target.device), SyncedThrough: position})
+		_, err = tx.Insert(ctx, &model.Cursor{Key: cursorKey(c.id, target.owner, progressDevice(target.device, target.joinedRevision)), SyncedThrough: position})
 	} else if position > old.SyncedThrough {
 		_, err = tx.Update(ctx, old, db.Set{"synced_through": position}, eq("record_key", old.Key))
 	} else {

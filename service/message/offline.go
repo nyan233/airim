@@ -24,9 +24,10 @@ type remoteMessage struct {
 }
 
 type offlineDevice struct {
-	message   *remoteMessage
-	candidate *userpb.PushCandidate
-	binding   string
+	joinedAfter int64
+	message     *remoteMessage
+	candidate   *userpb.PushCandidate
+	binding     string
 }
 
 type offlineBatch struct {
@@ -35,8 +36,11 @@ type offlineBatch struct {
 }
 
 func (b *offlineBatch) add(m *remoteMessage, user int64, device string) {
+	b.addAfter(m, user, device, 0)
+}
+func (b *offlineBatch) addAfter(m *remoteMessage, user int64, device string, head int64) {
 	e := m.entry
-	if e == nil || e.SenderId == user || e.SentAtMs+push.Lifetime.Milliseconds() <= time.Now().UnixMilli() {
+	if e == nil || head > 0 && e.MsgId <= head || e.SenderId == user || e.SentAtMs+push.Lifetime.Milliseconds() <= time.Now().UnixMilli() {
 		return
 	}
 	if e.Kind == pb.Kind_KIND_ENCRYPTED {
@@ -52,7 +56,7 @@ func (b *offlineBatch) add(m *remoteMessage, user int64, device string) {
 		}
 	}
 	c := &userpb.PushCandidate{UserId: user, DeviceId: device, PeerId: e.SenderId, GroupId: m.group, CreatedAtMs: e.SentAtMs}
-	b.devices = append(b.devices, offlineDevice{message: m, candidate: c})
+	b.devices = append(b.devices, offlineDevice{message: m, candidate: c, joinedAfter: head})
 }
 
 func (b *offlineBatch) fail(m *remoteMessage, err error) {
@@ -194,6 +198,11 @@ func (s *Server) unreadForPush(ctx context.Context, m *remoteMessage, devices []
 			if err := proto.Unmarshal(r.State, states[byKey[r.Key]]); err != nil {
 				return err
 			}
+		}
+		// Account read rows can be absent before the new member opens the chat.
+		for _, d := range devices {
+			state := states[d.candidate.UserId]
+			state.ReadThrough = max(state.ReadThrough, d.joinedAfter)
 		}
 		// Read the sharded sequence once per page, never loading any message
 		// bodies. A newer event has its own ordered callback and snapshot.

@@ -89,6 +89,14 @@ func (c *Client) GetBotVisibleMessage(ctx context.Context, req *pb.BotEvent) (*p
 	return response, nil
 }
 
+func (c *Client) GetGroupJoinBoundary(ctx context.Context, req *pb.GroupBoundaryRequest) (*pb.BoundaryResponse, error) {
+	response := new(pb.BoundaryResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "message", "GetGroupJoinBoundary", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) GetConversationBoundary(ctx context.Context, req *pb.BotEvent) (*pb.BoundaryResponse, error) {
 	response := new(pb.BoundaryResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "message", "GetConversationBoundary", req, response, c.codec); err != nil {

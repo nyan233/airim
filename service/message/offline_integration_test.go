@@ -111,6 +111,15 @@ func TestOfflineHandoffAndUnreadGaps(t *testing.T) {
 			t.Fatal("group preview", payload)
 		}
 	}
+	counts, err := s.unreadForPush(ctx, m, []offlineDevice{{candidate: &userpb.PushCandidate{UserId: 3}, joinedAfter: 5}})
+	if err != nil || counts[3] != 1 {
+		t.Fatalf("joined before latest message: %v %v", counts, err)
+	}
+	var late offlineBatch
+	late.addAfter(m, 3, "phone", 6)
+	if len(late.devices) != 0 {
+		t.Fatal("replayed pre-join alert")
+	}
 	for _, id := range []int64{1, 2, 4, 5} {
 		h.msgID = id
 		h.entry.MsgId = id

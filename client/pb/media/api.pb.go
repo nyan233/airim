@@ -503,6 +503,7 @@ type BeginUploadRequest struct {
 	FileSha256    string                 `protobuf:"bytes,8,opt,name=file_sha256,json=fileSha256,proto3" json:"file_sha256,omitempty"`
 	CoverFileId   string                 `protobuf:"bytes,9,opt,name=cover_file_id,json=coverFileId,proto3" json:"cover_file_id,omitempty"`
 	Duration      int64                  `protobuf:"varint,10,opt,name=duration,proto3" json:"duration,omitempty"`
+	AvatarGroupId string                 `protobuf:"bytes,11,opt,name=avatar_group_id,json=avatarGroupId,proto3" json:"avatar_group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -605,6 +606,13 @@ func (x *BeginUploadRequest) GetDuration() int64 {
 		return x.Duration
 	}
 	return 0
+}
+
+func (x *BeginUploadRequest) GetAvatarGroupId() string {
+	if x != nil {
+		return x.AvatarGroupId
+	}
+	return ""
 }
 
 // Client core frame operations stay local. Only grants and confirmation use RPC.
@@ -862,6 +870,7 @@ type DownloadRequest struct {
 	PostId        string                 `protobuf:"bytes,6,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	AvatarUserId  int64                  `protobuf:"varint,7,opt,name=avatar_user_id,json=avatarUserId,proto3" json:"avatar_user_id,omitempty"`
 	ParentFileId  string                 `protobuf:"bytes,8,opt,name=parent_file_id,json=parentFileId,proto3" json:"parent_file_id,omitempty"`
+	AvatarGroupId string                 `protobuf:"bytes,9,opt,name=avatar_group_id,json=avatarGroupId,proto3" json:"avatar_group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -948,6 +957,13 @@ func (x *DownloadRequest) GetAvatarUserId() int64 {
 func (x *DownloadRequest) GetParentFileId() string {
 	if x != nil {
 		return x.ParentFileId
+	}
+	return ""
+}
+
+func (x *DownloadRequest) GetAvatarGroupId() string {
+	if x != nil {
+		return x.AvatarGroupId
 	}
 	return ""
 }
@@ -1167,7 +1183,7 @@ const file_media_api_proto_rawDesc = "" +
 	"upload_url\x18\x02 \x01(\tR\tuploadUrl\x12\x12\n" +
 	"\x04etag\x18\x03 \x01(\tR\x04etag\x12\x12\n" +
 	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x1a\n" +
-	"\buploaded\x18\x05 \x01(\bR\buploaded\"\xc9\x02\n" +
+	"\buploaded\x18\x05 \x01(\bR\buploaded\"\xf1\x02\n" +
 	"\x12BeginUploadRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1d\n" +
 	"\n" +
@@ -1182,7 +1198,8 @@ const file_media_api_proto_rawDesc = "" +
 	"fileSha256\x12\"\n" +
 	"\rcover_file_id\x18\t \x01(\tR\vcoverFileId\x12\x1a\n" +
 	"\bduration\x18\n" +
-	" \x01(\x03R\bduration\"\x84\x01\n" +
+	" \x01(\x03R\bduration\x12&\n" +
+	"\x0favatar_group_id\x18\v \x01(\tR\ravatarGroupId\"\x84\x01\n" +
 	"\x12UploadChunkRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
 	"\vresource_id\x18\x02 \x01(\tR\n" +
@@ -1208,7 +1225,7 @@ const file_media_api_proto_rawDesc = "" +
 	"\n" +
 	"encryption\x18\b \x01(\v2\x17.airim.media.EncryptionR\n" +
 	"encryption\x12-\n" +
-	"\x05parts\x18\t \x03(\v2\x17.airim.media.UploadPartR\x05parts\"\x87\x02\n" +
+	"\x05parts\x18\t \x03(\v2\x17.airim.media.UploadPartR\x05parts\"\xaf\x02\n" +
 	"\x0fDownloadRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1f\n" +
 	"\vresource_id\x18\x02 \x01(\tR\n" +
@@ -1218,7 +1235,8 @@ const file_media_api_proto_rawDesc = "" +
 	"\x06msg_id\x18\x05 \x01(\x03R\x05msgId\x12\x17\n" +
 	"\apost_id\x18\x06 \x01(\tR\x06postId\x12$\n" +
 	"\x0eavatar_user_id\x18\a \x01(\x03R\favatarUserId\x12$\n" +
-	"\x0eparent_file_id\x18\b \x01(\tR\fparentFileId\"\x8b\x01\n" +
+	"\x0eparent_file_id\x18\b \x01(\tR\fparentFileId\x12&\n" +
+	"\x0favatar_group_id\x18\t \x01(\tR\ravatarGroupId\"\x8b\x01\n" +
 	"\x14DownloadChunkRequest\x128\n" +
 	"\bresource\x18\x01 \x01(\v2\x1c.airim.media.DownloadRequestR\bresource\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x03R\x05index\x12#\n" +

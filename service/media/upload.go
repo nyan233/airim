@@ -12,6 +12,7 @@ import (
 	db "github.com/nyan233/airim/infra/database"
 	"github.com/nyan233/airim/infra/filetransfer"
 	sp "github.com/nyan233/airim/infra/service/storage/client/pb"
+	gp "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/media/client/model"
 	"github.com/nyan233/airim/service/media/client/pb"
 )
@@ -40,7 +41,21 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 	if purpose == "" {
 		purpose = "file"
 	}
+	if (purpose == "group_avatar") != (r.AvatarGroupId != "") {
+		return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "invalid avatar group")
+	}
 	switch purpose {
+	case "group_avatar":
+		if mediaType != "image/png" || r.Size > 5<<20 || r.Mode != pb.Mode_MODE_SERVER_ENCRYPTED || r.CoverFileId != "" {
+			return nil, reject(pb.ErrorCode_MEDIA_INVALID_ARGUMENT, "expected a square PNG")
+		}
+		a, err := s.groups.CheckAccess(ctx, &gp.AccessRequest{GroupId: r.AvatarGroupId, UserId: user})
+		if err != nil {
+			return nil, err
+		}
+		if !a.CanRead || a.Role < gp.Role_ROLE_ADMIN {
+			return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "group administrator required")
+		}
 	case "file":
 	case "profile_background":
 		if mediaType != "image/png" || r.Size > 5<<20 {
@@ -61,7 +76,7 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 	}
 	var token [16]byte
 	rand.Read(token[:])
-	row := &model.Asset{Id: "a_" + hex.EncodeToString(token[:]), OwnerId: user, RequestId: r.RequestId, Size: r.Size, MediaType: mediaType, Filename: r.Filename,
+	row := &model.Asset{AvatarGroupId: r.AvatarGroupId, Id: "a_" + hex.EncodeToString(token[:]), OwnerId: user, RequestId: r.RequestId, Size: r.Size, MediaType: mediaType, Filename: r.Filename,
 		Mode: int64(r.Mode), Purpose: purpose, State: "uploading", FileSha256: strings.ToLower(r.FileSha256), CoverFileId: r.CoverFileId, Duration: r.Duration}
 	switch r.Mode {
 	case pb.Mode_MODE_SERVER_ENCRYPTED:
@@ -92,7 +107,7 @@ func (s *Server) reserve(ctx context.Context, user int64, r *pb.BeginUploadReque
 			return e
 		}
 		if current != nil {
-			if current.Size != row.Size || current.MediaType != row.MediaType || current.Filename != row.Filename || current.Mode != row.Mode || current.Purpose != purpose || current.CoverFileId != row.CoverFileId || (row.FileSha256 != "" && row.FileSha256 != current.FileSha256) {
+			if current.AvatarGroupId != row.AvatarGroupId || current.Size != row.Size || current.MediaType != row.MediaType || current.Filename != row.Filename || current.Mode != row.Mode || current.Purpose != purpose || current.CoverFileId != row.CoverFileId || (row.FileSha256 != "" && row.FileSha256 != current.FileSha256) {
 				return reject(pb.ErrorCode_MEDIA_CONFLICT, "request_id reused with different metadata")
 			}
 			reserved = current
@@ -170,7 +185,12 @@ func expected(r *model.Asset) int64 {
 	return r.Size
 }
 func (s *Server) apply(ctx context.Context, r *model.Asset) (*sp.ApplyUploadResponse, error) {
-	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: r.Purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream"})
+	// Storage knows encrypted avatars. Media owns the more specific group binding.
+	purpose := r.Purpose
+	if purpose == "group_avatar" {
+		purpose = "avatar"
+	}
+	return s.storage.ApplyUpload(ctx, &sp.ApplyUploadRequest{ApplyToken: s.applyToken, Scope: "im", Purpose: purpose, RequestId: r.Id, ExpectedBytes: expected(r), MediaType: "application/octet-stream"})
 }
 func (s *Server) owned(ctx context.Context, user int64, id string) (*model.Asset, error) {
 	row, e := findAsset(ctx, s.db, id)

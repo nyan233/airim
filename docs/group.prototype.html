@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>AirIM · 周末骑行群交互原型</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #1a292a; --muted: #617070; --line: #e4ebea; --green: #007957;
+  --mint: #dff5ec; --chat: #f4f7f6; --red: #b73a37;
+  font: 14px/1.5 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  color: var(--ink); background: #edf2f0;
+}
+body { margin: auto; height: 100vh; height: 100dvh; max-width: 1180px; display: flex; flex-direction: column; padding: 0 24px }
+h1,h2,h3,p { margin: 0 }
+button, input, select, textarea { font: inherit; color: inherit }
+button, select { cursor: pointer }
+button { background: none; border: 0; padding: 0; border-radius: 9px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px }
+button:disabled { cursor: default; opacity: .45 }
+button:hover:not(:disabled) { background: #eaf2ef }
+:focus-visible { outline: 3px solid #13967666; outline-offset: 1px }
+[hidden] { display: none !important }
+small, footer { color: var(--muted); font-size: 12px }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; flex: none }
+.line, header, .actions, .top, .identity { display: flex; align-items: center; gap: 10px }
+.grow { flex: 1; min-width: 0 }
+.cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.top { padding: 14px 0; min-height: 60px }
+.brand { letter-spacing: -.6px; font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 8px }
+.brand svg { color: white; background: #078664; width: 30px; height: 30px; padding: 4px; border-radius: 10px }
+.top span { color: #566763; font-size: 13px }
+.identity select, input, textarea { min-width: 0; border: 1px solid #d3e0dc; background: white; padding: 8px 10px; border-radius: 9px }
+.identity select { font-size: 13px; max-width: 220px }
+main { position: relative; display: flex; min-height: 0; flex: 1; border: 1px solid #dce6e2; background: white; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 30px #233e3410 }
+footer { padding: 10px 0 14px; text-align: center }
+header { min-height: 74px; padding: 0 24px; border-bottom: 1px solid var(--line); background: white }
+header h1, header h2 { font-size: 17px; font-weight: 600 }
+.icon { width: 38px; flex-shrink: 0; color: #4e6560 }
+.soft { font-size: 13px; padding: 0 10px; color: var(--green); background: #e8f7f1 }
+.filled { color: #fff; background: #058360; padding: 0 18px; font-weight: 500 }
+.filled:hover:not(:disabled) { background: #006d50 }
+.danger { color: var(--red) }
+.filled.danger { background: var(--red); color: white }
+.filled.danger:hover:not(:disabled) { background: #9c2c2a }
+#chat, aside { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+#chat { flex: 1; background: var(--chat) }
+.group-art { display: block; flex: none; aspect-ratio: 1; border-radius: 26%; overflow: hidden; background: #dcf3ec }
+.group-art svg, .group-art img { display: block; width: 100%; height: 100%; object-fit: cover; stroke: none }
+#badge { width: 44px; height: 44px }
+#groupPicture { position: relative; flex: none; width: 60px; height: 60px; border-radius: 16px }
+#badge:hover, #groupPicture:hover { box-shadow: 0 0 0 3px #bfe5d7 }
+#groupPicture .group-art { width: 100% }
+#camera { display: grid; place-items: center; position: absolute; bottom: -3px; right: -3px; width: 24px; height: 24px; border: 2px solid white; border-radius: 50%; color: white; background: var(--green) }
+#camera svg { width: 14px; height: 14px }
+#panelTitle { font-size: 16px; margin-bottom: 2px }
+#intro { margin-top: 12px }
+#photoView { text-align: center; margin-top: 12px }
+#photoView .group-art { width: min(100%, 280px, 45dvh); margin: auto; border-radius: 14% }
+#photoView .photo-name { margin: 12px 0 4px; font-weight: 600; font-size: 16px }
+#photoView.editing { display: flex; align-items: center; text-align: left; gap: 14px }
+#photoView.editing .group-art { flex: none; width: 72px; margin: 0; border-radius: 24% }
+#photoActions, #cropButtons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 10px }
+.editing #photoActions { margin: 0; justify-content: flex-start; gap: 4px }
+#restorePhoto { font-size: 13px; padding: 0 5px }
+#crop { display: block; width: min(100%, max(150px, 88dvh - 225px)); margin: 12px auto 0; touch-action: none; cursor: grab; border-radius: 5px; box-shadow: 0 0 0 1px var(--line) }
+#crop:active { cursor: grabbing }
+#cropBox small { display: block; text-align: center; margin-top: 10px }
+#cropBox .line { margin: 8px 0; gap: 8px }
+#cropBox input { margin: 0; height: 38px; padding: 0; accent-color: var(--green); cursor: pointer }
+#cropBox output { width: 40px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums }
+#cropButtons { justify-content: flex-end }
+#cropButtons button { min-height: 42px; padding: 0 10px }
+#cropButtons #replacePhoto { margin-right: auto; padding: 0 3px; color: var(--green) }
+#photoStatus { display: block; margin-top: 12px; text-align: center }
+#photoStatus:empty { display: none }
+#title { font-size: 18px; text-align: left; min-height: 0; font-weight: 600; max-width: 100% }
+#title:hover { background: none; color: var(--green) }
+#notice { color: #795410; background: #fff5dd; padding: 7px 12px; font-size: 13px; text-align: center }
+#timeline { position: relative; min-height: 0; flex: 1 }
+#feed { height: 100%; overflow-y: auto; padding: 20px 26px 16px; overscroll-behavior: contain }
+.date { display: block; font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 16px }
+.join-line { display: flex; align-items: center; gap: 12px; margin: 12px 0; color: var(--green); font-size: 12px; text-align: center }
+.join-line::before, .join-line::after { content: ''; flex: 1; height: 1px; background: #c5ded5 }
+.msg { display: flex; gap: 11px; align-items: flex-start; margin: 0 0 18px }
+.msg.mine { flex-direction: row-reverse }
+.avatar { width: 37px; height: 37px; border-radius: 12px; flex: none; display: inline-grid; place-items: center; font-weight: 600; font-size: 15px }
+button.avatar:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--green) }
+.copy { max-width: 78% }
+.by { display: flex; gap: 8px; font-size: 12px; align-items: center; margin-bottom: 5px; color: #4f6060 }
+.by time { font-size: 11px; color: var(--muted) }
+.mine .by { justify-content: flex-end }
+.bubble { white-space: pre-wrap; overflow-wrap: anywhere; background: white; padding: 10px 14px; border-radius: 3px 15px 15px; box-shadow: 0 1px 2px #233b3510; font-size: 15px; line-height: 1.65 }
+.mine .bubble { background: #ccf4e0; border-radius: 15px 3px 15px 15px }
+.msg.focus .bubble { outline: 2px solid #008666; outline-offset: 3px }
+.tag, .token { min-height: 0; display: inline; color: #006c58; font-weight: 600; padding: 0 2px; border-radius: 4px; word-break: break-word }
+.tag:hover { text-decoration: underline }
+.tag.me, .token { background: #daf3e7 }
+#jump { align-self: center; flex: none; margin: 6px 0 10px; padding: 0 16px; color: var(--green); font-weight: 600; background: white; border: 1px solid #cceadf; box-shadow: 0 3px 14px #233b3514; border-radius: 22px }
+#composer { position: relative; padding: 14px 22px 16px; background: white; border-top: 1px solid var(--line) }
+#composer .send-actions { justify-content: flex-end }
+#editor { max-height: 135px; min-height: 55px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; padding: 3px 1px; font-size: 15px; line-height: 1.7 }
+#editor:empty:before { content: attr(data-hint); color: #73817e; pointer-events: none }
+#composer:focus-within { box-shadow: inset 0 2px #7fc8b0 }
+#picker { position: absolute; bottom: calc(100% - 5px); left: 16px; z-index: 3; background: white; width: min(340px, calc(100% - 32px)); max-height: min(48dvh,365px); overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px #102e2624; padding: 8px }
+#picker>small, #picker>p { display: block; padding: 6px 10px }
+#picker [aria-selected=true] { background: var(--mint) }
+aside { width: 330px; background: white; border-left: 1px solid var(--line) }
+aside header { padding: 0 16px 0 20px; min-height: 59px }
+#panel { overflow-y: auto; padding: 0 20px 14px }
+section { border-bottom: 1px solid var(--line); padding: 13px 0 }
+section:last-child { border: 0 }
+#intro { color: #53615f; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap }
+h3 { font-size: 14px; font-weight: 600 }
+section>h3 { margin-bottom: 5px }
+.search { margin: 10px 0 6px; padding: 2px 10px; background: #f0f4f3; border-radius: 9px; gap: 7px; color: #63746e }
+.search input { flex: 1; background: transparent; border: none; padding: 6px 0; color: var(--ink); font-size: 13px }
+.search input:focus-visible { outline: none }
+.search:focus-within { box-shadow: inset 0 0 0 2px #55b29c }
+.person, .option { padding: 5px; gap: 10px; width: 100%; text-align: left; justify-content: flex-start; min-height: 44px }
+.person .avatar { width: 34px; height: 34px; font-size: 14px }
+.person small { flex: none; font-variant-numeric: tabular-nums }
+.person .member-name { display: flex; gap: 6px; align-items: baseline }
+.person svg, .option svg { width: 16px; color: #80918e }
+.role { font-size: 11px; font-weight: 500; border-radius: 5px; padding: 2px 6px; background: #e4f4ed; color: #00664c; white-space: nowrap }
+.role.owner { background: #fff1d7; color: #88540c }
+.role.off { background: #f6eceb; color: #a4433f }
+.option { padding: 0 4px; justify-content: space-between }
+.option small { margin-left: auto }
+#historyValue { color: var(--green); font-size: 13px; flex: none; font-variant-numeric: tabular-nums }
+#historyLimit { margin: 0; padding: 10px 12px; font-size: 18px; font-variant-numeric: tabular-nums }
+#presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 }
+#presets button { flex: 1; background: #f0f4f3; padding: 0 8px; font-size: 13px; white-space: nowrap }
+#presets button[aria-pressed=true] { background: var(--mint); color: var(--green); box-shadow: 0 0 0 1px inset #86cbb6 }
+#historyPreview { padding: 11px 12px; border-radius: 10px; background: var(--chat); font-size: 13px; line-height: 1.65 }
+#historyPreview:not(.danger) { color: var(--green) }
+.switch { width: 35px; background: #c1ccca; height: 21px; border-radius: 20px; padding: 3px }
+.switch:after { content: ''; width: 15px; height: 15px; border-radius: 50%; background: white; display: block }
+[aria-checked=true] .switch { background: #058360 }
+[aria-checked=true] .switch:after { margin-left: auto }
+.empty { padding: 14px 0; color: var(--muted); text-align: center }
+dialog { color: var(--ink); width: min(370px, calc(100% - 28px)); max-height: 90dvh; border: none; padding: 20px; border-radius: 17px; box-shadow: 0 12px 46px #102e2628 }
+dialog::backdrop { background: #122c284d }
+dialog h2 { font-size: 17px }
+dialog p, dialog label { display: block; color: var(--muted); margin: 12px 0; overflow-wrap: anywhere }
+dialog input, dialog textarea { display: block; width: 100%; margin-top: 5px; color: var(--ink); resize: vertical }
+dialog .actions { margin-top: 16px; justify-content: flex-end }
+dialog .actions button { padding: 0 16px; min-height: 42px }
+#toast { position: fixed; z-index: 5; display: flex; align-items: center; gap: 10px; bottom: 4px; width: max-content; max-width: 95vw; left: 50%; transform: translateX(-50%); padding: 6px 14px; background: #173831; color: white; border-radius: 12px; box-shadow: 0 4px 12px #17383130; font-size: 13px; pointer-events: none }
+#toast span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+#toast button { color: #acffe3; min-height: 28px; white-space: nowrap; pointer-events: auto }
+#toast button:hover { background: #274f45 }
+@media (max-width: 880px) {
+  body { padding: 0 12px }
+  aside { position: absolute; inset: 0 0 0 auto; z-index: 4; width: min(100%,350px); box-shadow: -5px 0 20px #233b3520 }
+  #feed { padding: 16px 14px 6px }
+  header { padding: 0 14px }
+  #composer { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px }
+  #composer .send-actions { flex: none }
+}
+@media (max-width: 620px) {
+  body { padding: 0; background: white }
+  main { border-radius: 0; border-width: 1px 0 0 }
+  .top { padding: 5px 10px; gap: 6px; min-height: 55px; background: #ebf1ef }
+  .brand { font-size: 16px; gap: 4px }
+  .brand svg { width: 24px; height: 24px }
+  .identity { gap: 3px }
+  .identity select { width: min(46vw, 190px); padding: 7px 3px; font-size: 12px }
+  footer { padding: 5px 8px; font-size: 11px }
+  .long, .top span, #sendHint { display: none }
+  button:not(.tag, .avatar, #title) { min-height: 44px }
+  .icon { width: 44px }
+  header { min-height: 64px; gap: 8px }
+  #title { font-size: 16px }
+  aside { width: 100% }
+  #editor { flex: 1; min-width: 0; min-height: 44px; max-height: 88px; padding: 8px 0; font-size: 16px }
+  #jump { margin: 3px auto 7px }
+  #toast { bottom: auto; top: 57px }
+  .copy { max-width: 82% }
+  .bubble { font-size: 14px; padding: 9px 11px }
+  .msg { gap: 7px }
+  .msg .avatar { width: 34px; height: 34px }
+}
+@media (max-width: 360px) {
+  #presets { display: grid; grid-template-columns: repeat(2, 1fr) }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0">
+  <symbol id="ride" viewBox="0 0 128 128">
+    <path fill="#a5e4d8" d="M0 0h128v128H0z"/>
+    <circle cx="91" cy="32" r="19" fill="#ffe292"/>
+    <path fill="#56b5a1" d="M0 58 34 22l27 30 16-16 34 30 17-21v83H0z"/>
+    <path fill="#e4fff8" d="m20 37 14-15 13 15-12-6-6 7-2-5z"/>
+    <path fill="#148474" d="M0 66 25 48l30 15 45-16 28 13v68H0z"/>
+    <path fill="#095751" d="M0 88q43-23 128-16v56H0z"/>
+    <g stroke="#fffcef" fill="none" stroke-width="5.4">
+      <circle cx="34" cy="88" r="17"/><circle cx="94" cy="88" r="17"/>
+      <path d="m34 88 18-30h33L66 88H34m32 0L48 49m-7 0h16M94 88 81 44h13"/>
+    </g>
+  </symbol>
+  <symbol id="fallback" viewBox="0 0 100 100">
+    <path fill="#daf2e9" d="M0 0h100v100H0z"/>
+    <g fill="none" stroke="#0a8064" stroke-width="5">
+      <circle cx="40" cy="37" r="13"/>
+      <path d="M16 74v-4q1-14 24-14t24 14v4M61 25a12 12 0 0 1 0 23m8 9q14 2 14 14v3"/>
+    </g>
+  </symbol>
+</svg>
+<div class="top">
+  <div class="brand"><svg viewBox="0 0 24 24"><path d="M4 16a9 9 0 1 1 4 4l-5 1zM8 14l4-6 4 6M9 13h6"/></svg>AirIM</div>
+  <span>群聊交互原型</span>
+  <div class="grow"></div>
+  <label class="identity"><span>模拟视角</span><select id="as" aria-label="切换成员视角"></select></label>
+  <button id="reset" class="icon" aria-label="重置示例" title="重置示例"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg></button>
+</div>
+<main>
+  <div id="chat">
+    <header>
+      <button id="badge" class="group-art" aria-label="查看群头像" title="查看群头像"></button>
+      <div class="grow"><h1><button id="title" class="cut"></button></h1><small id="meta"></small></div>
+      <button id="details" class="soft" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14c3 .5 4 3 4 6"/></svg>群详情</button>
+    </header>
+    <div id="notice" hidden></div>
+    <div id="timeline"><div id="feed" aria-label="群消息"></div></div>
+    <button id="jump" hidden></button>
+    <div id="composer">
+      <div id="picker" role="listbox" aria-label="选择要提及的成员" hidden></div>
+      <div id="editor" role="textbox" aria-label="输入消息" aria-multiline="true" aria-controls="picker" contenteditable="true" data-hint="输入消息，试试 @林夏"></div>
+      <div class="line send-actions">
+        <small id="sendHint">Enter 发送，Shift + Enter 换行</small>
+        <button id="send" class="filled">发送<svg viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9zM6 12h15"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <aside id="side" aria-label="群详情" hidden>
+    <header><h2 class="grow">群详情</h2><button id="close" class="icon" aria-label="关闭群详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+    <div id="panel">
+      <section>
+        <div class="line">
+          <button id="groupPicture" aria-label="查看群头像">
+            <span id="panelPhoto" class="group-art"></span>
+            <span id="camera" hidden><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11H2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          </button>
+          <div class="grow"><h3 id="panelTitle" class="cut"></h3><small id="panelMeta"></small></div>
+          <button id="edit" class="soft" aria-label="编辑群资料">编辑</button>
+        </div>
+        <p id="intro"></p>
+      </section>
+      <section id="manage">
+        <h3>群管理</h3>
+        <button id="historySetting" class="option">
+          新成员可见历史消息<small id="historyValue"></small>
+          <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button id="silence" class="option" role="switch" aria-checked="false">全员禁言<i class="switch"></i></button>
+      </section>
+      <section>
+        <div class="line"><h3 id="count" class="grow"></h3><button id="add" class="soft">＋ 添加成员</button></div>
+        <label class="line search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" placeholder="搜群名片或用户 ID" aria-label="搜索群成员"></label>
+        <div id="roster"></div>
+      </section>
+      <section>
+        <h3>我的设置</h3>
+        <button id="card" class="option">我的群名片<small class="cut" id="myCard"></small><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="quiet" class="option" role="switch" aria-checked="false">消息免打扰<i class="switch"></i></button>
+      </section>
+      <section><button id="leave" class="option danger">退出群聊</button><small id="ownerHint">当前群主不能直接退出群聊。</small></section>
+    </div>
+  </aside>
+</main>
+<footer>本地演示 · 切换视角查看提醒，点击「@ 我」模拟读到原消息<span class="long">。所有操作只影响本页，刷新即可重置</span>。</footer>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" hidden role="status"></div>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const narrow = matchMedia('(max-width: 880px)')
+const editor = $('editor'), dialog = $('dialog'), picker = $('picker')
+const people = [
+  [1001, '顾远', 3, '#d9ecff', '#275e99'],
+  [1024, '陈晨', 2, '#fbe5c7', '#994b1d'],
+  [3406, '林夏', 1, '#e2e4fc', '#5954a5'],
+  [1208, '林夏', 1, '#ffdfdc', '#a0423f'],
+  [5107, '周禾', 1, '#ccefe3', '#146650'],
+  [1803, '阿星', 1, '#f2e3fa', '#83469d'],
+  [6223, '叶嘉', 1, '#deeccb', '#496728'],
+  [7335, '梁川', 1, '#fcead7', '#905331'],
+].map(([id, name, role, bg, color], i) => ({
+  id, name, profile: name, role, bg, color, active: i < 6, quiet: false, muted: false,
+  draft: [], seen: new Set(), joined: 0, firstVisible: 0,
+}))
+const find = id => people.find(p => p.id === Number(id))
+const active = () => people.filter(p => p.active)
+const role = p => ['', '成员', '管理员', '群主'][p.role]
+const display = p => p.name + '（' + p.id + '）'
+let groupPhoto = 'ride'
+function photoHTML(photo) {
+  if (!photo || photo === 'ride') return `<svg aria-hidden="true"><use href="#${photo || 'fallback'}"/></svg>`
+  return `<img alt="群头像" src="${photo}">`
+}
+let me = people[0], groupName = '周末骑行群', intro = '周末一起骑车，集合时间和路线在群里商量。请带好头盔和车灯。', muted = false
+const defaultHistory = 100
+let historyLimit = defaultHistory
+const canSend = () => !me.muted && (!muted || me.role > 1)
+const mention = id => ({ id, name: find(id).name })
+// 120 条示例记录，便于在默认设置下比较老成员和新成员的可见范围。
+const routes = ['滨江绿道', '北湖公园', '云杉路', '西山水库', '荷花湾', '南山茶园', '银杏大道', '青石桥', '白鹭洲', '松林坡', '东湖码头', '河畔公园']
+const messages = routes.flatMap((route, index) => [
+  [1001, '07:15', '今天骑到' + route + '，出发前记得检查车况。'],
+  [1024, '07:23', '我从北门过来，大约十五分钟。'],
+  [3406, '07:30', '我到集合点了，在路口等大家。'],
+  [5107, '07:36', '看见你了，我在对面。'],
+  [1208, '07:42', '都到齐了，出发！'],
+  [1803, '09:05', '前面有个补水点，一起休息会儿吧。'],
+  [1024, '09:11', '我们在' + route + '入口等后面的车友。'],
+  [5107, '10:32', '今天骑了 ' + (18 + index * 2) + ' 公里。'],
+  [1001, '10:41', '大家辛苦了，下次见！'],
+].map(([sender, time, text]) => ({sender, time, parts: [text], day: (routes.length - index) + ' 周前'})))
+messages.push(
+  {sender: 1001, time: '18:30', parts: ['这周末一起骑车吗？'], day: '昨天'},
+  {sender: 3406, time: '18:41', parts: ['我有空，想骑一段轻松的路线。'], day: '昨天'},
+  {sender: 1024, time: '18:58', parts: ['好，明早群里定一下。'], day: '昨天'},
+)
+const todayStart = messages.length
+messages.push(...[
+  [1024, '08:12', [mention(1001), ' 明天几点集合？我可以带队。']],
+  [1001, '08:15', ['早上八点，还是在南门碰头。']],
+  [3406, '08:17', ['我带了两条备胎，谁有便携打气筒？']],
+  [5107, '08:18', ['我有，明天放在车包里。']],
+  [1208, '08:20', ['这次走环湖线还是沿江线？']],
+  [1024, '08:21', ['环湖线吧，上午人少一些。']],
+  [1803, '08:23', [mention(1001), ' 我第一次来，南门附近有停车的地方吗？']],
+  [3406, '08:24', ['有的，过了桥右转就能看见停车场。']],
+  [5107, '08:26', ['收到，那就明早见！']],
+].map(([sender, time, parts]) => ({sender, time, parts, day: '今天'})))
+
+function avatar(p, button = false) {
+  const label = escapeText(display(p)), tag = button ? 'button' : 'span'
+  return `<${tag} class="avatar" style="background:${p.bg};color:${p.color}" ${button ? 'data-person="' + p.id + '" aria-label="' + label + '"' : 'aria-hidden="true"'}>${escapeText(Array.from(p.name)[0])}</${tag}>`
+}
+function badge(p) {
+  return p.role > 1 ? `<span class="role ${p.role === 3 ? 'owner' : ''}">${role(p)}</span>` : ''
+}
+function personRow(p, attrs) {
+  return `<button class="person" ${attrs}>${avatar(p)}<span class="grow member-name"><span class="cut">${escapeText(p.name)}${me === p ? '（我）' : ''}</span><small>${p.id}</small></span>
+    ${p.muted ? '<span class="role off">已禁言</span>' : ''}${badge(p)}
+    <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>`
+}
+function matches(p, q) {
+  return p.name.toLowerCase().startsWith(q.trim().toLowerCase()) || String(p.id) === q.trim()
+}
+let hideTimer
+function notify(message, target) {
+  const toast = $('toast')
+  clearTimeout(hideTimer)
+  const text = document.createElement('span')
+  text.textContent = message
+  toast.replaceChildren(text)
+  toast.hidden = false
+  if (target) {
+    const action = document.createElement('button')
+    action.textContent = '切换查看 →'
+    action.onclick = () => switchTo(target)
+    toast.append(action)
+  }
+  hideTimer = setTimeout(() => toast.hidden = true, target ? 5500 : 2500)
+}
+function side(open) {
+  closePicker()
+  $('side').hidden = !open
+  $('details').setAttribute('aria-expanded', String(open))
+  $('chat').inert = narrow.matches && open
+  if (open) $('panel').scrollTop = 0
+}
+function roster() {
+  const found = active().filter(p => matches(p, $('query').value))
+  $('roster').innerHTML = found.map(p => personRow(p, 'data-person="' + p.id + '"')).join('') || '<p class="empty">没找到这位群成员</p>'
+}
+function partHTML(part, draft = false) {
+  if (typeof part === 'string') return escapeText(part)
+  const name = escapeText(part.name), hint = escapeText(display(part))
+  if (draft) return `<span class="token" data-id="${part.id}" title="${hint}" contenteditable="false">@${name}</span>`
+  return `<button class="tag ${part.id === me.id ? 'me' : ''}" data-person="${part.id}" aria-label="提及${hint}" title="${hint}">@${name}</button>`
+}
+function mentionsMe(m, i) {
+  return i >= me.joined && m.sender !== me.id && m.parts.some(part => part.id === me.id)
+}
+function unread() {
+  const pending = []
+  for (let i = me.joined; i < messages.length; i++) {
+    if (mentionsMe(messages[i], i) && !me.seen.has(i)) pending.push(i)
+  }
+  return pending
+}
+function refreshJump() {
+  const pending = unread(), jump = $('jump')
+  jump.hidden = pending.length === 0
+  if (!pending.length) return
+  const above = $('m' + pending[0]).getBoundingClientRect().top < $('feed').getBoundingClientRect().top
+  jump.textContent = pending.length + ' 条 @ 我 ' + (above ? '↑' : '↓')
+}
+function render(scroll = false) {
+  $('as').innerHTML = active().map(p => `<option value="${p.id}">${escapeText(p.name)} · ${p.id} · ${role(p)}</option>`).join('')
+  $('as').value = String(me.id)
+  $('title').textContent = $('panelTitle').textContent = groupName
+  $('badge').innerHTML = $('panelPhoto').innerHTML = photoHTML(groupPhoto)
+  $('camera').hidden = me.role < 2
+  $('groupPicture').title = me.role >= 2 ? '查看或更换群头像' : '查看群头像'
+  $('groupPicture').setAttribute('aria-label', $('groupPicture').title)
+  $('panelMeta').textContent = active().length + ' 位成员 · 我是' + role(me)
+  $('meta').textContent = active().length + ' 位成员 · 我是' + role(me) + (me.quiet ? ' · 免打扰' : '')
+  $('intro').textContent = intro || '暂无群简介'
+  $('count').textContent = '群成员 · ' + active().length
+  $('myCard').textContent = me.name
+  $('quiet').setAttribute('aria-checked', me.quiet)
+  $('silence').setAttribute('aria-checked', muted)
+  $('historyValue').textContent = historyLimit + ' 条'
+  $('edit').hidden = $('add').hidden = $('manage').hidden = me.role < 2
+  $('leave').hidden = me.role === 3
+  $('ownerHint').hidden = me.role !== 3
+  roster()
+  const historyCount = me.joined - me.firstVisible
+  const divider = me.joined === 0 ? '' : '<div class="join-line">' + (historyCount
+    ? '以上是入群前的 ' + historyCount + ' 条消息'
+    : '你已加入群聊，仅可查看入群后的消息') + '</div>'
+  $('feed').innerHTML = messages.slice(me.firstVisible).map((m, offset) => {
+    const i = me.firstVisible + offset
+    const p = find(m.sender)
+    const date = offset === 0 || messages[i-1].day !== m.day ? '<span class="date">' + m.day + '</span>' : ''
+    return (i === me.joined ? divider : '') + date + `<div class="msg ${p === me ? 'mine' : ''}" id="m${i}">${avatar(p, true)}
+      <div class="copy"><div class="by"><span class="cut" title="${p.id}">${p === me ? '我' : escapeText(p.name)}</span>${p.active ? badge(p) : '<small>已离群</small>'}<time>${m.time}</time></div>
+        <div class="bubble">${m.parts.map(part => partHTML(part)).join('')}</div></div></div>`
+  }).join('') + (me.joined === messages.length ? divider : '')
+  $('notice').hidden = !muted && !me.muted
+  $('notice').textContent = me.muted ? '你已被禁言，草稿已保留' : '已开启全员禁言，仅群主和未被禁言的管理员可以发言'
+  editor.contentEditable = String(canSend())
+  editor.setAttribute('aria-disabled', !canSend())
+  editor.dataset.hint = canSend() ? '输入消息，试试 @林夏' : '暂时无法发言'
+  updateSend()
+  $('jump').hidden = !unread().length
+  if (scroll) $('feed').scrollTop = $('feed').scrollHeight
+  refreshJump()
+}
+function switchTo(p) {
+  $('toast').hidden = true
+  me.draft = parts()
+  me = p
+  $('query').value = ''
+  editor.innerHTML = me.draft.map(part => partHTML(part, true)).join('')
+  side(!narrow.matches)
+  render(true)
+}
+$('jump').onclick = () => {
+  const index = unread()[0], row = $('m' + index)
+  if (!row) return
+  row.scrollIntoView({block: 'center'})
+  row.classList.add('focus')
+  setTimeout(() => row.classList.remove('focus'), 1800)
+  me.seen.add(index)
+  refreshJump()
+}
+$('feed').onscroll = refreshJump
+$('as').onchange = e => switchTo(find(e.target.value))
+$('reset').onclick = () => location.reload()
+$('query').oninput = roster
+$('details').onclick = () => side($('side').hidden)
+$('title').onclick = () => side(true)
+$('close').onclick = () => side(false)
+narrow.onchange = () => side(!narrow.matches)
+
+function openDialog(title, body) {
+  closePicker()
+  $('toast').hidden = true
+  dialog.innerHTML = `<div class="line"><h2 class="grow" id="dialogTitle">${escapeText(title)}</h2><button class="icon" id="cancel" aria-label="关闭对话框">✕</button></div>` + body
+  $('cancel').onclick = () => dialog.close()
+  if (!dialog.open) dialog.showModal()
+}
+function confirmAction(title, body, label, apply, dangerous = false) {
+  openDialog(title, body + `<div class="actions"><button id="back">取消</button><button class="filled ${dangerous ? 'danger' : ''}" id="confirm">${label}</button></div>`)
+  $('back').onclick = () => dialog.close()
+  $('confirm').onclick = () => {
+    if (apply() === false) return
+    dialog.close()
+    render()
+  }
+}
+function profile(p) {
+  if (!p.active) return notify(display(p) + ' 已离群')
+  const manage = me.role > p.role, owner = me.role === 3
+  const action = (id, text, danger = false) => `<button class="option ${danger ? 'danger' : ''}" id="${id}">${text}</button>`
+  openDialog('群成员资料', `<section><div class="line">${avatar(p)}<strong class="grow cut">${escapeText(display(p))}</strong>${badge(p)}</div>
+    <p>公开昵称　${escapeText(p.profile)}<br>发言状态　${p.muted ? '已被单独禁言' : muted && p.role === 1 ? '全员禁言中' : '可发言'}</p></section>` +
+    (p === me ? action('myName', '修改我的群名片') : '') +
+    (manage ? action('hold', p.muted ? '解除禁言' : '禁言') : '') +
+    (manage && owner ? action('promote', p.role === 2 ? '撤销管理员' : '设为管理员') : '') +
+    (manage ? action('remove', '移出群聊', true) : ''))
+  if ($('myName')) $('myName').onclick = editCard
+  const ask = (id, note, update, danger = false) => {
+    if (!$(id)) return
+    const label = $(id).textContent
+    $(id).onclick = () => confirmAction(label + '？', '<p>' + escapeText(groupName + ' · ' + display(p)) + '</p><p>' + note + '</p>', label,
+      () => { update(); notify('已更新 ' + display(p) + ' 的群成员状态') }, danger)
+  }
+  ask('hold', p.muted ? '解除个人禁言后，仍受全员禁言规则约束。' : '仍可阅读消息和被 @，无法在群内发言。', () => p.muted = !p.muted)
+  ask('promote', p.role === 2 ? '将失去管理群聊的权限。' : '将能编辑群资料、添加成员、禁言或移出普通成员。', () => p.role = 3 - p.role)
+  ask('remove', '移出后将无法访问本群历史和附件。', () => { p.active = false; p.draft = [] }, true)
+}
+function editCard() {
+  confirmAction('我的群名片', '<label>仅在本群使用<input id="alias" required maxlength="32" value="' + escapeText(me.name) + '"></label><button class="soft" id="adopt">使用当前昵称</button>', '保存', () => {
+    if (!$('alias').value.trim()) { $('alias').value = ''; $('alias').reportValidity(); return false }
+    me.name = $('alias').value.trim()
+  })
+  $('adopt').onclick = () => $('alias').value = me.profile
+  $('alias').focus()
+}
+$('card').onclick = editCard
+$('badge').onclick = $('groupPicture').onclick = () => groupProfile(false)
+$('edit').onclick = () => groupProfile(true)
+
+// 对话框保留群资料草稿。只有保存后聊天标题和详情栏才一起换图。
+function groupProfile(edit) {
+  const actor = me, canEdit = actor.role >= 2
+  if (edit && !canEdit) return
+  const title = edit ? '编辑群资料' : '群头像'
+  const actions = canEdit ? `
+    <div id="photoActions">
+      <button id="choosePhoto" class="soft">更换头像</button>
+      <button id="restorePhoto">恢复默认</button>
+      <input type="file" id="file" aria-label="选择群头像" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+    </div>` : ''
+  const fields = edit ? `
+    <label>群名<input required id="groupName" maxlength="80" value="${escapeText(groupName)}"></label>
+    <label>群简介<textarea id="description" rows="4" maxlength="500">${escapeText(intro)}</textarea></label>` : ''
+  openDialog(title, `
+    <div id="photoSummary">
+      <div id="photoView" class="${edit ? 'editing' : ''}">
+        <div class="group-art" id="photoPreview" role="img" aria-label="当前群头像"></div>
+        <div>${edit ? '<strong>群头像</strong>' : '<div class="photo-name cut">' + escapeText(groupName) + '</div>'}${actions}</div>
+      </div>
+      ${fields}
+      <div class="actions">
+        <button id="back">关闭</button>
+        ${canEdit ? '<button class="filled" id="confirm" hidden>保存</button>' : ''}
+      </div>
+    </div>
+    <div id="cropBox" hidden>
+      <canvas id="crop" width="1024" height="1024" tabindex="0" aria-label="拖动或按方向键调整群头像"></canvas>
+      <small>拖动图片调整位置，用双指或滑块缩放。</small>
+      <div class="line">
+        <input class="grow" id="scale" type="range" aria-label="缩放群头像" min="1" max="4" step="0.01" value="1">
+        <output id="zoomValue" for="scale"></output>
+        <button class="soft" id="centerPhoto">重置</button>
+      </div>
+      <div id="cropButtons">
+        <button id="replacePhoto">换一张</button>
+        <button id="discardCrop">取消</button>
+        <button class="filled" id="useCrop">${edit ? '使用图片' : '保存头像'}</button>
+      </div>
+    </div>
+    <small id="photoStatus" role="status" aria-live="polite"></small>`)
+  $('back').onclick = () => dialog.close()
+  $('photoPreview').innerHTML = photoHTML(groupPhoto)
+  if (!canEdit) return
+  let draft = groupPhoto, image, generation = 0
+  const file = $('file'), canvas = $('crop'), scale = $('scale'), status = $('photoStatus')
+  const pointers = new Map()
+  function dispose() {
+    generation++
+    pointers.clear()
+    image?.close()
+    image = undefined
+  }
+  dialog.addEventListener('close', dispose, {once: true})
+  function summary() {
+    dispose()
+    status.textContent = ''
+    $('dialogTitle').textContent = title
+    $('cropBox').hidden = true
+    $('photoSummary').hidden = false
+    $('photoPreview').innerHTML = photoHTML(draft)
+    $('restorePhoto').hidden = !draft
+    $('confirm').hidden = !edit && draft === groupPhoto
+    $('confirm').textContent = edit ? '保存' : '确认恢复'
+    $('back').textContent = $('confirm').hidden ? '关闭' : '取消'
+  }
+  function save() {
+    if (me !== actor || me.role < 2) return dialog.close()
+    if (edit) {
+      const name = $('groupName').value.trim()
+      if (!name) { $('groupName').value = ''; $('groupName').reportValidity(); return }
+      groupName = name
+      intro = $('description').value.trim()
+    }
+    groupPhoto = draft
+    dialog.close()
+    render()
+    notify(edit ? '群资料已更新' : groupPhoto ? '群头像已更新' : '已恢复默认群头像')
+  }
+  $('confirm').onclick = save
+  $('restorePhoto').onclick = () => { draft = ''; summary() }
+  $('choosePhoto').onclick = $('replacePhoto').onclick = () => file.click()
+  $('discardCrop').onclick = summary
+  dialog.addEventListener('cancel', cancelCrop)
+  function cancelCrop(event) {
+    if (image) { event.preventDefault(); summary() }
+  }
+  dialog.addEventListener('close', () => dialog.removeEventListener('cancel', cancelCrop), {once: true})
+
+  // 以原图像素保存取景框。预览画布本身就是最终输出，原文件不会保存到页面。
+  let x, y, size
+  const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
+  const center = {x: .5, y: .5}
+  function draw(zoom, from = center, to = from) {
+    if (!image) return
+    scale.value = clamp(zoom, 1, 4)
+    $('zoomValue').textContent = Number(scale.value).toFixed(1) + '×'
+    const edge = Math.min(image.width, image.height) / scale.value
+    x = clamp(x + from.x * size - to.x * edge, 0, image.width - edge)
+    y = clamp(y + from.y * size - to.y * edge, 0, image.height - edge)
+    size = edge
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, x, y, size, size, 0, 0, canvas.width, canvas.height)
+  }
+  function resetCrop() {
+    x = image.width / 2
+    y = image.height / 2
+    size = 0
+    draw(1)
+  }
+  $('centerPhoto').onclick = resetCrop
+  scale.oninput = () => draw(scale.valueAsNumber)
+  function point(e) {
+    const box = canvas.getBoundingClientRect()
+    return {x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height}
+  }
+  canvas.onpointerdown = e => {
+    if (e.button !== 0 || pointers.size >= 2) return
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, point(e))
+  }
+  canvas.onlostpointercapture = e => pointers.delete(e.pointerId)
+  canvas.onpointermove = e => {
+    const from = pointers.get(e.pointerId)
+    if (!from) return
+    const to = point(e)
+    pointers.set(e.pointerId, to)
+    for (const [id, other] of pointers) {
+      if (id === e.pointerId) continue
+      const distance = p => Math.hypot(p.x - other.x, p.y - other.y)
+      const midpoint = p => ({x: (p.x + other.x) / 2, y: (p.y + other.y) / 2})
+      if (distance(from)) draw(scale.valueAsNumber * distance(to) / distance(from), midpoint(from), midpoint(to))
+      return
+    }
+    draw(scale.valueAsNumber, from, to)
+  }
+  canvas.onwheel = e => { e.preventDefault(); draw(scale.valueAsNumber - e.deltaY / 400, point(e)) }
+  canvas.onkeydown = e => {
+    const delta = {ArrowLeft: [-.05,0], ArrowRight: [.05,0], ArrowUp: [0,-.05], ArrowDown: [0,.05]}[e.key]
+    if (!delta) return
+    e.preventDefault()
+    draw(scale.valueAsNumber, {x:0,y:0}, {x:delta[0],y:delta[1]})
+  }
+  file.onchange = async () => {
+    const source = file.files[0]
+    if (!source) return
+    file.value = ''
+    const turn = ++generation
+    status.className = ''
+    status.textContent = '正在读取图片…'
+    try {
+      if (!['image/jpeg','image/png','image/webp','image/avif'].includes(source.type)) throw Error('请选择 JPG、PNG、WebP 或 AVIF 图片')
+      if (source.size > 20 * 1024 * 1024) throw Error('请选择 20 MiB 以内的图片')
+      const next = await createImageBitmap(source)
+      if (turn !== generation || !file.isConnected || !dialog.open) return next.close()
+      if (next.width > 10000 || next.height > 10000 || next.width * next.height > 32000000) {
+        next.close()
+        throw Error('图片分辨率过高，请换一张')
+      }
+      dispose()
+      image = next
+      $('photoSummary').hidden = true
+      $('cropBox').hidden = false
+      $('dialogTitle').textContent = '裁剪群头像'
+      status.textContent = ''
+      resetCrop()
+      canvas.focus()
+    } catch (error) {
+      if (turn !== generation || !file.isConnected || !dialog.open) return
+      status.className = 'danger'
+      status.textContent = error instanceof DOMException ? '无法读取图片，请换一张' : error.message
+    }
+  }
+  $('useCrop').onclick = () => {
+    if (!image) return
+    draft = canvas.toDataURL('image/png')
+    if (edit) summary()
+    else save()
+  }
+  summary()
+}
+$('quiet').onclick = () => {
+  me.quiet = !me.quiet
+  render()
+  notify(me.quiet ? '已免打扰，群里的 @ 标记仍会保留' : '已恢复消息提醒')
+}
+$('silence').onclick = () => confirmAction(muted ? '关闭全员禁言？' : '开启全员禁言？',
+  '<p>' + (muted ? '恢复普通成员发言，个人禁言仍然生效。' : '仅群主和未被单独禁言的管理员可发言，其他成员仍能查看消息。') + '</p>',
+  muted ? '关闭' : '开启', () => { muted = !muted })
+const historyRule = n => n === 0 ? '新成员只能查看入群后的消息。' : '新成员最多可查看入群前最近 ' + n + ' 条消息。'
+$('historySetting').onclick = () => {
+  if (me.role < 2) return
+  confirmAction('新成员可见历史消息', `
+    <p>只影响保存后入群的成员。入群后的消息不受此限制。</p>
+    <label for="historyLimit">入群前最多可查看</label>
+    <div class="line"><input id="historyLimit" class="grow" inputmode="numeric" autocomplete="off" aria-describedby="historyPreview" value="${historyLimit}"><span>条</span></div>
+    <div id="presets" role="group" aria-label="常用条数">
+      <button data-limit="0">0 条</button><button data-limit="10">10 条</button>
+      <button data-limit="${defaultHistory}">${defaultHistory} 条（默认）</button><button data-limit="500">500 条</button>
+    </div>
+    <div id="historyPreview" aria-live="polite"></div>`, '保存', () => {
+      if (me.role < 2 || !validate()) return false
+      historyLimit = Number(input.value)
+      notify('已保存。' + historyRule(historyLimit))
+    })
+  const input = $('historyLimit'), preview = $('historyPreview')
+  function validate() {
+    const raw = input.value.trim(), n = Number(raw)
+    const integer = /^\d+$/.test(raw)
+    const valid = integer && n <= 0xffffffff
+    $('confirm').disabled = !valid
+    input.setAttribute('aria-invalid', String(!valid))
+    preview.classList.toggle('danger', !valid)
+    preview.textContent = !integer ? '请输入非负整数，填 0 表示不显示入群前的消息。'
+      : !valid ? '条数过大，请输入不超过 4,294,967,295 的数字。'
+      : n === 0 ? historyRule(0)
+      : '群里已有 ' + messages.length + ' 条消息，现在入群可查看最近 ' + Math.min(n, messages.length) + ' 条。'
+    for (const item of $('presets').children) item.setAttribute('aria-pressed', valid && n === Number(item.dataset.limit))
+    return valid
+  }
+  for (const item of $('presets').children) item.onclick = () => { input.value = item.dataset.limit; validate() }
+  input.oninput = validate
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('confirm').click() }
+  validate()
+}
+$('add').onclick = () => {
+  const options = people.filter(p => !p.active)
+  if (!options.length) return notify('示例好友均已入群')
+  openDialog('添加成员', '<p>选择一位示例好友直接加入本群。</p>' + options.map(p => personRow(p, 'data-add="' + p.id + '"')).join(''))
+}
+$('leave').onclick = () => confirmAction('退出群聊？', '<p>退出「' + escapeText(groupName) + '」后将无法访问本群历史和附件。演示将切回群主。</p>', '退出群聊',
+  () => { me.active = false; editor.replaceChildren(); switchTo(people[0]) }, true)
+document.addEventListener('click', e => {
+  const row = e.target.closest('[data-person],[data-add]')
+  if (row?.dataset.person) profile(find(row.dataset.person))
+  if (row?.dataset.add) {
+    const p = find(row.dataset.add)
+    confirmAction('直接添加 1 人？', '<p>' + escapeText(display(p) + ' 将加入「' + groupName + '」。') + '</p><p>' + historyRule(historyLimit) + '</p>',
+      '直接添加', () => {
+        const joined = messages.length
+        Object.assign(p, { active: true, joined, firstVisible: Math.max(0, joined - historyLimit), role: 1, muted: false })
+        p.seen.clear()
+        $('query').value = ''
+        notify('已添加 ' + display(p), p)
+      })
+  }
+})
+
+// 保留节点身份。普通文字和粘贴内容永远不自动变成提及。
+function parts() {
+  const result = []
+  function collect(node) {
+    if (node.nodeType === Node.TEXT_NODE) result.push(node.data)
+    else if (node.dataset?.id) result.push({id: Number(node.dataset.id), name: node.textContent.slice(1)})
+    else if (node.nodeName === 'BR') result.push('\n')
+    else {
+      if (node.nodeName === 'DIV' && result.length) result.push('\n')
+      node.childNodes.forEach(collect)
+    }
+  }
+  editor.childNodes.forEach(collect)
+  return result
+}
+function updateSend() {
+  $('send').disabled = !canSend() || !editor.textContent.trim()
+}
+let candidates = [], selected = 0, replacement = null
+function closePicker() {
+  picker.hidden = true
+  picker.replaceChildren()
+  replacement = null
+  editor.removeAttribute('aria-activedescendant')
+}
+function cursor() {
+  const selection = getSelection()
+  if (selection.rangeCount && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) return selection.getRangeAt(0).cloneRange()
+  const range = document.createRange()
+  range.selectNodeContents(editor)
+  range.collapse(false)
+  return range
+}
+function setCursor(range) {
+  editor.focus()
+  const selection = getSelection()
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+function insertPerson(p) {
+  if (!canSend() || !replacement) return
+  const range = replacement
+  closePicker()
+  range.deleteContents()
+  const label = document.createElement('span')
+  label.contentEditable = 'false'
+  label.className = 'token'
+  label.textContent = '@' + p.name
+  label.dataset.id = p.id
+  label.title = display(p)
+  const space = document.createTextNode(' ')
+  range.insertNode(space)
+  range.insertNode(label)
+  range.setStartAfter(space)
+  range.collapse(true)
+  setCursor(range)
+  updateSend()
+}
+function highlightCandidate() {
+  for (const [i, row] of [...picker.querySelectorAll('[role=option]')].entries()) {
+    row.setAttribute('aria-selected', i === selected)
+    if (i === selected) {
+      editor.setAttribute('aria-activedescendant', row.id)
+      row.scrollIntoView({block: 'nearest'})
+    }
+  }
+}
+function searchAt() {
+  updateSend()
+  const range = cursor(), node = range.startContainer
+  if (!canSend() || !range.collapsed || node.nodeType !== Node.TEXT_NODE) return closePicker()
+  const match = node.data.slice(0, range.startOffset).match(/(?:^|[\s，。！？、；：（,(])@([^@\s]*)$/u)
+  if (!match) return closePicker()
+  const query = match[1]
+  replacement = range
+  replacement.setStart(node, range.startOffset - query.length - 1)
+  candidates = active().filter(p => p !== me && matches(p, query))
+  selected = 0
+  picker.hidden = false
+  picker.innerHTML = '<small>选择群成员 · 用 ID 区分同名成员</small>' +
+    (candidates.map((p, i) => personRow(p, `tabindex="-1" role="option" id="pick${i}" data-pick="${i}"`)).join('') || '<p>无匹配成员，按 Esc 保留文字</p>')
+  highlightCandidate()
+}
+picker.onmousedown = e => e.preventDefault()
+picker.onclick = e => {
+  const option = e.target.closest('[data-pick]')
+  if (option) insertPerson(candidates[Number(option.dataset.pick)])
+}
+editor.oninput = e => { if (!e.isComposing) searchAt() }
+editor.oncompositionend = searchAt
+editor.onpaste = e => {
+  e.preventDefault()
+  const value = e.clipboardData.getData('text/plain')
+  if (!value) return
+  const range = cursor()
+  range.deleteContents()
+  const plain = document.createTextNode(value)
+  range.insertNode(plain)
+  range.setStart(plain, value.length)
+  range.collapse(true)
+  setCursor(range)
+  closePicker()
+  updateSend()
+}
+editor.ondrop = e => e.preventDefault()
+editor.onkeydown = e => {
+  if (e.isComposing || e.keyCode === 229) return
+  if (!picker.hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closePicker(); return }
+    if (candidates.length && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      selected = (selected + (e.key === 'ArrowUp' ? -1 : 1) + candidates.length) % candidates.length
+      highlightCandidate()
+      return
+    }
+    if (candidates.length && e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      insertPerson(candidates[selected])
+      return
+    }
+    if (['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) closePicker()
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(max-width:620px)').matches) {
+    e.preventDefault()
+    send()
+  }
+}
+document.addEventListener('pointerdown', e => {
+  if (!picker.hidden && !e.target.closest('#picker')) closePicker()
+})
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !dialog.open && !e.defaultPrevented) side(false)
+})
+function send() {
+  if (!canSend() || $('send').disabled) return
+  const body = parts()
+  const targets = [...new Set(body.filter(part => part.id).map(part => find(part.id)))]
+  if (targets.some(p => !p.active)) return notify('成员已离群，请重新选择或删除该提及')
+  const canonical = body.map(part => part.id ? mention(part.id) : part)
+  const time = new Date(2000, 0, 1, 8, 18 + messages.length - todayStart).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
+  messages.push({sender: me.id, time, parts: canonical, day: '今天'})
+  editor.replaceChildren()
+  closePicker()
+  render(true)
+  editor.focus()
+  if (targets.length) notify('已提及 ' + targets.map(display).join('、'), targets[0])
+}
+$('send').onclick = send
+side(!narrow.matches)
+render(true)
+</script>
+</body>
+</html>

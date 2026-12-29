@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show setEquals, listEquals;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,8 +24,12 @@ import 'media_bubble.dart';
 import 'media_composer.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
+import 'group_details.dart';
+import 'mention_draft.dart';
+import 'progress_ring.dart';
+import '../generated/group/api.pb.dart' as group;
 
-class ConversationDraftController extends TextEditingController {
+class ConversationDraftController extends MentionDraft {
   bool _sending = false;
   Set<String> _selectedDevices = {};
   bot.Installation? _mention;
@@ -72,6 +76,138 @@ class _ConversationPaneState extends State<ConversationPane> {
       widget.draftController ?? _localDraft;
   final focus = FocusNode();
   final feed = ScrollController();
+  Map<Int64, group.Member> _speakers = {};
+  Object? _speakerKey;
+  Future<void> _loadSpeakers() async {
+    if (c.groupId.isEmpty || c.messages.isEmpty) return;
+    final model = m;
+    final id = c.groupId;
+    final revision = m.room(id)?.revision;
+    final visible = c.messages.reversed
+        .take(100)
+        .map((e) => e.senderId)
+        .where((uid) => uid != model.myId)
+        .toSet();
+    final key = (model.myId, id, revision, visible.join(','));
+    if (key == _speakerKey) return;
+    _speakerKey = key;
+    if (visible.isEmpty) return;
+    try {
+      final result = await model.lookupMembers(id, visible);
+      if (!mounted || m != model || _speakerKey != key || c.groupId != id) {
+        return;
+      }
+      setState(() => _speakers = {for (final p in result) p.userId: p});
+    } catch (_) {
+      // A failed profile load must not block reading the chat.
+      if (key == _speakerKey) _speakerKey = null;
+    }
+  }
+
+  final _viewport = GlobalKey();
+  final _rendered = <Int64, BuildContext>{};
+  Timer? _readTimer, _highlightTimer;
+  Int64? _highlight;
+  bool _reading = false, _locating = false;
+
+  void _scheduleRead() {
+    if (!mounted || c.groupId.isEmpty || _locating) return;
+    _readTimer?.cancel();
+    _readTimer = Timer(const Duration(milliseconds: 260), _readVisible);
+  }
+
+  Future<void> _readVisible() async {
+    if (!mounted ||
+        _reading ||
+        _locating ||
+        !m.inForeground ||
+        m.calls.current != null ||
+        !feed.hasClients ||
+        feed.position.isScrollingNotifier.value) {
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null &&
+        (!route.isCurrent ||
+            route.animation?.status != AnimationStatus.completed)) {
+      return;
+    }
+    final viewport = _viewport.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) {
+      return;
+    }
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    final bottom = top + viewport.size.height;
+    final ids = <Int64>{};
+    _rendered.removeWhere((_, ctx) => !ctx.mounted);
+    for (final item in _rendered.entries) {
+      final render = item.value.findRenderObject();
+      if (render is! RenderBox ||
+          !render.attached ||
+          !render.hasSize ||
+          render.size.height == 0) {
+        continue;
+      }
+      final y = render.localToGlobal(Offset.zero).dy;
+      if (min(bottom, y + render.size.height) - max(top, y) >=
+          min(viewport.size.height, render.size.height) * .6) {
+        ids.add(item.key);
+      }
+    }
+    if (!c.messages.any((e) => ids.contains(e.msgId) && m.isUnread(c, e))) {
+      return;
+    }
+    _reading = true;
+    final model = m, chat = c;
+    final ok = await model.run(() => model.markRead(chat, visible: ids));
+    _reading = false;
+    if (ok && mounted && chat.groupId == c.groupId) _scheduleRead();
+  }
+
+  Future<void> _jumpToMention(Int64 id) async {
+    if (_locating || !feed.hasClients) return;
+    final groupId = c.groupId;
+    _locating = true;
+    try {
+      // Variable-height rows are lazy. Seek by the mounted interval, then
+      // center the exact message rather than assuming a fixed row height.
+      for (
+        var tries = 0;
+        tries < 24 && mounted && c.groupId == groupId && feed.hasClients;
+        tries++
+      ) {
+        final target = _rendered[id];
+        if (target != null && target.mounted) {
+          await Scrollable.ensureVisible(target, alignment: .5);
+          if (!mounted) return;
+          setState(() => _highlight = id);
+          _highlightTimer?.cancel();
+          _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+            if (mounted) setState(() => _highlight = null);
+          });
+          return;
+        }
+        final rows = m.chatRows(c);
+        final index = rows.indexWhere((r) => r.entry.msgId == id);
+        if (index < 0) return;
+        final visible = rows.indexWhere(
+          (r) => _rendered[r.entry.msgId]?.mounted == true,
+        );
+        final maxOffset = feed.position.maxScrollExtent;
+        final estimate = maxOffset / max(1, rows.length - 1);
+        final delta = visible < 0 ? 0 : visible - index;
+        final next = tries == 0
+            ? (rows.length - index - 1) * estimate
+            : feed.offset + delta * max(estimate, 40.0);
+        feed.jumpTo(next.clamp(0.0, maxOffset));
+        await WidgetsBinding.instance.endOfFrame;
+      }
+    } finally {
+      _locating = false;
+      _scheduleRead();
+    }
+  }
+
   bool expanded = false;
   bool get sending => draft._sending;
   bool loadingPrivacy = false;
@@ -88,16 +224,26 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void initState() {
     super.initState();
+    focus.onKeyEvent = _memberKeys;
+    unawaited(_loadSpeakers());
+    feed.addListener(_scheduleRead);
     unawaited(loadPrivacy());
   }
 
   @override
   void didUpdateWidget(ConversationPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.model != m || oldWidget.conversation.groupId != c.groupId) {
+      _speakers = {};
+      _speakerKey = null;
+      _rendered.clear();
+    }
+    unawaited(_loadSpeakers());
     if (oldWidget.model != m ||
         oldWidget.conversation.peerId != c.peerId ||
         oldWidget.conversation.groupId != c.groupId ||
         (privacyFailed && _privacyFailedAt != m.syncRevision)) {
+      _closeMembers();
       unawaited(loadPrivacy());
     }
   }
@@ -224,10 +370,227 @@ class _ConversationPaneState extends State<ConversationPane> {
   ConversationState get c => widget.conversation;
   @override
   void dispose() {
+    _closeMembers();
+    _choiceScroll.dispose();
+    _readTimer?.cancel();
+    _highlightTimer?.cancel();
     _localDraft.dispose();
     feed.dispose();
     focus.dispose();
     super.dispose();
+  }
+
+  Future<void> details({bool photo = false, Int64? member}) async {
+    final left = await groupDetails(
+      context,
+      m,
+      c,
+      photo: photo,
+      member: member,
+    );
+    if (mounted && left == true && widget.mobile) widget.onBack?.call();
+  }
+
+  bool get mayInvite {
+    final g = m.room(c.groupId);
+    return g == null ||
+        !g.hasSelf() ||
+        g.self.role.value >= group.Role.ROLE_ADMIN.value;
+  }
+
+  Timer? _memberTimer;
+  int _memberRequest = 0, _highlighted = 0;
+  MentionQuery? _target;
+  List<group.Member> _choices = [];
+  bool _finding = false;
+  Object? _lookupError;
+  final _choiceScroll = ScrollController();
+
+  void _closeMembers() {
+    _memberTimer?.cancel();
+    _memberRequest++;
+    _target = null;
+    _choices = [];
+    _highlighted = 0;
+    _finding = false;
+    _lookupError = null;
+  }
+
+  void _findMembers() {
+    if (!mounted || c.groupId.isEmpty) return;
+    final q = draft.query;
+    if (q == _target) return;
+    final id = c.groupId, account = m.myId;
+    setState(() {
+      _closeMembers();
+      _target = q;
+      _finding = q != null;
+    });
+    if (q == null) return;
+    final request = _memberRequest;
+    _memberTimer = Timer(const Duration(milliseconds: 120), () async {
+      try {
+        final model = m;
+        final recent = q.query.isEmpty
+            ? c.messages.reversed
+                  .take(50)
+                  .where(
+                    (e) => e.senderId != account && e.revokedAtMs == Int64.ZERO,
+                  )
+                  .map((e) => e.senderId)
+                  .toSet()
+                  .take(12)
+                  .toList()
+            : <Int64>[];
+        final page = await model.findMembers(id, q.query);
+        if (!mounted || request != _memberRequest || account != model.myId) {
+          return;
+        }
+        final known = await model.lookupMembers(id, recent);
+        final members = {
+          for (final p in [...known, ...page.members]) p.userId: p,
+        };
+        final ordered = {
+          ...recent,
+          ...members.keys,
+        }.map((uid) => members[uid]).whereType<group.Member>();
+        if (!mounted ||
+            request != _memberRequest ||
+            id != c.groupId ||
+            account != m.myId) {
+          return;
+        }
+        setState(() {
+          _choices = ordered
+              .where((p) => p.userId != account && !p.isBot)
+              .toList();
+          _finding = false;
+        });
+      } catch (e) {
+        if (mounted && request == _memberRequest) {
+          setState(() {
+            _lookupError = e;
+            _finding = false;
+          });
+        }
+      }
+    });
+  }
+
+  void _choose(group.Member p) {
+    final target = _target;
+    if (target == null) return;
+    if (!draft.choose(
+      target,
+      p.userId,
+      groupLabel(p),
+      limit: draft._mention == null ? 16 : 15,
+    )) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.roomLimit)));
+    }
+    setState(_closeMembers);
+    focus.requestFocus();
+  }
+
+  KeyEventResult _memberKeys(FocusNode node, KeyEvent event) {
+    if (_target == null ||
+        event is! KeyDownEvent ||
+        !draft.value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      setState(_closeMembers);
+      return KeyEventResult.handled;
+    }
+    if (_choices.isNotEmpty &&
+        (key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown)) {
+      setState(
+        () => _highlighted =
+            (_highlighted + (key == LogicalKeyboardKey.arrowUp ? -1 : 1)) %
+            _choices.length,
+      );
+      if (_choiceScroll.hasClients) {
+        _choiceScroll.jumpTo(
+          min(_choiceScroll.position.maxScrollExtent, 52.0 * _highlighted),
+        );
+      }
+      return KeyEventResult.handled;
+    }
+    if (_choices.isNotEmpty &&
+        key == LogicalKeyboardKey.enter &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      _choose(_choices[_highlighted]);
+      return KeyEventResult.handled;
+    }
+    if ([
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.end,
+    ].contains(key)) {
+      setState(_closeMembers);
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Widget _picker(double height) {
+    final l = context.l10n;
+    return TextFieldTapRegion(
+      child: Material(
+        color: context.air.surface,
+        child: SizedBox(
+          height: min(max(44.0, height * .26), 52.0 * max(1, _choices.length)),
+          child: _finding
+              ? Center(child: ProgressRing(label: l.loadingMembers))
+              : _lookupError != null
+              ? TextButton(
+                  onPressed: () {
+                    _target = null;
+                    _findMembers();
+                  },
+                  child: Text('${l.errorText(_lookupError!)} · ${l.retry}'),
+                )
+              : _choices.isEmpty
+              ? Center(child: Text(l.roomEmpty))
+              : ListView.builder(
+                  controller: _choiceScroll,
+                  itemExtent: 52,
+                  itemCount: _choices.length,
+                  itemBuilder: (context, i) {
+                    final p = _choices[i];
+                    return InkWell(
+                      onTap: () => _choose(p),
+                      child: Container(
+                        color: _highlighted == i ? context.air.mint : null,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            Avatar(groupLabel(p), size: 34, url: p.avatarUrl),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                groupLabel(p),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Text(
+                              '${p.userId} · ${groupRole(l, p.role)}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ),
+    );
   }
 
   Future<void> send() async {
@@ -246,15 +609,33 @@ class _ConversationPaneState extends State<ConversationPane> {
     final devices = privateSend ? {...selectedDevices} : null;
     final mention = activeDraft._mention;
     if (mention != null && devices != null) return;
+    final parts = activeDraft.hasMembers ? activeDraft.nodes() : null;
+    final fingerprint = parts == null
+        ? mention?.installationId
+        : '${mention?.installationId}:${parts.map((n) => n.writeToBuffer().join(",")).join(";")}';
+    if (parts != null &&
+        parts
+                    .map((n) => n.mentionUserId)
+                    .where((i) => i > Int64.ZERO)
+                    .toSet()
+                    .length +
+                (mention == null ? 0 : 1) >
+            16) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.roomLimit)));
+      return;
+    }
+    setState(_closeMembers);
     final retry = activeDraft._retry;
     if (retry == null ||
         retry.text != text ||
-        retry.mention != mention?.installationId ||
+        retry.mention != fingerprint ||
         !setEquals(retry.devices, devices)) {
       activeDraft._retry = (
         text: text,
         devices: devices,
-        mention: mention?.installationId,
+        mention: fingerprint,
         id: newMessageId(),
       );
     }
@@ -263,14 +644,38 @@ class _ConversationPaneState extends State<ConversationPane> {
     final conversation = c;
     activeDraft._setSending(true);
     final ok = await model.run(
-      () => mention == null
+      () => parts != null
+          ? model.submit(
+              msg.SendRequest(
+                groupId: conversation.groupId,
+                clientMsgId: id,
+                kind: msg.Kind.KIND_RICH_TEXT,
+                content: msg.MessageContent(
+                  richText: msg.RichTextContent(
+                    nodes: [
+                      if (mention != null) ...[
+                        msg.RichTextNode(
+                          text: '@${mention.bot.username}',
+                          mentionUserId: mention.peerId,
+                        ),
+                        msg.RichTextNode(text: ' '),
+                      ],
+                      ...parts,
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : mention == null
           ? model.send(conversation, text, id, encryptedDevices: devices)
           : SocialSession(model).mention(conversation, mention, text, id),
     );
     if (activeDraft._disposed) return;
     if (ok) {
       activeDraft._retry = null;
-      if (activeDraft.text == text) {
+      if (activeDraft.text == text &&
+          activeDraft.hasMembers == (parts != null) &&
+          (parts == null || listEquals(parts, activeDraft.nodes()))) {
         activeDraft._mention = null;
         activeDraft.clear();
         if (mounted) setState(() {});
@@ -285,6 +690,12 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   Widget build(BuildContext context) {
     final messages = m.chatRows(c);
+    final mentions = m.mentionsFor(c);
+    if (c.groupId.isNotEmpty && m.unread(c) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scheduleRead();
+      });
+    }
     final memberCount = c.groupId.isEmpty
         ? 0
         : m.groups
@@ -349,11 +760,18 @@ class _ConversationPaneState extends State<ConversationPane> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                  ] else if (widget.mobile)
-                    const SizedBox(width: 4),
+                  ] else ...[
+                    InkWell(
+                      onTap: () => details(photo: true),
+                      child: RoomAvatar(m, c.groupId, size: 44),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: InkWell(
-                      onTap: c.groupId.isEmpty ? () => person(c.peerId) : null,
+                      onTap: c.groupId.isEmpty
+                          ? () => person(c.peerId)
+                          : () => details(),
                       child: Column(
                         mainAxisSize: widget.mobile
                             ? MainAxisSize.min
@@ -407,7 +825,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       model: m,
                       groupId: c.groupId,
                       count: memberCount,
-                      onInvite: widget.onInvite,
+                      onInvite: () => details(),
                     ),
                   if (!widget.mobile && (c.groupId.isNotEmpty || isBot))
                     IconButton(
@@ -435,6 +853,12 @@ class _ConversationPaneState extends State<ConversationPane> {
                   ],
                   if (!widget.mobile && c.groupId.isNotEmpty)
                     IconButton(
+                      tooltip: context.l10n.roomDetails,
+                      onPressed: () => details(),
+                      icon: const Icon(LucideIcons.ellipsis),
+                    ),
+                  if (!widget.mobile && c.groupId.isNotEmpty && mayInvite)
+                    IconButton(
                       onPressed: widget.onInvite,
                       tooltip: context.l10n.inviteMembers,
                       icon: const Icon(LucideIcons.userRoundPlus, size: 21),
@@ -446,7 +870,9 @@ class _ConversationPaneState extends State<ConversationPane> {
               child: messages.isEmpty
                   ? Center(
                       child: Text(
-                        context.l10n.greet,
+                        c.joinedAfterMsgId > Int64.ZERO
+                            ? context.l10n.roomAfter
+                            : context.l10n.greet,
                         style: TextStyle(
                           color: context.air.muted,
                           fontSize: 13,
@@ -457,6 +883,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       children: [
                         Positioned.fill(
                           child: ListView.builder(
+                            key: _viewport,
                             controller: feed,
                             reverse: true,
                             findChildIndexCallback: (key) => rowIndex[key],
@@ -499,7 +926,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                               }
                               final i = messages.length - index - 1;
                               final row = messages[i];
-                              return bubble(
+                              final widgetRow = bubble(
                                 row,
                                 box.maxWidth - horizontalPadding * 2,
                                 first:
@@ -507,6 +934,56 @@ class _ConversationPaneState extends State<ConversationPane> {
                                 last:
                                     i == messages.length - 1 ||
                                     !continues(row, messages[i + 1]),
+                              );
+                              if (c.groupId.isEmpty || row.failure != null) {
+                                return widgetRow;
+                              }
+                              final id = row.entry.msgId;
+                              final head = c.joinedAfterMsgId;
+                              final boundary =
+                                  head > Int64.ZERO &&
+                                  id > head &&
+                                  (i == 0 ||
+                                      messages[i - 1].entry.msgId <= head);
+                              final lastOld =
+                                  head > Int64.ZERO &&
+                                  id == head &&
+                                  i == messages.length - 1;
+                              return KeyedSubtree(
+                                key: widgetRow.key,
+                                child: Column(
+                                  children: [
+                                    if (boundary)
+                                      Text(
+                                        i == 0
+                                            ? context.l10n.roomAfter
+                                            : context.l10n.roomBefore,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.air.secondary,
+                                        ),
+                                      ),
+                                    Builder(
+                                      builder: (ctx) {
+                                        _rendered[id] = ctx;
+                                        return ColoredBox(
+                                          color: _highlight == id
+                                              ? context.air.mint
+                                              : Colors.transparent,
+                                          child: widgetRow,
+                                        );
+                                      },
+                                    ),
+                                    if (lastOld)
+                                      Text(
+                                        context.l10n.roomBefore,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.air.secondary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               );
                             },
                           ),
@@ -550,6 +1027,14 @@ class _ConversationPaneState extends State<ConversationPane> {
                 icon: const Icon(Icons.refresh),
                 label: Text(context.l10n.retry),
               ),
+            if (mentions.isNotEmpty)
+              TextButton.icon(
+                key: const ValueKey('jump-mention'),
+                onPressed: () => _jumpToMention(mentions.first.msgId),
+                icon: const Icon(Icons.alternate_email),
+                label: Text(context.l10n.roomJump(mentions.length)),
+              ),
+            if (_target != null) _picker(box.maxHeight),
             if (draft._mention != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -585,11 +1070,23 @@ class _ConversationPaneState extends State<ConversationPane> {
                   ],
                 ),
               ),
-            ListenableBuilder(
-              listenable: draft,
-              builder: (_, _) =>
-                  composer(horizontalPadding, box.maxWidth, box.maxHeight),
-            ),
+            if (c.groupId.isNotEmpty &&
+                m.room(c.groupId)?.hasSelf() == true &&
+                !m.room(c.groupId)!.canSend)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  m.room(c.groupId)!.self.muted
+                      ? context.l10n.roomSelfMuted
+                      : context.l10n.roomEveryoneMuted,
+                ),
+              )
+            else
+              ListenableBuilder(
+                listenable: draft,
+                builder: (_, _) =>
+                    composer(horizontalPadding, box.maxWidth, box.maxHeight),
+              ),
           ],
         );
       },
@@ -608,6 +1105,8 @@ class _ConversationPaneState extends State<ConversationPane> {
           unawaited(robots());
         case 'profile':
           person(c.peerId);
+        case 'details':
+          unawaited(details());
         case 'invite':
           widget.onInvite();
         case 'settings':
@@ -620,6 +1119,8 @@ class _ConversationPaneState extends State<ConversationPane> {
       if (c.groupId.isNotEmpty || isBot)
         PopupMenuItem(value: 'bots', child: Text(context.l10n.botMenu)),
       if (c.groupId.isNotEmpty)
+        PopupMenuItem(value: 'details', child: Text(context.l10n.roomDetails)),
+      if (c.groupId.isNotEmpty && mayInvite)
         PopupMenuItem(value: 'invite', child: Text(context.l10n.inviteMembers))
       else if (direct) ...[
         PopupMenuItem(value: 'audioCall', child: Text(context.l10n.callAudio)),
@@ -856,6 +1357,10 @@ class _ConversationPaneState extends State<ConversationPane> {
       TextField(
         key: const ValueKey('message-input'),
         controller: draft,
+        onChanged: (_) => _findMembers(),
+        onTap: () {
+          if (_target != null) setState(_closeMembers);
+        },
         focusNode: focus,
         minLines: widget.mobile
             ? (expanded && height >= 300 ? (keyboard ? 3 : 5) : 1)
@@ -1130,8 +1635,11 @@ class _ConversationPaneState extends State<ConversationPane> {
         ),
       );
     }
+    final member = _speakers[e.senderId];
     final name = mine
         ? m.myName
+        : member != null
+        ? groupLabel(member)
         : m.profiles['${e.senderId}']?.name ??
               (c.groupId.isEmpty
                   ? m.title(c, context.l10n)
@@ -1157,6 +1665,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                 size: avatarSize,
                 url: mine
                     ? m.state.session.profile.avatarUrl
+                    : member?.avatarUrl.isNotEmpty == true
+                    ? member!.avatarUrl
                     : m.profiles['${e.senderId}']?.avatarUrl,
               ),
             ),
@@ -1239,6 +1749,18 @@ class _ConversationPaneState extends State<ConversationPane> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (failure.send.content.hasRichText() && c.groupId.isNotEmpty)
+                  IconButton(
+                    tooltip: context.l10n.roomReedit,
+                    onPressed: () => setState(() {
+                      if (draft.text.isEmpty) {
+                        draft.restoreNodes(failure.send.content.richText.nodes);
+                        draft._retry = null;
+                        focus.requestFocus();
+                      }
+                    }),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
                 retryButton(failure),
                 const SizedBox(width: 3),
                 Flexible(child: content),
@@ -1311,8 +1833,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 }
 
-// Fetch one small page for the header. The invite dialog still loads the
-// complete membership list to exclude everyone already in the group.
+// The header requests only the first few members.
 class _GroupPortraits extends StatefulWidget {
   const _GroupPortraits({
     required super.key,

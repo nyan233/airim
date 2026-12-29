@@ -113,6 +113,10 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final group = m.room(widget.conversation.groupId);
+    final limit = group != null && group.hasNewMemberHistoryLimit()
+        ? group.newMemberHistoryLimit
+        : 100;
     final visible = friends
         .where(
           (f) =>
@@ -131,6 +135,15 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
           height: 420,
           child: Column(
             children: [
+              if (group != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    limit == 0
+                        ? context.l10n.roomNoHistory
+                        : context.l10n.roomHistoryRule(limit),
+                  ),
+                ),
               TextField(
                 enabled: !loading && !sending,
                 decoration: InputDecoration(
@@ -245,7 +258,9 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
             child: Text(
               sending
                   ? context.l10n.inviting
-                  : context.l10n.inviteCount(selected.length),
+                  : group == null
+                  ? context.l10n.inviteCount(selected.length)
+                  : context.l10n.roomDirectAdd(selected.length),
             ),
           ),
         ],

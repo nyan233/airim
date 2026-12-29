@@ -17,6 +17,8 @@ import { contact, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
+import { draftParts, richParts, type TextPart } from './mentions'
+import { GroupActions, applyGroup, releaseAvatar } from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
 import { MediaTransfer } from './media'
@@ -34,8 +36,10 @@ function person(profile: Profile): Person {
     updatedAt: profile.updatedAt,
     backgroundUpdatedAt: profile.backgroundUpdatedAt,
     background: profile.background && {
-      palette: profile.background.palette, pattern: profile.background.pattern,
-      fileId: profile.background.fileId, previewUrl: publicThumbnail(profile.background.previewUrl),
+      palette: profile.background.palette,
+      pattern: profile.background.pattern,
+      fileId: profile.background.fileId,
+      previewUrl: publicThumbnail(profile.background.previewUrl),
     },
     avatar: profile.avatarUrl,
   }
@@ -58,11 +62,13 @@ export class LiveSession {
     owner: 0n,
     temporary: false,
   })
+  readonly groupActions: GroupActions
   private readonly core: Core
   readonly notifications: Notifications
   readonly media: MediaTransfer
   private readonly channel =
     typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('airim-session')
+  private readonly speakers = new Map<string, string>()
   private readonly profiles = new Set<string>()
   private readonly profileQueue: string[] = []
   private resolvingProfiles = false
@@ -94,6 +100,10 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
+    this.groupActions = new GroupActions(this.core, async () => {
+      await this.groups()
+      await this.core.sync()
+    })
     this.notifications = new Notifications(this.id, this.core, this)
     this.core.onNotice = (event) => {
       if (this.stopped || !this.notifications.state.enabled) return
@@ -122,12 +132,24 @@ export class LiveSession {
       if (online) this.core.onGroups?.()
     }
     this.core.onGroups = () => void this.groups().catch(this.report)
+    this.core.onGroupProfile = (id, version) => {
+      const chat = this.state.chats.find((c) => c.groupId === id)
+      if (chat && version > (chat.group?.revision ?? 0n)) {
+        void this.groupActions
+          .load(chat)
+          .then(() => this.groupActions.avatar(chat))
+          .catch(this.report)
+      }
+    }
     this.core.onError = this.report
     this.core.onFailed = (pending, error) => {
       const chat = this.state.chats.find((c) => c.id === chatId(pending))
       if (!chat || this.stopped) return
       const row = this.failed(chat, pending.clientMsgId, body(pending), error)
-      if (row) attachMedia(row, pending)
+      if (row) {
+        attachMedia(row, pending)
+        row.parts = richParts(pending)
+      }
     }
   }
   async login(account: string, password: string) {
@@ -191,6 +213,10 @@ export class LiveSession {
   close() {
     this.stopped = true
     this.notifications.close()
+    this.state.chats.forEach((chat) => {
+      chat.group = undefined
+      releaseAvatar(chat)
+    })
     this.profileQueue.length = 0
     this.media.close()
     this.channel?.close()
@@ -218,7 +244,7 @@ export class LiveSession {
   private ongoing?: Promise<boolean>
   sync = () => {
     if (this.stopped) return Promise.resolve(false)
-    return this.ongoing ??= this.synchronize()
+    return (this.ongoing ??= this.synchronize())
   }
   private async synchronize() {
     this.state.issue = ''
@@ -274,15 +300,24 @@ export class LiveSession {
     this.state.requests = snapshot.applications
     for (const r of snapshot.applications) this.ensurePerson(String(r.peerId))
     for (const chat of byId.values()) {
-      const conversation = rows.get(chat.id)
-      for (const m of conversation?.messages ?? [])
-        if (m.senderId !== snapshot.ownerId) this.ensurePerson(String(m.senderId))
+      const source = rows.get(chat.id)
+      const current = chat.group?.self?.joinedRevision
+      const conversation = current && source?.joinedRevision !== current ? undefined : source
+      for (const m of conversation?.messages ?? []) {
+        if (m.senderId === snapshot.ownerId) continue
+        const id = String(m.senderId)
+        if (chat.groupId) this.state.people[id] ??= { name: '用户 ' + id }
+        else this.ensurePerson(id)
+      }
       reconcile(
         chat,
         snapshot.ownerId,
         conversation,
-        snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
+        current && source?.joinedRevision !== current
+          ? []
+          : snapshot.pendingSends.filter((p) => chatId(p) === chat.id),
       )
+      if (chat.groupId && chat.opened) void this.resolveSpeakers(chat)
     }
     this.state.chats = [...byId.values()].filter(
       (c) => c.groupId || peers.has(c.id) || c.messages.length || c.draft,
@@ -320,9 +355,14 @@ export class LiveSession {
   }
   private acceptProfile(id: string, profile: Profile) {
     const target = this.state.people[id]
-    if (this.stopped || !target || profile.id !== (id === 'me' ? this.state.owner : BigInt(id)) ||
-        (target.updatedAt ?? 0n) > profile.updatedAt ||
-        (target.backgroundUpdatedAt ?? 0n) > profile.backgroundUpdatedAt) return
+    if (
+      this.stopped ||
+      !target ||
+      profile.id !== (id === 'me' ? this.state.owner : BigInt(id)) ||
+      (target.updatedAt ?? 0n) > profile.updatedAt ||
+      (target.backgroundUpdatedAt ?? 0n) > profile.backgroundUpdatedAt
+    )
+      return
     Object.assign(target, person(profile))
     const chat = this.state.chats.find((c) => c.id === id)
     if (chat) chat.name = target.remark || target.name
@@ -345,13 +385,26 @@ export class LiveSession {
 
   async myCode(refresh: boolean) {
     const { code } = await this.core.rpc(user.method.issueContactQR, { refresh })
-    if (this.stopped || !code || code.userId !== this.state.owner || !code.proof.length ||
-        !code.issuer || code.purpose !== 'airim.contact' || Number(code.expiresAt) * 1000 <= Date.now())
+    if (
+      this.stopped ||
+      !code ||
+      code.userId !== this.state.owner ||
+      !code.proof.length ||
+      !code.issuer ||
+      code.purpose !== 'airim.contact' ||
+      Number(code.expiresAt) * 1000 <= Date.now()
+    )
       throw new Error('个人二维码不可用，请重试')
     return { bytes: toBinary(ContactQRCodeSchema, code), expires: Number(code.expiresAt) * 1000 }
   }
 
-  async editProfile(patch: { name?: string; signature?: string; mood?: string; gender?: string; background?: ProfileCover }) {
+  async editProfile(patch: {
+    name?: string
+    signature?: string
+    mood?: string
+    gender?: string
+    background?: ProfileCover
+  }) {
     this.acceptProfile('me', await this.core.profile(patch))
   }
 
@@ -363,17 +416,30 @@ export class LiveSession {
       const fresh = await this.core.profile().catch(() => undefined)
       if (fresh) this.acceptProfile('me', fresh)
       const b = fresh?.background
-      if (!b || b.fileId !== (background.fileId || '') || b.palette !== (background.palette || '') ||
-          b.pattern !== (background.pattern || '') || (background.fileId && !b.previewUrl)) throw error
+      if (
+        !b ||
+        b.fileId !== (background.fileId || '') ||
+        b.palette !== (background.palette || '') ||
+        b.pattern !== (background.pattern || '') ||
+        (background.fileId && !b.previewUrl)
+      )
+        throw error
     }
   }
 
   async uploadBackground(png: Blob, requestId: string, progress: (ratio: number) => void) {
     const file = new File([png], 'background.png', { type: 'image/png' })
-    const id = await upload(this.core, file, requestId, file.type, (n) => {
-      progress(n / file.size)
-      return !this.stopped
-    }, 'profile_background')
+    const id = await upload(
+      this.core,
+      file,
+      requestId,
+      file.type,
+      (n) => {
+        progress(n / file.size)
+        return !this.stopped
+      },
+      'profile_background',
+    )
     if (!id || this.stopped) throw new Error('上传已取消')
     return id
   }
@@ -410,6 +476,10 @@ export class LiveSession {
   }
 
   portrait(id: string) {
+    if (id.startsWith('g:')) {
+      const photo = this.state.chats.find((c) => c.id === id)?.groupAvatar
+      if (photo) return photo
+    }
     const p = this.state.people[id]
     if (p?.avatar && /^https?:\/\//i.test(p.avatar)) return p.avatar
     const name = p?.name || this.state.chats.find((c) => c.id === id)?.name || '群'
@@ -450,10 +520,50 @@ export class LiveSession {
     await this.core.contacts()
     this.refresh()
   }
+  private async resolveSpeakers(chat: Chat) {
+    if (!chat.group?.self) return
+    const ids = [
+      ...new Set(
+        chat.messages
+          .slice(-100)
+          .filter((m) => m.from !== 'me')
+          .map((m) => BigInt(m.from)),
+      ),
+    ]
+    if (!ids.length) return
+    const revision = chat.group.revision
+    const key = [revision, ...ids].join(',')
+    if (this.speakers.get(chat.id) === key) return
+    this.speakers.set(chat.id, key)
+    try {
+      const page = await this.groupActions.lookup(chat, ids)
+      if (this.stopped || this.speakers.get(chat.id) !== key || chat.group?.revision !== revision) return
+      chat.cards = Object.fromEntries(page.members.map((m) => [String(m.userId), m.card]))
+      for (const m of page.members) {
+        const p = this.state.people[String(m.userId)]
+        if (p && !p.friend && m.name) Object.assign(p, { name: m.name, avatar: m.avatarUrl, isBot: m.isBot })
+      }
+    } catch {
+      if (this.speakers.get(chat.id) === key) this.speakers.delete(chat.id)
+    }
+  }
   opened(chat: Chat) {
     chat.opened = true
-    if (chat.groupId) void this.members(chat).catch(this.report)
-    else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
+    if (chat.groupId) {
+      void this.groupActions
+        .load(chat)
+        .then(() => this.resolveSpeakers(chat))
+        .catch(this.report)
+      if (
+        !this.core.state.conversations.some(
+          (c) => c.groupId === chat.groupId && c.joinedRevision === chat.group?.self?.joinedRevision,
+        )
+      )
+        void this.core
+          .sync()
+          .then(() => this.refresh())
+          .catch(this.report)
+    } else if (chat.greeting) void this.core.openPrivate(BigInt(chat.id)).catch(this.report)
   }
   private async groups() {
     // Membership can change while paging. Serialize refreshes so a stale page
@@ -479,9 +589,15 @@ export class LiveSession {
       for (const g of page.groups) {
         const id = 'g:' + g.groupId
         const chat = this.state.chats.find((c) => c.id === id) ?? newGroup(id, g.name, [])
-        const changed = chat.opened && chat.memberCount !== Number(g.memberCount)
-        Object.assign(chat, { groupId: g.groupId, name: g.name, memberCount: Number(g.memberCount) })
-        if (changed) void this.members(chat).catch(this.report)
+        if (chat.group?.self?.joinedRevision && chat.group.self.joinedRevision !== g.self?.joinedRevision) {
+          chat.files.forEach(release)
+          chat.messages.forEach((m) => release(m.attachment))
+          chat.cards = undefined
+          chat.mentions = undefined
+          Object.assign(chat, newGroup(id, g.name, []))
+          releaseAvatar(chat)
+        }
+        applyGroup(chat, g)
         chats.push(chat)
       }
       if (page.nextGroupId && page.nextGroupId === afterGroupId) throw new Error('群列表分页异常')
@@ -489,34 +605,20 @@ export class LiveSession {
     } while (afterGroupId)
     for (const previous of this.state.chats) {
       if (previous.groupId && !chats.includes(previous)) {
+        this.speakers.delete(previous.id)
+        previous.group = undefined
+        releaseAvatar(previous)
         previous.files.forEach(release)
         previous.messages.forEach((m) => release(m.attachment))
       }
     }
     this.state.chats = [...this.state.chats.filter((c) => !c.groupId), ...chats]
+    for (const c of this.state.chats)
+      if (c.groupId) {
+        void this.groupActions.avatar(c).catch(() => {})
+        if (c.pinned === undefined) void this.groupActions.preferences(c).catch(this.report)
+      }
     this.refresh()
-  }
-  private async members(chat: Chat) {
-    const ids = ['me']
-    let afterUserId = 0n
-    do {
-      const page = await this.core.rpc(group.method.listMembers, {
-        groupId: chat.groupId,
-        afterUserId,
-        limit: 100,
-      })
-      if (this.stopped) return
-      for (const member of page.members)
-        if (member.userId !== this.state.owner) {
-          const id = String(member.userId)
-          this.ensurePerson(id)
-          ids.push(id)
-        }
-      if (page.nextUserId && page.nextUserId <= afterUserId) throw new Error('群成员分页异常')
-      afterUserId = page.nextUserId
-    } while (afterUserId)
-    chat.members = ids
-    chat.memberCount = ids.length
   }
   async createGroup(name: string, ids: string[]) {
     const key = JSON.stringify([name, ...ids])
@@ -527,7 +629,12 @@ export class LiveSession {
     const failed: string[] = []
     for (const id of ids) {
       try {
-        await this.core.rpc(group.method.addMember, { groupId, userId: BigInt(id) })
+        await this.core.rpc(group.method.addMember, {
+          groupId,
+          userId: BigInt(id),
+          expectedHistoryLimit: result.group?.newMemberHistoryLimit ?? 100,
+          requestId: crypto.randomUUID(),
+        })
       } catch {
         failed.push(this.state.people[id].name)
       }
@@ -541,7 +648,12 @@ export class LiveSession {
   }
   async chatPrivacy(
     peer?: string,
-    patch?: { shareReadReceipts?: boolean; e2ee?: boolean; inheritShareReadReceipts?: boolean; inheritE2ee?: boolean },
+    patch?: {
+      shareReadReceipts?: boolean
+      e2ee?: boolean
+      inheritShareReadReceipts?: boolean
+      inheritE2ee?: boolean
+    },
   ) {
     if (!peer) {
       const { defaults } = patch
@@ -564,6 +676,8 @@ export class LiveSession {
     c.sending = true
     try {
       const draft = c.draft
+      const mentions = c.mentions
+      const parts = draftParts(c)
       const files = [...c.files]
       if (!c.groupId) await this.core.requireRegularChat(BigInt(c.id))
       if (this.stopped) return
@@ -577,9 +691,10 @@ export class LiveSession {
         await this.dispatch(c, '', file)
       }
       // Edits made during a transfer belong to the next message.
-      if (!this.stopped && draft.trim() && c.draft === draft) {
+      if (!this.stopped && draft.trim() && c.draft === draft && mentions === c.mentions) {
         c.draft = ''
-        await this.dispatch(c, draft.trim())
+        c.mentions = undefined
+        await this.dispatch(c, parts ? draft : draft.trim(), undefined, undefined, parts)
       }
     } catch (e) {
       this.report(e)
@@ -587,10 +702,11 @@ export class LiveSession {
       c.sending = false
     }
   }
-  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message) {
+  private async dispatch(c: Chat, text: string, file?: Attachment, retry?: Message, parts?: TextPart[]) {
+    parts ??= retry?.parts
     const nonce = retry?.nonce ?? file?.requestId ?? crypto.randomUUID()
     c.submitting = nonce
-    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file })
+    const local = retry ?? message('me', clockTime(), text, { nonce, sentAt: Date.now(), attachment: file, parts })
     local.pending = true
     local.failure = undefined
     if (!retry) c.messages.push(local)
@@ -599,11 +715,13 @@ export class LiveSession {
         {
           ...target(c),
           clientMsgId: nonce,
-          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : msg.Kind.TEXT,
+          kind: file ? (file.image ? msg.Kind.IMAGE : msg.Kind.FILE) : parts ? msg.Kind.RICH_TEXT : msg.Kind.TEXT,
           content: {
             body: file
               ? { case: 'media', value: { resourceId: file.resourceId } }
-              : { case: 'text', value: { text } },
+              : parts
+                ? { case: 'richText', value: { nodes: parts } }
+                : { case: 'text', value: { text } },
           },
         },
         !!retry,
@@ -615,6 +733,7 @@ export class LiveSession {
         return
       }
       this.failed(c, nonce, text, e)
+      if (c.groupId) void this.groupActions.load(c).catch(this.report)
       // The snapshot wins for ambiguous failures retained in the resend queue.
       this.refresh()
     } finally {
@@ -641,7 +760,17 @@ export class LiveSession {
       this.report(e)
     }
   }
+  async readGroup(c: Chat, ids: bigint[], all = false) {
+    if (!c.groupId || !ids.length) return
+    try {
+      await this.core.markGroupRead(c.groupId, ids, all)
+      this.refresh()
+    } catch (e) {
+      this.report(e)
+    }
+  }
   async read(c: Chat) {
+    if (c.groupId) return
     const last = c.messages.findLast((m) => m.remoteId)?.remoteId
     if (!last || !c.unread || last <= (c.localRead ?? 0n)) return
     const before = c.localRead

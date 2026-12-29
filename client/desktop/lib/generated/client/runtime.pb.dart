@@ -613,6 +613,9 @@ class ConversationState extends $pb.GeneratedMessage {
     $fixnum.Int64? revocationSeq,
     $core.Iterable<$fixnum.Int64>? pendingStreamIds,
     $fixnum.Int64? revocationCheckNextId,
+    $fixnum.Int64? joinedRevision,
+    $fixnum.Int64? joinedAfterMsgId,
+    $fixnum.Int64? firstVisibleMsgId,
   }) {
     final result = ConversationState._();
     if (peerId != null) result.peerId = peerId;
@@ -628,6 +631,9 @@ class ConversationState extends $pb.GeneratedMessage {
       result.pendingStreamIds.addAll(pendingStreamIds);
     if (revocationCheckNextId != null)
       result.revocationCheckNextId = revocationCheckNextId;
+    if (joinedRevision != null) result.joinedRevision = joinedRevision;
+    if (joinedAfterMsgId != null) result.joinedAfterMsgId = joinedAfterMsgId;
+    if (firstVisibleMsgId != null) result.firstVisibleMsgId = firstVisibleMsgId;
     return result;
   }
 
@@ -660,6 +666,9 @@ class ConversationState extends $pb.GeneratedMessage {
     ..p<$fixnum.Int64>(
         10, _omitFieldNames ? '' : 'pendingStreamIds', $pb.PbFieldType.K6)
     ..aInt64(11, _omitFieldNames ? '' : 'revocationCheckNextId')
+    ..aInt64(12, _omitFieldNames ? '' : 'joinedRevision')
+    ..aInt64(13, _omitFieldNames ? '' : 'joinedAfterMsgId')
+    ..aInt64(14, _omitFieldNames ? '' : 'firstVisibleMsgId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -772,6 +781,33 @@ class ConversationState extends $pb.GeneratedMessage {
   $core.bool hasRevocationCheckNextId() => $_has(10);
   @$pb.TagNumber(11)
   void clearRevocationCheckNextId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get joinedRevision => $_getI64(11);
+  @$pb.TagNumber(12)
+  set joinedRevision($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasJoinedRevision() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearJoinedRevision() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $fixnum.Int64 get joinedAfterMsgId => $_getI64(12);
+  @$pb.TagNumber(13)
+  set joinedAfterMsgId($fixnum.Int64 value) => $_setInt64(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasJoinedAfterMsgId() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearJoinedAfterMsgId() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get firstVisibleMsgId => $_getI64(13);
+  @$pb.TagNumber(14)
+  set firstVisibleMsgId($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasFirstVisibleMsgId() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearFirstVisibleMsgId() => $_clearField(14);
 }
 
 class PendingSend extends $pb.GeneratedMessage {

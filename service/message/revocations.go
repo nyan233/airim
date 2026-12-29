@@ -34,7 +34,7 @@ func recordRevocation(ctx context.Context, tx *db.Tx, row *model.Meta) error {
 	return err
 }
 
-func listRevocations(ctx context.Context, tx *db.Tx, id, after int64, res *pb.StatusResponse) error {
+func listRevocations(ctx context.Context, tx *db.Tx, id, after, firstVisible int64, res *pb.StatusResponse) error {
 	limit := uint32(100)
 	var rows []model.Revocation
 	if err := tx.Select(ctx, &rows, db.Query{
@@ -43,7 +43,14 @@ func listRevocations(ctx context.Context, tx *db.Tx, id, after int64, res *pb.St
 	}); err != nil {
 		return err
 	}
+	if firstVisible > 1 {
+		res.ScannedThrough = &after
+	}
 	for _, row := range rows {
+		after = row.Seq
+		if row.MsgId < firstVisible {
+			continue
+		}
 		res.Messages = append(res.Messages, &pb.EntryStatus{
 			MsgId: row.MsgId, RevokedAtMs: row.RevokedAtMs, RevocationSeq: row.Seq,
 		})

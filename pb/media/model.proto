@@ -32,4 +32,5 @@ message ModelAsset {
   int64 next_check_at = 23 [(airim.orm.column) = { name: "next_check_at" }];
   reserved 24;
   int64 upload_deadline = 25 [(airim.orm.column) = { name: "upload_deadline" }];
+  string avatar_group_id = 26 [(airim.orm.column) = { name: "avatar_group_id" }];
 }

@@ -63,6 +63,9 @@ export function release(file?: Attachment) {
 }
 
 export interface Message {
+  parts?: import('./core/mentions').TextPart[]
+  mentionMe?: boolean
+  unread?: boolean
   id: number
   from: string
   time: string
@@ -83,6 +86,11 @@ export interface Message {
 }
 
 export interface Chat {
+  mentions?: import('./core/mentions').Mention[]
+  group?: import('./generated/group/api_pb').Group
+  groupAvatar?: string
+  cards?: Record<string, string>
+  loadingAvatar?: boolean
   id: string
   name: string
   kind: 'direct' | 'group' | 'bot'
@@ -139,7 +147,7 @@ export function content(m: Message) {
 
 export function preview(chat: Chat, m = chat.messages.at(-1), directory = people) {
   if (!m) return chat.greeting ? '已通过你的好友申请，打个招呼吧' : '还没有消息'
-  const sender = m.from === 'me' ? '我' : directory[m.from].name
+  const sender = m.from === 'me' ? '我' : chat.cards?.[m.from] || directory[m.from].name
   return (chat.kind === 'group' ? sender + '：' : '') + content(m)
 }
 

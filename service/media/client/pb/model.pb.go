@@ -46,6 +46,7 @@ type ModelAsset struct {
 	Height         int64                  `protobuf:"varint,22,opt,name=height,proto3" json:"height,omitempty"`
 	NextCheckAt    int64                  `protobuf:"varint,23,opt,name=next_check_at,json=nextCheckAt,proto3" json:"next_check_at,omitempty"`
 	UploadDeadline int64                  `protobuf:"varint,25,opt,name=upload_deadline,json=uploadDeadline,proto3" json:"upload_deadline,omitempty"`
+	AvatarGroupId  string                 `protobuf:"bytes,26,opt,name=avatar_group_id,json=avatarGroupId,proto3" json:"avatar_group_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -234,11 +235,18 @@ func (x *ModelAsset) GetUploadDeadline() int64 {
 	return 0
 }
 
+func (x *ModelAsset) GetAvatarGroupId() string {
+	if x != nil {
+		return x.AvatarGroupId
+	}
+	return ""
+}
+
 var File_media_model_proto protoreflect.FileDescriptor
 
 const file_media_model_proto_rawDesc = "" +
 	"\n" +
-	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xb1\b\n" +
+	"\x11media/model.proto\x12\vairim.media\x1a\x11orm/options.proto\"\xf0\b\n" +
 	"\n" +
 	"ModelAsset\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\tB\n" +
@@ -300,7 +308,9 @@ const file_media_model_proto_rawDesc = "" +
 	"\rnext_check_at\x18\x17 \x01(\x03B\x13\xda\xf3\x18\x0f\n" +
 	"\rnext_check_atR\vnextCheckAt\x12>\n" +
 	"\x0fupload_deadline\x18\x19 \x01(\x03B\x15\xda\xf3\x18\x11\n" +
-	"\x0fupload_deadlineR\x0euploadDeadline:C\xd2\xf3\x18?\n" +
+	"\x0fupload_deadlineR\x0euploadDeadline\x12=\n" +
+	"\x0favatar_group_id\x18\x1a \x01(\tB\x15\xda\xf3\x18\x11\n" +
+	"\x0favatar_group_idR\ravatarGroupId:C\xd2\xf3\x18?\n" +
 	"\vmedia_files\x120\n" +
 	"\x16media_upload_operation\x12\bowner_id\x12\n" +
 	"request_id\x18\x01J\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11J\x04\b\x18\x10\x19B5Z3github.com/nyan233/airim/service/media/client/pb;pbb\x06proto3"

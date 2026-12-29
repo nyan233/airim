@@ -268,10 +268,11 @@ func (x *RichTextNode) GetMentionUserId() int64 {
 }
 
 type RichTextContent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Nodes         []*RichTextNode        `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Nodes           []*RichTextNode        `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	MentionRevision int64                  `protobuf:"varint,2,opt,name=mention_revision,json=mentionRevision,proto3" json:"mention_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RichTextContent) Reset() {
@@ -309,6 +310,13 @@ func (x *RichTextContent) GetNodes() []*RichTextNode {
 		return x.Nodes
 	}
 	return nil
+}
+
+func (x *RichTextContent) GetMentionRevision() int64 {
+	if x != nil {
+		return x.MentionRevision
+	}
+	return 0
 }
 
 type MediaContent struct {
@@ -1918,12 +1926,13 @@ func (x *EntryStatus) GetRevocationSeq() int64 {
 }
 
 type StatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Messages      []*EntryStatus         `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
-	CheckedAtMs   int64                  `protobuf:"varint,3,opt,name=checked_at_ms,json=checkedAtMs,proto3" json:"checked_at_ms,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Status         *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Messages       []*EntryStatus         `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
+	CheckedAtMs    int64                  `protobuf:"varint,3,opt,name=checked_at_ms,json=checkedAtMs,proto3" json:"checked_at_ms,omitempty"`
+	ScannedThrough *int64                 `protobuf:"varint,4,opt,name=scanned_through,json=scannedThrough,proto3,oneof" json:"scanned_through,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *StatusResponse) Reset() {
@@ -1973,6 +1982,13 @@ func (x *StatusResponse) GetMessages() []*EntryStatus {
 func (x *StatusResponse) GetCheckedAtMs() int64 {
 	if x != nil {
 		return x.CheckedAtMs
+	}
+	return 0
+}
+
+func (x *StatusResponse) GetScannedThrough() int64 {
+	if x != nil && x.ScannedThrough != nil {
+		return *x.ScannedThrough
 	}
 	return 0
 }
@@ -2287,6 +2303,9 @@ type Conversation struct {
 	GroupId       string                 `protobuf:"bytes,6,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	// Independent of latest_msg_id. Absent on servers without a revocation log.
 	LatestRevocationSeq *int64 `protobuf:"varint,7,opt,name=latest_revocation_seq,json=latestRevocationSeq,proto3,oneof" json:"latest_revocation_seq,omitempty"`
+	JoinedRevision      int64  `protobuf:"varint,8,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	JoinedAfterMsgId    int64  `protobuf:"varint,9,opt,name=joined_after_msg_id,json=joinedAfterMsgId,proto3" json:"joined_after_msg_id,omitempty"`
+	FirstVisibleMsgId   int64  `protobuf:"varint,10,opt,name=first_visible_msg_id,json=firstVisibleMsgId,proto3" json:"first_visible_msg_id,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -2366,6 +2385,27 @@ func (x *Conversation) GetGroupId() string {
 func (x *Conversation) GetLatestRevocationSeq() int64 {
 	if x != nil && x.LatestRevocationSeq != nil {
 		return *x.LatestRevocationSeq
+	}
+	return 0
+}
+
+func (x *Conversation) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *Conversation) GetJoinedAfterMsgId() int64 {
+	if x != nil {
+		return x.JoinedAfterMsgId
+	}
+	return 0
+}
+
+func (x *Conversation) GetFirstVisibleMsgId() int64 {
+	if x != nil {
+		return x.FirstVisibleMsgId
 	}
 	return 0
 }
@@ -2614,12 +2654,14 @@ func (x *NotificationHint) GetPushGroupName() string {
 }
 
 type ListGroupConversationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	AfterGroupId  string                 `protobuf:"bytes,2,opt,name=after_group_id,json=afterGroupId,proto3" json:"after_group_id,omitempty"`
-	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	AfterGroupId string                 `protobuf:"bytes,2,opt,name=after_group_id,json=afterGroupId,proto3" json:"after_group_id,omitempty"`
+	Limit        uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Understands scanned_through for filtered or entirely hidden pages.
+	ScopedRevocations bool `protobuf:"varint,4,opt,name=scoped_revocations,json=scopedRevocations,proto3" json:"scoped_revocations,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ListGroupConversationsRequest) Reset() {
@@ -2671,6 +2713,13 @@ func (x *ListGroupConversationsRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListGroupConversationsRequest) GetScopedRevocations() bool {
+	if x != nil {
+		return x.ScopedRevocations
+	}
+	return false
 }
 
 type ListGroupConversationsResponse struct {
@@ -3022,9 +3071,10 @@ const file_message_api_proto_rawDesc = "" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"J\n" +
 	"\fRichTextNode\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12&\n" +
-	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"D\n" +
+	"\x0fmention_user_id\x18\x02 \x01(\x03R\rmentionUserId\"o\n" +
 	"\x0fRichTextContent\x121\n" +
-	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\"e\n" +
+	"\x05nodes\x18\x01 \x03(\v2\x1b.airim.message.RichTextNodeR\x05nodes\x12)\n" +
+	"\x10mention_revision\x18\x02 \x01(\x03R\x0fmentionRevision\"e\n" +
 	"\fMediaContent\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12\x18\n" +
@@ -3145,11 +3195,13 @@ const file_message_api_proto_rawDesc = "" +
 	"\vEntryStatus\x12\x15\n" +
 	"\x06msg_id\x18\x01 \x01(\x03R\x05msgId\x12\"\n" +
 	"\rrevoked_at_ms\x18\x02 \x01(\x03R\vrevokedAtMs\x12%\n" +
-	"\x0erevocation_seq\x18\x03 \x01(\x03R\rrevocationSeq\"\x9a\x01\n" +
+	"\x0erevocation_seq\x18\x03 \x01(\x03R\rrevocationSeq\"\xdc\x01\n" +
 	"\x0eStatusResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x126\n" +
 	"\bmessages\x18\x02 \x03(\v2\x1a.airim.message.EntryStatusR\bmessages\x12\"\n" +
-	"\rchecked_at_ms\x18\x03 \x01(\x03R\vcheckedAtMs\"5\n" +
+	"\rchecked_at_ms\x18\x03 \x01(\x03R\vcheckedAtMs\x12,\n" +
+	"\x0fscanned_through\x18\x04 \x01(\x03H\x00R\x0escannedThrough\x88\x01\x01B\x12\n" +
+	"\x10_scanned_through\"5\n" +
 	"\tReadRange\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\x03R\x05first\x12\x12\n" +
 	"\x04last\x18\x02 \x01(\x03R\x04last\"\xbf\x01\n" +
@@ -3169,7 +3221,7 @@ const file_message_api_proto_rawDesc = "" +
 	"\vListRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x122\n" +
 	"\x15after_conversation_id\x18\x02 \x01(\x03R\x13afterConversationId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xa5\x02\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xae\x03\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\apeer_id\x18\x02 \x01(\x03R\x06peerId\x12\"\n" +
@@ -3177,7 +3229,11 @@ const file_message_api_proto_rawDesc = "" +
 	"\x0esynced_through\x18\x04 \x01(\x03R\rsyncedThrough\x123\n" +
 	"\bown_read\x18\x05 \x01(\v2\x18.airim.message.ReadStateR\aownRead\x12\x19\n" +
 	"\bgroup_id\x18\x06 \x01(\tR\agroupId\x127\n" +
-	"\x15latest_revocation_seq\x18\a \x01(\x03H\x00R\x13latestRevocationSeq\x88\x01\x01B\x18\n" +
+	"\x15latest_revocation_seq\x18\a \x01(\x03H\x00R\x13latestRevocationSeq\x88\x01\x01\x12'\n" +
+	"\x0fjoined_revision\x18\b \x01(\x03R\x0ejoinedRevision\x12-\n" +
+	"\x13joined_after_msg_id\x18\t \x01(\x03R\x10joinedAfterMsgId\x12/\n" +
+	"\x14first_visible_msg_id\x18\n" +
+	" \x01(\x03R\x11firstVisibleMsgIdB\x18\n" +
 	"\x16_latest_revocation_seq\"\xb1\x01\n" +
 	"\fListResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12A\n" +
@@ -3198,11 +3254,12 @@ const file_message_api_proto_rawDesc = "" +
 	"\aentries\x18\a \x03(\v2\x14.airim.message.EntryR\aentries\x12(\n" +
 	"\x10push_sender_name\x18\b \x01(\tR\x0epushSenderName\x12&\n" +
 	"\x0fpush_group_name\x18\t \x01(\tR\rpushGroupNameB\v\n" +
-	"\t_block_id\"\x80\x01\n" +
+	"\t_block_id\"\xaf\x01\n" +
 	"\x1dListGroupConversationsRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12$\n" +
 	"\x0eafter_group_id\x18\x02 \x01(\tR\fafterGroupId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"\xb5\x01\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12-\n" +
+	"\x12scoped_revocations\x18\x04 \x01(\bR\x11scopedRevocations\"\xb5\x01\n" +
 	"\x1eListGroupConversationsResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12A\n" +
 	"\rconversations\x18\x02 \x03(\v2\x1b.airim.message.ConversationR\rconversations\x12\"\n" +
@@ -3386,6 +3443,7 @@ func file_message_api_proto_init() {
 	}
 	file_message_api_proto_msgTypes[15].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[24].OneofWrappers = []any{}
+	file_message_api_proto_msgTypes[26].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[32].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[35].OneofWrappers = []any{}
 	file_message_api_proto_msgTypes[39].OneofWrappers = []any{}

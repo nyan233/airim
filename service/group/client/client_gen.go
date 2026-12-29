@@ -103,6 +103,38 @@ func (c *Client) ListMyGroups(ctx context.Context, req *pb.ListMyGroupsRequest) 
 	return response, nil
 }
 
+func (c *Client) SearchMembers(ctx context.Context, req *pb.SearchMembersRequest) (*pb.MembersResponse, error) {
+	response := new(pb.MembersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "SearchMembers", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) LookupMembers(ctx context.Context, req *pb.LookupRequest) (*pb.MembersResponse, error) {
+	response := new(pb.MembersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "LookupMembers", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SetMyCard(ctx context.Context, req *pb.CardRequest) (*pb.MemberResponse, error) {
+	response := new(pb.MemberResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "SetMyCard", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) ResolveMentions(ctx context.Context, req *pb.MentionRequest) (*pb.MembersResponse, error) {
+	response := new(pb.MembersResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "group", "ResolveMentions", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) CheckAccess(ctx context.Context, req *pb.AccessRequest) (*pb.AccessResponse, error) {
 	response := new(pb.AccessResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "group", "CheckAccess", req, response, c.codec); err != nil {
