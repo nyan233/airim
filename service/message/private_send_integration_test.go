@@ -143,18 +143,14 @@ func TestRequireE2EEPreservesCommittedRetry(t *testing.T) {
 	if _, err := s.Send(ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	published := len(bus.messages)
-	if published == 0 {
-		t.Fatal("first send did not publish any sync hints")
-	}
 	checks.requireE2EE.Store(true)
 	if got, err := s.Send(ctx, req); err != nil || got.GetMessage().GetMsgId() != 1 {
 		t.Fatalf("committed retry: %v, %v", got, err)
 	}
 	req.ClientMsgId = "new"
 	var remote *rpc.RemoteError
-	if _, err := s.Send(ctx, req); !errors.As(err, &remote) || remote.Source != "message" || remote.Code != int32(pb.ErrorCode_MESSAGE_E2EE_REQUIRED) || len(bus.messages) != published {
-		t.Fatalf("expected rejection without new sync hints: %v, got %d, want %d", err, len(bus.messages), published)
+	if _, err := s.Send(ctx, req); !errors.As(err, &remote) || remote.Source != "message" || remote.Code != int32(pb.ErrorCode_MESSAGE_E2EE_REQUIRED) || len(bus.messages) != 1 {
+		t.Fatalf("expected rejection before publishing: %v, messages=%d", err, len(bus.messages))
 	}
 }
 
@@ -207,8 +203,8 @@ func TestPrivateBotEventRouting(t *testing.T) {
 			}
 		}
 	}
-	if len(bus.messages) != 12 {
-		t.Fatalf("private sync hints: got %d, want 12", len(bus.messages))
+	if len(bus.messages) != 6 {
+		t.Fatalf("private conversation events: got %d, want 6", len(bus.messages))
 	}
 }
 
@@ -269,7 +265,7 @@ func TestConcurrentFirstPrivateSend(t *testing.T) {
 	if got, err := send("second", "again"); err != nil || got.GetMessage().GetMsgId() != 2 {
 		t.Fatalf("existing pair: %v, %v", got, err)
 	}
-	if events := checks.published(); len(events) != 2 || len(bus.messages) != 4 {
+	if events := checks.published(); len(events) != 2 || len(bus.messages) != 2 {
 		t.Fatalf("bot events=%d, push hints=%d", len(events), len(bus.messages))
 	}
 
@@ -282,7 +278,7 @@ func TestConcurrentFirstPrivateSend(t *testing.T) {
 	if _, err := s.db.Insert(ctx, conflict); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := send("third", "rollback"); err == nil || len(bus.messages) != 4 || len(checks.published()) != 2 {
+	if _, err := send("third", "rollback"); err == nil || len(bus.messages) != 2 || len(checks.published()) != 2 {
 		t.Fatalf("failed batch published hints: %v", err)
 	}
 	if _, err := s.db.Delete(ctx, conflict, eq("record_key", conflict.Key)); err != nil {
@@ -310,7 +306,7 @@ func TestConcurrentFirstPrivateSend(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if a, b := <-seq, <-seq; min(a, b) != 1 || max(a, b) != 2 || len(bus.messages) != 10 {
+	if a, b := <-seq, <-seq; min(a, b) != 1 || max(a, b) != 2 || len(bus.messages) != 5 {
 		t.Fatalf("opposite sends: %d, %d, hints=%d", a, b, len(bus.messages))
 	}
 	stale, entry, err := s.checkPrivateRetry(ctx, target, "fourth", "unused")
@@ -334,7 +330,7 @@ func TestConcurrentFirstPrivateSend(t *testing.T) {
 			t.Fatalf("advanced a stale private stream: %v", got)
 		}
 		return err
-	}); err != nil || len(bus.messages) != 12 || len(checks.published()) != 4 {
+	}); err != nil || len(bus.messages) != 6 || len(checks.published()) != 4 {
 		t.Fatalf("stale snapshot: %v, hints=%d", err, len(bus.messages))
 	}
 }

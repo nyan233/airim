@@ -14,6 +14,6 @@
 
 `message` 通过内网 `CheckAccess` 验证发言和历史读取权限。业务调用传入 `group_id` 就能使用共享消息流。个人置顶、免打扰和隐藏使用 `user` 的会话偏好接口。
 
-[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)由 Group 决定投递方式。默认不超过 100 人时通过内网 `ResolvePushTargets` 返回成员 ID，Message 复用私聊批量投递。超过 `AIRIM_GROUP_DIRECT_LIMIT`（1–100）后，Group 为现有成员刷新订阅，完成前继续按成员投递。切换成功后缩员也保留订阅模式。设备上线时只加载需要订阅的群。
+[群消息订阅推送](../../docs/im-message-architecture.md#6-群消息订阅推送)由 Group 决定投递方式。默认不超过 100 人时通过内网 `ResolvePushTargets` 返回成员 ID，Message 复用私聊批量投递。超过 `AIRIM_GROUP_DIRECT_LIMIT`（1–100）后，Group 为现有成员刷新订阅，完成前继续按成员投递。切换成功后缩员也保留订阅模式。设备上线时只加载需要订阅的群。 为防止已退群设备在订阅刷新前收到正文，`message.new` 仍按当前成员定向投递。订阅群由 Message 分页调用 `ListDeliveryMembers`，撤回与内容块提示继续使用广播。
 
 [群组 PB](../../pb/group/api.proto) · [消息服务](../message/README.md)

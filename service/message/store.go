@@ -15,8 +15,8 @@ type tableSpec struct {
 	copyRows func(context.Context, *db.ORM, *db.ORM) error
 }
 
-// Only these three families grow with message volume. Keep the global
-// directories, cursors and due-time queues directly queryable in the same DB.
+// Shard message headers, payloads and blocks by conversation. Directories
+// and progress remain directly queryable in the same database.
 var schema = []tableSpec{
 	table(func(r model.Conversation) any { return r.Id }, nil),
 	table(func(r model.GroupStream) any { return r.Id }, nil),
@@ -74,10 +74,16 @@ func openStore(ctx context.Context, migrate bool) (*db.ORM, error) {
 	if err := store.Migrate(ctx, "CREATE TABLE IF NOT EXISTS message_schema (version INTEGER PRIMARY KEY)"); err != nil {
 		return nil, err
 	}
-	// Also install the retry table on databases with the original v1 layout.
-	retries := table(func(r model.PushRetry) any { return r.Id }, nil)
-	if err := store.Migrate(ctx, retries.ddl()...); err != nil {
-		return nil, err
+	// Additive tables belong to this selected database, including on v1
+	// installations. No change to the persisted shard routing fingerprint.
+	for _, spec := range []tableSpec{
+		{table: model.PushRetry{}.DatabaseTable()},
+		{table: model.RevocationHead{}.DatabaseTable()},
+		{table: model.Revocation{}.DatabaseTable()},
+	} {
+		if err := store.Migrate(ctx, spec.ddl()...); err != nil {
+			return nil, err
+		}
 	}
 	state, err := store.QueryRaw(ctx, "SELECT version FROM message_schema")
 	if err != nil {

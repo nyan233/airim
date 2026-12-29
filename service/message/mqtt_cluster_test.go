@@ -210,9 +210,16 @@ func TestProcessMQTTCluster(t *testing.T) {
 			var n mqttpb.Notification
 			if proto.Unmarshal(m.Payload(), &n) == nil && n.EventType == "message.new" {
 				var hint msg.NotificationHint
-				if proto.Unmarshal(n.Payload, &hint) == nil && len(hint.Updates) == 2 {
-					a, b := hint.Updates[0], hint.Updates[1]
-					ch <- fmt.Sprintf("merged-%d-%d-%d-%d", a.ConversationId, a.LastMsgId, b.ConversationId, b.LastMsgId)
+				if proto.Unmarshal(n.Payload, &hint) == nil && len(hint.Updates) > 1 {
+					seen := make(map[int64]bool)
+					for _, u := range hint.Updates {
+						if len(u.Entries) != 1 || u.Entries[0].Content.GetText().GetText() != "hello" || u.Entries[0].MsgId != u.LastMsgId {
+							ch <- "missing content"
+							return
+						}
+						seen[u.ConversationId] = true
+					}
+					ch <- fmt.Sprintf("merged-%d", len(seen))
 				} else {
 					ch <- n.EventId
 				}
@@ -247,7 +254,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		t.Helper()
 		attempt, stop := context.WithTimeout(ctx, 5*time.Second)
 		defer stop()
-		h := newTestHint(uid, 2, 9, 11)
+		h := newTestHint(uid, uid+1, 9, 11)
 		h.eventID = id
 		h.excludeDeviceID = device
 		event, err := h.event()
@@ -314,8 +321,8 @@ func TestProcessMQTTCluster(t *testing.T) {
 		t.Fatalf("old connection received %s", id)
 	default:
 	}
-	// Fill one partition with exactly 500 pending events without relying
-	// on scheduler timing. Each connected device should receive one PUBLISH.
+	// One ordered batch may contain the heads of 500 distinct conversations.
+	// Each connected device should receive a single multi-update PUBLISH.
 	adminReq := &mqpb.AdminRequest{SubscriptionId: pushSubscription, ExpectedVersion: 1, OperationId: "pause-private", Reason: "test full batch"}
 	if _, err := bus.PauseDelivery(ctx, adminReq); err != nil {
 		t.Fatal(err)
@@ -325,7 +332,7 @@ func TestProcessMQTTCluster(t *testing.T) {
 		batch := new(mqpb.PublishBatchRequest)
 		for i := range 100 {
 			id := int64(part*100 + i)
-			m, err := newTestHint(uid, 40+id%2, 23+id%2, id+1).event()
+			m, err := newTestHint(uid, uid+40+id, 23+id, id+1).event()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -352,14 +359,14 @@ func TestProcessMQTTCluster(t *testing.T) {
 	for _, ch := range []<-chan string{otherCh, newCh} {
 		select {
 		case got := <-ch:
-			if got != "merged-23-499-24-500" {
-				t.Fatalf("expected two high watermarks, got %s", got)
+			if got != "merged-500" {
+				t.Fatalf("expected 500 conversations with content, got %s", got)
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatal("missing coalesced push")
 		}
 	}
-	t.Log("500 events in two conversations produced one notification on each broker")
+	t.Log("500 conversations produced one notification on each broker")
 	send("split", otherCh, newCh)
 	// Even when sent to the right node, a stale connection generation must
 	// return an identifiable conflict and never reach the new socket.

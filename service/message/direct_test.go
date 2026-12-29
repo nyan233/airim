@@ -50,7 +50,31 @@ func testPushBatch(t *testing.T, hints ...directHint) *mqpb.DeliveryBatchRequest
 }
 
 func newTestHint(user, peer, conversation, msg int64) directHint {
-	return directHint{kind: "message.new", eventID: fmt.Sprintf("u%d-c%d-m%d", user, conversation, msg), userID: user, peerID: peer, convID: conversation, msgID: msg}
+	return directHint{kind: "message.new", eventID: fmt.Sprintf("u%d-c%d-m%d", user, conversation, msg), userID: user, peerID: peer, convID: conversation, msgID: msg, entry: testPushEntry(user, msg)}
+}
+
+func testPushEntry(sender, id int64) *pb.Entry {
+	return &pb.Entry{MsgId: id, SenderId: sender, SentAtMs: 1, ClientMsgId: "client", Kind: pb.Kind_KIND_TEXT,
+		Content: &pb.MessageContent{Body: &pb.MessageContent_Text{Text: &pb.TextContent{Text: "hello"}}}}
+}
+
+// Previous subscriptions and pending retries contained one hint per recipient.
+func testLegacyBatch(t *testing.T, hints ...directHint) *mqpb.DeliveryBatchRequest {
+	t.Helper()
+	req := testPushBatch(t, hints...)
+	for _, item := range req.Items {
+		m := item.Message
+		var h pb.NotificationHint
+		if err := proto.Unmarshal(m.Payload, &h); err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range h.Updates {
+			u.Entries = nil
+		}
+		m.Topic, m.SchemaVersion, m.Hash = recipientPushTopic, 1, murmur3.Sum64([]byte(m.PartitionKey))
+		m.Payload, _ = proto.Marshal(&h)
+	}
+	return req
 }
 
 func TestPrivateNewExcludesOnlySendingDevice(t *testing.T) {
@@ -65,7 +89,13 @@ func TestPrivateNewExcludesOnlySendingDevice(t *testing.T) {
 	} {
 		target := conversationTarget{owner: tc.owner, peer: tc.peer, device: tc.device}
 		var hints directHints
-		target.notifyMessage(&hints, &stream{id: 9}, 5, tc.kind)
+		h := target.notifyMessage(&hints, &stream{id: 9}, 5, tc.kind)
+		if tc.kind == "message.new" {
+			h.entry = testPushEntry(tc.owner, 5)
+		}
+		if len(hints) != 1 {
+			t.Fatal("private event duplicated in MQ")
+		}
 		groups, err := groupPush(testPushBatch(t, hints...))
 		if err != nil || len(groups) != 2 {
 			t.Fatal(err, groups)
@@ -95,7 +125,7 @@ func TestMixedPrivatePushKeepsLatestEligibleUpdatePerDevice(t *testing.T) {
 	phone.excludeDeviceID, desktop.excludeDeviceID = "phone", "desktop"
 	other := newTestHint(7, 4, 14, 9)
 	other.excludeDeviceID = "phone"
-	req := testPushBatch(t, phone, newTestHint(7, 3, 13, 201), other, desktop)
+	req := testLegacyBatch(t, phone, newTestHint(7, 3, 13, 201), other, desktop)
 	var s Server
 	reply, err := s.handlePrivatePush(t.Context(), req, func(_ context.Context, jobs []user.Hint) []error {
 		if len(jobs) != 1 || len(jobs[0].ByDevice) != 2 {
@@ -125,7 +155,7 @@ func TestMixedPrivatePushKeepsLatestEligibleUpdatePerDevice(t *testing.T) {
 }
 
 func TestMergeOnlyNewMessagesAndRetryFailedRecipient(t *testing.T) {
-	req := testPushBatch(t, newTestHint(7, 3, 13, 201), newTestHint(7, 3, 13, 203), newTestHint(7, 3, 13, 200),
+	req := testLegacyBatch(t, newTestHint(7, 3, 13, 201), newTestHint(7, 3, 13, 203), newTestHint(7, 3, 13, 200),
 		newTestHint(7, 4, 14, 9), newTestHint(3, 7, 13, 200),
 		directHint{eventID: "revoke", kind: "message.revoked", userID: 7, peerID: 3, msgID: 200},
 		directHint{eventID: "block-13:203:0", kind: blockWritten, userID: 7, peerID: 3, msgID: 203},
@@ -164,7 +194,7 @@ func TestPush500UsersRespectLookupLimit(t *testing.T) {
 	}
 	calls := 0
 	var s Server
-	res, err := s.handlePrivatePush(t.Context(), testPushBatch(t, hints...), func(_ context.Context, jobs []user.Hint) []error {
+	res, err := s.handlePrivatePush(t.Context(), testLegacyBatch(t, hints...), func(_ context.Context, jobs []user.Hint) []error {
 		calls++
 		if len(jobs) != 100 {
 			t.Fatal(len(jobs))
@@ -205,18 +235,19 @@ func TestPrivatePushRoutingAndLegacyRetry(t *testing.T) {
 	if err := q.subscribe(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	// A running MQ checks the full historical admin request, including Reason.
-	if b.topicRequest.OperationId != "message.private.push.topic.v2" || b.topicRequest.Reason != "private device sync hints by recipient" || b.subRequest.OperationId != "message.private.push.subscription.v2" || b.subRequest.Reason != "coalesce private sync hints per recipient" {
-		t.Fatal("existing v2 registration would be rejected")
+	if b.topicRequest.OperationId != "message.private.push.topic.v3" || b.subRequest.OperationId != "message.private.push.subscription.v3" {
+		t.Fatal("ordered subscription must not overwrite v2 registration")
 	}
-	if b.topic.Partitions != 1 || b.topic.Mode != mqpb.DeliveryMode_CONCURRENT || b.topic.SyncMode != mqpb.SyncMode_ASYNC || b.topic.MaxInflightPerPartition != 16 || !b.sub.RetryUnknown || b.sub.BatchSize != 500 || b.sub.Topic != b.topic.Name {
+	if b.topic.Partitions != 1 || b.topic.Mode != mqpb.DeliveryMode_ORDERED || b.topic.SyncMode != mqpb.SyncMode_ASYNC || b.topic.MaxInflightPerPartition != 1 || !b.sub.RetryUnknown || b.sub.BatchSize != 500 || b.sub.Topic != b.topic.Name {
 		t.Fatal(b.topic, b.sub)
 	}
 	r := testPushBatch(t, newTestHint(7, 3, 13, 5), newTestHint(7, 4, 14, 6), newTestHint(3, 7, 13, 5))
 	m := r.Items[0].Message
-	if m.Topic != b.topic.Name || m.PartitionKey != "7" || m.Hash != murmur3.Sum64([]byte("7")) || m.Hash != r.Items[1].Message.Hash || m.Hash == r.Items[2].Message.Hash {
-		t.Fatal("expected a hash of the recipient across conversations")
+	if m.Topic != b.topic.Name || m.PartitionKey != "7" || m.Hash != murmur3.Sum64([]byte("3:7")) || m.Hash == r.Items[1].Message.Hash || m.Hash != r.Items[2].Message.Hash {
+		t.Fatal("both directions must share the conversation hash")
 	}
+	r = testLegacyBatch(t, newTestHint(7, 3, 13, 5))
+	m = r.Items[0].Message
 	m.Topic, m.Hash = legacyPushTopic, 0
 	if failed, err := q.publish(t.Context(), &mqpb.PublishBatchRequest{Messages: []*mqpb.Message{m}}); err != nil || len(failed) != 0 {
 		t.Fatal("could not retire legacy retry", failed, err)

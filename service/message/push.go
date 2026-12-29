@@ -24,6 +24,7 @@ type pushGroup struct {
 type pushUpdate struct {
 	id, excludeDeviceID string
 	update              *pb.ConversationUpdate
+	entry               *pb.Entry
 }
 
 // Only message.new represents a monotonic sync watermark. A revocation,
@@ -35,12 +36,36 @@ func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
 	users := map[int64]*pushGroup{}
 	peers := map[[2]int64]int64{}
 	var groups []*pushGroup
+	add := func(i int, userID, peerID int64, m *mqpb.Message, u *pb.ConversationUpdate, entry *pb.Entry, exclude string) error {
+		key := [2]int64{userID, u.ConversationId}
+		if peer := peers[key]; peer != 0 && peer != peerID {
+			return reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "inconsistent conversation peers")
+		}
+		peers[key] = peerID
+		g := users[userID]
+		if g == nil {
+			g = &pushGroup{user: userID, kind: m.EventType}
+			users[userID] = g
+			groups = append(groups, g)
+		}
+		g.inputs = append(g.inputs, i)
+		// Never reuse the raw update as an MQTT hint: it can contain all envelopes.
+		g.updates = append(g.updates, pushUpdate{
+			id: m.EventId, excludeDeviceID: exclude, entry: entry,
+			update: &pb.ConversationUpdate{ConversationId: u.ConversationId, PeerId: peerID, LastMsgId: u.LastMsgId},
+		})
+		return nil
+	}
 	for i, item := range req.Items {
 		m := item.GetMessage()
 		uid, err := strconv.ParseInt(m.GetPartitionKey(), 10, 64)
 		h := new(pb.NotificationHint)
-		if err != nil || uid <= 0 || (m.Topic != pushTopic && m.Topic != legacyPushTopic) || m.EventId == "" || m.SchemaVersion != 1 ||
-			item.Partition != req.Items[0].Partition || proto.Unmarshal(m.Payload, h) != nil || h.PeerId <= 0 || h.GroupId != "" {
+		current := m.GetTopic() == pushTopic && m.GetSchemaVersion() == 2
+		legacy := (m.GetTopic() == recipientPushTopic || m.GetTopic() == legacyPushTopic) && m.GetSchemaVersion() == 1
+		if err != nil || uid <= 0 || (!current && !legacy) || m.EventId == "" ||
+			item.Partition != req.Items[0].Partition || proto.Unmarshal(m.Payload, h) != nil || h.PeerId <= 0 || h.GroupId != "" ||
+			len(h.Entries) != 0 || (m.EventType != "message.new" && len(h.Updates) != 0) ||
+			(current && (uid == h.PeerId || m.Hash != privateHash(uid, h.PeerId))) {
 			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid private push event")
 		}
 		switch m.EventType {
@@ -49,22 +74,28 @@ func groupPush(req *mqpb.DeliveryBatchRequest) ([]*pushGroup, error) {
 				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid conversation update")
 			}
 			u := h.Updates[0]
-			key := [2]int64{uid, u.ConversationId}
-			if peer := peers[key]; peer != 0 && peer != u.PeerId {
-				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "inconsistent conversation peers")
+			var entry *pb.Entry
+			if current {
+				if !validQueuedEntry(u.Entries, h.MsgId) || u.Entries[0].SenderId != uid {
+					return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid private message content")
+				}
+				entry = u.Entries[0]
+				if err := add(i, h.PeerId, uid, m, u, entry, ""); err != nil {
+					return nil, err
+				}
+			} else if len(u.Entries) != 0 {
+				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unexpected content in legacy event")
 			}
-			peers[key] = u.PeerId
-			g := users[uid]
-			if g == nil {
-				g = &pushGroup{user: uid, kind: m.EventType}
-				users[uid] = g
-				groups = append(groups, g)
+			if err := add(i, uid, h.PeerId, m, u, entry, h.ExcludeDeviceId); err != nil {
+				return nil, err
 			}
-			g.inputs = append(g.inputs, i)
-			g.updates = append(g.updates, pushUpdate{id: m.EventId, excludeDeviceID: h.ExcludeDeviceId, update: u})
 		case "message.read", "message.peer_read", "message.revoked", blockWritten:
 			h.ExcludeDeviceId = ""
 			groups = append(groups, &pushGroup{user: uid, kind: m.EventType, id: m.EventId, hint: h, inputs: []int{i}})
+			if current && m.EventType == "message.revoked" {
+				peer := &pb.NotificationHint{PeerId: uid, MsgId: h.MsgId}
+				groups = append(groups, &pushGroup{user: h.PeerId, kind: m.EventType, id: m.EventId, hint: peer, inputs: []int{i}})
+			}
 		default:
 			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unsupported private push event")
 		}
@@ -152,6 +183,11 @@ func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchR
 	reply := &mqpb.DeliveryBatchResponse{Status: &pb.Status{Source: ServiceName}, Results: make([]*mqpb.DeliveryResponse, len(req.Items))}
 	complete := func(g *pushGroup, err error) {
 		for _, i := range g.inputs {
+			// One conversation event can contribute to two jobs. Either
+			// audience failing must keep the original event retryable.
+			if prev := reply.Results[i]; prev != nil && (prev.Retryable || err == nil) {
+				continue
+			}
 			res := &mqpb.DeliveryResponse{Status: &pb.Status{Source: ServiceName}}
 			if err != nil {
 				s.direct.retried.Add(1)
@@ -180,6 +216,9 @@ func (s *Server) handlePrivatePush(ctx context.Context, req *mqpb.DeliveryBatchR
 			if err != nil {
 				complete(g, err)
 				continue
+			}
+			if g.kind == "message.new" {
+				job.Prepare = g.prepare()
 			}
 			jobs = append(jobs, job)
 			sent = append(sent, g)

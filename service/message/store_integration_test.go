@@ -324,7 +324,7 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 	target := conversationTarget{owner: 9, peer: 4, device: "origin"}
 	c := &stream{id: 12}
 	stage := func(tx *db.Tx, hints *directHints, msg int64) error {
-		target.notifyMessage(hints, c, msg, "message.new")
+		target.notifyMessage(hints, c, msg, "message.new").entry = testPushEntry(target.owner, msg)
 		return nil
 	}
 	rollback := errors.New("rollback")
@@ -360,17 +360,10 @@ func TestPrivateHintsOnlyAfterCommit(t *testing.T) {
 			t.Fatalf("transaction retry: %v attempts=%d queued=%d", err, attempt, len(bus.messages))
 		}
 	}
-	if len(bus.messages) != 2 {
-		t.Fatal("expected both events")
-	}
-	for i, h := range []directHint{
-		{eventID: "c12-m3-message.new-low", kind: "message.new", userID: 4, peerID: 9, convID: 12, msgID: 3},
-		{eventID: "c12-m3-message.new-high", kind: "message.new", userID: 9, peerID: 4, convID: 12, msgID: 3, excludeDeviceID: "origin"},
-	} {
-		want, err := h.event()
-		if err != nil || !proto.Equal(want, bus.messages[i]) {
-			t.Fatal(err, bus.messages[i])
-		}
+	want, err := (directHint{eventID: "c12-m3-message.new", kind: "message.new", userID: 9, peerID: 4, convID: 12,
+		msgID: 3, excludeDeviceID: "origin", entry: testPushEntry(9, 3)}).event()
+	if err != nil || len(bus.messages) != 1 || !proto.Equal(want, bus.messages[0]) {
+		t.Fatal("expected one committed conversation event", err)
 	}
 }
 

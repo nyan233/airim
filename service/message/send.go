@@ -216,13 +216,13 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		if notifyBot {
 			event = botReference(t, row)
 		}
-		t.notifyMessage(hints, c, row.MsgId, "message.new")
-		response.Message = &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId, Kind: req.Kind,
-			Content: contentForDevice(content, t.device), SentAtMs: row.SentAtMs}
+		entry := &pb.Entry{MsgId: row.MsgId, SenderId: t.owner, ClientMsgId: req.ClientMsgId,
+			Kind: pb.Kind(row.Kind), Content: content, SentAtMs: row.SentAtMs}
 		if multi {
-			response.Message.Kind = pb.Kind_KIND_MULTI_BLOCK
-			response.Message.Content = nil
+			entry.Content = nil
 		}
+		t.notifyMessage(hints, c, row.MsgId, "message.new").entry = entry
+		response.Message = entryForDevice(entry, t.owner, t.device)
 		return nil
 	})
 	if err == nil && event != nil {
@@ -268,6 +268,9 @@ func (s *Server) Revoke(ctx context.Context, req *pb.MessageRequest) (*pb.Messag
 			}
 			row.RevokedAtMs = now
 			if _, err := tx.Update(ctx, row, db.Set{"revoked_at_ms": now}, eq("record_key", row.Key)); err != nil {
+				return err
+			}
+			if err := recordRevocation(ctx, tx, row); err != nil {
 				return err
 			}
 			if notifyBot && row.InstallationId == "" && pb.Kind(row.Kind) != pb.Kind_KIND_ENCRYPTED && pb.Kind(row.Kind) != pb.Kind_KIND_CONTACT_CARD && pb.Kind(row.Kind) != pb.Kind_KIND_CALL {

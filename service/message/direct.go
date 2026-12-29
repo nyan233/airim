@@ -19,11 +19,13 @@ import (
 )
 
 const (
-	groupPushTopic   = "message.group.push.v1"
-	legacyPushTopic  = "message.private.push.v1"
-	pushTopic        = "message.private.push.v2"
-	pushSubscription = "message-private-push-v2"
-	pushBatchSize    = 500
+	legacyGroupPushTopic = "message.group.push.v1"
+	groupPushTopic       = "message.group.push.v2"
+	legacyPushTopic      = "message.private.push.v1"
+	recipientPushTopic   = "message.private.push.v2"
+	pushTopic            = "message.private.push.v3"
+	pushSubscription     = "message-private-push-v3"
+	pushBatchSize        = 500
 )
 
 type pushBus interface {
@@ -38,44 +40,51 @@ type directDelivery struct {
 	published, deferred, lost, consumed, notifications, retried atomic.Uint64
 }
 
-// A hint contains only a sync reference, never the message body.
+// Only message.new carries an entry. The full device projection is made
+// at dispatch time, not from the sending device's filtered Send response.
 type directHint struct {
 	eventID, kind, groupID                 string
 	userID, peerID, convID, msgID, blockID int64
 	excludeDeviceID                        string
+	entry                                  *pb.Entry
 }
 type directHints []directHint
 
 func (q *directDelivery) subscribe(ctx context.Context) error {
-	return q.configure(ctx, pushTopic, pushSubscription, "HandlePrivatePush", "message.private.push", "v2")
+	return q.configure(ctx, pushTopic, pushSubscription, "HandlePrivatePush", "message.private.push", "v3")
 }
 func (q *directDelivery) configure(ctx context.Context, topic, subscription, method, prefix, version string) error {
-	// MQ fingerprints the complete request, including the audit reason.
-	// Reuse the exact v2 private registration when upgrading a running broker.
-	topicReason, subReason := "message sync hints", "coalesce message sync hints"
-	if topic == pushTopic {
-		topicReason, subReason = "private device sync hints by recipient", "coalesce private sync hints per recipient"
-	}
+	// New topic identities keep ordered streams separate from concurrent
+	// legacy hints. MQ fingerprints the complete registration, including Reason.
 	_, err := q.bus.CreateTopic(ctx, &mqpb.AdminRequest{
-		TopicConfig: &mqpb.Topic{Name: topic, Partitions: 1, Mode: mqpb.DeliveryMode_CONCURRENT, MaxInflightPerPartition: 16, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
-		OperationId: prefix + ".topic." + version, Reason: topicReason,
+		TopicConfig: &mqpb.Topic{Name: topic, Partitions: 1, Mode: mqpb.DeliveryMode_ORDERED, MaxInflightPerPartition: 1, SyncMode: mqpb.SyncMode_ASYNC, MaxBytes: 8 << 30},
+		OperationId: prefix + ".topic." + version, Reason: "ordered conversation events with committed entries",
 	})
 	if err != nil {
 		return err
 	}
 	_, err = q.bus.CreateSubscription(ctx, &mqpb.AdminRequest{
 		SubscriptionConfig: &mqpb.Subscription{Id: subscription, Topic: topic, TargetService: ServiceName, TargetMethod: method, TimeoutMs: 10000, RetryIntervalMs: 250, BatchSize: pushBatchSize, RetryUnknown: true},
-		OperationId:        prefix + ".subscription." + version, Reason: subReason,
+		OperationId:        prefix + ".subscription." + version, Reason: "dispatch committed entries by conversation",
 	})
 	return err
+}
+
+func privateHash(a, b int64) uint64 {
+	return murmur3.Sum64([]byte(key(min(a, b), max(a, b))))
 }
 
 func (h directHint) event() (*mqpb.Message, error) {
 	hint := &pb.NotificationHint{GroupId: h.groupID, PeerId: h.peerID, MsgId: h.msgID}
 	if h.kind == "message.new" {
 		hint.ExcludeDeviceId = h.excludeDeviceID
-		if h.groupID == "" {
-			hint.Updates = []*pb.ConversationUpdate{{ConversationId: h.convID, PeerId: h.peerID, LastMsgId: h.msgID}}
+		if h.entry == nil {
+			return nil, errors.New("missing committed message entry")
+		}
+		if h.groupID != "" {
+			hint.Entries = []*pb.Entry{h.entry}
+		} else {
+			hint.Updates = []*pb.ConversationUpdate{{ConversationId: h.convID, PeerId: h.peerID, LastMsgId: h.msgID, Entries: []*pb.Entry{h.entry}}}
 		}
 	}
 	if h.kind == blockWritten {
@@ -85,11 +94,11 @@ func (h directHint) event() (*mqpb.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	key, topic := strconv.FormatInt(h.userID, 10), pushTopic
+	partitionKey, topic, hash := strconv.FormatInt(h.userID, 10), pushTopic, privateHash(h.userID, h.peerID)
 	if h.groupID != "" {
-		key, topic = h.groupID, groupPushTopic
+		partitionKey, topic, hash = h.groupID, groupPushTopic, murmur3.Sum64([]byte(h.groupID))
 	}
-	return &mqpb.Message{Hash: murmur3.Sum64([]byte(key)), EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: topic, PartitionKey: key, EventType: h.kind, SchemaVersion: 1, Payload: payload}, nil
+	return &mqpb.Message{Hash: hash, EventId: strings.ReplaceAll(h.eventID, ":", "-"), Topic: topic, PartitionKey: partitionKey, EventType: h.kind, SchemaVersion: 2, Payload: payload}, nil
 }
 
 // The DB may rerun the callback. Publish only the committed attempt, even
@@ -211,7 +220,7 @@ func (s *Server) recoverPush(ctx context.Context) {
 			setup, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = s.direct.subscribe(setup)
 			if err == nil {
-				err = s.direct.configure(setup, groupPushTopic, "message-group-push-v1", "HandleGroupPush", "message.group.push", "v1")
+				err = s.direct.configure(setup, groupPushTopic, "message-group-push-v2", "HandleGroupPush", "message.group.push", "v2")
 			}
 			cancel()
 			subscribed = err == nil

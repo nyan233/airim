@@ -23,6 +23,9 @@ type Hint struct {
 	Notification *mp.Notification
 	// An explicit nil suppresses delivery. Unlisted devices use Notification.
 	ByDevice map[string]*mp.Notification
+	// Prepare runs only after both the route and the login were checked.
+	// It may customize an eligible device's notification, never add a target.
+	Prepare func(device string, base *mp.Notification) *mp.Notification
 }
 
 func (h Hint) forDevice(id string) *mp.Notification {
@@ -252,6 +255,12 @@ func (d *dispatcher) resolve(ctx context.Context, hints []Hint, users map[int64]
 				}
 				for _, i := range users[r.UserId] {
 					if notification := target(i, r.DeviceId); notification != nil {
+						if prepare := hints[i].Prepare; prepare != nil {
+							notification = prepare(r.DeviceId, notification)
+							if notification == nil {
+								continue
+							}
+						}
 						groups.add(i, notification, r)
 					}
 				}

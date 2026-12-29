@@ -168,7 +168,11 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	if len(req.GetMsgIds()) == 0 || len(req.GetMsgIds()) > 100 {
+	if req.AfterRevocationSeq != nil {
+		if len(req.MsgIds) != 0 || req.GetAfterRevocationSeq() < 0 {
+			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "provide only a nonnegative revocation cursor")
+		}
+	} else if len(req.GetMsgIds()) == 0 || len(req.GetMsgIds()) > 100 {
 		return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "provide 1 to 100 message IDs")
 	}
 	res := &pb.StatusResponse{CheckedAtMs: time.Now().UnixMilli() - 1}
@@ -179,6 +183,9 @@ func (s *Server) CheckStatus(ctx context.Context, req *pb.CheckStatusRequest) (*
 		}
 		if c == nil {
 			return reject(pb.ErrorCode_MESSAGE_NOT_FOUND, "conversation not found")
+		}
+		if req.AfterRevocationSeq != nil {
+			return listRevocations(ctx, tx, c.id, req.GetAfterRevocationSeq(), res)
 		}
 		var rows []*model.Meta
 		if err := tx.Select(ctx, &rows, db.Query{
@@ -252,13 +259,26 @@ func (s *Server) ListConversations(ctx context.Context, req *pb.ListRequest) (*p
 
 // Read state is account-wide, but sync cursors belong to a particular device.
 func loadProgress(ctx context.Context, tx *db.Tx, owner int64, device string, chats map[int64]*pb.Conversation) error {
+	if len(chats) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(chats))
 	reads := make(map[string]*pb.ReadState, len(chats))
 	cursors := make(map[string]*pb.Conversation, len(chats))
 	for id, chat := range chats {
+		ids = append(ids, id)
+		chat.LatestRevocationSeq = proto.Int64(0)
 		reads[key(id, owner)] = chat.OwnRead
 		if device != "" {
 			cursors[cursorKey(id, owner, device)] = chat
 		}
+	}
+	var heads []model.RevocationHead
+	if err := tx.Select(ctx, &heads, db.Query{Where: []db.Where{db.In("conversation_id", ids)}}); err != nil {
+		return err
+	}
+	for _, head := range heads {
+		chats[head.ConversationId].LatestRevocationSeq = proto.Int64(head.Seq)
 	}
 	states, err := selectByKeys[model.Read](ctx, tx, "record_key", reads)
 	if err != nil {

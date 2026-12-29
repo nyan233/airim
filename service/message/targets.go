@@ -8,6 +8,7 @@ import (
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	"github.com/nyan233/airim/service/message/client/model"
 	"github.com/nyan233/airim/service/message/client/pb"
+	"google.golang.org/protobuf/proto"
 )
 
 type conversationTarget struct {
@@ -141,7 +142,7 @@ func (s *Server) ListGroupConversations(ctx context.Context, req *pb.ListGroupCo
 	res := &pb.ListGroupConversationsResponse{NextGroupId: page.NextGroupId}
 	byGroup := make(map[string]*pb.Conversation, len(page.Groups))
 	for _, group := range page.Groups {
-		entry := &pb.Conversation{GroupId: group.GroupId, OwnRead: &pb.ReadState{}}
+		entry := &pb.Conversation{GroupId: group.GroupId, OwnRead: &pb.ReadState{}, LatestRevocationSeq: proto.Int64(0)}
 		byGroup[group.GroupId] = entry
 		res.Conversations = append(res.Conversations, entry)
 	}

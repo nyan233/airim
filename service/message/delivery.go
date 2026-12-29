@@ -5,28 +5,22 @@ import (
 	"fmt"
 )
 
-func (t conversationTarget) notifyMessage(hints *directHints, c *stream, msgID int64, event string) {
+// Store one event per conversation. The consumer fans out to both private
+// participants, or to the group's current members.
+func (t conversationTarget) notifyMessage(hints *directHints, c *stream, msgID int64, event string) *directHint {
+	h := directHint{msgID: msgID, kind: event}
+	if event == "message.new" {
+		h.excludeDeviceID = t.device
+	}
 	if t.group != "" {
-		h := directHint{eventID: fmt.Sprintf("%s-m%d-%s", t.group, msgID, event), groupID: t.group, msgID: msgID, kind: event}
-		if event == "message.new" {
-			h.excludeDeviceID = t.device
-		}
-		*hints = append(*hints, h)
-		return
+		h.eventID = fmt.Sprintf("%s-m%d-%s", t.group, msgID, event)
+		h.groupID = t.group
+	} else {
+		h.eventID = fmt.Sprintf("c%d-m%d-%s", c.id, msgID, event)
+		h.userID, h.peerID, h.convID = t.owner, t.peer, c.id
 	}
-	prefix := fmt.Sprintf("c%d-m%d-%s", c.id, msgID, event)
-	low, high := min(t.owner, t.peer), max(t.owner, t.peer)
-	add := func(suffix string, userID, peerID int64) {
-		h := directHint{eventID: prefix + suffix, userID: userID, peerID: peerID, convID: c.id, msgID: msgID, kind: event}
-		if event == "message.new" && userID == t.owner {
-			// Send returns the committed entry to this device. Other sessions
-			// of the sender still need the same sync hint as before.
-			h.excludeDeviceID = t.device
-		}
-		*hints = append(*hints, h)
-	}
-	add("-low", low, high)
-	add("-high", high, low)
+	*hints = append(*hints, h)
+	return &(*hints)[len(*hints)-1]
 }
 
 func (s *Server) StartDelivery(ctx context.Context) {

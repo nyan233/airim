@@ -13,6 +13,7 @@ import (
 	mqtt "github.com/nyan233/airim/infra/service/mqtt/client"
 	mp "github.com/nyan233/airim/infra/service/mqtt/client/pb"
 	"github.com/nyan233/airim/service/message/client/pb"
+	"github.com/spaolacci/murmur3"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -51,10 +52,21 @@ func broadcasts(req *mqpb.DeliveryBatchRequest) ([]*broadcast, error) {
 	for i, item := range req.Items {
 		m := item.GetMessage()
 		h := new(pb.NotificationHint)
-		if m.GetTopic() != groupPushTopic || m.SchemaVersion != 1 || m.EventId == "" || item.Partition != req.Items[0].Partition || proto.Unmarshal(m.Payload, h) != nil || h.MsgId <= 0 || h.GroupId == "" || h.GroupId != m.PartitionKey || h.PeerId != 0 || len(h.Updates) != 0 ||
+		current := m.GetTopic() == groupPushTopic && m.GetSchemaVersion() == 2
+		legacy := m.GetTopic() == legacyGroupPushTopic && m.GetSchemaVersion() == 1
+		if (!current && !legacy) || m.EventId == "" || item.Partition != req.Items[0].Partition || proto.Unmarshal(m.Payload, h) != nil || h.MsgId <= 0 || h.GroupId == "" || h.GroupId != m.PartitionKey || h.PeerId != 0 || len(h.Updates) != 0 ||
+			(current && m.Hash != murmur3.Sum64([]byte(h.GroupId))) ||
 			(m.EventType != "message.new" && m.EventType != "message.revoked" && m.EventType != blockWritten) ||
 			(m.EventType == blockWritten) != (h.BlockId != nil) || (m.EventType != "message.new" && h.ExcludeDeviceId != "") {
 			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid group push event")
+		}
+		if current && m.EventType == "message.new" {
+			if !validQueuedEntry(h.Entries, h.MsgId) || h.Entries[0].Kind == pb.Kind_KIND_ENCRYPTED {
+				return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "invalid group message content")
+			}
+			h.Entries[0] = entryForDevice(h.Entries[0], 0, "")
+		} else if len(h.Entries) != 0 {
+			return nil, reject(pb.ErrorCode_MESSAGE_INVALID_ARGUMENT, "unexpected group content")
 		}
 		g := groups[h.GroupId]
 		if g == nil || m.EventType != "message.new" {
@@ -75,6 +87,9 @@ func (g *broadcast) request() (*mp.PublishSubscriptionRequest, error) {
 	makeHint := func(u *groupUpdate) (*mp.Notification, error) {
 		if u == nil {
 			return nil, nil
+		}
+		if proto.Size(u.hint) > pushContentLimit {
+			u.hint.Entries = nil
 		}
 		payload, err := proto.Marshal(u.hint)
 		return &mp.Notification{EventId: u.id, EventType: g.kind, Payload: payload, SchemaVersion: 1}, err
@@ -135,6 +150,14 @@ func (s *Server) HandleGroupPush(ctx context.Context, req *mqpb.DeliveryBatchReq
 		r, e := g.request()
 		if e != nil {
 			return e
+		}
+		if g.kind == "message.new" {
+			// Subscription refresh is asynchronous. A departed member must
+			// not receive content while an old subscription is still bound.
+			if target.Subscription {
+				target = &gp.PushTarget{Paginated: true}
+			}
+			return s.publishMembers(ctx, r, target)
 		}
 		if !target.Subscription {
 			return s.publishMembers(ctx, r, target)
@@ -227,7 +250,8 @@ func (s *Server) publishMembers(ctx context.Context, r *mp.PublishSubscriptionRe
 			return errors.New("oversized member page")
 		}
 		if len(ids) > 0 {
-			if err := errors.Join(user.PublishHints(ctx, s.mqtt, s.users, memberHints(r, ids))...); err != nil {
+			jobs := memberHints(r, ids)
+			if err := errors.Join(user.PublishHints(ctx, s.mqtt, s.users, jobs)...); err != nil {
 				return err
 			}
 		}
