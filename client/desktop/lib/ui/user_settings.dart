@@ -6,7 +6,6 @@ import '../generated/contact/api.pb.dart' as contact;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'account_page.dart';
-
 import 'avatar_editor.dart';
 import 'platform_media.dart';
 import 'theme.dart';
@@ -41,6 +40,27 @@ class _ProfileEditorState extends State<ProfileEditor> {
   user.Profile? original;
   bool loading = true, saving = false, editingAvatar = false;
   String? error, notice;
+  void remember([String? _]) {
+    final base = original;
+    if (base == null || loading) return;
+    final delta = user.UpdateProfileRequest(
+      name: name.text == base.name ? null : name.text,
+      gender: gender == base.gender ? null : gender,
+      signature: signature.text == base.signature ? null : signature.text,
+      mood: mood.text == base.mood ? null : mood.text,
+    );
+    setState(() {
+      widget.model.profileDraft =
+          delta.hasName() ||
+              delta.hasGender() ||
+              delta.hasSignature() ||
+              delta.hasMood()
+          ? delta
+          : null;
+      notice = null;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,13 +75,18 @@ class _ProfileEditorState extends State<ProfileEditor> {
     try {
       final result = await widget.model.myProfile();
       if (!mounted) return;
-      name.text = result.profile.name;
+      final draft = widget.model.profileDraft;
+      name.text = draft?.hasName() == true ? draft!.name : result.profile.name;
       original = result.profile;
-      signature.text = result.profile.signature;
-      mood.text = result.profile.mood;
+      signature.text = draft?.hasSignature() == true
+          ? draft!.signature
+          : result.profile.signature;
+      mood.text = draft?.hasMood() == true ? draft!.mood : result.profile.mood;
       setState(() {
         account = result.account;
-        gender = result.profile.gender;
+        gender = draft?.hasGender() == true
+            ? draft!.gender
+            : result.profile.gender;
         avatarUrl = result.profile.avatarUrl;
       });
     } catch (e) {
@@ -89,13 +114,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
         mood.text.trim(),
         original: original,
       );
+      if (!mounted) return;
+      widget.model.profileDraft = null;
       original = user.Profile(
         name: name.text.trim(),
         gender: gender,
         signature: signature.text.trim(),
         mood: mood.text.trim(),
       );
-      if (mounted) setState(() => notice = context.l10n.profileSaved);
+      setState(() => notice = context.l10n.profileSaved);
     } catch (e) {
       if (mounted) {
         setState(
@@ -220,6 +247,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           const SizedBox(height: 16),
           TextField(
             key: const ValueKey('profile-name'),
+            onChanged: remember,
             controller: name,
             enabled: !saving,
             decoration: InputDecoration(labelText: context.l10n.displayName),
@@ -243,11 +271,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
             ],
             onChanged: saving
                 ? null
-                : (value) => setState(() => gender = value!),
+                : (value) {
+                    gender = value!;
+                    remember();
+                  },
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('profile-signature'),
+            onChanged: remember,
             controller: signature,
             enabled: !saving,
             maxLines: 2,
@@ -256,6 +288,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('profile-mood'),
+            onChanged: remember,
             controller: mood,
             enabled: !saving,
             decoration: InputDecoration(labelText: context.l10n.mood),
@@ -280,14 +313,27 @@ class _ProfileEditorState extends State<ProfileEditor> {
               ),
             ),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: saving || editingAvatar ? null : save,
-              child: Text(
-                saving ? context.l10n.saving : context.l10n.saveProfile,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            children: [
+              if (widget.model.profileDraft != null)
+                TextButton(
+                  onPressed: saving || editingAvatar
+                      ? null
+                      : () {
+                          widget.model.profileDraft = null;
+                          load();
+                        },
+                  child: Text(context.l10n.profileDiscard),
+                ),
+              FilledButton(
+                onPressed: saving || editingAvatar ? null : save,
+                child: Text(
+                  saving ? context.l10n.saving : context.l10n.saveProfile,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

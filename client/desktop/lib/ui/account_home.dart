@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +20,27 @@ import 'proxy_scope.dart';
 import 'theme.dart';
 import 'timeline.dart';
 import 'user_settings.dart';
+
+class _ResumeEdits extends StatelessWidget {
+  final ChatModel model;
+  const _ResumeEdits(this.model);
+  @override
+  Widget build(BuildContext context) {
+    // A popped editor leaves the underlying page mounted. Re-evaluate
+    // its draft when the route becomes current again.
+    if (!(ModalRoute.isCurrentOf(context) ?? true) ||
+        model.profileDraft == null) {
+      return const SizedBox.shrink();
+    }
+    return ListTile(
+      title: Text(context.l10n.profileDirty),
+      trailing: TextButton(
+        onPressed: () => showUserSettings(context, model),
+        child: Text(context.l10n.profileContinue),
+      ),
+    );
+  }
+}
 
 Future<void> showMyProfile(
   BuildContext context,
@@ -106,6 +126,7 @@ class _MyProfileState extends State<_MyProfile> {
                   ),
                 ]),
               if (!preview) ...[
+                _ResumeEdits(m),
                 AccountGroup([
                   AccountItem(
                     LucideIcons.userRound,
@@ -163,6 +184,7 @@ class MePage extends StatelessWidget {
             open: () => showMyProfile(context, m),
             qr: () => showMyQR(context, SocialSession(m)),
           ),
+          _ResumeEdits(m),
           AccountGroup([
             AccountItem(
               LucideIcons.compass,

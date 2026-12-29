@@ -8,6 +8,39 @@ import 'widget_test.dart' show loadFonts, capture;
 
 void main() {
   testWidgets(
+    'Returning keeps only changed fields, discard reloads the profile',
+    (tester) async {
+      final model = SettingsModel();
+      addTearDown(model.shutdown);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ProfileEditor(model: model)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-name')),
+        '我的草稿',
+      );
+      expect(model.profileDraft!.hasSignature(), false);
+      await tester.pumpWidget(const SizedBox());
+      model.state.session.profile.signature = '另一台设备改了签名';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ProfileEditor(model: model)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('我的草稿'), findsOneWidget);
+      expect(find.text('另一台设备改了签名'), findsOneWidget);
+      await tester.ensureVisible(find.text('放弃修改'));
+      await tester.tap(find.text('放弃修改'));
+      await tester.pumpAndSettle();
+      expect(model.profileDraft, isNull);
+      expect(find.text('原昵称'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'Phone profile stays editable above keyboard and retains failed edits',
     (tester) async {
       await tester.runAsync(loadFonts);

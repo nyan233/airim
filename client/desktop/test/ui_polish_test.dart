@@ -48,11 +48,10 @@ class _PolishCore extends FakeCore {
       case 'user/UpdateProfile':
         if (failProfile) throw CoreException('user', 10002, '资料暂时无法保存');
         final request = input as user.UpdateProfileRequest;
-        profile
-          ..name = request.name
-          ..gender = request.gender
-          ..signature = request.signature
-          ..mood = request.mood;
+        if (request.hasName()) profile.name = request.name;
+        if (request.hasGender()) profile.gender = request.gender;
+        if (request.hasSignature()) profile.signature = request.signature;
+        if (request.hasMood()) profile.mood = request.mood;
         return user.ProfileResponse(profile: profile).writeToBuffer();
       case 'local/PreviewLink':
         throw CoreException('message', 10002, '网页预览暂时不可用');

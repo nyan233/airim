@@ -82,6 +82,9 @@ class ChatModel extends ChangeNotifier {
   late final Timer _autoTimer;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
+  // Keep only edited text for the lifetime of this login. It never goes
+  // into the runtime session or a public profile until Save succeeds.
+  user.UpdateProfileRequest? profileDraft;
   final timelineRevision = ValueNotifier<int>(0);
   RealtimeMode _mode = RealtimeMode.FOREGROUND;
   bool get inForeground => _mode == RealtimeMode.FOREGROUND;
@@ -354,6 +357,7 @@ class ChatModel extends ChangeNotifier {
       preferences.clear();
     }
     if (before != state.session.sessionToken) {
+      profileDraft = null;
       _connectionError = _syncError = null;
       timelineSession = Object();
       invalidateTimeline();
@@ -559,6 +563,7 @@ class ChatModel extends ChangeNotifier {
     await core.invoke('runtime/Logout', Empty());
     calls.bind(Int64.ZERO, '');
     state = RuntimeState();
+    profileDraft = null;
     _error = _connectionError = _syncError = null;
     failedSends = const [];
     invalidateTimeline();
