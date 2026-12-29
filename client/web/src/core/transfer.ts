@@ -194,11 +194,13 @@ export async function upload(
   requestId: string,
   mediaType: string,
   progress: Progress,
+  purpose?: 'profile_background',
 ) {
   const begin = () =>
     core.rpc(media.method.preUpload, {
       requestId,
       filename: file.name,
+      purpose,
       size: BigInt(file.size),
       mediaType,
       mode: Mode.SERVER_ENCRYPTED,

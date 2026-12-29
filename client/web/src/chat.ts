@@ -1,9 +1,22 @@
+export interface ProfileCover {
+  palette?: string
+  pattern?: string
+  fileId?: string
+  previewUrl?: string
+}
+
 export interface Person {
   name: string
   isBot?: boolean
   online?: boolean
   avatar?: string
   signature?: string
+  mood?: string
+  gender?: string
+  remark?: string
+  background?: ProfileCover
+  updatedAt?: bigint
+  backgroundUpdatedAt?: bigint
   friend?: boolean
 }
 

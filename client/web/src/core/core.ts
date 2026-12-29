@@ -33,7 +33,7 @@ import {
   type ReadState,
 } from '../generated/message/api_pb'
 import { ServiceErrorSchema } from '../generated/client/protocol_pb'
-import { user } from '../generated/user/api_pb'
+import { user, UpdateProfileRequestSchema } from '../generated/user/api_pb'
 import { request, RpcError } from './client'
 import { hex, subscribe } from './network'
 import { persist, type Resume } from './vault'
@@ -250,6 +250,25 @@ export class Core {
     } finally {
       await this.close()
     }
+  }
+
+  profile(patch?: MessageInitShape<typeof UpdateProfileRequestSchema>) {
+    return this.serial(async () => {
+      const { profile } = patch
+        ? await this.rpc(user.method.updateProfile, patch)
+        : await this.rpc(user.method.getMyProfile, {})
+      if (!profile || profile.id !== this.state.ownerId || !this.state.session)
+        throw new Error('无法确认个人资料，请重试')
+      const wanted = patch?.background
+      const current = profile.background
+      if (wanted && (!current || current.palette !== (wanted.palette || '') ||
+          current.pattern !== (wanted.pattern || '') || current.fileId !== (wanted.fileId || '') ||
+          (wanted.fileId && !current.previewUrl)))
+        throw new Error('无法确认个人背景，请刷新后重试')
+      this.state.session.profile = profile
+      await this.save(this.state)
+      return profile
+    })
   }
 
   setAvatar(avatarFileId: string) {
