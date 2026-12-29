@@ -64,6 +64,12 @@ export const pages: import("vue-router").RouteMeta[] = [
     group: "服务管理",
   },
   {
+    id: "call-relay",
+    title: "通话中继",
+    group: "服务管理",
+    description: "查看通话路径和 TURN 节点，管理中继配额与带宽",
+  },
+  {
     id: "config",
     title: "服务配置",
     group: "服务管理",

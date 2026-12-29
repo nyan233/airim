@@ -50,6 +50,10 @@ export async function api<M extends keyof Responses>(method: M, input: object = 
       detail = "业务网关暂不可用，请稍后重试";
     else if (source === "permission" && code === 10006)
       detail = "当前账号没有执行该操作的权限";
+    else if (source === "call" && method === "ManageCallRelay" && code === 10004)
+      detail = "中继策略已被其他管理员更新，请重新读取后再修改";
+    else if (source === "call" && method === "ManageCallRelay" && code === 10000)
+      detail = "请检查中继配额、带宽和凭据有效期";
     else if (source === "admin" && method === "SendPushTest" && code === 10007)
       detail = "测试过于频繁，每位管理员每秒一次，同一设备每 5 秒一次";
     else if (source === "admin" && method === "SendPushTest" && code === 10004)

@@ -173,7 +173,35 @@ export interface Run {
 export interface StorageResponse { version: number; json: string }
 interface SessionResponse { account: Account; session_token: string }
 interface RoleBinding { role_id: string; version: number }
+export interface RelayPolicy {
+  enabled: boolean;
+  credential_seconds: number;
+  grants_per_minute: number;
+  user_quota: number;
+  total_quota: number;
+  session_kbps: number;
+  capacity_kbps: number;
+}
+export interface RelayNode {
+  name: string;
+  applied_version?: number;
+  state: string;
+  observed_at_ms: number;
+  allocations?: number;
+  rx_bytes_per_second?: number;
+  tx_bytes_per_second?: number;
+}
+export interface RelayState {
+  version?: number;
+  policy: Partial<RelayPolicy>;
+  configured?: boolean;
+  active_calls?: number;
+  direct_calls?: number;
+  relayed_calls?: number;
+  nodes?: RelayNode[];
+}
 export interface Responses {
+  ManageCallRelay: { state: RelayState; can_write?: boolean };
   Login: SessionResponse;
   Logout: void;
   Me: { account: Account };
