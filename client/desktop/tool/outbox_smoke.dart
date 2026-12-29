@@ -178,20 +178,23 @@ Future<void> main(List<String> args) async {
           )
           .timeout(limit),
     );
-    if (meter.transferredBytes != Int64(20) || meter.totalBytes != Int64(20))
+    if (meter.transferredBytes != Int64(20) || meter.totalBytes != Int64(20)) {
       throw StateError('Incorrect PUT progress');
+    }
     await recipient.invoke('runtime/Sync', Empty()).timeout(limit);
     Future<RuntimeState> snapshot(NativeCore c) async =>
         RuntimeState.fromBuffer(await c.invoke('runtime/Snapshot', Empty()));
     final messages = (await snapshot(recipient)).conversations.single.messages;
-    if (messages.map((m) => m.content.text.text).join(',') != 'first,second')
+    if (messages.map((m) => m.content.text.text).join(',') != 'first,second') {
       throw StateError('Receiver did not see both messages');
+    }
     confirm.complete();
     await a.timeout(limit);
     final saved = await snapshot(sender);
     if (saved.pendingSends.isNotEmpty ||
-        saved.conversations.single.cursor != Int64(2))
+        saved.conversations.single.cursor != Int64(2)) {
       throw StateError('Lost late ack');
+    }
     release.complete();
     await chunk.timeout(limit);
     stdout.writeln(
