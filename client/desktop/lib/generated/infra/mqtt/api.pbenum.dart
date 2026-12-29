@@ -56,30 +56,5 @@ class ErrorCode extends $pb.ProtobufEnum {
   const ErrorCode._(super.value, super.name);
 }
 
-class DeviceStatus extends $pb.ProtobufEnum {
-  static const DeviceStatus DEVICE_UNSPECIFIED =
-      DeviceStatus._(0, _omitEnumNames ? '' : 'DEVICE_UNSPECIFIED');
-  static const DeviceStatus DEVICE_ACTIVE =
-      DeviceStatus._(1, _omitEnumNames ? '' : 'DEVICE_ACTIVE');
-  static const DeviceStatus DEVICE_REVOKED =
-      DeviceStatus._(2, _omitEnumNames ? '' : 'DEVICE_REVOKED');
-  static const DeviceStatus DEVICE_UNREGISTERED =
-      DeviceStatus._(3, _omitEnumNames ? '' : 'DEVICE_UNREGISTERED');
-
-  static const $core.List<DeviceStatus> values = <DeviceStatus>[
-    DEVICE_UNSPECIFIED,
-    DEVICE_ACTIVE,
-    DEVICE_REVOKED,
-    DEVICE_UNREGISTERED,
-  ];
-
-  static final $core.List<DeviceStatus?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
-  static DeviceStatus? valueOf($core.int value) =>
-      value < 0 || value >= _byValue.length ? null : _byValue[value];
-
-  const DeviceStatus._(super.value, super.name);
-}
-
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

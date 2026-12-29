@@ -10,7 +10,6 @@
 // ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
 // ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
-import 'dart:async' as $async;
 import 'dart:core' as $core;
 
 import 'package:fixnum/fixnum.dart' as $fixnum;
@@ -996,37 +995,6 @@ class CallResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbList<IceServer> get iceServers => $_getList(2);
-}
-
-class callApi {
-  final $pb.RpcClient _client;
-
-  callApi(this._client);
-
-  $async.Future<CallResponse> invite(
-          $pb.ClientContext? ctx, InviteRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Invite', request, CallResponse());
-  $async.Future<CallResponse> accept(
-          $pb.ClientContext? ctx, ActionRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Accept', request, CallResponse());
-  $async.Future<CallResponse> reject(
-          $pb.ClientContext? ctx, ActionRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Reject', request, CallResponse());
-  $async.Future<CallResponse> hangup(
-          $pb.ClientContext? ctx, ActionRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Hangup', request, CallResponse());
-  $async.Future<CallResponse> signal(
-          $pb.ClientContext? ctx, SignalRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Signal', request, CallResponse());
-  $async.Future<CallResponse> sync(
-          $pb.ClientContext? ctx, SyncRequest request) =>
-      _client.invoke<CallResponse>(
-          ctx, 'call', 'Sync', request, CallResponse());
 }
 
 const $core.bool _omitFieldNames =
