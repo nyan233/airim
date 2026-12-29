@@ -130,7 +130,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> _dial(bool video) async {
-    if (privateSend || isBot || c.groupId.isNotEmpty) return;
+    if (!direct) return;
     final peer = c.peerId, calls = m.calls;
     if (ProxyScope.of(context)?.notifier?.value.enabled == true) {
       final l = context.l10n;
@@ -154,7 +154,7 @@ class _ConversationPaneState extends State<ConversationPane> {
           proceed != true ||
           peer != c.peerId ||
           calls != m.calls ||
-          privateSend) {
+          !direct) {
         return;
       }
     }
@@ -383,34 +383,24 @@ class _ConversationPaneState extends State<ConversationPane> {
                       tooltip: context.l10n.botMenu,
                       icon: const Icon(LucideIcons.bot, size: 22),
                     ),
-                  if (!widget.mobile && c.groupId.isEmpty && !isBot)
-                    ListenableBuilder(
-                      listenable: draft,
-                      builder: (_, _) => Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final video in [false, true])
-                            IconButton(
-                              onPressed: privateSend
-                                  ? null
-                                  : () => _dial(video),
-                              tooltip: video
-                                  ? context.l10n.callVideo
-                                  : context.l10n.callAudio,
-                              icon: Icon(
-                                video ? LucideIcons.video : LucideIcons.phone,
-                                size: 22,
-                              ),
-                            ),
-                        ],
+                  if (!widget.mobile && direct) ...[
+                    for (final video in [false, true])
+                      IconButton(
+                        onPressed: () => _dial(video),
+                        tooltip: video
+                            ? context.l10n.callVideo
+                            : context.l10n.callAudio,
+                        icon: Icon(
+                          video ? LucideIcons.video : LucideIcons.phone,
+                          size: 22,
+                        ),
                       ),
-                    ),
-                  if (!widget.mobile && c.groupId.isEmpty && !isBot)
                     IconButton(
                       onPressed: loadingPrivacy || sending ? null : settings,
                       tooltip: context.l10n.chatPrivacy,
                       icon: const Icon(LucideIcons.slidersHorizontal, size: 21),
                     ),
+                  ],
                   if (!widget.mobile && c.groupId.isNotEmpty)
                     IconButton(
                       onPressed: widget.onInvite,
@@ -599,17 +589,9 @@ class _ConversationPaneState extends State<ConversationPane> {
         PopupMenuItem(value: 'bots', child: Text(context.l10n.botMenu)),
       if (c.groupId.isNotEmpty)
         PopupMenuItem(value: 'invite', child: Text(context.l10n.inviteMembers))
-      else if (!isBot) ...[
-        if (!privateSend) ...[
-          PopupMenuItem(
-            value: 'audioCall',
-            child: Text(context.l10n.callAudio),
-          ),
-          PopupMenuItem(
-            value: 'videoCall',
-            child: Text(context.l10n.callVideo),
-          ),
-        ],
+      else if (direct) ...[
+        PopupMenuItem(value: 'audioCall', child: Text(context.l10n.callAudio)),
+        PopupMenuItem(value: 'videoCall', child: Text(context.l10n.callVideo)),
         PopupMenuItem(value: 'profile', child: Text(context.l10n.viewProfile)),
         PopupMenuItem(
           value: 'settings',

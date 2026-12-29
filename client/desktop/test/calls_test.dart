@@ -11,6 +11,7 @@ import 'package:airim_desktop/generated/call/api.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/infra/mqtt/api.pb.dart' as mqtt;
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/call_overlay.dart';
 import 'package:airim_desktop/ui/conversation_pane.dart';
@@ -39,6 +40,9 @@ class _EnabledProxy extends DesktopProxy {
 }
 
 class _Core implements ClientCore {
+  _Core({this.e2ee = false});
+
+  final bool e2ee;
   final eventsIn = StreamController<RuntimeEvent>.broadcast();
   final signals = <Signal>[];
   final routes = <String>[];
@@ -51,6 +55,11 @@ class _Core implements ClientCore {
   @override
   Future<List<int>> invoke(String route, GeneratedMessage request) async {
     routes.add(route);
+    if (route == 'user/GetConversationPreferences') {
+      return user.PreferencesResponse(
+        preferences: user.ConversationPreferences(e2ee: e2ee),
+      ).writeToBuffer();
+    }
     if (route == 'call/Invite') {
       state = _call(Phase.RINGING, video: (request as InviteRequest).video);
     }
@@ -62,6 +71,54 @@ class _Core implements ClientCore {
           : Update(call: state, signals: route == 'call/Sync' ? replay : null),
     ).writeToBuffer();
   }
+}
+
+Future<ChatModel> _openChat(
+  WidgetTester tester,
+  _Core core, {
+  bool mobile = false,
+  DesktopProxy? proxy,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = mobile
+      ? const Size(320, 640)
+      : const Size(760, 560);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  final model = ChatModel(core);
+  model.state.session = user.AuthResponse(
+    sessionToken: 'session',
+    profile: user.Profile(id: Int64(1)),
+  );
+  model.calls.bind(model.myId, model.state.session.sessionToken);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
+    proxy?.dispose();
+    await core.close();
+  });
+  await tester.pumpWidget(
+    ProxyScope(
+      notifier: proxy,
+      core: core,
+      child: MaterialApp(
+        home: Scaffold(
+          body: ConversationPane(
+            model: model,
+            conversation: ConversationState(peerId: Int64(2)),
+            mobile: mobile,
+            onInvite: () {},
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  final mode = core.e2ee
+      ? defaultStrings.privateChat
+      : defaultStrings.directChat;
+  expect(find.text(mode), findsOneWidget);
+  return model;
 }
 
 class _Media extends WebRtcMedia {
@@ -285,44 +342,69 @@ void main() {
     expect(calls.media, isNull);
     calls.dispose();
   });
-  testWidgets('desktop proxy users decide before an invitation is sent', (
-    tester,
-  ) async {
-    final core = _Core(), model = ChatModel(core), proxy = _EnabledProxy();
-    model.calls.bind(Int64(1), 'session');
-    await tester.pumpWidget(
-      ProxyScope(
-        notifier: proxy,
-        core: core,
-        child: MaterialApp(
-          home: Scaffold(
-            body: ConversationPane(
-              model: model,
-              conversation: ConversationState(peerId: Int64(2)),
-              onInvite: () {},
-            ),
-          ),
-        ),
-      ),
+  for (final mobile in [false, true]) {
+    for (final video in [false, true]) {
+      final label = video ? defaultStrings.callVideo : defaultStrings.callAudio;
+      testWidgets(
+        '${mobile ? 'mobile' : 'desktop'} can start a '
+        '${video ? 'video' : 'voice'} call with E2EE enabled',
+        (tester) async {
+          final core = _Core(e2ee: true);
+          final model = await _openChat(tester, core, mobile: mobile);
+          if (mobile) {
+            await tester.tap(find.byTooltip(defaultStrings.chatActions));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label));
+          } else {
+            await tester.tap(find.byTooltip(label));
+          }
+          await tester.pumpAndSettle();
+          expect(core.routes.where((r) => r == 'call/Invite'), hasLength(1));
+          expect(model.calls.current?.video, video);
+          await model.calls.end();
+          await tester.pumpAndSettle();
+          expect(
+            model.preferences[conversationKey(Int64(2), '')]?.e2ee,
+            isTrue,
+          );
+          expect(
+            core.routes,
+            isNot(contains('user/SetConversationPreferences')),
+          );
+          expect(find.text(defaultStrings.privateChat), findsOneWidget);
+        },
+        variant: mobile
+            ? const TargetPlatformVariant({
+                TargetPlatform.android,
+                TargetPlatform.iOS,
+              })
+            : TargetPlatformVariant.desktop(),
+      );
+    }
+  }
+  for (final e2ee in [false, true]) {
+    testWidgets(
+      'desktop proxy users decide before an invitation is sent (E2EE $e2ee)',
+      (tester) async {
+        final core = _Core(e2ee: e2ee);
+        final model = await _openChat(tester, core, proxy: _EnabledProxy());
+        await tester.tap(find.byTooltip(defaultStrings.callAudio));
+        await tester.pumpAndSettle();
+        expect(find.text(defaultStrings.callProxyNotice), findsOneWidget);
+        expect(core.routes, isNot(contains('call/Invite')));
+        await tester.tap(find.text(defaultStrings.cancel));
+        await tester.pumpAndSettle();
+        expect(core.routes, isNot(contains('call/Invite')));
+        await tester.tap(find.byTooltip(defaultStrings.callVideo));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(defaultStrings.callVideo));
+        await tester.pumpAndSettle();
+        expect(core.routes.where((r) => r == 'call/Invite'), hasLength(1));
+        expect(model.calls.current?.video, isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
-    await tester.tap(find.byTooltip(defaultStrings.callAudio));
-    await tester.pumpAndSettle();
-    expect(find.text(defaultStrings.callProxyNotice), findsOneWidget);
-    expect(core.routes, isNot(contains('call/Invite')));
-    await tester.tap(find.text(defaultStrings.cancel));
-    await tester.pumpAndSettle();
-    expect(core.routes, isNot(contains('call/Invite')));
-    await tester.tap(find.byTooltip(defaultStrings.callVideo));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(defaultStrings.callVideo));
-    await tester.pumpAndSettle();
-    expect(core.routes.where((r) => r == 'call/Invite'), hasLength(1));
-    expect(model.calls.current?.video, isTrue);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
-    proxy.dispose();
-    await core.close();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
   for (final size in [const Size(320, 640), const Size(760, 560)]) {
     testWidgets(
       'incoming overlay, other-device answer and late invitation $size',
