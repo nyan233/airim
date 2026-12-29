@@ -9,6 +9,7 @@ import 'package:protobuf/protobuf.dart';
 import 'social_features_test.dart' show Fixture, home, tap, owner;
 
 class RoomCore extends Fixture {
+  final readIds = <Int64>{};
   final room = group.Group(
     groupId: 'team',
     name: '小组讨论',
@@ -28,6 +29,16 @@ class RoomCore extends Fixture {
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
     switch (route) {
+      case 'message/MarkRead':
+        final request = input as msg.MarkReadRequest;
+        final state = snapshot.conversations.single;
+        for (final r in request.ranges) {
+          for (int i = r.first.toInt(); i <= r.last.toInt(); i++) {
+            readIds.add(Int64(i));
+          }
+          state.ownRead.extra.add(r);
+        }
+        return msg.ReadResponse(own: state.ownRead).writeToBuffer();
       case 'group/Get':
         return group.GroupResponse(group: room).writeToBuffer();
       case 'group/SearchMembers':
@@ -121,5 +132,50 @@ void main() {
     await tap(t, find.text('0'));
     await tap(t, find.text('确认'));
     expect(core.room.newMemberHistoryLimit, 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('jumping to an old group mention preserves the unread gap', (
+    t,
+  ) async {
+    final core = RoomCore();
+    final state = ConversationState(
+      groupId: 'team',
+      joinedRevision: Int64.ONE,
+      ownRead: msg.ReadState(),
+      messages: [
+        for (int i = 1; i <= 100; i++)
+          msg.Entry(
+            msgId: Int64(i),
+            senderId: Int64(3406),
+            sentAtMs: Int64(2000 * i),
+            kind: i == 3 ? msg.Kind.KIND_RICH_TEXT : msg.Kind.KIND_TEXT,
+            content: i == 3
+                ? msg.MessageContent(
+                    richText: msg.RichTextContent(
+                      mentionRevision: Int64.ONE,
+                      nodes: [
+                        msg.RichTextNode(text: '@顾远', mentionUserId: owner),
+                      ],
+                    ),
+                  )
+                : msg.MessageContent(text: msg.TextContent(text: '骑行记录 $i')),
+          ),
+      ],
+    );
+    core.snapshot.conversations.add(state);
+    final model = await home(t, core, selected: 'g:team');
+    model.groups = [core.room];
+    await model.refresh();
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(core.readIds, contains(Int64(100)));
+    expect(core.readIds, isNot(contains(Int64(3))));
+    await tap(t, find.byKey(const ValueKey('jump-mention')));
+    await t.pump(const Duration(milliseconds: 450));
+    await t.pumpAndSettle();
+    expect(core.readIds, contains(Int64(3)));
+    expect(core.readIds, isNot(contains(Int64(50))));
+    expect(find.byKey(const ValueKey('jump-mention')), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
