@@ -1,6 +1,7 @@
 import type { Core } from './core'
 import { readBody } from './client'
-import { upload, download, metadata, maxSize, publicThumbnail } from './transfer'
+import { upload, download, metadata, maxSize, publicThumbnail, cacheInfo, cachedAsset } from './transfer'
+import type { Asset } from '../generated/media/api_pb'
 import type { mediaCache, CacheKind } from './vault'
 import { releaseThumbnail, type Attachment, type Chat, type Message } from '../chat'
 
@@ -27,6 +28,13 @@ export function draft(file: File): Attachment {
 
 function safeName(name: string) {
   return name.replace(/[\x00-\x1f/\\\u202a-\u202e\u2066-\u2069]/g, '_').trim() || '附件'
+}
+
+function describe(item: Attachment, asset: Asset) {
+  item.name = safeName(asset.filename)
+  item.size = Number(asset.size)
+  item.mediaType = asset.mediaType
+  item.image = item.image && safeImage.test(asset.mediaType)
 }
 
 function cacheKind(item: Attachment): CacheKind {
@@ -77,12 +85,21 @@ export class MediaTransfer {
   }
 
   // The public preview can finish after the original, a recall, or a clear.
-  private async preview(item: Attachment, stale: () => boolean, url?: string) {
+  private async preview(item: Attachment, stale: () => boolean, asset?: Asset) {
     const key = 'thumbnail:' + item.resourceId
-    let blob = await this.cache.read(key).catch(() => undefined)
+    const record = await this.cache.read(key).catch(() => undefined)
     if (stale()) return
+    let blob = record?.blob
+    if (record?.info && !item.size) {
+      try {
+        describe(item, cachedAsset(record.info, item.resourceId!))
+      } catch {
+        blob = undefined
+      }
+    }
     if (!blob) {
-      if (!url) return
+      const url = asset && publicThumbnail(asset.thumbnailUrl)
+      if (!url || !asset) return
       try {
         const response = await fetch(url, {
           credentials: 'omit', cache: 'no-store', redirect: 'error',
@@ -95,7 +112,7 @@ export class MediaTransfer {
         if (!data.length || !safeImage.test(type)) throw new Error('缩略图无效')
         blob = new Blob([data], { type })
         if (typeof createImageBitmap === 'function') (await createImageBitmap(blob)).close()
-        if (!stale()) void this.cache.write(key, blob, 'thumbnail').catch(() => {})
+        if (!stale()) void this.cache.write(key, blob, 'thumbnail', cacheInfo(asset, true)).catch(() => {})
       } catch {
         // Some object hosts allow <img> but not a cross-origin fetch.
         if (!stale() && !item.url) item.thumbnailUrl = url
@@ -165,47 +182,69 @@ export class MediaTransfer {
     item.progress = 0
     item.error = undefined
     try {
-      const asset = await metadata(this.core, resource)
+      const id = resource.resourceId
+      const cached = await this.cache.read(id).catch(() => undefined)
       if (cancelled()) return
-      item.name = safeName(asset.filename)
-      item.size = Number(asset.size)
-      item.mediaType = asset.mediaType
-      item.image = item.image && safeImage.test(asset.mediaType)
-      if (!manual && !item.image) return
-      const kind = cacheKind(item)
       let bytes: Uint8Array<ArrayBuffer> | undefined
-      const cached = await this.cache.read(resource.resourceId).catch(() => undefined)
-      if (cancelled() || cleared(kind)) return
-      if (cached) {
+      let asset: Asset | undefined
+      if (cached?.info && cached.key) {
         try {
-          bytes = await download(this.core, resource, asset, () => !cancelled(), { cached })
+          asset = cachedAsset(cached.info, id)
+          describe(item, asset)
+          const kind = cacheKind(item)
+          if (cleared(kind) || (!manual && !item.image)) return
+          bytes = await download(this.core, resource, asset, () => !cancelled() && !cleared(kind), {
+            cached: cached.blob, key: cached.key,
+          })
+          if (!bytes || cancelled() || cleared(kind)) return
         } catch {
-          // Corruption never authorizes an automatic full-size download.
+          if (cancelled()) return
+          await this.cache.write(id, undefined).catch(() => {})
+          asset = undefined
+        }
+      }
+      if (!asset) {
+        if (item.image && !manual && !cached && !previewStale()) {
+          await this.preview(item, previewStale)
+          if (item.thumbnailUrl) return
+        }
+        if (cancelled() || cleared(cacheKind(item))) return
+        asset = await metadata(this.core, resource)
+        if (cancelled()) return
+        describe(item, asset)
+        const kind = cacheKind(item)
+        if (cleared(kind) || (!manual && !item.image)) return
+        const info = cacheInfo(asset)
+        const save = async (ciphertext: Blob, key: CryptoKey) => {
           if (!cancelled() && !cleared(kind))
-            await this.cache.write(resource.resourceId, undefined).catch(() => {})
+            await this.cache.write(id, ciphertext, kind, info, key).catch(() => {})
         }
-        if (cancelled() || cleared(kind)) return
+        // Older entries contain only encrypted frames. Upgrade in place on
+        // the first successful authorization, without fetching the object.
+        if (cached && !cached.key) {
+          try {
+            bytes = await download(this.core, resource, asset, () => !cancelled() && !cleared(kind), {
+              cached: cached.blob, save,
+            })
+          } catch {
+            if (!cancelled() && !cleared(kind)) await this.cache.write(id, undefined).catch(() => {})
+          }
+          if (cancelled() || cleared(kind)) return
+        }
+        if (!bytes && item.image) {
+          if (!item.thumbnailUrl && !previewStale()) void this.preview(item, previewStale, asset)
+          if (!manual && item.size >= autoImageLimit) return
+        }
+        if (!bytes) {
+          const progress = (done: number) => {
+            if (cancelled()) return false
+            item.progress = Math.min(99, Math.floor((done * 100) / item.size))
+            return true
+          }
+          bytes = await download(this.core, resource, asset, progress, { save })
+        }
       }
-      if (!bytes && item.image) {
-        const url = publicThumbnail(asset.thumbnailUrl)
-        if (url && !item.thumbnailUrl && !cleared('thumbnail')) {
-          void this.preview(item, previewStale, url)
-        }
-        if (!manual && item.size >= autoImageLimit) return
-      }
-      if (!bytes) {
-        const progress = (done: number) => {
-          if (cancelled()) return false
-          item.progress = Math.min(99, Math.floor((done * 100) / item.size))
-          return true
-        }
-        const save = (ciphertext: Blob) => {
-          if (!cancelled() && !cleared(kind))
-            void this.cache.write(resource.resourceId, ciphertext, kind).catch(() => {})
-        }
-        bytes = await download(this.core, resource, asset, progress, { save })
-      }
-      if (!bytes || cancelled() || (item.image && cleared(kind))) return
+      if (!bytes || cancelled() || (item.image && cleared(cacheKind(item)))) return
       const url = URL.createObjectURL(
         new Blob([bytes], { type: item.image ? asset.mediaType : 'application/octet-stream' }),
       )

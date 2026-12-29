@@ -11,7 +11,7 @@
     import { liveKey } from '/src/context.ts'
     import { message, newGroup, release } from '/src/chat.ts'
     import { MediaTransfer } from '/src/core/media.ts'
-    import { upload } from '/src/core/transfer.ts'
+    import { cachedAsset, upload } from '/src/core/transfer.ts'
     import { hex } from '/src/core/network.ts'
     import { forget, mediaCache, persist } from '/src/core/vault.ts'
     import AttachmentView from '/src/AttachmentView.vue'
@@ -37,6 +37,7 @@
     const storage = mediaCache('fixture')
     await persist('fixture', () => {})(create(RuntimeStateSchema, { session: {} }))
     const requests = ref(0)
+    let grants = 0
     const core = {
       signal: new AbortController().signal,
       async rpc(method) {
@@ -45,6 +46,7 @@
           expiresAt: asset.expiresAt, uploadDeadline: asset.expiresAt,
           parts: [{ number: 1, size: BigInt(total), uploadUrl: fileUrl + '&uploadId=item&partNumber=1' }],
         }
+        if (method === media.method.get) grants++
         if (method === media.method.get && query.has('denied')) throw new Error('附件不可用')
         if (method === media.method.get && query.has('expired')) return { asset: { ...asset, expiresAt: 1n } }
         asset.ready = true
@@ -76,7 +78,8 @@
     const chat = newGroup('trip', '周末出游', [])
     chat.groupId = 'trip'
     const row = reactive(message('xia', '12:00', '', {
-      remoteId: 1n, attachment: { image: !query.has('mime'), resourceId, name: '图片', url: '', size: 0 },
+      remoteId: 1n, recalled: query.has('recalled'),
+      attachment: { image: !query.has('mime'), resourceId, name: '图片', url: '', size: 0 },
     }))
     const transfer = new MediaTransfer(core, (e) => e.message, storage)
     chat.messages.push(row)
@@ -93,6 +96,14 @@
     app.provide(liveKey, { media: transfer, state: { people: {} } })
     app.mount('#fixture')
     window.checkCache = async (action) => {
+      if (action === 'grants') return grants
+      if (action === 'legacy') await storage.write(resourceId, (await storage.read(resourceId)).blob)
+      if (action === 'localKey') {
+        const data = await storage.read(resourceId)
+        const saved = cachedAsset(data.info, resourceId)
+        return Number(!saved.fileUrl && !saved.decryptKey.length && !saved.expiresAt &&
+          data.key instanceof CryptoKey && !data.key.extractable && data.key.usages.join() === 'decrypt')
+      }
       if (action === 'seed') {
         await storage.write('audio', new Blob(['hello']), 'audio')
         await storage.write('video', new Blob(['video!']), 'video')
@@ -110,9 +121,12 @@
       if (action === 'other') {
         await mediaCache('other').clear(new Set(['image'])).catch(() => {})
       }
-      if (action === 'corrupt') await storage.write(resourceId, new Blob([new Uint8Array(total)]))
+      if (action === 'corrupt') {
+        const data = await storage.read(resourceId)
+        await storage.write(resourceId, new Blob([new Uint8Array(total)]), 'image', data?.info, data?.key)
+      }
       if (action === 'logout') await forget('fixture')
-      return (await storage.read(resourceId))?.size ?? 0
+      return (await storage.read(resourceId))?.blob.size ?? 0
     }
   </script>
 </html>

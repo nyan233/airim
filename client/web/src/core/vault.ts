@@ -49,6 +49,7 @@ function transaction(change?: (value?: Sealed) => Sealed | undefined, media?: Me
 export const categories = ['image', 'thumbnail', 'audio', 'video', 'file'] as const
 export type CacheKind = (typeof categories)[number]
 export type Usage = Record<CacheKind, { count: number; bytes: number }>
+export type MediaRecord = { blob: Blob; info?: Uint8Array; key?: CryptoKey }
 
 // Original resources retain their encrypted frames. Public thumbnails have a
 // separate key. Older 4-part keys are encrypted chat images.
@@ -80,20 +81,25 @@ export function mediaCache(id: string) {
   return {
     usage: () => scan(),
     clear: (selection: ReadonlySet<CacheKind>) => scan(selection),
-    async read(resource: string) {
+    async read(resource: string): Promise<MediaRecord | undefined> {
       let read: IDBRequest | undefined
       await transaction(undefined, {
         id, write: false,
         run: (store) => { read = store.get(mediaKeys(id, resource)) },
       })
-      return read?.result instanceof Blob ? read.result : undefined
+      const data = read?.result
+      if (data instanceof Blob) return { blob: data }
+      if (data?.blob instanceof Blob) return data
     },
-    async write(resource: string, data?: Blob, kind: CacheKind = 'image') {
+    async write(resource: string, data?: Blob, kind: CacheKind = 'image', info?: Uint8Array, key?: CryptoKey) {
       await transaction(undefined, {
         id, write: true,
         run(store) {
           store.delete(mediaKeys(id, resource))
-          if (data) store.put(data, [id, resource, Date.now(), data.size, kind])
+          if (data) {
+            const value = info ? { blob: data, info, key } : data
+            store.put(value, [id, resource, Date.now(), data.size, kind])
+          }
         },
       })
     },

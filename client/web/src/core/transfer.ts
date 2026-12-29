@@ -1,5 +1,5 @@
-import { create, equals } from '@bufbuild/protobuf'
-import { media, Mode, EncryptionSchema, type Asset, type Encryption } from '../generated/media/api_pb'
+import { create, equals, fromBinary, toBinary } from '@bufbuild/protobuf'
+import { media, Mode, AssetSchema, EncryptionSchema, type Asset, type Encryption } from '../generated/media/api_pb'
 import { user } from '../generated/user/api_pb'
 import type { Core } from './core'
 import { hex } from './network'
@@ -26,21 +26,25 @@ function checkAsset(asset: Asset | undefined): asserts asset is Asset {
 }
 
 // The AES-GCM framing is defined in infra/filetransfer/crypto.go.
+function importFrameKey(key: Uint8Array, action: 'encrypt' | 'decrypt') {
+  if (key.length !== 32) throw new Error('文件授权无效')
+  return crypto.subtle.importKey('raw', new Uint8Array(key), 'AES-GCM', false, [action])
+}
+
 async function frames(
-  key: Uint8Array,
+  key: Uint8Array | CryptoKey,
   encryption: Encryption | undefined,
   size: number,
   action: 'encrypt' | 'decrypt',
 ) {
   if (
-    key.length !== 32 ||
     encryption?.version !== 1 ||
     encryption.plaintextChunkSize !== BigInt(plainChunk) ||
     encryption.noncePrefix.length !== 8 ||
     encryption.contextId.length !== 16
   )
     throw new Error('文件授权无效')
-  const aes = await crypto.subtle.importKey('raw', new Uint8Array(key), 'AES-GCM', false, [action])
+  const aes = key instanceof CryptoKey ? key : await importFrameKey(key, action)
   const iv = new Uint8Array(12)
   iv.set(encryption.noncePrefix)
   const domain = new TextEncoder().encode('airim-media-aesgcm-v1\0')
@@ -245,6 +249,23 @@ export async function upload(
 
 type Resource = { resourceId: string; msgId: bigint; peerId?: bigint; groupId?: string }
 
+// Allowlist only the fields needed to render and verify an offline copy.
+// Neither signed URLs nor raw key bytes are part of the saved descriptor.
+export function cacheInfo(asset: Asset, preview = false) {
+  const { resourceId, filename, mediaType, size, mode, ready, chunkSize, fileSha256 } = asset
+  return toBinary(AssetSchema, create(AssetSchema, {
+    resourceId, filename, mediaType, size, mode, ready, chunkSize, fileSha256,
+    encryption: preview ? undefined : asset.encryption,
+  }))
+}
+
+export function cachedAsset(info: Uint8Array, id: string) {
+  const asset = fromBinary(AssetSchema, info)
+  checkAsset(asset)
+  if (!asset.ready || asset.resourceId !== id) throw new Error('附件缓存不匹配')
+  return asset
+}
+
 export async function metadata(core: Core, resource: Resource) {
   const { asset } = await core.rpc(media.method.get, resource)
   checkAsset(asset)
@@ -257,12 +278,13 @@ export async function download(
   resource: Resource,
   asset: Asset,
   progress: Progress,
-  cache?: { cached?: Blob; save?: (ciphertext: Blob) => void },
+  cache?: { cached?: Blob; key?: CryptoKey; save?: (ciphertext: Blob, key: CryptoKey) => Promise<void> },
 ) {
   const size = Number(asset.size)
   const total = encryptedSize(size)
   if (cache?.cached && cache.cached.size !== total) throw new Error('附件缓存不完整')
-  const decrypt = await frames(asset.decryptKey, asset.encryption, size, 'decrypt')
+  const key = cache?.key ?? await importFrameKey(asset.decryptKey, 'decrypt')
+  const decrypt = await frames(key, asset.encryption, size, 'decrypt')
   const data = new Uint8Array(size)
   const parts: Blob[] = []
   let grant = asset
@@ -304,7 +326,7 @@ export async function download(
     const end = Math.min(start + partSize, total)
     const bytes = await part(start, end)
     if (bytes.length !== end - start) throw new Error('附件分块不完整，请重试')
-    if (cache?.save) parts.push(new Blob([bytes]))
+    if (cache?.save && !cache.cached) parts.push(new Blob([bytes]))
     for (let offset = 0; offset < bytes.length; offset += cipherChunk) {
       const index = (start + offset) / cipherChunk
       const frame = await decrypt(index, bytes.subarray(offset, offset + cipherChunk))
@@ -315,6 +337,6 @@ export async function download(
   }
   if (hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))) !== asset.fileSha256)
     throw new Error('文件摘要不匹配')
-  cache?.save?.(new Blob(parts))
+  await cache?.save?.(cache.cached ?? new Blob(parts), key)
   return data
 }
