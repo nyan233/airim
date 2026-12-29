@@ -77,7 +77,16 @@ class _Avatar {
   void dispose() => photo?.dispose();
 }
 
-Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
+Future<AvatarCrop> readBackgroundCrop(
+  XFile file,
+  AppLocalizations l10n,
+) async => (await _readAvatar(file, l10n, banner: true)).photo!;
+
+Future<_Avatar> _readAvatar(
+  XFile file,
+  AppLocalizations l10n, {
+  bool banner = false,
+}) async {
   if (await file.length() > _maxSourceBytes) {
     throw ValidationError(l10n.avatarTooLarge);
   }
@@ -90,6 +99,7 @@ Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
   }
   final source = bytes.takeBytes();
   final gif = _isGif(source);
+  if (gif && banner) throw ValidationError(l10n.staticBackground);
   if (!gif && !_isStaticImage(source)) {
     throw ValidationError(l10n.avatarFormat);
   }
@@ -134,7 +144,9 @@ Future<_Avatar> _readAvatar(XFile file, AppLocalizations l10n) async {
           ? math.min(decodeLimit, descriptor.height)
           : null,
     );
-    return _Avatar.photo(AvatarCrop((await codec.getNextFrame()).image));
+    return _Avatar.photo(
+      AvatarCrop((await codec.getNextFrame()).image, banner: banner),
+    );
   } on ValidationError {
     rethrow;
   } catch (_) {

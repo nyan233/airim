@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
 import '../generated/contact/api.pb.dart' as contact;
+import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
 import 'avatar_editor.dart';
@@ -67,6 +68,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
       signature = TextEditingController(),
       mood = TextEditingController();
   String account = '', gender = '', avatarUrl = '';
+  user.Profile? original;
   bool loading = true, saving = false, editingAvatar = false;
   String? error, notice;
   @override
@@ -84,6 +86,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
       final result = await widget.model.myProfile();
       if (!mounted) return;
       name.text = result.profile.name;
+      original = result.profile;
       signature.text = result.profile.signature;
       mood.text = result.profile.mood;
       setState(() {
@@ -114,6 +117,13 @@ class _ProfileEditorState extends State<ProfileEditor> {
         gender,
         signature.text.trim(),
         mood.text.trim(),
+        original: original,
+      );
+      original = user.Profile(
+        name: name.text.trim(),
+        gender: gender,
+        signature: signature.text.trim(),
+        mood: mood.text.trim(),
       );
       if (mounted) setState(() => notice = context.l10n.profileSaved);
     } catch (e) {
