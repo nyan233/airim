@@ -80,6 +80,8 @@ export class Core {
   readonly signal = this.lifetime.signal
   private readonly save: ReturnType<typeof persist>
   private tail = Promise.resolve()
+  private writes = Promise.resolve()
+  private readonly flights = new Map<PendingSend, Promise<void>>()
   private dirty = new Map<string, Push>()
   private flush?: ReturnType<typeof setTimeout>
   onChange?: () => void
@@ -94,7 +96,10 @@ export class Core {
   constructor(sessionId: string, saved?: Resume) {
     this.state =
       saved?.state ?? create(RuntimeStateSchema, { gatewayEndpoint: location.origin, deviceInstanceId: id() })
-    this.save = persist(sessionId, () => this.onTemporary?.(), saved?.bytes)
+    const store = persist(sessionId, () => this.onTemporary?.(), saved?.bytes)
+    // Every mutation is synchronous. Funnel snapshots through one writer so a
+    // late IndexedDB completion cannot replace newer outbox state.
+    this.save = state => this.writes = this.writes.then(() => store(state))
   }
 
   rpc<I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, input: MessageInitShape<I>) {
@@ -262,7 +267,7 @@ export class Core {
 
   close() {
     this.lifetime.abort()
-    return this.tail
+    return Promise.allSettled([this.tail, this.writes, ...this.flights.values()]).then(() => {})
   }
 
   async logout() {
@@ -495,34 +500,47 @@ export class Core {
   }
 
   send(value: MessageInitShape<typeof PendingSendSchema>, once: boolean) {
-    return this.serial(async () => {
-      const pending = create(PendingSendSchema, value)
-      const queue = this.state.pendingSends
-      const prior = queue.find(
-        (p) =>
-          p.clientMsgId === pending.clientMsgId && p.peerId === pending.peerId && p.groupId === pending.groupId,
-      )
-      if (prior && (once || !equals(PendingSendSchema, prior, pending))) throw new Error('消息标识冲突')
-      if (!prior && !once) {
-        queue.push(pending)
-        await this.save(this.state)
-      }
-      await this.deliver(prior ?? pending)
-    })
+    this.signal.throwIfAborted()
+    const pending = create(PendingSendSchema, value)
+    const queue = this.state.pendingSends
+    const prior = queue.find(p => p.clientMsgId === pending.clientMsgId &&
+      p.peerId === pending.peerId && p.groupId === pending.groupId)
+    if (prior && (once || !equals(PendingSendSchema, prior, pending))) throw new Error('消息标识冲突')
+    if (!prior && !once) queue.push(pending)
+    return this.startDelivery(prior ?? pending, false)
+  }
+
+  // Persistence is ordered, but a slow Send or sync must not hold up other sends.
+  private startDelivery(item: PendingSend, replay: boolean) {
+    const existing = this.flights.get(item)
+    if (existing) return existing
+    const task = this.save(this.state).then(() => {
+      this.signal.throwIfAborted()
+      return this.deliver(item, replay)
+    }).finally(() => this.flights.delete(item))
+    this.flights.set(item, task)
+    return task
   }
 
   private async deliver(pending: PendingSend, replay = false) {
     const { peerId, groupId, clientMsgId, kind, content } = pending
+    const group = groupId ? this.chat(pending) : undefined
     let rejection: RpcError | undefined
     try {
       if (replay && peerId && kind !== Kind.ENCRYPTED) await this.requireRegularChat(peerId)
       const reply = await this.rpc(message.method.send, { peerId, groupId, clientMsgId, kind, content })
+      if (group && !this.state.conversations.includes(group)) return
       if (!reply.message || reply.message.msgId <= 0n || reply.message.clientMsgId !== clientMsgId)
         throw new Error('消息确认无效')
       this.mergeDelivered(this.chat(pending), [reply.message])
     } catch (e) {
-      if (!(e instanceof RpcError) || e.expired || !e.definitive) throw e
-      rejection = e
+      this.signal.throwIfAborted()
+      if (group && !this.state.conversations.includes(group)) return
+      if (!this.chat(pending).messages.some(m =>
+        m.senderId === this.state.ownerId && m.clientMsgId === clientMsgId)) {
+        if (!(e instanceof RpcError) || e.expired || !e.definitive) throw e
+        rejection = e
+      }
     }
     this.state.pendingSends = this.state.pendingSends.filter((p) => p !== pending)
     await this.save(this.state)
@@ -602,7 +620,8 @@ export class Core {
       }
       for (const pending of [...this.state.pendingSends]) {
         try {
-          await this.deliver(pending, true)
+          if (!this.state.pendingSends.includes(pending) || this.flights.has(pending)) continue
+          await this.startDelivery(pending, true)
         } catch (e) {
           this.onError?.(e)
           this.signal.throwIfAborted()
@@ -666,24 +685,26 @@ export class Core {
 
   private async confirm(chat: ConversationState, target: Target) {
     if (chat.confirmedCursor >= chat.cursor) return
-    const ack = await this.rpc(message.method.confirmSync, { ...target, syncedThrough: chat.cursor })
-    if (ack.syncedThrough < chat.cursor) throw new Error('会话确认游标异常')
-    chat.confirmedCursor = chat.cursor
+    const syncedThrough = chat.cursor
+    const ack = await this.rpc(message.method.confirmSync, { ...target, syncedThrough })
+    if (ack.syncedThrough < syncedThrough) throw new Error('会话确认游标异常')
+    chat.confirmedCursor = syncedThrough
   }
 
   private async syncMessages(chat: ConversationState, target: Target) {
     for (;;) {
       await this.confirm(chat, target)
-      const page = await this.rpc(message.method.sync, { ...target, after: chat.cursor, limit: 50 })
+      const after = chat.cursor
+      const page = await this.rpc(message.method.sync, { ...target, after, limit: 50 })
       if (!page.messages.length && !page.hasMore) break
-      let last = chat.cursor
+      let last = after
       for (const row of page.messages) {
         if (row.msgId <= last) throw new Error('消息顺序异常')
         last = row.msgId
       }
-      if (last === chat.cursor || page.cursor !== last) throw new Error('会话同步游标异常')
+      if (last === after || page.cursor !== last) throw new Error('会话同步游标异常')
       for (const row of page.messages) this.merge(chat, row)
-      chat.cursor = last
+      if (last > chat.cursor) chat.cursor = last
       await this.save(this.state)
       this.onChange?.()
     }
