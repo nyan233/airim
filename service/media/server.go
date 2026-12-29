@@ -239,7 +239,7 @@ func (s *Server) CheckAttachment(ctx context.Context, req *pb.CheckAttachmentReq
 	if row.OwnerId != req.GetUserId() {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "attachment owner required")
 	}
-	if (caller == "user" && row.Purpose != "avatar") || (caller != "user" && row.Purpose != "file") {
+	if (caller == "user" && row.Purpose != "avatar" && row.Purpose != "profile_background") || (caller != "user" && row.Purpose != "file") {
 		return nil, reject(pb.ErrorCode_MEDIA_FORBIDDEN, "file purpose mismatch")
 	}
 	if !row.Ready {
