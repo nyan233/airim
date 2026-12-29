@@ -173,7 +173,7 @@ func (s *Server) PollRelay(ctx context.Context, r *pb.RelayReport) (*pb.RelayRes
 		return nil, forbidden()
 	}
 	switch r.Node.State {
-	case "starting", "applying", "applied", "failed":
+	case "starting", "applying", "applied", "failed", "unmanaged":
 	default:
 		return nil, invalid()
 	}

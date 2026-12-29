@@ -1,0 +1,27 @@
+# Single-node, peer-restricted UDP relay. Replace the example addresses.
+# Add static-auth-secret in the private copy only. For managed operation
+# replace no-cli with cli, cli-ip=127.0.0.1, cli-port=5766 and cli-password.
+realm=turn.example.invalid
+listening-ip=2001:db8::1
+listening-port=35443
+relay-ip=192.0.2.1
+min-port=49160
+max-port=49191
+fingerprint
+use-auth-secret
+no-cli
+no-tcp
+no-tcp-relay
+no-tls
+no-dtls
+no-multicast-peers
+no-software-attribute
+user-quota=6
+total-quota=32
+log-file=stdout
+simple-log
+# Both endpoints must obtain a relay allocation on this node. Also limit
+# egress from the relay sockets to the local relay range with a host firewall.
+denied-peer-ip=0.0.0.0-255.255.255.255
+denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+allowed-peer-ip=192.0.2.1

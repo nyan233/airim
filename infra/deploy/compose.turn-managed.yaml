@@ -1,0 +1,18 @@
+# Opt in with compose.turn.yaml. The management console must bind loopback
+# only. Never publish the agent key, CLI password, or TURN shared secret.
+services:
+  relay-agent:
+    image: ${AIRIM_CALL_IMAGE:?use a call image containing relay-agent}
+    entrypoint: ["/usr/local/bin/relay-agent"]
+    network_mode: "service:coturn"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      AIRIM_CALL_ADDR: "${AIRIM_CALL_ADDR:?private call RPC endpoint}"
+      AIRIM_RELAY_NODE: "${AIRIM_RELAY_NODE:?stable relay node name}"
+      AIRIM_RELAY_AGENT_KEY_FILE: /run/secrets/relay_agent
+      AIRIM_COTURN_CLI_PASSWORD_FILE: /run/secrets/turn_cli
+    volumes:
+      - "${AIRIM_RELAY_AGENT_KEY_FILE:?agent key file}:/run/secrets/relay_agent:ro"
+      - "${AIRIM_COTURN_CLI_PASSWORD_FILE:?local console password file}:/run/secrets/turn_cli:ro"
