@@ -1954,7 +1954,10 @@ test("role permission menu selects groups and searches across groups without sub
   await expect(dialog.getByText("已选 0 项")).toBeVisible();
   const search = dialog.getByLabel("搜索权限");
   await search.fill("ADMIN.");
-  await expect(dialog.getByRole("checkbox")).toHaveCount(22);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(24);
+  await search.fill("admin.syspush.");
+  await expect(dialog.getByRole("checkbox", { name: "查看测试设备和推送结果" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "发送单设备测试通知" })).toBeVisible();
   await search.fill("重试");
   await search.press("Enter");
   await dialog.getByRole("checkbox", { name: "重试机器人投递" }).check();

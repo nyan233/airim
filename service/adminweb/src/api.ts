@@ -50,6 +50,12 @@ export async function api<M extends keyof Responses>(method: M, input: object = 
       detail = "业务网关暂不可用，请稍后重试";
     else if (source === "permission" && code === 10006)
       detail = "当前账号没有执行该操作的权限";
+    else if (source === "admin" && method === "SendPushTest" && code === 10007)
+      detail = "测试过于频繁，每位管理员每秒一次，同一设备每 5 秒一次";
+    else if (source === "admin" && method === "SendPushTest" && code === 10004)
+      detail = "此请求 ID 已用于其他测试，请核对原记录";
+    else if (source === "admin" && method === "GetPushTest" && code === 10003)
+      detail = "未找到当前管理员的测试记录，请稍后查询或核对请求 ID";
     else if (source === "admin" && code === 10006 && ["ListRequestTraces", "QueryRequestTrace", "QueryLogs"].includes(method))
       detail = "日志服务未配置，请检查 admin 的 VictoriaLogs 连接设置";
     throw Object.assign(new Error(detail + requestSuffix), {

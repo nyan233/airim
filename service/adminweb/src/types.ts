@@ -11,6 +11,36 @@ export interface User {
   profile: { id: number; name: string };
   disabled?: boolean;
 }
+export interface PushTestDevice {
+  device_id: string;
+  platform?: string;
+  last_seen_at_ms?: number;
+  online?: boolean;
+  permission?: boolean;
+  fcm_available?: boolean;
+  selectable?: boolean;
+  reason?: string;
+}
+export interface PushTest {
+  request_id: string;
+  test_id: string;
+  test_code: string;
+  user_id: number;
+  device_id: string;
+  channel?: string;
+  stage: string;
+  created_at_ms: number;
+  updated_at_ms?: number;
+  expires_at_ms: number;
+  detail?: string;
+  event_id?: string;
+  location?: { topic: string; partition?: number; offset?: number };
+  attempts?: number;
+  next_retry_at_ms?: number;
+  last_error?: { source: string; code: number; message: string };
+  fcm_requests?: number;
+  fcm_result?: string;
+}
 export interface Role {
   role_id: string;
   name: string;
@@ -155,6 +185,9 @@ export interface Responses {
   SetAccountRole: RoleBinding;
   GetUser: { user: User };
   ListUsers: { users: User[]; next_after_id?: number };
+  ListPushTestDevices: { devices?: PushTestDevice[]; next_after_device_id?: string; can_test?: boolean };
+  SendPushTest: { test: PushTest };
+  GetPushTest: { test: PushTest };
   UpdateUser: void;
   ListRoles: { roles: Role[]; next_after_role_id?: string };
   PutRole: void;

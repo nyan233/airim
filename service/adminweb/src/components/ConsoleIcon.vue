@@ -19,6 +19,7 @@ const paths: Record<string, string> = {
   logs: "M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h6",
   services: "M5 3h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM5 14h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM7 6.5h.3M7 17.5h.3",
   queues: "M8 3h8v6H8zM2 16h7v5H2zM15 16h7v5h-7zM12 9v3m-6.5 4v-4h13v4",
+  syspush: "M4 17q2-3 2-7a6 6 0 0 1 12 0q0 4 2 7H4ZM10 20a2.5 2.5 0 0 0 4 0M12 2v2",
   cronjobs: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l4 2",
   "rate-limits": "M3.4 18a10 10 0 1 1 17.2 0H3.4ZM12 14l4-5M7 10l1 1M12 6v1",
   sql: "M20 6a8 3 0 1 1-16 0 8 3 0 1 1 16 0Zm0 0v12a8 3 0 0 1-16 0V6m0 6a8 3 0 0 0 16 0",

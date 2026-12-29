@@ -95,6 +95,12 @@ export const pages: import("vue-router").RouteMeta[] = [
     description: "查看消息队列积压与 MQTT 设备连接",
   },
   {
+    id: "syspush",
+    title: "系统推送测试",
+    group: "系统运维",
+    description: "向指定用户的一台设备发送测试通知，查询投递进度",
+  },
+  {
     id: "cronjobs",
     title: "定时任务",
     group: "系统运维",

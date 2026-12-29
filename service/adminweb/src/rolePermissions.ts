@@ -26,6 +26,14 @@ const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
+    name: "系统推送测试",
+    icon: "syspush",
+    items: [
+      ["admin.syspush.read", "查看测试设备和推送结果"],
+      ["admin.syspush.test", "发送单设备测试通知"],
+    ],
+  },
+  {
     name: "定时任务",
     icon: "cronjobs",
     items: [
@@ -71,6 +79,8 @@ export function permissionName(key: string) {
 }
 
 export function permissionNote(items: PermissionItem[]) {
+  if (items.some(([key]) => key.startsWith("admin.syspush.")))
+    return "查看设备和结果还需「查看 IM 用户」。发送需同时勾选以上两项。查看 FCM 请求记录还需「检索日志」。";
   if (items.some(([key]) => key.startsWith("admin.monitor.")))
     return "访问 Grafana 需要勾选「查看服务、队列、设备和监控」。";
   if (items.length && items.every(([key]) => !names.has(key)))
