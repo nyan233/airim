@@ -11,10 +11,13 @@ import (
 )
 
 const (
-	dueKey  = "airim:{call}:due"
-	ringMs  = 30_000
-	setupMs = 20_000
-	liveMs  = 60_000
+	dueKey     = "airim:{call}:due"
+	activeKey  = "airim:{call}:active"
+	directKey  = "airim:{call}:direct"
+	relayedKey = "airim:{call}:relayed"
+	ringMs     = 30_000
+	setupMs    = 20_000
+	liveMs     = 60_000
 )
 
 func key(id string) string { return "airim:{call}:session:" + id }
@@ -49,8 +52,36 @@ else
 end
 redis.call("SET",KEYS[1],ARGV[2],"PX",ARGV[4]+60000)
 redis.call("ZADD",KEYS[4],ARGV[6],ARGV[3])
+for i=5,7 do
+ if ARGV[7]~="" and (i==5 or tonumber(ARGV[7])==i) then
+  redis.call("ZADD",KEYS[i],ARGV[8],ARGV[3])
+ else
+  redis.call("ZREM",KEYS[i],ARGV[3])
+ end
+end
 return 1
 `)
+
+var callCounts = valkey.NewLuaScript(`
+local counts={}
+for i,k in ipairs(KEYS) do
+ redis.call("ZREMRANGEBYSCORE",k,"-inf",ARGV[1])
+ counts[i]=redis.call("ZCARD",k)
+end
+return counts`)
+
+func callPath(v *pb.Stored) string {
+	if !active(v.Call) || v.Call.ConnectedAtMs == 0 {
+		return ""
+	}
+	if v.CallerTracks.GetRelayed() || v.CalleeTracks.GetRelayed() {
+		return "7"
+	}
+	if v.CallerTracks != nil && v.CalleeTracks != nil && v.CallerTracks.Relayed != nil && v.CalleeTracks.Relayed != nil {
+		return "6"
+	}
+	return "5"
+}
 
 type change func(*pb.Stored, int64) (bool, error)
 
@@ -106,7 +137,7 @@ func (s *Server) mutate(ctx context.Context, id string, initial *pb.Stored, appl
 			ttl = 0
 			due = now
 		}
-		code, err := saveCall.Exec(ctx, s.kv, []string{key(id), busy(c.CallerId), busy(c.CalleeId), dueKey}, []string{raw, string(data), id, num(ttl), mode, num(due)}).AsInt64()
+		code, err := saveCall.Exec(ctx, s.kv, []string{key(id), busy(c.CallerId), busy(c.CalleeId), dueKey, activeKey, directKey, relayedKey}, []string{raw, string(data), id, num(ttl), mode, num(due), callPath(v), num(c.ExpiresAtMs)}).AsInt64()
 		if err != nil {
 			return nil, false, err
 		}
@@ -147,5 +178,7 @@ func finish(v *pb.Stored, now int64, r pb.Reason) {
 	c.Version++
 	v.Outbound = nil
 	v.Inbound = nil
+	clearRecovery(v)
+	v.CallerTracks, v.CalleeTracks = nil, nil
 	v.RetryAt = 0
 }
