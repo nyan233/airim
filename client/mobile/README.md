@@ -28,18 +28,20 @@ bash tool/build_android.sh
 flutter run -d <device-id>
 ```
 
-脚本和移动端 CI 默认按 CPU 架构生成独立 APK。在 `build/app/outputs/flutter-apk/` 里选一个安装即可。用 `adb -s <device-id> shell getprop ro.product.cpu.abi` 查询设备架构。
+脚本和移动端 CI 默认只构建 ARM64 压缩 APK，适用于常见的 Android 手机。文件位于 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`，CI 下载项为 `airim-android-arm64-v8a`。可以用 `adb -s <device-id> shell getprop ro.product.cpu.abi` 查询设备架构。
 
-| 设备架构 | 输出文件 | CI 下载项 |
+| 目标 | 构建命令 | 输出文件 |
 | --- | --- | --- |
-| `arm64-v8a`（常见 Android 手机） | `app-arm64-v8a-release.apk` | `airim-android-arm64-v8a` |
-| `x86_64`（部分模拟器） | `app-x86_64-release.apk` | `airim-android-x86_64` |
+| ARM64 | `bash tool/build_android.sh` | `app-arm64-v8a-release.apk` |
+| x86_64 模拟器 | `bash tool/build_android.sh --x86_64` | `app-x86_64-release.apk` |
+| 两种架构分别打包 | `bash tool/build_android.sh --all-abis` | 上述两个 APK |
+| 两种架构共用一个包 | `bash tool/build_android.sh --universal` | `app-release.apk` |
 
-Windows 在 `client/desktop/` 下执行 `flutter build apk --release --split-per-abi --target-platform=android-arm64,android-x64`。如果只需要 ARM64，可用 `flutter build apk --release --target-platform=android-arm64`，输出为单架构的 `app-release.apk`。直接使用 `--split-per-abi` 时请显式指定以上支持的架构，Go 核心没有 32 位版本。
+架构选项放在脚本的第一个参数，其余参数会传给 Flutter。Windows 在 `client/desktop/` 下执行 `flutter build apk --release --split-per-abi --target-platform=android-arm64` 可得到相同的默认包。构建 x86_64 或两种架构时，将目标改成 `android-x64` 或 `android-arm64,android-x64`。构建通用包时选择两种架构并去掉 `--split-per-abi`。
 
-需要一个包兼容两种架构时，运行 `bash tool/build_android.sh --universal`，或在 Windows 的双架构命令中去掉 `--split-per-abi`，输出为 `app-release.apk`。分包与通用包使用相同的构建号，便于本地同签名覆盖安装。切换构建方式后按本次命令的输出文件名取包，目录里可能还留有旧包。
+手动运行 Mobile clients 工作流时，勾选 `include_x86_64` 会额外生成 `airim-android-x86_64`。分包与通用包使用相同的构建号，便于本地同签名覆盖安装。切换构建方式后按本次命令的输出文件名取包，目录里可能还留有旧包。
 
-默认 APK 里的原生库可直接加载。优先缩小下载文件时可运行 `AIRIM_COMPRESS_APK=1 bash tool/build_android.sh`。PowerShell 在构建前设置 `$env:AIRIM_COMPRESS_APK='1'`，完成后用 `Remove-Item Env:AIRIM_COMPRESS_APK` 恢复默认。压缩版的文件名相同，安装时 Android 会额外解压一份原生库，设备存储紧张时推荐默认分包。
+Release APK 默认压缩原生库，下载文件更小，安装时 Android 会额外解压一份原生库。希望设备从 APK 直接加载原生库时，运行 `AIRIM_COMPRESS_APK=0 bash tool/build_android.sh`。PowerShell 在构建前设置 `$env:AIRIM_COMPRESS_APK='0'`，完成后用 `Remove-Item Env:AIRIM_COMPRESS_APK` 恢复默认。两种模式的输出文件名相同。
 
 Gradle 在 Linux 和 macOS 调用 `client/mobile/build-android.sh`，在 Windows 调用 `client/mobile/build-android.ps1`，Go 动态库使用 16 KiB 页对齐。当前 release APK 使用本地调试签名便于安装，正式分发前应配置自己的发布签名。Android 禁用应用数据云备份及设备迁移，以避免复制会话状态与设备密钥。
 
