@@ -102,6 +102,10 @@ func (s *Server) Send(ctx context.Context, req *pb.SendRequest) (*pb.MessageResp
 
 func (s *Server) send(ctx context.Context, t conversationTarget, req *pb.SendRequest, bot *pb.BotSendRequest) (*pb.MessageResponse, error) {
 	multi := bot.GetMultiBlock()
+	if req.GetContent().GetRichText() != nil {
+		req = proto.Clone(req).(*pb.SendRequest)
+		req.Content.GetRichText().MentionRevision = 0
+	}
 	data, err := encodeContent(req, multi)
 	if err != nil {
 		return nil, err
@@ -155,7 +159,12 @@ func (s *Server) storeMessage(ctx context.Context, t conversationTarget, req *pb
 		return nil, err
 	}
 	content := req.Content
-	if req.Kind == pb.Kind_KIND_FILE {
+	// Preserve the original retry fingerprint, but store the server's
+	// canonical labels and membership snapshot in the shared payload.
+	if proto.Size(content) > 12<<10 {
+		return nil, invalidContent("message too large")
+	}
+	if req.Kind == pb.Kind_KIND_FILE || req.Kind == pb.Kind_KIND_RICH_TEXT {
 		data, err = proto.Marshal(content)
 		if err != nil {
 			return nil, err
