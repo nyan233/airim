@@ -436,7 +436,8 @@ class _DetailsState extends State<_Details> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
             children: [
-              if (busy) Center(child: ProgressRing(label: l.loadingMembers)),
+              if (busy && ModalRoute.of(context)?.isCurrent == true)
+                Center(child: ProgressRing(label: l.loadingMembers)),
               if (failure != null)
                 TextButton(
                   onPressed: busy ? null : load,
