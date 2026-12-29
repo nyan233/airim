@@ -34,7 +34,7 @@ docker node update --label-add airim.ingress=true <ingress-node-id>
 docker node update --label-add airim.role=business <business-node-id>
 
 # 在镜像构建环境执行。
-for service in metakv mq mqtt storage permission cronjob user contact timeline group media key message call bot admin gateway rpc-metrics; do
+for service in metakv mq mqtt storage permission cronjob user contact syspush timeline group media key message call bot admin gateway rpc-metrics; do
   docker buildx build --platform linux/amd64 --push \
     --build-arg SERVICE="$service" \
     -f infra/deploy/Dockerfile -t "${AIRIM_IMAGE_PREFIX}${service}:${AIRIM_VERSION}" . || exit
@@ -156,6 +156,8 @@ Swarm 清单设置 `AIRIM_DISCOVERY_MODE=swarm`，进程按需解析 `tasks.<ser
 ## 各服务的扩容边界
 
 启用 [cronjob](../service/cronjob/README.md) 时同步发布含 `cronjob/rpc` 端口 `5167` 的 `services.json`，Swarm 需递增 `AIRIM_CONFIG_REVISION`。先确认 PostgreSQL、metakv 和 MQ 可用。先升级 Message、Media、Storage 的执行器，再发布 cronjob、admin 和 adminweb。保留 metakv 租约版本和数据库中的调度任期。首次创建的 `message.expire_streams`、`storage.expire_uploads` 和 `media.recover_uploads` 从下一个计划点开始执行。核对管理台里的时区与下次运行时间，原本按非 UTC 零点执行的环境需调整消息流计划时区。管理员可用 `cronjob.probe` 验证分片与接管。
+
+默认构建保留 MQTT 和本机通知。只有部署 [FCM 可选配置](../../docs/SYSTEM_NOTIFICATIONS.md#部署与验证) 后，Message、Contact 和管理台才会把已确认离线的设备交给 syspush。
 
 User、Contact、Timeline 启动时分别为 `user.notifications.v1`、`contact.notifications.v1`、`timeline.notifications.v1` 注册 MQ 订阅。Storage 和 Media 沿用 `storage.uploads`，Media 负责注册 `media-uploads` 订阅。切换时避免让旧实例和新实例同时消费补发表，确认新订阅已生效并检查积压。
 

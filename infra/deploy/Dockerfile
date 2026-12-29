@@ -2,6 +2,7 @@ FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
 COPY infra/go.mod infra/go.sum ./infra/
 COPY service/user/go.mod service/user/go.sum ./service/user/
+COPY service/syspush/go.mod service/syspush/go.sum ./service/syspush/
 COPY service/contact/go.mod service/contact/go.sum ./service/contact/
 COPY service/timeline/go.mod service/timeline/go.sum ./service/timeline/
 COPY service/call/go.mod service/call/go.sum ./service/call/
@@ -15,6 +16,7 @@ ARG GOPROXY=https://goproxy.cn,direct
 ENV GOPROXY=${GOPROXY}
 RUN go -C infra mod download && \
     go -C service/user mod download && \
+    go -C service/syspush mod download && \
     go -C service/contact mod download && \
     go -C service/timeline mod download && \
     go -C service/call mod download && \

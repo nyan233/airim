@@ -298,6 +298,25 @@ services:
       <<: *health
       test: [CMD, sh, /usr/local/bin/airim-health, call, rpc]
 
+  syspush:
+    <<: *service
+    image: ${AIRIM_IMAGE_PREFIX:-airim/}syspush:${AIRIM_VERSION:-dev}
+    build:
+      <<: *build
+      args: {SERVICE: syspush}
+    depends_on:
+      mq: {condition: service_healthy}
+      metakv: {condition: service_healthy}
+      user: {condition: service_healthy}
+    environment:
+      <<: *business-env
+      AIRIM_ADVERTISE_HOST: syspush
+      AIRIM_RPC_LOG_REQ_MAX_BYTES: "0"
+      AIRIM_RPC_LOG_RSP_MAX_BYTES: "0"
+    healthcheck:
+      <<: *health
+      test: [CMD, sh, /usr/local/bin/airim-health, syspush, rpc]
+
   timeline:
     <<: *pg-service
     image: ${AIRIM_IMAGE_PREFIX:-airim/}timeline:${AIRIM_VERSION:-dev}

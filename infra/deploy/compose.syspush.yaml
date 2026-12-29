@@ -1,0 +1,37 @@
+services:
+  user:
+    environment:
+      AIRIM_PUSH_KEY_FILE: /run/secrets/airim_push_key
+      AIRIM_FCM_PROJECT_ID: ${AIRIM_FCM_PROJECT_ID:?set AIRIM_FCM_PROJECT_ID}
+    secrets:
+      - {source: airim_push_key, target: airim_push_key, uid: "10001", gid: "10001", mode: 0400}
+  syspush:
+    environment:
+      AIRIM_SYSPUSH_ENABLED: "1"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/airim_fcm
+      AIRIM_FCM_PROJECT_ID: ${AIRIM_FCM_PROJECT_ID:?set AIRIM_FCM_PROJECT_ID}
+    secrets:
+      - {source: airim_fcm, target: airim_fcm, uid: "10001", gid: "10001", mode: 0400}
+  admin:
+    environment:
+      AIRIM_SYSPUSH_ENABLED: "1"
+  contact:
+    environment:
+      AIRIM_SYSPUSH_ENABLED: "1"
+  message:
+    environment:
+      AIRIM_SYSPUSH_ENABLED: "1"
+  web:
+    build:
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_PROJECT_ID: ${AIRIM_FCM_PROJECT_ID}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_VAPID_KEY: ${VITE_FIREBASE_VAPID_KEY:-}
+
+secrets:
+  airim_push_key:
+    file: ${AIRIM_PUSH_KEY_FILE:?set AIRIM_PUSH_KEY_FILE}
+  airim_fcm:
+    file: ${GOOGLE_APPLICATION_CREDENTIALS:?set GOOGLE_APPLICATION_CREDENTIALS}

@@ -20,6 +20,12 @@ COPY pb/ /src/pb/
 COPY client/web/ ./
 ARG VITE_AIRIM_PUBLIC_IM_ORIGIN
 ARG VITE_AIRIM_PUBLIC_OBJECTS_ORIGIN
+# Public Firebase Web application identifiers. No server credentials here.
+ARG VITE_FIREBASE_API_KEY
+ARG VITE_FIREBASE_PROJECT_ID
+ARG VITE_FIREBASE_APP_ID
+ARG VITE_FIREBASE_MESSAGING_SENDER_ID
+ARG VITE_FIREBASE_VAPID_KEY
 RUN npm run build -- --base=/static/imweb/
 
 FROM alpine:3.22
