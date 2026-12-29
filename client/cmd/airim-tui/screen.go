@@ -13,6 +13,7 @@ import (
 )
 
 type screenUpdate struct {
+	marks  map[string]string
 	text   string
 	header bool
 	prefix string
@@ -52,6 +53,7 @@ func runScreen(parent context.Context, client *terminal) error {
 	client.out = func(text string) { publish(screenUpdate{text: text}) }
 	client.stream = func(prefix, text string) { publish(screenUpdate{prefix: prefix, text: text, stream: true}) }
 	client.replace = func(prefix, text string) { publish(screenUpdate{text: text, prefix: prefix}) }
+	client.applyMarks = func(changes map[string]string) { publish(screenUpdate{marks: changes}) }
 	client.status = func(text string) { publish(screenUpdate{text: text, header: true}) }
 	done := make(chan struct{})
 	var loopError error
@@ -73,7 +75,9 @@ func runScreen(parent context.Context, client *terminal) error {
 		case <-done:
 			return loopError
 		case update := <-updates:
-			if update.prefix != "" {
+			if update.marks != nil {
+				view.updateMarks(update.marks)
+			} else if update.prefix != "" {
 				if !view.replace(update.prefix, update.text) && update.stream {
 					view.appendMessage(update.text)
 				}
@@ -274,6 +278,16 @@ func tailWithin(value string, width int) (string, int) {
 		}
 	}
 	return "", 0
+}
+
+// Apply a batch in one redraw without replacing streamed text or the draft.
+func (v *chatScreen) updateMarks(changes map[string]string) {
+	for i, line := range v.messages {
+		header, body, ok := strings.Cut(line, ": ")
+		if updated, found := changes[header]; ok && found {
+			v.messages[i] = updated + ": " + body
+		}
+	}
 }
 
 // replace scrubs all displayed copies, including earlier /history output.

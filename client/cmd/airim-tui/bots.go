@@ -249,12 +249,12 @@ func blockText(blocks []*msg.Block) string {
 }
 
 func (t *terminal) printStream(chat conversation, entry *msg.Entry, blocks []*msg.Block) {
-	prefix := fmt.Sprintf("[%s #%d] ", visible(chat.String()), entry.MsgId)
+	prefix := chat.prefix(entry)
 	lines := strings.Split(blockText(blocks), "\n")
 	for j, line := range lines {
 		lines[j] = visible(line)
 	}
-	value := fmt.Sprintf("%s%d: %s", prefix, entry.SenderId, strings.Join(lines, "\n"))
+	value := t.entryHeader(chat, entry, t.peerReads[chat.peer]) + ": " + strings.Join(lines, "\n")
 	if t.stream != nil {
 		t.stream(prefix, value)
 	} else {

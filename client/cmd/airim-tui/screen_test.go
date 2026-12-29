@@ -115,3 +115,47 @@ func TestRevocationScrubsEveryDisplayedCopy(t *testing.T) {
 		t.Fatal("changed another conversation")
 	}
 }
+
+func TestReceiptUpdatesAreScopedAndDoNotReplaceMessageBodies(t *testing.T) {
+	view := chatScreen{draft: []rune("unsent")}
+	client := terminal{
+		out: view.append, applyMarks: view.updateMarks,
+		replace: func(prefix, text string) { view.replace(prefix, text) },
+	}
+	peer := conversation{peer: 7}
+	chat := &clientpb.ConversationState{
+		PeerId: 7, OwnRead: &messagepb.ReadState{ReadThrough: 10},
+		Messages: []*messagepb.Entry{
+			{MsgId: 1, SenderId: 7, Kind: messagepb.Kind_KIND_ENCRYPTED},
+			{MsgId: 2, SenderId: 6, Kind: messagepb.Kind_KIND_ENCRYPTED},
+			{MsgId: 3, SenderId: 6},
+			{MsgId: 4, SenderId: 6, Kind: messagepb.Kind_KIND_MULTI_BLOCK},
+		},
+	}
+	state := &clientpb.RuntimeState{OwnerId: 6, Conversations: []*clientpb.ConversationState{chat}}
+	client.refreshTranscript(state)
+	for _, entry := range chat.Messages[:3] {
+		client.printEntry(peer, entry)
+	}
+	view.appendMessage("[peer 7 #4] 6 ✓: hello: there\nworld ▌")
+	client.printEntry(conversation{peer: 8}, chat.Messages[1])
+	client.printEntry(conversation{group: "team"}, chat.Messages[2])
+	client.printEntry(peer, chat.Messages[1])
+	if !strings.Contains(view.messages[0], "7 🔒:") || !strings.Contains(view.messages[1], "6 🔒 ✓:") {
+		t.Fatalf("private or sent marks: %v", view.messages)
+	}
+	chat.PeerRead = &messagepb.ReadState{ReadThrough: 2, Extra: []*messagepb.ReadRange{{First: 4, Last: 4}}}
+	client.refreshTranscript(state)
+	for i, want := range []string{"7 🔒:", "6 🔒 ✓✓:", "6 ✓:", "6 ✓✓: hello: there\nworld ▌", "6 🔒 ✓:", "6 ✓:", "6 🔒 ✓✓:"} {
+		if !strings.Contains(view.messages[i], want) {
+			t.Errorf("row %d = %q, want %q", i, view.messages[i], want)
+		}
+	}
+	chat.PeerRead = nil
+	chat.Messages[1].RevokedAtMs = 77
+	client.refreshTranscript(state)
+	if len(view.messages) != 7 || view.messages[1] != "[peer 7 #2] 6: [revoked]" ||
+		view.messages[6] != view.messages[1] || strings.Contains(view.messages[3], "✓✓") || string(view.draft) != "unsent" {
+		t.Fatalf("transcript after revoke and loss of shared receipts: %v", view.messages)
+	}
+}

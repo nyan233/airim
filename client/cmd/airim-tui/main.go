@@ -23,6 +23,7 @@ import (
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
 	messagepb "github.com/nyan233/airim/service/message/client/pb"
 	"golang.org/x/term"
+	"google.golang.org/protobuf/proto"
 )
 
 const commands = `/register ACCOUNT PASSWORD INVITATION_CODE [NAME]    /login ACCOUNT PASSWORD    /logout    /me
@@ -66,6 +67,9 @@ type terminal struct {
 	out        func(string)
 	status     func(string)
 	replace    func(string, string)
+	applyMarks func(map[string]string)
+	owner      int64
+	peerReads  map[int64]*messagepb.ReadState
 	sent       [128]sentMessage
 	next       int
 	online     bool
@@ -233,6 +237,7 @@ func (t *terminal) handle(ctx context.Context, line string) error {
 		t.discovery = discovery{}
 		t.timeline = timelineCLI{}
 		t.upload = pendingFile{}
+		t.owner, t.peerReads = 0, nil
 		t.out("Signed out.")
 	case "/view", "/name", "/signature", "/remark", "/label", "/find", "/more", "/profile", "/apply", "/qr", "/refreshqr", "/scan", "/requests", "/accept", "/decline", "/contacts", "/share", "/confirm", "/card", "/remove", "/block", "/unblock":
 		return t.contactCommand(ctx, command, arg)
@@ -307,7 +312,9 @@ func (t *terminal) authenticate(ctx context.Context, command, arg string) error 
 }
 
 func (t *terminal) me() {
-	profile := t.runtime.Snapshot().GetSession().GetProfile()
+	state := t.runtime.Snapshot()
+	t.refreshReceipts(state)
+	profile := state.GetSession().GetProfile()
 	if profile == nil {
 		t.out("Use /login or /register to start a session.")
 		return
@@ -366,7 +373,9 @@ func (t *terminal) history(ctx context.Context) error {
 	if t.chat == (conversation{}) {
 		return errors.New("select a chat with /peer USER_ID or /group GROUP_ID")
 	}
-	for _, state := range t.runtime.Snapshot().GetConversations() {
+	snapshot := t.runtime.Snapshot()
+	t.refreshReceipts(snapshot)
+	for _, state := range snapshot.GetConversations() {
 		if state.GetPeerId() == t.chat.peer && state.GetGroupId() == t.chat.group && len(state.GetMessages()) > 0 {
 			for _, entry := range state.GetMessages() {
 				if entry.GetKind() == messagepb.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
@@ -428,6 +437,8 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 		}
 	case clientpb.EventKind_TIMELINE_CHANGED:
 		t.updateStatus()
+	case clientpb.EventKind_MESSAGE_PEER_READ:
+		t.refreshReceipts(t.runtime.Snapshot())
 	case clientpb.EventKind_ERROR:
 		t.out("airim: " + visible(event.GetDetail()))
 	case clientpb.EventKind_CONNECTED, clientpb.EventKind_DISCONNECTED, clientpb.EventKind_STATE:
@@ -435,18 +446,9 @@ func (t *terminal) event(event *clientpb.RuntimeEvent) {
 			t.online = event.GetKind() == clientpb.EventKind_CONNECTED
 		}
 		if event.GetKind() == clientpb.EventKind_STATE {
-			t.showGreetings(t.runtime.Snapshot())
-		}
-		if event.GetKind() == clientpb.EventKind_STATE && t.replace != nil {
-			for _, chat := range t.runtime.Snapshot().GetConversations() {
-				for _, entry := range chat.GetMessages() {
-					if entry.GetRevokedAtMs() > 0 {
-						c := conversation{peer: chat.PeerId, group: chat.GroupId}
-						prefix := fmt.Sprintf("[%s #%d] ", visible(c.String()), entry.MsgId)
-						t.replace(prefix, fmt.Sprintf("%s%d: [revoked]", prefix, entry.SenderId))
-					}
-				}
-			}
+			state := t.runtime.Snapshot()
+			t.showGreetings(state)
+			t.refreshTranscript(state)
 		}
 		t.updateStatus()
 	}
@@ -483,7 +485,90 @@ func (t *terminal) updateStatus() {
 	t.status(" AirIM  |  " + account + "  |  " + chat)
 }
 
-func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
+func readByPeer(read *messagepb.ReadState, id int64) bool {
+	if id <= 0 || read == nil {
+		return false
+	}
+	if id <= read.ReadThrough {
+		return true
+	}
+	for _, span := range read.Extra {
+		if id >= span.GetFirst() && id <= span.GetLast() {
+			return true
+		}
+	}
+	return false
+}
+
+func (t *terminal) refreshTranscript(state *clientpb.RuntimeState) {
+	t.refreshReceipts(state)
+	if t.replace == nil {
+		return
+	}
+	for _, chat := range state.Conversations {
+		c := conversation{peer: chat.PeerId, group: chat.GroupId}
+		for _, entry := range chat.Messages {
+			if entry.RevokedAtMs != 0 {
+				t.replace(c.prefix(entry), t.entryLine(c, entry))
+			}
+		}
+	}
+}
+
+// Keep only receipt cursors. A history page should not clone the entire
+// runtime snapshot once per message.
+func (t *terminal) refreshReceipts(state *clientpb.RuntimeState) {
+	previous, owner := t.peerReads, t.owner
+	t.owner, t.peerReads = state.OwnerId, make(map[int64]*messagepb.ReadState)
+	changes := make(map[string]string)
+	for _, chat := range state.Conversations {
+		if chat.GroupId != "" {
+			continue
+		}
+		c := conversation{peer: chat.PeerId}
+		if chat.PeerRead != nil {
+			t.peerReads[chat.PeerId] = chat.PeerRead
+		}
+		old := previous[chat.PeerId]
+		if t.applyMarks == nil || owner != t.owner || proto.Equal(old, chat.PeerRead) {
+			continue
+		}
+		for _, entry := range chat.Messages {
+			if entry.RevokedAtMs != 0 || entry.SenderId != t.owner {
+				continue
+			}
+			if readByPeer(old, entry.MsgId) != readByPeer(chat.PeerRead, entry.MsgId) {
+				changes[t.entryHeader(c, entry, old)] = t.entryHeader(c, entry, chat.PeerRead)
+			}
+		}
+	}
+	if len(changes) > 0 {
+		t.applyMarks(changes)
+	}
+}
+
+func (c conversation) prefix(entry *messagepb.Entry) string {
+	return fmt.Sprintf("[%s #%d] ", visible(c.String()), entry.MsgId)
+}
+
+func (t *terminal) entryHeader(chat conversation, entry *messagepb.Entry, read *messagepb.ReadState) string {
+	header := fmt.Sprintf("%s%d", chat.prefix(entry), entry.SenderId)
+	if entry.RevokedAtMs != 0 {
+		return header
+	}
+	if entry.Kind == messagepb.Kind_KIND_ENCRYPTED {
+		header += " 🔒"
+	}
+	if t.owner != 0 && entry.SenderId == t.owner && entry.MsgId > 0 {
+		header += " ✓"
+		if chat.group == "" && readByPeer(read, entry.MsgId) {
+			header += "✓"
+		}
+	}
+	return header
+}
+
+func (t *terminal) entryLine(chat conversation, entry *messagepb.Entry) string {
 	content := entry.GetKind().String()
 	if text := entry.GetContent().GetText(); text != nil {
 		content = text.GetText()
@@ -504,14 +589,21 @@ func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
 	if entry.GetContent().GetMedia() != nil {
 		content = fmt.Sprintf("[%s] /save %d NEW_FILE", strings.TrimPrefix(entry.Kind.String(), "KIND_"), entry.MsgId)
 	}
+	if entry.GetKind() == messagepb.Kind_KIND_ENCRYPTED {
+		content = "[Open on a receiving device]"
+	}
 	if entry.GetRevokedAtMs() != 0 {
 		content = "[revoked]"
 	}
+	return t.entryHeader(chat, entry, t.peerReads[chat.peer]) + ": " + visible(content)
+}
+
+func (t *terminal) printEntry(chat conversation, entry *messagepb.Entry) {
+	line := t.entryLine(chat, entry)
 	if entry.GetRevokedAtMs() > 0 && t.replace != nil {
-		prefix := fmt.Sprintf("[%s #%d] ", visible(chat.String()), entry.GetMsgId())
-		t.replace(prefix, fmt.Sprintf("%s%d: [revoked]", prefix, entry.GetSenderId()))
+		t.replace(chat.prefix(entry), line)
 	}
-	t.out(fmt.Sprintf("[%s #%d] %d: %s", visible(chat.String()), entry.GetMsgId(), entry.GetSenderId(), visible(content)))
+	t.out(line)
 }
 
 func visible(value string) string {
