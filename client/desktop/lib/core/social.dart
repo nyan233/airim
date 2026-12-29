@@ -44,11 +44,24 @@ class SocialSession {
         user.SearchProfilesRequest(name: name.trim(), cursor: cursor),
         user.SearchProfilesResponse.fromBuffer,
       );
-  Future<RuntimeContactPreview> profile(Int64 id) => call(
-    'runtime/ContactProfile',
-    RuntimeContactTarget(ownerId: owner, peerId: id),
-    RuntimeContactPreview.fromBuffer,
-  );
+  Future<RuntimeContactPreview> profile(Int64 id) async {
+    if (id == owner) {
+      // GetMyProfile also updates the runtime session used by future snapshots.
+      check();
+      final mine = await model.myProfile();
+      check();
+      return RuntimeContactPreview(profile: mine.profile);
+    }
+    final result = await call(
+      'runtime/ContactProfile',
+      RuntimeContactTarget(ownerId: owner, peerId: id),
+      RuntimeContactPreview.fromBuffer,
+    );
+    if (result.profile.id != id) throw ClientIssue.invalidMetadata;
+    result.profile = model.rememberProfile(result.profile);
+    return result;
+  }
+
   Future<contact.Contact> apply(Int64 id) async {
     final result = await call(
       'runtime/ApplyContact',

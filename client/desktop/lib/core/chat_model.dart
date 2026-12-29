@@ -266,6 +266,20 @@ class ChatModel extends ChangeNotifier {
     if (!disposed) notifyListeners();
   }
 
+  // Only full profiles belong here. Search results and greetings are partial
+  // snapshots and must not replace a profile fetched from the account service.
+  user.Profile rememberProfile(user.Profile profile) {
+    final key = '${profile.id}';
+    final previous = profiles[key];
+    if (previous != null &&
+        (previous == profile || previous.updatedAt > profile.updatedAt)) {
+      return previous;
+    }
+    profiles[key] = profile;
+    _notify();
+    return profile;
+  }
+
   void dismissError() => reportError(null);
 
   void reportError(Object? value) {
@@ -324,6 +338,7 @@ class ChatModel extends ChangeNotifier {
         : const <FailedSend>[];
     if (disposed) return;
     state = next;
+    if (loggedIn) profiles['$myId'] = state.session.profile;
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
   }
@@ -342,6 +357,7 @@ class ChatModel extends ChangeNotifier {
       invalidateTimeline();
     }
     if (directory && loggedIn) {
+      final token = state.session.sessionToken;
       // Use the same versioned relationships and greetings as the Go runtime.
       await core.invoke('runtime/RefreshContacts', Empty());
       await _snapshot();
@@ -374,11 +390,15 @@ class ChatModel extends ChangeNotifier {
       for (final id in ids) {
         if (!profiles.containsKey('$id')) {
           try {
-            profiles['$id'] = (await call(
+            final result = await call(
               'user/GetProfile',
               user.GetProfileRequest(userId: id),
               user.ProfileResponse.fromBuffer,
-            )).profile;
+            );
+            if (disposed || state.session.sessionToken != token) return;
+            if (result.profile.id == id) {
+              profiles.putIfAbsent('$id', () => result.profile);
+            }
           } catch (_) {
             /* Name lookup must not hide a conversation. */
           }
@@ -1068,12 +1088,15 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<user.MyProfileResponse> myProfile() async {
+    final token = state.session.sessionToken;
     final result = await call(
       'user/GetMyProfile',
       user.GetMyProfileRequest(),
       user.MyProfileResponse.fromBuffer,
     );
+    _checkSession(token);
     await refresh();
+    _checkSession(token);
     return result;
   }
 
@@ -1118,6 +1141,7 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<List<Int64>> blockedUsers() async {
+    final token = state.session.sessionToken;
     final ids = <Int64>[];
     var after = Int64.ZERO;
     do {
@@ -1126,15 +1150,18 @@ class ChatModel extends ChangeNotifier {
         user.ListBlockedUsersRequest(afterPeerId: after, limit: 100),
         user.BlockedUsersResponse.fromBuffer,
       );
+      _checkSession(token);
       ids.addAll(page.userIds);
       after = page.nextPeerId;
     } while (after != Int64.ZERO);
     for (final id in ids) {
-      profiles['$id'] = (await call(
+      final result = await call(
         'user/GetProfile',
         user.GetProfileRequest(userId: id),
         user.ProfileResponse.fromBuffer,
-      )).profile;
+      );
+      _checkSession(token);
+      if (result.profile.id == id) rememberProfile(result.profile);
     }
     return ids;
   }

@@ -90,7 +90,16 @@ class _DiscoveryState extends State<_Discovery> {
   Future<void> preview(Int64 id) async {
     if (!mounted || !api.current) return;
     final chat = await contactProfile(context, api.model, id, allowChat: true);
-    if (mounted && chat != null && api.current) Navigator.pop(context, chat);
+    if (!mounted || !api.current) return;
+    if (chat != null) {
+      Navigator.pop(context, chat);
+      return;
+    }
+    final index = results.indexWhere((p) => p.id == id);
+    final profile = api.model.profiles['$id'];
+    if (index >= 0 && profile != null) {
+      setState(() => results[index] = profile);
+    }
   }
 
   Future<void> scan(bool camera) async {

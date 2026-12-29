@@ -454,8 +454,8 @@ class _ShellConversationListState extends State<ShellConversationList> {
                     group: c.groupId.isNotEmpty,
                     size: compact ? 48 : 54,
                     url:
-                        greeting?.avatarUrl ??
-                        m.profiles['${c.peerId}']?.avatarUrl,
+                        m.profiles['${c.peerId}']?.avatarUrl ??
+                        greeting?.avatarUrl,
                   ),
                   SizedBox(width: compact ? 9 : 12),
                   Expanded(

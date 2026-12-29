@@ -186,7 +186,9 @@ class SystemNotifications {
                 user.GetProfileRequest(userId: sender),
                 user.ProfileResponse.fromBuffer,
               );
-              if (_current(m)) m.profiles['$sender'] = reply.profile;
+              if (_current(m) && reply.profile.id == sender) {
+                m.profiles.putIfAbsent('$sender', () => reply.profile);
+              }
             } catch (_) {
               // Group preview may omit an unavailable display name.
             }

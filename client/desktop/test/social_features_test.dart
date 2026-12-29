@@ -48,6 +48,7 @@ contact.Contact accepted(Int64 id) => contact.Contact(
 
 class Fixture extends FakeCore {
   final calls = <String, List<GeneratedMessage>>{};
+  user.Profile? profileOverride;
   final installs = <bot.Installation>[];
   bool failInstall = false;
   Fixture() {
@@ -80,7 +81,7 @@ class Fixture extends FakeCore {
       case 'runtime/ContactProfile':
         final id = (input as RuntimeContactTarget).peerId;
         return RuntimeContactPreview(
-          profile: profiles[id],
+          profile: profileOverride ?? profiles[id],
           contact: [
             ...snapshot.contacts,
             ...snapshot.applications,
@@ -395,6 +396,105 @@ void main() {
     );
     expect(find.text('等待对方通过'), findsOneWidget);
     expect(find.text('发送好友申请'), findsNothing);
+  });
+  desktopTest('opening and refreshing a profile updates the visible chat', (
+    tester,
+  ) async {
+    final core = Fixture();
+    core.snapshot.conversations.add(
+      ConversationState(
+        peerId: friend,
+        ownRead: msg.ReadState(readThrough: Int64.ONE),
+        messages: [
+          msg.Entry(
+            msgId: Int64.ONE,
+            senderId: friend,
+            kind: msg.Kind.KIND_TEXT,
+            content: msg.MessageContent(text: msg.TextContent(text: '你好')),
+          ),
+        ],
+      ),
+    );
+    final model = await home(tester, core, selected: 'p:8');
+    Finder portraits(String name, String url) => find.byWidgetPredicate(
+      (w) => w is Avatar && w.name == name && w.url == url,
+    );
+    core.profileOverride = user.Profile(
+      id: friend,
+      name: '新昵称',
+      avatarUrl: 'new-avatar',
+    );
+    final header = find
+        .byWidgetPredicate((w) => w is Avatar && w.name == '许杉' && w.size == 44)
+        .first;
+    await tap(tester, header);
+    // List, header and incoming message must change behind the open dialog.
+    expect(portraits('新昵称', 'new-avatar'), findsNWidgets(4));
+    core.profileOverride = user.Profile(id: friend, name: '改名后');
+    await tap(tester, find.text('刷新资料'));
+    expect(portraits('改名后', ''), findsNWidgets(4));
+    await tap(tester, find.byTooltip('关闭'));
+    await model.refresh();
+    await tester.pumpAndSettle();
+    expect(portraits('改名后', ''), findsNWidgets(3));
+    expect(find.text('许杉'), findsNothing);
+    expect(core.calls['runtime/ContactProfile'], hasLength(2));
+    expect(model.selected, 'p:8');
+    await tap(tester, find.byTooltip('通讯录'));
+    expect(find.text('改名后'), findsWidgets);
+    expect(find.text('许杉'), findsNothing);
+  });
+  testWidgets(
+    'late profiles cannot roll back a newer profile or cross logins',
+    (tester) async {
+      final core = Fixture();
+      final model = await home(tester, core);
+      final api = SocialSession(model);
+      core.profileOverride = user.Profile(
+        id: friend,
+        name: '新版',
+        updatedAt: Int64(10),
+      );
+      await api.profile(friend);
+      core.profileOverride = user.Profile(
+        id: friend,
+        name: '旧版',
+        updatedAt: Int64(9),
+      );
+      expect((await api.profile(friend)).profile.name, '新版');
+      expect(model.profiles['$friend']!.name, '新版');
+      core.profileOverride = user.Profile(
+        id: friend,
+        name: '上次登录',
+        updatedAt: Int64(11),
+      );
+      final pending = api.profile(friend);
+      model.state.session.sessionToken = 'replacement';
+      await expectLater(pending, throwsA(ClientIssue.accountSwitched));
+      expect(model.profiles['$friend']!.name, '新版');
+    },
+  );
+  desktopTest('a live profile takes precedence over a saved greeting', (
+    tester,
+  ) async {
+    final core = Fixture();
+    core.snapshot.greetings.add(
+      Greeting(peerId: friend, name: '旧名字', avatarUrl: 'old-avatar'),
+    );
+    core.snapshot.contacts.single.remark = '好友备注';
+    final model = await home(tester, core);
+    core.profileOverride = user.Profile(
+      id: friend,
+      name: '新昵称',
+      avatarUrl: 'new-avatar',
+    );
+    await SocialSession(model).profile(friend);
+    await tester.pumpAndSettle();
+    expect(find.text('好友备注'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is Avatar && w.url == 'new-avatar'),
+      findsOneWidget,
+    );
   });
   desktopTest('one greeting opens the existing chat and sends no message', (
     tester,
