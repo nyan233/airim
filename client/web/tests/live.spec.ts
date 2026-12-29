@@ -52,6 +52,7 @@ test('Web 双端登录、好友申请、私聊与群聊实时收发、断线恢�
   }
   const logout = async (p: Page) => {
     await button(p, '设置').click()
+    p.once('dialog', dialog => dialog.accept())
     await button(p, '退出登录').click()
     await expect(button(p, '登录')).toBeVisible()
   }

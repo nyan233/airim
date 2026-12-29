@@ -2,6 +2,7 @@
 @import './conversation.css';
 @import './overlays.css';
 @import './compact.css';
+@import './account.css';
 
 * { box-sizing: border-box }
 body { margin: 0; overflow: hidden }

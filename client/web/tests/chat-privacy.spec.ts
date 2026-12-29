@@ -31,6 +31,8 @@ test('私聊继承账号默认值，关闭单项后可恢复，网页端不会�
         return respond({ contacts: body.state === 2 ? [{ peer_id: 9, state: 2 }] : [] })
       case 'GetProfile':
         return respond({ profile: { id: 9, name: '测试好友' } })
+      case 'Get':
+        return respond({ contact: { peer_id: 9, state: 2 } })
       case 'GetChatDefaults':
         return respond({ defaults })
       case 'SetChatDefaults':
@@ -75,6 +77,7 @@ test('私聊继承账号默认值，关闭单项后可恢复，网页端不会�
   await button('关闭').click()
   await button('通讯录').click()
   await page.locator('.chat-item').filter({ hasText: '测试好友' }).click()
+  await button('发消息').click()
   await button('聊天详情').click()
   await expect(receipts).toBeChecked()
   await expect(encryption).toBeChecked()

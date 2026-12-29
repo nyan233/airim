@@ -21,8 +21,8 @@ export interface Person {
 }
 
 export const people: Record<string, Person> = {
-  me: { name: '沈言', online: true },
-  xia: { name: '林夏', online: true },
+  me: { name: '沈言', online: true, mood: '在路上', signature: '最近在学胶片摄影，喜欢晴天和山。', background: { previewUrl: new URL('./demo/lake.jpg', import.meta.url).href } },
+  xia: { name: '林夏', online: true, signature: '趁天还亮，去看一场日落。', background: { previewUrl: new URL('./demo/meadow.jpg', import.meta.url).href } },
   che: { name: '陈澈', online: true },
   bai: { name: '阿布', online: true },
   mu: { name: '小满' },

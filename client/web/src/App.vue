@@ -3,17 +3,17 @@ import { computed, nextTick, onMounted, onUnmounted, ref, provide, shallowRef, t
 import { liveKey, workspace } from './context'
 import type { LiveSession } from './core/session'
 import Directory from './Directory.vue'
-import ChatPrivacy from './ChatPrivacy.vue'
-import NotificationSettings from './notifications/Settings.vue'
 import type { Banner } from './notifications/display'
 import appIcon from './apple-touch-icon.png'
-import { Bell } from '@lucide/vue'
-import { Camera, Check, ChevronRight, CornerDownLeft, Download, Heart, Moon, Search, UserRound, ZoomIn, ZoomOut } from '@lucide/vue'
-import AvatarEditor from './AvatarEditor.vue'
+
+import { Check, Download, Heart, Search, ZoomIn, ZoomOut } from '@lucide/vue'
+
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
+import AccountPages from './AccountPages.vue'
+import { useProfileNavigation } from './profileNavigation'
 import Modal from './Modal.vue'
-import MediaCache from './MediaCache.vue'
+
 import { asset, content, demoChats, fileSize, newGroup, releaseThumbnail, type Attachment, type Chat, type Message } from './chat'
 
 const props = defineProps<{ live?: LiveSession }>()
@@ -50,30 +50,21 @@ const titles = {
   contacts: '添加朋友',
   profile: '个人资料',
   settings: '设置',
-  notifications: '系统通知',
-  mediaCache: '媒体缓存',
   moments: '朋友圈',
   saved: '我的收藏',
   image: '',
 }
 const dialog = ref<keyof typeof titles>()
-const profileId = ref('me')
-const avatarPicker = ref<HTMLInputElement>()
-const avatarFile = shallowRef<File>()
-const savingAvatar = ref(false)
-watch(dialog, () => {
-  avatarFile.value = undefined
-  savingAvatar.value = false
+const pages = useProfileNavigation(narrow)
+const { route, account, detail } = pages
+const globalPage = computed(() => account.value && account.value.area !== 'peer')
+function closeModal() { dialog.value = undefined }
+function peerProfile(id: string) {
+  if (people[id]) pages.visit('profile', id, 'peer')
+}
+if (!live) watch(() => Object.values(people).map(p => p.remark), () => {
+  for (const c of chats.value) if (c.kind === 'direct') c.name = people[c.id].remark || people[c.id].name
 })
-function pickAvatar() {
-  const input = avatarPicker.value!
-  if (input.files?.length) avatarFile.value = input.files[0]
-  input.value = ''
-}
-function closeModal() {
-  if (avatarFile.value) avatarFile.value = undefined
-  else dialog.value = undefined
-}
 const imageFile = ref<Attachment>()
 const originalSize = ref(false)
 watch(
@@ -115,6 +106,7 @@ function toast(text: string) {
 }
 function open(chat: Chat, msg?: Message) {
   dialog.value = undefined
+  pages.clear()
   active.value = chat
   if (live) live.opened(chat)
   else chat.unread = 0
@@ -131,9 +123,10 @@ function back() {
   else mobileChat.value = false
 }
 function pop() {
+  pages.restore()
   dialog.value = undefined
   const chat = chats.value.find((c) => c.id === history.state?.airim)
-  mobileChat.value = !!chat
+  if (narrow.value) mobileChat.value = !!chat
   if (chat) active.value = chat
 }
 function viewportChanged() {
@@ -144,7 +137,11 @@ function latest() {
   if (chat && !live) chats.value = [chat, ...chats.value.filter((c) => c.id !== chat.id)]
 }
 function show(name: keyof typeof titles, id = 'me') {
-  profileId.value = id
+  if (name === 'profile' || name === 'settings') {
+    pages.visit(name, id, name === 'profile' ? 'self' : 'settings', !!route.value)
+    return
+  }
+  if (name !== 'image') pages.clear()
   selected.value = []
   find.value = ''
   groupName.value = ''
@@ -193,10 +190,16 @@ function preview(file: Attachment, original = false) {
 }
 function keydown(e: KeyboardEvent) {
   if (dialog.value || e.isComposing) return
+  if (e.key === 'Escape' && route.value && !e.defaultPrevented) {
+    e.preventDefault()
+    pages.back()
+    return
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
+    pages.clear()
     mobileChat.value = false
-    list.value?.focusSearch()
+    nextTick(() => list.value?.focusSearch())
   }
 }
 function nudge(delta: number) {
@@ -249,6 +252,8 @@ onUnmounted(() => {
     URL.revokeObjectURL(people.me.avatar)
     delete people.me.avatar
   }
+  const background = people.me?.background?.previewUrl
+  if (!live && background?.startsWith('blob:')) URL.revokeObjectURL(background)
   narrowScreen.removeEventListener('change', viewportChanged)
   clearTimeout(noticeTimer)
   window.removeEventListener('keydown', keydown)
@@ -263,7 +268,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main :class="{ dark, 'mobile-chat': mobileChat }" :style="width ? { '--list-width': width + 'px' } : undefined">
+  <main :class="{ dark, 'mobile-chat': mobileChat, 'has-account': globalPage, 'has-peer': account && !globalPage, 'has-detail': detail }" :style="width ? { '--list-width': width + 'px' } : undefined">
     <ChatList
       ref="list"
       :chats="ordered"
@@ -272,6 +277,8 @@ onUnmounted(() => {
       @open="open"
       @theme="dark = !dark"
       @dialog="show"
+      @leave="pages.clear"
+      @profile="peerProfile"
       @resize="resize"
       @nudge="nudge"
     />
@@ -283,7 +290,10 @@ onUnmounted(() => {
       :enter-sends="enterSends"
       @back="back"
       @sent="latest"
-      @profile="show('profile', $event)"
+      :panel="detail"
+      :covered="!!route"
+      @panel="p => p ? pages.visit(p, active!.id, 'peer') : pages.back()"
+      @profile="peerProfile"
       @preview="preview"
       @toast="toast"
     />
@@ -296,30 +306,17 @@ onUnmounted(() => {
         <button class="link-btn" @click="show('contacts')">添加朋友</button>
       </div>
     </section>
+    <AccountPages v-if="account" :route="account" :narrow="narrow" :active="active?.id"
+      v-model:dark="dark" v-model:enter-sends="enterSends"
+      @visit="pages.visit" @back="pages.back" @direct="direct" />
     <Modal
       v-if="dialog"
       :key="dialog"
-      :title="avatarFile ? '更换头像' : dialog === 'image' ? imageFile!.name : titles[dialog]"
+      :title="dialog === 'image' ? imageFile!.name : titles[dialog]"
       :lightbox="dialog === 'image'"
-      :locked="savingAvatar"
       @close="closeModal"
     >
-      <input
-        v-if="dialog === 'profile' && profileId === 'me'"
-        ref="avatarPicker"
-        hidden
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/avif"
-        @change="pickAvatar"
-      />
-      <AvatarEditor
-        v-if="avatarFile"
-        :file="avatarFile"
-        @replace="avatarPicker?.click()"
-        @saving="savingAvatar = $event"
-        @close="closeModal"
-      />
-      <template v-else-if="dialog === 'image' && imageFile">
+      <template v-if="dialog === 'image' && imageFile">
         <div class="image-stage" @click.self="dialog = undefined">
           <img
             class="full-image"
@@ -343,66 +340,6 @@ onUnmounted(() => {
         </footer>
       </template>
       <Directory v-else-if="dialog === 'contacts' && live" :live="live" @open="direct" />
-      <template v-else-if="dialog === 'profile'">
-        <div class="person-card">
-          <button v-if="profileId === 'me'" class="edit-avatar" @click="avatarPicker?.click()">
-            <img class="avatar" :src="portrait(profileId)" alt="" />
-            <span><Camera :size="15" />更换头像</span>
-          </button>
-          <img v-else class="avatar" :src="portrait(profileId)" alt="" />
-          <h2>{{ people[profileId].name }}</h2>
-          <span v-if="live">
-            {{ people[profileId].signature || (profileId === 'me' ? '我的账号' : 'AirIM 用户') }}
-          </span>
-          <span v-else>{{ people[profileId].online ? '在线' : '离线' }}</span>
-        </div>
-        <button
-          v-if="profileId !== 'me' && (!live || people[profileId].friend)"
-          class="primary full"
-          @click="direct(profileId)"
-        >
-          发消息
-        </button>
-        <button v-else-if="profileId !== 'me'" class="primary full" @click="show('contacts')">添加朋友</button>
-        <button v-else class="primary full" @click="show('settings')">打开设置</button>
-      </template>
-      <MediaCache v-else-if="dialog === 'mediaCache' && live" :media="live.media" :chats="chats" />
-      <NotificationSettings v-else-if="dialog === 'notifications' && live" :live="live" />
-      <template v-else-if="dialog === 'settings'">
-        <button class="setting" @click="show('profile')">
-          <UserRound />
-          个人资料
-          <ChevronRight class="end" />
-        </button>
-        <button class="setting" role="switch" :aria-checked="dark" @click="dark = !dark">
-          <Moon />
-          深色模式
-          <i class="switch" />
-        </button>
-        <button class="setting" role="switch" :aria-checked="enterSends" @click="enterSends = !enterSends">
-          <CornerDownLeft />
-          电脑端按 Enter 发送
-          <i class="switch" />
-        </button>
-        <template v-if="live">
-          <button class="setting" @click="show('notifications')">
-            <Bell />
-            系统通知
-            <ChevronRight class="end" />
-          </button>
-          <ChatPrivacy :live="live" />
-          <button class="setting" @click="show('mediaCache')">
-            <Download />
-            媒体缓存
-            <ChevronRight class="end" />
-          </button>
-          <button class="setting" @click="live.sync">
-            {{ live.state.syncing ? '正在同步…' : '同步消息和通讯录' }}
-          </button>
-          <button class="setting signout" @click="live.logout()">退出登录</button>
-        </template>
-        <p v-else class="hint">AirIM Web 界面原型 · 使用模拟数据，刷新后恢复初始状态。</p>
-      </template>
       <template v-else-if="dialog === 'new'">
         <div v-if="live" class="new-actions">
           <button class="link-btn" @click="show('contacts')">添加朋友</button>

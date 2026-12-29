@@ -199,6 +199,7 @@ test('真实 worker 和模拟 MQTT 合并会话，处理撤回、已读、好友
   ])
   expect(await page.evaluate(() => window.capture.shown)).toBe(5)
   await button('设置').click()
+  page.once('dialog', dialog => dialog.accept())
   await button('退出登录').click()
   await expect(button('登录')).toBeVisible()
   expect(await cards()).toEqual([])
