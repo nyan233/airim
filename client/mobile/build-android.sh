@@ -35,5 +35,11 @@ build_abi() {
 }
 
 output_root=$1
-build_abi arm64-v8a arm64 aarch64-linux-android
-build_abi x86_64 amd64 x86_64-linux-android
+IFS=, read -ra abis <<< "${AIRIM_ANDROID_ABIS:-arm64-v8a,x86_64}"
+for abi in "${abis[@]}"; do
+    case "$abi" in
+        arm64-v8a) build_abi "$abi" arm64 aarch64-linux-android ;;
+        x86_64) build_abi "$abi" amd64 x86_64-linux-android ;;
+        *) echo "unsupported AirIM Android ABI: $abi" >&2; exit 2 ;;
+    esac
+done

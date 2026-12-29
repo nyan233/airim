@@ -5,10 +5,13 @@ plugins {
 }
 
 val clientDir = layout.projectDirectory.dir("../../..")
-val airimLibraries = layout.buildDirectory.dir("generated/airim/jniLibs")
 val airimAbis = mapOf("android-arm64" to "arm64-v8a", "android-x64" to "x86_64")
 val targetPlatforms = providers.gradleProperty("target-platform").orNull?.split(",")
 val splitPerAbi = providers.gradleProperty("split-per-abi").orNull.toBoolean()
+val nativeAbis = targetPlatforms?.mapNotNull(airimAbis::get)?.distinct() ?: airimAbis.values
+// Keep old libraries out of the next APK when switching target architectures.
+val airimLibraries = layout.buildDirectory.dir("generated/airim/${nativeAbis.joinToString("-")}/jniLibs")
+val compressApk = providers.environmentVariable("AIRIM_COMPRESS_APK").orNull
 
 abstract class BuildAirimNative : Exec() {
     @get:OutputDirectory
@@ -29,23 +32,17 @@ android {
         applicationId = "io.airim.airimDesktop"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
+        require(nativeAbis.isNotEmpty()) { "AirIM requires android-arm64 or android-x64" }
         // Flutter configures splits. AGP rejects using ndk.abiFilters alongside them.
         if (splitPerAbi) {
             require(targetPlatforms?.all { it in airimAbis } == true) {
-                "AirIM APK splits require --target-platform=android-arm64,android-x64"
+                "AirIM APK splits support android-arm64 and android-x64 only"
             }
         } else {
-            val abis = targetPlatforms?.mapNotNull(airimAbis::get) ?: airimAbis.values
-            require(abis.isNotEmpty()) { "AirIM requires android-arm64 or android-x64" }
-            ndk.abiFilters.addAll(abis)
+            ndk.abiFilters.addAll(nativeAbis)
         }
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-    }
-
-    // A smaller download costs an extra extracted copy of the native libraries on device.
-    if (providers.environmentVariable("AIRIM_COMPRESS_APK").orNull == "1") {
-        packaging.jniLibs.useLegacyPackaging = true
     }
 
     buildTypes {
@@ -78,6 +75,7 @@ val buildAirimNative by tasks.registering(BuildAirimNative::class) {
     doNotTrackState("The Go compiler manages incremental builds")
     outputDirectory.set(airimLibraries)
     workingDir = clientDir.asFile
+    environment("AIRIM_ANDROID_ABIS", nativeAbis.joinToString(","))
     doFirst {
         environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
     }
@@ -92,6 +90,10 @@ val buildAirimNative by tasks.registering(BuildAirimNative::class) {
 }
 
 androidComponents.onVariants { variant ->
+    // Compressed APKs save download space and extract native libraries at install time.
+    if (variant.buildType == "release" || compressApk != null) {
+        variant.packaging.jniLibs.useLegacyPackaging.set(compressApk != "0")
+    }
     variant.sources.jniLibs?.addGeneratedSourceDirectory(
         buildAirimNative,
         BuildAirimNative::outputDirectory,

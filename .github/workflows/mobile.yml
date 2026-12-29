@@ -5,6 +5,11 @@ on:
   pull_request:
     paths: ['client/**', 'pb/**', 'infra/**', 'service/**', '.github/workflows/mobile.yml']
   workflow_dispatch:
+    inputs:
+      include_x86_64:
+        description: Also build the x86_64 emulator APK
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,18 +50,28 @@ jobs:
         working-directory: client/desktop
       - run: flutter test
         working-directory: client/desktop
-      - run: bash client/desktop/tool/build_android.sh
-      - name: Check APK architectures and native libraries
+      - run: bash client/desktop/tool/build_android.sh ${{ inputs.include_x86_64 && '--all-abis' || '' }}
+      - name: Check APK architectures and compressed native libraries
         working-directory: client/desktop/build/app/outputs/flutter-apk
+        env:
+          APK_ABIS: ${{ inputs.include_x86_64 && 'arm64-v8a,x86_64' || 'arm64-v8a' }}
         run: |
           python3 - <<'PY'
-          from zipfile import ZipFile
-          for abi in ("arm64-v8a", "x86_64"):
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+          abis = os.environ["APK_ABIS"].split(",")
+          expected = {f"app-{abi}-release.apk" for abi in abis}
+          actual = {path.name for path in Path(".").glob("app-*-release.apk")}
+          assert actual == expected, (actual, expected)
+          for abi in abis:
               with ZipFile(f"app-{abi}-release.apk") as apk:
                   libs = {path for path in apk.namelist() if path.startswith("lib/") and path.endswith(".so")}
                   assert {path.split("/")[1] for path in libs} == {abi}, libs
                   for name in ("libairim.so", "libflutter.so", "libapp.so"):
                       assert f"lib/{abi}/{name}" in libs, (abi, name)
+                  for path in libs:
+                      assert apk.getinfo(path).compress_type == ZIP_DEFLATED, path
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -64,6 +79,7 @@ jobs:
           path: client/desktop/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: inputs.include_x86_64
         with:
           name: airim-android-x86_64
           path: client/desktop/build/app/outputs/flutter-apk/app-x86_64-release.apk

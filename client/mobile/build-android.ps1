@@ -11,16 +11,20 @@ $env:CGO_ENABLED = '1'
 $env:GOOS = 'android'
 $env:GOFLAGS = (($env:GOFLAGS, '-buildvcs=false' | Where-Object { $_ }) -join ' ')
 
-foreach ($Target in @(
-  @{ Abi = 'arm64-v8a'; Arch = 'arm64'; Compiler = 'aarch64-linux-android24-clang.cmd' },
-  @{ Abi = 'x86_64'; Arch = 'amd64'; Compiler = 'x86_64-linux-android24-clang.cmd' }
-)) {
+$Targets = @{
+  'arm64-v8a' = @{ Arch = 'arm64'; Compiler = 'aarch64-linux-android24-clang.cmd' }
+  'x86_64' = @{ Arch = 'amd64'; Compiler = 'x86_64-linux-android24-clang.cmd' }
+}
+$Abis = if ($env:AIRIM_ANDROID_ABIS) { $env:AIRIM_ANDROID_ABIS -split ',' } else { 'arm64-v8a', 'x86_64' }
+foreach ($Abi in $Abis) {
+  $Target = $Targets[$Abi]
+  if (-not $Target) { throw "Unsupported AirIM Android ABI: $Abi" }
   $Compiler = Join-Path $Toolchain $Target.Compiler
   if (-not (Test-Path $Compiler)) { throw "Android compiler not found: $Compiler" }
-  $Destination = Join-Path $OutputDir $Target.Abi
+  $Destination = Join-Path $OutputDir $Abi
   New-Item -ItemType Directory -Path $Destination -Force | Out-Null
   $env:GOARCH = $Target.Arch
   $env:CC = $Compiler
   go -C $Client build -buildmode=c-shared '-ldflags=-extldflags=-Wl,-z,max-page-size=16384' -o (Join-Path $Destination 'libairim.so') ./cmd/airim-c
-  if ($LASTEXITCODE -ne 0) { throw "Go Android core build failed for $($Target.Abi)." }
+  if ($LASTEXITCODE -ne 0) { throw "Go Android core build failed for $Abi." }
 }
