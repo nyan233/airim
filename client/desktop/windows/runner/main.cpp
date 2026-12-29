@@ -38,6 +38,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  // window_manager can post WM_QUIT without destroying the window first.
+  // OnDestroy clears the controller before teardown sends more window messages.
+  window.Destroy();
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
