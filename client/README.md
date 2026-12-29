@@ -201,6 +201,7 @@ bash tool/build_macos.sh --dart-define-from-file=../../.env/airim-native.json
 | `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
 | `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
+| `runtime/SetRealtimeMode` | `airim.client.RuntimeRealtimeMode` | `google.protobuf.Empty` |
 | `runtime/SetProxy`、`runtime/TestProxy` | `airim.client.RuntimeProxy` | `google.protobuf.Empty` |
 | `runtime/ProxyAvatar`、`runtime/PublicImage` | `airim.client.RuntimeAvatarRequest` | `airim.client.RuntimeAvatarResponse` |
 
@@ -277,7 +278,7 @@ bash client/mobile/build-ios.sh /tmp/airim-ios
 - Android 使用 NDK，直接运行原生库构建脚本会在 `arm64-v8a/` 和 `x86_64/` 下生成面向 API 24 及以上的 `libairim.so` 和 `libairim.h`。将对应架构的共享库放入宿主 Android 模块的 `src/main/jniLibs/<ABI>/`，通过 `DynamicLibrary.open('libairim.so')` 加载。Flutter 发布脚本默认只构建 ARM64 压缩 APK。模拟器、双架构分包和通用包见[移动端打包说明](mobile/README.md#android)。
 - iOS 在安装了 Xcode 的 macOS 上生成 iOS 13 及以上的真机 arm64 静态库 `libairim.a` 和 `libairim.h`。将静态库和 CoreFoundation 链接到宿主应用，并保留 `AirimOpen`、`AirimOpenWithState`、`AirimAckState`、`AirimCall`、`AirimNextEvent`、`AirimClose`、`AirimFree` 这些 C 符号后使用 `DynamicLibrary.process()`。可通过链接器的 `-u _AirimOpen` 等选项保留符号，Mach-O 符号名有前导下划线。该脚本面向真机。
 
-Flutter 在应用私有目录管理设备数据库。FFI 的阻塞调用适合放在后台 isolate，应用可通过 `runtime/SetActive` 传递前后台状态。
+Flutter 在应用私有目录管理设备数据库。FFI 的阻塞调用适合放在后台 isolate，宿主通过 `runtime/SetRealtimeMode` 切换前台、后台连接和挂起。通知触发与各端驻留规则见[系统通知](../docs/SYSTEM_NOTIFICATIONS.md)。
 
 ## Flutter 桌面客户端
 
