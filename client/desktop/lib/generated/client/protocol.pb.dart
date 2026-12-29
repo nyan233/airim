@@ -1838,6 +1838,157 @@ class UploadAvatarRequest extends $pb.GeneratedMessage {
   void clearData() => $_clearField(1);
 }
 
+/// Local to one native host. Only completed parts are durable on resume.
+class UploadControl extends $pb.GeneratedMessage {
+  factory UploadControl({
+    $core.String? sessionToken,
+    $core.String? requestId,
+    $core.bool? cancel,
+  }) {
+    final result = UploadControl._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (requestId != null) result.requestId = requestId;
+    if (cancel != null) result.cancel = cancel;
+    return result;
+  }
+
+  UploadControl._();
+
+  factory UploadControl.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadControl()..mergeFromBuffer(data, registry);
+  factory UploadControl.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadControl()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UploadControl',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: UploadControl.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'requestId')
+    ..aOB(3, _omitFieldNames ? '' : 'cancel')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadControl clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadControl copyWith(void Function(UploadControl) updates) =>
+      super.copyWith((message) => updates(message as UploadControl))
+          as UploadControl;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use UploadControl() / UploadControl.new instead')
+  static UploadControl create() => UploadControl._();
+  static $pb.GeneratedMessage $_createMessage() => UploadControl._();
+  @$core.override
+  UploadControl createEmptyInstance() => UploadControl._();
+  @$core.pragma('dart2js:noInline')
+  static UploadControl getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<UploadControl>(
+          UploadControl.$_createMessage);
+  static UploadControl? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get requestId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set requestId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRequestId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRequestId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get cancel => $_getBF(2);
+  @$pb.TagNumber(3)
+  set cancel($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCancel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCancel() => $_clearField(3);
+}
+
+class UploadProgress extends $pb.GeneratedMessage {
+  factory UploadProgress({
+    $fixnum.Int64? transferredBytes,
+    $fixnum.Int64? totalBytes,
+  }) {
+    final result = UploadProgress._();
+    if (transferredBytes != null) result.transferredBytes = transferredBytes;
+    if (totalBytes != null) result.totalBytes = totalBytes;
+    return result;
+  }
+
+  UploadProgress._();
+
+  factory UploadProgress.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadProgress()..mergeFromBuffer(data, registry);
+  factory UploadProgress.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UploadProgress()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UploadProgress',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: UploadProgress.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'transferredBytes')
+    ..aInt64(2, _omitFieldNames ? '' : 'totalBytes')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadProgress clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UploadProgress copyWith(void Function(UploadProgress) updates) =>
+      super.copyWith((message) => updates(message as UploadProgress))
+          as UploadProgress;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use UploadProgress() / UploadProgress.new instead')
+  static UploadProgress create() => UploadProgress._();
+  static $pb.GeneratedMessage $_createMessage() => UploadProgress._();
+  @$core.override
+  UploadProgress createEmptyInstance() => UploadProgress._();
+  @$core.pragma('dart2js:noInline')
+  static UploadProgress getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<UploadProgress>(
+          UploadProgress.$_createMessage);
+  static UploadProgress? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get transferredBytes => $_getI64(0);
+  @$pb.TagNumber(1)
+  set transferredBytes($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTransferredBytes() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTransferredBytes() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get totalBytes => $_getI64(1);
+  @$pb.TagNumber(2)
+  set totalBytes($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTotalBytes() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTotalBytes() => $_clearField(2);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

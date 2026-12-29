@@ -114,3 +114,14 @@ message MediaChunkResponse { bytes data = 1; }
 // <= 500 frames and canvas width * height * frame count <= 32 * 1024 * 1024.
 // MIME is detected from the bytes; GIF frames, timing and looping are preserved.
 message UploadAvatarRequest { bytes data = 1; }
+
+// Local to one native host. Only completed parts are durable on resume.
+message UploadControl {
+  string session_token = 1;
+  string request_id = 2;
+  bool cancel = 3;
+}
+message UploadProgress {
+  int64 transferred_bytes = 1;
+  int64 total_bytes = 2;
+}

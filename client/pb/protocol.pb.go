@@ -1362,6 +1362,119 @@ func (x *UploadAvatarRequest) GetData() []byte {
 	return nil
 }
 
+// Local to one native host. Only completed parts are durable on resume.
+type UploadControl struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken  string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	RequestId     string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Cancel        bool                   `protobuf:"varint,3,opt,name=cancel,proto3" json:"cancel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadControl) Reset() {
+	*x = UploadControl{}
+	mi := &file_client_protocol_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadControl) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadControl) ProtoMessage() {}
+
+func (x *UploadControl) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadControl.ProtoReflect.Descriptor instead.
+func (*UploadControl) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UploadControl) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *UploadControl) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *UploadControl) GetCancel() bool {
+	if x != nil {
+		return x.Cancel
+	}
+	return false
+}
+
+type UploadProgress struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TransferredBytes int64                  `protobuf:"varint,1,opt,name=transferred_bytes,json=transferredBytes,proto3" json:"transferred_bytes,omitempty"`
+	TotalBytes       int64                  `protobuf:"varint,2,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UploadProgress) Reset() {
+	*x = UploadProgress{}
+	mi := &file_client_protocol_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadProgress) ProtoMessage() {}
+
+func (x *UploadProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_client_protocol_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadProgress.ProtoReflect.Descriptor instead.
+func (*UploadProgress) Descriptor() ([]byte, []int) {
+	return file_client_protocol_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UploadProgress) GetTransferredBytes() int64 {
+	if x != nil {
+		return x.TransferredBytes
+	}
+	return 0
+}
+
+func (x *UploadProgress) GetTotalBytes() int64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
 var File_client_protocol_proto protoreflect.FileDescriptor
 
 const file_client_protocol_proto_rawDesc = "" +
@@ -1463,7 +1576,16 @@ const file_client_protocol_proto_rawDesc = "" +
 	"\x12MediaChunkResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\")\n" +
 	"\x13UploadAvatarRequest\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04dataB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"\x04data\x18\x01 \x01(\fR\x04data\"k\n" +
+	"\rUploadControl\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12\x16\n" +
+	"\x06cancel\x18\x03 \x01(\bR\x06cancel\"^\n" +
+	"\x0eUploadProgress\x12+\n" +
+	"\x11transferred_bytes\x18\x01 \x01(\x03R\x10transferredBytes\x12\x1f\n" +
+	"\vtotal_bytes\x18\x02 \x01(\x03R\n" +
+	"totalBytesB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_protocol_proto_rawDescOnce sync.Once
@@ -1477,7 +1599,7 @@ func file_client_protocol_proto_rawDescGZIP() []byte {
 	return file_client_protocol_proto_rawDescData
 }
 
-var file_client_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_client_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_client_protocol_proto_goTypes = []any{
 	(*InvokeRequest)(nil),             // 0: airim.client.InvokeRequest
 	(*InvokeResponse)(nil),            // 1: airim.client.InvokeResponse
@@ -1501,24 +1623,26 @@ var file_client_protocol_proto_goTypes = []any{
 	(*MediaChunkRequest)(nil),         // 19: airim.client.MediaChunkRequest
 	(*MediaChunkResponse)(nil),        // 20: airim.client.MediaChunkResponse
 	(*UploadAvatarRequest)(nil),       // 21: airim.client.UploadAvatarRequest
-	(*anypb.Any)(nil),                 // 22: google.protobuf.Any
-	(*key.Bundle)(nil),                // 23: airim.key.Bundle
+	(*UploadControl)(nil),             // 22: airim.client.UploadControl
+	(*UploadProgress)(nil),            // 23: airim.client.UploadProgress
+	(*anypb.Any)(nil),                 // 24: google.protobuf.Any
+	(*key.Bundle)(nil),                // 25: airim.key.Bundle
 }
 var file_client_protocol_proto_depIdxs = []int32{
-	22, // 0: airim.client.InvokeRequest.request:type_name -> google.protobuf.Any
-	22, // 1: airim.client.InvokeResponse.response:type_name -> google.protobuf.Any
+	24, // 0: airim.client.InvokeRequest.request:type_name -> google.protobuf.Any
+	24, // 1: airim.client.InvokeResponse.response:type_name -> google.protobuf.Any
 	2,  // 2: airim.client.InvokeResponse.error:type_name -> airim.client.ServiceError
 	3,  // 3: airim.client.BuildPublishRequest.keys:type_name -> airim.client.DeviceKeys
-	23, // 4: airim.client.VerifyBundleRequest.bundle:type_name -> airim.key.Bundle
+	25, // 4: airim.client.VerifyBundleRequest.bundle:type_name -> airim.key.Bundle
 	3,  // 5: airim.client.ExchangeRequest.keys:type_name -> airim.client.DeviceKeys
 	6,  // 6: airim.client.ExchangeRequest.peer:type_name -> airim.client.VerifyBundleRequest
 	3,  // 7: airim.client.SealTextRequest.keys:type_name -> airim.client.DeviceKeys
-	23, // 8: airim.client.SealTextRequest.sender:type_name -> airim.key.Bundle
-	23, // 9: airim.client.SealTextRequest.recipients:type_name -> airim.key.Bundle
-	23, // 10: airim.client.SealedEnvelope.sender:type_name -> airim.key.Bundle
+	25, // 8: airim.client.SealTextRequest.sender:type_name -> airim.key.Bundle
+	25, // 9: airim.client.SealTextRequest.recipients:type_name -> airim.key.Bundle
+	25, // 10: airim.client.SealedEnvelope.sender:type_name -> airim.key.Bundle
 	11, // 11: airim.client.SealedText.envelopes:type_name -> airim.client.SealedEnvelope
 	3,  // 12: airim.client.OpenTextRequest.keys:type_name -> airim.client.DeviceKeys
-	23, // 13: airim.client.OpenTextRequest.local:type_name -> airim.key.Bundle
+	25, // 13: airim.client.OpenTextRequest.local:type_name -> airim.key.Bundle
 	11, // 14: airim.client.OpenTextRequest.envelope:type_name -> airim.client.SealedEnvelope
 	18, // 15: airim.client.MediaChunkRequest.key:type_name -> airim.client.MediaKey
 	16, // [16:16] is the sub-list for method output_type
@@ -1543,7 +1667,7 @@ func file_client_protocol_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_client_protocol_proto_rawDesc), len(file_client_protocol_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
