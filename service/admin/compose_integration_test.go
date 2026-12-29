@@ -168,6 +168,43 @@ func TestComposeAdminWeb(t *testing.T) {
 	}
 }
 
+// Exercise the persistent request claim without registering a target or
+// dispatching to a real client in the integration environment.
+func checkPushTests(t *testing.T, admin gateway, root, reader string, uid int64) {
+	t.Helper()
+	devices := &pb.PushTestDevicesResponse{}
+	ok(t, admin, "admin/ListPushTestDevices", &pb.ListPushTestDevicesRequest{SessionToken: reader, UserId: uid}, devices)
+	if devices.CanTest {
+		t.Fatal("read-only user can send test pushes")
+	}
+	send := &pb.SendPushTestRequest{
+		SessionToken: reader, UserId: uid, DeviceId: "d_" + strings.Repeat("0", 32),
+		RequestId: "7f2a6c" + strings.Repeat("1", 26), Reason: "exercise skipped device",
+	}
+	rejected(t, admin, "admin/SendPushTest", send, &pb.PushTestResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
+	send.SessionToken = root
+	first := &pb.PushTestResponse{}
+	ok(t, admin, "admin/SendPushTest", send, first)
+	if first.GetTest().GetStage() != "SKIPPED" || first.Test.TestCode != "7F2A6C" || first.Test.TestId == "" {
+		t.Fatal("unregistered target was not skipped")
+	}
+	replay := &pb.PushTestResponse{}
+	ok(t, admin, "admin/SendPushTest", send, replay)
+	if replay.GetTest().GetTestId() != first.Test.TestId {
+		t.Fatal("request replay created another test")
+	}
+	send.Reason = "different purpose"
+	rejected(t, admin, "admin/SendPushTest", send, &pb.PushTestResponse{}, "admin", int32(pb.ErrorCode_ADMIN_CONFLICT))
+	get := &pb.GetPushTestRequest{SessionToken: reader, RequestId: send.RequestId}
+	rejected(t, admin, "admin/GetPushTest", get, &pb.PushTestResponse{}, "admin", int32(pb.ErrorCode_ADMIN_NOT_FOUND))
+	get.SessionToken = root
+	record := &pb.PushTestResponse{}
+	ok(t, admin, "admin/GetPushTest", get, record)
+	if record.GetTest().GetTestId() != first.Test.TestId || record.Test.Detail == "" {
+		t.Fatal("missing stored test result")
+	}
+}
+
 func TestComposeAdminManagement(t *testing.T) {
 	admin := endpoint(t, "AIRIM_TEST_ADMIN_URL")
 	business := endpoint(t, "AIRIM_TEST_GATEWAY_URL")
@@ -299,7 +336,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	rejected(t, admin, "admin/ListInvitationCodes", listInvitations, &pb.InvitationCodesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 
 	role := &pb.PutRoleRequest{SessionToken: rootToken, Reason: "integration test role",
-		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read", "admin.cronjob.read"}},
+		Role: &permissionpb.PutRoleRequest{RoleId: "ci_readonly", Name: "CI Reader", Permissions: []string{"admin.users.read", "admin.infra.read", "admin.invitations.read", "admin.cronjob.read", "admin.syspush.read"}},
 	}
 	assigned := &pb.RoleResponse{}
 	ok(t, admin, "admin/PutRole", role, assigned)
@@ -308,6 +345,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	binding := &pb.AccountRoleResponse{}
 	ok(t, admin, "admin/SetAccountRole", &pb.SetAccountRoleRequest{SessionToken: rootToken, AccountId: staffID, RoleId: role.Role.RoleId, Reason: "allow queries"}, binding)
 	checkCronJobs(t, admin, root, staffToken)
+	checkPushTests(t, admin, rootToken, staffToken, im.GetProfile().GetId())
 	users := &pb.UsersResponse{}
 	ok(t, admin, "admin/ListUsers", listUsers, users)
 	rejected(t, admin, "admin/ExecuteSQL", &pb.ExecuteSQLRequest{SessionToken: staffToken, Sql: "SHOW TABLES"}, &pb.ExecuteSQLResponse{}, "admin", int32(pb.ErrorCode_ADMIN_FORBIDDEN))
@@ -439,6 +477,7 @@ func TestComposeAdminManagement(t *testing.T) {
 	role.Role.ExpectedVersion = assigned.Role.Version
 	role.Role.Permissions = []string{"admin.users.read", "admin.monitor.admin", "admin.infra.logs.read"}
 	ok(t, admin, "admin/PutRole", role, assigned)
+	rejected(t, admin, "admin/ListPushTestDevices", &pb.ListPushTestDevicesRequest{SessionToken: staffToken, UserId: im.Profile.Id}, &pb.PushTestDevicesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/QueryRequestTrace", trace, &pb.TraceResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))
 	rejected(t, admin, "admin/QueryLogs", logs, &pb.QueryLogsResponse{}, "admin", int32(pb.ErrorCode_ADMIN_INVALID_ARGUMENT))
 	rejected(t, admin, "admin/ListRequestTraces", recent, &pb.ListRequestTracesResponse{}, "permission", int32(permissionpb.ErrorCode_PERMISSION_DENIED))

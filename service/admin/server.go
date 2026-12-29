@@ -74,6 +74,15 @@ func NewFromEnv(ctx context.Context) (_ *Server, err error) {
 			token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, account_version INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS admin_sessions_account ON admin_sessions(account_id, expires_at)`,
+		`CREATE TABLE IF NOT EXISTS admin_push_tests (
+			id INTEGER PRIMARY KEY AUTO_INCREMENT, admin_id INTEGER NOT NULL, request_id TEXT NOT NULL,
+			test_id TEXT NOT NULL, user_id INTEGER NOT NULL, device_id TEXT NOT NULL, reason TEXT NOT NULL,
+			created_at_ms INTEGER NOT NULL, expires_at_ms INTEGER NOT NULL, operator_window INTEGER NOT NULL,
+			device_window INTEGER NOT NULL, result BLOB NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS admin_push_request ON admin_push_tests(admin_id, request_id)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS admin_push_operator_limit ON admin_push_tests(admin_id, operator_window)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS admin_push_device_limit ON admin_push_tests(device_id, device_window)`,
 	); err != nil {
 		return nil, err
 	}

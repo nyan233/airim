@@ -16,6 +16,8 @@
 | 管理员账号 | `CreateAccount`、`ListAccounts`、`SetAccountDisabled` | root |
 | IM 用户 | `GetUser`、`ListUsers` | `admin.users.read` |
 | IM 用户修改 | `UpdateUser` | `admin.users.write` |
+| 查询系统推送测试 | `ListPushTestDevices`、`GetPushTest` | `admin.users.read` 和 `admin.syspush.read` |
+| 单设备测试通知 | `SendPushTest` | 查询权限及 `admin.syspush.test` |
 | 注册邀请码查询 | `ListInvitationCodes` | `admin.invitations.read` |
 | 注册邀请码管理 | `GenerateInvitationCodes`、`DisableInvitationCode` | `admin.invitations.write` |
 | 角色查询 | `GetRole`、`ListRoles`、`GetAccountRole` | `admin.roles.read` |
@@ -41,6 +43,12 @@ IM 用户注册需要管理员生成的一次性邀请码。管理台可以单�
 配置以 `service/name` 标识，限端口登记表中已有服务。先读取 `version`，写入时提交 `expected_version`、JSON 文档与变更原因。版本冲突后可重新读取。写操作的审计日志记录管理员 ID、目标和原因。
 
 限流以 `service/method` 标识，按接口对各已验证 IM 用户或匿名来源 IP 分别计数。目录显示接口的服务类型、可见性、默认与当前的速率和突发容量。只有外部业务接口可以覆盖限流。修改或恢复默认时提交读取时的 `version` 和变更原因。版本冲突后重新读取接口配置。
+
+## 系统推送测试
+
+在管理台「系统运维 → 系统推送测试」选择一个用户和一台设备。请求 ID 为浏览器随机生成的 16 字节小写十六进制串，前六位转大写作为预览编号。服务端生成独立测试 ID，并在分发前写入 `admin_push_tests`。同一管理员重复提交同一请求 ID 会返回原测试，更改目标或原因会被拒绝。数据库唯一索引限制每位管理员每个自然秒一次，同一设备每个固定五秒窗口一次。
+
+在线设备经 MQTT 接收独立的 `syspush.test` 事件。只有确认离线、远程推送已启用（`AIRIM_SYSPUSH_ENABLED=1`）且存在有效绑定时才写入 `syspush.push.v1`。请求超时后用原请求 ID 查询。管理员只能查看自己发起的记录。查询会核对 MQ 位置、订阅和事件 ID，拥有 `admin.infra.logs.read` 且能匹配发送日志时还会显示 FCM 请求次数和最近一次结果。真机展示与点击请按[验证流程](../../docs/SYSTEM_NOTIFICATIONS.md#72-结果与真机验证)核对。
 
 ## 可观测性
 
