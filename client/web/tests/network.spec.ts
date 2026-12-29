@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws'
 import { NotificationSchema } from '../src/generated/infra/mqtt/api_pb'
 import { request } from '../src/core/client'
 import { objectOrigin } from '../src/core/transfer'
-import { message } from '../src/generated/message/api_pb'
+import { message, type NotificationHint, NotificationHintSchema } from '../src/generated/message/api_pb'
 
 test('头像上传按网页来源选择唯一的对象地址，区分内网、公网和端口', () => {
   const lan = 'https://192.0.2.1:9443'
@@ -59,6 +59,9 @@ test('Web 核心通过 WebSocket 订阅、接收群通知并在断线后重新�
   const token = randomBytes(32).toString('hex')
   let subscriptions = 0
   let groupLists = 0
+  const revoked: number[] = []
+  const pulls: number[] = []
+  const confirms: number[] = []
   broker.on('connection', (ws) => {
     const packets = parser()
     ws.on('message', (bytes: Buffer) => packets.parse(bytes))
@@ -90,8 +93,24 @@ test('Web 核心通过 WebSocket 订阅、接收群通知并在断线后重新�
         },
       })
     }
+    if (request.url().endsWith('/user/GetProfile')) {
+      expect(request.headers().im_session_id).toBeUndefined()
+      expect(request.postDataJSON()).toEqual({ user_id: 9 })
+      return route.fulfill({ json: { profile: { id: 9 } } })
+    }
     expect(request.headers().im_session_id === token && !request.postData()?.includes(token)).toBe(true)
     if (request.url().endsWith('/group/ListMyGroups')) groupLists++
+    if (request.url().endsWith('/message/ConfirmSync')) {
+      const { synced_through } = request.postDataJSON()
+      confirms.push(synced_through)
+      return route.fulfill({ json: { synced_through } })
+    }
+    if (request.url().endsWith('/message/Sync')) pulls.push(request.postDataJSON().after)
+    if (request.url().endsWith('/message/CheckStatus')) {
+      const ids: number[] = request.postDataJSON().msg_ids
+      revoked.push(...ids)
+      return route.fulfill({ json: { messages: ids.map((msg_id) => ({ msg_id, revoked_at_ms: 42 })) } })
+    }
     await route.fulfill({ json: {} })
   })
   try {
@@ -122,6 +141,55 @@ test('Web 核心通过 WebSocket 订阅、接收群通知并在断线后重新�
       }),
     )
     await expect.poll(() => groupLists).toBeGreaterThan(initial)
+    let packetId = 8
+    const push = (eventType: string, hint: NotificationHint) => {
+      const notification = create(NotificationSchema, {
+        eventType,
+        schemaVersion: 1,
+        payload: toBinary(NotificationHintSchema, hint),
+      })
+      client.send(
+        generate({
+          cmd: 'publish',
+          topic,
+          qos: 1,
+          messageId: packetId++,
+          dup: false,
+          retain: false,
+          payload: Buffer.from(toBinary(NotificationSchema, notification)),
+        }),
+      )
+    }
+    const full = create(NotificationHintSchema, {
+      updates: [
+        {
+          peerId: 9n,
+          conversationId: 4n,
+          lastMsgId: 2n,
+          entries: [1n, 2n].map((msgId) => ({
+            msgId,
+            senderId: 9n,
+            sentAtMs: 1000n,
+            kind: 1,
+            content: { body: { case: 'text' as const, value: { text: 'MQTT正文' + msgId } } },
+          })),
+        },
+      ],
+    })
+    push('message.new', full)
+    push('message.new', full)
+    const preview = page.getByRole('button', { name: /用户 9/ })
+    await expect(preview).toContainText('MQTT正文2')
+    expect(pulls).toEqual([])
+    expect(confirms).toEqual([])
+    // Keep both revocations despite a delayed duplicate and a legacy hint.
+    for (const msgId of [1n, 2n]) push('message.revoked', create(NotificationHintSchema, { peerId: 9n, msgId }))
+    push('message.new', full)
+    push('message.new', create(NotificationHintSchema, { peerId: 9n, msgId: 3n }))
+    await expect.poll(() => revoked).toEqual([1, 2])
+    await expect.poll(() => pulls).toEqual([2])
+    expect(confirms).toEqual([2])
+    await expect(preview).not.toContainText('MQTT正文')
     client.terminate()
     await expect.poll(() => subscriptions, { timeout: 10000 }).toBe(2)
     await expect(page.locator('.connection')).toContainText('实时连接已建立')

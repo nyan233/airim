@@ -86,3 +86,5 @@ npm test
 | me.jpg | [Long Chung](https://unsplash.com/photos/HlGWFvZOJWY) |
 | ke.jpg | [Ali HSFT](https://unsplash.com/photos/ZSn5AoTociY) |
 | zhou.jpg | [Ras Jayamaha](https://unsplash.com/photos/Sco_jnyNeU8) |
+
+[正文推送联调](tests/push.spec.ts) 用私聊和群聊验证实时收件、回读次数及离线撤回恢复。用同样的方式提供独立网关和两枚新邀请码，设置 `AIRIM_TEST_PUSH=1`，运行 `npm test -- tests/push.spec.ts`。该用例会创建账号和群并收发、撤回消息，无需对象存储。

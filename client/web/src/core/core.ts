@@ -19,7 +19,17 @@ import {
 } from '../generated/client/runtime_pb'
 import { contact, State, type Contact } from '../generated/contact/api_pb'
 import { group } from '../generated/group/api_pb'
-import { ErrorCode as MessageError, Kind, message, NotificationHintSchema, type Entry } from '../generated/message/api_pb'
+import {
+  ErrorCode as MessageError,
+  Kind,
+  message,
+  NotificationHintSchema,
+  ReadStateSchema,
+  type Conversation,
+  type Entry,
+  type EntryStatus,
+  type ReadState,
+} from '../generated/message/api_pb'
 import { ServiceErrorSchema } from '../generated/client/protocol_pb'
 import { user } from '../generated/user/api_pb'
 import { request, RpcError } from './client'
@@ -27,8 +37,31 @@ import { hex, subscribe } from './network'
 import { persist, type Resume } from './vault'
 
 type Target = { peerId?: bigint; groupId?: string }
+type Push = {
+  target: Target
+  entries: Entry[]
+  last?: bigint
+  revoked: Set<bigint>
+  read: boolean
+}
 const id = () => hex(crypto.getRandomValues(new Uint8Array(16)))
 const now = () => BigInt(Math.floor(Date.now() / 1000))
+
+function sameRead(a?: ReadState, b?: ReadState) {
+  return a === b || (!!a && !!b && equals(ReadStateSchema, a, b))
+}
+
+function messageIndex(rows: Entry[], id: bigint) {
+  let lo = 0
+  let hi = rows.length
+  if (!hi || rows[hi - 1].msgId < id) return hi
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (rows[mid].msgId < id) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
 
 // The view reads the current state. Only the core mutates messages and durable queues.
 export class Core {
@@ -37,7 +70,7 @@ export class Core {
   readonly signal = this.lifetime.signal
   private readonly save: ReturnType<typeof persist>
   private tail = Promise.resolve()
-  private dirty = new Map<string, { target: Target; check: boolean }>()
+  private dirty = new Map<string, Push>()
   private flush?: ReturnType<typeof setTimeout>
   onChange?: () => void
   onTemporary?: () => void
@@ -134,12 +167,20 @@ export class Core {
         }
         if (eventType.startsWith('message.')) {
           const hint = fromBinary(NotificationHintSchema, payload)
-          const targets: Target[] = hint.updates.length ? hint.updates : [hint]
-          for (const target of targets) {
+          for (const item of hint.updates.length ? hint.updates : [hint]) {
+            const target: Target = item
             if (!target.peerId && !target.groupId) continue
             const key = target.groupId ? 'g:' + target.groupId : String(target.peerId)
-            const check = eventType === 'message.revoked' || !!this.dirty.get(key)?.check
-            this.dirty.set(key, { target, check })
+            const push: Push = this.dirty.get(key) ?? { target, entries: [], revoked: new Set(), read: false }
+            if (eventType === 'message.read' || eventType === 'message.peer_read') push.read = true
+            else {
+              const last = 'lastMsgId' in item ? item.lastMsgId : item.msgId
+              if (push.last === undefined || last > push.last) push.last = last
+              if (eventType === 'message.revoked' && last > 0n) push.revoked.add(last)
+              if (eventType === 'message.new' && push.entries.length + item.entries.length <= 500)
+                push.entries.push(...item.entries)
+            }
+            this.dirty.set(key, push)
           }
           // Merge bursts while waiting for an active sync, without losing a revocation.
           this.flush ??= setTimeout(() => {
@@ -147,7 +188,7 @@ export class Core {
               this.flush = undefined
               const chats = [...this.dirty.values()]
               this.dirty.clear()
-              for (const { target, check } of chats) await this.pull(target, check).catch(this.onError)
+              for (const push of chats) await this.receive(push).catch(this.onError)
             }).catch(this.onError)
           }, 25)
         }
@@ -305,8 +346,7 @@ export class Core {
 
   private merge(chat: ConversationState, entry: Entry) {
     const rows = chat.messages
-    let i = rows.length
-    while (i > 0 && rows[i - 1].msgId >= entry.msgId) i--
+    const i = messageIndex(rows, entry.msgId)
     if (rows[i]?.msgId !== entry.msgId) rows.splice(i, 0, entry)
     else if (!rows[i].revokedAtMs || entry.revokedAtMs) rows[i] = entry
     if (
@@ -314,6 +354,58 @@ export class Core {
       this.state.greetings.some((g) => g.peerId === chat.peerId && entry.sentAtMs >= g.acceptedAtMs)
     )
       this.dismiss(chat.peerId)
+  }
+
+  private mergeDelivered(chat: ConversationState, entries: Entry[]) {
+    if (chat.revocationSeq === undefined && !chat.cursor && !chat.messages.length) chat.revocationSeq = 0n
+    for (const entry of entries) this.merge(chat, entry)
+    let i = messageIndex(chat.messages, chat.cursor + 1n)
+    while (chat.messages[i]?.msgId === chat.cursor + 1n) {
+      chat.cursor++
+      i++
+    }
+  }
+
+  private validPush(chat: ConversationState, entry: Entry, last: bigint) {
+    const { senderId, msgId, clientMsgId, content, kind } = entry
+    if (msgId <= 0n || msgId > last || senderId <= 0n || entry.sentAtMs <= 0n) return false
+    if (senderId !== this.state.ownerId && (clientMsgId || (chat.peerId && senderId !== chat.peerId)))
+      return false
+    if (entry.revokedAtMs) return entry.revokedAtMs > 0n && !content
+    if (kind === Kind.ENCRYPTED) {
+      if (!chat.peerId) return false
+      if (!content) return true
+      if (content.body.case !== 'encrypted') return false
+      const envelopes = content.body.value.envelopes
+      return envelopes.length === 1 && envelopes[0].deviceId === this.state.session?.deviceId
+    }
+    return content?.body.case !== 'encrypted' && (kind === Kind.MULTI_BLOCK || !!content?.body.case)
+  }
+
+  private async receive({ target, entries, last, revoked, read }: Push) {
+    const chat = this.chat(target)
+    const key = { peerId: chat.peerId, groupId: chat.groupId }
+    if (last && last > chat.cursor) {
+      // A revoke can overtake the original push. Leave a gap for the server
+      // tombstone instead of briefly showing the stale content.
+      const incoming = entries.filter(
+        (m) => m.msgId > chat.cursor && !revoked.has(m.msgId) && this.validPush(chat, m, last),
+      )
+      if (incoming.length) {
+        this.mergeDelivered(chat, incoming)
+        await this.save(this.state)
+        this.onChange?.()
+      }
+    }
+    if (last !== undefined && (!last || chat.cursor < last)) await this.syncMessages(chat, key)
+    if (revoked.size) {
+      const unchecked = [...revoked].filter((id) => {
+        const row = chat.messages[messageIndex(chat.messages, id)]
+        return row?.msgId !== id || !row.revokedAtMs
+      })
+      await this.checkRevocations(chat, key, unchecked)
+    }
+    if (read) await this.refreshRead(chat, key)
   }
 
   // The browser has no recipient device keys. Check before clearing the
@@ -352,7 +444,7 @@ export class Core {
       const reply = await this.rpc(message.method.send, { peerId, groupId, clientMsgId, kind, content })
       if (!reply.message || reply.message.msgId <= 0n || reply.message.clientMsgId !== clientMsgId)
         throw new Error('消息确认无效')
-      this.merge(this.chat(pending), reply.message)
+      this.mergeDelivered(this.chat(pending), [reply.message])
     } catch (e) {
       if (!(e instanceof RpcError) || e.expired || !e.definitive) throw e
       rejection = e
@@ -385,7 +477,7 @@ export class Core {
           this.signal.throwIfAborted()
         }
       }
-      const targets: Target[] = []
+      const targets: Conversation[] = []
       let afterConversationId = 0n
       for (;;) {
         const page = await this.rpc(message.method.listConversations, { afterConversationId, limit: 50 })
@@ -413,15 +505,38 @@ export class Core {
     })
   }
 
-  private async pull(key: Target, check = true) {
-    const chat = this.chat(key)
+  private async pull(summary: Conversation) {
+    const chat = this.chat(summary)
     const target = { peerId: chat.peerId, groupId: chat.groupId }
+    await this.syncRevocations(chat, target, summary.latestRevocationSeq)
+    if (chat.cursor !== summary.latestMsgId) await this.syncMessages(chat, target)
+    else await this.confirm(chat, target)
+    await this.refreshRead(chat, target, summary)
+  }
+
+  private async refreshRead(chat: ConversationState, target: Target, summary?: Conversation) {
+    // The list already carries the group's own state. Peer receipts need
+    // the current sharing policy, even when no new message was sent.
+    const read =
+      chat.groupId && summary?.ownRead
+        ? { own: summary.ownRead, peer: undefined }
+        : await this.rpc(message.method.getReadState, target)
+    if (sameRead(chat.ownRead, read.own) && sameRead(chat.peerRead, read.peer)) return
+    chat.ownRead = read.own
+    chat.peerRead = read.peer
+    this.onChange?.()
+  }
+
+  private async confirm(chat: ConversationState, target: Target) {
+    if (chat.confirmedCursor >= chat.cursor) return
+    const ack = await this.rpc(message.method.confirmSync, { ...target, syncedThrough: chat.cursor })
+    if (ack.syncedThrough < chat.cursor) throw new Error('会话确认游标异常')
+    chat.confirmedCursor = chat.cursor
+  }
+
+  private async syncMessages(chat: ConversationState, target: Target) {
     for (;;) {
-      if (chat.confirmedCursor < chat.cursor) {
-        const ack = await this.rpc(message.method.confirmSync, { ...target, syncedThrough: chat.cursor })
-        if (ack.syncedThrough < chat.cursor) throw new Error('会话确认游标异常')
-        chat.confirmedCursor = chat.cursor
-      }
+      await this.confirm(chat, target)
       const page = await this.rpc(message.method.sync, { ...target, after: chat.cursor, limit: 50 })
       if (!page.messages.length && !page.hasMore) break
       let last = chat.cursor
@@ -435,25 +550,71 @@ export class Core {
       await this.save(this.state)
       this.onChange?.()
     }
-    if (check) await this.checkRevocations(chat, target)
-    const read = await this.rpc(message.method.getReadState, target)
-    chat.ownRead = read.own
-    chat.peerRead = read.peer
-    this.onChange?.()
   }
 
-  private async checkRevocations(chat: ConversationState, target: Target) {
-    const ids = chat.messages.filter((m) => !m.revokedAtMs).map((m) => m.msgId)
+  private applyRevocations(chat: ConversationState, changes: EntryStatus[]) {
+    let changed = false
+    for (const status of changes) {
+      if (!status.revokedAtMs) continue
+      const row = chat.messages[messageIndex(chat.messages, status.msgId)]
+      if (row?.msgId !== status.msgId || row.revokedAtMs) continue
+      row.revokedAtMs = status.revokedAtMs
+      row.content = undefined
+      changed = true
+    }
+    if (changed) this.onChange?.()
+  }
+
+  private async checkRevocations(chat: ConversationState, target: Target, ids: bigint[]) {
     for (let i = 0; i < ids.length; i += 100) {
-      const reply = await this.rpc(message.method.checkStatus, { ...target, msgIds: ids.slice(i, i + 100) })
-      for (const status of reply.messages) {
-        if (!status.revokedAtMs) continue
-        const row = chat.messages.find((m) => m.msgId === status.msgId)
-        if (row) {
-          row.revokedAtMs = status.revokedAtMs
-          row.content = undefined
-        }
+      const msgIds = ids.slice(i, i + 100)
+      const { messages } = await this.rpc(message.method.checkStatus, { ...target, msgIds })
+      if (
+        messages.length !== msgIds.length ||
+        messages.some((m, j) => m.msgId !== msgIds[j] || m.revokedAtMs < 0n)
+      )
+        throw new Error('消息状态响应异常')
+      this.applyRevocations(chat, messages)
+    }
+  }
+
+  private async syncRevocations(chat: ConversationState, target: Target, head?: bigint) {
+    if (head !== undefined && head < 0n) throw new Error('撤回序号异常')
+    // A live tab may span a server upgrade. Check its old cache once before
+    // adopting the head. A fresh page has no history or cursor in IndexedDB.
+    if (head === undefined || chat.revocationSeq === undefined || head < chat.revocationSeq) {
+      chat.revocationSeq = head
+      chat.revocationCheckNextId = chat.messages[0]?.msgId ?? 0n
+    }
+    if (chat.revocationCheckNextId) {
+      // Keep the first observed head while resuming an interrupted check.
+      const start = messageIndex(chat.messages, chat.revocationCheckNextId)
+      for (let i = start; i < chat.messages.length; i += 100) {
+        chat.revocationCheckNextId = chat.messages[i].msgId
+        const batch = chat.messages.slice(i, i + 100)
+        const ids = batch.filter((m) => !m.revokedAtMs).map((m) => m.msgId)
+        await this.checkRevocations(chat, target, ids)
       }
+      chat.revocationCheckNextId = 0n
+    }
+    if (head === undefined || chat.revocationSeq === undefined) return
+    let after: bigint = chat.revocationSeq
+    while (after < head) {
+      const { messages } = await this.rpc(message.method.checkStatus, {
+        ...target,
+        afterRevocationSeq: after,
+      })
+      if (
+        !messages.length ||
+        messages.length > 100 ||
+        messages.some(
+          (m, i) => m.revocationSeq !== after + BigInt(i + 1) || m.msgId <= 0n || m.revokedAtMs <= 0n,
+        )
+      )
+        throw new Error('撤回记录不连续')
+      this.applyRevocations(chat, messages)
+      after = messages[messages.length - 1].revocationSeq
+      chat.revocationSeq = after
     }
   }
 }
