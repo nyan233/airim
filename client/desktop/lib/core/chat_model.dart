@@ -149,6 +149,8 @@ class ChatModel extends ChangeNotifier {
   List<FailedSend> failedSends = const [];
   List<contact.Contact> contacts = [];
   List<group.Group> groups = [];
+  bool _groupsLoaded = false;
+  final _fetchingGroupPreferences = <String>{};
   final _groupPhotos = <String, Future<Uint8List>>{};
   final _inviteIds = <(String, String, int), String>{};
   final Map<String, user.Profile> profiles = {};
@@ -412,6 +414,7 @@ class ChatModel extends ChangeNotifier {
           _groupPhotos.remove(g.avatarFileId);
         }
       }
+      _groupsLoaded = true;
       groups = [
         for (final g in allGroups)
           if ((previous[g.groupId]?.revision ?? Int64.ZERO) > g.revision)
@@ -419,6 +422,7 @@ class ChatModel extends ChangeNotifier {
           else
             g,
       ];
+      unawaited(_restoreGroupPreferences(token, List.of(groups)));
       final ids = {
         ...contacts.map((c) => c.peerId),
         ...failedSends
@@ -603,6 +607,8 @@ class ChatModel extends ChangeNotifier {
     invalidateTimeline();
     selected = null;
     contacts = [];
+    _groupsLoaded = false;
+    _fetchingGroupPreferences.clear();
     _groupPhotos.clear();
     _inviteIds.clear();
     groups = [];
@@ -639,9 +645,17 @@ class ChatModel extends ChangeNotifier {
       false;
 
   List<ConversationState> get conversations {
+    final memberships = {
+      for (final g in groups) g.groupId: g.self.joinedRevision,
+    };
     final values = {
       for (final c in state.conversations)
-        conversationKey(c.peerId, c.groupId): c,
+        if (c.groupId.isEmpty ||
+            (!_groupsLoaded && c.joinedRevision == Int64.ZERO) ||
+            (memberships.containsKey(c.groupId) &&
+                (memberships[c.groupId] == Int64.ZERO ||
+                    memberships[c.groupId] == c.joinedRevision)))
+          conversationKey(c.peerId, c.groupId): c,
     };
     for (final p in contacts.where(
       (p) => p.state == contact.State.STATE_ACCEPTED,
@@ -665,6 +679,11 @@ class ChatModel extends ChangeNotifier {
     }
     final failedTimes = <String, Int64>{};
     for (final f in failedSends) {
+      if (f.send.groupId.isNotEmpty &&
+          _groupsLoaded &&
+          !memberships.containsKey(f.send.groupId)) {
+        continue;
+      }
       final key = conversationKey(f.send.peerId, f.send.groupId);
       values.putIfAbsent(
         key,
@@ -1025,6 +1044,8 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> history(ConversationState c) async {
+    final token = state.session.sessionToken;
+    final joined = room(c.groupId)?.self.joinedRevision;
     final current = messages(c);
     final page = await call(
       'message/History',
@@ -1037,6 +1058,8 @@ class ChatModel extends ChangeNotifier {
       msg.PageResponse.fromBuffer,
     );
     final key = conversationKey(c.peerId, c.groupId);
+    _checkSession(token);
+    if (joined != room(c.groupId)?.self.joinedRevision) return;
     _history[key] = [...page.messages, ...?_history[key]];
     await privacy.decrypt(state, c, messages(c));
     historyMore[key] = page.hasMore;
@@ -1044,12 +1067,16 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> revoke(ConversationState c, msg.Entry e) async {
+    final token = state.session.sessionToken;
+    final joined = room(c.groupId)?.self.joinedRevision;
     final result = await call(
       'message/Revoke',
       msg.MessageRequest(peerId: c.peerId, groupId: c.groupId, msgId: e.msgId),
       msg.MessageResponse.fromBuffer,
     );
     final key = conversationKey(c.peerId, c.groupId);
+    _checkSession(token);
+    if (joined != room(c.groupId)?.self.joinedRevision) return;
     _history[key] = [
       ...?_history[key]?.where((m) => m.msgId != e.msgId),
       result.message,

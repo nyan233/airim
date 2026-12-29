@@ -461,7 +461,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                   child: tab == 0
                                       ? ShellConversationList(
                                           hasDraft: (key) =>
-                                              drafts[key]?.text
+                                              drafts[m.draftKey(key)]?.text
                                                   .trim()
                                                   .isNotEmpty ??
                                               false,
@@ -487,7 +487,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                   model: m,
                                   conversation: active,
                                   draftController: drafts.putIfAbsent(
-                                    m.selected!,
+                                    m.draftKey(m.selected!),
                                     ConversationDraftController.new,
                                   ),
                                   onInvite: () => showDialog<void>(

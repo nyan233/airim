@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fixnum/fixnum.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show setEquals, listEquals;
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -377,8 +377,9 @@ class _ConversationPaneState extends State<ConversationPane> {
                   .toList()
             : <Int64>[];
         final page = await model.findMembers(id, q.query);
-        if (!mounted || request != _memberRequest || account != model.myId)
+        if (!mounted || request != _memberRequest || account != model.myId) {
           return;
+        }
         final known = await model.lookupMembers(id, recent);
         final members = {
           for (final p in [...known, ...page.members]) p.userId: p,
@@ -606,7 +607,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     if (activeDraft._disposed) return;
     if (ok) {
       activeDraft._retry = null;
-      if (activeDraft.text == text) {
+      if (activeDraft.text == text &&
+          activeDraft.hasMembers == (parts != null) &&
+          (parts == null || listEquals(parts, activeDraft.nodes()))) {
         activeDraft._mention = null;
         activeDraft.clear();
         if (mounted) setState(() {});

@@ -1,6 +1,45 @@
 part of 'chat_model.dart';
 
 extension GroupSession on ChatModel {
+  String draftKey(String key) {
+    if (!key.startsWith('g:')) return key;
+    final rev = room(key.substring(2))?.self.joinedRevision ?? Int64.ZERO;
+    return rev == Int64.ZERO ? key : '$key:$rev';
+  }
+
+  Future<void> _restoreGroupPreferences(
+    String token,
+    List<group.Group> snapshot,
+  ) async {
+    for (final g in snapshot) {
+      if (disposed || state.session.sessionToken != token) return;
+      final key = 'g:${g.groupId}';
+      if (preferences.containsKey(key) || !_fetchingGroupPreferences.add(key)) {
+        continue;
+      }
+      try {
+        final res = await call(
+          'user/GetConversationPreferences',
+          user.GetConversationPreferencesRequest(
+            sessionToken: token,
+            groupId: g.groupId,
+          ),
+          user.PreferencesResponse.fromBuffer,
+        );
+        if (disposed || state.session.sessionToken != token) return;
+        if (res.hasPreferences() &&
+            room(g.groupId)?.self.joinedRevision == g.self.joinedRevision) {
+          preferences.putIfAbsent(key, () => res.preferences);
+          if (res.preferences.pinned || res.preferences.muted) _notify();
+        }
+      } catch (_) {
+        // Retry missing preferences on the next directory refresh.
+      } finally {
+        _fetchingGroupPreferences.remove(key);
+      }
+    }
+  }
+
   group.Group? room(String id) =>
       groups.where((g) => g.groupId == id).firstOrNull;
 
@@ -139,7 +178,8 @@ extension GroupSession on ChatModel {
 
   List<msg.Entry> mentionsFor(ConversationState c) {
     if (c.groupId.isEmpty) return const [];
-    final self = room(c.groupId)?.self;
+    final info = room(c.groupId);
+    final self = info?.hasSelf() == true ? info!.self : null;
     final joined = self?.joinedRevision ?? c.joinedRevision;
     final head = self?.joinedAfterMsgId ?? c.joinedAfterMsgId;
     if (joined <= Int64.ZERO) return const [];

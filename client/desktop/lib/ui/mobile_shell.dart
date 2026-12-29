@@ -69,7 +69,10 @@ class _MobileChatShellState extends State<MobileChatShell>
           builder: (_) => _MobileConversation(
             model: model,
             conversation: conversation,
-            draft: drafts.putIfAbsent(key, ConversationDraftController.new),
+            draft: drafts.putIfAbsent(
+              model.draftKey(key),
+              ConversationDraftController.new,
+            ),
           ),
         ),
       );
@@ -333,7 +336,8 @@ class _MobileHomeState extends State<_MobileHome> {
     final query = search.text.trim().toLowerCase();
     return switch (tab) {
       0 => ShellConversationList(
-        hasDraft: (key) => widget.drafts[key]?.text.trim().isNotEmpty ?? false,
+        hasDraft: (key) =>
+            widget.drafts[model.draftKey(key)]?.text.trim().isNotEmpty ?? false,
         m: model,
         query: query,
         onOpen: (chat) async {
@@ -558,6 +562,18 @@ class _MobileConversationState extends State<_MobileConversation> {
     builder: (context, _) {
       if (!model.loggedIn) return const SizedBox.shrink();
       final current = conversation;
+      final initial = widget.conversation;
+      if (initial.groupId.isNotEmpty &&
+          initial.joinedRevision.toInt() != 0 &&
+          model.room(initial.groupId)?.self.joinedRevision !=
+              initial.joinedRevision) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+            Navigator.maybePop(context);
+          }
+        });
+        return const SizedBox.shrink();
+      }
       return Scaffold(
         backgroundColor: context.air.chat,
         body: SafeArea(
