@@ -107,12 +107,110 @@ void main() {
     final original = db.initialState();
     expect(() => db.openPaged('https://wrong.example'), throwsStateError);
     expect(db.initialState(), original);
+    inspect.execute(
+      """CREATE TRIGGER interrupt BEFORE INSERT ON message_row
+      WHEN new.msg_id=550 BEGIN SELECT RAISE(ABORT,'simulated storage failure'); END""",
+    );
+    expect(() => db.openPaged(gateway), throwsA(isA<sql.SqliteException>()));
+    expect(
+      inspect.select('SELECT COUNT(*) n FROM message_row').single['n'],
+      512,
+    );
+    expect(
+      inspect.select('SELECT offset FROM import_progress').single['offset'],
+      greaterThan(0),
+    );
+    expect(db.initialState(), original);
+    expect(inspect.userVersion, 0);
+    inspect.execute('DROP TRIGGER interrupt');
     db.close();
     db = DeviceDatabase.open(path);
     inspect.close();
     store = db.openPaged(gateway);
     expect(page().messages.last.msgId, Int64(800));
+    expect(store.summaries(1, -1).$3.single[3], 800);
   });
+  test(
+    'a changed legacy source invalidates staging, invalid bytes cannot activate v2',
+    () {
+      final raw = state(chat(700, [for (var i = 1; i <= 700; i++) entry(i)]));
+      db.save(StateChange(state: raw));
+      expect(() => db.openPaged('wrong'), throwsStateError);
+      final inspect = sql.sqlite3.open('$path.sqlite');
+      try {
+        inspect.execute("""CREATE TRIGGER interrupt BEFORE INSERT ON message_row
+        WHEN new.msg_id=550 BEGIN SELECT RAISE(ABORT,'disk full'); END""");
+        expect(
+          () => db.openPaged(gateway),
+          throwsA(isA<sql.SqliteException>()),
+        );
+        inspect.execute('DROP TRIGGER interrupt');
+        inspect.execute("UPDATE device_state SET snapshot=X'1a80'");
+        expect(() => db.openPaged(gateway), throwsFormatException);
+        expect(inspect.userVersion, 0);
+        db.save(StateChange(state: state(chat(1, [entry(1)]))));
+        store = db.openPaged(gateway);
+        expect(page().messages.single.msgId, Int64.ONE);
+        expect(
+          inspect.select('SELECT count(*) n FROM message_row').single['n'],
+          1,
+        );
+      } finally {
+        inspect.close();
+      }
+    },
+  );
+  test('migration keeps gaps and repairs noncontiguous block tails', () {
+    final c = chat(1000, [
+      entry(1),
+      entry(2),
+      entry(999),
+      entry(1000)..kind = msg.Kind.KIND_MULTI_BLOCK,
+    ]);
+    c.blocks.addAll([
+      msg.Block(msgId: Int64(1000), blockId: Int64.ZERO, type: 'content'),
+      msg.Block(msgId: Int64(1000), blockId: Int64(2), type: 'end'),
+    ]);
+    migrate(c);
+    expect(page().messages.map((e) => e.msgId.toInt()), [999, 1000]);
+    expect(page(999).messages, isEmpty);
+    expect(store.window(1, target, 999, -1, 50, 2048).$2, isTrue);
+    expect(page().blocks.single.blockId, Int64.ZERO);
+    final progress = store.bootstrap().header.conversations.single;
+    expect(progress.cursor, Int64(1000));
+    expect(progress.pendingStreamIds, [Int64(1000)]);
+    expect(progress.hasRevocationSeq(), false);
+  });
+  test(
+    'membership, preview, mention and read projections follow committed changes',
+    () {
+      ConversationState room(int joined) => ConversationState(
+        groupId: 'room',
+        joinedRevision: Int64(joined),
+        cursor: Int64(2),
+      );
+      final one = entry(1)
+        ..content = msg.MessageContent(
+          richText: msg.RichTextContent(
+            mentionRevision: Int64.ONE,
+            nodes: [msg.RichTextNode(mentionUserId: Int64.ONE)],
+          ),
+        );
+      migrate(room(1)..messages.addAll([one, entry(2)]));
+      expect(store.summaries(1, -1).$3.single[4], 1);
+      expect(store.summaries(1, -1).$3.single[9], 1);
+      final old = StoreChat(groupId: 'room', joinedRevision: Int64.ONE);
+      expect(store.candidates(1, old, 0, 2), hasLength(2));
+      expect(store.previews(1, [(0, 'room', 1)]).single, isNotNull);
+      commit(write(room(1)..ownRead = msg.ReadState(readThrough: Int64.ONE)));
+      expect(store.summaries(1, 0).$3.single[3], 1);
+      expect(store.summaries(1, 0).$3.single[4], 0);
+      commit(write(room(2)..messages.add(entry(2))));
+      expect(() => store.window(1, old, 0, -1, 50, 2048), throwsStateError);
+      expect(store.previews(1, [(0, 'room', 1)]).single, isNull);
+      expect(store.summaries(1, 0).$3.single[8], 2);
+    },
+  );
   test(
     '100,103, duplicate ticket, commit rollback, prefix fill, revoke, stale body',
     () {

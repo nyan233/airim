@@ -116,6 +116,10 @@ void _migrate(MessageStore store) {
       }
     }
     if (source.length == 0) header.gatewayEndpoint = store.gateway;
+    if (header.ownerId == Int64.ZERO &&
+        header.session.profile.id > Int64.ZERO) {
+      header.ownerId = header.session.profile.id;
+    }
     if (header.gatewayEndpoint != store.gateway ||
         header.hasSession() && header.ownerId != header.session.profile.id) {
       throw StateError('Legacy account or gateway mismatch');
@@ -220,16 +224,37 @@ void _migrate(MessageStore store) {
                 ((info['n'] as int) != count || (info['last'] ?? 0) != last)) {
               throw StateError('Incomplete chat import');
             }
-            final floor = max(1, chat.firstVisibleMsgId.toInt());
-            store._cover(id, 0, floor, chat.cursor.toInt());
-            for (final r in db.select(
-              'SELECT msg_id FROM message_row WHERE chat_id=? AND msg_id>? ORDER BY msg_id',
-              [id, chat.cursor.toInt()],
-            )) {
-              final n = r['msg_id'] as int;
-              store._cover(id, 0, n, n);
-              store._cover(id, 1, n, n);
-            }
+            // A legacy sync cursor proves delivery, not that the file still
+            // contains every earlier body. Only join consecutive stored IDs.
+            db.execute(
+              '''INSERT INTO coverage(chat_id,delivery,lo,hi)
+              SELECT ?,0,min(msg_id),max(msg_id) FROM (
+                SELECT msg_id,msg_id-row_number() OVER(ORDER BY msg_id) AS span
+                FROM message_row WHERE chat_id=?
+              ) GROUP BY span''',
+              [id, id],
+            );
+            db.execute(
+              '''INSERT INTO coverage(chat_id,delivery,lo,hi)
+              SELECT chat_id,1,max(lo,?+1),hi FROM coverage
+              WHERE chat_id=? AND delivery=0 AND hi>?''',
+              [chat.cursor.toInt(), id, chat.cursor.toInt()],
+            );
+            // An incomplete stream is safe to resume only through its
+            // contiguous prefix. Never let a later "end" hide a missing block.
+            db.execute(
+              '''DELETE FROM message_block AS b WHERE chat_id=? AND
+              (NOT EXISTS(SELECT 1 FROM message_row m WHERE m.chat_id=b.chat_id
+                AND m.msg_id=b.msg_id AND m.kind=? AND m.revoked_at_ms=0)
+              OR (msg_id,block_id) IN (
+                SELECT msg_id,block_id FROM (
+                  SELECT msg_id,block_id,row_number() OVER(PARTITION BY msg_id ORDER BY block_id)-1 AS expected,
+                    min(CASE WHEN ended=1 THEN block_id END) OVER(PARTITION BY msg_id) AS terminal
+                  FROM message_block WHERE chat_id=?
+                ) WHERE block_id<>expected OR block_id>terminal
+              ))''',
+              [id, msg.Kind.KIND_MULTI_BLOCK.value, id],
+            );
             for (final r in db.select(
               '''SELECT m.msg_id FROM message_row m
               WHERE m.chat_id=? AND m.kind=? AND m.revoked_at_ms=0 AND NOT EXISTS(
@@ -238,7 +263,7 @@ void _migrate(MessageStore store) {
             )) {
               chat.pendingStreamIds.add(Int64(r['msg_id'] as int));
             }
-            store._finish(id, chat);
+            store._finish(id, chat, importing: true);
           }
           db.execute('UPDATE import_progress SET offset=? WHERE id=1', [
             offset,
@@ -265,7 +290,12 @@ void _migrate(MessageStore store) {
       save(field.end, done: true);
     }
     store._transaction(() {
-      if (source.fingerprint() != fingerprint) {
+      final currentSize = db
+          .select('SELECT length(snapshot) AS n FROM device_state WHERE id=1')
+          .firstOrNull?['n'];
+      if (size != currentSize ||
+          file != null && file.lengthSync() != source.length ||
+          source.fingerprint() != fingerprint) {
         throw StateError('Legacy state changed during migration');
       }
       db.execute(

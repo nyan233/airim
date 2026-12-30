@@ -161,7 +161,11 @@ void _serve(List<Object?> args) {
     final supports =
         lib.providesSymbol('AirimOpenPaged') &&
         lib.providesSymbol('AirimReplyStore');
-    final store = gateway != null && supports ? db.openPaged(gateway) : null;
+    final store = gateway != null && supports
+        ? db.openPaged(
+            Uri.parse(gateway).toString().replaceFirst(RegExp(r'/+$'), ''),
+          )
+        : null;
     final replyStore = store == null
         ? null
         : lib.lookupFunction<

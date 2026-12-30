@@ -16,6 +16,7 @@ class MessageStore {
     }
     _schema();
     if (!device.paged) _migrate(this);
+    _maintainCounters();
     final row = db
         .select('SELECT header,rev FROM local_device WHERE id=1')
         .single;
@@ -65,6 +66,22 @@ class MessageStore {
     CREATE TABLE IF NOT EXISTS send_queue(
       ordinal INTEGER PRIMARY KEY AUTOINCREMENT,owner INTEGER NOT NULL,peer INTEGER NOT NULL,room TEXT NOT NULL,
       client_id TEXT NOT NULL, data BLOB NOT NULL, UNIQUE(owner,peer,room,client_id));
+    ''');
+  }
+
+  // The import computes counts once per chat. Subsequently even a cursor-only
+  // acknowledgement must be independent of the number of unread messages.
+  void _maintainCounters() {
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS count_received AFTER INSERT ON message_row
+      WHEN new.unread=1 BEGIN
+        UPDATE chat SET unread=unread+1,mentions=mentions+new.mention WHERE id=new.chat_id;
+      END;
+      CREATE TRIGGER IF NOT EXISTS count_changed AFTER UPDATE OF unread,mention ON message_row
+      WHEN old.unread<>new.unread OR old.mention<>new.mention BEGIN
+        UPDATE chat SET unread=unread+new.unread-old.unread,
+          mentions=mentions+new.unread*new.mention-old.unread*old.mention WHERE id=new.chat_id;
+      END;
     ''');
   }
 
@@ -406,30 +423,41 @@ class MessageStore {
     return v;
   }
 
-  void _finish(int id, ConversationState c) {
-    final row = db.select(
-      'SELECT entry_pb FROM message_row WHERE chat_id=? ORDER BY msg_id DESC LIMIT 1',
-      [id],
-    ).firstOrNull;
-    final last = row == null
-        ? null
-        : _preview(msg.Entry.fromBuffer(row['entry_pb'] as Uint8List));
-    db.execute(
-      '''UPDATE chat SET progress=?, version=?, latest=?, activity=?, preview=?,
-      unread=(SELECT count(*) FROM message_row WHERE chat_id=? AND unread=1),
-      mentions=(SELECT count(*) FROM message_row WHERE chat_id=? AND unread=1 AND mention=1)
-      WHERE id=?''',
-      [
-        c.writeToBuffer(),
-        revision + 1,
+  void _finish(
+    int id,
+    ConversationState c, {
+    bool importing = false,
+    bool messagesChanged = true,
+  }) {
+    if (importing) {
+      db.execute(
+        '''UPDATE chat SET
+        unread=(SELECT count(*) FROM message_row WHERE chat_id=? AND unread=1),
+        mentions=(SELECT count(*) FROM message_row WHERE chat_id=? AND unread=1 AND mention=1)
+        WHERE id=?''',
+        [id, id, id],
+      );
+    }
+    db.execute('UPDATE chat SET progress=?,version=? WHERE id=?', [
+      c.writeToBuffer(),
+      revision + 1,
+      id,
+    ]);
+    if (messagesChanged) {
+      final row = db.select(
+        'SELECT entry_pb FROM message_row WHERE chat_id=? ORDER BY msg_id DESC LIMIT 1',
+        [id],
+      ).firstOrNull;
+      final last = row == null
+          ? null
+          : _preview(msg.Entry.fromBuffer(row['entry_pb'] as Uint8List));
+      db.execute('UPDATE chat SET latest=?, activity=?, preview=? WHERE id=?', [
         last?.msgId.toInt() ?? 0,
         last?.sentAtMs.toInt() ?? 0,
         last?.writeToBuffer(),
         id,
-        id,
-        id,
-      ],
-    );
+      ]);
+    }
     db.execute('INSERT OR IGNORE INTO local_change VALUES(?,?,?)', [
       revision + 1,
       c.peerId.toInt(),
@@ -579,7 +607,11 @@ class MessageStore {
             if (b.msgId >= c.firstVisibleMsgId) _block(id, b);
           }
           if (c.ownRead != previous.ownRead) _readUpdate(id, c);
-          _finish(id, c);
+          _finish(
+            id,
+            c,
+            messagesChanged: rows.isNotEmpty || request.revocations.isNotEmpty,
+          );
           reply.progress.add(c);
         }
         db.execute('DELETE FROM local_change WHERE rev<=?', [

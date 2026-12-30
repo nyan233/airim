@@ -74,6 +74,7 @@ class DeviceDatabase {
   bool get paged => _db.userVersion == 2;
 
   MessageStore openPaged(String gateway) {
+    if (_writer != null) throw StateError('Device database is already open');
     if (_legacyPath.isNotEmpty) {
       final file = File(
         '$_legacyPath.sqlite.writer',
@@ -85,11 +86,17 @@ class DeviceDatabase {
         file.closeSync();
         throw StateError('Device database is already in use');
       }
+    }
+    try {
       _db.execute(
         'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA cache_size=-1024',
       );
+      return MessageStore._(this, gateway);
+    } catch (_) {
+      _writer?.closeSync();
+      _writer = null;
+      rethrow;
     }
-    return MessageStore._(this, gateway);
   }
 
   Uint8List initialState() {
