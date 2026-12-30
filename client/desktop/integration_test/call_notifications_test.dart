@@ -14,6 +14,7 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   const actions = bool.fromEnvironment('AIRIM_TEST_CALL_ACTIONS');
+  const checkRinging = bool.fromEnvironment('AIRIM_TEST_RINGING');
   testWidgets(
     'native incoming, ongoing, finished and removed call',
     (tester) async {
@@ -23,8 +24,7 @@ void main() {
       final host = NotificationPlatform(support);
       final taps = StreamController<String>.broadcast();
       final l = defaultStrings;
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final incoming = CallAlert(
+      late final incoming = CallAlert(
         ref: 'call-native-test',
         title: 'AirIM Test',
         body: l.callVoiceInvitation,
@@ -35,9 +35,11 @@ void main() {
           CallAction.reject: l.callReject,
           CallAction.answer: l.callPickUp,
         },
-        expiresAt: now + 90000,
+        expiresAt:
+            DateTime.now().millisecondsSinceEpoch +
+            (checkRinging ? 30000 : 90000),
       );
-      final ongoing = CallAlert(
+      late final ongoing = CallAlert(
         ref: incoming.ref,
         title: incoming.title,
         body: l.callVoiceOngoing,
@@ -45,10 +47,10 @@ void main() {
         mediaReady: const bool.fromEnvironment('AIRIM_TEST_CALL_SERVICE'),
         video: false,
         anonymousTitle: l.notifyCallTitle,
-        connectedAt: now,
+        connectedAt: DateTime.now().millisecondsSinceEpoch,
         actions: {CallAction.hangup: l.callHangup},
       );
-      final ended = CallAlert(
+      late final ended = CallAlert(
         ref: incoming.ref,
         title: incoming.title,
         body: l.callPeerCancelled,
@@ -100,6 +102,30 @@ void main() {
         }
         if (!host.allowed) await host.permissions(request: true);
         expect(host.allowed, isTrue);
+        if (checkRinging && Platform.isAndroid) {
+          // A notification can still be in the shade when the banner has
+          // disappeared. Check heads-up separately on the device at both
+          // checkpoints, not just the active notification ID.
+          debugPrint('Go Home now. A simulated call will ring for 30 seconds.');
+          await Future<void>.delayed(const Duration(seconds: 6));
+          await show(incoming);
+          for (final seconds in [10, 27]) {
+            await Future<void>.delayed(
+              Duration(
+                milliseconds:
+                    (incoming.expiresAt -
+                            (30 - seconds) * 1000 -
+                            DateTime.now().millisecondsSinceEpoch)
+                        .clamp(0, 30000),
+              ),
+            );
+            await check(true);
+            debugPrint('Check the heads-up banner at ${seconds}s');
+          }
+          await Future<void>.delayed(const Duration(seconds: 4));
+          await check(false);
+          return;
+        }
         await show(incoming, CallAction.answer);
         await show(ongoing, CallAction.hangup);
         await show(incoming, CallAction.reject);
