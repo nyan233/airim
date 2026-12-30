@@ -182,6 +182,8 @@ User 在 `user_push_endpoints` 保存安装实例、账号、设备、应用配�
 
 ### 5.1 界面与连接
 
+Windows 的[轻量托盘进程提案](CLIENT_TRAY_HOST.md)进一步设计了 Flutter 退出期间的提醒归属、点击恢复和来电唤醒。当前桌面端仍通过 Flutter 驻留。
+
 [Flutter 的 `setActive`](../client/desktop/lib/core/chat_model.dart) 通过 `runtime/SetRealtimeMode` 区分前台、后台驻留和暂停。[Go 核心](../client/core/runtime.go) 继续兼容旧宿主的 `SetActive`。新宿主按平台和界面生命周期一次提交运行状态，核心在同一把锁内更新，避免先断再连。下表只描述客户端运行策略，实际连接状态由 MQTT 单独记录。
 
 | 运行状态 | 进入条件 | 连接和界面行为 |

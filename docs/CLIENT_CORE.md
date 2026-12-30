@@ -29,6 +29,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ## 宿主存储
 
+[轻量托盘进程设计](CLIENT_TRAY_HOST.md)提出由 Windows 上的 Go 进程常驻并承担分页写入、通知和来电控制，让 Flutter 窗口按需启动和退出。下文描述现有宿主实现。
+
 Flutter 原生端默认请求[消息分页模式](CLIENT_MESSAGE_STORAGE.md)。[Go 核心](../client/core/paged.go)通过 `RuntimeOptions.Paged` 按批提交变更，等待宿主落盘和回传进度。它与 `OnState` 互斥。Go 持有会话进度和待发标识，`runtime/Header` 返回不带历史正文和分块的状态。聊天页从 [SQLite](../client/desktop/lib/storage/message_store.dart) 读窗口。旧宿主仍可使用下面的完整快照接口。
 
 [Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
