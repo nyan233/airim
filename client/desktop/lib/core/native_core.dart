@@ -129,7 +129,12 @@ class NativeCore implements ClientCore, FailedMessageSource {
         if (m[0] == 'error') {
           pending?.completeError(StateError(m[2] as String));
         } else {
-          pending?.complete(m[2]);
+          final value = m[2];
+          pending?.complete(
+            value is TransferableTypedData
+                ? value.materialize().asUint8List()
+                : value,
+          );
         }
       }
     });
@@ -327,7 +332,7 @@ void _callWorker((SendPort, SendPort, String, int) args) {
         ? DynamicLibrary.process()
         : DynamicLibrary.open(library);
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
-    final output = _outputFor(lib);
+    final output = _outputFor(lib, _workerBytes);
     final commands = ReceivePort();
     commands.listen((dynamic message) {
       if (message == null) {
@@ -449,24 +454,33 @@ typedef _CloseD = int Function(int, Pointer<Pointer<Uint8>>, Pointer<Size>);
 
 typedef _NativeOperation = int Function(Pointer<Pointer<Uint8>>, Pointer<Size>);
 
-Uint8List Function(_NativeOperation) _outputFor(DynamicLibrary lib) {
+// The native buffer expires at AirimFree. For large replies copy it straight
+// into transferable storage instead of copying it again on SendPort.send.
+Object _workerBytes(Uint8List bytes) => bytes.length >= 64 * 1024
+    ? TransferableTypedData.fromList([bytes])
+    : Uint8List.fromList(bytes);
+
+T Function(_NativeOperation) _outputFor<T>(
+  DynamicLibrary lib,
+  T Function(Uint8List) copy,
+) {
   final free = lib
       .lookupFunction<
         Void Function(Pointer<Uint8>),
         void Function(Pointer<Uint8>)
       >('AirimFree');
-  Uint8List output(_NativeOperation run) {
+  T output(_NativeOperation run) {
     final out = calloc<Pointer<Uint8>>();
     final size = calloc<Size>();
     try {
       final code = run(out, size);
       final bytes = out.value == nullptr
           ? Uint8List(0)
-          : Uint8List.fromList(out.value.asTypedList(size.value));
+          : out.value.asTypedList(size.value);
       if (code != 0) {
         throw StateError(utf8.decode(bytes, allowMalformed: true));
       }
-      return bytes;
+      return copy(bytes);
     } finally {
       if (out.value != nullptr) free(out.value);
       calloc.free(out);
@@ -477,9 +491,9 @@ Uint8List Function(_NativeOperation) _outputFor(DynamicLibrary lib) {
   return output;
 }
 
-Uint8List _request(
+T _request<T>(
   _CallD call,
-  Uint8List Function(_NativeOperation) output,
+  T Function(_NativeOperation) output,
   int handle,
   Uint8List bytes,
 ) {
@@ -503,7 +517,7 @@ Future<Uint8List> _independentCall(
   try {
     return _request(
       lib.lookupFunction<_CallN, _CallD>('AirimCall'),
-      _outputFor(lib),
+      _outputFor(lib, Uint8List.fromList),
       handle,
       bytes,
     );
@@ -517,7 +531,7 @@ void _pollEvents((SendPort, String, int) args) {
   final lib = library.isEmpty
       ? DynamicLibrary.process()
       : DynamicLibrary.open(library);
-  final output = _outputFor(lib);
+  final output = _outputFor(lib, Uint8List.fromList);
   final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
   try {
     while (true) {
@@ -544,7 +558,8 @@ void _nativeWorker(List<Object> args) {
     final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpenWithState');
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
     final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
-    final output = _outputFor(lib);
+    final output = _outputFor(lib, Uint8List.fromList);
+    final reply = _outputFor(lib, _workerBytes);
     final proxyAddress = args[5] as String;
     final proxy = proxyAddress.isEmpty
         ? nullptr.cast<Utf8>()
@@ -635,7 +650,7 @@ void _nativeWorker(List<Object> args) {
         parent.send([
           'result',
           m[1],
-          _request(call, output, handle, m[2] as Uint8List),
+          _request(call, reply, handle, m[2] as Uint8List),
         ]);
       } catch (e) {
         parent.send(['error', m[1], e.toString()]);
