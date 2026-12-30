@@ -723,7 +723,7 @@ class _ConversationPaneState extends State<ConversationPane> {
             activeDraft._mention != null) {
           return false;
         }
-        activeDraft._retry = error == ClientIssue.checkDevice
+        activeDraft._retry = recipientRejected(error)
             ? null
             : (text: text, devices: devices, mention: fingerprint, id: id);
         activeDraft._mention = mention;

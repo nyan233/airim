@@ -850,7 +850,7 @@
   "mediaExpired": "Upload expired. Choose the file again.",
   "mediaRejected": "The file contents or checksum did not match. Check the file and retry.",
   "mediaUnavailable": "Media unavailable. Check the file and your permissions.",
-  "keyDenied": "This device can’t use that key.",
+  "keyDenied": "Device key unavailable. Refresh the recipient list and check identities.",
   "keyMissing": "Device key missing. Refresh the device list.",
   "keyChanged": "The device key changed. Verify the safety code again.",
   "postDenied": "This action isn’t available right now.",

@@ -384,7 +384,7 @@ class PrivacyController {
     return original(stored!);
   }
 
-  Future<void> acknowledged(Int64 peer, String id) async {
+  Future<void> forgetSeal(Int64 peer, String id) async {
     final scope = storageKey;
     if (scope != null) {
       await _db.privateQuery(ForgetSeal(scope, peer.toInt(), id));
@@ -449,8 +449,9 @@ class PrivacyController {
     final peer = c.peerId.toInt();
     final todo = <m.Entry>[];
     for (final e in messages) {
-      if (e.kind != m.Kind.KIND_ENCRYPTED && e.revokedAtMs == Int64.ZERO)
+      if (e.kind != m.Kind.KIND_ENCRYPTED && e.revokedAtMs == Int64.ZERO) {
         continue;
+      }
       final key = cacheKey(c, e);
       if (e.revokedAtMs != Int64.ZERO) {
         cleartext.remove(key);

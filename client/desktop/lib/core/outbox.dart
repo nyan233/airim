@@ -283,6 +283,7 @@ class ChatOutbox {
           return;
         }
         if (restore?.call(e) ?? false) {
+          if (recipientRejected(e)) _dropPrivateRequest(job);
           _remove(job);
           _model.reportError(e);
           return;
@@ -344,8 +345,16 @@ class ChatOutbox {
 
   void discard(Outgoing job) {
     if (job.stage != SendStage.failed || job.running) return;
+    _dropPrivateRequest(job);
     _remove(job);
     _model._notify();
+  }
+
+  void _dropPrivateRequest(Outgoing job) {
+    if (!job.private || !_current(job)) return;
+    unawaited(
+      _model.run(() => _model.privacy.forgetSeal(job.target.peerId, job.id)),
+    );
   }
 
   void _remove(Outgoing job) {

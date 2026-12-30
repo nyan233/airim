@@ -36,6 +36,12 @@ part 'outbox.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
+
+bool recipientRejected(Object error) =>
+    error is CoreException &&
+    error.source == 'key' &&
+    error.code == keys.ErrorCode.KEY_FORBIDDEN.value;
+
 String callDuration(int milliseconds) {
   final seconds = (milliseconds ~/ 1000).clamp(0, 0x7fffffff);
   return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -999,11 +1005,10 @@ class ChatModel extends ChangeNotifier {
         );
       } on CoreException catch (error) {
         if (request.kind == msg.Kind.KIND_ENCRYPTED &&
-            error.source == 'key' &&
-            error.code == keys.ErrorCode.KEY_FORBIDDEN.value &&
+            recipientRejected(error) &&
             token == state.session.sessionToken) {
           await privacy.forgetDevices(request.peerId);
-          throw ClientIssue.checkDevice;
+          rethrow;
         }
         if (error.source == 'message' &&
             error.code == msg.ErrorCode.MESSAGE_E2EE_REQUIRED.value &&
@@ -1034,7 +1039,7 @@ class ChatModel extends ChangeNotifier {
       if (token != state.session.sessionToken) return;
       if (request.kind == msg.Kind.KIND_ENCRYPTED) {
         try {
-          await privacy.acknowledged(request.peerId, id);
+          await privacy.forgetSeal(request.peerId, id);
         } catch (e) {
           privacyProblem = e;
         }

@@ -639,7 +639,7 @@
   "mediaExpired": "上传已过期，请重新选择文件。",
   "mediaRejected": "文件内容或校验值不匹配，请检查文件后重试。",
   "mediaUnavailable": "媒体不可用，请检查文件和访问权限",
-  "keyDenied": "当前设备无权使用此密钥。",
+  "keyDenied": "设备密钥不可用，请刷新接收设备并核对身份。",
   "keyMissing": "未找到设备密钥，请刷新设备列表。",
   "keyChanged": "设备密钥已更新，请重新核对安全码。",
   "postDenied": "当前无法进行此操作",
