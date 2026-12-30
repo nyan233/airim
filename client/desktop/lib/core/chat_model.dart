@@ -901,7 +901,10 @@ class ChatModel extends ChangeNotifier {
       !c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last);
 
   int unread(ConversationState c) {
-    if (paged) return _windows!.summaries[_keyOf(c)]?.unread ?? 0;
+    if (paged) {
+      final summary = _windows!.summaries[_keyOf(c)];
+      return summary?.joined == c.joinedRevision.toInt() ? summary!.unread : 0;
+    }
     var count = 0;
     var previous = Int64.ZERO;
     for (final e in c.messages) {
@@ -1307,8 +1310,14 @@ class ChatModel extends ChangeNotifier {
     );
     await refresh(directory: true);
     _groupRequests.remove(name);
-    selected = 'g:${result.group.groupId}';
-    _notify();
+    final key = 'g:${result.group.groupId}';
+    final created = conversations.where((c) => _keyOf(c) == key).firstOrNull;
+    if (paged && created != null) {
+      await select(created, markAsRead: false);
+    } else {
+      selected = key;
+      _notify();
+    }
   }
 
   Future<List<Int64>> groupMemberPreview(String groupId) async {

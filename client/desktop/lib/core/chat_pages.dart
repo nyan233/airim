@@ -16,7 +16,7 @@ typedef _Summary = ({
   int last,
   int time,
 });
-typedef _Query = ({String key, int anchor, int direction});
+typedef _Query = ({String key, Int64 joined, int anchor, int direction});
 
 /// Only this window can own delivered message bodies in the Flutter model.
 /// RuntimeState carries protocol headers and stays independent of the view.
@@ -123,9 +123,17 @@ class _MessageWindows {
     final key = _keyOf(active);
     final summary = summaries[key];
     final next = header(key);
+    if (_query != null && _query!.key != key) return;
+    if (next == null && summary == null && active.messages.isEmpty) return;
     if (next == null ||
+        next.joinedRevision != active.joinedRevision ||
         (summary != null && summary.joined != active.joinedRevision.toInt())) {
       release();
+      if (next != null &&
+          model.selected == key &&
+          next.joinedRevision.toInt() == summary?.joined) {
+        await load(next);
+      }
     } else if (resetAll || summary == null || summary.version > oldRevision) {
       final last = active.messages.lastOrNull?.msgId.toInt() ?? 0;
       final fixed = (newer || position(active) != null) && last > 0;
@@ -140,12 +148,17 @@ class _MessageWindows {
 
   msg.Entry? preview(ConversationState c) {
     final key = _keyOf(c);
-    if ((_previews.containsKey(key))) return _previews[key];
+    if (summaries[key]?.joined != c.joinedRevision.toInt()) return null;
+    if (_previews.containsKey(key)) return _previews[key];
     if ((summaries[key]?.last ?? 0) == 0) return null;
     if (_requested.isEmpty && !_loadingPreviews) {
       scheduleMicrotask(_readPreviews);
     }
-    _requested[key] = c;
+    _requested[key] = ConversationState(
+      peerId: c.peerId,
+      groupId: c.groupId,
+      joinedRevision: c.joinedRevision,
+    );
     return null;
   }
 
@@ -194,7 +207,12 @@ class _MessageWindows {
     bool refresh = false,
     bool remote = false,
   }) {
-    final query = (key: _keyOf(c), anchor: anchor, direction: direction);
+    final query = (
+      key: _keyOf(c),
+      joined: c.joinedRevision,
+      anchor: anchor,
+      direction: direction,
+    );
     if (_query == query && _pending != null) return _pending!;
     final ticket = ++generation;
     _query = query;
@@ -238,13 +256,16 @@ class _MessageWindows {
     );
     var result = await read();
     if (!valid()) return;
-    if (result.$4.messages.isEmpty &&
+    if ((result.$4.messages.isEmpty ||
+            direction == 0 &&
+                !result.$4.messages.any((e) => e.msgId.toInt() == anchor)) &&
         remote &&
         (direction == 0 || direction < 0 && result.$2)) {
       if (direction == 0 && anchor == 0x7fffffffffffffff) return;
       await model.call(
         'message/History',
         msg.HistoryRequest(
+          sessionToken: model.state.session.sessionToken,
           peerId: c.peerId,
           groupId: c.groupId,
           beforeMsgId: Int64(direction == 0 ? anchor + 1 : anchor),
@@ -281,7 +302,7 @@ class _MessageWindows {
     final keep = <msg.Entry>[];
     var size = 0;
     for (final e in extending && older ? entries : entries.reversed) {
-      final bytes = e.writeToBuffer().length;
+      final bytes = extending ? e.writeToBuffer().length : 0;
       if (keep.length >= pages * pageSize ||
           keep.isNotEmpty && size + bytes > pages * pageBytes) {
         break;
@@ -293,7 +314,7 @@ class _MessageWindows {
     final ids = keep.map((e) => e.msgId).toSet();
     for (final b in [...page.blocks, if (extending) ...old.blocks]) {
       if (!ids.contains(b.msgId)) continue;
-      final bytes = b.writeToBuffer().length;
+      final bytes = extending ? b.writeToBuffer().length : 0;
       if (size + bytes > pageBytes * pages && next.blocks.isNotEmpty) break;
       next.blocks.add(b);
       size += bytes;
@@ -469,6 +490,12 @@ extension ChatPaging on ChatModel {
   }
 
   bool get paged => _windows != null;
+  void hideMessages() {
+    if (_windows == null) return;
+    _windows.release();
+    _notify();
+  }
+
   bool get hasNewer => _windows?.newer ?? false;
   int? savedPosition(ConversationState c) => _windows?.position(c);
   void rememberPosition(ConversationState c, Int64? id) =>

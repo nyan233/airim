@@ -253,6 +253,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         ),
         gateway,
         state,
+        paged: true,
         proxyAddress: proxy?.value.address ?? '',
         dohUrl: const String.fromEnvironment('AIRIM_DOH_URL'),
         tencentHTTPDNSToken: const String.fromEnvironment(
@@ -393,6 +394,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       if (!mounted || closing) return;
       if (canHide) {
         setActive(false);
+        model?.hideMessages();
         await windowManager.hide();
         return;
       }
@@ -408,6 +410,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
         }
       }
       setActive(false);
+      model?.hideMessages();
       await windowManager.minimize();
     } finally {
       handlingClose = false;
@@ -440,6 +443,10 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      model?.hideMessages();
+    }
     setActive(
       state == AppLifecycleState.resumed,
       suspend:
