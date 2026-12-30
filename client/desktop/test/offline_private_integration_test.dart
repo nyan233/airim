@@ -213,21 +213,71 @@ void main() {
         await downloaded.delete();
         await downloaded.parent.delete();
       }
-      await reopened.close();
+      // Reverse the direction without overlapping sessions. Sending and
+      // receiving devices must both convert their copies and retire retries.
+      final reply = PrivacyController(reopened, secrets[0]);
+      final reverse = await reply.devices(sb, sender.ownerId);
+      expect(reverse.single.online, isFalse);
+      final targetDevice = {reverse.single.deviceId};
+      await reopened.invoke(
+        'runtime/Send',
+        await reply.seal(
+          sb,
+          sender.ownerId,
+          'reply',
+          'offline reply',
+          targetDevice,
+        ),
+      );
+      await reopened.invoke(
+        'runtime/Send',
+        await reply.seal(
+          sb,
+          sender.ownerId,
+          'reply-link',
+          descriptor,
+          targetDevice,
+          mediaPayload: true,
+        ),
+      );
+      for (final who in [0, 1]) {
+        final device = who == 0 ? reopened : await open(1);
+        await device.invoke('runtime/Sync', Empty());
+        final state = await stateOf(device);
+        final chat = state.conversations.single;
+        final controller = PrivacyController(device, secrets[who]);
+        await controller.decrypt(state, chat, chat.messages);
+        expect(chat.messages, hasLength(15));
+        expect(
+          controller.cleartext[controller.cacheKey(chat, chat.messages[13])],
+          'offline reply',
+        );
+        expect(
+          controller.cleartext[controller.cacheKey(chat, chat.messages[14])],
+          descriptor,
+        );
+      }
+      await current!.close();
       for (final who in [0, 1]) {
         final db = sqlite3.open('${path(who)}.sqlite', mode: OpenMode.readOnly);
         try {
           final rows = db.select(
             'SELECT * FROM private_messages WHERE revoked=0 ORDER BY id',
           );
-          expect(rows, hasLength(12));
+          expect(rows, hasLength(14));
           expect(rows.every((r) => r['envelope'] == null), isTrue);
           expect(rows.first['plaintext'], 'offline 0');
           expect(
-            jsonDecode(rows.last['plaintext'] as String).containsKey('key'),
+            jsonDecode(rows[11]['plaintext'] as String).containsKey('key'),
             isFalse,
           );
-          expect(rows.last['media_key'], isNotNull);
+          expect(rows[11]['media_key'], isNotNull);
+          expect(
+            db.select(
+              'SELECT * FROM private_messages WHERE revoked>0 AND (plaintext IS NOT NULL OR media_key IS NOT NULL OR envelope IS NOT NULL)',
+            ),
+            isEmpty,
+          );
           final snapshot = RuntimeState.fromBuffer(
             db.select('SELECT snapshot FROM device_state').single['snapshot'],
           );
