@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:airim_desktop/ui/avatar_crop.dart';
 import 'package:airim_desktop/l10n/strings.dart';
 import 'package:airim_desktop/ui/avatar_editor.dart';
+import 'package:airim_desktop/ui/notification_banner.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
@@ -131,7 +132,7 @@ class GifHttpResponse extends StreamView<List<int>>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> pumpGif(WidgetTester tester, Widget widget) async {
+Future<void> pumpAvatar(WidgetTester tester, Widget widget) async {
   await tester.runAsync(() async {
     await tester.pumpWidget(MaterialApp(home: widget));
     for (var i = 0; i < 100; i++) {
@@ -140,7 +141,7 @@ Future<void> pumpGif(WidgetTester tester, Widget widget) async {
       final images = tester.widgetList<RawImage>(find.byType(RawImage));
       if (images.any((image) => image.image != null)) return;
     }
-    fail('GIF preview did not render');
+    fail('Avatar did not render');
   });
 }
 
@@ -379,7 +380,7 @@ void main() {
   ) async {
     final fixture = animatedGif();
     Uint8List? sent;
-    await pumpGif(
+    await pumpAvatar(
       tester,
       AvatarEditor(
         initialFile: XFile.fromData(fixture),
@@ -395,11 +396,43 @@ void main() {
     expect(sent, orderedEquals(fixture));
   });
 
+  testWidgets('List avatars share a small decode with cached notifications', (
+    tester,
+  ) async {
+    final previous = debugNetworkImageHttpClientProvider;
+    final png = File('assets/airim.png').readAsBytesSync();
+    var requests = 0;
+    debugNetworkImageHttpClientProvider = () {
+      requests++;
+      return GifHttpClient(png);
+    };
+    addTearDown(() => debugNetworkImageHttpClientProvider = previous);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 2;
+    const url = 'https://example.test/list.png';
+    await pumpAvatar(tester, const Center(child: Avatar('A', url: url)));
+    final context = tester.element(find.byType(Avatar));
+    final frame = tester.widget<RawImage>(find.byType(RawImage)).image!;
+    expect(frame.width, inInclusiveRange(96, 128));
+    expect(frame.height, frame.width);
+    final before = requests;
+    expect(
+      await tester.runAsync(() => cachedNotificationAvatar(context, url)),
+      isNotEmpty,
+    );
+    expect(await cachedNotificationAvatar(context, '$url-missing'), isNull);
+    expect(requests, before);
+    tester.view.devicePixelRatio = 3;
+    await pumpAvatar(tester, const Center(child: Avatar('A', url: url)));
+    final large = tester.widget<RawImage>(find.byType(RawImage)).image!;
+    expect(large.width, greaterThanOrEqualTo(144));
+  });
+
   testWidgets('Saved network avatar plays its GIF frames', (tester) async {
     final previous = debugNetworkImageHttpClientProvider;
     debugNetworkImageHttpClientProvider = () => GifHttpClient(animatedGif());
     addTearDown(() => debugNetworkImageHttpClientProvider = previous);
-    await pumpGif(
+    await pumpAvatar(
       tester,
       const Center(
         child: Avatar('测试用户', url: 'https://example.test/avatar.gif'),

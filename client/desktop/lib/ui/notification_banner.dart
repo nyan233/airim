@@ -18,16 +18,17 @@ Future<Uint8List?> cachedNotificationAvatar(
   if (uri == null || !['https', 'http'].contains(uri.scheme)) return null;
   final original = ProxyScope.publicImage(context, url, uri);
   if (original == null) return null;
-  final provider = ResizeImage(
-    original,
-    width: 256,
-    height: 256,
-    policy: ResizeImagePolicy.fit,
-  );
   final configuration = createLocalImageConfiguration(context);
-  final key = await provider.obtainKey(configuration);
-  if (!PaintingBinding.instance.imageCache.containsKey(key)) return null;
-  final stream = provider.resolve(configuration);
+  ImageStream? stream;
+  for (final edge in Avatar.cacheEdges) {
+    final provider = Avatar.thumbnail(original, edge);
+    final key = await provider.obtainKey(configuration);
+    if (imageCache.statusForKey(key).tracked) {
+      stream = provider.resolve(configuration);
+      break;
+    }
+  }
+  if (stream == null) return null;
   final image = Completer<ImageInfo?>();
   final listener = ImageStreamListener(
     (value, _) {

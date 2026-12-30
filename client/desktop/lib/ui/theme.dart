@@ -253,6 +253,23 @@ class Avatar extends StatelessWidget {
     this.size = 48,
     this.url,
   });
+
+  // Share decodes across chat rows, profiles and cached notifications.
+  static const cacheEdges = [128, 256, 512];
+
+  static ResizeImage thumbnail(ImageProvider source, num pixels) {
+    final edge = cacheEdges.firstWhere(
+      (edge) => edge >= pixels,
+      orElse: () => cacheEdges.last,
+    );
+    return ResizeImage(
+      source,
+      width: edge,
+      height: edge,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(size * .2);
@@ -283,19 +300,11 @@ class Avatar extends StatelessWidget {
         (uri.scheme == 'http' || uri.scheme == 'https')) {
       final provider = ProxyScope.publicImage(context, url!, uri);
       if (provider == null) return fallback;
-      // Share decoded thumbnails between rows instead of caching 4 MiB per
-      // 1024px avatar. Keep extra pixels for high-density profile views.
       final pixels = size * MediaQuery.devicePixelRatioOf(context);
-      final cacheEdge = pixels <= 256 ? 256 : 512;
       return ClipRRect(
         borderRadius: radius,
         child: Image(
-          image: ResizeImage(
-            provider,
-            width: cacheEdge,
-            height: cacheEdge,
-            policy: ResizeImagePolicy.fit,
-          ),
+          image: thumbnail(provider, pixels),
           width: size,
           height: size,
           fit: BoxFit.cover,
