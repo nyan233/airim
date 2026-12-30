@@ -42,7 +42,9 @@
 
 **Windows 通话卡片。** 桌面右下角的卡片靠近任务栏，显示头像、姓名、语音或视频类型。来电左侧拒接、右侧接听，接通后改为返回通话和挂断。显示卡片不会激活主窗口。点击右上角 × 收起，计时和主题更新不会把它重新弹出。系统专注模式、高对比度或读屏需要时交给系统通知模板。
 
-**Android 在主屏收到来电。** 在线时由系统显示带接听和拒接动作的来电通知。小米、Redmi 和 POCO 使用系统模板，避免部分 HyperOS 版本将自定义卡片折叠。系统可能需要展开通知才能看到按钮。未弹出时，检查「通知设置」中的「消息与提醒」类别，以及手机系统的[应用悬浮通知开关](https://www.mi.com/global/support/article/KA-33183/)。通知显示与画中画是两个独立设置。
+**Android 在主屏收到来电。** 亮屏解锁时，来电横幅保留红色拒接和绿色接听按钮。接听、拒接、对方取消、其他设备接听或到达服务端响铃期限后撤掉来电操作，最长 30 秒。系统可能允许用户提前收起。未弹出时，检查「通知设置」中的「消息与提醒」类别，以及手机系统的[应用悬浮通知开关](https://www.mi.com/global/support/article/KA-33183/)。通知显示与接通后的画中画是两个独立设置。
+
+小米、Redmi 和 POCO 的通知栏正文和操作交给系统绘制，顶部横幅使用 AirIM 自定义布局。在 HyperOS 3 真机上，给折叠状态也指定自定义布局会使整条来电提醒被折叠。保留标准正文后可以显示自定义横幅。系统拒绝增强提醒时，退回到相同通道上的普通操作通知。
 
 **Android 回主屏。** 在支持并允许[画中画](https://developer.android.com/develop/ui/views/picture-in-picture)的 Android 8 及以上设备，发起呼叫或确认接听后回主屏，可拖动通话小窗。语音显示联系人、静音状态和计时，视频优先展示对方画面。点小窗可展开或挂断，通知栏仍保留原操作。仅收到邀请或普通聊天时不会自动打开小窗。系统未允许画中画时可在系统设置的应用特殊权限里为 AirIM 开启。
 
@@ -77,7 +79,7 @@
 | Windows | [原生卡片](../client/desktop/windows/runner/call_popup.cpp)按窗口 DPI 和显示器工作区放置。通过[通知通道](../client/desktop/windows/runner/notification_settings.cpp)把每个操作交给现有实例。依据[系统通知状态](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate)和[专注模式](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanagerforuser.notificationmode)选择卡片或系统模板 | 托盘驻留、不同缩放和多显示器、系统通知回退、关闭和重复激活 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
 
-Android 对[通话专用模板有额外发布条件](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java)。响铃阶段不申请全屏权限，不启动采集或保活服务。系统决定是否横幅弹出、是否发声，以及通话中挂断按钮的语言。
+Android 声明 `USE_FULL_SCREEN_INTENT`，只为亮屏解锁时首次到达的实时来电设置[高优先级来电入口](https://developer.android.com/reference/android/app/Notification.Builder#setFullScreenIntent(android.app.PendingIntent,%20boolean))。该入口仅打开通话页，不自动接听。Android 14 起，系统即使[不允许全屏启动](https://source.android.com/docs/core/permissions/fsi-limits)，仍可展示限时悬浮通知。客户端按原来的 `expires_at_ms` 提前清除，不重复发送来续时，不申请「显示在其他应用上层」权限。锁屏、静默更新、去电、通话中和结束提示不设置该入口。响铃时不启动采集或保活服务。通知受设备策略、通道优先级和勿扰模式约束。
 
 **范围限于进程仍可接收实时信令的设备。** [系统推送](SYSTEM_NOTIFICATIONS.md)的聊天和好友申请兜底不承担来电唤醒。应用被系统冻结、被杀或设备离线时，不保证来电及时送达。进程重启后旧的操作引用失效，重新同步有效来电，不自动打开麦克风或摄像头。
 
@@ -85,7 +87,7 @@ Android 对[通话专用模板有额外发布条件](https://android.googlesourc
 
 | 场景 | 通过条件 |
 | --- | --- |
-| 小米手机先回主屏，再收到来电 | 屏幕亮起且已解锁，已允许悬浮提醒，无免打扰。确认系统实际展示来电横幅，展开能接听、拒接。仅通知入队或取消后显示摘要不足以通过 |
+| 小米手机先回主屏，再收到来电 | 亮屏解锁、允许悬浮提醒、关闭勿扰的测试环境中，第 10 秒、第 27 秒仍能在主屏看到接听和拒接。另测中途取消后立即撤掉两个按钮。仅有通知栏记录不足以通过 |
 | 切换主界面浅色、深色和跟随系统 | 卡片背景、文字和按钮同步更新，计时延续，不重新响铃 |
 | 一名主叫，两台被叫设备同时接听 | 只有一台开始采集和计时，另一台的旧按钮无法挂断已接通的通话 |
 | 对方在响铃、接听请求途中、解锁时取消 | 以服务端结果为准。已取消时立即去掉操作，迟到的邀请或接听回包不能重新打开设备 |
@@ -99,10 +101,13 @@ Android 对[通话专用模板有额外发布条件](https://android.googlesourc
 ```sh
 flutter test test/call_colors_test.dart test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true integration_test/call_notifications_test.dart
+flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_RINGING=true integration_test/call_notifications_test.dart
 flutter test -d windows --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_CALL_ACTIONS=true integration_test/call_notifications_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_PICTURE=true integration_test/call_picture_test.dart
 ```
 
 加上 `--dart-define=AIRIM_TEST_CALL_ACTIONS=true` 后，按顺序在系统通知中点接听、挂断和拒接。Android 测试设备已授予麦克风权限时，可再加 `--dart-define=AIRIM_TEST_CALL_SERVICE=true` 检查前台服务。锁屏、系统休眠、双向音视频及硬件释放仍需真实设备联合验收。
+
+长响铃用例单独运行。看到回主屏提示后 6 秒内按 Home，保持亮屏，不触碰通知。用例检查通知记录在响铃期间存续且到期清除。另在第 10 秒和第 27 秒观察顶部横幅，或核对 SystemUI 中该通知是否仍在 HeadsUp 分组。普通横幅收起后仍有通知记录，两项需要分别确认。
 
 画中画测试使用模拟通话。出现通话界面后上滑回主屏，拖动小窗，点开小窗再点挂断。测试检查姓名在可见区域、聊天内容已隐藏，并且只产生一次挂断。
