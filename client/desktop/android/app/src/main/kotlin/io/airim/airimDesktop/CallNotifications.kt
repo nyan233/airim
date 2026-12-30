@@ -50,10 +50,9 @@ class CallMediaService : Service() {
 
 class CallNotifications(private val app: Context) {
     private val manager = app.getSystemService(NotificationManager::class.java)
-    // HyperOS folds custom RemoteViews before they reach the heads-up
-    // presenter, even on a high-importance channel. Keep the same channel,
-    // permissions and action intents, but let SystemUI render the invitation.
-    private val systemInvitation = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+    // HyperOS folds invitations with a custom *collapsed* view. It accepts
+    // a custom heads-up view paired with standard content and action intents.
+    private val systemContent = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         Build.BRAND.equals("Redmi", ignoreCase = true) ||
         Build.BRAND.equals("POCO", ignoreCase = true)
     private val lock = app.getSystemService(KeyguardManager::class.java)
@@ -125,7 +124,15 @@ class CallNotifications(private val app: Context) {
     private fun post(call: MethodCall, silent: Boolean, locked: Boolean) {
         val owner = service
         if (owner == null) {
-            manager.notify(call.id(), build(call, silent, locked, foreground = false))
+            try {
+                manager.notify(call.id(), build(call, silent, locked, foreground = false))
+            } catch (failure: RuntimeException) {
+                // Some devices reject time-sensitive intents. Retry once as
+                // a regular invitation, using the same ID and original expiry.
+                if (call.argument<String>("stage") != "incoming" || silent || locked ||
+                    (failure !is SecurityException && failure !is IllegalArgumentException)) throw failure
+                manager.notify(call.id(), build(call, silent, locked, foreground = false, fallback = true))
+            }
             return
         }
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
@@ -180,7 +187,8 @@ class CallNotifications(private val app: Context) {
             else PendingIntent.getBroadcast(app, 0, intent, flags)
     }
 
-    private fun build(call: MethodCall, silent: Boolean, locked: Boolean, foreground: Boolean): Notification {
+    private fun build(call: MethodCall, silent: Boolean, locked: Boolean, foreground: Boolean,
+                      fallback: Boolean = false): Notification {
         val stage = call.argument<String>("stage")
         val hide = locked && call.argument<Boolean>("hideCaller") == true
         val title = call.argument<String>(if (hide) "anonymousTitle" else "title")
@@ -200,22 +208,23 @@ class CallNotifications(private val app: Context) {
             .setSilent(silent)
         if (photo != null) builder.setLargeIcon(photo)
         if (stage != "finished") {
-            builder.setCategory(NotificationCompat.CATEGORY_CALL)
-                .setContentIntent(pending(requireNotNull(call.argument<String>("target")), true))
+            val open = pending(requireNotNull(call.argument<String>("target")), true)
+            builder.setCategory(NotificationCompat.CATEGORY_CALL).setContentIntent(open)
+            // Only the first live, unlocked invitation requests a persistent
+            // heads-up. Android 14+ can present this even without permission
+            // to launch full screen. The launch action never grants consent.
+            if (stage == "incoming" && !locked && !silent && !fallback) {
+                builder.setFullScreenIntent(open, true).setOngoing(true)
+            }
         }
         val actions = call.actions()
         fun action(key: String) = pending(actions.getValue(key).last(), key == "answer")
         val video = call.argument<Boolean>("video") == true
-        // Android 12+ requires a foreground service or a full-screen intent
-        // for CallStyle. Ringing must not start capture or seize the screen.
         if (foreground) {
             builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(
                 person, action("hangup")).setIsVideo(video))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setOngoing(true)
-        } else if (stage == "incoming" && systemInvitation) {
-            builder.addAction(R.drawable.ic_call_reject, actions.getValue("reject").first(), action("reject"))
-                .addAction(R.drawable.ic_call_answer, actions.getValue("answer").first(), action("answer"))
         } else if (stage == "incoming") {
             val reject = action("reject")
             val answer = action("answer")
@@ -239,11 +248,18 @@ class CallNotifications(private val app: Context) {
                     setOnClickPendingIntent(R.id.answerCall, answer)
                 }
             }
-            val compact = incoming(true)
-            builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(compact)
-                .setCustomHeadsUpContentView(compact)
-                .setCustomBigContentView(incoming(false))
+            if (systemContent || fallback) {
+                builder.addAction(R.drawable.ic_call_reject, declineLabel, reject)
+                    .addAction(R.drawable.ic_call_answer, acceptLabel, answer)
+            }
+            if (!fallback) {
+                val compact = incoming(true)
+                builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomHeadsUpContentView(compact)
+                if (!systemContent) {
+                    builder.setCustomContentView(compact).setCustomBigContentView(incoming(false))
+                }
+            }
         } else {
             for ((key, value) in actions) {
                 builder.addAction(R.drawable.ic_call_reject, value.first(), action(key))
