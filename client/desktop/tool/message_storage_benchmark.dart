@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:airim_desktop/core/call_settings.dart';
+import 'package:airim_desktop/core/native_plugins.dart';
+import 'package:media_kit/media_kit.dart' show Player;
+import 'package:flutter_webrtc/flutter_webrtc.dart' show RTCVideoRenderer;
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
@@ -14,7 +18,6 @@ import 'package:airim_desktop/ui/conversation_pane.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
@@ -35,12 +38,12 @@ final mode =
     Platform.environment['AIRIM_BENCH_MODE'] ??
     const String.fromEnvironment('AIRIM_BENCH_MODE', defaultValue: 'many');
 final hot = mode == 'hot';
-final chats = hot ? 1 : 20;
-final length = hot
-    ? 100000
-    : mode == 'small'
+final chats = hot
+    ? 1
+    : mode == 'wide'
     ? 1000
-    : 5000;
+    : 20;
+final length = mode == 'small' ? 1000 : 100000 ~/ chats;
 final root = Platform.environment['PROBE'] ?? Directory.systemTemp.path;
 final dir = Directory('$root/airim-bench-$mode-${paged ? 'v2' : 'v1'}');
 final gateway = 'http://127.0.0.1:1';
@@ -104,13 +107,13 @@ Future<void> main() async {
   try {
     LucideIcons.forceCompileTimeTreeShaking();
     WidgetsFlutterBinding.ensureInitialized();
-    if (!{'small', 'many', 'hot'}.contains(mode) || hot && !paged) {
+    if (!{'small', 'many', 'hot', 'wide', 'plugins'}.contains(mode) ||
+        hot && !paged) {
       throw StateError('unexpected fixture mode');
     }
     dir.createSync(recursive: true);
     if (!Platform.isAndroid) {
       imageCache.maximumSizeBytes = 24 << 20;
-      MediaKit.ensureInitialized();
       await windowManager.ensureInitialized();
       await windowManager.waitUntilReadyToShow();
       await windowManager.setSize(const Size(1120, 760));
@@ -121,6 +124,23 @@ Future<void> main() async {
         home: Scaffold(body: Center(child: Text('AirIM 测试'))),
       ),
     );
+    if (mode == 'plugins' && Platform.isWindows) {
+      await mark('before_plugins');
+      await Future.wait([ensureDesktopPlayback(), ensureDesktopPlayback()]);
+      final player = Player();
+      await player.dispose();
+      await mark('playback_ready');
+      final settings = CallSettings();
+      await Future.wait([
+        settings.initializeWebRtc(),
+        settings.initializeWebRtc(),
+      ]);
+      final renderer = RTCVideoRenderer();
+      await renderer.initialize();
+      await renderer.dispose();
+      await mark('rtc_ready');
+      exit(0);
+    }
     if (!ready.existsSync()) {
       if (File('$path.sqlite').existsSync()) {
         throw StateError('use a fresh fixture directory');
