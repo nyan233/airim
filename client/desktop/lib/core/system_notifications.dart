@@ -198,8 +198,12 @@ class SystemNotifications {
         // chat. Only its delivery preferences require a network lookup.
         chat = _find(m, key);
         if (!_current(m) || chat == null) return;
-        final notice = chatNotice(m, chat, strings(), newId: event.messageId);
-        if (notice != null) await _present(m, notice);
+        final notice = await m.withNotice(
+          chat,
+          event.messageId,
+          (c) => chatNotice(m, c, strings(), newId: event.messageId),
+        );
+        if (_current(m) && notice != null) await _present(m, notice);
       });
     } else if (event.kind == EventKind.NOTIFICATION) {
       final hint = event.notification;
@@ -312,7 +316,12 @@ class SystemNotifications {
         if (c != null && m.unread(c) != 0) {
           if (!m.preferences.containsKey(n.key)) await m.loadPreferences(c);
           if (!_current(m)) return;
-          next = chatNotice(m, c, strings());
+          next = await m.withNotice(
+            c,
+            null,
+            (chat) => chatNotice(m, chat, strings()),
+          );
+          if (!_current(m)) return;
         }
       } else if (m.state.applications.any(
         (a) =>
@@ -376,7 +385,13 @@ class SystemNotifications {
         if (!m.preferences.containsKey(key)) await m.loadPreferences(chat);
         if (!_current(m) ||
             !m.inForeground ||
-            chatNotice(m, chat, strings()) == null) {
+            await m.withNotice(
+                  chat,
+                  null,
+                  (c) => chatNotice(m, c, strings()),
+                ) ==
+                null ||
+            !_current(m)) {
           return;
         }
       } else if (kind == NoticeKind.contact && m.pendingApplications == 0) {

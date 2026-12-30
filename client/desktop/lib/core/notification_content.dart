@@ -210,12 +210,13 @@ Notice? chatNotice(
     final sender = notificationLine(_displayName(m, latest.senderId), 80);
     if (sender.isNotEmpty) text = l.notifySender(text, sender);
   }
-  final suffixLength = seen.length > 1
-      ? l.notifyUnread(seen.length, '').characters.length
+  final count = m.paged ? m.unread(c) : seen.length;
+  final suffixLength = count > 1
+      ? l.notifyUnread(count, '').characters.length
       : 0;
   name = notificationLine(name, 80 - suffixLength);
   if (name.isEmpty) name = 'AirIM';
-  final title = seen.length > 1 ? l.notifyUnread(seen.length, name) : name;
+  final title = count > 1 ? l.notifyUnread(count, name) : name;
   return Notice(
     NoticeKind.chat,
     notificationRef(m, key),
