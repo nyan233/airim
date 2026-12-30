@@ -150,6 +150,9 @@ extension GroupSession on ChatModel {
   void _forgetRoom(String id) {
     outbox.forgetGroup(id);
     final key = 'g:$id';
+    if (_windows?.window?.groupId == id) _windows?.release();
+    _windows?._positions.remove(draftKey(key));
+    _windows?._previews.remove(key);
     _history.remove(key);
     historyMore.remove(key);
     _inviteIds.removeWhere((target, _) => target.$1 == id);

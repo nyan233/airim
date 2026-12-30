@@ -109,7 +109,9 @@ class ChatOutbox {
       target,
       preview,
       _model.state.session.sessionToken,
-      chat.messages.lastOrNull?.msgId ?? Int64.ZERO,
+      _model.paged
+          ? Int64(_model._windows!.summaries[_keyOf(chat)]?.last ?? 0)
+          : chat.messages.lastOrNull?.msgId ?? Int64.ZERO,
       file == null ? SendStage.sending : SendStage.queued,
       action: send,
       private: private,
@@ -361,9 +363,11 @@ class ChatOutbox {
     }
   }
 
-  void reconcile() {
+  Future<void> reconcile() async {
     final state = _model.state;
     final token = state.session.sessionToken;
+    final pages = _model._windows;
+    bool stale() => _model.disposed || !identical(_model.state, state);
     for (final job in items.toList()) {
       if (job.token != token) {
         _remove(job);
@@ -376,9 +380,26 @@ class ChatOutbox {
                 c.groupId == job.target.groupId,
           )
           .firstOrNull;
-      final confirmed = c?.messages
+      final shown = pages?.window;
+      var confirmed = (shown != null && _keyOf(shown) == job.key ? shown : c)
+          ?.messages
           .where((m) => m.senderId == _model.myId && m.clientMsgId == job.id)
           .firstOrNull;
+      if (pages != null &&
+          c != null &&
+          confirmed == null &&
+          job.id.isNotEmpty) {
+        final reply = await pages.host.read(
+          pages.owner,
+          StoreRequest(
+            operation: StoreOperation.STORE_ECHO,
+            chat: _targetOf(c),
+            clientMsgId: job.id,
+          ),
+        );
+        if (stale()) return;
+        confirmed = reply.entries.firstOrNull;
+      }
       if (confirmed != null) {
         if (job.image != null && confirmed.revokedAtMs == Int64.ZERO) {
           _images[confirmed] = job.image;
@@ -397,8 +418,22 @@ class ChatOutbox {
         _remove(job);
       }
     }
-    for (final p in state.pendingSends) {
+    for (var p in state.pendingSends) {
       final key = conversationKey(p.peerId, p.groupId);
+      if (pages != null) {
+        if (_jobs.containsKey((key, p.clientMsgId))) continue;
+        final reply = await pages.host.read(
+          pages.owner,
+          StoreRequest(
+            operation: StoreOperation.STORE_PENDING,
+            chat: StoreChat(peerId: p.peerId, groupId: p.groupId),
+            clientMsgId: p.clientMsgId,
+          ),
+        );
+        if (stale()) return;
+        if (!reply.hasPending()) continue;
+        p = reply.pending;
+      }
       final c = state.conversations
           .where((c) => c.peerId == p.peerId && c.groupId == p.groupId)
           .firstOrNull;
@@ -420,7 +455,9 @@ class ChatOutbox {
             sentAtMs: Int64(DateTime.now().millisecondsSinceEpoch),
           ),
           token,
-          c?.messages.lastOrNull?.msgId ?? Int64.ZERO,
+          pages != null
+              ? Int64(pages.summaries[key]?.last ?? 0)
+              : c?.messages.lastOrNull?.msgId ?? Int64.ZERO,
           SendStage.waiting,
           private: p.kind == msg.Kind.KIND_ENCRYPTED,
         ),

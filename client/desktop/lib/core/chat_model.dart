@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Directory;
+import 'dart:io' show Directory, Platform;
 import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart' show sha256;
@@ -15,6 +15,8 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/protocol.pb.dart' show UploadAvatarRequest;
 import '../generated/client/runtime.pb.dart';
+import '../generated/client/storage.pb.dart';
+import '../storage/state_host.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/group/api.pb.dart' as group;
@@ -35,6 +37,7 @@ import 'system_notifications.dart';
 
 part 'group_session.dart';
 part 'outbox.dart';
+part 'chat_pages.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -82,6 +85,7 @@ String messageText(msg.Entry e, AppLocalizations l10n) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  late final _MessageWindows? _windows;
   late final outbox = ChatOutbox(this);
   final SystemNotifications? notifications;
   late final MediaTransfers media;
@@ -186,8 +190,18 @@ class ChatModel extends ChangeNotifier {
     Future<Directory> Function()? mediaDirectory,
     SecretStore? secretStore,
     CallSettings? callSettings,
+    bool? mobile,
     this.notifications,
   }) {
+    final native = core;
+    final pages = native is NativeCore ? native.pages : null;
+    _windows = pages == null
+        ? null
+        : _MessageWindows(
+            this,
+            pages,
+            mobile ?? (Platform.isAndroid || Platform.isIOS),
+          );
     calls = CallController(core, settings: callSettings);
     var covered = false;
     calls.addListener(() {
@@ -379,7 +393,7 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> _snapshot() async {
     final next = await call(
-      'runtime/Snapshot',
+      paged ? 'runtime/Header' : 'runtime/Snapshot',
       Empty(),
       RuntimeState.fromBuffer,
     );
@@ -395,6 +409,12 @@ class ChatModel extends ChangeNotifier {
         myId != next.session.profile.id;
     if (changedAccount ||
         state.session.sessionToken != next.session.sessionToken) {
+      _windows?.reset();
+      if (changedAccount && paged) {
+        selected = null;
+        historyMore.clear();
+        privacy.clear();
+      }
       await media.closeCache();
       if (disposed) return;
       if (changedAccount || next.session.sessionToken.isEmpty) profiles.clear();
@@ -408,7 +428,8 @@ class ChatModel extends ChangeNotifier {
     }
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
-    outbox.reconcile();
+    await _windows?.refresh();
+    if (!disposed) await outbox.reconcile();
   }
 
   Future<void> _load(bool directory) async {
@@ -502,7 +523,7 @@ class ChatModel extends ChangeNotifier {
       } catch (e) {
         privacyProblem = e;
       }
-      for (final c in state.conversations) {
+      for (final c in paged ? [?_windows?.window] : state.conversations) {
         await privacy.decrypt(state, c, messages(c));
       }
       for (final f in failedSends) {
@@ -648,6 +669,7 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> logout() async {
     outbox.reset();
+    _windows?.reset();
     await notifications?.signOut();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
@@ -726,8 +748,16 @@ class ChatModel extends ChangeNotifier {
     for (final g in groups) {
       values.putIfAbsent(
         'g:${g.groupId}',
-        () => ConversationState(groupId: g.groupId),
+        () => ConversationState(
+          groupId: g.groupId,
+          joinedRevision: g.self.joinedRevision,
+        ),
       );
+    }
+    final window = _windows?.window;
+    if (window != null &&
+        values[_keyOf(window)]?.joinedRevision == window.joinedRevision) {
+      values[_keyOf(window)] = window;
     }
     final failedTimes = <String, Int64>{};
     for (final j in outbox.items) {
@@ -758,7 +788,11 @@ class ChatModel extends ChangeNotifier {
     Int64 time(ConversationState c) {
       final latest =
           greeting(c)?.acceptedAtMs ??
-          (c.messages.isEmpty ? Int64.ZERO : c.messages.last.sentAtMs);
+          (paged
+              ? Int64(_windows!.summaries[_keyOf(c)]?.time ?? 0)
+              : c.messages.isEmpty
+              ? Int64.ZERO
+              : c.messages.last.sentAtMs);
       final failed =
           failedTimes[conversationKey(c.peerId, c.groupId)] ?? Int64.ZERO;
       return failed > latest ? failed : latest;
@@ -767,6 +801,8 @@ class ChatModel extends ChangeNotifier {
     result.sort(
       (a, b) => pinned(a) != pinned(b)
           ? (pinned(a) ? -1 : 1)
+          : time(b) == time(a)
+          ? _keyOf(a).compareTo(_keyOf(b))
           : time(b).compareTo(time(a)),
     );
     return result;
@@ -865,6 +901,7 @@ class ChatModel extends ChangeNotifier {
       !c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last);
 
   int unread(ConversationState c) {
+    if (paged) return _windows!.summaries[_keyOf(c)]?.unread ?? 0;
     var count = 0;
     var previous = Int64.ZERO;
     for (final e in c.messages) {
@@ -882,6 +919,26 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> select(ConversationState c, {bool markAsRead = true}) async {
+    final pages = _windows;
+    if (pages != null) {
+      final target = pages.header(_keyOf(c)) ?? c;
+      final anchor = pages.position(target);
+      final loading = pages.load(
+        target,
+        anchor: anchor ?? 0,
+        direction: anchor == null ? -1 : 0,
+      );
+      final ticket = pages.generation;
+      await loading;
+      if (disposed || ticket != pages.generation) return;
+      if (anchor != null &&
+          (pages.window == null || _keyOf(pages.window!) != _keyOf(c))) {
+        pages.remember(target, null);
+        await pages.load(target);
+      }
+      if (pages.window == null || _keyOf(pages.window!) != _keyOf(c)) return;
+      c = pages.window!;
+    }
     selected = conversationKey(c.peerId, c.groupId);
     _notify();
     if (greeting(c) != null) {
@@ -898,9 +955,14 @@ class ChatModel extends ChangeNotifier {
     ConversationState c, {
     Set<Int64>? visible,
     bool all = false,
+    bool Function()? stillVisible,
   }) async {
     if (c.groupId.isNotEmpty && visible == null && !all) return;
     if (calls.current != null) return;
+    if (paged && visible == null) {
+      await _windows!.mark(c, all: all, visible: stillVisible);
+      return;
+    }
     final ranges = <msg.ReadRange>[];
     for (final e in c.messages) {
       if (visible != null && !visible.contains(e.msgId)) continue;
@@ -921,7 +983,7 @@ class ChatModel extends ChangeNotifier {
     }
     if (ranges.isEmpty) return;
     for (var offset = 0; offset < ranges.length; offset += 100) {
-      if (calls.current != null) return;
+      if (calls.current != null || !(stillVisible?.call() ?? true)) return;
       await core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
@@ -1165,6 +1227,14 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> history(ConversationState c) async {
+    if (paged) {
+      await _windows!.load(
+        c,
+        anchor: c.messages.firstOrNull?.msgId.toInt() ?? 0,
+        remote: true,
+      );
+      return;
+    }
     final token = state.session.sessionToken;
     final joined = room(c.groupId)?.self.joinedRevision;
     final current = messages(c);
@@ -1198,10 +1268,12 @@ class ChatModel extends ChangeNotifier {
     final key = conversationKey(c.peerId, c.groupId);
     _checkSession(token);
     if (joined != room(c.groupId)?.self.joinedRevision) return;
-    _history[key] = [
-      ...?_history[key]?.where((m) => m.msgId != e.msgId),
-      result.message,
-    ];
+    if (!paged) {
+      _history[key] = [
+        ...?_history[key]?.where((m) => m.msgId != e.msgId),
+        result.message,
+      ];
+    }
     await refresh();
   }
 
@@ -1443,6 +1515,10 @@ class ChatModel extends ChangeNotifier {
     // Desktop window and lifecycle callbacks can report the same transition.
     if (_mode == mode) return;
     _mode = mode;
+    if (suspend && paged) {
+      _windows!.release();
+      _notify();
+    }
     if (!active) unawaited(images?.flush());
     invalidateTimeline();
     await core.invoke(
@@ -1451,6 +1527,9 @@ class ChatModel extends ChangeNotifier {
     );
     if (disposed || _mode != mode) return;
     if (active && loggedIn) {
+      if (paged && _windows!.window == null && this.active != null) {
+        await select(this.active!, markAsRead: false);
+      }
       calls.networkChanged();
       unawaited(sync());
     }
