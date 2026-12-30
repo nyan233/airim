@@ -23,10 +23,15 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 	}
 	var events, notices []*clientpb.RuntimeEvent
 	before := make(map[int64]int64)
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
 		}
+		keys := make([]conversationKey, 0, len(updates))
+		for _, u := range updates {
+			keys = append(keys, conversationKey{peer: u.PeerId})
+		}
+		state = r.editChats(state, keys...)
 		var pending, changed []*msg.ConversationUpdate
 		needsCommit := false
 		for _, u := range updates {

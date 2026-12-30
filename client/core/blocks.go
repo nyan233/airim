@@ -106,7 +106,7 @@ func (r *Runtime) syncBlocks(ctx context.Context, state *clientpb.RuntimeState, 
 // sync window. They must not advance the conversation's sync cursor.
 func (r *Runtime) ReadBlocks(ctx context.Context, peer int64, group string, id int64) ([]*msg.Block, error) {
 	var out []*msg.Block
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.chatOperation(ctx, conversationKey{peer, group}, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil {
 			return err

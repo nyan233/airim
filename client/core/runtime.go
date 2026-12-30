@@ -126,6 +126,7 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 	r := &Runtime{objectOrigin: strings.TrimSuffix(options.ObjectOrigin, "/"), calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
 	if options.Paged != nil {
 		r.pages = &pageState{PagedStore: *options.Paged}
+		r.pages.indexChats(state)
 	}
 	var err error
 	if state.DeviceInstanceId == "" {
@@ -243,6 +244,15 @@ func (r *Runtime) SnapshotAny() (*anypb.Any, error) {
 // (including unknowns), then detach only what the visibility filters edit.
 // In particular, slices.DeleteFunc writes through the slice backing array.
 func snapshotForEncoding(published *clientpb.RuntimeState) *clientpb.RuntimeState {
+	view := shallowState(published)
+	view.Applications = slices.Clone(published.Applications)
+	view.DismissedGreetings = slices.Clone(published.DismissedGreetings)
+	view.Timeline = proto.CloneOf(published.Timeline)
+	return view
+}
+
+// Never copy a generated protobuf's internal synchronization fields.
+func shallowState(published *clientpb.RuntimeState) *clientpb.RuntimeState {
 	view := new(clientpb.RuntimeState)
 	src, dst := published.ProtoReflect(), view.ProtoReflect()
 	src.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
@@ -250,9 +260,6 @@ func snapshotForEncoding(published *clientpb.RuntimeState) *clientpb.RuntimeStat
 		return true
 	})
 	dst.SetUnknown(src.GetUnknown())
-	view.Applications = slices.Clone(published.Applications)
-	view.DismissedGreetings = slices.Clone(published.DismissedGreetings)
-	view.Timeline = proto.CloneOf(published.Timeline)
 	return view
 }
 
@@ -341,7 +348,7 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 		r.timelineFeed = nil
 		r.signalLocked()
 	}
-	r.state = proto.Clone(state).(*clientpb.RuntimeState)
+	r.publishLocked(state)
 	r.emitLocked(event)
 	return nil
 }
@@ -358,7 +365,7 @@ func (r *Runtime) withPublishedState(ctx context.Context, fn func(context.Contex
 	r.op.Lock()
 	defer r.op.Unlock()
 	if r.Paged() {
-		defer func() { r.pages.revoked = nil }()
+		defer func() { r.pages.revoked = nil; r.pages.edit = nil }()
 	}
 	if r.ctx.Err() != nil {
 		return ErrClosed
@@ -618,7 +625,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 					GetGroupId() string
 				})
 				key := conversationKey{target.GetPeerId(), target.GetGroupId()}
-				return r.applyRead(proto.CloneOf(state), key, response.(*messagepb.ReadResponse))
+				return r.applyRead(r.editChats(state, key), key, response.(*messagepb.ReadResponse))
 			case "user/SetChatDefaults":
 				if request.(*userpb.SetChatDefaultsRequest).ShareReadReceipts != nil {
 					r.mu.Lock()

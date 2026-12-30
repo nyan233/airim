@@ -164,7 +164,7 @@ func (r *Runtime) deliver(ctx context.Context, expected string, p *clientpb.Pend
 	var key sendID
 	var flight *sendFlight
 	owner := false
-	err := r.operation(ctx, func(_ context.Context, state *clientpb.RuntimeState) error {
+	err := r.chatOperation(ctx, conversationKey{p.PeerId, p.GroupId}, func(_ context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil {
 			return err
@@ -263,7 +263,7 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 	}
 	// A timeout retains the original request, unless sync already saw its echo.
 	// Always merge into the latest snapshot, never the copy from before the RPC.
-	result := r.operation(context.WithoutCancel(ctx), func(_ context.Context, state *clientpb.RuntimeState) error {
+	result := r.chatOperation(context.WithoutCancel(ctx), key.conversationKey, func(_ context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != key.token {
 			return ErrNoSession
 		}
@@ -494,22 +494,29 @@ func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagep
 	}
 	r.mu.Lock()
 	snapshot := r.state
+	var chat *clientpb.ConversationState
+	if r.Paged() {
+		if i, ok := r.pages.positions[key]; ok {
+			chat = snapshot.Conversations[i]
+		}
+	}
 	r.mu.Unlock()
 	if snapshot.GetSession().GetSessionToken() != token {
 		return context.Canceled
 	}
-	var chat *clientpb.ConversationState
-	for _, c := range snapshot.Conversations {
-		if c.PeerId == key.peer && c.GroupId == key.group {
-			chat = c
-			break
+	if !r.Paged() {
+		for _, c := range snapshot.Conversations {
+			if c.PeerId == key.peer && c.GroupId == key.group {
+				chat = c
+				break
+			}
 		}
 	}
 	newChat := chat == nil
 	// Network I/O for normal message pages, receipts and read state is outside
 	// the writer. Membership changes and revocation baselines are coordinated.
 	update := func(apply func(*clientpb.RuntimeState, *clientpb.ConversationState) error) error {
-		return r.operation(ctx, func(_ context.Context, state *clientpb.RuntimeState) error {
+		return r.chatOperation(ctx, key, func(_ context.Context, state *clientpb.RuntimeState) error {
 			if state.GetSession().GetSessionToken() != token {
 				return context.Canceled
 			}

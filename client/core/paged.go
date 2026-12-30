@@ -19,9 +19,11 @@ type PagedStore struct {
 
 type pageState struct {
 	PagedStore
-	tx      int64
-	revoked []*pb.StoreRevocation
-	history *pb.StoreRequest // scoped to one commit under Runtime.op
+	positions map[conversationKey]int // published together with Runtime.state
+	edit      *chatEdit               // guarded by Runtime.op
+	tx        int64
+	revoked   []*pb.StoreRevocation
+	history   *pb.StoreRequest // scoped to one commit under Runtime.op
 }
 
 func (r *Runtime) Paged() bool { return r.pages != nil }
@@ -92,20 +94,31 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 	}
 	// Compare only control data, never historical message payloads.
 	meta := func(s *pb.RuntimeState) *pb.RuntimeState {
-		view := snapshotForEncoding(s)
+		view := shallowState(s)
 		view.Conversations = nil
 		view.PendingSends = nil
 		return view
 	}
-	header := meta(state)
-	if p.Revision == 0 || !proto.Equal(meta(previous), header) {
-		q.Metadata = header
+	chats := state.Conversations
+	fast := p.editing(state)
+	// commitEvent may dismiss a greeting. All other metadata is immutable
+	// during a chat edit, so there is no need to traverse the address book.
+	if p.Revision == 0 || len(state.Greetings) != len(previous.Greetings) || !fast && !proto.Equal(meta(previous), meta(state)) {
+		q.Metadata = meta(state)
 	}
 	prior := make(map[conversationKey]*pb.ConversationState)
 	queued := make(map[conversationKey]map[string]*pb.PendingSend)
 	if previous.OwnerId == state.OwnerId {
-		for _, c := range previous.Conversations {
-			prior[conversationKey{c.PeerId, c.GroupId}] = c
+		if fast {
+			chats = make([]*pb.ConversationState, 0, len(p.edit.positions)+len(state.Conversations)-p.edit.base)
+			for _, i := range p.edit.positions {
+				chats = append(chats, state.Conversations[i])
+			}
+			chats = append(chats, state.Conversations[p.edit.base:]...)
+		} else {
+			for _, c := range previous.Conversations {
+				prior[conversationKey{c.PeerId, c.GroupId}] = c
+			}
 		}
 		for _, s := range previous.PendingSends {
 			k := conversationKey{s.PeerId, s.GroupId}
@@ -120,10 +133,16 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 		changed[conversationKey{v.Chat.PeerId, v.Chat.GroupId}] = true
 	}
 	matched := make(map[conversationKey]map[string]bool)
-	for _, c := range state.Conversations {
+	for _, c := range chats {
 		k := conversationKey{c.PeerId, c.GroupId}
 		old := prior[k]
-		delete(prior, k)
+		if fast {
+			if i, exists := p.positions[k]; exists {
+				old = previous.Conversations[i]
+			}
+		} else {
+			delete(prior, k)
+		}
 		if changed[k] || len(c.Messages) > 0 || len(c.Blocks) > 0 || !proto.Equal(old, c) ||
 			q.History && c.PeerId == p.history.Chat.PeerId && c.GroupId == p.history.Chat.GroupId {
 			q.Changes = append(q.Changes, c)
@@ -161,7 +180,7 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 	if err := p.commit(q, state); err != nil {
 		return err
 	}
-	for _, c := range state.Conversations {
+	for _, c := range chats {
 		c.Messages = nil
 		c.Blocks = nil
 	}
@@ -223,7 +242,7 @@ func (r *Runtime) saveHistory(state *pb.RuntimeState, req *msg.HistoryRequest, p
 		}
 		previous = e.MsgId
 	}
-	next := proto.CloneOf(state)
+	next := r.editChats(state, key)
 	c := conversationFor(next, key)
 	if req.GroupId != "" && c.JoinedRevision == 0 {
 		return errors.New("group membership not established")

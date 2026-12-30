@@ -337,7 +337,7 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 	}
 	event.PeerId, event.GroupId, event.MessageId = key.peer, key.group, hint.GetMsgId()
 	var notice *clientpb.RuntimeEvent
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.chatOperation(ctx, key, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
 		}
