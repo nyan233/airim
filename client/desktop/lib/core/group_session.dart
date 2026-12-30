@@ -29,7 +29,9 @@ extension GroupSession on ChatModel {
         if (disposed || state.session.sessionToken != token) return;
         if (res.hasPreferences() &&
             room(g.groupId)?.self.joinedRevision == g.self.joinedRevision) {
-          preferences.putIfAbsent(key, () => res.preferences);
+          if (!preferences.containsKey(key)) {
+            _setPreferences(key, res.preferences);
+          }
           if (res.preferences.pinned || res.preferences.muted) _notify();
         }
       } catch (_) {
@@ -148,6 +150,7 @@ extension GroupSession on ChatModel {
   }
 
   void _forgetRoom(String id) {
+    _cachedDirectory = null;
     outbox.forgetGroup(id);
     final key = 'g:$id';
     if (_windows?.window?.groupId == id) _windows?.release();
@@ -176,7 +179,7 @@ extension GroupSession on ChatModel {
       user.PreferencesResponse.fromBuffer,
     );
     _checkSession(token);
-    preferences['g:${c.groupId}'] = response.preferences;
+    _setPreferences('g:${c.groupId}', response.preferences);
     _notify();
   }
 

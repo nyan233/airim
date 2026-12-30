@@ -42,6 +42,7 @@ class _MessageWindows {
   bool _loadingPreviews = false;
 
   void reset() {
+    model._cachedDirectory = null;
     session++;
     revision = -1;
     _headers.clear();
@@ -99,6 +100,9 @@ class _MessageWindows {
       revision,
     );
     if (current != session || model.disposed) return;
+    if (resetAll || !host.incremental || rows.length > 32) {
+      model._cachedDirectory = null;
+    }
     if (resetAll) {
       _headers.clear();
       summaries.clear();
@@ -106,6 +110,10 @@ class _MessageWindows {
     }
     for (final row in rows) {
       final key = conversationKey(Int64(row[0] as int), row[1] as String);
+      final previous = summaries[key];
+      if (previous == null || row[5] == null || previous.joined != row[8]) {
+        model._cachedDirectory = null;
+      }
       _previews.remove(key);
       if (row[5] == null) {
         _headers.remove(key);
@@ -124,6 +132,14 @@ class _MessageWindows {
         joined: row[8] as int,
         firstMention: row[9] as int? ?? 0,
       );
+      if (host.incremental && previous != null) {
+        model._cachedDirectory?.replace(
+          model,
+          key,
+          _headers[key]!,
+          previous.unread,
+        );
+      }
     }
     if (host.incremental) {
       next.conversations.addAll(_headers.values);
@@ -512,6 +528,9 @@ extension ChatPaging on ChatModel {
   }
 
   bool get paged => _windows != null;
+  ConversationState? headerFor(String key) => _windows != null
+      ? _windows.header(key)
+      : state.conversations.where((c) => _keyOf(c) == key).firstOrNull;
   void hideMessages() {
     if (_windows == null) return;
     _windows.release();

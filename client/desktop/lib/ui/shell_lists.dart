@@ -260,24 +260,19 @@ class _ShellConversationListState extends State<ShellConversationList> {
   Widget build(BuildContext context) {
     final query = widget.query;
     final chats = m.conversations;
-    final unread = <String, int>{};
-    for (final c in chats) {
-      final count = m.unread(c);
-      if (count > 0) unread[conversationKey(c.peerId, c.groupId)] = count;
-    }
-    final rows = chats.where((c) {
-      if (query.isNotEmpty) {
-        return m.title(c, context.l10n).toLowerCase().contains(query);
-      }
-      if (pinnedOnly && !m.pinned(c)) return false;
-      return switch (filter) {
-        _ChatFilter.all => true,
-        _ChatFilter.unread => unread.containsKey(
-          conversationKey(c.peerId, c.groupId),
-        ),
-        _ChatFilter.groups => c.groupId.isNotEmpty,
-      };
-    }).toList();
+    final rows = query.isEmpty && !pinnedOnly && filter == _ChatFilter.all
+        ? chats
+        : chats.where((c) {
+            if (query.isNotEmpty) {
+              return m.title(c, context.l10n).toLowerCase().contains(query);
+            }
+            if (pinnedOnly && !m.pinned(c)) return false;
+            return switch (filter) {
+              _ChatFilter.all => true,
+              _ChatFilter.unread => m.unread(c) > 0,
+              _ChatFilter.groups => c.groupId.isNotEmpty,
+            };
+          }).toList();
     final compact = !mobile && MediaQuery.sizeOf(context).width <= 980;
     final inset = mobile
         ? 8.0
@@ -286,7 +281,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
         : 10.0;
     return Column(
       children: [
-        if (query.isEmpty) filters(context, unread.length, compact),
+        if (query.isEmpty) filters(context, m.unreadChatCount, compact),
         Expanded(
           child: rows.isEmpty
               ? listPlaceholder(
@@ -303,12 +298,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
                   itemCount: rows.length,
                   itemBuilder: (_, index) {
                     final c = rows[index];
-                    return tile(
-                      context,
-                      c,
-                      compact,
-                      unread[conversationKey(c.peerId, c.groupId)] ?? 0,
-                    );
+                    return tile(context, c, compact, m.unread(c));
                   },
                 ),
         ),

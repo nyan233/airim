@@ -120,6 +120,7 @@ class ChatOutbox {
     );
     if (_jobs.containsKey((job.key, job.id))) return;
     _jobs[(job.key, job.id)] = job;
+    _model._cachedDirectory = null;
     latestChat = job.key;
     revision++;
     _model._notify();
@@ -343,6 +344,7 @@ class ChatOutbox {
   void _remove(Outgoing job) {
     if (!identical(_jobs[(job.key, job.id)], job)) return;
     _jobs.remove((job.key, job.id));
+    _model._cachedDirectory = null;
     _waiting.remove(job);
     job.progress.dispose();
   }
@@ -373,13 +375,7 @@ class ChatOutbox {
         _remove(job);
         continue;
       }
-      final c = state.conversations
-          .where(
-            (c) =>
-                c.peerId == job.target.peerId &&
-                c.groupId == job.target.groupId,
-          )
-          .firstOrNull;
+      final c = _model.headerFor(job.key);
       final shown = pages?.window;
       var confirmed = (shown != null && _keyOf(shown) == job.key ? shown : c)
           ?.messages
@@ -434,15 +430,14 @@ class ChatOutbox {
         if (!reply.hasPending()) continue;
         p = reply.pending;
       }
-      final c = state.conversations
-          .where((c) => c.peerId == p.peerId && c.groupId == p.groupId)
-          .firstOrNull;
+      final c = _model.headerFor(key);
       if (c != null &&
           c.messages.any(
             (m) => m.senderId == _model.myId && m.clientMsgId == p.clientMsgId,
           )) {
         continue;
       }
+      _model._cachedDirectory = null;
       _jobs.putIfAbsent(
         (key, p.clientMsgId),
         () => Outgoing(

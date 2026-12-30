@@ -1,5 +1,6 @@
 // Run with a matching shared library. No production account or server needed.
 import 'dart:io';
+import 'dart:convert';
 import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/core/secret_store.dart';
@@ -20,14 +21,14 @@ class _Offline implements SecretStore {
       throw StateError('offline');
 }
 
-const _gateway = 'http://127.0.0.1:1';
-RuntimeState fixture() => RuntimeState(
-  gatewayEndpoint: _gateway,
+RuntimeState fixture(String gateway) => RuntimeState(
+  gatewayEndpoint: gateway,
   deviceInstanceId: 'fixture',
   ownerId: Int64.ONE,
   session: user.AuthResponse(
     profile: user.Profile(id: Int64.ONE),
     deviceId: 'local',
+    expiresAt: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600),
     sessionToken: 'fixture',
   ),
   conversations: [
@@ -57,8 +58,44 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('airim-pages-');
       final path = '${dir.path}/state.pb';
       addTearDown(() => dir.deleteSync(recursive: true));
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final gateway = 'http://127.0.0.1:${server.port}';
+      var marks = 0, syncs = 0, reads = 0;
+      var pinned = true;
+      server.listen((req) async {
+        final bytes = await utf8.decoder.bind(req).join();
+        final result = <String, dynamic>{};
+        switch (req.uri.path) {
+          case '/api/message/MarkRead':
+            marks++;
+            result['own'] = {'read_through': 600};
+            result['peer'] = {'read_through': 99};
+          case '/api/message/GetReadState':
+            reads++;
+            result['own'] = {'read_through': 600};
+          case '/api/message/ListConversations':
+            syncs++;
+          case '/api/user/SetConversationPreferences':
+          case '/api/user/GetConversationPreferences':
+            result['preferences'] = {'pinned': pinned};
+          case '/api/message/Send':
+            final body = jsonDecode(bytes) as Map;
+            result['message'] = {
+              'sender_id': 1,
+              'msg_id': 601,
+              'sent_at_ms': 123456,
+              'kind': body['kind'],
+              'content': body['content'],
+              'client_msg_id': body['client_msg_id'],
+            };
+        }
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode(result));
+        await req.response.close();
+      });
       final old = DeviceDatabase.open(path);
-      old.save(StateChange(state: fixture()));
+      old.save(StateChange(state: fixture(gateway)));
       old.close();
       final lib = File(
         const String.fromEnvironment(
@@ -66,7 +103,7 @@ void main() {
           defaultValue: 'native/airim.dll',
         ),
       ).absolute.path;
-      final core = await NativeCore.open(lib, '$_gateway/', path, paged: true);
+      final core = await NativeCore.open(lib, '$gateway/', path, paged: true);
       await core.invoke('runtime/SetActive', RuntimeActive(active: false));
       final m = ChatModel(
         core,
@@ -124,6 +161,32 @@ void main() {
         (c) => c.messages.map((e) => e.msgId.toInt()).toList(),
       );
       expect(notice, [500, 600]);
+      expect(m.unreadChatCount, 2);
+      await m.loadPreferences(b);
+      expect(m.conversations.first.peerId, b.peerId);
+      pinned = false;
+      await m.loadPreferences(b);
+      expect(m.conversations.first.peerId, a.peerId);
+      // The MQTT worker can start an initial catch-up before SetActive(false).
+      final syncsBeforeMark = syncs;
+      await Future.wait([m.markRead(m.active!), m.markRead(m.active!)]);
+      expect(marks, 1);
+      expect(syncs, syncsBeforeMark);
+      expect(reads, 0);
+      expect(m.totalUnread, 600);
+      expect(m.unreadChatCount, 1);
+      expect(m.active!.peerRead.readThrough, Int64(99));
+      expect(identical(m.headerFor('p:2'), a), true);
+      await m.setChatPrivacy(b, share: false);
+      for (var i = 0; i < 100 && m.active!.hasPeerRead(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(reads, 1);
+      expect(m.active!.hasPeerRead(), isFalse);
+      await m.send(b, 'a new row', '000abc00001234567890abcd12345678');
+      expect(m.conversations.first.peerId, b.peerId);
+      expect(m.active!.messages.last.msgId, Int64(601));
+      expect(m.totalUnread, 600);
       await m.setActive(false, suspend: true);
       expect(m.conversations.expand((c) => c.messages), isEmpty);
       m.releaseConversation('p:3');

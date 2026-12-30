@@ -181,9 +181,7 @@ class SystemNotifications {
     return true;
   }
 
-  ConversationState? _find(ChatModel m, String key) => m.state.conversations
-      .where((c) => conversationKey(c.peerId, c.groupId) == key)
-      .firstOrNull;
+  ConversationState? _find(ChatModel m, String key) => m.headerFor(key);
 
   void realtime(ChatModel m, RuntimeEvent event) {
     if (!_current(m) || endpoint.paused || !platform.allowed) return;

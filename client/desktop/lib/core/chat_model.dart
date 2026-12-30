@@ -38,6 +38,7 @@ import 'system_notifications.dart';
 part 'group_session.dart';
 part 'outbox.dart';
 part 'chat_pages.dart';
+part 'chat_directory.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -112,7 +113,12 @@ class ChatModel extends ChangeNotifier {
     if (!disposed) timelineRevision.value++;
   }
 
-  int get totalUnread => conversations.fold(0, (count, c) => count + unread(c));
+  int get totalUnread => paged
+      ? _directory.unread
+      : conversations.fold(0, (total, c) => total + unread(c));
+  int get unreadChatCount => paged
+      ? _directory.unreadChats
+      : conversations.where((c) => unread(c) > 0).length;
   bool activeApplication(contact.Contact c) =>
       c.state == contact.State.STATE_PENDING &&
       (c.expiresAtMs == Int64.ZERO ||
@@ -428,6 +434,11 @@ class ChatModel extends ChangeNotifier {
     final previousRevision = _windows?.revision ?? -1;
     await _windows?.prepare(next);
     if (disposed) return;
+    if (!listEquals(state.greetings, next.greetings) ||
+        failedSends.isNotEmpty ||
+        local.isNotEmpty) {
+      _cachedDirectory = null;
+    }
     state = next;
     if (loggedIn) {
       profiles['$myId'] = state.session.profile;
@@ -614,7 +625,7 @@ class ChatModel extends ChangeNotifier {
     );
     _checkSession(token);
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
-    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
+    _setPreferences(_keyOf(c), result.preferences);
     _notify();
   }
 
@@ -640,7 +651,7 @@ class ChatModel extends ChangeNotifier {
     );
     _checkSession(token);
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
-    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
+    _setPreferences(_keyOf(c), result.preferences);
     _notify();
     if (share != null || inheritShare) _refreshReceipts(c.peerId);
   }
@@ -701,6 +712,7 @@ class ChatModel extends ChangeNotifier {
     await core.invoke('runtime/Logout', Empty());
     await media.closeCache(logout: true);
     calls.bind(Int64.ZERO, '');
+    _cachedDirectory = null;
     state = RuntimeState();
     profileDraft = null;
     _error = _connectionError = _syncError = null;
@@ -744,7 +756,21 @@ class ChatModel extends ChangeNotifier {
       preferences[conversationKey(c.peerId, c.groupId)]?.pinned ??
       false;
 
-  List<ConversationState> get conversations {
+  _ChatDirectory? _cachedDirectory;
+  _ChatDirectory get _directory {
+    if (!paged) return _buildDirectory();
+    final value = _cachedDirectory;
+    if (value == null ||
+        !identical(value.contacts, contacts) ||
+        !identical(value.groups, groups)) {
+      return _cachedDirectory = _buildDirectory();
+    }
+    return value;
+  }
+
+  List<ConversationState> get conversations => _DirectoryView(_directory);
+
+  _ChatDirectory _buildDirectory() {
     final memberships = {
       for (final g in groups) g.groupId: g.self.joinedRevision,
     };
@@ -780,11 +806,6 @@ class ChatModel extends ChangeNotifier {
         ),
       );
     }
-    final window = _windows?.window;
-    if (window != null &&
-        values[_keyOf(window)]?.joinedRevision == window.joinedRevision) {
-      values[_keyOf(window)] = window;
-    }
     final failedTimes = <String, Int64>{};
     for (final j in outbox.items) {
       if (j.target.groupId.isNotEmpty &&
@@ -810,35 +831,17 @@ class ChatModel extends ChangeNotifier {
         failedTimes[key] = f.createdAtMs;
       }
     }
-    final result = values.values.toList();
-    Int64 time(ConversationState c) {
-      final latest =
-          greeting(c)?.acceptedAtMs ??
-          (paged
-              ? Int64(_windows!.summaries[_keyOf(c)]?.time ?? 0)
-              : c.messages.isEmpty
-              ? Int64.ZERO
-              : c.messages.last.sentAtMs);
-      final failed =
-          failedTimes[conversationKey(c.peerId, c.groupId)] ?? Int64.ZERO;
-      return failed > latest ? failed : latest;
-    }
-
-    result.sort(
-      (a, b) => pinned(a) != pinned(b)
-          ? (pinned(a) ? -1 : 1)
-          : time(b) == time(a)
-          ? _keyOf(a).compareTo(_keyOf(b))
-          : time(b).compareTo(time(a)),
-    );
-    return result;
+    return _ChatDirectory(this, values, failedTimes);
   }
 
-  ConversationState? get active {
-    for (final c in conversations) {
-      if (conversationKey(c.peerId, c.groupId) == selected) return c;
-    }
-    return null;
+  ConversationState? get active =>
+      selected == null ? null : _directory.find(selected);
+
+  ConversationState? findConversation(String key) => _directory.find(key);
+
+  void _setPreferences(String key, user.ConversationPreferences value) {
+    preferences[key] = value;
+    _cachedDirectory?.rerank(this, key);
   }
 
   List<msg.Entry> messages(ConversationState c) {
@@ -1025,8 +1028,10 @@ class ChatModel extends ChangeNotifier {
       if (paged &&
           (!inForeground ||
               token != state.session.sessionToken ||
-              _windows!.header(_keyOf(c))?.joinedRevision != c.joinedRevision))
+              _windows!.header(_keyOf(c))?.joinedRevision !=
+                  c.joinedRevision)) {
         return;
+      }
       await core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
@@ -1554,7 +1559,7 @@ class ChatModel extends ChangeNotifier {
       user.SetConversationPreferencesRequest(peerId: peer, blocked: blocked),
       user.PreferencesResponse.fromBuffer,
     );
-    preferences[conversationKey(peer, '')] = response.preferences;
+    _setPreferences(conversationKey(peer, ''), response.preferences);
     if (paged) _refreshReceipts(peer);
     _notify();
   }

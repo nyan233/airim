@@ -403,13 +403,10 @@ class _MobileConversationState extends State<_MobileConversation> {
 
   ConversationState get conversation {
     final initial = widget.conversation;
-    for (final current in model.conversations) {
-      if (current.peerId == initial.peerId &&
-          current.groupId == initial.groupId) {
-        return current;
-      }
-    }
-    return ConversationState(peerId: initial.peerId, groupId: initial.groupId);
+    return model.findConversation(
+          conversationKey(initial.peerId, initial.groupId),
+        ) ??
+        ConversationState(peerId: initial.peerId, groupId: initial.groupId);
   }
 
   @override
