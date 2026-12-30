@@ -14,14 +14,22 @@ class AvatarImage extends ImageProvider<AvatarKey> {
   final ImageRepository repository;
   final AvatarSource source;
   final AvatarFetch fetch;
+  final bool cacheOnly;
   final AvatarKey key;
   AvatarImage(
     this.repository,
     this.source,
     this.fetch,
     int edge, {
-    bool cacheOnly = false,
-  }) : key = (version: source.version.identity, edge: edge, only: cacheOnly);
+    this.cacheOnly = false,
+  }) : key = _key(source, edge, cacheOnly);
+
+  // A cache-only miss cannot occupy the slot for a foreground download.
+  static AvatarKey _key(AvatarSource source, int edge, bool cacheOnly) {
+    final normal = (version: source.version.identity, edge: edge, only: false);
+    if (!cacheOnly || imageCache.statusForKey(normal).tracked) return normal;
+    return (version: source.version.identity, edge: edge, only: true);
+  }
 
   @override
   Future<AvatarKey> obtainKey(ImageConfiguration config) {
@@ -42,7 +50,7 @@ class AvatarImage extends ImageProvider<AvatarKey> {
   }
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
-    final bytes = await repository.load(source, fetch, cacheOnly: key.only);
+    final bytes = await repository.load(source, fetch, cacheOnly: cacheOnly);
     if (bytes == null || !repository.current(source)) {
       throw StateError('No avatar available');
     }

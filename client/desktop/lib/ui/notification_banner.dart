@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/notification_content.dart';
+import 'avatar_image.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
@@ -12,20 +13,39 @@ import 'theme.dart';
 /// a network fetch, especially when the app is running in the background.
 Future<Uint8List?> cachedNotificationAvatar(
   BuildContext context,
-  String url,
-) async {
-  final uri = Uri.tryParse(url);
-  if (uri == null || !['https', 'http'].contains(uri.scheme)) return null;
-  final original = ProxyScope.publicImage(context, url, uri);
-  if (original == null) return null;
+  String url, {
+  int? userId,
+}) async {
   final configuration = createLocalImageConfiguration(context);
   ImageStream? stream;
-  for (final edge in Avatar.cacheEdges) {
-    final provider = Avatar.thumbnail(original, edge);
-    final key = await provider.obtainKey(configuration);
-    if (imageCache.statusForKey(key).tracked) {
-      stream = provider.resolve(configuration);
-      break;
+  final repository = ProxyScope.images(context);
+  final epoch = repository?.epoch;
+  if (repository != null) {
+    final ref = await repository.resolve(
+      userId: userId,
+      hint: url,
+      cacheOnly: true,
+    );
+    if (ref == null) return null;
+    stream = AvatarImage(
+      repository,
+      ref,
+      (_) => throw StateError('Cache only'),
+      128,
+      cacheOnly: true,
+    ).resolve(configuration);
+  } else {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !['https', 'http'].contains(uri.scheme)) return null;
+    final original = ProxyScope.publicImage(context, url, uri);
+    if (original == null) return null;
+    for (final edge in Avatar.cacheEdges) {
+      final provider = Avatar.thumbnail(original, edge);
+      final key = await provider.obtainKey(configuration);
+      if (imageCache.statusForKey(key).tracked) {
+        stream = provider.resolve(configuration);
+        break;
+      }
     }
   }
   if (stream == null) return null;
@@ -51,6 +71,7 @@ Future<Uint8List?> cachedNotificationAvatar(
     if (info == null) return null;
     try {
       final bytes = await info.image.toByteData(format: ui.ImageByteFormat.png);
+      if (epoch != repository?.epoch) return null;
       return bytes?.buffer.asUint8List();
     } finally {
       info.dispose();
@@ -94,8 +115,15 @@ class NotificationBanner {
                     clear();
                     tap();
                   },
-                  leading: n.avatarUrl?.isNotEmpty == true
-                      ? Avatar(n.title, url: n.avatarUrl, size: 40)
+                  leading:
+                      n.avatarUserId != null || n.avatarUrl?.isNotEmpty == true
+                      ? Avatar(
+                          n.title,
+                          userId: n.avatarUserId,
+                          url: n.avatarUrl,
+                          size: 40,
+                          cacheOnly: true,
+                        )
                       : Image.asset('assets/airim.png', width: 40, height: 40),
                   title: Text(
                     n.title,

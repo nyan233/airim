@@ -39,7 +39,7 @@ class SystemNotifications {
   final Future<void> Function() restore;
   final void Function(Notice n, VoidCallback tap) banner;
   final VoidCallback? dismissBanner;
-  final Future<Uint8List?> Function(String url) avatar;
+  final Future<Uint8List?> Function(Notice notice) avatar;
   bool trayReady = false;
   bool Function(String key)? visible;
   OpenNotice? _navigate;
@@ -278,11 +278,10 @@ class SystemNotifications {
       return;
     }
     Uint8List? image;
-    if (!silent && n.avatarUrl?.isNotEmpty == true) {
+    if (!silent &&
+        (n.avatarUserId != null || n.avatarUrl?.isNotEmpty == true)) {
       try {
-        image = await avatar(
-          n.avatarUrl!,
-        ).timeout(const Duration(milliseconds: 250));
+        image = await avatar(n).timeout(const Duration(milliseconds: 250));
       } catch (_) {
         // No cached avatar. The app icon is always available.
       }

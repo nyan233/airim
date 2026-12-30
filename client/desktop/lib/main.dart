@@ -177,10 +177,14 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           dismissBanner: banner.clear,
           banner: (notice, tap) =>
               banner.show(navigatorKey.currentState?.overlay, notice, tap),
-          avatar: (url) async {
+          avatar: (notice) async {
             final nav = navigatorKey.currentContext;
             if (nav == null) return null;
-            return cachedNotificationAvatar(nav, url);
+            return cachedNotificationAvatar(
+              nav,
+              notice.avatarUrl ?? '',
+              userId: notice.avatarUserId?.toInt(),
+            );
           },
         );
         notifications = bridge;

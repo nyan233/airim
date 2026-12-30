@@ -313,7 +313,9 @@ class Avatar extends StatelessWidget {
             userId: userId?.toInt(),
             url: url,
             edge: edgeFor(pixels),
-            fallback: fallback,
+            fallback: cacheOnly
+                ? Image.asset('assets/airim.png', width: size, height: size)
+                : fallback,
             cacheOnly: cacheOnly,
           ),
         ),

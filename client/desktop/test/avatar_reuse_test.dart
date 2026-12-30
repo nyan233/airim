@@ -4,6 +4,7 @@ import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/avatar_image.dart';
+import 'package:airim_desktop/ui/notification_banner.dart';
 import 'package:airim_desktop/ui/proxy_scope.dart';
 import 'package:airim_desktop/ui/theme.dart';
 import 'package:fixnum/fixnum.dart';
@@ -69,6 +70,21 @@ void main() {
             model: model,
             core: model.core,
             notifier: null,
+            child: const MaterialApp(home: SizedBox.shrink()),
+          ),
+        );
+        final context = t.element(find.byType(MaterialApp));
+        expect(
+          await cachedNotificationAvatar(context, '', userId: 42),
+          isNotEmpty,
+        );
+        expect(await cachedNotificationAvatar(context, '', userId: 88), isNull);
+        expect(await cachedNotificationAvatar(context, '$url-missing'), isNull);
+        await t.pumpWidget(
+          ProxyScope(
+            model: model,
+            core: model.core,
+            notifier: null,
             child: MaterialApp(
               home: Scaffold(
                 body: Row(
@@ -90,8 +106,9 @@ void main() {
                   .widgetList<RawImage>(find.byType(RawImage))
                   .where((i) => i.image != null)
                   .length ==
-              4)
+              4) {
             break;
+          }
         }
       });
       final frames = t

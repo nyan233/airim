@@ -143,6 +143,7 @@ class Notice {
     this.body, {
     this.key,
     this.avatarUrl,
+    this.avatarUserId,
   });
   final NoticeKind kind;
   final String ref;
@@ -150,6 +151,7 @@ class Notice {
   final String body;
   final String? key;
   final String? avatarUrl;
+  final Int64? avatarUserId;
 
   int get id =>
       int.parse(notificationHash(ref).substring(0, 8), radix: 16) & 0x7fffffff;
@@ -221,6 +223,7 @@ Notice? chatNotice(
     notificationLine(text, 180),
     key: key,
     avatarUrl: avatar,
+    avatarUserId: c.groupId.isEmpty ? c.peerId : null,
   );
 }
 
