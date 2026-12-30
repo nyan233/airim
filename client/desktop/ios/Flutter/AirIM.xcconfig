@@ -2,4 +2,4 @@
 ENABLE_DEBUG_DYLIB = NO
 CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements
 // The Go static archive uses Darwin DNS resolver symbols from libresolv.
-OTHER_LDFLAGS = $(inherited) -framework CoreFoundation -framework Security -lresolv -force_load "$(DERIVED_FILE_DIR)/airim/libairim.a" -Wl,-export_dynamic -Wl,-u,_AirimOpen -Wl,-u,_AirimOpenWithState -Wl,-u,_AirimOpenWithNetwork -Wl,-u,_AirimOpenWithDoH -Wl,-u,_AirimAckState -Wl,-u,_AirimCall -Wl,-u,_AirimNextEvent -Wl,-u,_AirimClose -Wl,-u,_AirimFree
+OTHER_LDFLAGS = $(inherited) -framework CoreFoundation -framework Security -lresolv -force_load "$(DERIVED_FILE_DIR)/airim/libairim.a" -Wl,-export_dynamic -Wl,-u,_AirimOpen -Wl,-u,_AirimOpenWithState -Wl,-u,_AirimOpenWithNetwork -Wl,-u,_AirimOpenWithDoH -Wl,-u,_AirimAckState -Wl,-u,_AirimOpenPaged -Wl,-u,_AirimReplyStore -Wl,-u,_AirimCall -Wl,-u,_AirimNextEvent -Wl,-u,_AirimClose -Wl,-u,_AirimFree

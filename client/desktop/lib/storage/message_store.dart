@@ -610,6 +610,12 @@ class MessageStore {
     }
   }
 
+  StoreReply query(int user, StoreRequest request) {
+    _check(user);
+    request.ownerId = Int64(user);
+    return _read(request);
+  }
+
   StoreReply _read(StoreRequest r) {
     if (r.ownerId.toInt() != owner || !_meta.hasSession()) {
       return StoreReply(rejected: true);
@@ -633,10 +639,15 @@ class MessageStore {
     List<Row> rows = const [];
     switch (r.operation) {
       case StoreOperation.STORE_MESSAGE:
-        rows = db.select(
-          'SELECT entry_pb FROM message_row WHERE chat_id=? AND msg_id=?',
-          [id, mid],
-        );
+        rows = mid == 0
+            ? db.select(
+                'SELECT entry_pb FROM message_row WHERE chat_id=? ORDER BY msg_id DESC LIMIT 1',
+                [id],
+              )
+            : db.select(
+                'SELECT entry_pb FROM message_row WHERE chat_id=? AND msg_id=?',
+                [id, mid],
+              );
       case StoreOperation.STORE_BASELINE:
         rows = db.select(
           'SELECT msg_id,revoked_at_ms FROM message_row WHERE chat_id=? AND msg_id>=? ORDER BY msg_id LIMIT 100',

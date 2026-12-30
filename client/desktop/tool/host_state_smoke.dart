@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:airim_desktop/core/native_core.dart';
 import 'package:airim_desktop/generated/client/bindings.pb.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
+import 'package:airim_desktop/generated/client/storage.pb.dart';
 import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
 import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
 import 'package:fixnum/fixnum.dart';
@@ -14,6 +15,11 @@ void check(bool condition, String reason) {
 
 Future<void> main(List<String> args) async {
   final library = File(args.single).absolute.path;
+  await run(library, false);
+  await run(library, true);
+}
+
+Future<void> run(String library, bool paged) async {
   final scratch = await Directory.systemTemp.createTemp('airim-host-check-');
   final state = '${scratch.path}/device.pb';
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -70,14 +76,16 @@ Future<void> main(List<String> args) async {
     await req.response.close();
   });
   Future<NativeCore> open() async {
-    final c = await NativeCore.open(library, url, state);
+    final c = await NativeCore.open(library, url, state, paged: paged);
+    check((c.pages != null) == paged, 'storage mode');
     await c.invoke('runtime/SetActive', RuntimeActive(active: false));
     return c;
   }
 
   var core = await open();
-  Future<RuntimeState> snapshot() async =>
-      RuntimeState.fromBuffer(await core.invoke('runtime/Snapshot', Empty()));
+  Future<RuntimeState> snapshot() async => RuntimeState.fromBuffer(
+    await core.invoke(paged ? 'runtime/Header' : 'runtime/Snapshot', Empty()),
+  );
   final send = msg.SendRequest(
     peerId: Int64(8),
     clientMsgId: '000abc00001234567890abcd12345678',
@@ -147,18 +155,37 @@ Future<void> main(List<String> args) async {
     await core.close();
     core = await open();
     final s = await snapshot();
+    final chat = s.conversations.single;
+    final entries = paged
+        ? (await core.pages!.window(7, chat)).$4.messages
+        : chat.messages;
+    if (paged) {
+      check(
+        chat.messages.isEmpty && chat.cursor == Int64.ONE,
+        'compact header',
+      );
+      final row = await core.pages!.read(
+        7,
+        StoreRequest(
+          operation: StoreOperation.STORE_ECHO,
+          chat: StoreChat(peerId: chat.peerId),
+          clientMsgId: send.clientMsgId,
+        ),
+      );
+      check(row.entries.single.msgId == Int64.ONE, 'indexed echo');
+    }
     check(
       (await core.failedFor(s)).isEmpty &&
           s.pendingSends.isEmpty &&
-          s.conversations.single.messages.single.clientMsgId ==
-              f.send.clientMsgId,
+          entries.single.clientMsgId == f.send.clientMsgId,
       'bad final state',
     );
     stdout.writeln(
-      'PASS Flutter SQLite host, typed rejection, restart, same-ID retry and confirmation',
+      'PASS Flutter SQLite host (paged=$paged), typed rejection, restart, same-ID retry and confirmation',
     );
   } finally {
     await core.close();
     await server.close(force: true);
+    await scratch.delete(recursive: true);
   }
 }
