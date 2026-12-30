@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'dart:ui' as ui;
 
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture, listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -27,6 +28,49 @@ String groupRole(AppLocalizations l, g.Role r) => r == g.Role.ROLE_OWNER
     ? l.roomAdmin
     : l.roomRegular;
 
+// Flutter coalesces requests for the same thumbnail. Keep neither the model
+// nor the encoded file in its key, and never reuse it across memberships.
+typedef _RoomPhotoKey = ({
+  Object session,
+  String id,
+  Int64 joined,
+  String file,
+});
+
+class _RoomPhoto extends ImageProvider<_RoomPhotoKey> {
+  final ChatModel model;
+  final _RoomPhotoKey key;
+
+  _RoomPhoto(this.model, g.Group room)
+    : key = (
+        session: model.timelineSession,
+        id: room.groupId,
+        joined: room.self.joinedRevision,
+        file: room.avatarFileId,
+      );
+
+  @override
+  Future<_RoomPhotoKey> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(key);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _RoomPhotoKey key,
+    ImageDecoderCallback decode,
+  ) => MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1);
+
+  Future<ui.Codec> _load(ImageDecoderCallback decode) async {
+    final bytes = await model.roomPhoto(key.id, key.file);
+    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+  }
+
+  @override
+  bool operator ==(Object other) => other is _RoomPhoto && key == other.key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
 class RoomAvatar extends StatelessWidget {
   final ChatModel model;
   final String id;
@@ -35,26 +79,21 @@ class RoomAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room = model.room(id);
-    final file = room?.avatarFileId ?? '';
     final fallback = Avatar(room?.name ?? '', size: size, group: true);
-    if (file.isEmpty) return fallback;
-    return FutureBuilder<Uint8List>(
-      key: ValueKey((model.myId, id, file)),
-      future: model.roomPhoto(id, file),
-      builder: (_, s) => s.hasData
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(size * .22),
-              child: Image.memory(
-                s.data!,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                    .ceil(),
-                errorBuilder: (_, _, _) => fallback,
-              ),
-            )
-          : fallback,
+    if (room == null || room.avatarFileId.isEmpty) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .22),
+      child: Image(
+        image: Avatar.thumbnail(
+          _RoomPhoto(model, room),
+          size * MediaQuery.devicePixelRatioOf(context),
+        ),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        frameBuilder: (_, child, frame, _) => frame == null ? fallback : child,
+        errorBuilder: (_, _, _) => fallback,
+      ),
     );
   }
 }

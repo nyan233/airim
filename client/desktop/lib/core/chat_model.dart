@@ -157,7 +157,6 @@ class ChatModel extends ChangeNotifier {
   List<group.Group> groups = [];
   bool _groupsLoaded = false;
   final _fetchingGroupPreferences = <String>{};
-  final _groupPhotos = <String, Future<Uint8List>>{};
   final _inviteIds = <(String, String, int), String>{};
   final Map<String, user.Profile> profiles = {};
   final Map<String, List<msg.Entry>> _history = {};
@@ -425,8 +424,6 @@ class ChatModel extends ChangeNotifier {
         final next = current[g.groupId];
         if (next == null || g.self.joinedRevision != next.self.joinedRevision) {
           _forgetRoom(g.groupId);
-        } else if (g.avatarFileId != next.avatarFileId) {
-          _groupPhotos.remove(g.avatarFileId);
         }
       }
       _groupsLoaded = true;
@@ -631,7 +628,6 @@ class ChatModel extends ChangeNotifier {
     contacts = [];
     _groupsLoaded = false;
     _fetchingGroupPreferences.clear();
-    _groupPhotos.clear();
     _inviteIds.clear();
     groups = [];
     profiles.clear();

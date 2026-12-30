@@ -64,9 +64,6 @@ extension GroupSession on ChatModel {
         previous.self.joinedRevision != g.self.joinedRevision) {
       _forgetRoom(g.groupId);
     }
-    if (previous?.avatarFileId != g.avatarFileId) {
-      _groupPhotos.remove(previous?.avatarFileId);
-    }
     groups = [
       for (final item in groups)
         if (item.groupId != g.groupId) item,
@@ -157,7 +154,6 @@ extension GroupSession on ChatModel {
     historyMore.remove(key);
     _inviteIds.removeWhere((target, _) => target.$1 == id);
     preferences.remove(key);
-    _groupPhotos.remove(room(id)?.avatarFileId);
     failedSends = failedSends.where((f) => f.send.groupId != id).toList();
   }
 
@@ -200,17 +196,7 @@ extension GroupSession on ChatModel {
         .toList();
   }
 
-  Future<Uint8List> roomPhoto(String id, String file) {
-    return _groupPhotos.putIfAbsent(
-      file,
-      () => _downloadRoomPhoto(id, file).catchError((Object e) {
-        _groupPhotos.remove(file);
-        throw e;
-      }),
-    );
-  }
-
-  Future<Uint8List> _downloadRoomPhoto(String id, String file) async {
+  Future<Uint8List> roomPhoto(String id, String file) async {
     final session = state.session.sessionToken;
     final req = media.DownloadRequest(
       sessionToken: session,
