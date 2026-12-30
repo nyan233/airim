@@ -481,7 +481,9 @@ class ChatModel extends ChangeNotifier {
       try {
         await privacy.initialize(state);
         privacyProblem = null;
-        _warmRecipients();
+        if (directory || _friendVersions == null || _refreshRecipientKeys) {
+          _warmRecipients();
+        }
       } catch (e) {
         privacyProblem = e;
       }
@@ -909,7 +911,8 @@ class ChatModel extends ChangeNotifier {
       }
       if (e.kind == msg.Kind.KIND_ENCRYPTED &&
           e.revokedAtMs == Int64.ZERO &&
-          !privacy.cleartext.containsKey(privacy.cacheKey(c, e))) {
+          (visible == null ||
+              !privacy.cleartext.containsKey(privacy.cacheKey(c, e)))) {
         continue;
       }
       if (ranges.isNotEmpty && ranges.last.last + Int64.ONE == e.msgId) {

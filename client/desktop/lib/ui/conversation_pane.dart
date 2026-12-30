@@ -54,6 +54,7 @@ class ConversationPane extends StatefulWidget {
   final ConversationState conversation;
   final VoidCallback onInvite;
   final bool mobile;
+  final bool readEnabled;
   final VoidCallback? onBack;
   final ValueChanged<ConversationState>? openChat;
   final ConversationDraftController? draftController;
@@ -63,6 +64,7 @@ class ConversationPane extends StatefulWidget {
     required this.conversation,
     required this.onInvite,
     this.mobile = false,
+    this.readEnabled = true,
     this.onBack,
     this.openChat,
     this.draftController,
@@ -111,14 +113,24 @@ class _ConversationPaneState extends State<ConversationPane> {
   Int64? _highlight;
   bool _reading = false, _locating = false;
 
+  bool get _trackVisible =>
+      c.groupId.isNotEmpty ||
+      c.messages.any(
+        (e) =>
+            e.kind == msg.Kind.KIND_ENCRYPTED &&
+            m.isUnread(c, e) &&
+            m.privacy.cleartext.containsKey(m.privacy.cacheKey(c, e)),
+      );
+
   void _scheduleRead() {
-    if (!mounted || c.groupId.isEmpty || _locating) return;
+    if (!mounted || !widget.readEnabled || _locating) return;
     _readTimer?.cancel();
     _readTimer = Timer(const Duration(milliseconds: 260), _readVisible);
   }
 
   Future<void> _readVisible() async {
     if (!mounted ||
+        !widget.readEnabled ||
         _reading ||
         _locating ||
         !m.inForeground ||
@@ -128,9 +140,10 @@ class _ConversationPaneState extends State<ConversationPane> {
       return;
     }
     final route = ModalRoute.of(context);
-    if (route != null &&
-        (!route.isCurrent ||
-            route.animation?.status != AnimationStatus.completed)) {
+    if (route != null && !route.isCurrent) return;
+    if (route?.animation != null &&
+        route!.animation!.status != AnimationStatus.completed) {
+      _scheduleRead();
       return;
     }
     final viewport = _viewport.currentContext?.findRenderObject();
@@ -155,7 +168,13 @@ class _ConversationPaneState extends State<ConversationPane> {
         ids.add(item.key);
       }
     }
-    if (!c.messages.any((e) => ids.contains(e.msgId) && m.isUnread(c, e))) {
+    if (!c.messages.any(
+      (e) =>
+          ids.contains(e.msgId) &&
+          m.isUnread(c, e) &&
+          (c.groupId.isNotEmpty ||
+              m.privacy.cleartext.containsKey(m.privacy.cacheKey(c, e))),
+    )) {
       return;
     }
     _reading = true;
@@ -235,7 +254,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void didUpdateWidget(ConversationPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.model != m || oldWidget.conversation.groupId != c.groupId) {
+    if (oldWidget.model != m ||
+        oldWidget.conversation.groupId != c.groupId ||
+        oldWidget.conversation.peerId != c.peerId) {
       _speakers = {};
       _speakerKey = null;
       _rendered.clear();
@@ -741,7 +762,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
     final messages = m.chatRows(c);
     final mentions = m.mentionsFor(c);
-    if (c.groupId.isNotEmpty && m.unread(c) > 0) {
+    if (widget.readEnabled && _trackVisible && m.unread(c) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scheduleRead();
       });
@@ -980,7 +1001,11 @@ class _ConversationPaneState extends State<ConversationPane> {
                                     i == messages.length - 1 ||
                                     !continues(row, messages[i + 1]),
                               );
-                              if (c.groupId.isEmpty || row.failure != null) {
+                              if ((c.groupId.isEmpty &&
+                                      row.entry.kind !=
+                                          msg.Kind.KIND_ENCRYPTED) ||
+                                  row.failure != null ||
+                                  row.entry.msgId == Int64.ZERO) {
                                 return widgetRow;
                               }
                               final id = row.entry.msgId;

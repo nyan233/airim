@@ -65,7 +65,11 @@ class _ConversationSettingsState extends State<ConversationSettings> {
       } else {
         await m.loadPreferences(c);
         ready = true;
-        if (mounted) devices = await m.privacy.devices(m.state, c.peerId);
+        if (mounted) {
+          devices = await m.privacy.devices(m.state, c.peerId);
+          // The draft keeps its original selection until the user confirms.
+          selected.retainAll(devices.map((d) => d.deviceId));
+        }
       }
     } catch (e) {
       if (mounted) error = context.l10n.errorText(e);

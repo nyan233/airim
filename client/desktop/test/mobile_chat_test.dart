@@ -26,12 +26,18 @@ final _input = find.byKey(const ValueKey('message-input'));
 final _send = find.byKey(const ValueKey('send-message'));
 
 class _MobileCore extends FakeCore {
+  final reads = <msg.MarkReadRequest>[];
   bool recipientOnline = true;
   bool hasDevices = true;
   int fingerprint = 1;
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route == 'message/MarkRead') {
+      final request = input as msg.MarkReadRequest;
+      reads.add(request);
+      snapshot.conversations.single.ownRead.extra.addAll(request.ranges);
+    }
     if (route == 'local/SealText') {
       final request = input as SealTextRequest;
       return SealedText(
@@ -169,6 +175,43 @@ Future<void> _prepare(WidgetTester tester) => tester.runAsync(() async {
 });
 
 void main() {
+  testWidgets(
+    'a decrypted private row must be visible before sending a receipt',
+    (tester) async {
+      final fixture = _ChatFixture();
+      final chat = fixture.chat;
+      for (var i = 4; i < 45; i++) {
+        final e = msg.Entry(
+          msgId: Int64(i),
+          senderId: chat.peerId,
+          kind: msg.Kind.KIND_ENCRYPTED,
+          content: msg.MessageContent(
+            encrypted: msg.EncryptedContent(protocol: 'airim-sealed-text-v1'),
+          ),
+        );
+        chat.messages.add(e);
+        if (i != 43) {
+          fixture.model.privacy.cleartext[fixture.model.privacy.cacheKey(
+                chat,
+                e,
+              )] =
+              'private $i';
+        }
+      }
+      await fixture.model.markRead(chat);
+      expect(fixture.core.reads, isEmpty);
+      await fixture.mount(tester, width: 390);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final read = fixture.core.reads.expand((r) => r.ranges).toList();
+      bool seen(int id) =>
+          read.any((r) => r.first <= Int64(id) && r.last >= Int64(id));
+      expect(seen(44), isTrue);
+      expect(seen(43), isFalse);
+      expect(seen(4), isFalse);
+    },
+  );
+
   testWidgets(
     'grouping keeps each message and splits read, time and recall boundaries',
     (tester) async {
