@@ -149,6 +149,7 @@ class CallAlert extends Notice {
     required this.actions,
     required this.video,
     required this.anonymousTitle,
+    this.unlockHint,
     this.hideCaller = false,
     this.mediaReady = false,
     this.connectedAt = 0,
@@ -160,6 +161,7 @@ class CallAlert extends Notice {
   final Map<CallAction, String> actions;
   final bool video, hideCaller, mediaReady;
   final String anonymousTitle;
+  final String? unlockHint;
   final int connectedAt, expiresAt;
 
   String target(CallAction action) => 'call/$ref/${action.name}';

@@ -71,7 +71,7 @@ class _CallNotifications {
       host.canShowKind(NoticeKind.call) &&
       !bridge.endpoint.paused;
 
-  void activate(String target) {
+  void activate(String target, {bool lockedVoice = false}) {
     final m = _model;
     final c = _call;
     if (m == null || c == null || !_current(m) || _ref.isEmpty) return;
@@ -82,6 +82,12 @@ class _CallNotifications {
         .firstOrNull;
     final ctl = m.calls;
     if (ctl.current?.callId != c.callId || action == null) return;
+    // Only an explicit tap in the private Android call activity can grant
+    // voice consent without resuming the chat. Video always needs unlock.
+    if (lockedVoice &&
+        (!host.isAndroid || c.video || action != CallAction.answer)) {
+      return;
+    }
     final ringing = c.phase == rtc.Phase.RINGING;
     if (ringing &&
         ((!_enabled && target != _pictureTarget) ||
@@ -95,7 +101,7 @@ class _CallNotifications {
         unawaited(bridge.restore().catchError((Object _) {}));
       case CallAction.answer:
         if (!ctl.canAnswer) return;
-        if (host.isAndroid && !m.inForeground) {
+        if (host.isAndroid && !m.inForeground && !lockedVoice) {
           // The activity intent can precede Flutter's resumed event.
           _answerOnResume = true;
           return;
@@ -112,7 +118,9 @@ class _CallNotifications {
                 _current(m) &&
                 ref == _ref &&
                 _enabled &&
-                (!host.isAndroid || m.inForeground) &&
+                (!host.isAndroid ||
+                    m.inForeground ||
+                    lockedVoice && ctl.current?.video == false) &&
                 bridge.requiresCallConfirmation?.call() != true,
           ),
         );
@@ -232,6 +240,7 @@ class _CallNotifications {
         video: c.video,
         avatarUrl: _photo,
         anonymousTitle: l.notifyCallTitle,
+        unlockHint: c.video ? l.callUnlockVideo : l.callUnlockMic,
         hideCaller: bridge.endpoint.hideCaller,
         mediaReady: media,
         connectedAt: c.connectedAtMs.toInt(),

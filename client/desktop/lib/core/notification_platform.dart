@@ -22,6 +22,9 @@ class NotificationPlatform {
   Map<String, int>? _callColors;
   bool ready = false;
   bool allowed = false;
+  void Function(String target)? onLockedVoiceAnswer;
+  bool? fullScreenAllowed;
+  bool xiaomiCallSettings = false, quietMode = false;
   bool? batteryExempt;
   String? _channelLocale;
   final disabledChannels = <String>{};
@@ -97,6 +100,9 @@ class NotificationPlatform {
     if (!isAndroid && !isWindows) return;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'open') open(call.arguments as String?);
+      if (call.method == 'lockedVoiceAnswer' && call.arguments is String) {
+        onLockedVoiceAnswer?.call(call.arguments as String);
+      }
       if (call.method == 'pictureChanged') {
         inCallPicture.value = call.arguments == true;
       }
@@ -129,6 +135,17 @@ class NotificationPlatform {
             item.importance == Importance.none) {
           disabledChannels.add(item.id);
         }
+      }
+      try {
+        final settings = await _channel.invokeMapMethod<String, bool?>(
+          'lockCallSettings',
+        );
+        fullScreenAllowed = settings?['fullScreen'];
+        xiaomiCallSettings = settings?['xiaomi'] == true;
+        quietMode = settings?['quiet'] == true;
+      } on Exception {
+        fullScreenAllowed = null;
+        xiaomiCallSettings = quietMode = false;
       }
       // Battery diagnostics must not disable notifications on unsupported ROMs.
       try {
@@ -173,8 +190,9 @@ class NotificationPlatform {
   }
 
   Future<void> callColors(Map<String, int> colors) async {
-    if (!isWindows || mapEquals(_callColors, colors)) return;
+    if (!supportsCalls || mapEquals(_callColors, colors)) return;
     _callColors = colors;
+    if (isAndroid) return;
     try {
       await _channel.invokeMethod<void>('callColors', colors);
     } on Exception {
@@ -199,6 +217,12 @@ class NotificationPlatform {
     'alertSettings',
     {'channel': Notice.androidChannel},
   );
+
+  Future<void> openFullScreenSettings() =>
+      _channel.invokeMethod<void>('fullScreenSettings');
+
+  Future<void> openXiaomiCallSettings() =>
+      _channel.invokeMethod<void>('xiaomiCallSettings');
 
   Future<void> openBatterySettings({required bool request}) =>
       _channel.invokeMethod<void>('batterySettings', {'request': request});
@@ -290,6 +314,10 @@ class NotificationPlatform {
         'mediaReady': n.mediaReady,
         'hideCaller': n.hideCaller,
         'anonymousTitle': n.anonymousTitle,
+        if (isAndroid && n.stage == CallStage.incoming) ...{
+          'unlockHint': n.unlockHint,
+          'colors': _callColors,
+        },
         'actions': {
           for (final item in n.actions.entries)
             item.key.name: [item.value, n.target(item.key)],

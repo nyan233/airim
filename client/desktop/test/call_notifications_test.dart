@@ -387,6 +387,55 @@ void main() {
   );
 
   test(
+    'a lock screen voice tap validates the call before opening the microphone',
+    () async {
+      host.isAndroid = true;
+      final n = await incoming();
+      core.syncGate = Completer<void>();
+      host.onLockedVoiceAnswer!(n.target(CallAction.answer));
+      host.onLockedVoiceAnswer!(n.target(CallAction.answer));
+      await drain();
+      expect(host.last.stage, CallStage.answering);
+      expect(media, isNull);
+      core.syncGate!.complete();
+      await drain();
+      expect(model.inForeground, isFalse);
+      expect(core.actions, ['call/Accept/first']);
+      expect(media!.opened, isTrue);
+      host.tap(host.last.target(CallAction.hangup));
+      await drain();
+      expect(media!.closed, isTrue);
+    },
+  );
+
+  test(
+    'the lock screen voice shortcut cannot accept video or revive a cancelled invitation',
+    () async {
+      host.isAndroid = true;
+      final video = await incoming(video: true);
+      host.onLockedVoiceAnswer!(video.target(CallAction.answer));
+      await drain();
+      expect(model.calls.canAnswer, isTrue);
+      expect(media, isNull);
+      event(_state(Phase.ENDED, video: true, reason: Reason.CANCELLED));
+      await drain();
+      final next = await incoming(id: 'next');
+      host.onLockedVoiceAnswer!(video.target(CallAction.answer));
+      await drain();
+      expect(model.calls.canAnswer, isTrue);
+      core.syncGate = Completer<void>();
+      host.onLockedVoiceAnswer!(next.target(CallAction.answer));
+      await drain();
+      event(_state(Phase.ENDED, id: 'next', reason: Reason.CANCELLED));
+      await drain();
+      core.syncGate!.complete();
+      await drain();
+      expect(media, isNull);
+      expect(core.actions, isEmpty);
+    },
+  );
+
+  test(
     'unlock after cancel and proxy warning never grant media consent',
     () async {
       host.isAndroid = true;

@@ -37,6 +37,8 @@ class SystemNotifications {
     NotificationPlatform? platform,
   }) : platform = platform ?? NotificationPlatform(support) {
     endpoint = PushEndpoint(support, _remote);
+    this.platform.onLockedVoiceAnswer = (target) =>
+        _calls.activate(target, lockedVoice: true);
   }
 
   final NotificationPlatform platform;
@@ -501,6 +503,7 @@ class SystemNotifications {
 
   void dispose() {
     _disposed = true;
+    platform.onLockedVoiceAnswer = null;
     unawaited(_calls.detach(_model));
     endpoint.dispose();
   }

@@ -32,6 +32,23 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
                     pending = null
                 }
                 "batteryExempt" -> result.success(batteryExempt())
+                "lockCallSettings" -> result.success(mapOf(
+                    "fullScreen" to if (Build.VERSION.SDK_INT >= 34) manager.canUseFullScreenIntent() else null,
+                    "xiaomi" to calls.isXiaomi,
+                    "quiet" to (manager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL)
+                ))
+                "fullScreenSettings" -> {
+                    val page = if (Build.VERSION.SDK_INT >= 34) {
+                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+                    } else null
+                    openSettings(result, page)
+                }
+                "xiaomiCallSettings" -> {
+                    val page = Intent("miui.intent.action.APP_PERM_EDITOR")
+                        .setPackage("com.miui.securitycenter")
+                        .putExtra("extra_pkgname", app.packageName)
+                    openSettings(result, page)
+                }
                 "callPicture" -> {
                     picture.update(call.argument<String>("target"), call.argument<String>("label"))
                     result.success(null)
@@ -120,6 +137,12 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
         val target = intent.getStringExtra("target") ?: return
         if (target.startsWith("call/") && !calls.valid(target) && !picture.valid(target)) return
         if (ready) channel.invokeMethod("open", target) else pending = target
+    }
+
+    // Only an in-process click in the private lock screen can use this
+    // callback. Neither a notification launch nor an exported intent can.
+    fun answerVoice(target: String) {
+        if (ready && calls.valid(target)) channel.invokeMethod("lockedVoiceAnswer", target)
     }
 
     companion object {

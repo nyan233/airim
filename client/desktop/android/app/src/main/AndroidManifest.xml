@@ -30,6 +30,15 @@
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="airim_chat"/>
         <receiver android:name=".CallActionReceiver" android:exported="false"/>
+        <!-- Only the live call may appear above the keyguard. The Flutter
+             activity and the conversation behind it stay in a separate task. -->
+        <activity android:name=".IncomingCallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.incoming"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/IncomingCallTheme"/>
         <service android:name=".CallMediaService"
             android:exported="false"
             android:stopWithTask="true"

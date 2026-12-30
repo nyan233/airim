@@ -41,7 +41,7 @@ class _CallOverlayState extends State<CallOverlay> {
 
   void _syncCardColors() {
     final host = widget.model.notifications?.platform;
-    if (host == null || !host.isWindows) return;
+    if (host == null || !host.supportsCalls) return;
     final colors = context.air;
     unawaited(
       host.callColors({

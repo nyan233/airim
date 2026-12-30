@@ -52,13 +52,31 @@ class CallNotifications(private val app: Context) {
     private val manager = app.getSystemService(NotificationManager::class.java)
     // HyperOS folds invitations with a custom *collapsed* view. It accepts
     // a custom heads-up view paired with standard content and action intents.
-    private val systemContent = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+    val isXiaomi = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         Build.BRAND.equals("Redmi", ignoreCase = true) ||
         Build.BRAND.equals("POCO", ignoreCase = true)
     private val lock = app.getSystemService(KeyguardManager::class.java)
     private fun locked() = lock.isKeyguardLocked ||
         !app.getSystemService(PowerManager::class.java).isInteractive
     private var current: MethodCall? = null
+    private var screen: IncomingCallActivity? = null
+
+    fun invitation(ref: String): MethodCall? = current?.takeIf {
+        it.argument<String>("target") == ref && it.argument<String>("stage") == "incoming" &&
+            it.time("expiresAt") > System.currentTimeMillis()
+    }
+
+    fun attachScreen(activity: IncomingCallActivity, ref: String): Boolean {
+        val incoming = invitation(ref) ?: return false
+        if (screen !== activity) screen?.finish()
+        screen = activity
+        activity.render(incoming)
+        return true
+    }
+
+    fun detachScreen(activity: IncomingCallActivity) {
+        if (screen === activity) screen = null
+    }
     private var service: CallMediaService? = null
     private var watchingLock = false
     private val lockChanges = object : BroadcastReceiver() {
@@ -106,6 +124,7 @@ class CallNotifications(private val app: Context) {
         if (previous != null && previous.id() != id) clear(previous.id())
         if (!media) stopMedia()
         current = call
+        screen?.render(call)
         watchLock(call.argument<Boolean>("hideCaller") == true)
         post(call, call.argument<Boolean>("silent") == true, locked())
         if (media && service == null) {
@@ -129,7 +148,7 @@ class CallNotifications(private val app: Context) {
             } catch (failure: RuntimeException) {
                 // Some devices reject time-sensitive intents. Retry once as
                 // a regular invitation, using the same ID and original expiry.
-                if (call.argument<String>("stage") != "incoming" || silent || locked ||
+                if (call.argument<String>("stage") != "incoming" || silent ||
                     (failure !is SecurityException && failure !is IllegalArgumentException)) throw failure
                 manager.notify(call.id(), build(call, silent, locked, foreground = false, fallback = true))
             }
@@ -169,19 +188,24 @@ class CallNotifications(private val app: Context) {
     fun clear(id: Int) {
         if (current?.id() == id) {
             current = null
+            screen?.finish()
+            screen = null
             watchLock(false)
             stopMedia()
         }
         manager.cancel(id)
     }
 
-    fun pending(target: String, activity: Boolean): PendingIntent {
-        val intent = Intent(app, if (activity) MainActivity::class.java else CallActionReceiver::class.java).apply {
+    fun actionIntent(target: String, activity: Boolean): Intent =
+        Intent(app, if (activity) MainActivity::class.java else CallActionReceiver::class.java).apply {
             action = AirIMNotifications.OPEN
             data = Uri.fromParts("airim-call", target, null)
             putExtra("target", target)
             if (activity) flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+
+    fun pending(target: String, activity: Boolean): PendingIntent {
+        val intent = actionIntent(target, activity)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         return if (activity) PendingIntent.getActivity(app, 0, intent, flags)
             else PendingIntent.getBroadcast(app, 0, intent, flags)
@@ -207,14 +231,16 @@ class CallNotifications(private val app: Context) {
             .setOnlyAlertOnce(silent)
             .setSilent(silent)
         if (photo != null) builder.setLargeIcon(photo)
+        val ref = requireNotNull(call.argument<String>("target"))
         if (stage != "finished") {
-            val open = pending(requireNotNull(call.argument<String>("target")), true)
-            builder.setCategory(NotificationCompat.CATEGORY_CALL).setContentIntent(open)
-            // Only the first live, unlocked invitation requests a persistent
-            // heads-up. Android 14+ can present this even without permission
-            // to launch full screen. The launch action never grants consent.
-            if (stage == "incoming" && !locked && !silent && !fallback) {
-                builder.setFullScreenIntent(open, true).setOngoing(true)
+            val open = pending(ref, true)
+            val incoming = stage == "incoming"
+            val entry = if (incoming && locked) IncomingCallActivity.pending(app, ref) else open
+            builder.setCategory(NotificationCompat.CATEGORY_CALL).setContentIntent(entry)
+            // SystemUI decides between a persistent heads-up and waking the
+            // keyguard. Neither route ever grants consent by opening the page.
+            if (incoming && !silent && !fallback && call.time("expiresAt") > System.currentTimeMillis()) {
+                builder.setFullScreenIntent(IncomingCallActivity.pending(app, ref), true).setOngoing(true)
             }
         }
         val actions = call.actions()
@@ -227,7 +253,8 @@ class CallNotifications(private val app: Context) {
                 .setOngoing(true)
         } else if (stage == "incoming") {
             val reject = action("reject")
-            val answer = action("answer")
+            val answer = if (locked) IncomingCallActivity.pending(app, ref, answer = true)
+                else action("answer")
             val declineLabel = actions.getValue("reject").first()
             val acceptLabel = actions.getValue("answer").first()
             fun incoming(compact: Boolean) = RemoteViews(app.packageName, R.layout.incoming_call).apply {
@@ -248,7 +275,7 @@ class CallNotifications(private val app: Context) {
                     setOnClickPendingIntent(R.id.answerCall, answer)
                 }
             }
-            if (systemContent || fallback) {
+            if (isXiaomi || fallback) {
                 builder.addAction(R.drawable.ic_call_reject, declineLabel, reject)
                     .addAction(R.drawable.ic_call_answer, acceptLabel, answer)
             }
@@ -256,7 +283,7 @@ class CallNotifications(private val app: Context) {
                 val compact = incoming(true)
                 builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                     .setCustomHeadsUpContentView(compact)
-                if (!systemContent) {
+                if (!isXiaomi) {
                     builder.setCustomContentView(compact).setCustomBigContentView(incoming(false))
                 }
             }
