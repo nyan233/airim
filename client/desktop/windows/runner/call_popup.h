@@ -7,6 +7,13 @@
 #include <string>
 #include <vector>
 
+// Fallback until the Flutter theme has been resolved (e.g. early startup).
+struct CallColors {
+  uint32_t surface = 0xff202729, ink = 0xffecf3f1, secondary = 0xffb2bfbe;
+  uint32_t edge = 0xff323d3e, button = 0xff2c3537, hover = 0xff334141;
+  uint32_t brand = 0xff5addad, danger = 0xffffb4ab;
+};
+
 // Owned by the existing Windows runner. No second engine or account session.
 struct CallCard {
   struct Action {
@@ -35,6 +42,7 @@ class CallPopup {
   bool Visible(int id) const;
   void Clear(int id);
   void Update(int id, const std::wstring& text);
+  void SetColors(CallColors colors);
 
  private:
   static LRESULT CALLBACK Dispatch(HWND, UINT, WPARAM, LPARAM);
@@ -48,6 +56,7 @@ class CallPopup {
   HWND window_ = nullptr;
   std::function<void(std::string)> activate_;
   CallCard card_;
+  CallColors colors_;
   ULONG_PTR graphics_ = 0;
   float scale_ = 1;
   int hover_ = -1;

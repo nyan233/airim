@@ -208,6 +208,12 @@ void CallPopup::Update(int id, const std::wstring& text) {
   InvalidateRect(window_, nullptr, FALSE);
 }
 
+void CallPopup::SetColors(CallColors colors) {
+  colors_ = colors;
+  // Repaint in place. A theme change must not re-alert or reopen a closed card.
+  if (window_ && IsWindowVisible(window_)) InvalidateRect(window_, nullptr, FALSE);
+}
+
 void CallPopup::Paint(HDC dc) {
   using namespace Gdiplus;
   RECT bounds{};
@@ -219,20 +225,20 @@ void CallPopup::Paint(HDC dc) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-    const Color bg(0xff25292c);
+    const Color bg(colors_.surface), ink(colors_.ink), detail(colors_.secondary);
     g.Clear(bg);
     const float height = static_cast<float>(card_.actions.empty() ? kShort : kHeight);
-    Rounded(g, RectF(.5f, .5f, kWidth - 1.f, height - 1.f), 10, bg, Color(0xff4a4e50));
+    Rounded(g, RectF(.5f, .5f, kWidth - 1.f, height - 1.f), 10, bg, Color(colors_.edge));
     auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
     if (icon) {
       Bitmap logo(icon);
       g.DrawImage(&logo, Rect(15, 15, 18, 18));
     }
-    Label(g, L"AirIM", RectF(38, 10, 140, 28), 12, Color::White, true);
+    Label(g, L"AirIM", RectF(38, 10, 140, 28), 12, ink, true);
     if (hover_ == kClose) {
-      Rounded(g, RectF(321, 5, 38, 36), 6, Color(0xff44474a), Color(0xff44474a));
+      Rounded(g, RectF(321, 5, 38, 36), 6, Color(colors_.hover), Color(colors_.hover));
     }
-    Pen close(Color(0xffe4e8e6), 1.4f);
+    Pen close(detail, 1.4f);
     g.DrawLine(&close, 336, 19, 344, 27);
     g.DrawLine(&close, 344, 19, 336, 27);
 
@@ -241,8 +247,7 @@ void CallPopup::Paint(HDC dc) {
     const float left = kLeft + side + 13.f;
     Portrait(g, card_, RectF(kLeft, 49, side, side));
     Label(g, card_.name, RectF(left - 2, 46, kWidth - left - 12, 25), shortCard ? 15.f : 16.f,
-          Color::White, true);
-    const Color detail(0xffe1e4e4);
+          ink, true);
     Glyph(g, left, 77, 15, detail, false, card_.video);
     Label(g, card_.detail, RectF(left + 19, 72, kWidth - left - 29, 24), 14, detail);
 
@@ -250,11 +255,10 @@ void CallPopup::Paint(HDC dc) {
       const auto& a = card_.actions[i];
       const auto rect = Button(i, card_.actions.size());
       const bool hot = hover_ == kFirstButton + i;
-      Rounded(g, rect, 6, Color(hot ? 0xff494d50 : 0xff393d40), Color(0xff45494c));
+      Rounded(g, rect, 6, Color(hot ? colors_.hover : colors_.button), Color(colors_.edge));
       const bool down = a.kind != "answer" && a.kind != "open";
-      const Color tint = down                 ? Color(0xffff8585)
-                         : a.kind == "answer" ? Color(0xff64e6af)
-                                              : Color::White;
+      const Color tint = down ? Color(colors_.danger)
+                              : a.kind == "answer" ? Color(colors_.brand) : ink;
       Font font(L"Microsoft YaHei UI", 14, FontStyleRegular, UnitPixel);
       RectF measure;
       g.MeasureString(a.label.c_str(), -1, &font, PointF(0, 0), &measure);
@@ -262,7 +266,7 @@ void CallPopup::Paint(HDC dc) {
       const float iconX = rect.X + (rect.Width - textWidth - 24.f) / 2;
       Glyph(g, iconX, rect.Y + 13, 18, tint, down, card_.video && a.kind == "answer");
       Label(g, a.label, RectF(iconX + 24, rect.Y, textWidth + 1, rect.Height), 14,
-            Color::White, false, true);
+            ink, false, true);
     }
   }
   Graphics(dc).DrawImage(&image, 0, 0);

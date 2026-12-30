@@ -93,6 +93,16 @@ void RegisterNotificationSettings(flutter::BinaryMessenger* messenger, HWND wind
     }
     try {
       const auto& method = call.method_name();
+      if (method == "callColors") {
+        const auto& args = std::get<Map>(*call.arguments());
+        const auto color = [&](const char* key) {
+          return static_cast<uint32_t>(args.at(Value(key)).LongValue());
+        };
+        popup->SetColors({color("surface"), color("ink"), color("secondary"),
+                          color("edge"), color("button"), color("hover"),
+                          color("brand"), color("danger")});
+        return result->Success();
+      }
       if (method == "clearCall") {
         popup->Clear(std::get<int>(*call.arguments()));
         return result->Success();

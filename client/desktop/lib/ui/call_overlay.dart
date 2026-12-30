@@ -16,17 +16,55 @@ import 'theme.dart';
 
 /// Lives above the navigator so incoming calls work on mobile conversation
 /// routes and leave drafts and scroll positions in place.
-class CallOverlay extends StatelessWidget {
+class CallOverlay extends StatefulWidget {
   const CallOverlay({super.key, required this.model, required this.child});
   final ChatModel model;
   final Widget child;
   @override
+  State<CallOverlay> createState() => _CallOverlayState();
+}
+
+class _CallOverlayState extends State<CallOverlay> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncCardColors();
+  }
+
+  @override
+  void didUpdateWidget(CallOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.model.notifications != widget.model.notifications) {
+      _syncCardColors();
+    }
+  }
+
+  void _syncCardColors() {
+    final host = widget.model.notifications?.platform;
+    if (host == null || !host.isWindows) return;
+    final colors = context.air;
+    unawaited(
+      host.callColors({
+        'surface': colors.surface.toARGB32(),
+        'ink': colors.ink.toARGB32(),
+        'secondary': colors.secondary.toARGB32(),
+        'edge': colors.line.toARGB32(),
+        'button': colors.soft.toARGB32(),
+        'hover': colors.hover.toARGB32(),
+        'brand': colors.brand.toARGB32(),
+        'danger': Theme.of(context).colorScheme.error.toARGB32(),
+      }),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final model = widget.model;
     final calls = model.calls;
     final picture = model.notifications?.platform.inCallPicture;
     return ListenableBuilder(
       listenable: Listenable.merge([calls, picture]),
-      child: child,
+      child: widget.child,
       builder: (context, child) {
         final c = calls.current;
         final notice = calls.notice;
@@ -52,7 +90,7 @@ class CallOverlay extends StatelessWidget {
               // Do not expose the underlying conversation while Android
               // dismisses the small window after a remote hangup.
               Material(
-                color: const Color(0xff102a26),
+                color: context.air.surface,
                 child: c == null
                     ? const SizedBox.expand()
                     : _CallView(model: model, call: c, picture: true),
@@ -442,7 +480,9 @@ class _CallPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Colors.white, mint = Color(0xff88ecc6);
+    final palette = context.air;
+    final ink = showVideo ? Colors.white : palette.ink;
+    final mint = showVideo ? const Color(0xff88ecc6) : palette.brand;
     final icon = muted
         ? Icons.mic_off
         : video
@@ -456,22 +496,17 @@ class _CallPicture extends StatelessWidget {
             remote!,
             objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
           ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: showVideo
-                ? const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xb8000000)],
-                    stops: [.54, 1],
-                  )
-                : const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xff20564a), Color(0xff0c201f)],
-                  ),
+        if (showVideo)
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Color(0xb8000000)],
+                stops: [.54, 1],
+              ),
+            ),
           ),
-        ),
         Align(
           alignment: showVideo ? Alignment.bottomCenter : Alignment.center,
           child: FittedBox(
@@ -523,10 +558,12 @@ class _CallPicture extends StatelessWidget {
                                     status,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
-                                      color: ink,
+                                      color: showVideo
+                                          ? ink
+                                          : palette.secondary,
                                       decoration: TextDecoration.none,
                                     ),
                                   ),

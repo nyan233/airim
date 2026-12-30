@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, mapEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +19,7 @@ class NotificationPlatform {
   bool get supportsCalls => isAndroid || Platform.isWindows;
   int? _popupId, _toastId;
   final inCallPicture = ValueNotifier(false);
+  Map<String, int>? _callColors;
   bool ready = false;
   bool allowed = false;
   bool? batteryExempt;
@@ -168,6 +169,17 @@ class NotificationPlatform {
       await _ios?.openAppNotificationSettings();
     } else if (Platform.isMacOS) {
       await _mac?.openAppNotificationSettings();
+    }
+  }
+
+  Future<void> callColors(Map<String, int> colors) async {
+    if (!isWindows || mapEquals(_callColors, colors)) return;
+    _callColors = colors;
+    try {
+      await _channel.invokeMethod<void>('callColors', colors);
+    } on Exception {
+      // Other hosts can still handle system notifications.
+      _callColors = null;
     }
   }
 
