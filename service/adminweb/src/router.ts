@@ -67,7 +67,7 @@ export const pages: import("vue-router").RouteMeta[] = [
     id: "call-relay",
     title: "通话中继",
     group: "服务管理",
-    description: "查看通话路径和 TURN 节点，管理中继配额与带宽",
+    description: "配置 TURN 凭据签发、并发配额与带宽上限",
   },
   {
     id: "config",

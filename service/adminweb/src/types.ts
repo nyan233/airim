@@ -182,23 +182,10 @@ export interface RelayPolicy {
   session_kbps: number;
   capacity_kbps: number;
 }
-export interface RelayNode {
-  name: string;
-  applied_version?: number;
-  state: string;
-  observed_at_ms: number;
-  allocations?: number;
-  rx_bytes_per_second?: number;
-  tx_bytes_per_second?: number;
-}
 export interface RelayState {
   version?: number;
   policy: Partial<RelayPolicy>;
   configured?: boolean;
-  active_calls?: number;
-  direct_calls?: number;
-  relayed_calls?: number;
-  nodes?: RelayNode[];
 }
 export interface Responses {
   ManageCallRelay: { state: RelayState; can_write?: boolean };

@@ -4,59 +4,26 @@
     <el-card shadow="never">
       <template #header>
         <div class="heading">
-          <h3>通话与中继用量</h3>
-          <el-button :loading="loading" :disabled="saving" @click="read()">刷新</el-button>
-        </div>
-      </template>
-      <el-skeleton v-if="!state && loading" :rows="2" animated />
-      <template v-if="state">
-        <div class="metrics">
-          <div v-for="[name, value] in metrics" :key="name">
-            <span>{{ name }}</span><strong>{{ value }}</strong>
+          <h3>中继策略 <small v-if="state">版本 {{ version }}</small></h3>
+          <div class="actions">
+            <el-tag v-if="state && !writable" type="info">只读</el-tag>
+            <el-button :loading="loading" :disabled="saving" @click="read">刷新配置</el-button>
+            <el-button v-if="writable" type="primary" :disabled="loading" @click="edit">调整策略</el-button>
           </div>
         </div>
-        <p>直连通话不占中继带宽。双端中继通常至少占两份分配，换网期间可能临时增加。每 10 秒更新。</p>
+      </template>
+      <el-skeleton v-if="!state && loading" :rows="5" animated />
+      <template v-if="state">
+        <el-alert v-if="!state.configured" title="当前服务未配置 UDP 中继地址" type="warning" :closable="false" />
+        <dl class="settings">
+          <div><dt>签发 TURN 凭据</dt><dd>{{ policy.enabled ? '开启' : '关闭' }}</dd></div>
+          <div v-for="field in fields" :key="field.key">
+            <dt>{{ field.label }}</dt><dd>{{ display(policy, field) }}</dd>
+          </div>
+        </dl>
+        <p>关闭签发不会立即切断已有中继。配额按 TURN 分配计数，收发带宽分别计算，直连通话不受影响。</p>
       </template>
     </el-card>
-
-    <template v-if="state">
-      <el-card shadow="never">
-        <template #header>
-          <div class="heading">
-            <h3>中继策略 <small>版本 {{ version }}</small></h3>
-            <el-button v-if="writable" type="primary" @click="edit">调整策略</el-button>
-            <el-tag v-else type="info">只读</el-tag>
-          </div>
-        </template>
-        <el-alert v-if="!state.configured" title="当前服务未配置可用的 UDP 中继地址" type="warning" :closable="false" />
-        <div class="settings">
-          <div><span>签发 TURN 凭据</span><strong>{{ policy.enabled ? '开启' : '关闭' }}</strong></div>
-          <div v-for="field in fields" :key="field.key">
-            <span>{{ field.label }}</span><strong>{{ display(policy, field) }}</strong>
-          </div>
-        </div>
-        <p>凭据按账号与设备限制签发。配额按 TURN 分配计数，收发带宽分别计算。关闭签发不会立即切断已有中继。</p>
-      </el-card>
-
-      <el-card shadow="never">
-        <template #header><div class="heading"><h3>节点生效状态</h3>
-          <el-tag :type="applied ? 'success' : 'warning'">{{ summary }}</el-tag>
-        </div></template>
-        <el-table v-if="nodes.length" :data="nodes" row-key="name">
-          <el-table-column prop="name" label="节点" min-width="170" />
-          <el-table-column label="状态" min-width="125"><template #default="{ row }">
-            <el-tag :type="matches(row as RelayNode) ? 'success' : row.state === 'failed' ? 'danger' : 'info'">{{ label(row as RelayNode) }}</el-tag>
-          </template></el-table-column>
-          <el-table-column label="已应用版本" min-width="110"><template #default="{ row }">{{ row.applied_version ?? 0 }}</template></el-table-column>
-          <el-table-column label="分配数" min-width="90"><template #default="{ row }">{{ isRelay(row as RelayNode) ? row.allocations || 0 : '—' }}</template></el-table-column>
-          <el-table-column label="接收 / 发送 (Mbps)" min-width="165"><template #default="{ row }">
-            {{ isRelay(row as RelayNode) ? mbps(row.rx_bytes_per_second) + ' / ' + mbps(row.tx_bytes_per_second) : '—' }}
-          </template></el-table-column>
-          <el-table-column label="上次上报" min-width="120"><template #default="{ row }">{{ new Date(Number(row.observed_at_ms)).toLocaleTimeString() }}</template></el-table-column>
-        </el-table>
-        <el-empty v-else description="暂无节点上报，无法确认生效状态" />
-      </el-card>
-    </template>
 
     <el-dialog v-model="editing" title="调整中继策略" width="min(640px, 95vw)"
       :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving" destroy-on-close>
@@ -88,10 +55,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { api, asError } from "../api";
-import type { RelayNode, RelayPolicy, RelayState } from "../types";
+import type { RelayPolicy, RelayState } from "../types";
 
 interface Field {
   key: Exclude<keyof RelayPolicy, "enabled">;
@@ -104,7 +71,7 @@ interface Field {
 const fields: Field[] = [
   { key: "credential_seconds", label: "凭据有效期", unit: "秒", min: 120, max: 7200 },
   { key: "grants_per_minute", label: "新凭据签发上限", unit: "次/分钟", min: 1, max: 600 },
-  { key: "user_quota", label: "每个 TURN 用户", unit: "份", min: 1, max: 65535 },
+  { key: "user_quota", label: "每个 TURN 用户的配额", unit: "份", min: 1, max: 65535 },
   { key: "total_quota", label: "节点总配额", unit: "份", min: 1, max: 65535 },
   { key: "session_kbps", label: "单会话带宽", unit: "Mbps", min: 0, max: 1000, bandwidth: true },
   { key: "capacity_kbps", label: "节点带宽预算", unit: "Mbps", min: 0, max: 10000, bandwidth: true },
@@ -117,31 +84,6 @@ const policy = computed<RelayPolicy>(() => ({
   session_kbps: 0, capacity_kbps: 0, ...state.value?.policy,
 }));
 const draft = ref({ ...policy.value }), original = ref({ ...policy.value });
-const nodes = computed(() => state.value?.nodes || []);
-const isRelay = (n: RelayNode) => n.name.startsWith("turn/");
-const matches = (n: RelayNode) => n.state === "applied" && Number(n.applied_version || 0) === version.value;
-const label = (n: RelayNode) => matches(n) ? "已生效" : ({
-  failed: "加载失败", offline: "上报超时", unmanaged: "使用本机配置", starting: "启动中",
-} as Record<string,string>)[n.state] || "应用中";
-const applied = computed(() => nodes.value.some(isRelay) && nodes.value.some(n => !isRelay(n)) && nodes.value.every(matches));
-const summary = computed(() => {
-  if (nodes.value.some(n => n.state === "failed" || n.state === "offline")) return "部分节点异常";
-  if (!version.value) return "尚未发布策略";
-  if (!nodes.value.some(isRelay)) return "等待中继节点上报";
-  return applied.value ? "已上报节点均已生效" : "已保存，等待应用";
-});
-const mbps = (bytes = 0) => (bytes / 125000).toFixed(2);
-const metrics = computed(() => {
-  const active = nodes.value.filter(n => isRelay(n) && n.state !== "offline" && n.state !== "failed");
-  const sum = (key: "allocations" | "rx_bytes_per_second" | "tx_bytes_per_second") =>
-    active.reduce((v,n) => v + Number(n[key] || 0), 0);
-  return [
-    ["活跃通话", state.value?.active_calls || 0], ["直连通话", state.value?.direct_calls || 0],
-    ["中继通话", state.value?.relayed_calls || 0], ["中继分配", active.length ? sum("allocations") : "—"],
-    ["接收 Mbps", active.length ? mbps(sum("rx_bytes_per_second")) : "—"],
-    ["发送 Mbps", active.length ? mbps(sum("tx_bytes_per_second")) : "—"],
-  ];
-});
 function toInput(p: RelayPolicy, f: Field) { return p[f.key] / (f.bandwidth ? 1000 : 1); }
 function display(p: RelayPolicy, f: Field) {
   return f.bandwidth && !p[f.key] ? "不限" : toInput(p, f) + " " + f.unit;
@@ -149,22 +91,19 @@ function display(p: RelayPolicy, f: Field) {
 function update(f:Field, v:number|undefined|null) {
   draft.value[f.key] = v == null ? NaN : Math.round(v * (f.bandwidth ? 1000 : 1));
 }
-let timer: number, revision = 0, base = 0;
+let base = 0;
 async function read() {
   if (loading.value || saving.value || editing.value) return;
-  const id = ++revision;
   loading.value = true;
   try {
     const r = await api("ManageCallRelay");
-    if (revision !== id) return;
     state.value = r.state;
     writable.value = !!r.can_write;
     error.value = "";
-  } catch (e) { if (revision === id) error.value = asError(e).message; }
+  } catch (e) { error.value = asError(e).message; }
   finally { loading.value = false; }
 }
 function edit() {
-  ++revision;
   base = version.value;
   original.value = { ...policy.value };
   draft.value = { ...policy.value };
@@ -187,27 +126,30 @@ async function save() {
     writable.value = !!result.can_write;
     editing.value = false;
     error.value = "";
-    ElMessage.success("策略已保存，请查看节点生效状态");
+    ElMessage.success("中继策略已保存");
   } catch (e) { issue.value = asError(e).message; }
   finally { saving.value = false; }
 }
-onMounted(() => { void read(); timer = window.setInterval(() => { if (!document.hidden) void read(); }, 10000); });
-onUnmounted(() => { ++revision; window.clearInterval(timer); });
+onMounted(read);
 </script>
 
 <style scoped>
 .relay { display: grid; gap: 16px; min-width: 0; }
 .relay :deep(.el-card) { min-width: 0; margin: 0; }
-.heading, .metrics, .settings, .editor { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.heading, .actions, .editor { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .heading { justify-content: space-between; }
 h3 { margin: 0; }
-small, p, .hint, span { color: var(--muted); font-weight: 400; font-size: 13px; }
+small, p, .hint, dt { color: var(--muted); font-weight: 400; font-size: 13px; }
 small, .hint { margin-left: 8px; }
 p { margin: 14px 0 0; line-height: 1.6; }
-.metrics > div, .settings > div { flex: 1 0 120px; display: grid; gap: 8px; }
-.metrics strong { color: var(--accent-text); font-size: 24px; font-variant-numeric: tabular-nums; }
-.settings { margin-top: 12px; }
-.settings > div { flex-basis: 185px; border-bottom: 1px solid var(--fine); padding: 4px 0 12px; }
+.actions { gap: 10px; }
+.actions :deep(.el-button + .el-button) { margin-left: 0; }
+.settings { margin: 0; }
+.settings > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--fine);
+}
+dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .editor { align-items: start; }
 .editor :deep(.el-form-item) { flex: 1 1 235px; margin-bottom: 0; }
 .editor :deep(.el-input-number) { width: 138px; }
