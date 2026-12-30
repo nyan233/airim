@@ -29,7 +29,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ## 宿主存储
 
-[轻量托盘进程设计](CLIENT_TRAY_HOST.md)确定 Windows、macOS 和 Linux 的桌面进程间通信统一使用 UDS + Protobuf。提案建议常驻 Go 宿主负责同步、分页写入、通知和来电控制，Flutter 窗口短期保留、按需退出。下文描述现有宿主实现。
+[轻量托盘进程设计](CLIENT_TRAY_HOST.md)将 Windows、macOS 和 Linux 的首版桌面架构划分为三种角色，通过 UDS + Protobuf 通信。常驻 Go 宿主负责同步、设备库、通知和通话控制，聊天 UI 管理图片处理与缓存，[独立通话进程](CLIENT_TRAY_HOST.md#22-独立通话进程)按需持有 WebRTC 和采集权限。下文描述现有宿主实现。
 
 Flutter 原生端默认请求[消息分页模式](CLIENT_MESSAGE_STORAGE.md)。[Go 核心](../client/core/paged.go)通过 `RuntimeOptions.Paged` 按批提交变更，等待宿主落盘和回传进度。它与 `OnState` 互斥。Go 持有会话进度和待发标识，`runtime/Header` 返回不带历史正文和分块的状态。聊天页从 [SQLite](../client/desktop/lib/storage/message_store.dart) 读窗口。旧宿主仍可使用下面的完整快照接口。
 

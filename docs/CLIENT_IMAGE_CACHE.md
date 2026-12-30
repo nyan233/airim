@@ -21,6 +21,8 @@
 
 ## 2. 实现边界
 
+[桌面多进程设计](CLIENT_TRAY_HOST.md#23-图片处理和缓存归-ui)沿用本页的文件和头像库格式。首版由聊天 UI 独占图片处理、缓存发布和清理，不增加独立图片处理进程。Go 宿主继续负责协议校验与网络传输。后台收到图片时只保存消息及资源引用，不唤醒 UI 拉图。通话进程不打开图片缓存。以下为当前 Flutter 实现。
+
 - **按用户定位。** [聊天气泡](../client/desktop/lib/ui/conversation_pane.dart)把发送者 ID 和可选的头像地址交给 [Avatar](../client/desktop/lib/ui/theme.dart)。[ImageRepository](../client/desktop/lib/core/image_repository.dart) 解析完整资料和群成员提示，[AvatarPicture](../client/desktop/lib/ui/avatar_image.dart) 展示目标尺寸，首次绘制后记录使用时间。
 - **分开存储。** [MediaCache](../client/desktop/lib/core/media_cache.dart) 和 [MediaTransfers](../client/desktop/lib/core/media_transfers.dart) 提供当前账号的缓存范围。[ChatThumbnail](../client/desktop/lib/ui/chat_thumbnail.dart) 按 URL 找聊天缩略图，[AvatarStore](../client/desktop/lib/storage/avatar_store.dart) 管理头像绑定和编码预览。[系统通知](../client/desktop/lib/core/notification_platform.dart)写出的图标只用于通知展示。
 - **群成员头像和群自身头像来源不同。** [成员协议](../pb/group/api.proto)中的 `Member.user_id + avatar_url` 指向个人公开预览。[群服务](../service/group/directory.go)通过 [用户服务](../service/user/profiles.go)批量补全，超时也会返回可读成员，空 URL 可能是资料缺失。群本身使用 `Group.avatar_file_id`，[媒体服务](../service/media/files.go)不会为群头像生成公开缩略图。

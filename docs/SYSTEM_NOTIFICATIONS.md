@@ -182,7 +182,7 @@ User 在 `user_push_endpoints` 保存安装实例、账号、设备、应用配�
 
 ### 5.1 界面与连接
 
-桌面端的[轻量托盘进程提案](CLIENT_TRAY_HOST.md)将通知决策交给常驻 Go 宿主，通过 UDS + Protobuf 把点击和接听意图交给 Flutter，先在 Windows 验证。当前桌面端仍通过 Flutter 驻留。
+桌面端的[轻量托盘进程提案](CLIENT_TRAY_HOST.md)把提醒决策交给常驻 Go 宿主。点击聊天通知恢复聊天 UI，接听则只启动独立的通话进程。两个入口各自通过 UDS + Protobuf 与宿主通信。图片缓存由聊天 UI 管理，UI 不在时通知直接使用应用图标，来电使用首字或默认图标。当前桌面端仍通过 Flutter 驻留。
 
 [Flutter 的 `setActive`](../client/desktop/lib/core/chat_model.dart) 通过 `runtime/SetRealtimeMode` 区分前台、后台驻留和暂停。[Go 核心](../client/core/runtime.go) 继续兼容旧宿主的 `SetActive`。新宿主按平台和界面生命周期一次提交运行状态，核心在同一把锁内更新，避免先断再连。下表只描述客户端运行策略，实际连接状态由 MQTT 单独记录。
 
