@@ -24,7 +24,11 @@ class AirIMApplication : Application() {
         EventChannel(engine.dartExecutor.binaryMessenger, "airim/call_network")
             .setStreamHandler(CallNetwork(this))
     } }
-    val notifications by lazy { AirIMNotifications(this, chatEngine.dartExecutor.binaryMessenger) }
+    private val noticeHost = lazy { AirIMNotifications(this, chatEngine.dartExecutor.binaryMessenger) }
+    val notifications by noticeHost
+
+    // An old action from a terminated process cannot start a new chat engine.
+    fun runningNotifications() = if (noticeHost.isInitialized()) notifications else null
 }
 
 // Keep only an application reference. The shared chat engine outlives an

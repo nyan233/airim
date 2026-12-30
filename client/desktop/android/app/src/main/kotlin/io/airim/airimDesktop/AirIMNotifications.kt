@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 // FCM posts with ID 0 and the conversation tag. A unique Intent URI keeps
 // Android from reusing one PendingIntent (and click target) for every chat.
 class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
+    val calls = CallNotifications(app)
     private val channel = MethodChannel(messenger, "airim/notifications")
     private val manager = app.getSystemService(NotificationManager::class.java)
     private var ready = false
@@ -44,6 +45,13 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
                             .putExtra(Settings.EXTRA_CHANNEL_ID, call.argument<String>("channel"))
                     } else null
                     openSettings(result, page)
+                }
+                "showCall", "clearCall" -> try {
+                    if (call.method == "showCall") calls.show(call)
+                    else calls.clear(call.arguments as Int)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("call_notification_failed", e.javaClass.simpleName, null)
                 }
                 "show" -> try {
                     val tag = requireNotNull(call.argument<String>("tag"))
@@ -105,10 +113,11 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
     fun open(intent: Intent) {
         if (intent.action != OPEN) return
         val target = intent.getStringExtra("target") ?: return
+        if (target.startsWith("call/") && !calls.valid(target)) return
         if (ready) channel.invokeMethod("open", target) else pending = target
     }
 
     companion object {
-        private const val OPEN = "io.airim.OPEN_NOTIFICATION"
+        const val OPEN = "io.airim.OPEN_NOTIFICATION"
     }
 }
