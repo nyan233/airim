@@ -417,8 +417,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
   ) {
     final colors = context.air;
     final greeting = m.greeting(c);
-    final rows = m.chatRows(c);
-    final latest = rows.isEmpty ? null : rows.last;
+    final latest = m.listPreview(c);
     final key = conversationKey(c.peerId, c.groupId);
     var activeSend = false;
     var earlierFailure = m.failedSends.any((f) => f.belongsTo(c));
@@ -556,7 +555,9 @@ class _ShellConversationListState extends State<ShellConversationList> {
                         SizedBox(height: mobile ? 6 : 2),
                         Row(
                           children: [
-                            if (m.mentionsFor(c).isNotEmpty)
+                            if (m.paged
+                                ? m.mentionCount(c) > 0
+                                : m.mentionsFor(c).isNotEmpty)
                               Text(
                                 '[${context.l10n.roomMentionMe}] ',
                                 style: TextStyle(

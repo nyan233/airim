@@ -122,7 +122,17 @@ class _ChatShellState extends State<_DesktopChatShell>
       return;
     }
     reading = true;
-    unawaited(m.run(() => m.markRead(c)).whenComplete(() => reading = false));
+    unawaited(
+      m
+          .run(
+            () => m.markRead(
+              c,
+              stillVisible: () =>
+                  noticeVisible(conversationKey(c.peerId, c.groupId)),
+            ),
+          )
+          .whenComplete(() => reading = false),
+    );
   }
 
   @override

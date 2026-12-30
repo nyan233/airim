@@ -160,27 +160,62 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
     _reading = true;
     final model = m, chat = c;
-    final ok = await model.run(() => model.markRead(chat, visible: ids));
+    final ok = await model.run(
+      () => model.markRead(
+        chat,
+        visible: ids,
+        stillVisible: () =>
+            mounted &&
+            model.inForeground &&
+            c.groupId == chat.groupId &&
+            (route?.isCurrent ?? true),
+      ),
+    );
     _reading = false;
     if (ok && mounted && chat.groupId == c.groupId) _scheduleRead();
   }
 
-  Future<void> _jumpToMention(Int64 id) async {
+  Future<void> _jumpToMention(
+    Int64 id, {
+    bool highlight = true,
+    double? offset,
+  }) async {
     if (_locating || !feed.hasClients) return;
-    final groupId = c.groupId;
+    final key = conversationKey(c.peerId, c.groupId);
     _locating = true;
     try {
+      if (m.paged && !c.messages.any((e) => e.msgId == id)) {
+        if (!await m.run(() => m.around(c, id))) return;
+        await WidgetsBinding.instance.endOfFrame;
+      }
       // Variable-height rows are lazy. Seek by the mounted interval, then
       // center the exact message rather than assuming a fixed row height.
       for (
         var tries = 0;
-        tries < 24 && mounted && c.groupId == groupId && feed.hasClients;
+        tries < 24 &&
+            mounted &&
+            conversationKey(c.peerId, c.groupId) == key &&
+            feed.hasClients;
         tries++
       ) {
         final target = _rendered[id];
         if (target != null && target.mounted) {
-          await Scrollable.ensureVisible(target, alignment: .5);
+          if (offset != null) {
+            final y = _offset(target);
+            if (y != null) {
+              feed.jumpTo(
+                (feed.offset + offset - y).clamp(
+                  0.0,
+                  feed.position.maxScrollExtent,
+                ),
+              );
+            }
+          } else {
+            await Scrollable.ensureVisible(target, alignment: .5);
+          }
           if (!mounted) return;
+          m.rememberPosition(c, id);
+          if (!highlight) return;
           setState(() => _highlight = id);
           _highlightTimer?.cancel();
           _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
@@ -210,6 +245,78 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   bool expanded = false;
+  double? _offset(BuildContext ctx) {
+    if (!ctx.mounted) return null;
+    final box = ctx.findRenderObject();
+    final viewport = _viewport.currentContext?.findRenderObject();
+    if (box is! RenderBox ||
+        viewport is! RenderBox ||
+        !box.attached ||
+        !viewport.attached ||
+        !box.hasSize ||
+        !viewport.hasSize) {
+      return null;
+    }
+    return box.localToGlobal(Offset.zero).dy -
+        viewport.localToGlobal(Offset.zero).dy;
+  }
+
+  (Int64, double)? _anchor() {
+    _rendered.removeWhere((_, ctx) => !ctx.mounted);
+    (Int64, double)? first;
+    for (final row in _rendered.entries) {
+      final y = _offset(row.value);
+      if (y != null && y >= 0 && (first == null || y < first.$2)) {
+        first = (row.key, y);
+      }
+    }
+    return first;
+  }
+
+  void _scroll() {
+    _scheduleRead();
+    if (!m.paged || _locating || loadingHistory || !feed.hasClients) return;
+    final atEnd = feed.offset <= 1;
+    m.rememberPosition(c, atEnd && !m.hasNewer ? null : _anchor()?.$1);
+    if (atEnd && m.hasNewer && feed.position.isScrollingNotifier.value) {
+      unawaited(_page(false));
+    }
+  }
+
+  Future<void> _page(bool older) async {
+    if (loadingHistory || _locating) return;
+    final anchor = m.paged ? _anchor() : null;
+    final key = conversationKey(c.peerId, c.groupId);
+    setState(() => loadingHistory = true);
+    try {
+      final ok = await m.run(() => older ? m.history(c) : m.newerMessages(c));
+      if (ok && anchor != null) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (mounted &&
+            conversationKey(c.peerId, c.groupId) == key &&
+            c.messages.any((e) => e.msgId == anchor.$1)) {
+          await _jumpToMention(anchor.$1, highlight: false, offset: anchor.$2);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => loadingHistory = false);
+    }
+  }
+
+  Future<void> _latest() async {
+    if (m.hasNewer) {
+      if (!await m.run(() => m.latestMessages(c))) return;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted || !feed.hasClients) return;
+    m.rememberPosition(c, null);
+    await feed.animateTo(
+      0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
   late int _outboxRevision;
   bool loadingPrivacy = false;
   int? _privacyFailedAt;
@@ -227,7 +334,13 @@ class _ConversationPaneState extends State<ConversationPane> {
     super.initState();
     focus.onKeyEvent = _memberKeys;
     unawaited(_loadSpeakers());
-    feed.addListener(_scheduleRead);
+    feed.addListener(_scroll);
+    final id = m.savedPosition(c);
+    if (id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_jumpToMention(Int64(id), highlight: false));
+      });
+    }
     _outboxRevision = m.outbox.revision;
     unawaited(loadPrivacy());
   }
@@ -235,7 +348,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void didUpdateWidget(ConversationPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.model != m || oldWidget.conversation.groupId != c.groupId) {
+    if (oldWidget.model != m ||
+        oldWidget.conversation.groupId != c.groupId ||
+        oldWidget.conversation.peerId != c.peerId) {
       _speakers = {};
       _speakerKey = null;
       _rendered.clear();
@@ -742,13 +857,20 @@ class _ConversationPaneState extends State<ConversationPane> {
           if (mounted &&
               feed.hasClients &&
               conversationKey(c.peerId, c.groupId) == key) {
-            feed.jumpTo(0);
+            if (m.hasNewer) {
+              unawaited(_latest());
+            } else {
+              feed.jumpTo(0);
+            }
           }
         });
       }
     }
     final messages = m.chatRows(c);
-    final mentions = m.mentionsFor(c);
+    final mentions = m.paged ? null : m.mentionsFor(c);
+    final firstMention = m.paged
+        ? m.firstMention(c)
+        : mentions?.firstOrNull?.msgId;
     if (c.groupId.isNotEmpty && m.unread(c) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scheduleRead();
@@ -956,17 +1078,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                                   child: TextButton(
                                     onPressed: loadingHistory || !hasMoreHistory
                                         ? null
-                                        : () async {
-                                            setState(
-                                              () => loadingHistory = true,
-                                            );
-                                            await m.run(() => m.history(c));
-                                            if (mounted) {
-                                              setState(
-                                                () => loadingHistory = false,
-                                              );
-                                            }
-                                          },
+                                        : () => _page(true),
                                     child: Text(
                                       loadingHistory
                                           ? context.l10n.loadingHistory
@@ -989,6 +1101,17 @@ class _ConversationPaneState extends State<ConversationPane> {
                                     i == messages.length - 1 ||
                                     !continues(row, messages[i + 1]),
                               );
+                              if (m.paged &&
+                                  c.groupId.isEmpty &&
+                                  row.entry.msgId > Int64.ZERO) {
+                                return Builder(
+                                  key: widgetRow.key,
+                                  builder: (ctx) {
+                                    _rendered[row.entry.msgId] = ctx;
+                                    return widgetRow;
+                                  },
+                                );
+                              }
                               if (c.groupId.isEmpty || row.failure != null) {
                                 return widgetRow;
                               }
@@ -1048,7 +1171,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                           child: ListenableBuilder(
                             listenable: feed,
                             builder: (_, button) =>
-                                feed.hasClients && feed.offset > 140
+                                feed.hasClients &&
+                                    (feed.offset > 140 || m.hasNewer)
                                 ? button!
                                 : const SizedBox.shrink(),
                             child: Material(
@@ -1061,11 +1185,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                                   LucideIcons.arrowDown,
                                   size: 20,
                                 ),
-                                onPressed: () => feed.animateTo(
-                                  0,
-                                  duration: const Duration(milliseconds: 200),
-                                  curve: Curves.easeOut,
-                                ),
+                                onPressed: _latest,
                               ),
                             ),
                           ),
@@ -1081,12 +1201,14 @@ class _ConversationPaneState extends State<ConversationPane> {
                 icon: const Icon(Icons.refresh),
                 label: Text(context.l10n.retry),
               ),
-            if (mentions.isNotEmpty)
+            if (firstMention != null)
               TextButton.icon(
                 key: const ValueKey('jump-mention'),
-                onPressed: () => _jumpToMention(mentions.first.msgId),
+                onPressed: () => _jumpToMention(firstMention),
                 icon: const Icon(Icons.alternate_email),
-                label: Text(context.l10n.roomJump(mentions.length)),
+                label: Text(
+                  context.l10n.roomJump(mentions?.length ?? m.mentionCount(c)),
+                ),
               ),
             if (_target != null) _picker(box.maxHeight),
             if (draft._mention != null)
