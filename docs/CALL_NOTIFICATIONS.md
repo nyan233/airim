@@ -48,7 +48,18 @@
 
 **Android 回主屏。** 在支持并允许[画中画](https://developer.android.com/develop/ui/views/picture-in-picture)的 Android 8 及以上设备，发起呼叫或确认接听后回主屏，可拖动通话小窗。语音显示联系人、静音状态和计时，视频优先展示对方画面。点小窗可展开或挂断，通知栏仍保留原操作。仅收到邀请或普通聊天时不会自动打开小窗。系统未允许画中画时可在系统设置的应用特殊权限里为 AirIM 开启。
 
-**锁屏和授权。** Android 在「通知设置 → 锁屏隐藏通话联系人」开启后隐藏姓名和头像，结束提示沿用同一规则。锁屏提醒还受设备的通知隐私设置限制。接听会进入可见的通话界面，解锁后复核原通话。语音只申请麦克风，视频来电会标明类型并申请摄像头。Windows 启用聊天代理时，通知接听先打开带直连风险提示的通话页，需再次确认接听。权限被拒时释放已取得的资源并提示检查权限。
+**Android 锁屏和息屏。** 当进程仍在线且系统允许全屏来电时，系统可以唤醒屏幕并显示[独立来电页](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/IncomingCallActivity.kt)。来电页使用独立任务，不显示聊天、不出现在最近任务列表中，也不会自动解锁。打开「通知设置 → 锁屏隐藏通话联系人」后，来电页和通知均隐藏姓名和头像。
+
+| 操作 | 结果 |
+| --- | --- |
+| 拒接 | 结束本次邀请，手机仍然锁定 |
+| 接听语音 | 已授权麦克风时，点接听后复核原来电，保持锁定并显示连接状态、计时和挂断。若未授权，先解锁再进入应用授权 |
+| 接听视频 | 先完成系统解锁，再核对来电并接听。取消解锁不打开摄像头 |
+| 对方取消、其他设备先接或到期 | 收起来电页，不展示聊天。旧的解锁结果不能接听下一通电话 |
+
+在 Android 14 及以上的「通知设置 → 锁屏来电」中查看全屏通知授权状态。小米、Redmi 和 POCO 可点「小米锁屏权限」，检查[锁屏显示和后台弹出界面](https://www.mi.com/global/support/faq/details/KA-497760/)。系统勿扰可能单独禁止亮屏和全屏显示。AirIM 不修改这些设置。
+
+**其他授权。** Windows 启用聊天代理时，通知接听先打开带直连风险提示的通话页，需再次确认接听。权限被拒时释放已取得的资源并提示检查权限。
 
 ## 接入现有客户端
 
@@ -79,7 +90,7 @@
 | Windows | [原生卡片](../client/desktop/windows/runner/call_popup.cpp)按窗口 DPI 和显示器工作区放置。通过[通知通道](../client/desktop/windows/runner/notification_settings.cpp)把每个操作交给现有实例。依据[系统通知状态](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate)和[专注模式](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanagerforuser.notificationmode)选择卡片或系统模板 | 托盘驻留、不同缩放和多显示器、系统通知回退、关闭和重复激活 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
 
-Android 声明 `USE_FULL_SCREEN_INTENT`，只为亮屏解锁时首次到达的实时来电设置[高优先级来电入口](https://developer.android.com/reference/android/app/Notification.Builder#setFullScreenIntent(android.app.PendingIntent,%20boolean))。该入口仅打开通话页，不自动接听。Android 14 起，系统即使[不允许全屏启动](https://source.android.com/docs/core/permissions/fsi-limits)，仍可展示限时悬浮通知。客户端按原来的 `expires_at_ms` 提前清除，不重复发送来续时，不申请「显示在其他应用上层」权限。锁屏、静默更新、去电、通话中和结束提示不设置该入口。响铃时不启动采集或保活服务。通知受设备策略、通道优先级和勿扰模式约束。
+Android 声明 `USE_FULL_SCREEN_INTENT`，只为首次到达、尚未过期的实时来电设置[高优先级来电入口](https://developer.android.com/reference/android/app/Notification.Builder#setFullScreenIntent(android.app.PendingIntent,%20boolean))。系统决定显示横幅还是启动来电页。该入口只展示来电，不授予接听同意。原生页面根据本进程中对应的通话引用和 `expires_at_ms` 校验有效性，过期或进程重启时直接退出。Android 14 起，系统即使[不允许全屏启动](https://source.android.com/docs/core/permissions/fsi-limits)，仍可展示限时悬浮通知。静默更新、去电、通话中和结束提示不设置全屏入口。响铃时不启动采集或保活服务，不申请「显示在其他应用上层」权限。
 
 **范围限于进程仍可接收实时信令的设备。** [系统推送](SYSTEM_NOTIFICATIONS.md)的聊天和好友申请兜底不承担来电唤醒。应用被系统冻结、被杀或设备离线时，不保证来电及时送达。进程重启后旧的操作引用失效，重新同步有效来电，不自动打开麦克风或摄像头。
 
@@ -91,6 +102,7 @@ Android 声明 `USE_FULL_SCREEN_INTENT`，只为亮屏解锁时首次到达的�
 | 切换主界面浅色、深色和跟随系统 | 卡片背景、文字和按钮同步更新，计时延续，不重新响铃 |
 | 一名主叫，两台被叫设备同时接听 | 只有一台开始采集和计时，另一台的旧按钮无法挂断已接通的通话 |
 | 对方在响铃、接听请求途中、解锁时取消 | 以服务端结果为准。已取消时立即去掉操作，迟到的邀请或接听回包不能重新打开设备 |
+| 熄屏后收到语音和视频来电 | 检查屏幕由来电唤醒、来电页位于锁屏之上、隐藏联系人生效，未主动接听前麦克风和摄像头未打开。分别检查允许和拒绝全屏通知、勿扰模式 |
 | 重复邀请、网络断开、错过结束事件 | 不重复响铃，不延长有效期。恢复后核对状态，不把历史摘要当来电 |
 | 切账号、收到下一通来电、点击旧通知 | 不误接、不误挂，不清除新来电或同一联系人的聊天提醒 |
 | 关闭通知、禁用权限、拒绝媒体授权 | 单机收起不影响他端。无权限时仍可回到应用，媒体失败后无残留采集或计时 |
@@ -102,6 +114,8 @@ Android 声明 `USE_FULL_SCREEN_INTENT`，只为亮屏解锁时首次到达的�
 flutter test test/call_colors_test.dart test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true integration_test/call_notifications_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_RINGING=true integration_test/call_notifications_test.dart
+flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_LOCKED_CALL=true integration_test/call_notifications_test.dart
+flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_LOCKED_VIDEO=true integration_test/call_notifications_test.dart
 flutter test -d windows --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_CALL_ACTIONS=true integration_test/call_notifications_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_PICTURE=true integration_test/call_picture_test.dart
 ```
@@ -109,5 +123,7 @@ flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_PICTURE=true integra
 加上 `--dart-define=AIRIM_TEST_CALL_ACTIONS=true` 后，按顺序在系统通知中点接听、挂断和拒接。Android 测试设备已授予麦克风权限时，可再加 `--dart-define=AIRIM_TEST_CALL_SERVICE=true` 检查前台服务。锁屏、系统休眠、双向音视频及硬件释放仍需真实设备联合验收。
 
 长响铃用例单独运行。看到回主屏提示后 6 秒内按 Home，保持亮屏，不触碰通知。用例检查通知记录在响铃期间存续且到期清除。另在第 10 秒和第 27 秒观察顶部横幅，或核对 SystemUI 中该通知是否仍在 HeadsUp 分组。普通横幅收起后仍有通知记录，两项需要分别确认。
+
+锁屏用例需要专用设备允许全屏通知和麦克风权限。在提示后 7 秒内熄屏。语音用例检查匿名来电，点接听和挂断，再次熄屏后拒接第二通。视频用例点接听后按系统要求解锁，检查未走锁屏语音的接听路径。两项只模拟信令，实际媒体仍需双端验证。
 
 画中画测试使用模拟通话。出现通话界面后上滑回主屏，拖动小窗，点开小窗再点挂断。测试检查姓名在可见区域、聊天内容已隐藏，并且只产生一次挂断。
