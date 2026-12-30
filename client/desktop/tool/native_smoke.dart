@@ -342,7 +342,10 @@ Future<void> main(List<String> args) async {
       privacyB.cleartext.values.contains('这条消息只有两台设备能解密 🔐'),
       'private recipient decrypts',
     );
-    privacyA.record['seen'][privacyA.deviceKey(chosen)] = 'changed-identity';
+    await privacyA.trust(
+      chosen.deepCopy()..fingerprint = List.filled(32, 0),
+      true,
+    );
     try {
       await privacyA.seal(sa, bid, 'changed-$stamp', 'blocked', {
         chosen.deviceId,
@@ -354,10 +357,7 @@ Future<void> main(List<String> args) async {
         'changed identity blocks private send',
       );
     }
-    privacyA.record['seen'][privacyA.deviceKey(chosen)] = privacyA.fingerprint(
-      chosen,
-    );
-    await privacyA.save();
+    await privacyA.trust(chosen, true);
     await subscription.cancel();
     subscription = null;
     await b.close();

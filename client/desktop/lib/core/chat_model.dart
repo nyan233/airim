@@ -960,7 +960,7 @@ class ChatModel extends ChangeNotifier {
       if (token != state.session.sessionToken) return;
       if (request.kind == msg.Kind.KIND_ENCRYPTED) {
         try {
-          await privacy.acknowledged(id);
+          await privacy.acknowledged(request.peerId, id);
         } catch (e) {
           privacyProblem = e;
         }
@@ -1376,6 +1376,7 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> shutdown() async {
     outbox.reset();
+    privacy.clear();
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
@@ -1388,6 +1389,7 @@ class ChatModel extends ChangeNotifier {
   @override
   void dispose() {
     outbox.reset();
+    privacy.clear();
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
