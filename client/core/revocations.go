@@ -65,6 +65,7 @@ func (r *Runtime) checkCachedBatch(ctx context.Context, token string, chat *clie
 // require a fresh ID check on every sync.
 func (r *Runtime) baselineRevocations(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState, head *int64) error {
 	if r.Paged() {
+		reset := head == nil && (chat.RevocationSeq != nil || chat.RevocationCheckNextId != 0)
 		next := int64(1)
 		if head != nil && chat.RevocationSeq != nil && *head >= chat.GetRevocationSeq() && chat.RevocationCheckNextId > 0 {
 			next = chat.RevocationCheckNextId
@@ -90,10 +91,11 @@ func (r *Runtime) baselineRevocations(ctx context.Context, state *clientpb.Runti
 					chat.RevocationCheckNextId = next
 				}
 			}
-			if changed || head != nil {
+			if changed || head != nil || reset {
 				if err = r.commit(state); err != nil {
 					return err
 				}
+				reset = false
 			}
 			if last {
 				return nil

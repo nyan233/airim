@@ -145,6 +145,10 @@ func (r *Runtime) syncPeers(ctx context.Context, state *clientpb.RuntimeState, t
 		if err := r.commit(state); err != nil {
 			return err
 		}
+		// The host may have joined an already received out-of-order suffix.
+		for _, pos := range next {
+			pos.After = conversationFor(state, conversationKey{peer: pos.PeerId}).Cursor
+		}
 		positions = next
 	}
 	return nil

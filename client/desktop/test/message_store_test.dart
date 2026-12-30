@@ -97,6 +97,36 @@ void main() {
     expect(page().messages.last.hasContent(), false);
     expect(File(path).readAsBytesSync(), raw.writeToBuffer());
   });
+  test(
+    'switching owners hides old records and restores only that owner on return',
+    () {
+      migrate(
+        chat(3, [entry(1), entry(2), entry(3)])..confirmedCursor = Int64(3),
+      );
+      StoreReply activate(int owner) {
+        final meta = state(chat(0, []))
+          ..conversations.clear()
+          ..ownerId = Int64(owner);
+        meta.session.profile.id = Int64(owner);
+        return commit(
+          write(chat(0, []))
+            ..changes.clear()
+            ..ownerId = Int64(store.owner)
+            ..metadata = meta,
+        );
+      }
+
+      expect(activate(4).restored.conversations, isEmpty);
+      expect(() => page(), throwsStateError);
+      expect(store.summaries(4, -1).$3, isEmpty);
+      final back = activate(1).restored;
+      expect(back.hasSession(), false);
+      expect(back.conversations.single.messages, isEmpty);
+      expect(back.conversations.single.confirmedCursor, Int64.ZERO);
+      expect(back.conversations.single.cursor, Int64(3));
+      expect(page().messages, hasLength(3));
+    },
+  );
   test('failed migration retains the sole source and supports restart', () {
     db.save(
       StateChange(

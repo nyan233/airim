@@ -327,6 +327,10 @@ class PrivacyController {
                 (item) => item.deviceId == state.session.deviceId,
               )
             : envelopes.single;
+        if (device.deviceId != state.session.deviceId) {
+          failures[key] = DecryptionFailure.notRecipient;
+          continue;
+        }
         final envelope = SealedEnvelope.fromBuffer(device.ciphertext);
         final pin =
             (record['verified'] as Map?)?[deviceKey(envelope.sender)]

@@ -3,11 +3,43 @@ package core
 import (
 	"context"
 	"errors"
+	"testing"
+
 	pb "github.com/nyan233/airim/client/pb"
 	msg "github.com/nyan233/airim/client/pb/message"
 	"google.golang.org/protobuf/proto"
-	"testing"
 )
+
+func TestHistoryEchoPublishesQueueWithoutAdvancingSync(t *testing.T) {
+	const gateway = "https://im.example.test"
+	initial := &pb.RuntimeState{DeviceInstanceId: "device", GatewayEndpoint: gateway, OwnerId: 100, Session: testSession(),
+		Conversations: []*pb.ConversationState{{PeerId: 2, Cursor: 42, ConfirmedCursor: 40}},
+		PendingSends:  []*pb.PendingSend{{PeerId: 2, ClientMsgId: "local"}}}
+	var calls int
+	r, err := newRuntime(nil, &RuntimeOptions{Initial: initial, Paged: &PagedStore{Epoch: 1, Revision: 4, Exchange: func(q *pb.StoreRequest) (*pb.StoreReply, error) {
+		calls++
+		if !q.History || q.BeforeId != 102 || len(q.Completed) != 1 || len(q.Changes) != 1 || q.Changes[0].Cursor != 42 {
+			t.Fatal("wrong historical delta")
+		}
+		return &pb.StoreReply{Revision: 5, Progress: []*pb.ConversationState{{PeerId: 2, Cursor: 42, ConfirmedCursor: 40}}}, nil
+	}}}, gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	req := &msg.HistoryRequest{PeerId: 2, BeforeMsgId: 102}
+	if err = r.saveHistory(initial, req, &msg.PageResponse{Messages: []*msg.Entry{{MsgId: 1}, {MsgId: 2}}}); err == nil {
+		t.Fatal("invalid order accepted")
+	}
+	if err = r.saveHistory(initial, req, &msg.PageResponse{Messages: []*msg.Entry{{MsgId: 101, SenderId: 100, ClientMsgId: "local"}}}); err != nil {
+		t.Fatal(err)
+	}
+	next := r.Snapshot()
+	chat := next.Conversations[0]
+	if calls != 1 || len(next.PendingSends) != 0 || chat.Cursor != 42 || chat.ConfirmedCursor != 40 || len(chat.Messages) != 0 {
+		t.Fatal("queue, progress or retained history diverged")
+	}
+}
 
 func TestPagedCommitsAreBoundedAndRetriedBeforePublication(t *testing.T) {
 	const gateway = "https://im.example.test"

@@ -518,6 +518,8 @@ class MessageStore {
         if (request.hasMetadata()) {
           final header = request.metadata;
           if (header.gatewayEndpoint != gateway ||
+              header.hasSession() &&
+                  header.session.profile.id != header.ownerId ||
               header.conversations.isNotEmpty ||
               header.pendingSends.isNotEmpty ||
               (_meta.deviceInstanceId.isNotEmpty &&
@@ -527,6 +529,30 @@ class MessageStore {
           _meta = header;
         }
         final reply = StoreReply(revision: Int64(revision + 1));
+        if (saved.ownerId != _meta.ownerId) {
+          _check(owner);
+          if (request.changes.isNotEmpty ||
+              request.removed.isNotEmpty ||
+              request.queued.isNotEmpty ||
+              request.completed.isNotEmpty) {
+            throw StateError('An account change cannot include chat mutations');
+          }
+          final previous = bootstrap().header;
+          final restored = RuntimeState(ownerId: _meta.ownerId);
+          for (final c in previous.conversations) {
+            // A newly authenticated device must confirm its own cursor.
+            if (c.confirmedCursor != Int64.ZERO) {
+              c.confirmedCursor = Int64.ZERO;
+              db.execute(
+                'UPDATE chat SET progress=? WHERE owner=? AND peer=? AND room=?',
+                [c.writeToBuffer(), owner, c.peerId.toInt(), c.groupId],
+              );
+            }
+            restored.conversations.add(c);
+          }
+          restored.pendingSends.addAll(previous.pendingSends);
+          reply.restored = restored;
+        }
         for (final ref in request.removed) {
           final id = _id(
             ref.peerId.toInt(),

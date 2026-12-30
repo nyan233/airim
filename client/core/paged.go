@@ -21,6 +21,7 @@ type pageState struct {
 	PagedStore
 	tx      int64
 	revoked []*pb.StoreRevocation
+	history *pb.StoreRequest // scoped to one commit under Runtime.op
 }
 
 func (r *Runtime) Paged() bool { return r.pages != nil }
@@ -82,6 +83,9 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 	previous := r.state
 	r.mu.Unlock()
 	q := &pb.StoreRequest{Operation: pb.StoreOperation_STORE_COMMIT, OwnerId: previous.OwnerId, Revocations: p.revoked}
+	if h := p.history; h != nil {
+		q.History, q.BeforeId, q.HasMore = true, h.BeforeId, h.HasMore
+	}
 	p.revoked = nil
 	if event.Kind == pb.EventKind_SEND_FAILED {
 		q.Failure = event
@@ -120,7 +124,8 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 		k := conversationKey{c.PeerId, c.GroupId}
 		old := prior[k]
 		delete(prior, k)
-		if changed[k] || len(c.Messages) > 0 || len(c.Blocks) > 0 || !proto.Equal(old, c) {
+		if changed[k] || len(c.Messages) > 0 || len(c.Blocks) > 0 || !proto.Equal(old, c) ||
+			q.History && c.PeerId == p.history.Chat.PeerId && c.GroupId == p.history.Chat.GroupId {
 			q.Changes = append(q.Changes, c)
 		}
 		for _, entry := range c.Messages {
@@ -153,7 +158,7 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 			q.Completed = append(q.Completed, s)
 		}
 	}
-	if err := p.commit(q); err != nil {
+	if err := p.commit(q, state); err != nil {
 		return err
 	}
 	for _, c := range state.Conversations {
@@ -168,7 +173,7 @@ func (r *Runtime) persist(state *pb.RuntimeState, event *pb.RuntimeEvent) error 
 	return nil
 }
 
-func (p *pageState) commit(q *pb.StoreRequest) error {
+func (p *pageState) commit(q *pb.StoreRequest, state *pb.RuntimeState) error {
 	p.tx++
 	q.Epoch, q.BaseRevision, q.TxId = p.Epoch, p.Revision, p.tx
 	res, err := p.Exchange(q)
@@ -191,28 +196,44 @@ func (p *pageState) commit(q *pb.StoreRequest) error {
 		c.Cursor = a.Cursor
 		c.PendingStreamIds = a.PendingStreamIds
 	}
+	if resume := res.Restored; resume != nil {
+		if q.Metadata == nil || q.OwnerId == state.OwnerId || resume.OwnerId != state.OwnerId || len(state.Conversations) != 0 || len(state.PendingSends) != 0 {
+			return errors.New("unexpected restored account")
+		}
+		for _, c := range resume.Conversations {
+			if len(c.Messages) != 0 || len(c.Blocks) != 0 {
+				return errors.New("restored account contains bodies")
+			}
+		}
+		state.Conversations, state.PendingSends = resume.Conversations, resume.PendingSends
+	}
 	p.Revision = res.Revision
 	return nil
 }
 
 func (r *Runtime) saveHistory(state *pb.RuntimeState, req *msg.HistoryRequest, page *msg.PageResponse) error {
-	c := &pb.ConversationState{PeerId: req.PeerId, GroupId: req.GroupId}
-	for _, known := range state.Conversations {
-		if known.PeerId == req.PeerId && known.GroupId == req.GroupId {
-			c = proto.CloneOf(known)
-			break
-		}
+	key := conversationKey{req.PeerId, req.GroupId}
+	if !key.valid() || page == nil || page.HasMore && len(page.Messages) == 0 || len(page.Messages) > 50 {
+		return errors.New("invalid history page")
 	}
+	previous := req.BeforeMsgId
+	for _, e := range page.Messages {
+		if e.GetMsgId() <= 0 || previous > 0 && e.MsgId >= previous {
+			return errors.New("invalid history order")
+		}
+		previous = e.MsgId
+	}
+	next := proto.CloneOf(state)
+	c := conversationFor(next, key)
 	if req.GroupId != "" && c.JoinedRevision == 0 {
 		return errors.New("group membership not established")
 	}
+	// Echoes may resolve an in-flight send even when discovered in history.
+	// Use the normal publication path so the queue and its stubs agree.
 	c.Messages = page.Messages
-	if err := r.pages.commit(&pb.StoreRequest{Operation: pb.StoreOperation_STORE_COMMIT, OwnerId: state.OwnerId,
-		History: true, BeforeId: req.BeforeMsgId, HasMore: page.HasMore, Changes: []*pb.ConversationState{c}}); err != nil {
-		return err
-	}
-	r.emitForSession(state.GetSession().GetSessionToken(), &pb.RuntimeEvent{Kind: pb.EventKind_STATE})
-	return nil
+	r.pages.history = &pb.StoreRequest{Chat: ref(c), BeforeId: req.BeforeMsgId, HasMore: page.HasMore}
+	defer func() { r.pages.history = nil }()
+	return r.commit(next)
 }
 
 func (r *Runtime) notice(state *pb.RuntimeState, c *pb.ConversationState, event *pb.RuntimeEvent, after int64) (*pb.RuntimeEvent, error) {
