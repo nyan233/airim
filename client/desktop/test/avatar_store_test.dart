@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:airim_desktop/storage/avatar_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   late Directory root;
@@ -13,6 +14,33 @@ void main() {
   setUp(() {
     root = Directory.systemTemp.createTempSync('airim-avatar-');
     store = AvatarStore(() async => root);
+  });
+
+  test(
+    'an invalid checksum is discarded without deleting healthy entries',
+    () async {
+      await store.put('bad', bytes, start);
+      await store.put('ok', bytes, start);
+      await store.close();
+      final db = sqlite3.open('${root.path}/avatars-v1.sqlite');
+      db.execute(
+        "UPDATE avatar_image SET content_sha256='broken' WHERE preview_key='bad'",
+      );
+      db.close();
+      store = AvatarStore(() async => root);
+      expect(await store.read('bad', start), isNull);
+      expect((await store.read('ok', start))?.$1, bytes);
+      expect((await store.usage(start)).count, 1);
+    },
+  );
+
+  test('a corrupt cache database can be rebuilt separately', () async {
+    await File(
+      '${root.path}/avatars-v1.sqlite',
+    ).writeAsString('not a database');
+    await expectLater(store.usage(start), throwsA(isA<FileSystemException>()));
+    await store.put('a', bytes, start);
+    expect((await store.read('a', start))?.$1, bytes);
   });
   tearDown(() async {
     await store.close();

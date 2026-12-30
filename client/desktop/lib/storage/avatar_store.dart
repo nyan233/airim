@@ -113,6 +113,7 @@ Database _openDatabase(String path) {
   try {
     db.execute('''
       PRAGMA busy_timeout=1000;
+      PRAGMA cache_size=-256;
       PRAGMA auto_vacuum=INCREMENTAL;
       CREATE TABLE IF NOT EXISTS avatar_binding(
         user_id INTEGER PRIMARY KEY, preview_key TEXT NOT NULL,
@@ -255,9 +256,16 @@ Object? _execute(Database db, String op, Object? arg) {
       db.execute('PRAGMA incremental_vacuum(128)');
       return more;
     case 'clear':
-      db.execute(
-        'DELETE FROM avatar_image; DELETE FROM avatar_binding; VACUUM;',
-      );
+      db.execute('BEGIN');
+      try {
+        db.execute(
+          'DELETE FROM avatar_image; DELETE FROM avatar_binding; COMMIT;',
+        );
+      } catch (_) {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+      db.execute('VACUUM');
     default:
       throw StateError(op);
   }
