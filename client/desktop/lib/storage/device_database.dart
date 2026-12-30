@@ -1,13 +1,19 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:sqlite3/sqlite3.dart';
 import '../core/failed_messages.dart';
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
+import '../generated/client/storage.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
+
+part 'message_store.dart';
+part 'message_migration.dart';
 
 /// The Flutter host owns this schema and the legacy device.pb import.
 class DeviceDatabase {
@@ -56,9 +62,38 @@ class DeviceDatabase {
     }
   }
 
-  void close() => _db.close();
+  RandomAccessFile? _writer;
+  void close() {
+    try {
+      _db.close();
+    } finally {
+      _writer?.closeSync();
+    }
+  }
+
+  bool get paged => _db.userVersion == 2;
+
+  MessageStore openPaged(String gateway) {
+    if (_legacyPath.isNotEmpty) {
+      final file = File(
+        '$_legacyPath.sqlite.writer',
+      ).openSync(mode: FileMode.append);
+      try {
+        file.lockSync(FileLock.exclusive);
+        _writer = file;
+      } catch (_) {
+        file.closeSync();
+        throw StateError('Device database is already in use');
+      }
+      _db.execute(
+        'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA cache_size=-1024',
+      );
+    }
+    return MessageStore._(this, gateway);
+  }
 
   Uint8List initialState() {
+    if (paged) throw StateError('Device requires paged storage');
     final row = _db
         .select('SELECT snapshot FROM device_state WHERE id=1')
         .firstOrNull;
@@ -80,6 +115,7 @@ class DeviceDatabase {
   }
 
   void save(StateChange change) {
+    if (paged) throw StateError('Cannot overwrite paged storage');
     final state = change.state;
     _db.execute('BEGIN IMMEDIATE');
     try {
