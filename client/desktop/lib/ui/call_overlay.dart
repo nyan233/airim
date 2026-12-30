@@ -81,6 +81,8 @@ class CallOverlay extends StatelessWidget {
                             CallNotice.declined => l.callDeclined,
                             CallNotice.elsewhere => l.callElsewhere,
                             CallNotice.ended => l.callEnded,
+                            CallNotice.cancelled => l.callPeerCancelled,
+                            CallNotice.incomingMissed => l.callIncomingMissed,
                             CallNotice.failed => l.callConnectionFailed,
                             CallNotice.media => l.callAccessFailed,
                             CallNotice.missed => l.callMissed,
@@ -143,7 +145,11 @@ class _CallViewState extends State<_CallView> {
       DateTime.now().millisecondsSinceEpoch - c.connectedAtMs.toInt(),
     );
     final status = ringing
-        ? (ctl.incoming ? l.callIncoming : l.callWaiting)
+        ? (ctl.waiting
+              ? l.callAnswering
+              : ctl.incoming
+              ? l.callIncoming
+              : l.callWaiting)
         : ctl.reconnecting
         ? '${l.callReconnecting} · $elapsed'
         : ctl.videoStalled
@@ -334,6 +340,8 @@ class _CallViewState extends State<_CallView> {
                       _button(
                         ctl.incoming && !ctl.waiting
                             ? l.callReject
+                            : ringing && ctl.origin
+                            ? l.callCancel
                             : l.callHangup,
                         Icons.call_end,
                         ctl.end,

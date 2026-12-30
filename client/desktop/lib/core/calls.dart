@@ -20,6 +20,8 @@ enum CallNotice {
   elsewhere,
   media,
   ended,
+  cancelled,
+  incomingMissed,
   declined,
   missed,
   failed,
@@ -38,6 +40,8 @@ class CallController extends ChangeNotifier {
   CallNotice? notice;
   CallMedia? media;
   bool muted = false, cameraOff = false, waiting = false;
+  // The system notification owns the alert while the app is in the background.
+  bool ringInApp = true;
   bool mediaReady = false, switchFailed = false;
   bool reconnecting = false, videoStalled = false;
   CallHealth _health = CallHealth();
@@ -171,11 +175,14 @@ class CallController extends ChangeNotifier {
     });
   }
 
-  Future<void> accept() {
-    if (!incoming || waiting) return Future.value();
+  bool get canAnswer =>
+      incoming &&
+      !waiting &&
+      current!.expiresAtMs.toInt() > DateTime.now().millisecondsSinceEpoch;
+
+  Future<void> accept({bool Function()? notificationValid}) {
+    if (!canAnswer) return Future.value();
     waiting = true;
-    _consent = current!.callId;
-    _ring?.cancel();
     _refresh();
     final req = ActionRequest(
       sessionToken: _token,
@@ -183,6 +190,51 @@ class CallController extends ChangeNotifier {
       recoverySupported: true,
     );
     return _run((epoch) async {
+      // A notification may have waited for unlock. Check this exact call,
+      // never whichever call happens to be active when the app resumes.
+      if (notificationValid != null) {
+        var confirmed = false;
+        try {
+          final reply = await _rpc(
+            'Sync',
+            SyncRequest(sessionToken: _token, callId: req.callId),
+          );
+          if (!_valid(epoch) || current?.callId != req.callId) return;
+          final u = reply.update;
+          if (u.call.callId == req.callId) {
+            if (u.answeredElsewhere || u.call.phase != Phase.RINGING) {
+              await _apply(epoch, u, fromSync: true);
+              return;
+            }
+            confirmed =
+                u.call.expiresAtMs.toInt() >
+                DateTime.now().millisecondsSinceEpoch;
+          }
+        } on CoreException catch (e) {
+          if (!_valid(epoch)) return;
+          if (e.source == 'call' &&
+              (e.code == ErrorCode.CALL_NOT_FOUND.value ||
+                  e.code == ErrorCode.CALL_FORBIDDEN.value)) {
+            _clear(CallNotice.ended);
+            return;
+          }
+        } catch (_) {
+          // Leave the visible call available for a manual retry.
+        }
+        if (!_valid(epoch)) return;
+        if (!confirmed ||
+            !notificationValid() ||
+            !incoming ||
+            current!.expiresAtMs.toInt() <=
+                DateTime.now().millisecondsSinceEpoch) {
+          waiting = false;
+          _refresh();
+          sync();
+          return;
+        }
+      }
+      _consent = req.callId;
+      _ring?.cancel();
       final res = await _rpc('Accept', req, retry: true);
       if (!_valid(epoch)) {
         if (_alive &&
@@ -251,6 +303,9 @@ class CallController extends ChangeNotifier {
     if (!u.hasCall() || u.call.callId.isEmpty) return;
     if (u.call.callerId != _me && u.call.calleeId != _me) return;
     if (_ended.contains(u.call.callId)) return;
+    if (current?.callId == u.call.callId && u.call.version < current!.version) {
+      return;
+    }
     if (type == 'call.video_stalled' &&
         current?.callId == u.call.callId &&
         u.call.generation == _generation) {
@@ -348,9 +403,17 @@ class CallController extends ChangeNotifier {
       return;
     }
     if (u.answeredElsewhere || c.phase == Phase.ENDED) {
+      _remember(c.callId);
       if (previous != null || _consent == c.callId) {
         _clear(u.answeredElsewhere ? CallNotice.elsewhere : _result(c.reason));
       }
+      return;
+    }
+    // Redelivery is not a fresh invitation. A later deadline must not
+    // extend this call or bring back a locally dismissed notification.
+    if (previous?.phase == Phase.RINGING &&
+        c.phase == Phase.RINGING &&
+        previous!.expiresAtMs <= c.expiresAtMs) {
       return;
     }
     // A restored app cannot silently reopen a microphone or camera.
@@ -403,7 +466,8 @@ class CallController extends ChangeNotifier {
       _recovered();
     }
     notice = null;
-    waiting = false;
+    // A queued ringing update can complete while the user is answering.
+    if (c.phase != Phase.RINGING || previous == null) waiting = false;
     _dismiss?.cancel();
     if (previous?.phase != c.phase) {
       _poll?.cancel();
@@ -494,7 +558,7 @@ class CallController extends ChangeNotifier {
   }
 
   void _ringOnce() {
-    if (!incoming) return;
+    if (!ringInApp || !canAnswer) return;
     unawaited(SystemSound.play(SystemSoundType.alert).catchError((_) {}));
     unawaited(HapticFeedback.mediumImpact().catchError((_) {}));
   }
@@ -558,7 +622,8 @@ class CallController extends ChangeNotifier {
 
   CallNotice _result(Reason r) => switch (r) {
     Reason.DECLINED => CallNotice.declined,
-    Reason.MISSED => CallNotice.missed,
+    Reason.CANCELLED => CallNotice.cancelled,
+    Reason.MISSED => origin ? CallNotice.missed : CallNotice.incomingMissed,
     Reason.BUSY => CallNotice.busy,
     Reason.FAILED => CallNotice.failed,
     _ => CallNotice.ended,
