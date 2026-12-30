@@ -12,6 +12,14 @@ import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 Future<void> main(List<String> args) async {
   final library = File(args.single).absolute.path;
   final directory = await Directory.systemTemp.createTemp('airim-abi-');
+  try {
+    await checkLibrary(library, directory);
+  } finally {
+    await directory.delete(recursive: true);
+  }
+}
+
+Future<void> checkLibrary(String library, Directory directory) async {
   String? device;
   for (var i = 0; i < 2; i++) {
     final core = await NativeCore.open(
@@ -65,7 +73,8 @@ Future<void> main(List<String> args) async {
     try {
       final expected = token.isEmpty && dohUrl.isEmpty
           ? ''
-          : 'https://objects.example.com';
+          : Platform.environment['AIRIM_TEST_OBJECT_ORIGIN'] ??
+                'https://objects.example.com';
       if (core.httpDNSImageOrigin != expected) {
         throw StateError('Unexpected HTTPDNS image origin');
       }
