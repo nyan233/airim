@@ -88,7 +88,7 @@ func (r *Runtime) ResolveContactQR(ctx context.Context, data []byte) (*userpb.Pr
 func (r *Runtime) ContactProfile(ctx context.Context, owner, peer int64) (*userpb.Profile, *contactpb.Contact, error) {
 	var profile *userpb.Profile
 	var contact *contactpb.Contact
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil || owner != state.OwnerId {
 			return ErrNoSession

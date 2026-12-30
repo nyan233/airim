@@ -334,6 +334,14 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 }
 
 func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
+	return r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		return fn(ctx, proto.CloneOf(state))
+	})
+}
+
+// withPublishedState keeps the operation lock, session checks and cancellation
+// of operation. The published state is immutable. Clone before making changes.
+func (r *Runtime) withPublishedState(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
 	r.op.Lock()
 	defer r.op.Unlock()
 	if r.ctx.Err() != nil {
@@ -346,7 +354,10 @@ func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clien
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return fn(ctx, r.cloneState())
+	r.mu.Lock()
+	state := r.state
+	r.mu.Unlock()
+	return fn(ctx, state)
 }
 
 func invoke[T proto.Message](ctx context.Context, r *Runtime, route string, request proto.Message) (T, error) {
@@ -554,7 +565,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		}
 	}
 	var response proto.Message
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if request != nil && request.ProtoReflect().IsValid() {
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
@@ -600,8 +611,9 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			}
 		}
 		if profile != nil && state.Session != nil && profile.Id == state.OwnerId {
-			state.Session.Profile = proto.Clone(profile).(*userpb.Profile)
-			return r.commit(state)
+			next := proto.CloneOf(state)
+			next.Session.Profile = proto.CloneOf(profile)
+			return r.commit(next)
 		}
 		return nil
 	})
