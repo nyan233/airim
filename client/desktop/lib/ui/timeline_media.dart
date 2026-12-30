@@ -13,6 +13,7 @@ import '../l10n/strings.dart';
 import 'media_bubble.dart';
 import 'progress_ring.dart';
 import 'platform_playback.dart';
+import '../core/native_plugins.dart';
 import 'theme.dart';
 
 class PostBody extends StatelessWidget {
@@ -446,6 +447,7 @@ Future<Duration> videoDuration(File file) async {
       await controller.dispose();
     }
   }
+  await ensureDesktopPlayback();
   final player = Player();
   try {
     await player.open(Media(file.uri.toString()), play: false);

@@ -1,6 +1,22 @@
 cmake_minimum_required(VERSION 3.14)
 project(runner LANGUAGES CXX)
 
+# Keep Flutter's generated files intact. Move only the expensive registrations
+# into callable functions in the build tree, preserving the original registrar
+# names and all other plugins. Reconfigure on plugin additions and removals.
+set(registrant "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${registrant}")
+file(READ "${registrant}" startup_plugins)
+foreach(plugin FlutterWebRTCPlugin MediaKitLibsWindowsVideoPluginCApi MediaKitVideoPluginCApi)
+  string(REGEX MATCH "${plugin}RegisterWithRegistrar[(][^;]+;" call "${startup_plugins}")
+  if(NOT call)
+    message(FATAL_ERROR "Missing Flutter registration for ${plugin}")
+  endif()
+  string(REPLACE "${call}" "" startup_plugins "${startup_plugins}")
+  string(APPEND startup_plugins "\nvoid Load${plugin}(flutter::PluginRegistry* registry) { ${call} }\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/plugins.cc" CONTENT "${startup_plugins}")
+
 # Define the application target. To change its name, change BINARY_NAME in the
 # top-level CMakeLists.txt, not the value here, or `flutter run` will no longer
 # work.
@@ -11,7 +27,7 @@ add_executable(${BINARY_NAME} WIN32
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"
-  "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
+  "${CMAKE_CURRENT_BINARY_DIR}/plugins.cc"
   "Runner.rc"
   "runner.exe.manifest"
 )
@@ -44,6 +60,14 @@ target_link_libraries(${BINARY_NAME} PRIVATE contact_camera)
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+target_include_directories(${BINARY_NAME} PRIVATE "${FLUTTER_MANAGED_DIR}")
+if(MSVC)
+  target_link_libraries(${BINARY_NAME} PRIVATE delayimp)
+  target_link_options(${BINARY_NAME} PRIVATE
+    /DELAYLOAD:flutter_webrtc_plugin.dll
+    /DELAYLOAD:media_kit_libs_windows_video_plugin.dll
+    /DELAYLOAD:media_kit_video_plugin.dll)
+endif()
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

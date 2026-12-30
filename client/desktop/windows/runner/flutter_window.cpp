@@ -3,8 +3,45 @@
 #include "notification_settings.h"
 
 #include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
+
+// Generated alongside RegisterPlugins by the runner CMake target.
+void LoadFlutterWebRTCPlugin(flutter::PluginRegistry* registry);
+void LoadMediaKitLibsWindowsVideoPluginCApi(flutter::PluginRegistry* registry);
+void LoadMediaKitVideoPluginCApi(flutter::PluginRegistry* registry);
+
+namespace {
+void RegisterOptionalPlugins(flutter::FlutterEngine* engine) {
+  using Value = flutter::EncodableValue;
+  flutter::MethodChannel<Value> channel(engine->messenger(), "airim/plugins",
+                                        &flutter::StandardMethodCodec::GetInstance());
+  struct Loaded { bool rtc = false; bool playback = false; };
+  channel.SetMethodCallHandler(
+      [engine, loaded = std::make_shared<Loaded>()](
+          const flutter::MethodCall<Value>& call,
+          std::unique_ptr<flutter::MethodResult<Value>> result) {
+        if (call.method_name() == "rtc") {
+          if (!loaded->rtc) {
+            LoadFlutterWebRTCPlugin(engine);
+            loaded->rtc = true;
+          }
+        } else if (call.method_name() == "playback") {
+          if (!loaded->playback) {
+            LoadMediaKitLibsWindowsVideoPluginCApi(engine);
+            LoadMediaKitVideoPluginCApi(engine);
+            loaded->playback = true;
+          }
+        } else {
+          result->NotImplemented();
+          return;
+        }
+        result->Success();
+      });
+}
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,6 +64,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterOptionalPlugins(flutter_controller_->engine());
   RegisterContactCamera(flutter_controller_->engine()->messenger());
   RegisterNotificationSettings(flutter_controller_->engine()->messenger(),
                                GetHandle());

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -39,7 +38,6 @@ Future<void> main() async {
   if (!_isMobile) {
     // Limit decoded images retained for reuse, independently of the disk cache.
     imageCache.maximumSizeBytes = 24 << 20;
-    MediaKit.ensureInitialized();
     await windowManager.ensureInitialized();
     await windowManager.setPreventClose(true);
     await windowManager.waitUntilReadyToShow(

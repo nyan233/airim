@@ -24,6 +24,7 @@ import 'group_details.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
+import '../core/native_plugins.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
@@ -1152,12 +1153,14 @@ class PlaybackDialog extends StatefulWidget {
 
 class _PlaybackDialogState extends State<PlaybackDialog> {
   late final Player player;
+  bool playerReady = false;
   VideoController? video;
   StreamSubscription<String>? errors;
   bool playbackFailed = false;
   Future<void>? disposal;
   bool closing = false;
-  Future<void> release() => disposal ??= player.dispose();
+  Future<void> release() =>
+      disposal ??= playerReady ? player.dispose() : Future<void>.value();
   Future<void> close() async {
     if (closing) return;
     setState(() => closing = true);
@@ -1169,15 +1172,18 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   @override
   void initState() {
     super.initState();
-    player = Player();
-    errors = player.stream.error.listen((_) {
-      if (mounted) setState(() => playbackFailed = true);
-    });
     unawaited(initializePlayback());
   }
 
   Future<void> initializePlayback() async {
     try {
+      await ensureDesktopPlayback();
+      if (!mounted || closing) return;
+      player = Player();
+      setState(() => playerReady = true);
+      errors = player.stream.error.listen((_) {
+        if (mounted) setState(() => playbackFailed = true);
+      });
       if (widget.attachment.kind == msg.Kind.KIND_VIDEO) {
         setState(() => video = VideoController(player));
       }
@@ -1239,44 +1245,48 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
                   context.l10n.playbackFailed,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              StreamBuilder<Duration>(
-                stream: player.stream.duration,
-                initialData: Duration.zero,
-                builder: (_, duration) => StreamBuilder<Duration>(
-                  stream: player.stream.position,
+              if (playerReady)
+                StreamBuilder<Duration>(
+                  stream: player.stream.duration,
                   initialData: Duration.zero,
-                  builder: (_, position) {
-                    final total = duration.data!.inMilliseconds;
-                    return Column(
-                      children: [
-                        Slider(
-                          value: position.data!.inMilliseconds
-                              .clamp(0, total)
-                              .toDouble(),
-                          max: total > 0 ? total.toDouble() : 1,
-                          onChanged: total > 0
-                              ? (v) => player.seek(
-                                  Duration(milliseconds: v.round()),
-                                )
-                              : null,
-                        ),
-                        Text(
-                          '${time(position.data!)} / ${time(duration.data!)}',
-                        ),
-                      ],
-                    );
-                  },
+                  builder: (_, duration) => StreamBuilder<Duration>(
+                    stream: player.stream.position,
+                    initialData: Duration.zero,
+                    builder: (_, position) {
+                      final total = duration.data!.inMilliseconds;
+                      return Column(
+                        children: [
+                          Slider(
+                            value: position.data!.inMilliseconds
+                                .clamp(0, total)
+                                .toDouble(),
+                            max: total > 0 ? total.toDouble() : 1,
+                            onChanged: total > 0
+                                ? (v) => player.seek(
+                                    Duration(milliseconds: v.round()),
+                                  )
+                                : null,
+                          ),
+                          Text(
+                            '${time(position.data!)} / ${time(duration.data!)}',
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-              StreamBuilder<bool>(
-                stream: player.stream.playing,
-                initialData: false,
-                builder: (_, state) => IconButton(
-                  onPressed: () => player.playOrPause(),
-                  tooltip: state.data! ? context.l10n.pause : context.l10n.play,
-                  icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
+              if (playerReady)
+                StreamBuilder<bool>(
+                  stream: player.stream.playing,
+                  initialData: false,
+                  builder: (_, state) => IconButton(
+                    onPressed: () => player.playOrPause(),
+                    tooltip: state.data!
+                        ? context.l10n.pause
+                        : context.l10n.play,
+                    icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
