@@ -38,7 +38,11 @@
 
 **前后台只响一次。** 前台使用原有通话浮层，Windows 退到后台时使用通话卡片，Android 使用通知栏。来回切换交接提醒，同一时刻只保留一个响铃来源。暂停通知、系统未授权或提醒类别被关闭时不发后台提醒。用户主动通话后，平台要求保留的通话指示按系统规则展示。
 
-**Windows 通话卡片。** 桌面右下角的深色卡片靠近任务栏，显示头像、姓名、语音或视频类型。来电左侧拒接、右侧接听，接通后改为返回通话和挂断。显示卡片不会激活主窗口。点击右上角 × 收起，计时更新不会把它重新弹出。系统专注模式、高对比度或读屏需要时交给系统通知模板。
+**小窗外观。** Windows 通话卡片和 Android 语音小窗跟随 AirIM 主界面的浅色或深色。视频有画面时，姓名和时长仍使用带阴影背景的浅色文字。系统通知栏和系统模板由设备决定外观。
+
+**Windows 通话卡片。** 桌面右下角的卡片靠近任务栏，显示头像、姓名、语音或视频类型。来电左侧拒接、右侧接听，接通后改为返回通话和挂断。显示卡片不会激活主窗口。点击右上角 × 收起，计时和主题更新不会把它重新弹出。系统专注模式、高对比度或读屏需要时交给系统通知模板。
+
+**Android 在主屏收到来电。** 在线时由系统显示带接听和拒接动作的来电通知。小米、Redmi 和 POCO 使用系统模板，避免部分 HyperOS 版本将自定义卡片折叠。系统可能需要展开通知才能看到按钮。未弹出时，检查「通知设置」中的「消息与提醒」类别，以及手机系统的[应用悬浮通知开关](https://www.mi.com/global/support/article/KA-33183/)。通知显示与画中画是两个独立设置。
 
 **Android 回主屏。** 在支持并允许[画中画](https://developer.android.com/develop/ui/views/picture-in-picture)的 Android 8 及以上设备，发起呼叫或确认接听后回主屏，可拖动通话小窗。语音显示联系人、静音状态和计时，视频优先展示对方画面。点小窗可展开或挂断，通知栏仍保留原操作。仅收到邀请或普通聊天时不会自动打开小窗。系统未允许画中画时可在系统设置的应用特殊权限里为 AirIM 开启。
 
@@ -68,7 +72,7 @@
 
 | 平台 | 处理方式 | 需要真机验证 |
 | --- | --- | --- |
-| Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallNotifications.kt)复用「消息与提醒」类别。来电使用[折叠和展开布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)，每个动作有独立的 PendingIntent。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
+| Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallNotifications.kt)复用「消息与提醒」类别。系统模板与[自定义布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)共用相同的操作和权限。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
 | Android 画中画 | [Activity 适配](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallPicture.kt)在用户离开前设置动作，Android 12 起启用自动进入，旧版由 Home 回调进入。[Flutter 浮层](../client/desktop/lib/ui/call_overlay.dart)复用原通话和视频渲染器，退出小窗时保留聊天页 | 从主屏拖动、展开、挂断、对方挂断、系统禁用画中画及通话结束后再离开应用 |
 | Windows | [原生卡片](../client/desktop/windows/runner/call_popup.cpp)按窗口 DPI 和显示器工作区放置。通过[通知通道](../client/desktop/windows/runner/notification_settings.cpp)把每个操作交给现有实例。依据[系统通知状态](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate)和[专注模式](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanagerforuser.notificationmode)选择卡片或系统模板 | 托盘驻留、不同缩放和多显示器、系统通知回退、关闭和重复激活 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
@@ -81,6 +85,8 @@ Android 对[通话专用模板有额外发布条件](https://android.googlesourc
 
 | 场景 | 通过条件 |
 | --- | --- |
+| 小米手机先回主屏，再收到来电 | 屏幕亮起且已解锁，已允许悬浮提醒，无免打扰。确认系统实际展示来电横幅，展开能接听、拒接。仅通知入队或取消后显示摘要不足以通过 |
+| 切换主界面浅色、深色和跟随系统 | 卡片背景、文字和按钮同步更新，计时延续，不重新响铃 |
 | 一名主叫，两台被叫设备同时接听 | 只有一台开始采集和计时，另一台的旧按钮无法挂断已接通的通话 |
 | 对方在响铃、接听请求途中、解锁时取消 | 以服务端结果为准。已取消时立即去掉操作，迟到的邀请或接听回包不能重新打开设备 |
 | 重复邀请、网络断开、错过结束事件 | 不重复响铃，不延长有效期。恢复后核对状态，不把历史摘要当来电 |
@@ -91,7 +97,7 @@ Android 对[通话专用模板有额外发布条件](https://android.googlesourc
 在 `client/desktop` 下运行以下检查。第二条用于已允许通知的专用测试设备，替换设备编号。测试只发送本机示例通知，不拨号或采集音视频。
 
 ```sh
-flutter test test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
+flutter test test/call_colors_test.dart test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true integration_test/call_notifications_test.dart
 flutter test -d windows --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_CALL_ACTIONS=true integration_test/call_notifications_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_PICTURE=true integration_test/call_picture_test.dart
