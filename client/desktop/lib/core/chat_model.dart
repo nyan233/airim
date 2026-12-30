@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory;
 import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart' show sha256;
@@ -23,6 +24,7 @@ import 'call_settings.dart';
 import 'calls.dart';
 import 'client_issue.dart';
 import 'failed_messages.dart';
+import 'image_repository.dart';
 import 'media_cache.dart';
 import 'media_transfers.dart';
 import 'native_core.dart';
@@ -82,6 +84,8 @@ class ChatModel extends ChangeNotifier {
   late final outbox = ChatOutbox(this);
   final SystemNotifications? notifications;
   late final MediaTransfers media;
+  ImageRepository? get images =>
+      loggedIn && !disposed ? media.cache.images : null;
   late final CallController calls;
   late final PrivacyController privacy;
   Object? privacyProblem;
@@ -178,6 +182,7 @@ class ChatModel extends ChangeNotifier {
   Future<void>? _refreshing;
   ChatModel(
     this.core, {
+    Future<Directory> Function()? mediaDirectory,
     SecretStore? secretStore,
     CallSettings? callSettings,
     this.notifications,
@@ -192,7 +197,7 @@ class ChatModel extends ChangeNotifier {
     media = MediaTransfers(
       core,
       () => state,
-      getApplicationSupportDirectory,
+      mediaDirectory ?? getApplicationSupportDirectory,
       active: () => !disposed,
     );
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
@@ -304,17 +309,25 @@ class ChatModel extends ChangeNotifier {
 
   // Only full profiles belong here. Search results and greetings are partial
   // snapshots and must not replace a profile fetched from the account service.
-  user.Profile rememberProfile(user.Profile profile) {
+  user.Profile rememberProfile(
+    user.Profile profile, {
+    bool notify = true,
+    ({user.Profile? profile})? requestedWith,
+  }) {
     final key = '${profile.id}';
     final previous = profiles[key];
     if (previous != null &&
-        (previous == profile ||
-            previous.updatedAt > profile.updatedAt ||
-            previous.backgroundUpdatedAt > profile.backgroundUpdatedAt)) {
+        (previous.updatedAt > profile.updatedAt ||
+            previous.backgroundUpdatedAt > profile.backgroundUpdatedAt ||
+            (requestedWith != null &&
+                !identical(requestedWith.profile, previous) &&
+                previous.updatedAt == profile.updatedAt))) {
       return previous;
     }
+    unawaited(images?.confirm(profile));
+    if (previous == profile) return previous!;
     profiles[key] = profile;
-    _notify();
+    if (notify) _notify();
     return profile;
   }
 
@@ -375,8 +388,23 @@ class ChatModel extends ChangeNotifier {
         ? await (host as FailedMessageSource).failedFor(next)
         : const <FailedSend>[];
     if (disposed) return;
+    final changedAccount =
+        state.gatewayEndpoint != next.gatewayEndpoint ||
+        state.session.deviceId != next.session.deviceId ||
+        myId != next.session.profile.id;
+    if (changedAccount ||
+        state.session.sessionToken != next.session.sessionToken) {
+      await media.closeCache();
+      if (disposed) return;
+      if (changedAccount || next.session.sessionToken.isEmpty) profiles.clear();
+    }
+    final changedSelf =
+        changedAccount || state.session.profile != next.session.profile;
     state = next;
-    if (loggedIn) profiles['$myId'] = state.session.profile;
+    if (loggedIn) {
+      profiles['$myId'] = state.session.profile;
+      if (changedSelf) unawaited(images?.confirm(state.session.profile));
+    }
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
     outbox.reconcile();
@@ -444,8 +472,10 @@ class ChatModel extends ChangeNotifier {
             .where((c) => c.groupId.isEmpty)
             .map((c) => c.peerId),
       };
+      final recheck = images?.takeRechecks() ?? <int>{};
       for (final id in ids) {
-        if (!profiles.containsKey('$id')) {
+        final current = profiles['$id'];
+        if (current == null || recheck.contains(id.toInt())) {
           try {
             final result = await call(
               'user/GetProfile',
@@ -453,8 +483,9 @@ class ChatModel extends ChangeNotifier {
               user.ProfileResponse.fromBuffer,
             );
             if (disposed || state.session.sessionToken != token) return;
-            if (result.profile.id == id) {
-              profiles.putIfAbsent('$id', () => result.profile);
+            if (result.profile.id == id &&
+                identical(current, profiles['$id'])) {
+              rememberProfile(result.profile, notify: false);
             }
           } catch (_) {
             /* Name lookup must not hide a conversation. */
@@ -618,6 +649,7 @@ class ChatModel extends ChangeNotifier {
     await notifications?.signOut();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
+    await media.closeCache(logout: true);
     calls.bind(Int64.ZERO, '');
     state = RuntimeState();
     profileDraft = null;
@@ -1249,7 +1281,7 @@ class ChatModel extends ChangeNotifier {
       user.ProfileResponse.fromBuffer,
     );
     _checkSession(token);
-    profiles['$myId'] = result.profile;
+    rememberProfile(result.profile, notify: false);
     await refresh();
   }
 
@@ -1295,21 +1327,24 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> uploadAvatar(Uint8List data) async {
     final id = myId;
+    final session = timelineSession;
     final result = await call(
       'runtime/UploadAvatar',
       UploadAvatarRequest(data: data),
       user.ProfileResponse.fromBuffer,
     );
-    if (disposed || myId != id) return;
+    if (disposed || myId != id || timelineSession != session) return;
     try {
       await refresh();
     } catch (e) {
       // The upload is complete even if reading the refreshed snapshot fails.
       debugPrint('Failed to refresh after saving avatar: $e');
     }
-    if (disposed || myId != id) return;
-    profiles['$id'] = result.profile;
-    state.session.profile.avatarUrl = result.profile.avatarUrl;
+    if (disposed || myId != id || timelineSession != session) return;
+    rememberProfile(result.profile, notify: false);
+    state.session.profile
+      ..avatarUrl = result.profile.avatarUrl
+      ..avatarFileId = result.profile.avatarFileId;
     _notify();
   }
 
@@ -1358,6 +1393,7 @@ class ChatModel extends ChangeNotifier {
     // Desktop window and lifecycle callbacks can report the same transition.
     if (_mode == mode) return;
     _mode = mode;
+    if (!active) unawaited(images?.flush());
     invalidateTimeline();
     await core.invoke(
       'runtime/SetRealtimeMode',
@@ -1375,6 +1411,7 @@ class ChatModel extends ChangeNotifier {
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
+    await media.closeCache();
     await _events.cancel();
     await calls.leave();
     calls.dispose();
@@ -1387,6 +1424,7 @@ class ChatModel extends ChangeNotifier {
     disposed = true;
     _autoTimer.cancel();
     _refreshTimer?.cancel();
+    unawaited(media.closeCache());
     unawaited(_events.cancel());
     calls.dispose();
     timelineRevision.dispose();

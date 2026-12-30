@@ -5,7 +5,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../storage/avatar_store.dart';
 import 'client_issue.dart';
+import 'image_repository.dart';
 
 enum CacheKind { image, thumbnail, audio, video, file }
 
@@ -17,10 +19,24 @@ class MediaCache extends ChangeNotifier {
   final Future<Directory> Function() _support;
   final bool Function() _current;
   final String scope;
-  MediaCache(this._support, this.scope, this._current) {
+  late final ImageRepository? images;
+  MediaCache(
+    this._support,
+    this.scope,
+    this._current, {
+    String? avatarGateway,
+    String objectOrigin = '',
+  }) {
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scope)) {
       throw ClientIssue.invalidMetadata;
     }
+    images = avatarGateway == null
+        ? null
+        : ImageRepository(
+            AvatarStore(_directory),
+            avatarGateway,
+            objectOrigin: objectOrigin,
+          );
   }
 
   static final _original = RegExp(

@@ -209,7 +209,9 @@ class SystemNotifications {
                 user.ProfileResponse.fromBuffer,
               );
               if (_current(m) && reply.profile.id == sender) {
-                m.profiles.putIfAbsent('$sender', () => reply.profile);
+                if (!m.profiles.containsKey('$sender')) {
+                  m.rememberProfile(reply.profile, notify: false);
+                }
               }
             } catch (_) {
               // Group preview may omit an unavailable display name.

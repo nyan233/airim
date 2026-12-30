@@ -52,13 +52,17 @@ class SocialSession {
       check();
       return RuntimeContactPreview(profile: mine.profile);
     }
+    final requestedWith = (profile: model.profiles['$id']);
     final result = await call(
       'runtime/ContactProfile',
       RuntimeContactTarget(ownerId: owner, peerId: id),
       RuntimeContactPreview.fromBuffer,
     );
     if (result.profile.id != id) throw ClientIssue.invalidMetadata;
-    result.profile = model.rememberProfile(result.profile);
+    result.profile = model.rememberProfile(
+      result.profile,
+      requestedWith: requestedWith,
+    );
     return result;
   }
 

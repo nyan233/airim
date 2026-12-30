@@ -373,9 +373,17 @@ class MediaTransfers {
 
   _Owner? _cacheOwner;
   MediaCache? _cache;
+  Future<void> closeCache({bool logout = false}) async {
+    final old = _cache;
+    _cacheOwner = null;
+    _cache = null;
+    await old?.images?.close(logout: logout);
+  }
+
   MediaCache get cache {
     final owner = _owner;
     if (_cacheOwner != owner) {
+      unawaited(closeCache());
       _cacheOwner = owner;
       final scope = sha256
           .convert(utf8.encode('${owner.$1}/${owner.$2}/${owner.$3}'))
@@ -388,6 +396,13 @@ class MediaTransfers {
             identical(_cache, handle) &&
             owner == _owner &&
             (active?.call() ?? true),
+        avatarGateway:
+            owner.$1.isNotEmpty && owner.$2 > Int64.ZERO && owner.$3.isNotEmpty
+            ? owner.$1
+            : null,
+        objectOrigin: core is NativeCore
+            ? (core as NativeCore).httpDNSImageOrigin
+            : '',
       );
       _cache = handle;
     }
