@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	clientpb "github.com/nyan233/airim/client/pb"
 	messagepb "github.com/nyan233/airim/client/pb/message"
@@ -320,11 +321,13 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 	return entry, nil
 }
 
+const receiptRepairEvery = 10 * time.Minute
+
 func (r *Runtime) Sync(ctx context.Context) error {
-	return r.syncSession(ctx, "")
+	return r.syncWithReads(ctx, "", false)
 }
 
-func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
+func (r *Runtime) syncWithReads(ctx context.Context, expectedToken string, force bool) error {
 	r.mu.Lock()
 	if r.ctx.Err() != nil {
 		r.mu.Unlock()
@@ -333,6 +336,20 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 	r.worker.Add(1)
 	defer r.worker.Done()
 	token, err := sessionToken(r.state)
+	if err != nil || expectedToken != "" && token != expectedToken {
+		r.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		return context.Canceled
+	}
+	// Reserve the sweep before releasing the lock: the UI and MQTT workers
+	// can both start a reconciliation at the same time.
+	now := time.Now()
+	checkReads := !r.Paged() || force || r.readCheck.IsZero() || now.Sub(r.readCheck) >= receiptRepairEvery
+	if checkReads {
+		r.readCheck = now
+	}
 	pending := slices.Clone(r.state.PendingSends)
 	known := map[string]int64{}
 	for _, c := range r.state.Conversations {
@@ -348,12 +365,6 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 		}
 	}
 	r.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	if expectedToken != "" && token != expectedToken {
-		return context.Canceled
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(r.ctx, cancel)
@@ -366,7 +377,15 @@ func (r *Runtime) syncSession(ctx context.Context, expectedToken string) error {
 			r.replay(ctx, token, p)
 		}
 	}
-	return r.syncConversations(ctx, token, known, groups)
+	err = r.syncConversations(ctx, token, known, groups, checkReads)
+	if err != nil && checkReads {
+		r.mu.Lock()
+		if r.readCheck == now {
+			r.readCheck = time.Time{}
+		}
+		r.mu.Unlock()
+	}
+	return err
 }
 
 func (r *Runtime) replay(ctx context.Context, token string, p *clientpb.PendingSend) {
@@ -378,11 +397,11 @@ func (r *Runtime) replay(ctx context.Context, token string, p *clientpb.PendingS
 	}
 }
 
-func (r *Runtime) syncConversations(ctx context.Context, token string, known map[string]int64, groups []*clientpb.PendingSend) error {
+func (r *Runtime) syncConversations(ctx context.Context, token string, known map[string]int64, groups []*clientpb.PendingSend, checkReads bool) error {
 	var failures error
 	apply := func(entries []*messagepb.Conversation) error {
 		for _, summary := range entries {
-			if err := r.reconcile(ctx, token, summary); err != nil {
+			if err := r.reconcile(ctx, token, summary, checkReads); err != nil {
 				if errors.Is(err, context.Canceled) || errors.Is(err, ErrClosed) {
 					return err
 				}
@@ -468,7 +487,7 @@ func (r *Runtime) syncConversations(ctx context.Context, token string, known map
 
 // A full resync can take many round trips. Read from a published (immutable)
 // snapshot, then apply each answer to the current state, never to a stale copy.
-func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagepb.Conversation) error {
+func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagepb.Conversation, checkReads bool) error {
 	key := conversationKey{peer: summary.GetPeerId(), group: summary.GetGroupId()}
 	if !key.valid() {
 		return errors.New("invalid conversation summary")
@@ -486,6 +505,7 @@ func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagep
 			break
 		}
 	}
+	newChat := chat == nil
 	// Network I/O for normal message pages, receipts and read state is outside
 	// the writer. Membership changes and revocation baselines are coordinated.
 	update := func(apply func(*clientpb.RuntimeState, *clientpb.ConversationState) error) error {
@@ -582,6 +602,11 @@ func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagep
 		}
 	}
 	own, peer := summary.OwnRead, chat.PeerRead
+	if key.group == "" && !checkReads && !newChat {
+		// Read events and successful MarkRead replies own the cached state.
+		// A directory fetched before either of those may already be stale.
+		return nil
+	}
 	if key.group == "" || own == nil {
 		res, err := invoke[*messagepb.ReadResponse](ctx, r, "message/GetReadState", &messagepb.ConversationRequest{
 			SessionToken: token, PeerId: key.peer, GroupId: key.group})
@@ -693,11 +718,20 @@ func (r *Runtime) pullRead(ctx context.Context, state *clientpb.RuntimeState, to
 	if err != nil {
 		return err
 	}
+	return r.applyRead(state, key, response)
+}
+
+// The response to MarkRead has the same authority as a read-event pull.
+// Absence of peer state clears an old receipt when sharing is disabled.
+func (r *Runtime) applyRead(state *clientpb.RuntimeState, key conversationKey, response *messagepb.ReadResponse) error {
+	if !key.valid() || response == nil {
+		return errors.New("invalid read result")
+	}
 	conversation := conversationFor(state, key)
 	if proto.Equal(conversation.OwnRead, response.Own) && proto.Equal(conversation.PeerRead, response.Peer) {
 		return nil
 	}
-	conversation.OwnRead, conversation.PeerRead = response.Own, response.Peer
+	conversation.OwnRead, conversation.PeerRead = proto.CloneOf(response.Own), proto.CloneOf(response.Peer)
 	return r.commit(state)
 }
 

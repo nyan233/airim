@@ -150,7 +150,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 	}
 	if err != nil {
 		// Poll HTTP while MQTT is unavailable so devices can catch up between reconnect attempts.
-		r.catchUp(ctx, auth.GetSessionToken())
+		r.reconcileSession(ctx, auth.GetSessionToken(), false)
 		return false, err
 	}
 	r.emitForSession(auth.GetSessionToken(), &clientpb.RuntimeEvent{Kind: clientpb.EventKind_CONNECTED})
@@ -207,7 +207,7 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 		case <-retry:
 			bind()
 		case <-ticker.C:
-			r.catchUp(ctx, auth.GetSessionToken())
+			r.reconcileSession(ctx, auth.GetSessionToken(), false)
 		case <-overflow:
 			r.catchUp(ctx, auth.GetSessionToken())
 		case payload := <-notifications:
@@ -223,10 +223,14 @@ func (r *Runtime) serveRealtime(ctx context.Context, auth *userpb.AuthResponse) 
 }
 
 func (r *Runtime) catchUp(ctx context.Context, token string) {
+	r.reconcileSession(ctx, token, true)
+}
+
+func (r *Runtime) reconcileSession(ctx context.Context, token string, forceReads bool) {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	r.invalidateTimeline(token)
-	if err := r.syncSession(ctx, token); err != nil {
+	if err := r.syncWithReads(ctx, token, forceReads); err != nil {
 		r.emitRouteError(token, "runtime/Sync", err)
 	}
 	if err := r.refreshContacts(ctx, token, nil); err != nil {
@@ -285,7 +289,7 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 	}
 	switch notification.GetEventType() {
 	case "group.membership.changed":
-		return event, r.syncSession(ctx, token)
+		return event, r.syncWithReads(ctx, token, false)
 	case "timeline.liked", "timeline.commented", "timeline.notifications.changed", "timeline.feed.changed", "timeline.invalidated", "timeline.settings.changed":
 		return nil, r.refreshTimeline(ctx, token, notification.EventId, notification.EventType == "timeline.invalidated" || notification.EventType == "timeline.settings.changed")
 	case "contact.accepted", "contact.changed":

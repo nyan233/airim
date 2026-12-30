@@ -51,6 +51,7 @@ type Runtime struct {
 	sending            map[sendID]*sendFlight // guarded by op
 	mu                 sync.Mutex
 	state              *clientpb.RuntimeState
+	readCheck          time.Time // guarded by mu, shared by host and MQTT timers
 	calls              chan *clientpb.RuntimeEvent
 	events             chan *clientpb.RuntimeEvent
 	wake               chan struct{}
@@ -329,6 +330,7 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
+		r.readCheck = time.Time{}
 		for _, task := range r.transfers.uploads {
 			task.cancel()
 		}
@@ -584,7 +586,7 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
 			// A queued request from an old account must not override the runtime session.
-			scoped := strings.HasPrefix(route, "media/") || strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream" || route == "message/History"
+			scoped := strings.HasPrefix(route, "media/") || strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream" || route == "message/History" || route == "message/MarkRead" || route == "message/GetReadState"
 			if scoped && tokenField != nil {
 				supplied := request.ProtoReflect().Get(tokenField).String()
 				if supplied != "" && supplied != state.GetSession().GetSessionToken() {
@@ -607,6 +609,23 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		}
 		if r.Paged() && route == "message/History" {
 			return r.saveHistory(state, request.(*messagepb.HistoryRequest), response.(*messagepb.PageResponse))
+		}
+		if r.Paged() {
+			switch route {
+			case "message/MarkRead", "message/GetReadState":
+				target := request.(interface {
+					GetPeerId() int64
+					GetGroupId() string
+				})
+				key := conversationKey{target.GetPeerId(), target.GetGroupId()}
+				return r.applyRead(proto.CloneOf(state), key, response.(*messagepb.ReadResponse))
+			case "user/SetChatDefaults":
+				if request.(*userpb.SetChatDefaultsRequest).ShareReadReceipts != nil {
+					r.mu.Lock()
+					r.readCheck = time.Time{}
+					r.mu.Unlock()
+				}
+			}
 		}
 		var profile *userpb.Profile
 		switch route {
