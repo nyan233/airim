@@ -94,6 +94,20 @@ class StateHost {
     return (rev, more, newer, ConversationState.fromBuffer(bytes));
   }
 
+  Future<List<Uint8List?>> previews(
+    int owner,
+    List<(int, String, int)> keys,
+  ) async => await _ask('previews', [owner, keys]) as List<Uint8List?>;
+
+  Future<List<(int, int)>> candidates(
+    int owner,
+    StoreChat target,
+    int after,
+    int through,
+  ) async =>
+      await _ask('candidates', [owner, target.writeToBuffer(), after, through])
+          as List<(int, int)>;
+
   Future<StoreReply> read(int owner, StoreRequest request) async {
     final bytes =
         await _ask('query', [owner, request.writeToBuffer()]) as Uint8List;
@@ -201,6 +215,19 @@ void _serve(List<Object?> args) {
       final reply = m[0] as SendPort;
       try {
         switch (m[1]) {
+          case 'previews':
+            reply.send(
+              store!.previews(m[2] as int, m[3] as List<(int, String, int)>),
+            );
+          case 'candidates':
+            reply.send(
+              store!.candidates(
+                m[2] as int,
+                StoreChat.fromBuffer(m[3] as Uint8List),
+                m[4] as int,
+                m[5] as int,
+              ),
+            );
           case 'summaries':
             reply.send(store!.summaries(m[2] as int, m[3] as int));
           case 'window':

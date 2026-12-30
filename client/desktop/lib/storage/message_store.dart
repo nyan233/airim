@@ -711,38 +711,74 @@ class MessageStore {
     _check(user);
     final reset = after < 0 || after > revision || revision - after > 512;
     final rows = <List<Object?>>[];
-    if (reset) {
-      for (final r in db.select(
-        'SELECT peer,room,preview,unread,mentions,version FROM chat WHERE owner=? ORDER BY activity DESC,id DESC',
-        [owner],
-      )) {
-        rows.add([
-          r['peer'],
-          r['room'],
-          r['preview'],
-          r['unread'],
-          r['mentions'],
-          r['version'],
-        ]);
-      }
-    } else if (after != revision) {
-      for (final r in db.select(
-        '''SELECT DISTINCT c.peer,c.room,h.preview,h.unread,h.mentions,h.version
-        FROM local_change c LEFT JOIN chat h ON h.peer=c.peer AND h.room=c.room AND h.owner=?
-        WHERE c.rev>?''',
-        [owner, after],
-      )) {
-        rows.add([
-          r['peer'],
-          r['room'],
-          r['preview'],
-          r['unread'],
-          r['mentions'],
-          r['version'],
-        ]);
-      }
+    final columns =
+        """h.unread,h.mentions,h.version,h.latest,h.activity,h.joined,
+      (SELECT min(msg_id) FROM message_row WHERE chat_id=h.id AND unread=1 AND mention=1) AS first_mention""";
+    final records = reset
+        ? db.select(
+            'SELECT h.peer,h.room,$columns FROM chat h WHERE h.owner=? ORDER BY activity DESC,id DESC',
+            [owner],
+          )
+        : db.select(
+            '''SELECT c.peer,c.room,$columns FROM
+        (SELECT DISTINCT peer,room FROM local_change WHERE rev>?) c
+        LEFT JOIN chat h ON h.peer=c.peer AND h.room=c.room AND h.owner=?''',
+            [after, owner],
+          );
+    for (final r in records) {
+      rows.add([
+        r['peer'],
+        r['room'],
+        null,
+        r['unread'],
+        r['mentions'],
+        r['version'],
+        r['latest'],
+        r['activity'],
+        r['joined'],
+        r['first_mention'],
+      ]);
     }
     return (revision, reset, rows);
+  }
+
+  List<Uint8List?> previews(int user, List<(int, String, int)> keys) {
+    _check(user);
+    if (keys.length > 100) throw ArgumentError('Too many previews');
+    final stmt = db.prepare(
+      'SELECT preview FROM chat WHERE owner=? AND peer=? AND room=? AND joined=?',
+    );
+    try {
+      return [
+        for (final k in keys)
+          stmt.select([user, k.$1, k.$2, k.$3]).firstOrNull?['preview']
+              as Uint8List?,
+      ];
+    } finally {
+      stmt.close();
+    }
+  }
+
+  List<(int, int)> candidates(
+    int user,
+    StoreChat target,
+    int after,
+    int through,
+  ) {
+    _check(user);
+    final id = _id(
+      target.peerId.toInt(),
+      target.groupId,
+      joined: target.joinedRevision.toInt(),
+    );
+    if (id == null) return [];
+    return [
+      for (final r in db.select(
+        'SELECT msg_id,kind FROM message_row WHERE chat_id=? AND received=1 AND msg_id>? AND msg_id<=? ORDER BY msg_id LIMIT 500',
+        [id, after, through],
+      ))
+        (r['msg_id'] as int, r['kind'] as int),
+    ];
   }
 
   (int, bool, bool, Uint8List) window(
@@ -804,7 +840,17 @@ class MessageStore {
       earlier = cursor > floor;
     } else {
       earlier =
-          select(lo, anchor == 0 ? hi : cursor - 1, count, true) || earlier;
+          select(
+            lo,
+            anchor == 0
+                ? hi
+                : direction == -2
+                ? cursor
+                : cursor - 1,
+            count,
+            true,
+          ) ||
+          earlier;
       later = cursor < head;
     }
     if (ids.isNotEmpty) {
