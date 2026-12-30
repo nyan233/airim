@@ -36,7 +36,11 @@
 
 **关闭提醒只影响本机。** 在系统允许关闭时，划走通知或点 × 不调用拒接或挂断。当前来电不因重复邀请、头像加载或轮询再次弹出。通话中关闭提醒也不结束通话，仍可回应用操作。系统不允许划走时不额外模拟关闭。
 
-**前后台只响一次。** 前台使用现有通话浮层，后台或托盘使用系统通知。来回切换交接提醒，同一时刻只保留一个响铃来源。暂停通知、系统未授权或提醒类别被关闭时不发后台提醒，不用应用音效绕过静音。来电仍可在前台处理。用户主动通话后，平台要求保留的通话指示按系统规则展示。
+**前后台只响一次。** 前台使用原有通话浮层，Windows 退到后台时使用通话卡片，Android 使用通知栏。来回切换交接提醒，同一时刻只保留一个响铃来源。暂停通知、系统未授权或提醒类别被关闭时不发后台提醒。用户主动通话后，平台要求保留的通话指示按系统规则展示。
+
+**Windows 通话卡片。** 桌面右下角的深色卡片靠近任务栏，显示头像、姓名、语音或视频类型。来电左侧拒接、右侧接听，接通后改为返回通话和挂断。显示卡片不会激活主窗口。点击右上角 × 收起，计时更新不会把它重新弹出。系统专注模式、高对比度或读屏需要时交给系统通知模板。
+
+**Android 回主屏。** 在支持并允许[画中画](https://developer.android.com/develop/ui/views/picture-in-picture)的 Android 8 及以上设备，发起呼叫或确认接听后回主屏，可拖动通话小窗。语音显示联系人、静音状态和计时，视频优先展示对方画面。点小窗可展开或挂断，通知栏仍保留原操作。仅收到邀请或普通聊天时不会自动打开小窗。系统未允许画中画时可在系统设置的应用特殊权限里为 AirIM 开启。
 
 **锁屏和授权。** Android 在「通知设置 → 锁屏隐藏通话联系人」开启后隐藏姓名和头像，结束提示沿用同一规则。锁屏提醒还受设备的通知隐私设置限制。接听会进入可见的通话界面，解锁后复核原通话。语音只申请麦克风，视频来电会标明类型并申请摄像头。Windows 启用聊天代理时，通知接听先打开带直连风险提示的通话页，需再次确认接听。权限被拒时释放已取得的资源并提示检查权限。
 
@@ -65,7 +69,8 @@
 | 平台 | 处理方式 | 需要真机验证 |
 | --- | --- | --- |
 | Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallNotifications.kt)复用「消息与提醒」类别。来电使用[折叠和展开布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)，每个动作有独立的 PendingIntent。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
-| Windows | 在 [NotificationPlatform](../client/desktop/lib/core/notification_platform.dart) 增加[通知按钮](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content)及动作分发，复用已运行的实例。按钮集合变化时按同一标识替换整条通知，单改文字不能消除旧操作。保留现有 `groupName` 并验证[逐条撤销](https://pub.dev/packages/flutter_local_notifications/versions/23.2.0#windows-limitations) | 托盘驻留、从通知中心点击、重复激活、完全退出后的过期操作。通知中心不能可靠替换按钮时优先撤掉旧卡，回应用继续 |
+| Android 画中画 | [Activity 适配](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallPicture.kt)在用户离开前设置动作，Android 12 起启用自动进入，旧版由 Home 回调进入。[Flutter 浮层](../client/desktop/lib/ui/call_overlay.dart)复用原通话和视频渲染器，退出小窗时保留聊天页 | 从主屏拖动、展开、挂断、对方挂断、系统禁用画中画及通话结束后再离开应用 |
+| Windows | [原生卡片](../client/desktop/windows/runner/call_popup.cpp)按窗口 DPI 和显示器工作区放置。通过[通知通道](../client/desktop/windows/runner/notification_settings.cpp)把每个操作交给现有实例。依据[系统通知状态](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate)和[专注模式](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanagerforuser.notificationmode)选择卡片或系统模板 | 托盘驻留、不同缩放和多显示器、系统通知回退、关闭和重复激活 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
 
 Android 对[通话专用模板有额外发布条件](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java)。响铃阶段不申请全屏权限，不启动采集或保活服务。系统决定是否横幅弹出、是否发声，以及通话中挂断按钮的语言。
@@ -88,6 +93,10 @@ Android 对[通话专用模板有额外发布条件](https://android.googlesourc
 ```sh
 flutter test test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
 flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true integration_test/call_notifications_test.dart
+flutter test -d windows --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true --dart-define=AIRIM_TEST_CALL_ACTIONS=true integration_test/call_notifications_test.dart
+flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_PICTURE=true integration_test/call_picture_test.dart
 ```
 
 加上 `--dart-define=AIRIM_TEST_CALL_ACTIONS=true` 后，按顺序在系统通知中点接听、挂断和拒接。Android 测试设备已授予麦克风权限时，可再加 `--dart-define=AIRIM_TEST_CALL_SERVICE=true` 检查前台服务。锁屏、系统休眠、双向音视频及硬件释放仍需真实设备联合验收。
+
+画中画测试使用模拟通话。出现通话界面后上滑回主屏，拖动小窗，点开小窗再点挂断。测试检查姓名在可见区域、聊天内容已隐藏，并且只产生一次挂断。
