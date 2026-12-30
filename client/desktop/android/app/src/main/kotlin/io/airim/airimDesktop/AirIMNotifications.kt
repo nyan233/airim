@@ -18,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel
 class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
     val calls = CallNotifications(app)
     private val channel = MethodChannel(messenger, "airim/notifications")
+    val picture = CallPicture(channel, calls)
     private val manager = app.getSystemService(NotificationManager::class.java)
     private var ready = false
     private var pending: String? = null
@@ -31,6 +32,10 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
                     pending = null
                 }
                 "batteryExempt" -> result.success(batteryExempt())
+                "callPicture" -> {
+                    picture.update(call.argument<String>("target"), call.argument<String>("label"))
+                    result.success(null)
+                }
                 "batterySettings" -> {
                     val request = call.argument<Boolean>("request") == true
                     val prompt = if (request && !batteryExempt()) {
@@ -113,7 +118,7 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
     fun open(intent: Intent) {
         if (intent.action != OPEN) return
         val target = intent.getStringExtra("target") ?: return
-        if (target.startsWith("call/") && !calls.valid(target)) return
+        if (target.startsWith("call/") && !calls.valid(target) && !picture.valid(target)) return
         if (ready) channel.invokeMethod("open", target) else pending = target
     }
 

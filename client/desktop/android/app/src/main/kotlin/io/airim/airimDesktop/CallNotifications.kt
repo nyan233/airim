@@ -161,7 +161,7 @@ class CallNotifications(private val app: Context) {
         manager.cancel(id)
     }
 
-    private fun pending(target: String, activity: Boolean): PendingIntent {
+    fun pending(target: String, activity: Boolean): PendingIntent {
         val intent = Intent(app, if (activity) MainActivity::class.java else CallActionReceiver::class.java).apply {
             action = AirIMNotifications.OPEN
             data = Uri.fromParts("airim-call", target, null)

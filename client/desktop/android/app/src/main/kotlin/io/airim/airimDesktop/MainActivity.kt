@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
@@ -67,6 +68,7 @@ class MainActivity : FlutterActivity() {
         val notifications = (application as AirIMApplication).notifications
         val running = engine.dartExecutor.isExecutingDart
         super.onCreate(savedInstanceState)
+        notifications.picture.attach(this)
         if (savedInstanceState == null) notifications.open(intent)
         // A launch after the last Activity was destroyed attaches to the
         // still-running engine. Its plugins need the tap as a new intent.
@@ -78,6 +80,16 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         (application as AirIMApplication).notifications.open(intent)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        (application as AirIMApplication).notifications.picture.leaving(this)
+    }
+
+    override fun onPictureInPictureModeChanged(active: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(active, config)
+        (application as AirIMApplication).notifications.picture.changed(this, active)
     }
 
     private val camera by lazy { ContactCamera(this) }
@@ -174,6 +186,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        (application as AirIMApplication).notifications.picture.detach(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "airim/contact_camera")
             .setMethodCallHandler(null)
         stopCamera()
