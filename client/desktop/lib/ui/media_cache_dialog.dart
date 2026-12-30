@@ -61,6 +61,7 @@ class _MediaCacheDialogState extends State<_MediaCacheDialog> {
   }
 
   String title(CacheKind kind, AppLocalizations l) => switch (kind) {
+    CacheKind.avatar => l.cacheAvatars,
     CacheKind.image => l.cacheImages,
     CacheKind.thumbnail => l.cachePreviews,
     CacheKind.audio => l.cacheAudio,
@@ -101,6 +102,16 @@ class _MediaCacheDialogState extends State<_MediaCacheDialog> {
                 ),
                 const SizedBox(height: 6),
                 Text(l.cacheScope, style: theme.textTheme.bodySmall),
+                if (widget.cache.images != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      l.cacheAvatarExpiry(
+                        fileSize(widget.cache.avatarDiskBytes),
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
                 if (available.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 20),

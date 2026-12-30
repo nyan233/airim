@@ -9,7 +9,7 @@ import '../storage/avatar_store.dart';
 import 'client_issue.dart';
 import 'image_repository.dart';
 
-enum CacheKind { image, thumbnail, audio, video, file }
+enum CacheKind { image, thumbnail, audio, video, file, avatar }
 
 typedef CacheUsage = ({int count, int bytes});
 
@@ -20,6 +20,7 @@ class MediaCache extends ChangeNotifier {
   final bool Function() _current;
   final String scope;
   late final ImageRepository? images;
+  int avatarDiskBytes = 0;
   MediaCache(
     this._support,
     this.scope,
@@ -76,7 +77,8 @@ class MediaCache extends ChangeNotifier {
     final dir = await _directory();
     if (!RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(ext) ||
         !RegExp(r'^a_[a-f0-9]{32}$').hasMatch(id) ||
-        kind == CacheKind.thumbnail) {
+        kind == CacheKind.thumbnail ||
+        kind == CacheKind.avatar) {
       throw ClientIssue.invalidMetadata;
     }
     // Existing downloads have no kind suffix. Reuse them without a copy.
@@ -133,7 +135,12 @@ class MediaCache extends ChangeNotifier {
   }
 
   Future<Map<CacheKind, CacheUsage>> usage() async {
+    _check();
     final result = {for (final k in CacheKind.values) k: (count: 0, bytes: 0)};
+    if (images case final repo?) {
+      result[CacheKind.avatar] = await repo.usage();
+      avatarDiskBytes = await repo.store.diskBytes();
+    }
     await for (final (file, kind) in _entries()) {
       final stat = await file.stat();
       if (stat.type != FileSystemEntityType.file) continue;
@@ -160,6 +167,15 @@ class MediaCache extends ChangeNotifier {
     notifyListeners();
     var failed = 0;
     try {
+      if (cleared.contains(CacheKind.avatar)) {
+        try {
+          await images?.clear();
+        } on FileSystemException {
+          failed++;
+        }
+        _check();
+        if (cleared.length == 1) return failed;
+      }
       // A rename already submitted to the OS can finish after invalidation.
       // Wait for just those operations, never for network transfers.
       for (final write in _renaming.toList()) {

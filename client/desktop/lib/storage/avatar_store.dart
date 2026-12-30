@@ -16,13 +16,29 @@ class AvatarStore {
   final Future<Directory> Function() _directory;
   static const lifetime = Duration(days: 15);
   static const maxBytes = 1 << 20;
+  static const _name = 'avatars-v1.sqlite';
+
+  Future<int> diskBytes() async {
+    final dir = await _directory();
+    final path = p.join(dir.path, _name);
+    var bytes = 0;
+    for (final suffix in ['', '-journal', '-wal', '-shm']) {
+      final file = File(path + suffix);
+      if (await FileSystemEntity.type(file.path, followLinks: false) ==
+          FileSystemEntityType.file) {
+        bytes += (await file.stat()).size;
+      }
+    }
+    return bytes;
+  }
+
   Future<SendPort>? _port;
   bool _closed = false;
 
   Future<SendPort> _open() async {
     final folder = await _directory();
     await folder.create(recursive: true);
-    final path = p.join(folder.path, 'avatars-v1.sqlite');
+    final path = p.join(folder.path, _name);
     for (final suffix in ['', '-journal', '-wal', '-shm']) {
       final type = await FileSystemEntity.type(
         path + suffix,
