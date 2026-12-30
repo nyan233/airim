@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path/path.dart' as p;
@@ -14,7 +15,10 @@ class NotificationPlatform {
   final Directory support;
   NotificationPlatform(this.support);
   bool get isAndroid => Platform.isAndroid;
+  bool get isWindows => !isAndroid && Platform.isWindows;
   bool get supportsCalls => isAndroid || Platform.isWindows;
+  int? _popupId, _toastId;
+  final inCallPicture = ValueNotifier(false);
   bool ready = false;
   bool allowed = false;
   bool? batteryExempt;
@@ -38,6 +42,7 @@ class NotificationPlatform {
     AppLocalizations l,
     void Function(String? payload) open,
   ) async {
+    listenForActions(open);
     const apple = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestSoundPermission: false,
@@ -73,9 +78,6 @@ class NotificationPlatform {
     );
     if (initialized != true) return;
     if (isAndroid) {
-      _channel.setMethodCallHandler((call) async {
-        if (call.method == 'open') open(call.arguments as String?);
-      });
       open(await _channel.invokeMethod<String>('initial'));
       await syncChannel(l);
     } else {
@@ -86,6 +88,18 @@ class NotificationPlatform {
     }
     ready = true;
     await permissions();
+  }
+
+  // PiP and the Windows popup belong to the existing app engine and do
+  // not need a second registration with the system notification plugin.
+  void listenForActions(void Function(String?) open) {
+    if (!isAndroid && !isWindows) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'open') open(call.arguments as String?);
+      if (call.method == 'pictureChanged') {
+        inCallPicture.value = call.arguments == true;
+      }
+    });
   }
 
   Future<void> syncChannel(AppLocalizations l) async {
@@ -157,6 +171,18 @@ class NotificationPlatform {
     }
   }
 
+  Future<void> callPicture(String? target, String? label) async {
+    if (!isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('callPicture', {
+        'target': target,
+        'label': label,
+      });
+    } on Exception {
+      // The call and its notification remain usable when PiP is unavailable.
+    }
+  }
+
   Future<void> openAlertSettings() => _channel.invokeMethod<void>(
     'alertSettings',
     {'channel': Notice.androidChannel},
@@ -191,10 +217,15 @@ class NotificationPlatform {
 
   Future<void> clear(Notice n) async {
     if (!ready) return;
-    if (isAndroid && n is CallAlert) {
+    if (isWindows && n is CallAlert && n.id != _popupId && n.id != _toastId) {
+      return;
+    }
+    if (n is CallAlert && (isAndroid || _popupId == n.id)) {
+      _popupId = null;
       await _channel.invokeMethod<void>('clearCall', n.id);
       return;
     }
+    if (n is CallAlert) _toastId = null;
     await _plugin.cancel(id: Platform.isAndroid ? 0 : n.id, tag: n.ref);
     await _clearRemote(n);
     if (!Platform.isAndroid) {
@@ -204,6 +235,12 @@ class NotificationPlatform {
   }
 
   Future<void> clearAll() async {
+    if (_popupId != null) {
+      final id = _popupId;
+      _popupId = null;
+      await _channel.invokeMethod<void>('clearCall', id);
+    }
+    _toastId = null;
     if (ready) await _plugin.cancelAll();
     if (!Platform.isAndroid && await _icons.exists()) {
       await for (final file in _icons.list(followLinks: false)) {
@@ -225,30 +262,44 @@ class NotificationPlatform {
     Uint8List? avatar,
   }) async {
     if (!canShow(n) && !(isAndroid && n is CallAlert && n.mediaReady)) return;
-    if (isAndroid) {
-      if (n is CallAlert) {
-        await _channel.invokeMethod<void>('showCall', {
-          'id': n.id,
-          'channel': Notice.androidChannel,
-          'stage': n.stage.name,
-          'title': n.title,
-          'body': n.body,
-          'video': n.video,
-          'target': target,
-          'avatar': avatar,
-          'silent': silent,
-          'connectedAt': n.connectedAt,
-          'expiresAt': n.expiresAt,
-          'mediaReady': n.mediaReady,
-          'hideCaller': n.hideCaller,
-          'anonymousTitle': n.anonymousTitle,
-          'actions': {
-            for (final item in n.actions.entries)
-              item.key.name: [item.value, n.target(item.key)],
-          },
-        });
+    if (n is CallAlert && (isAndroid || isWindows && _toastId != n.id)) {
+      final fields = <String, Object?>{
+        'id': n.id,
+        'channel': Notice.androidChannel,
+        'stage': n.stage.name,
+        'title': n.title,
+        'body': n.body,
+        'video': n.video,
+        'target': target,
+        'avatar': avatar,
+        'silent': silent,
+        'connectedAt': n.connectedAt,
+        'expiresAt': n.expiresAt,
+        'mediaReady': n.mediaReady,
+        'hideCaller': n.hideCaller,
+        'anonymousTitle': n.anonymousTitle,
+        'actions': {
+          for (final item in n.actions.entries)
+            item.key.name: [item.value, n.target(item.key)],
+        },
+      };
+      if (isAndroid) {
+        await _channel.invokeMethod<void>('showCall', fields);
         return;
       }
+      // Keep a single presentation for the whole call. Use the OS template
+      // if focus assist, a screen reader or high contrast needs it.
+      try {
+        if (await _channel.invokeMethod<bool>('showCall', fields) == true) {
+          _popupId = n.id;
+          return;
+        }
+      } on PlatformException {
+        if (_popupId == n.id) rethrow;
+      }
+      _toastId = n.id;
+    }
+    if (isAndroid) {
       await _channel.invokeMethod<void>('show', {
         'target': target,
         'tag': n.ref,
@@ -319,7 +370,21 @@ class NotificationPlatform {
     );
   }
 
+  Future<bool> callVisible(CallAlert n) async {
+    if (_popupId == n.id) {
+      return await _channel.invokeMethod<bool>('callVisible', n.id) == true;
+    }
+    if (isWindows && _toastId != n.id) return false;
+    return (await active()).any((item) => matches(item, n));
+  }
+
   Future<void> updateCallDuration(CallAlert n) async {
+    if (_popupId == n.id) {
+      return _channel.invokeMethod<void>('updateCall', {
+        'id': n.id,
+        'body': n.body,
+      });
+    }
     await _plugin
         .resolvePlatformSpecificImplementation<
           FlutterLocalNotificationsWindows

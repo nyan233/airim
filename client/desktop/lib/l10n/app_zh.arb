@@ -51,6 +51,8 @@
   "notifyCallTitle": "AirIM 通话",
   "callVoiceInvitation": "语音来电",
   "callVideoInvitation": "视频来电",
+  "callDesktopVoiceInvitation": "邀请你语音通话",
+  "callDesktopVideoInvitation": "邀请你视频通话",
   "callAnswering": "正在接听…",
   "callCancel": "取消呼叫",
   "callReturn": "返回通话",

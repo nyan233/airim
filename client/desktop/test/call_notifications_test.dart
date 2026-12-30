@@ -73,12 +73,22 @@ class _Host extends NotificationPlatform {
   @override
   bool get supportsCalls => true;
   @override
+  bool get isWindows => !isAndroid;
+  @override
   bool isAndroid = false;
   late void Function(String?) tap;
   final history = <Notice>[];
   final silent = <bool>[];
   final shown = <int, CallAlert>{};
+  final pictures = <String?>[];
+  @override
+  Future<void> callPicture(String? target, String? label) async {
+    pictures.add(target);
+  }
+
   CallAlert get last => shown.values.single;
+  @override
+  Future<bool> callVisible(CallAlert n) async => shown.containsKey(n.id);
   @override
   Future<void> initialize(
     AppLocalizations l,
@@ -236,7 +246,7 @@ void main() {
     () async {
       final n = await incoming(video: true);
       expect(n.title, '林夏');
-      expect(n.body, defaultStrings.callVideoInvitation);
+      expect(n.body, defaultStrings.callDesktopVideoInvitation);
       expect(n.target(CallAction.answer), isNot(contains('test-session')));
       expect(n.target(CallAction.answer), isNot(contains('first')));
       expect(n.actions.keys, [CallAction.reject, CallAction.answer]);
@@ -354,6 +364,7 @@ void main() {
       service.hideCaller(true);
       final n = await incoming();
       expect(n.hideCaller, isTrue);
+      expect(host.pictures, isEmpty);
       host.tap(n.target(CallAction.answer));
       await drain();
       expect(core.actions, isEmpty);
@@ -362,13 +373,16 @@ void main() {
       expect(core.actions, ['call/Accept/first']);
       expect(host.last.mediaReady, isTrue);
       expect(host.last.actions.keys, [CallAction.hangup]);
+      expect(host.pictures, [n.target(CallAction.hangup)]);
       event(_state(Phase.CONNECTED));
       await drain();
       expect(host.last.connectedAt, greaterThan(0));
+      expect(host.pictures, hasLength(1));
       host.tap(host.last.target(CallAction.hangup));
       await drain();
       expect(media!.closed, isTrue);
       expect(host.shown, isEmpty);
+      expect(host.pictures.last, isNull);
     },
   );
 
@@ -484,6 +498,31 @@ void main() {
       await drain();
       expect(host.shown, isEmpty);
       expect(host.history, isEmpty);
+    },
+  );
+
+  test(
+    'Android uses the current dial or hangup action even without notification permission',
+    () async {
+      host.isAndroid = true;
+      host.allowed = false;
+      final c = _state(Phase.RINGING, outgoing: true, id: 'dial');
+      core.state = c;
+      await model.calls.dial(Int64(2), false);
+      await drain();
+      expect(host.shown, isEmpty);
+      final cancel = host.pictures.single!;
+      expect(cancel, endsWith('/cancel'));
+      event(_state(Phase.CONNECTING, outgoing: true, id: 'dial'));
+      await drain();
+      expect(host.pictures.last, endsWith('/hangup'));
+      host.tap(cancel);
+      expect(core.actions, isEmpty);
+      event(
+        _state(Phase.ENDED, outgoing: true, id: 'dial', reason: Reason.FAILED),
+      );
+      await drain();
+      expect(host.pictures.last, isNull);
     },
   );
 

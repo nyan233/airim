@@ -12,6 +12,7 @@ class _CallNotifications {
   rtc.Call? _call;
   bool _caller = false, _answerOnResume = false;
   String _ref = '';
+  String? _pictureTarget;
   String _name = '';
   String? _photo;
   final _seen = <String>{};
@@ -44,6 +45,7 @@ class _CallNotifications {
   }
 
   void _forget() {
+    _picture(null, null);
     _deadline?.cancel();
     _clock?.cancel();
     _clock = null;
@@ -51,6 +53,14 @@ class _CallNotifications {
     _call = null;
     _ref = _name = '';
     _photo = null;
+  }
+
+  // Configure auto-entry while the activity is still visible. Home gestures
+  // on Android 12+ arrive too late to opt in from a background callback.
+  void _picture(String? target, String? label) {
+    if (!host.isAndroid || _pictureTarget == target) return;
+    _pictureTarget = target;
+    unawaited(host.callPicture(target, label));
   }
 
   bool _current(ChatModel m) =>
@@ -74,7 +84,7 @@ class _CallNotifications {
     if (ctl.current?.callId != c.callId || action == null) return;
     final ringing = c.phase == rtc.Phase.RINGING;
     if (ringing &&
-        (!_enabled ||
+        ((!_enabled && target != _pictureTarget) ||
             ctl.waiting ||
             c.expiresAtMs.toInt() <= DateTime.now().millisecondsSinceEpoch)) {
       return;
@@ -140,6 +150,10 @@ class _CallNotifications {
     _call = c;
     final ringing = c.phase == rtc.Phase.RINGING;
     final now = DateTime.now().millisecondsSinceEpoch;
+    if (host.isAndroid && (!ringing || _caller)) {
+      final end = ringing ? CallAction.cancel : CallAction.hangup;
+      _picture('call/$_ref/${end.name}', ringing ? l.callCancel : l.callHangup);
+    }
     if (_answerOnResume && m.inForeground) {
       _answerOnResume = false;
       activate('call/$_ref/answer');
@@ -148,7 +162,7 @@ class _CallNotifications {
     final media = host.isAndroid && ctl.mediaReady;
     // Android's microphone/camera foreground service needs its notification
     // even when the user has paused optional alerts.
-    if (!media && (!_enabled || m.inForeground) ||
+    if ((!media && (!_enabled || m.inForeground)) ||
         ringing && c.expiresAtMs.toInt() <= now) {
       _clock?.cancel();
       _clock = null;
@@ -172,7 +186,11 @@ class _CallNotifications {
         : l.callVoiceOngoing;
     final body = switch (stage) {
       CallStage.incoming =>
-        c.video ? l.callVideoInvitation : l.callVoiceInvitation,
+        host.isWindows
+            ? (c.video
+                  ? l.callDesktopVideoInvitation
+                  : l.callDesktopVoiceInvitation)
+            : (c.video ? l.callVideoInvitation : l.callVoiceInvitation),
       CallStage.outgoing => '$kind · ${l.callWaiting}',
       CallStage.answering => l.callAnswering,
       CallStage.connecting => '$kind · ${l.callConnecting}',
@@ -294,8 +312,7 @@ class _CallNotifications {
           if (next == null || next != _desired) return;
           final same = previous?.ref == next.ref;
           if (same && next.stage == CallStage.finished) {
-            final active = await host.active();
-            if (!active.any((item) => host.matches(item, next))) {
+            if (!await host.callVisible(next)) {
               _posted = null;
               await host.clear(next);
               return;

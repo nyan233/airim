@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
-    show RTCVideoView, RTCVideoViewObjectFit;
+    show RTCVideoRenderer, RTCVideoView, RTCVideoViewObjectFit;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
@@ -23,18 +23,41 @@ class CallOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final calls = model.calls;
+    final picture = model.notifications?.platform.inCallPicture;
     return ListenableBuilder(
-      listenable: calls,
+      listenable: Listenable.merge([calls, picture]),
       child: child,
       builder: (context, child) {
         final c = calls.current;
         final notice = calls.notice;
         final l = context.l10n;
+        final mini = picture?.value == true;
         return Stack(
           fit: StackFit.expand,
           children: [
-            ExcludeFocus(excluding: c != null, child: child!),
-            if (c != null) ...[
+            ExcludeFocus(
+              excluding: c != null || mini,
+              child: Offstage(
+                offstage: mini,
+                child: OverflowBox(
+                  minWidth: mini ? 390 : null,
+                  maxWidth: mini ? 390 : null,
+                  minHeight: mini ? 844 : null,
+                  maxHeight: mini ? 844 : null,
+                  child: child!,
+                ),
+              ),
+            ),
+            if (mini)
+              // Do not expose the underlying conversation while Android
+              // dismisses the small window after a remote hangup.
+              Material(
+                color: const Color(0xff102a26),
+                child: c == null
+                    ? const SizedBox.expand()
+                    : _CallView(model: model, call: c, picture: true),
+              )
+            else if (c != null) ...[
               const ModalBarrier(dismissible: false, color: Color(0x990a201d)),
               // The calling UI is a sibling of Navigator, so tooltips need
               // their own Overlay on both desktop and mobile.
@@ -103,9 +126,15 @@ class CallOverlay extends StatelessWidget {
 }
 
 class _CallView extends StatefulWidget {
-  const _CallView({super.key, required this.model, required this.call});
+  const _CallView({
+    super.key,
+    required this.model,
+    required this.call,
+    this.picture = false,
+  });
   final ChatModel model;
   final Call call;
+  final bool picture;
   @override
   State<_CallView> createState() => _CallViewState();
 }
@@ -157,6 +186,17 @@ class _CallViewState extends State<_CallView> {
         : c.phase == Phase.CONNECTED
         ? elapsed
         : l.callConnecting;
+    if (widget.picture) {
+      return _CallPicture(
+        name: name,
+        avatar: model.profiles['$peer']?.avatarUrl,
+        status: status,
+        muted: ctl.muted,
+        showVideo: showRemote,
+        video: c.video,
+        remote: remote,
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 360;
@@ -381,6 +421,129 @@ class _CallViewState extends State<_CallView> {
         backgroundColor: color ?? (selected ? Colors.white : Colors.white24),
         foregroundColor: selected ? const Color(0xff1a2426) : Colors.white,
       ),
+    );
+  }
+}
+
+class _CallPicture extends StatelessWidget {
+  const _CallPicture({
+    required this.name,
+    required this.avatar,
+    required this.status,
+    required this.muted,
+    required this.showVideo,
+    required this.video,
+    required this.remote,
+  });
+  final String name, status;
+  final String? avatar;
+  final bool muted, showVideo, video;
+  final RTCVideoRenderer? remote;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Colors.white, mint = Color(0xff88ecc6);
+    final icon = muted
+        ? Icons.mic_off
+        : video
+        ? Icons.videocam
+        : Icons.call;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (showVideo)
+          RTCVideoView(
+            remote!,
+            objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+          ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: showVideo
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xb8000000)],
+                    stops: [.54, 1],
+                  )
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xff20564a), Color(0xff0c201f)],
+                  ),
+          ),
+        ),
+        Align(
+          alignment: showVideo ? Alignment.bottomCenter : Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 232,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: showVideo ? 10 : 16,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    if (!showVideo) ...[
+                      ClipOval(child: Avatar(name, url: avatar, size: 50)),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Flex(
+                        direction: showVideo ? Axis.horizontal : Axis.vertical,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: showVideo
+                            ? CrossAxisAlignment.center
+                            : CrossAxisAlignment.start,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: showVideo ? 14 : 17,
+                                fontWeight: FontWeight.w600,
+                                color: ink,
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: showVideo ? 0 : 5, width: 8),
+                          if (showVideo) const Spacer(),
+                          Flexible(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, color: mint, size: 15),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    status,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: ink,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

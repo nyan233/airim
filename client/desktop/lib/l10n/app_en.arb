@@ -51,6 +51,8 @@
   "notifyCallTitle": "AirIM call",
   "callVoiceInvitation": "Incoming voice call",
   "callVideoInvitation": "Incoming video call",
+  "callDesktopVoiceInvitation": "Incoming voice call",
+  "callDesktopVideoInvitation": "Incoming video call",
   "callAnswering": "Answering…",
   "callCancel": "Cancel call",
   "callReturn": "Return to call",
