@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
-import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'chat_model.dart';
 import 'notification_content.dart';
@@ -195,29 +194,8 @@ class SystemNotifications {
         var chat = _find(m, key);
         if (chat == null) return;
         if (!m.preferences.containsKey(key)) await m.loadPreferences(chat);
-        if (!_current(m)) return;
-        if (chat.groupId.isNotEmpty) {
-          final sender = chat.messages
-              .where((e) => e.msgId == event.messageId)
-              .firstOrNull
-              ?.senderId;
-          if (sender != null && !m.profiles.containsKey('$sender')) {
-            try {
-              final reply = await m.call(
-                'user/GetProfile',
-                user.GetProfileRequest(userId: sender),
-                user.ProfileResponse.fromBuffer,
-              );
-              if (_current(m) && reply.profile.id == sender) {
-                if (!m.profiles.containsKey('$sender')) {
-                  m.rememberProfile(reply.profile, notify: false);
-                }
-              }
-            } catch (_) {
-              // Group preview may omit an unavailable display name.
-            }
-          }
-        }
+        // A notification may reuse names and photos already available to
+        // chat. Only its delivery preferences require a network lookup.
         chat = _find(m, key);
         if (!_current(m) || chat == null) return;
         final notice = chatNotice(m, chat, strings(), newId: event.messageId);
