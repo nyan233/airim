@@ -38,7 +38,10 @@ const _chunk = MediaTransfers.chunkSize - 16;
 const _limit = 5 * 1024 * 1024;
 
 class _ImageCore extends FakeCore {
-  _ImageCore(int size) : original = Uint8List(size) {
+  _ImageCore(int size, {this.privateImage = false})
+    : original = Uint8List(
+        size + (privateImage ? ((size + _chunk - 1) ~/ _chunk) * 16 : 0),
+      ) {
     original.setAll(0, File('assets/airim.png').readAsBytesSync());
   }
   final Uint8List original;
@@ -46,6 +49,7 @@ class _ImageCore extends FakeCore {
   int requests = 0;
   int chunks = 0;
   bool failDownload = false;
+  final bool privateImage;
   final secondChunk = Completer<void>();
   bool hold = false;
 
@@ -61,20 +65,29 @@ class _ImageCore extends FakeCore {
           fileContentType: 'image/png',
           fileSize: Int64(original.length),
           fileSha256: digest,
-          chunkSize: Int64(MediaTransfers.chunkSize - 16),
+          chunkSize: Int64(privateImage ? MediaTransfers.chunkSize : _chunk),
           thumbnailUrl: _thumbnail.url,
-          mode: media.Mode.MODE_SERVER_ENCRYPTED,
+          mode: privateImage
+              ? media.Mode.MODE_CLIENT_ENCRYPTED
+              : media.Mode.MODE_SERVER_ENCRYPTED,
           ready: true,
         ),
+      ).writeToBuffer();
+    }
+    if (route == 'local/TransformMediaChunk' && privateImage) {
+      final frame = (input as MediaChunkRequest).data;
+      return MediaChunkResponse(
+        data: frame.sublist(0, frame.length - 16),
       ).writeToBuffer();
     }
     if (route == 'media/DownloadChunk') {
       final i = (input as media.DownloadChunkRequest).index.toInt();
       chunks++;
       if (hold && i == 1) await secondChunk.future;
-      final end = ((i + 1) * _chunk).clamp(0, original.length);
+      final chunk = privateImage ? MediaTransfers.chunkSize : _chunk;
+      final end = ((i + 1) * chunk).clamp(0, original.length);
       return media.ChunkResponse(
-        data: Uint8List.sublistView(original, i * _chunk, end),
+        data: Uint8List.sublistView(original, i * chunk, end),
       ).writeToBuffer();
     }
     return super.invoke(route, input);
@@ -139,7 +152,7 @@ Future<_ImageCore> _mount(
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => dir.path,
   );
-  final core = _ImageCore(sizeInBytes)..hold = hold;
+  final core = _ImageCore(sizeInBytes, privateImage: private)..hold = hold;
   final me = Int64(7), other = Int64(42);
   final chat = ConversationState(
     groupId: 'travel',
@@ -192,12 +205,11 @@ Future<_ImageCore> _mount(
           resourceIds: [_resource],
         ),
       );
-    // Larger than the automatic download limit, with no public thumbnail.
     final attachment = Attachment(
       resourceId: _resource,
       filename: 'private.png',
       mime: 'image/png',
-      size: 21 * 1048576,
+      size: sizeInBytes,
       kind: msg.Kind.KIND_IMAGE,
       key: MediaKey(
         key: List.filled(32, 0),
@@ -231,7 +243,9 @@ Future<_ImageCore> _mount(
       ),
     ),
   );
-  if (!private) {
+  if (private && sizeInBytes < _limit) {
+    await _pumpUntil(t, () => find.byType(ProgressRing).evaluate().isEmpty);
+  } else if (!private) {
     await _pumpUntil(
       t,
       () => hold ? core.chunks == 2 : _preview.evaluate().isNotEmpty,
@@ -282,6 +296,82 @@ void main() {
       expect(imageCache.containsKey(provider.key), isFalse);
       expect(core.requests, 1);
       expect(core.chunks, 2);
+    },
+  );
+
+  testWidgets(
+    'Closing a photo releases the full decode but keeps the bubble and file',
+    (t) async {
+      final core = await _mount(t, sizeInBytes: 2 * _chunk, hold: true);
+      core.secondChunk.complete();
+      await _pumpUntil(t, () => photo.evaluate().isEmpty);
+      final bubble = find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is ResizeImage &&
+            (w.image as ResizeImage).imageProvider is FileImage,
+      );
+      final preview = t.widget<Image>(bubble).image as ResizeImage;
+      final key = await preview.obtainKey(ImageConfiguration.empty);
+      final source = preview.imageProvider as FileImage;
+      await _pumpUntil(t, () => imageCache.statusForKey(key).keepAlive);
+      for (var i = 0; i < 2; i++) {
+        await t.tap(bubble);
+        await t.pumpAndSettle();
+        await _pumpUntil(
+          t,
+          () =>
+              imageCache.statusForKey(source).live &&
+              !imageCache.statusForKey(source).pending,
+        );
+        await t.tap(find.byTooltip('关闭'));
+        await t.pumpAndSettle();
+        expect(imageCache.statusForKey(source).untracked, isTrue);
+        expect(imageCache.statusForKey(key).keepAlive, isTrue);
+        expect(source.file.existsSync(), isTrue);
+      }
+      expect(core.requests, 1);
+      expect(core.chunks, 2);
+    },
+  );
+
+  testWidgets(
+    'An outgoing photo keeps only its bounded preview after viewing',
+    (t) async {
+      final model = ChatModel(FakeCore(), secretStore: TestSecrets());
+      final file = (await t.runAsync(
+        () => ChatFile.inspect('assets/airim.png'),
+      ))!;
+      final job = Outgoing(
+        ConversationState(peerId: Int64(9)),
+        msg.Entry(kind: msg.Kind.KIND_IMAGE),
+        'fixture',
+        Int64.ZERO,
+        SendStage.sending,
+        file: file,
+      );
+      addTearDown(() async {
+        job.progress.dispose();
+        await model.shutdown();
+        model.dispose();
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OutgoingAttachment(model: model, job: job, mobile: false),
+          ),
+        ),
+      );
+      final source = FileImage(File(file.path));
+      final key = await chatPhoto(source).obtainKey(ImageConfiguration.empty);
+      await _pumpUntil(t, () => imageCache.statusForKey(key).keepAlive);
+      await t.tap(find.byType(Image));
+      await t.pumpAndSettle();
+      await _pumpUntil(t, () => imageCache.statusForKey(source).keepAlive);
+      await t.tap(find.byType(InteractiveViewer));
+      await t.pumpAndSettle();
+      expect(imageCache.statusForKey(source).untracked, isTrue);
+      expect(imageCache.statusForKey(key).keepAlive, isTrue);
     },
   );
 
@@ -532,6 +622,30 @@ void main() {
     expect(photo, findsNothing);
     expect(core.chunks, (_limit / _chunk).ceil());
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Closing a private conversation releases its in-memory preview', (
+    t,
+  ) async {
+    final core = await _mount(
+      t,
+      private: true,
+      sizeInBytes: File('assets/airim.png').lengthSync(),
+    );
+    final bubble = find.byWidgetPredicate(
+      (w) =>
+          w is Image &&
+          w.image is ResizeImage &&
+          (w.image as ResizeImage).imageProvider is MemoryImage,
+    );
+    await _pumpUntil(t, () => bubble.evaluate().isNotEmpty);
+    final preview = t.widget<Image>(bubble).image;
+    final key = await preview.obtainKey(ImageConfiguration.empty);
+    await _pumpUntil(t, () => imageCache.statusForKey(key).keepAlive);
+    expect(core.chunks, 1);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+    expect(imageCache.statusForKey(key).untracked, isTrue);
   });
 
   testWidgets('Private photo export can be cancelled before any download', (

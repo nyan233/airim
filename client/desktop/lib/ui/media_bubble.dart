@@ -65,30 +65,34 @@ class OutgoingAttachment extends StatelessWidget {
           )
         : null;
     if (photo || video) {
+      final source = preview == null ? null : FileImage(File(preview.path));
       return ClipRRect(
         borderRadius: BorderRadius.circular(9),
         child: Stack(
           alignment: Alignment.center,
           children: [
             GestureDetector(
-              onTap: preview == null
+              onTap: source == null
                   ? null
-                  : () => showDialog<void>(
-                      context: context,
-                      builder: (ctx) => GestureDetector(
-                        onTap: () => Navigator.pop(ctx),
-                        child: InteractiveViewer(
-                          child: Image.file(
-                            File(preview.path),
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.broken_image_outlined,
-                              color: Colors.white,
+                  : () async {
+                      await showDialog<void>(
+                        context: context,
+                        builder: (ctx) => GestureDetector(
+                          onTap: () => Navigator.pop(ctx),
+                          child: InteractiveViewer(
+                            child: Image(
+                              image: source,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.broken_image_outlined,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                      imageCache.evict(source, includeLive: false);
+                    },
               child: Container(
                 constraints: const BoxConstraints(
                   minWidth: 96,
@@ -97,10 +101,9 @@ class OutgoingAttachment extends StatelessWidget {
                   maxHeight: 220,
                 ),
                 color: context.air.soft,
-                child: preview != null
-                    ? Image.file(
-                        File(preview.path),
-                        cacheWidth: 600,
+                child: source != null
+                    ? Image(
+                        image: chatPhoto(source),
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) =>
                             const Icon(Icons.broken_image_outlined),
@@ -574,6 +577,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   @override
   void dispose() {
     storage.removeListener(cacheCleared);
+    // A private preview's cache key holds its decrypted buffer.
+    if (image case final bytes?) {
+      unawaited(chatPhoto(MemoryImage(bytes)).evict());
+    }
     final route = viewer;
     if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
