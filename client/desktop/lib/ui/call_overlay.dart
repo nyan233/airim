@@ -244,6 +244,7 @@ class _CallViewState extends State<_CallView> {
                                 if (!showRemote && !compact) ...[
                                   Avatar(
                                     name,
+                                    userId: peer,
                                     url: model.profiles['$peer']?.avatarUrl,
                                     size: 84,
                                   ),

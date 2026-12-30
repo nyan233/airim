@@ -232,7 +232,7 @@ class _DiscoveryState extends State<_Discovery> {
                   children: [
                     for (final p in results)
                       ListTile(
-                        leading: Avatar(p.name, url: p.avatarUrl),
+                        leading: Avatar(p.name, userId: p.id, url: p.avatarUrl),
                         title: Text(
                           p.name,
                           maxLines: 1,

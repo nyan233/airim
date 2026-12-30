@@ -368,6 +368,7 @@ class _InboxState extends State<_Inbox> {
                           isLabelVisible: n.seq > read,
                           child: Avatar(
                             api.name(n.actorId, context.l10n),
+                            userId: n.actorId,
                             url: api.avatar(n.actorId),
                           ),
                         ),

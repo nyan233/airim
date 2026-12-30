@@ -10,6 +10,7 @@ import 'avatar_crop.dart';
 import 'avatar_editor.dart';
 import 'progress_ring.dart';
 import 'proxy_scope.dart';
+import 'avatar_image.dart';
 import 'theme.dart';
 
 const _colors = {
@@ -89,9 +90,15 @@ class _Pattern extends CustomPainter {
   bool shouldRepaint(_Pattern old) => old.pattern != pattern;
 }
 
-void viewProfileImage(BuildContext context, String title, String url) {
+void viewProfileImage(
+  BuildContext context,
+  String title,
+  String url, {
+  int? userId,
+}) {
   final image = _image(context, url);
   if (image == null) return;
+  final repository = userId == null ? null : ProxyScope.images(context);
   openAccountPage<void>(
     context,
     (ctx) => AccountPage(
@@ -100,11 +107,20 @@ void viewProfileImage(BuildContext context, String title, String url) {
       content: InteractiveViewer(
         maxScale: 5,
         child: Center(
-          child: Image(
-            image: image,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
-          ),
+          child: repository != null
+              ? AvatarPicture(
+                  repository: repository,
+                  userId: userId,
+                  url: url,
+                  edge: 0,
+                  fallback: const Icon(Icons.person),
+                )
+              : Image(
+                  image: image,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.broken_image_outlined),
+                ),
         ),
       ),
     ),
@@ -247,6 +263,7 @@ class _BackgroundEditorState extends State<BackgroundEditor> {
                 children: [
                   Avatar(
                     widget.model.myName,
+                    userId: widget.model.myId,
                     url: widget.model.state.session.profile.avatarUrl,
                     size: 48,
                   ),

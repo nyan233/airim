@@ -278,7 +278,7 @@ class _DetailsState extends State<_Details> {
         title: Text(label),
         children: [
           ListTile(
-            leading: Avatar(groupLabel(p), url: p.avatarUrl),
+            leading: Avatar(groupLabel(p), userId: p.userId, url: p.avatarUrl),
             title: Text(p.name.isEmpty ? groupLabel(p) : p.name),
             subtitle: Text(
               '${groupRole(l, p.role)} · ${p.muted
@@ -616,7 +616,12 @@ class _DetailsState extends State<_Details> {
                 for (final p in rows)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Avatar(groupLabel(p), url: p.avatarUrl, size: 36),
+                    leading: Avatar(
+                      groupLabel(p),
+                      userId: p.userId,
+                      url: p.avatarUrl,
+                      size: 36,
+                    ),
                     title: Text(
                       groupLabel(p),
                       maxLines: 1,

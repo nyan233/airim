@@ -147,6 +147,7 @@ class ProfileButton extends StatelessWidget {
       children: [
         Avatar(
           model.myName,
+          userId: model.myId,
           size: size,
           url: model.state.session.profile.avatarUrl,
         ),
@@ -472,6 +473,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
                   else
                     Avatar(
                       m.title(c, context.l10n),
+                      userId: c.peerId,
                       size: mobile ? 54 : 36,
                       url:
                           m.profiles['${c.peerId}']?.avatarUrl ??
@@ -759,6 +761,7 @@ class ShellContactList extends StatelessWidget {
             ? RoomAvatar(m, c.groupId, size: mobile ? 48 : 44)
             : Avatar(
                 m.title(c, context.l10n),
+                userId: c.peerId,
                 size: mobile ? 48 : 44,
                 url: m.profiles['${c.peerId}']?.avatarUrl,
               ),

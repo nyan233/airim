@@ -571,7 +571,12 @@ class _ConversationPaneState extends State<ConversationPane> {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Row(
                           children: [
-                            Avatar(groupLabel(p), size: 34, url: p.avatarUrl),
+                            Avatar(
+                              groupLabel(p),
+                              userId: p.userId,
+                              size: 34,
+                              url: p.avatarUrl,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -802,6 +807,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                       child: Avatar(
                         m.title(c, context.l10n),
                         size: 44,
+                        userId: c.peerId,
                         url: m.profiles['${c.peerId}']?.avatarUrl,
                       ),
                     ),
@@ -1679,6 +1685,7 @@ class _ConversationPaneState extends State<ConversationPane> {
               onTap: () => person(e.senderId),
               child: Avatar(
                 name,
+                userId: mine ? m.myId : e.senderId,
                 size: avatarSize,
                 url: mine
                     ? m.state.session.profile.avatarUrl
@@ -1932,6 +1939,7 @@ class _GroupPortraitsState extends State<_GroupPortraits> {
           Avatar(
             profiles['$id']?.name ?? context.l10n.userId(id),
             size: 34,
+            userId: id,
             url: profiles['$id']?.avatarUrl,
           ),
         if (remaining > 0)
