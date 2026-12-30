@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Directory;
 import 'dart:math';
@@ -780,8 +781,15 @@ class ChatModel extends ChangeNotifier {
 
   List<msg.Entry> messages(ConversationState c) {
     final key = conversationKey(c.peerId, c.groupId);
+    final history = _history[key];
+    // Runtime snapshots normally have strictly increasing server IDs. Keep
+    // the merge below for history, duplicates and out-of-order snapshots.
+    if (history == null && _ordered(c.messages)) {
+      return UnmodifiableListView(c.messages);
+    }
     final entries = {
-      for (final e in _history[key] ?? <msg.Entry>[]) e.msgId: e,
+      if (history != null)
+        for (final e in history) e.msgId: e,
     };
     for (final e in c.messages) {
       if ((entries[e.msgId]?.revokedAtMs ?? Int64.ZERO) > Int64.ZERO &&
@@ -792,6 +800,16 @@ class ChatModel extends ChangeNotifier {
     }
     return entries.values.toList()..sort((a, b) => a.msgId.compareTo(b.msgId));
   }
+
+  static bool _ordered(List<msg.Entry> entries) {
+    for (var i = 1; i < entries.length; i++) {
+      if (entries[i - 1].msgId >= entries[i].msgId) return false;
+    }
+    return true;
+  }
+
+  static ChatRow _confirmed(msg.Entry e) =>
+      (entry: e, failure: null, outgoing: null);
 
   List<ChatRow> chatRows(ConversationState c) {
     final rows = <ChatRow>[];
@@ -809,6 +827,12 @@ class ChatModel extends ChangeNotifier {
 
     final failed = failedSends.where((f) => f.belongsTo(c)).iterator;
     var more = failed.moveNext();
+    final entries = messages(c);
+    if (!hasLocal && !more) {
+      // ListView and the conversation preview only need a few rows. Mapping a
+      // List preserves indexed access without allocating a record per message.
+      return UnmodifiableListView(entries.map(_confirmed));
+    }
     void appendFailure() {
       final f = failed.current;
       rows.add((entry: f.forDisplay(myId), failure: f, outgoing: null));
@@ -816,14 +840,14 @@ class ChatModel extends ChangeNotifier {
     }
 
     // Preserve server sequence order, including when timestamps tie.
-    for (final e in messages(c)) {
+    for (final e in entries) {
       while (hasLocal && local.current.anchor < e.msgId) {
         appendLocal();
       }
       while (more && failed.current.createdAtMs < e.sentAtMs) {
         appendFailure();
       }
-      rows.add((entry: e, failure: null, outgoing: null));
+      rows.add(_confirmed(e));
     }
     while (more) {
       appendFailure();
@@ -840,11 +864,23 @@ class ChatModel extends ChangeNotifier {
       e.msgId > c.ownRead.readThrough &&
       !c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last);
 
-  int unread(ConversationState c) => c.messages
-      .where((e) => isUnread(c, e))
-      .map((e) => e.msgId)
-      .toSet()
-      .length;
+  int unread(ConversationState c) {
+    var count = 0;
+    var previous = Int64.ZERO;
+    for (final e in c.messages) {
+      if (!isUnread(c, e)) continue;
+      if (e.msgId <= previous) {
+        return {
+          for (final item in c.messages)
+            if (isUnread(c, item)) item.msgId,
+        }.length;
+      }
+      previous = e.msgId;
+      count++;
+    }
+    return count;
+  }
+
   Future<void> select(ConversationState c, {bool markAsRead = true}) async {
     selected = conversationKey(c.peerId, c.groupId);
     _notify();

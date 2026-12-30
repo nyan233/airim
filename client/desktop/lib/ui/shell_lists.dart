@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
+import '../core/failed_messages.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/message/api.pb.dart' as msg;
@@ -259,10 +260,11 @@ class _ShellConversationListState extends State<ShellConversationList> {
   Widget build(BuildContext context) {
     final query = widget.query;
     final chats = m.conversations;
-    final unread = {
-      for (final c in chats)
-        if (m.unread(c) > 0) conversationKey(c.peerId, c.groupId),
-    };
+    final unread = <String, int>{};
+    for (final c in chats) {
+      final count = m.unread(c);
+      if (count > 0) unread[conversationKey(c.peerId, c.groupId)] = count;
+    }
     final rows = chats.where((c) {
       if (query.isNotEmpty) {
         return m.title(c, context.l10n).toLowerCase().contains(query);
@@ -270,7 +272,7 @@ class _ShellConversationListState extends State<ShellConversationList> {
       if (pinnedOnly && !m.pinned(c)) return false;
       return switch (filter) {
         _ChatFilter.all => true,
-        _ChatFilter.unread => unread.contains(
+        _ChatFilter.unread => unread.containsKey(
           conversationKey(c.peerId, c.groupId),
         ),
         _ChatFilter.groups => c.groupId.isNotEmpty,
@@ -299,8 +301,15 @@ class _ShellConversationListState extends State<ShellConversationList> {
                   key: const PageStorageKey('conversations'),
                   padding: EdgeInsets.fromLTRB(inset, 0, inset, 12),
                   itemCount: rows.length,
-                  itemBuilder: (_, index) =>
-                      tile(context, rows[index], compact),
+                  itemBuilder: (_, index) {
+                    final c = rows[index];
+                    return tile(
+                      context,
+                      c,
+                      compact,
+                      unread[conversationKey(c.peerId, c.groupId)] ?? 0,
+                    );
+                  },
                 ),
         ),
       ],
@@ -400,21 +409,30 @@ class _ShellConversationListState extends State<ShellConversationList> {
     );
   }
 
-  Widget tile(BuildContext context, ConversationState c, bool compact) {
+  Widget tile(
+    BuildContext context,
+    ConversationState c,
+    bool compact,
+    int unread,
+  ) {
     final colors = context.air;
     final greeting = m.greeting(c);
     final rows = m.chatRows(c);
-    final latest = rows.lastOrNull;
-    final activeSend = rows.any(
-      (r) => r.outgoing != null && r.outgoing!.stage != SendStage.failed,
-    );
-    final earlierFailure = rows.any(
-      (r) => r.failure != null || r.outgoing?.stage == SendStage.failed,
-    );
+    final latest = rows.isEmpty ? null : rows.last;
+    final key = conversationKey(c.peerId, c.groupId);
+    var activeSend = false;
+    var earlierFailure = m.failedSends.any((f) => f.belongsTo(c));
+    for (final job in m.outbox.items) {
+      if (job.key != key) continue;
+      if (job.stage == SendStage.failed) {
+        earlierFailure = true;
+      } else {
+        activeSend = true;
+      }
+    }
     final last = latest?.entry;
     final failed =
         latest?.failure != null || latest?.outgoing?.stage == SendStage.failed;
-    final key = conversationKey(c.peerId, c.groupId);
     final selected = !mobile && m.selected == key;
     final hasDraft = !selected && !failed && widget.hasDraft?.call(key) == true;
     final String preview;
@@ -443,7 +461,6 @@ class _ShellConversationListState extends State<ShellConversationList> {
           ? '$sender: $summary'
           : summary;
     }
-    final unread = m.unread(c);
     final radius = BorderRadius.circular(mobile ? 12 : 8);
     return Padding(
       key: ValueKey('chat-$key'),

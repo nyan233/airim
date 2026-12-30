@@ -68,6 +68,37 @@ class UploadGate extends DelayedCore {
 
 void main() {
   test(
+    'conversation previews keep sequence and recall precedence with no local sends',
+    () async {
+      final model = ChatModel(FakeCore(), secretStore: TestSecrets());
+      addTearDown(() async {
+        await model.shutdown();
+        model.dispose();
+      });
+      final chat = ConversationState(peerId: Int64(3));
+      msg.Entry entry(int id) => msg.Entry(
+        msgId: Int64(id),
+        senderId: Int64(3),
+        kind: msg.Kind.KIND_TEXT,
+      );
+      expect(model.chatRows(chat), isEmpty);
+      chat.messages.addAll([for (var i = 1; i <= 5000; i++) entry(i)]);
+      final rows = model.chatRows(chat);
+      expect(rows, hasLength(5000));
+      expect(rows[1400].entry, same(chat.messages[1400]));
+      expect(rows.last.entry, same(chat.messages.last));
+      expect(model.unread(chat), 5000);
+      final recalled = entry(5000)..revokedAtMs = Int64(17);
+      chat.messages.addAll([entry(37), entry(23)]);
+      expect(model.unread(chat), 5000);
+      chat.messages.addAll([recalled, entry(5000)]);
+      final merged = model.chatRows(chat);
+      expect(merged, hasLength(5000));
+      expect(merged.last.entry, same(recalled));
+    },
+  );
+
+  test(
     'a definitive replay rejection stays on its own row until manually retried',
     () async {
       final core = FakeCore();
