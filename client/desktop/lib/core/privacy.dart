@@ -438,8 +438,9 @@ class PrivacyController {
   Future<void> decrypt(
     RuntimeState state,
     ConversationState c,
-    List<m.Entry> messages,
-  ) async {
+    List<m.Entry> messages, {
+    bool history = false,
+  }) async {
     if (c.groupId.isNotEmpty) return;
     final scope = privateScope(state);
     if (storageKey != null && storageKey != scope) clear();
@@ -448,16 +449,18 @@ class PrivacyController {
     final peer = c.peerId.toInt();
     final todo = <m.Entry>[];
     for (final e in messages) {
+      if (e.kind != m.Kind.KIND_ENCRYPTED && e.revokedAtMs == Int64.ZERO)
+        continue;
       final key = cacheKey(c, e);
       if (e.revokedAtMs != Int64.ZERO) {
         cleartext.remove(key);
         failures.remove(key);
-        // Snapshot revocations are already committed by StateHost. History
-        // pages can also contain tombstones outside the current window.
-        if (e.kind == m.Kind.KIND_ENCRYPTED) todo.add(e);
-      } else if (e.kind == m.Kind.KIND_ENCRYPTED &&
-          !cleartext.containsKey(key)) {
+        // A history tombstone may have no Kind and lie outside the snapshot.
+        if (history) todo.add(e);
+      } else if (!cleartext.containsKey(key)) {
         todo.add(e);
+      } else if (e.msgId > Int64.ZERO && e.content.hasEncrypted()) {
+        e.content.encrypted.envelopes.clear();
       }
     }
     for (var offset = 0; offset < todo.length; offset += 100) {

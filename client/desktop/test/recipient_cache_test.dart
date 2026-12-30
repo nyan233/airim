@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:airim_desktop/core/chat_model.dart';
 import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
 import 'package:airim_desktop/generated/key/api.pb.dart' as k;
@@ -36,6 +38,44 @@ void main() {
     await f.privacy.initialize(f.state);
   });
   tearDown(() async => f.close());
+
+  test(
+    'acceptance and offline contact refresh prefetch before the next send',
+    () async {
+      final friend = f.state.contacts.removeLast();
+      final model = ChatModel(f, secretStore: f.secrets);
+      addTearDown(model.dispose);
+      await model.refresh(directory: true);
+      final called = Completer<void>();
+      f.devices = (_) {
+        if (!called.isCompleted) called.complete();
+        return k.ListResponse(bundles: [device('mobile')]);
+      };
+      f.state.contacts.add(friend);
+      await model.respond(friend, true);
+      await called.future.timeout(const Duration(seconds: 2));
+      f.routes.clear();
+      await model.privacy.seal(model.state, peer, 'ready', 'hello', {});
+      expect(f.routes, isNot(contains('key/List')));
+      f.state.contacts.clear();
+      await model.refresh(directory: true);
+      friend.applicationVersion = Int64(2);
+      f.state.contacts.add(friend);
+      final sync = Completer<void>();
+      f.devices = (_) {
+        if (!sync.isCompleted) sync.complete();
+        return k.ListResponse(bundles: [device('desktop')]);
+      };
+      await model.refresh(directory: true);
+      await sync.future.timeout(const Duration(seconds: 2));
+      final recipients = await model.privacy.recipientsFor(
+        model.state,
+        peer,
+        {},
+      );
+      expect(recipients.single.deviceId, 'desktop');
+    },
+  );
 
   test(
     'preload collapses concurrent fetches; 10 sends need no List, Exchange or OS writes',

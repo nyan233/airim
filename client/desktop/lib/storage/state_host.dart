@@ -144,7 +144,8 @@ void _serve(List<Object> args) {
             reply.send(null);
         }
       } catch (e) {
-        reply.send(e.toString());
+        // SQL errors can contain parameters, including local chat bodies.
+        reply.send(m[1] == 'private' ? 'private storage failed' : e.toString());
       }
     });
     ready.send((commands.sendPort, callback.nativeFunction.address, initial));

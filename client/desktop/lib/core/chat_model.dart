@@ -1193,7 +1193,8 @@ class ChatModel extends ChangeNotifier {
     _checkSession(token);
     if (joined != room(c.groupId)?.self.joinedRevision) return;
     _history[key] = [...page.messages, ...?_history[key]];
-    await privacy.decrypt(state, c, messages(c));
+    await privacy.decrypt(state, c, page.messages, history: true);
+    _checkSession(token);
     historyMore[key] = page.hasMore;
     _notify();
   }

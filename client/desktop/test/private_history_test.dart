@@ -53,6 +53,7 @@ class Fixture implements ClientCore, PrivateStorage {
   @override
   Future<List<int>> invoke(String route, GeneratedMessage r) async {
     routes.add(route);
+    if (route == 'runtime/Snapshot') return state.writeToBuffer();
     if (route == 'key/List' && (r as k.ListRequest).userId == chat.peerId) {
       return devices!(r).writeToBuffer();
     }
@@ -122,6 +123,50 @@ void main() {
     await f.privacy.initialize(f.state);
   });
   tearDown(() async => f.close());
+
+  test(
+    'logout during OpenText drops the late plaintext and preserves the envelope',
+    () async {
+      f.receive();
+      f.opening = Completer();
+      f.resume = Completer();
+      final opening = f.open();
+      await f.opening!.future;
+      f.privacy.clear();
+      f.resume!.complete();
+      await opening;
+      expect(f.privacy.cleartext, isEmpty);
+      expect(f.stored!.text, isNull);
+      expect(f.stored!.envelope, isNotNull);
+    },
+  );
+
+  test(
+    'a mislabelled media descriptor never persists a raw file key',
+    () async {
+      f.receive();
+      f.text = jsonEncode({
+        'version': 1,
+        'type': 'media',
+        'resource': 'test',
+        'key': 'fixture',
+      });
+      await f.open();
+      expect(f.stored!.text, isNull);
+      expect(f.privacy.cleartext, isEmpty);
+      f.text = '{ordinary text';
+      await f.open();
+      expect(f.stored!.text, f.text);
+      final revoked = msg.Entry(
+        msgId: Int64.ONE,
+        senderId: f.chat.peerId,
+        revokedAtMs: Int64(80),
+      );
+      await f.privacy.decrypt(f.state, f.chat, [revoked], history: true);
+      expect(f.stored!.text, isNull);
+      expect(f.privacy.cleartext, isEmpty);
+    },
+  );
 
   test(
     'failure keeps an envelope, success replaces it, restart reads without keys or RPC',

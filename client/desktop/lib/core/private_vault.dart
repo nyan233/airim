@@ -146,6 +146,22 @@ class PrivateVault {
   ) async {
     if (sealed.protocol == 'airim-sealed-text-v1') {
       if (sealed.resourceIds.isNotEmpty) throw ClientIssue.invalidMetadata;
+      // The outer v1 protocol and resource list are not signed. An attachment
+      // relabelled as text must never expose its file key in SQLite or the UI.
+      if (text.trimLeft().startsWith('{')) {
+        try {
+          final value = jsonDecode(text);
+          if (value is Map &&
+              value['type'] == 'media' &&
+              value['version'] == 1 &&
+              value.containsKey('key') &&
+              value.containsKey('resource')) {
+            throw ClientIssue.badPrivateAttachment;
+          }
+        } on FormatException {
+          // Ordinary text beginning with a brace.
+        }
+      }
       return (text: text, key: null);
     }
     final data = jsonDecode(text) as Map<String, dynamic>;
