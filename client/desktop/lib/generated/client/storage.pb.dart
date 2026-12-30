@@ -593,6 +593,7 @@ class StoreReply extends $pb.GeneratedMessage {
     $core.bool? rejected,
     $core.bool? conflict,
     $core.bool? hasMore,
+    $0.RuntimeState? restored,
   }) {
     final result = StoreReply._();
     if (revision != null) result.revision = revision;
@@ -605,6 +606,7 @@ class StoreReply extends $pb.GeneratedMessage {
     if (rejected != null) result.rejected = rejected;
     if (conflict != null) result.conflict = conflict;
     if (hasMore != null) result.hasMore = hasMore;
+    if (restored != null) result.restored = restored;
     return result;
   }
 
@@ -635,6 +637,8 @@ class StoreReply extends $pb.GeneratedMessage {
     ..aOB(8, _omitFieldNames ? '' : 'rejected')
     ..aOB(9, _omitFieldNames ? '' : 'conflict')
     ..aOB(10, _omitFieldNames ? '' : 'hasMore')
+    ..aOM<$0.RuntimeState>(11, _omitFieldNames ? '' : 'restored',
+        subBuilder: $0.RuntimeState.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -731,6 +735,19 @@ class StoreReply extends $pb.GeneratedMessage {
   $core.bool hasHasMore() => $_has(9);
   @$pb.TagNumber(10)
   void clearHasMore() => $_clearField(10);
+
+  /// On account changes only. Existing chat positions and pending IDs belong
+  /// to the newly authenticated owner. Never includes credentials or bodies.
+  @$pb.TagNumber(11)
+  $0.RuntimeState get restored => $_getN(10);
+  @$pb.TagNumber(11)
+  set restored($0.RuntimeState value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRestored() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRestored() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $0.RuntimeState ensureRestored() => $_ensure(10);
 }
 
 const $core.bool _omitFieldNames =

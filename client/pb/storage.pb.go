@@ -497,15 +497,18 @@ type StoreReply struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Revision int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
 	// A sync page may have joined a previously delivered contiguous range.
-	Progress      []*ConversationState `protobuf:"bytes,2,rep,name=progress,proto3" json:"progress,omitempty"`
-	Entries       []*message.Entry     `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
-	Blocks        []*message.Block     `protobuf:"bytes,4,rep,name=blocks,proto3" json:"blocks,omitempty"`
-	Pending       *PendingSend         `protobuf:"bytes,5,opt,name=pending,proto3" json:"pending,omitempty"`
-	LastBlockId   int64                `protobuf:"varint,6,opt,name=last_block_id,json=lastBlockId,proto3" json:"last_block_id,omitempty"`
-	Ended         bool                 `protobuf:"varint,7,opt,name=ended,proto3" json:"ended,omitempty"`
-	Rejected      bool                 `protobuf:"varint,8,opt,name=rejected,proto3" json:"rejected,omitempty"`
-	Conflict      bool                 `protobuf:"varint,9,opt,name=conflict,proto3" json:"conflict,omitempty"`
-	HasMore       bool                 `protobuf:"varint,10,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	Progress    []*ConversationState `protobuf:"bytes,2,rep,name=progress,proto3" json:"progress,omitempty"`
+	Entries     []*message.Entry     `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	Blocks      []*message.Block     `protobuf:"bytes,4,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	Pending     *PendingSend         `protobuf:"bytes,5,opt,name=pending,proto3" json:"pending,omitempty"`
+	LastBlockId int64                `protobuf:"varint,6,opt,name=last_block_id,json=lastBlockId,proto3" json:"last_block_id,omitempty"`
+	Ended       bool                 `protobuf:"varint,7,opt,name=ended,proto3" json:"ended,omitempty"`
+	Rejected    bool                 `protobuf:"varint,8,opt,name=rejected,proto3" json:"rejected,omitempty"`
+	Conflict    bool                 `protobuf:"varint,9,opt,name=conflict,proto3" json:"conflict,omitempty"`
+	HasMore     bool                 `protobuf:"varint,10,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// On account changes only. Existing chat positions and pending IDs belong
+	// to the newly authenticated owner. Never includes credentials or bodies.
+	Restored      *RuntimeState `protobuf:"bytes,11,opt,name=restored,proto3" json:"restored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -610,6 +613,13 @@ func (x *StoreReply) GetHasMore() bool {
 	return false
 }
 
+func (x *StoreReply) GetRestored() *RuntimeState {
+	if x != nil {
+		return x.Restored
+	}
+	return nil
+}
+
 var File_client_storage_proto protoreflect.FileDescriptor
 
 const file_client_storage_proto_rawDesc = "" +
@@ -653,7 +663,7 @@ const file_client_storage_proto_rawDesc = "" +
 	"\x04chat\x18\x01 \x01(\v2\x17.airim.client.StoreChatR\x04chat\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x02 \x01(\x03R\tmessageId\x12\"\n" +
-	"\rrevoked_at_ms\x18\x03 \x01(\x03R\vrevokedAtMs\"\x85\x03\n" +
+	"\rrevoked_at_ms\x18\x03 \x01(\x03R\vrevokedAtMs\"\xbd\x03\n" +
 	"\n" +
 	"StoreReply\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12;\n" +
@@ -666,7 +676,8 @@ const file_client_storage_proto_rawDesc = "" +
 	"\brejected\x18\b \x01(\bR\brejected\x12\x1a\n" +
 	"\bconflict\x18\t \x01(\bR\bconflict\x12\x19\n" +
 	"\bhas_more\x18\n" +
-	" \x01(\bR\ahasMore*\xa7\x01\n" +
+	" \x01(\bR\ahasMore\x126\n" +
+	"\brestored\x18\v \x01(\v2\x1a.airim.client.RuntimeStateR\brestored*\xa7\x01\n" +
 	"\x0eStoreOperation\x12\x15\n" +
 	"\x11STORE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSTORE_COMMIT\x10\x01\x12\x11\n" +
@@ -722,11 +733,12 @@ var file_client_storage_proto_depIdxs = []int32{
 	10, // 12: airim.client.StoreReply.entries:type_name -> airim.message.Entry
 	11, // 13: airim.client.StoreReply.blocks:type_name -> airim.message.Block
 	8,  // 14: airim.client.StoreReply.pending:type_name -> airim.client.PendingSend
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	6,  // 15: airim.client.StoreReply.restored:type_name -> airim.client.RuntimeState
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_client_storage_proto_init() }

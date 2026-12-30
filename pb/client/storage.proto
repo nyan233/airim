@@ -80,4 +80,7 @@ message StoreReply {
   bool rejected = 8;
   bool conflict = 9;
   bool has_more = 10;
+  // On account changes only. Existing chat positions and pending IDs belong
+  // to the newly authenticated owner. Never includes credentials or bodies.
+  RuntimeState restored = 11;
 }
