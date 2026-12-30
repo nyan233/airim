@@ -259,6 +259,24 @@ class _AndroidNotificationGuideState extends State<_AndroidNotificationGuide> {
               : l.notifyAlertsHint,
           host.allowed ? host.openAlertSettings : host.openSettings,
         ),
+        if (host.fullScreenAllowed != null)
+          entry(
+            Icons.phone_in_talk_outlined,
+            l.notifyLockCall,
+            !host.fullScreenAllowed!
+                ? l.notifyLockCallOff
+                : host.quietMode
+                ? l.notifyLockCallQuiet
+                : l.notifyLockCallOn,
+            host.openFullScreenSettings,
+          ),
+        if (host.xiaomiCallSettings)
+          entry(
+            Icons.lock_outline,
+            l.notifyXiaomiCalls,
+            l.notifyXiaomiCallsHint,
+            host.openXiaomiCallSettings,
+          ),
         entry(
           Icons.battery_saver_outlined,
           l.notifyBattery,

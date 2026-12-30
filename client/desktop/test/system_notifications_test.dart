@@ -618,6 +618,8 @@ void main() {
       host
         ..isAndroid = true
         ..allowed = false
+        ..fullScreenAllowed = false
+        ..xiaomiCallSettings = true
         ..batteryExempt = false;
       await openSettings(tester, const Size(360, 780));
       Future<void> press(String label) async {
@@ -647,6 +649,12 @@ void main() {
       await press(l.notifyAlerts);
       expect(calls.single.method, 'alertSettings');
       expect(calls.single.arguments['channel'], 'airim_chat');
+      expect(find.text(l.notifyLockCallOff), findsOneWidget);
+      await press(l.notifyLockCall);
+      expect(calls.last.method, 'fullScreenSettings');
+      await press(l.notifyXiaomiCalls);
+      expect(calls.last.method, 'xiaomiCallSettings');
+      host.fullScreenAllowed = true;
       await press(l.notifyBattery);
       expect(calls.last.method, 'batterySettings');
       expect(calls.last.arguments['request'], true);
@@ -654,6 +662,11 @@ void main() {
       await tester.runAsync(() => service.refresh());
       await tester.pumpAndSettle();
       expect(find.text(l.notifyBatteryExempt), findsOneWidget);
+      expect(find.text(l.notifyLockCallOn), findsOneWidget);
+      host.quietMode = true;
+      await tester.runAsync(() => service.refresh());
+      await tester.pumpAndSettle();
+      expect(find.text(l.notifyLockCallQuiet), findsOneWidget);
       await press(l.notifyBattery);
       expect(calls.last.arguments['request'], false);
       await press(l.notifyPreview);
