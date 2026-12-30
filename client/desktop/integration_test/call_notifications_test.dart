@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:airim_desktop/core/notification_content.dart';
 import 'package:airim_desktop/core/notification_platform.dart';
 import 'package:airim_desktop/l10n/strings.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -57,10 +59,7 @@ void main() {
       );
       Future<void> check(bool visible) async {
         for (var i = 0; i < 30; i++) {
-          final matches = (await host.active()).where(
-            (item) => host.matches(item, incoming),
-          );
-          if (matches.length == (visible ? 1 : 0)) return;
+          if (await host.callVisible(incoming) == visible) return;
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
         fail('Expected one call notification: $visible');
@@ -68,9 +67,14 @@ void main() {
 
       Future<void> show(CallAlert n, [CallAction? action]) async {
         final target = n.target(CallAction.open);
-        await host.show(n, target, silent: n.stage != CallStage.incoming);
+        await host.show(
+          n,
+          target,
+          silent: Platform.isWindows || n.stage != CallStage.incoming,
+        );
         await check(true);
         if (actions && action != null) {
+          debugPrint('Waiting for the ${action.name} button');
           expect(
             await taps.stream.first.timeout(const Duration(seconds: 80)),
             n.target(action),
@@ -79,9 +83,21 @@ void main() {
       }
 
       try {
-        await host.initialize(l, (target) {
-          if (target != null && !taps.isClosed) taps.add(target);
-        });
+        await tester.pumpWidget(const SizedBox.expand());
+        void tapped(String? target) {
+          if (target != null && !taps.isClosed) {
+            debugPrint('Received ${target.split('/').last}');
+            taps.add(target);
+          }
+        }
+
+        if (Platform.isWindows) {
+          // Avoid changing the installed client's AUMID and COM activator.
+          host.listenForActions(tapped);
+          host.ready = host.allowed = true;
+        } else {
+          await host.initialize(l, tapped);
+        }
         if (!host.allowed) await host.permissions(request: true);
         expect(host.allowed, isTrue);
         await show(incoming, CallAction.answer);
