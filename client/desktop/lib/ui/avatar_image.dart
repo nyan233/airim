@@ -1,0 +1,225 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/image_repository.dart';
+import 'proxy_scope.dart';
+
+typedef AvatarKey = ({Object version, int edge, bool only});
+
+class AvatarImage extends ImageProvider<AvatarKey> {
+  final ImageRepository repository;
+  final AvatarSource source;
+  final AvatarFetch fetch;
+  final AvatarKey key;
+  AvatarImage(
+    this.repository,
+    this.source,
+    this.fetch,
+    int edge, {
+    bool cacheOnly = false,
+  }) : key = (version: source.version.identity, edge: edge, only: cacheOnly);
+
+  @override
+  Future<AvatarKey> obtainKey(ImageConfiguration config) {
+    source.version.keys.add(key);
+    return SynchronousFuture(key);
+  }
+
+  @override
+  ImageStreamCompleter loadImage(AvatarKey key, ImageDecoderCallback decode) {
+    final stream = MultiFrameImageStreamCompleter(
+      codec: _load(decode),
+      scale: 1,
+    );
+    stream.addEphemeralErrorListener((_, _) {
+      scheduleMicrotask(() => imageCache.evict(key));
+    });
+    return stream;
+  }
+
+  Future<ui.Codec> _load(ImageDecoderCallback decode) async {
+    final bytes = await repository.load(source, fetch, cacheOnly: key.only);
+    if (bytes == null || !repository.current(source)) {
+      throw StateError('No avatar available');
+    }
+    final edge = key.edge;
+    return decode(
+      await ui.ImmutableBuffer.fromUint8List(bytes),
+      getTargetSize: (width, height) {
+        if (edge == 0 || (width <= edge && height <= edge)) {
+          return ui.TargetImageSize();
+        }
+        return width >= height
+            ? ui.TargetImageSize(width: edge)
+            : ui.TargetImageSize(height: edge);
+      },
+    );
+  }
+
+  @override
+  bool operator ==(Object other) => other is AvatarImage && key == other.key;
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// The avatar slot follows a person. A snapshot (no user ID) always follows
+/// its exact URL, even while the user's current profile is being refreshed.
+class AvatarPicture extends StatefulWidget {
+  const AvatarPicture({
+    super.key,
+    required this.repository,
+    required this.userId,
+    required this.url,
+    required this.edge,
+    required this.fallback,
+    this.cacheOnly = false,
+  });
+  final ImageRepository repository;
+  final int? userId;
+  final String? url;
+  final int edge;
+  final bool cacheOnly;
+  final Widget fallback;
+  @override
+  State<AvatarPicture> createState() => _AvatarPictureState();
+}
+
+class _AvatarPictureState extends State<AvatarPicture> {
+  AvatarSource? source;
+  int request = 0;
+  int route = -1;
+  bool cleared = false;
+  ImageRepository get repo => widget.repository;
+  @override
+  void initState() {
+    super.initState();
+    repo.addListener(changed);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (route != repo.route && !cleared) resolve();
+  }
+
+  @override
+  void didUpdateWidget(AvatarPicture old) {
+    super.didUpdateWidget(old);
+    if (old.repository != repo) {
+      old.repository.removeListener(changed);
+      repo.addListener(changed);
+    }
+    if (old.repository != repo ||
+        old.userId != widget.userId ||
+        old.url != widget.url ||
+        old.cacheOnly != widget.cacheOnly ||
+        route != repo.route) {
+      if (cleared &&
+          old.repository == repo &&
+          old.userId == widget.userId &&
+          old.url == widget.url) {
+        return;
+      }
+      cleared = false;
+      resolve();
+    }
+  }
+
+  void changed() {
+    if (repo.changedUser == null) {
+      request++;
+      cleared = true;
+      setState(() => source = null);
+    } else if (!cleared && widget.userId == repo.changedUser) {
+      setState(resolve);
+    }
+  }
+
+  void resolve() {
+    final ticket = ++request;
+    route = repo.route;
+    source = null;
+    repo
+        .resolve(
+          userId: widget.userId,
+          hint: widget.url,
+          cacheOnly: widget.cacheOnly,
+        )
+        .then((next) {
+          if (!mounted ||
+              ticket != request ||
+              next == null ||
+              !repo.current(next)) {
+            return;
+          }
+          setState(() => source = next);
+        });
+  }
+
+  @override
+  void dispose() {
+    repo.removeListener(changed);
+    if (widget.edge == 0 && source != null) {
+      imageCache.evict((
+        version: source!.version.identity,
+        edge: 0,
+        only: widget.cacheOnly,
+      ), includeLive: false);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = source;
+    if (value == null) return widget.fallback;
+    return Image(
+      image: AvatarImage(
+        repo,
+        value,
+        ProxyScope.avatarFetcher(context),
+        widget.edge,
+        cacheOnly: widget.cacheOnly,
+      ),
+      fit: widget.edge == 0 ? BoxFit.contain : BoxFit.cover,
+      gaplessPlayback: false,
+      frameBuilder: (_, child, frame, _) {
+        if (frame == null) return widget.fallback;
+        if (widget.cacheOnly) return child;
+        return _OnDisplay(
+          key: ObjectKey(value.version),
+          onPaint: () => repo.displayed(value),
+          child: child,
+        );
+      },
+      errorBuilder: (_, _, _) => widget.fallback,
+    );
+  }
+}
+
+/// ListView builds rows outside the viewport. Renew only a painted image.
+class _OnDisplay extends SingleChildRenderObjectWidget {
+  const _OnDisplay({
+    required super.key,
+    required super.child,
+    required this.onPaint,
+  });
+  final VoidCallback onPaint;
+  @override
+  RenderObject createRenderObject(BuildContext context) => _DisplayBox(onPaint);
+}
+
+class _DisplayBox extends RenderProxyBox {
+  _DisplayBox(this.callback);
+  VoidCallback? callback;
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    callback?.call();
+    callback = null;
+  }
+}

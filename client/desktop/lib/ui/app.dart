@@ -45,6 +45,7 @@ class AirimApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = model;
     return ProxyScope(
+      model: session,
       notifier: proxy,
       core: session?.core,
       child: LanguageScope(
