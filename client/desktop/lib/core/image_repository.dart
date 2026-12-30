@@ -19,6 +19,18 @@ typedef AvatarSource = ({
   AvatarVersion version,
 });
 
+/// Per-session totals for local diagnostics. No URLs, identifiers or samples.
+class AvatarStats {
+  int memoryHits = 0;
+  int diskHits = 0;
+  int downloads = 0;
+  int bytesReceived = 0;
+  int coalesced = 0;
+  int decodes = 0;
+  int displayed = 0;
+  int firstFrameMicros = 0;
+}
+
 /// The Flutter cache key holds only this opaque identity and a size. Never
 /// retain the repository, active account, URL or compressed bytes in a key.
 class AvatarVersion {
@@ -50,6 +62,7 @@ class ImageRepository extends ChangeNotifier {
     );
   }
   final AvatarStore store;
+  final stats = AvatarStats();
   final String gateway, objectOrigin;
   final int Function() _clock;
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -266,8 +279,10 @@ class ImageRepository extends ChangeNotifier {
     if (!current(source)) return null;
     final entry = await _optional(store.read(source.key, _clock()));
     if (!current(source) || entry == null) return null;
-    if ((source.version.lastUse ?? 0) < entry.$2)
+    stats.diskHits++;
+    if ((source.version.lastUse ?? 0) < entry.$2) {
       source.version.lastUse = entry.$2;
+    }
     return entry.$1;
   }
 
@@ -281,6 +296,7 @@ class ImageRepository extends ChangeNotifier {
     final route = _route;
     if (!current(source)) return null;
     if (!refresh) {
+      if (_reads.containsKey(key)) stats.coalesced++;
       final bytes = await _reads.putIfAbsent(
         key,
         () => _disk(source).whenComplete(() {
@@ -297,7 +313,10 @@ class ImageRepository extends ChangeNotifier {
       return null;
     }
     final existing = _downloads[key];
-    if (existing != null) return existing;
+    if (existing != null) {
+      stats.coalesced++;
+      return existing;
+    }
     late Future<Uint8List> task;
     task = _fetch(source, fetch, route).whenComplete(() {
       if (identical(_downloads[key], task)) _downloads.remove(key);
@@ -325,7 +344,9 @@ class ImageRepository extends ChangeNotifier {
 
     try {
       check();
+      stats.downloads++;
       final bytes = await fetch(source.url!);
+      stats.bytesReceived += bytes.length;
       check();
       if (bytes.isEmpty || bytes.length > 5 << 20) {
         throw const FormatException('Invalid image size');
@@ -373,8 +394,12 @@ class ImageRepository extends ChangeNotifier {
   }
 
   /// Called on display, never for metadata lookup, prefetch or a notification.
-  void displayed(AvatarSource source) {
+  void displayed(AvatarSource source, {int? elapsedMicros}) {
     if (!current(source)) return;
+    if (elapsedMicros != null) {
+      stats.displayed++;
+      stats.firstFrameMicros += elapsedMicros;
+    }
     final now = _clock();
     final last = source.version.lastUse;
     if (last == null || now - last >= AvatarStore.lifetime.inMilliseconds) {

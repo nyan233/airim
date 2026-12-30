@@ -57,12 +57,17 @@ void main() {
       ]);
       expect(copies.every((v) => v != null), isTrue);
       expect(hits, 1);
+      expect(repo.stats.downloads, 1);
+      expect(repo.stats.bytesReceived, bytes.length);
+      expect(repo.stats.coalesced, greaterThan(0));
       expect(await repo.usage(), (count: 1, bytes: bytes.length));
       await repo.close();
       repo = open();
       final local = await source();
       expect(local.url, isNull);
       expect(await repo.load(local, fetch, cacheOnly: true), bytes);
+      expect(repo.stats.diskHits, 1);
+      expect(repo.stats.downloads, 0);
       expect(hits, 1);
     },
   );

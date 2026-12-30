@@ -119,6 +119,10 @@ void main() {
       expect(frames[0].isCloneOf(frames[1]), isTrue);
       expect(frames[0].isCloneOf(frames[2]), isFalse);
       expect(frames[0].isCloneOf(frames[3]), isTrue);
+      expect(model.images!.stats.displayed, 4);
+      expect(model.images!.stats.firstFrameMicros, greaterThan(0));
+      expect(model.images!.stats.downloads, 0);
+      expect(model.images!.stats.decodes, lessThan(5));
       await t.runAsync(
         () => model.images!.confirm(user.Profile(id: uid, updatedAt: Int64(2))),
       );

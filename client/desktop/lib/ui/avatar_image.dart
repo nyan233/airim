@@ -34,6 +34,12 @@ class AvatarImage extends ImageProvider<AvatarKey> {
   @override
   Future<AvatarKey> obtainKey(ImageConfiguration config) {
     source.version.keys.add(key);
+    final status = imageCache.statusForKey(key);
+    if (status.pending) {
+      repository.stats.coalesced++;
+    } else if (status.tracked) {
+      repository.stats.memoryHits++;
+    }
     return SynchronousFuture(key);
   }
 
@@ -55,6 +61,7 @@ class AvatarImage extends ImageProvider<AvatarKey> {
       throw StateError('No avatar available');
     }
     final edge = key.edge;
+    repository.stats.decodes++;
     return decode(
       await ui.ImmutableBuffer.fromUint8List(bytes),
       getTargetSize: (width, height) {
@@ -98,6 +105,7 @@ class AvatarPicture extends StatefulWidget {
 
 class _AvatarPictureState extends State<AvatarPicture> {
   AvatarSource? source;
+  final _latency = Stopwatch();
   int request = 0;
   int route = -1;
   bool cleared = false;
@@ -148,6 +156,9 @@ class _AvatarPictureState extends State<AvatarPicture> {
   }
 
   void resolve() {
+    _latency
+      ..reset()
+      ..start();
     final ticket = ++request;
     final model = context.getInheritedWidgetOfExactType<ProxyScope>()?.model;
     route = repo.route;
@@ -204,7 +215,10 @@ class _AvatarPictureState extends State<AvatarPicture> {
         if (widget.cacheOnly) return child;
         return _OnDisplay(
           key: ObjectKey(value.version),
-          onPaint: () => repo.displayed(value),
+          onPaint: () {
+            _latency.stop();
+            repo.displayed(value, elapsedMicros: _latency.elapsedMicroseconds);
+          },
           child: child,
         );
       },
