@@ -38,7 +38,7 @@ type Runtime struct {
 	endpoint     string
 	objectOrigin string
 	network      networkRoute
-	onState      func(*clientpb.StateChange) error
+	onState      func(*clientpb.StateChange) (bool, error)
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -113,7 +113,11 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runtime{objectOrigin: strings.TrimSuffix(options.ObjectOrigin, "/"), calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r := &Runtime{objectOrigin: strings.TrimSuffix(options.ObjectOrigin, "/"), calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	r.onState = options.StoreState
+	if callback := options.OnState; r.onState == nil && callback != nil {
+		r.onState = func(c *clientpb.StateChange) (bool, error) { return false, callback(c) }
+	}
 	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
@@ -284,7 +288,8 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
 		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
 	})
-	if err := r.accept(state, event); err != nil {
+	taken, err := r.accept(state, event)
+	if err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -301,6 +306,17 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 		r.signalLocked()
 	}
 	r.state = proto.Clone(state).(*clientpb.RuntimeState)
+	if taken {
+		// Keep metadata for receipts/revocation. Never strip pending requests,
+		// RPC responses or events, which can share the original entry.
+		for _, chat := range r.state.Conversations {
+			for _, e := range chat.Messages {
+				if sealed := e.GetContent().GetEncrypted(); e.MsgId > 0 && sealed != nil {
+					sealed.Envelopes = nil
+				}
+			}
+		}
+	}
 	r.emitLocked(event)
 	return nil
 }

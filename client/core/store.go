@@ -26,15 +26,18 @@ type RuntimeOptions struct {
 	// to the server. Return an error to reject a transition. The callback
 	// owns its copy and must not re-enter operations on this runtime.
 	OnState func(*clientpb.StateChange) error
+	// StoreState replaces OnState for hosts that keep received envelopes
+	// separately. Return true only after taking durable ownership of them.
+	StoreState func(*clientpb.StateChange) (tookEnvelopes bool, err error)
 }
 
-func (r *Runtime) accept(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) error {
+func (r *Runtime) accept(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) (bool, error) {
 	if r.onState == nil {
-		return nil
+		return false, nil
 	}
-	change := &clientpb.StateChange{State: state, Event: event}
-	if err := r.onState(proto.CloneOf(change)); err != nil {
-		return fmt.Errorf("host rejected client state: %w", err)
+	taken, err := r.onState(proto.CloneOf(&clientpb.StateChange{State: state, Event: event}))
+	if err != nil {
+		return false, fmt.Errorf("host rejected client state: %w", err)
 	}
-	return nil
+	return taken, nil
 }

@@ -16,6 +16,43 @@ func deniedSend() error {
 	return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_FORBIDDEN), Message: "sending to this user is not allowed"})
 }
 
+func TestHostTakesOnlyCommittedEnvelopes(t *testing.T) {
+	state := &clientpb.RuntimeState{Session: testSession(), DeviceInstanceId: "fixture"}
+	var saved *clientpb.StateChange
+	var fail bool
+	r, err := newRuntime(nil, &RuntimeOptions{Initial: state, StoreState: func(c *clientpb.StateChange) (bool, error) {
+		if fail {
+			return false, io.ErrShortWrite
+		}
+		saved = c
+		return true, nil
+	}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	sealed := &messagepb.MessageContent{Body: &messagepb.MessageContent_Encrypted{Encrypted: &messagepb.EncryptedContent{
+		Protocol: "sealed", Envelopes: []*messagepb.DeviceEnvelope{{DeviceId: "phone", Ciphertext: []byte("opaque")}},
+	}}}
+	entry := &messagepb.Entry{MsgId: 1, Content: sealed, Kind: messagepb.Kind_KIND_ENCRYPTED}
+	state.Conversations = []*clientpb.ConversationState{{PeerId: 7, Cursor: 1, Messages: []*messagepb.Entry{entry}}}
+	state.PendingSends = []*clientpb.PendingSend{{Content: sealed}}
+	fail = true
+	if !errors.Is(r.commit(state), io.ErrShortWrite) || len(r.Snapshot().Conversations) != 0 {
+		t.Fatal("failed host transaction advanced the snapshot")
+	}
+	fail = false
+	if err := r.commit(state); err != nil {
+		t.Fatal(err)
+	}
+	local := r.Snapshot()
+	body := local.Conversations[0].Messages[0].Content.GetEncrypted()
+	if body.GetProtocol() != "sealed" || len(body.Envelopes) != 0 ||
+		!proto.Equal(saved.State, state) || !proto.Equal(local.PendingSends[0].Content, sealed) || len(sealed.GetEncrypted().Envelopes) != 1 {
+		t.Fatal("changed original request, metadata, or host copy")
+	}
+}
+
 func TestReplayDenialStopsQueueAndPublishesTypedEvent(t *testing.T) {
 	ctx := t.Context()
 	attempts := 0

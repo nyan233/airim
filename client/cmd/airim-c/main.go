@@ -46,7 +46,7 @@ func AirimOpen(gatewayURL, statePath *C.char, handle *C.uint64_t, output **C.uin
 }
 
 var tickets atomic.Uint64
-var pending sync.Map // ticket -> chan bool
+var pending sync.Map // ticket -> chan int
 
 //export AirimAckState
 func AirimAckState(ticket C.uint64_t, accepted C.int) C.int {
@@ -54,28 +54,30 @@ func AirimAckState(ticket C.uint64_t, accepted C.int) C.int {
 	if !ok {
 		return -1
 	}
-	ch.(chan bool) <- accepted != 0
+	ch.(chan int) <- int(accepted)
 	return 0
 }
 
-func notifyHost(callback C.AirimStateCallback, tag C.uintptr_t, change *clientpb.StateChange) error {
+func notifyHost(callback C.AirimStateCallback, tag C.uintptr_t, change *clientpb.StateChange) (bool, error) {
 	bytes, err := proto.Marshal(change)
 	if err != nil {
-		return err
+		return false, err
 	}
 	id := tickets.Add(1)
-	ack := make(chan bool, 1)
+	ack := make(chan int, 1)
 	pending.Store(id, ack)
 	defer pending.Delete(id)
 	C.airimNotify(callback, tag, C.uint64_t(id), (*C.uint8_t)(C.CBytes(bytes)), C.size_t(len(bytes)))
 	select {
 	case accepted := <-ack:
-		if !accepted {
-			return errors.New("state not accepted by host")
+		if accepted == 0 {
+			return false, errors.New("state not accepted by host")
 		}
-		return nil
+		// 1 retains the original snapshot contract. 2 additionally confirms
+		// that the host took ownership of private message envelopes.
+		return accepted == 2, nil
 	case <-time.After(30 * time.Second):
-		return errors.New("host state acknowledgement timed out")
+		return false, errors.New("host state acknowledgement timed out")
 	}
 }
 
@@ -132,7 +134,7 @@ func openWithOptions(opts *core.RuntimeOptions, gatewayURL, proxyAddress *C.char
 		}
 	}
 	if callback != nil {
-		opts.OnState = func(change *clientpb.StateChange) error { return notifyHost(callback, tag, change) }
+		opts.StoreState = func(change *clientpb.StateChange) (bool, error) { return notifyHost(callback, tag, change) }
 	}
 	client, err := binding.Open(C.GoString(gatewayURL), opts)
 	if err != nil {
