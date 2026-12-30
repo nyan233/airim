@@ -31,7 +31,7 @@ void main() {
       expect(bindings.keys, unorderedEquals([42, 43]));
       expect(bindings[42]!.key, 'a');
       expect(await store.usage(start), (count: 1, bytes: 3));
-      expect(await store.read('a', start + ttl - 1), bytes);
+      expect((await store.read('a', start + ttl - 1))?.$1, bytes);
       expect(await store.read('a', start + ttl), isNull);
       expect(await store.usage(start + ttl), (count: 0, bytes: 0));
     },
@@ -46,7 +46,7 @@ void main() {
       }
       await store.touch({'a': start + ttl - 1});
       await store.prune(start + ttl);
-      expect(await store.read('a', start + ttl), bytes);
+      expect((await store.read('a', start + ttl))?.$1, bytes);
       expect(await store.read('b', start), isNull);
       await store.clear();
       expect(await store.read('a', start), isNull);

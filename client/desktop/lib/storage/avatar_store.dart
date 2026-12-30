@@ -59,7 +59,8 @@ class AvatarStore {
   Future<Map<int, AvatarBinding>> lookup(List<int> ids) => _ask('lookup', ids);
   Future<void> bind(int id, AvatarBinding binding) =>
       _ask('bind', (id, binding));
-  Future<Uint8List?> read(String key, int now) => _ask('read', (key, now));
+  Future<(Uint8List, int)?> read(String key, int now) =>
+      _ask('read', (key, now));
   Future<void> put(String key, Uint8List bytes, int now) =>
       _ask('put', (key, bytes, now));
   Future<void> remove(String key) => _ask('remove', key);
@@ -83,7 +84,7 @@ class AvatarStore {
     try {
       (await port).send((done.sendPort, 'close', null));
       await done.first;
-    } on FileSystemException {
+    } on Exception {
       // A failed open created no worker.
     } finally {
       done.close();
@@ -192,7 +193,7 @@ Object? _execute(Database db, String op, Object? arg) {
       final data = row['encoded_bytes'] as Uint8List;
       if (data.length == row['byte_length'] &&
           sha256.convert(data).toString() == row['content_sha256']) {
-        return data;
+        return (data, row['last_used_at'] as int);
       }
       db.execute('DELETE FROM avatar_image WHERE preview_key=?', [key]);
     case 'put':
