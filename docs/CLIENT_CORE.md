@@ -136,7 +136,7 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 
 ## 媒体本地接口
 
-关于通讯录头像在私聊、群消息和成员列表中的复用，参见[客户端图片缓存架构提案](CLIENT_IMAGE_CACHE.md)。方案区分个人公开头像、成员可见的群头像和按消息授权的附件，并说明重启、切换账号和清理缓存时的行为。
+Flutter 通过[客户端图片缓存](CLIENT_IMAGE_CACHE.md)在通讯录、私聊、群消息和成员列表之间复用个人头像。个人公开头像按账号和设备保存，连续 15 天未使用后过期。群自身头像和聊天附件保留各自的访问规则。
 
 `runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心通过 `user/ApplyAvatarUpload` 获取 `media` 预留的头像 ID、写入凭证和加密参数，在本地加密后向 `storage` 发起 PUT。成功后调用 `user/SetAvatar` 提交 `avatar_file_id`，更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，文件请求不携带会话令牌，不跟随重定向。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG，GIF 保留全部原始帧。资料中的 `avatar_url` 指向公开的静态 JPEG 缩略图。带 `avatar_user_id` 和 `resource_id` 访问 `media/Get` 可取得当前头像原件的下载及解密参数。
 
