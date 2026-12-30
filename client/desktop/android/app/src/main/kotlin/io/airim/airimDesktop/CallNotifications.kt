@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.view.View
 import android.widget.RemoteViews
@@ -49,6 +50,12 @@ class CallMediaService : Service() {
 
 class CallNotifications(private val app: Context) {
     private val manager = app.getSystemService(NotificationManager::class.java)
+    // HyperOS folds custom RemoteViews before they reach the heads-up
+    // presenter, even on a high-importance channel. Keep the same channel,
+    // permissions and action intents, but let SystemUI render the invitation.
+    private val systemInvitation = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+        Build.BRAND.equals("Redmi", ignoreCase = true) ||
+        Build.BRAND.equals("POCO", ignoreCase = true)
     private val lock = app.getSystemService(KeyguardManager::class.java)
     private fun locked() = lock.isKeyguardLocked ||
         !app.getSystemService(PowerManager::class.java).isInteractive
@@ -206,6 +213,9 @@ class CallNotifications(private val app: Context) {
                 person, action("hangup")).setIsVideo(video))
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setOngoing(true)
+        } else if (stage == "incoming" && systemInvitation) {
+            builder.addAction(R.drawable.ic_call_reject, actions.getValue("reject").first(), action("reject"))
+                .addAction(R.drawable.ic_call_answer, actions.getValue("answer").first(), action("answer"))
         } else if (stage == "incoming") {
             val reject = action("reject")
             val answer = action("answer")
