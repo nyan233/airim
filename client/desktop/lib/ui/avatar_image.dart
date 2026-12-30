@@ -106,6 +106,9 @@ class AvatarPicture extends StatefulWidget {
 class _AvatarPictureState extends State<AvatarPicture> {
   AvatarSource? source;
   final _latency = Stopwatch();
+  Timer? _initials;
+  Widget get _waiting =>
+      _initials?.isActive == true ? const SizedBox.shrink() : widget.fallback;
   int request = 0;
   int route = -1;
   bool cleared = false;
@@ -149,6 +152,7 @@ class _AvatarPictureState extends State<AvatarPicture> {
     if (repo.changedUser == null) {
       request++;
       cleared = true;
+      _initials?.cancel();
       setState(() => source = null);
     } else if (!cleared && widget.userId == repo.changedUser) {
       setState(resolve);
@@ -160,6 +164,15 @@ class _AvatarPictureState extends State<AvatarPicture> {
       ..reset()
       ..start();
     final ticket = ++request;
+    // A disk or decoded hit usually arrives within a frame. Avoid building
+    // and rasterizing a temporary text avatar for every row during scrolling.
+    _initials?.cancel();
+    if (widget.edge > 0 && !widget.cacheOnly) {
+      _initials = Timer(
+        const Duration(milliseconds: 160),
+        () => setState(() {}),
+      );
+    }
     final model = context.getInheritedWidgetOfExactType<ProxyScope>()?.model;
     route = repo.route;
     source = null;
@@ -173,18 +186,16 @@ class _AvatarPictureState extends State<AvatarPicture> {
           cacheOnly: widget.cacheOnly,
         )
         .then((next) {
-          if (!mounted ||
-              ticket != request ||
-              next == null ||
-              !repo.current(next)) {
-            return;
-          }
-          setState(() => source = next);
+          if (!mounted || ticket != request) return;
+          final available = next != null && repo.current(next);
+          if (!available) _initials?.cancel();
+          setState(() => source = available ? next : null);
         });
   }
 
   @override
   void dispose() {
+    _initials?.cancel();
     repo.removeListener(changed);
     if (widget.edge == 0 && source != null) {
       imageCache.evict((
@@ -199,7 +210,7 @@ class _AvatarPictureState extends State<AvatarPicture> {
   @override
   Widget build(BuildContext context) {
     final value = source;
-    if (value == null) return widget.fallback;
+    if (value == null) return _waiting;
     return Image(
       image: AvatarImage(
         repo,
@@ -211,7 +222,8 @@ class _AvatarPictureState extends State<AvatarPicture> {
       fit: widget.edge == 0 ? BoxFit.contain : BoxFit.cover,
       gaplessPlayback: false,
       frameBuilder: (_, child, frame, _) {
-        if (frame == null) return widget.fallback;
+        if (frame == null) return _waiting;
+        _initials?.cancel();
         if (widget.cacheOnly) return child;
         return _OnDisplay(
           key: ObjectKey(value.version),
@@ -222,7 +234,10 @@ class _AvatarPictureState extends State<AvatarPicture> {
           child: child,
         );
       },
-      errorBuilder: (_, _, _) => widget.fallback,
+      errorBuilder: (_, _, _) {
+        _initials?.cancel();
+        return widget.fallback;
+      },
     );
   }
 }

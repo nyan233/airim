@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_desktop/core/image_repository.dart';
+import 'package:airim_desktop/storage/avatar_store.dart';
 import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/user/api.pb.dart' as user;
 import 'package:airim_desktop/ui/avatar_image.dart';
@@ -13,7 +16,53 @@ import 'package:material_ui/material_ui.dart';
 
 import 'widget_test.dart' show FakeCore, TestSecrets;
 
+class _PendingBindings extends AvatarStore {
+  _PendingBindings()
+    : super(() async => throw StateError('Unexpected disk access'));
+  final waiting = Completer<Map<int, AvatarBinding>>();
+
+  @override
+  Future<void> prune(int now) async {}
+
+  @override
+  Future<Map<int, AvatarBinding>> lookup(List<int> ids) => waiting.future;
+}
+
 void main() {
+  testWidgets(
+    'Skip transient initials on a fast lookup, keep them for slow and missing avatars',
+    (t) async {
+      final store = _PendingBindings();
+      final repo = ImageRepository(store, 'https://im.example.test');
+      addTearDown(repo.close);
+      Widget picture(int id) => MaterialApp(
+        home: Center(
+          child: SizedBox.square(
+            dimension: 44,
+            child: AvatarPicture(
+              repository: repo,
+              userId: id,
+              url: null,
+              edge: 128,
+              fallback: const Text('A'),
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(picture(42));
+      expect(find.text('A'), findsNothing);
+      await t.pump(const Duration(milliseconds: 250));
+      expect(find.text('A'), findsOneWidget);
+      await t.pumpWidget(picture(43));
+      store.waiting.complete({});
+      await t.pump();
+      await t.pump();
+      expect(find.text('A'), findsOneWidget);
+      expect(repo.stats.downloads, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'Roster, contact and large photo resolve offline and follow the same user',
     (t) async {
