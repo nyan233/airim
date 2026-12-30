@@ -301,7 +301,7 @@ function submitMembers() {
         v-if="chat.unread"
         class="setting"
         @click="
-          live?.readGroup(
+          live?.read(
             chat,
             chat.messages.flatMap((m) => (m.remoteId ? [m.remoteId] : [])),
             true,

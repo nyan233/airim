@@ -107,10 +107,6 @@ const mentions = computed(() => props.chat.messages.filter((m) => m.mentionMe &&
 let readTimer: ReturnType<typeof setTimeout>
 function markVisible() {
   clearTimeout(readTimer)
-  if (!props.chat.groupId) {
-    if (atLatest()) void live?.read(props.chat)
-    return
-  }
   readTimer = setTimeout(() => {
     if (
       !live ||
@@ -118,6 +114,7 @@ function markVisible() {
       props.covered ||
       menuId.value ||
       !feed.value ||
+      props.covered ||
       document.hidden ||
       !document.hasFocus() ||
       document.querySelector('dialog[open]')
@@ -125,14 +122,14 @@ function markVisible() {
       return
     const box = feed.value.getBoundingClientRect()
     const visible = props.chat.messages.flatMap((m) => {
-      if (!m.remoteId || !m.unread) return []
+      if (!m.remoteId || !m.unread || m.encrypted) return []
       const r = document.getElementById('msg-' + m.id)?.getBoundingClientRect()
       if (!r) return []
       return Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) >= Math.min(r.height, box.height) * 0.6
         ? [m.remoteId]
         : []
     })
-    void live.readGroup(props.chat, visible)
+    void live.read(props.chat, visible)
   }, 250)
 }
 watch(

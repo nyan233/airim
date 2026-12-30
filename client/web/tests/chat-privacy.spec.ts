@@ -102,6 +102,39 @@ test('私聊继承账号默认值，关闭单项后可恢复，网页端不会�
   expect(sent).toEqual([])
 })
 
+test('手机专收的密文保留已读缺口，Web 仅上报后续可见文字', async ({ page }) => {
+  const reads: object[] = []
+  const messages = [
+    { msg_id: 41, sender_id: 9, kind: 8, sent_at_ms: Date.now() },
+    { msg_id: 42, sender_id: 9, kind: 1, sent_at_ms: Date.now(), content: { text: { text: '后续文字' } } },
+  ]
+  await page.routeWebSocket('**/*', () => {})
+  await page.route('**/api/**', (route) => {
+    const req = route.request()
+    const reply = (json: object) => route.fulfill({ json })
+    switch (req.url().split('/').pop()) {
+      case 'Login': return reply(session())
+      case 'ListConversations': return reply({ conversations: [{ id: 1, peer_id: 9, latest_msg_id: 42 }] })
+      case 'GetProfile': return reply({ profile: { id: 9, name: '测试好友' } })
+      case 'Sync': return reply({ messages: req.postDataJSON().after ? [] : messages, cursor: 42 })
+      case 'ConfirmSync': return reply({ synced_through: 42 })
+      case 'GetReadState': return reply({ own: { read_through: 40 } })
+      case 'MarkRead':
+        reads.push(req.postDataJSON())
+        return reply({ own: { read_through: 40, extra: [{ first: 42, last: 42 }] } })
+      default: return reply({})
+    }
+  })
+  await page.goto('/')
+  await page.getByLabel('账号', { exact: true }).fill('web_test')
+  await page.getByLabel('密码', { exact: true }).fill(randomBytes(16).toString('hex'))
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.locator('.chat-item').first().click()
+  await expect(page.getByRole('log')).toContainText('私密消息，请在接收设备查看')
+  await expect.poll(() => reads).toEqual([{ peer_id: 9, ranges: [{ first: 42, last: 42 }] }])
+  await expect(page.locator('.chat-item .unread').first()).toHaveText('1')
+})
+
 test('同一分钟按消息区分私密、已发送和已读，撤回与收到的消息不显示发送回执', async ({ page }) => {
   const sent_at_ms = Math.floor(Date.now() / 60000) * 60000
   const messages = [1, 2, 3, 4, 5, 6].map((msg_id) => ({

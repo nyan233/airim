@@ -835,27 +835,13 @@ export class LiveSession {
       this.report(e)
     }
   }
-  async readGroup(c: Chat, ids: bigint[], all = false) {
-    if (!c.groupId || !ids.length) return
+  async read(c: Chat, ids: bigint[], all = false) {
+    if (!ids.length) return
     try {
-      await this.core.markGroupRead(c.groupId, ids, all)
+      await this.core.markVisibleRead(target(c), ids, all)
       this.refresh()
-    } catch (e) {
-      this.report(e)
-    }
-  }
-  async read(c: Chat) {
-    if (c.groupId) return
-    const last = c.messages.findLast((m) => m.remoteId)?.remoteId
-    if (!last || !c.unread || last <= (c.localRead ?? 0n)) return
-    const before = c.localRead
-    c.localRead = last
-    c.unread = 0
-    try {
-      await this.core.rpc(msg.message.method.markRead, { ...target(c), readThrough: last })
       this.notifications.changed()
     } catch (e) {
-      if (c.localRead === last) c.localRead = before
       this.report(e)
       this.refresh()
     }

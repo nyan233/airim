@@ -10,6 +10,7 @@ export function timeLabel(ms: number) {
   return date.getMonth() + 1 + '月' + date.getDate() + '日'
 }
 export function body(entry: Entry | PendingSend) {
+  if (entry.kind === Kind.ENCRYPTED) return '[私密消息，请在接收设备查看]'
   const payload = entry.content?.body
   switch (payload?.case) {
     case 'text':
@@ -91,7 +92,7 @@ export function reconcile(
     attachMedia(row, entry)
     if (recalled) row.saved = false
     row.unread =
-      from !== 'me' && !recalled && entry.msgId > (chat.localRead ?? 0n) && !read(source?.ownRead, entry.msgId)
+      from !== 'me' && !recalled && !read(source?.ownRead, entry.msgId)
     if (row.unread) unread++
     rows.push(row)
     if (from === 'me') {

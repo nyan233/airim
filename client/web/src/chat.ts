@@ -111,7 +111,6 @@ export interface Chat {
   draftRevision?: number
   opened?: boolean
   greeting?: boolean
-  localRead?: bigint
 }
 
 let sequence = 0

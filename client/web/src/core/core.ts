@@ -643,10 +643,23 @@ export class Core {
     })
   }
 
-  markGroupRead(groupId: string, ids: bigint[], all = false) {
+  markVisibleRead(target: Target, ids: bigint[], all = false) {
     return this.serial(async () => {
-      const chat = this.state.conversations.find((c) => c.groupId === groupId)
+      const chat = this.state.conversations.find((c) =>
+        target.groupId ? c.groupId === target.groupId : !c.groupId && c.peerId === target.peerId,
+      )
       if (!chat || !ids.length) return
+      // A later readable message must never acknowledge an earlier private
+      // placeholder. Only groups offer an explicit "read all" action.
+      if (!target.groupId) {
+        all = false
+        const visible = new Set(ids)
+        ids = chat.messages.flatMap((m) =>
+          visible.has(m.msgId) && !m.revokedAtMs && m.kind !== Kind.ENCRYPTED &&
+          m.content?.body.case && m.content.body.case !== 'encrypted' ? [m.msgId] : [],
+        )
+        if (!ids.length) return
+      }
       const ranges: { first: bigint; last: bigint }[] = []
       for (const id of ids) {
         const last = ranges.at(-1)
@@ -655,7 +668,7 @@ export class Core {
       }
       for (let offset = 0; offset < ranges.length; offset += 100) {
         const { own } = await this.rpc(message.method.markRead, {
-          groupId,
+          ...target,
           ...(all ? { readThrough: ids[ids.length - 1] } : { ranges: ranges.slice(offset, offset + 100) }),
         })
         if (own) chat.ownRead = own

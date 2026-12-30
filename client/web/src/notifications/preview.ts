@@ -59,8 +59,7 @@ export function preview(
   let arrival: Entry | undefined
   let count = 0
   for (const m of data.messages) {
-    if (m.senderId === owner || m.revokedAtMs || m.msgId <= (chat.localRead ?? 0n) ||
-        read(data.ownRead, m.msgId)) continue
+    if (m.senderId === owner || m.revokedAtMs || read(data.ownRead, m.msgId)) continue
     count++
     if (m.kind === Kind.ENCRYPTED || m.content?.body.case === 'encrypted') continue
     latest = m
