@@ -50,7 +50,8 @@ extension ErrorMessages on AppLocalizations {
         ClientIssue.privateRetryChanged => privateRetryChanged,
         ClientIssue.chooseValidDevices => chooseValidDevices,
         ClientIssue.verifyAgain => verifyAgain,
-        ClientIssue.privateOffline => privateOffline,
+        ClientIssue.noRecipients => noDeviceKeys,
+        ClientIssue.privateTooLarge => privateTooLarge,
         ClientIssue.unsupportedProtocol => unsupportedProtocol,
         ClientIssue.keyStorageFailed => keyStorageFailed,
         ClientIssue.chooseOtherFriend => chooseOtherFriend,
@@ -158,7 +159,7 @@ extension ErrorMessages on AppLocalizations {
         keys.ErrorCode.KEY_FORBIDDEN => keyDenied,
         keys.ErrorCode.KEY_NOT_FOUND => keyMissing,
         keys.ErrorCode.KEY_VERSION_CONFLICT => keyChanged,
-        keys.ErrorCode.KEY_RECIPIENT_OFFLINE => deviceOfflineError,
+        keys.ErrorCode.KEY_RECIPIENT_OFFLINE => privateOffline,
         _ => unknown,
       },
       'bot' => switch (bot.ErrorCode.valueOf(error.code)) {

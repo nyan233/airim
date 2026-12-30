@@ -702,12 +702,9 @@ class _ConversationPaneState extends State<ConversationPane> {
             activeDraft._mention != null) {
           return false;
         }
-        activeDraft._retry = (
-          text: text,
-          devices: devices,
-          mention: fingerprint,
-          id: id,
-        );
+        activeDraft._retry = error == ClientIssue.checkDevice
+            ? null
+            : (text: text, devices: devices, mention: fingerprint, id: id);
         activeDraft._mention = mention;
         if (parts == null) {
           activeDraft.text = text;
@@ -1067,6 +1064,22 @@ class _ConversationPaneState extends State<ConversationPane> {
                       ],
                     ),
             ),
+            if (direct &&
+                privateSend &&
+                selectedDevices.isEmpty &&
+                privacyReady)
+              TextButton(
+                onPressed: settings,
+                style: TextButton.styleFrom(
+                  foregroundColor: context.air.secondary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: Text(
+                  context.l10n.privateScopeHint,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
             if (direct && privacyFailed)
               TextButton.icon(
                 onPressed: () => setState(() {

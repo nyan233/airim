@@ -86,7 +86,7 @@ class Fixture implements ClientCore, PrivateStorage {
           protocol: resource == null && !link
               ? 'airim-sealed-text-v1'
               : 'airim-sealed-media-v1',
-          resourceIds: [if (resource != null) resource],
+          resourceIds: [?resource],
           envelopes: [
             msg.DeviceEnvelope(
               deviceId: 'phone',

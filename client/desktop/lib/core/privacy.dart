@@ -10,6 +10,7 @@ import '../generated/key/api.pb.dart' as k;
 import '../generated/message/api.pb.dart' as m;
 import '../storage/private_storage.dart';
 import 'private_vault.dart';
+import 'recipient_cache.dart';
 import 'client_issue.dart';
 import 'native_core.dart';
 import 'secret_store.dart';
@@ -40,7 +41,7 @@ class PrivacyController {
 
   final Map<String, String> cleartext = {};
   final Map<String, DecryptionFailure> failures = {};
-  final Map<String, List<k.Bundle>> peers = {};
+  RecipientCache? _recipients;
   String fingerprint(k.Bundle b) =>
       b.fingerprint.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
   String deviceKey(k.Bundle b) => '${b.userId}/${b.deviceId}';
@@ -198,24 +199,59 @@ class PrivacyController {
     ready = true;
   }
 
-  Future<List<k.Bundle>> devices(RuntimeState state, Int64 peer) async {
+  // Settings always ask for current presence. Sends can reuse the last
+  // complete, verified device list for this friendship.
+  Future<List<k.Bundle>> devices(
+    RuntimeState state,
+    Int64 peer, {
+    bool refresh = true,
+  }) async {
     await initialize(state);
     final generation = _generation;
     final vault = _vault!;
-    final list = (await bundles(state, peer)).where((b) => !b.revoked).toList();
-    for (final b in list) {
-      await core.invoke(
-        'local/VerifyBundle',
-        VerifyBundleRequest(bundle: b, userId: peer, deviceId: b.deviceId),
-      );
-      final name = deviceKey(b);
-      if (await vault.loadPin(name) == null) {
-        await vault.savePin(name, (seen: fingerprint(b), verified: null));
-      }
-    }
+    final version =
+        state.contacts
+            .where((c) => c.peerId == peer)
+            .firstOrNull
+            ?.applicationVersion ??
+        Int64.ZERO;
+    final cache = _recipients ??= RecipientCache(vault);
+    final list = await cache.get(
+      peer,
+      '$version',
+      refresh: refresh,
+      fetch: () async =>
+          (await bundles(state, peer)).where((b) => !b.revoked).toList(),
+      verify: (b) async {
+        _check(generation);
+        await core.invoke(
+          'local/VerifyBundle',
+          VerifyBundleRequest(bundle: b, userId: peer, deviceId: b.deviceId),
+        );
+        final name = deviceKey(b);
+        if (await vault.loadPin(name) == null) {
+          await vault.savePin(name, (seen: fingerprint(b), verified: null));
+        }
+      },
+    );
     _check(generation);
-    peers['$peer'] = list;
     return list;
+  }
+
+  Future<void> forgetDevices(Int64 peer) async {
+    await _recipients?.forget(peer);
+  }
+
+  // Prefetch may race contact sync, a new login or a transient network error.
+  // A miss is retried on demand and must never undo accepting a contact.
+  Future<void> warm(
+    RuntimeState state,
+    Int64 peer, {
+    bool refresh = false,
+  }) async {
+    try {
+      await devices(state, peer, refresh: refresh);
+    } catch (_) {}
   }
 
   Future<void> trust(k.Bundle b, bool checked) async {
@@ -229,26 +265,22 @@ class PrivacyController {
     ));
   }
 
-  // An empty selection in private mode means automatic delivery to online
-  // devices. Never widen an explicit selection if a device goes offline.
+  // An explicit selection is all-or-nothing, even after an attachment upload.
   Future<List<k.Bundle>> recipientsFor(
     RuntimeState state,
     Int64 peer,
     Set<String> selected,
   ) async {
-    final choices = await devices(state, peer);
+    final choices = await devices(state, peer, refresh: false);
     final recipients = choices
-        .where(
-          (b) => selected.isEmpty ? b.online : selected.contains(b.deviceId),
-        )
+        .where((b) => selected.isEmpty || selected.contains(b.deviceId))
         .toList();
     if (selected.isNotEmpty && recipients.length != selected.length) {
       throw ClientIssue.chooseValidDevices;
     }
     if (recipients.any(changed)) throw ClientIssue.verifyAgain;
-    if (recipients.isEmpty || recipients.any((b) => !b.online)) {
-      throw ClientIssue.privateOffline;
-    }
+    if (recipients.isEmpty) throw ClientIssue.noRecipients;
+    if (recipients.length >= 32) throw ClientIssue.privateTooLarge;
     return recipients;
   }
 
@@ -260,6 +292,7 @@ class PrivacyController {
     Set<String> selected, {
     List<String> resourceIds = const [],
     bool mediaPayload = false,
+    Map<String, Int64>? expectedVersions,
   }) async {
     await initialize(state);
     final generation = _generation;
@@ -295,7 +328,14 @@ class PrivacyController {
     if (cached != null) return original(cached);
     final recipients = await recipientsFor(state, peer, selected);
     _check(generation);
+    if (expectedVersions != null &&
+        recipients.any((b) => expectedVersions[b.deviceId] != b.version)) {
+      throw ClientIssue.checkDevice;
+    }
     final all = [local!, ...recipients];
+    if (utf8.encode(text).length * all.length >= 12 * 1024) {
+      throw ClientIssue.privateTooLarge;
+    }
     final sealed = SealedText.fromBuffer(
       await core.invoke(
         'local/SealText',
@@ -331,6 +371,9 @@ class PrivacyController {
       ),
     );
     _check(generation);
+    if (request.content.writeToBuffer().length > 12 * 1024) {
+      throw ClientIssue.privateTooLarge;
+    }
     final stored = await _db.privateQuery(
       FindSeal(scope, peer.toInt(), id, (
         input: inputHash,
@@ -500,6 +543,6 @@ class PrivacyController {
     _record = {};
     cleartext.clear();
     failures.clear();
-    peers.clear();
+    _recipients = null;
   }
 }

@@ -266,8 +266,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                             onChanged:
                                 busy ||
                                     (!selected.contains(device.deviceId) &&
-                                        (!device.online ||
-                                            m.privacy.changed(device)))
+                                        m.privacy.changed(device))
                                 ? null
                                 : (v) => setState(() {
                                     if (v == true) {
@@ -326,10 +325,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                       selected.isEmpty ||
                       !selected.every(
                         (id) => devices.any(
-                          (d) =>
-                              d.deviceId == id &&
-                              d.online &&
-                              !m.privacy.changed(d),
+                          (d) => d.deviceId == id && !m.privacy.changed(d),
                         ),
                       )
                   ? null

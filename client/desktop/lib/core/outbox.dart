@@ -153,6 +153,7 @@ class ChatOutbox {
     Set<String>? devices,
   }) {
     Set<String>? recipients = devices == null ? null : {...devices};
+    Map<String, Int64>? versions;
     final revision = _model.media.cache.version(CacheKind.image);
     enqueue(
       chat,
@@ -174,6 +175,9 @@ class ChatOutbox {
             selection,
           );
           recipients = {for (final device in list) device.deviceId};
+          versions ??= {
+            for (final device in list) device.deviceId: device.version,
+          };
         } else if (job.target.groupId.isEmpty) {
           await _model.ensureRegularUpload(job.target);
         }
@@ -225,7 +229,13 @@ class ChatOutbox {
         job.image ??= await media.retainImage(job.upload!, revision);
         stage(job, SendStage.sending);
         _releaseUpload(job);
-        await _model.sendAttachment(job.target, attachment, job.id, recipients);
+        await _model.sendAttachment(
+          job.target,
+          attachment,
+          job.id,
+          recipients,
+          expectedVersions: versions,
+        );
       },
       file: file,
       cover: cover,
