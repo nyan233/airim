@@ -103,6 +103,14 @@ Future<void> showNotificationSettings(BuildContext context, ChatModel m) async {
                   value: settings.paused,
                   onChanged: n.pause,
                 ),
+                if (host.isAndroid)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.notifyHideCaller),
+                    subtitle: Text(l.notifyHideCallerHint, style: hint),
+                    value: settings.hideCaller,
+                    onChanged: n.hideCaller,
+                  ),
                 if (!host.isAndroid && (Platform.isWindows || Platform.isMacOS))
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

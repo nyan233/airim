@@ -190,9 +190,10 @@ class ChatModel extends ChangeNotifier {
     this.core, {
     SecretStore? secretStore,
     CallSettings? callSettings,
+    CallController? callController,
     this.notifications,
   }) {
-    calls = CallController(core, settings: callSettings);
+    calls = callController ?? CallController(core, settings: callSettings);
     var covered = false;
     calls.addListener(() {
       final wasCovered = covered;
@@ -1444,6 +1445,7 @@ class ChatModel extends ChangeNotifier {
     // Desktop window and lifecycle callbacks can report the same transition.
     if (_mode == mode) return;
     _mode = mode;
+    notifications?.callVisibilityChanged(this);
     invalidateTimeline();
     await core.invoke(
       'runtime/SetRealtimeMode',
@@ -1460,6 +1462,7 @@ class ChatModel extends ChangeNotifier {
     outbox.reset();
     privacy.clear();
     disposed = true;
+    await notifications?.detachCalls(this);
     _autoTimer.cancel();
     _refreshTimer?.cancel();
     await _events.cancel();
@@ -1473,6 +1476,7 @@ class ChatModel extends ChangeNotifier {
     outbox.reset();
     privacy.clear();
     disposed = true;
+    unawaited(notifications?.detachCalls(this));
     _autoTimer.cancel();
     _refreshTimer?.cancel();
     unawaited(_events.cancel());

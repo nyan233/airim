@@ -32,6 +32,7 @@ class PushEndpoint extends ChangeNotifier {
   String _binding = '';
   bool _registered = false;
   bool paused = false;
+  bool hideCaller = false;
   bool? _closeToTray;
   bool prompted = false;
   bool failed = false;
@@ -66,6 +67,7 @@ class PushEndpoint extends ChangeNotifier {
         // when the user had never chosen to quit on close.
         if (data['closeToTray'] is bool) _closeToTray = data['closeToTray'];
         paused = data['paused'] == true;
+        hideCaller = data['hideCaller'] == true;
       }
     } on FileSystemException {
       // New installation.
@@ -91,6 +93,7 @@ class PushEndpoint extends ChangeNotifier {
       'prompted': prompted,
       if (_closeToTray != null) 'closeToTray': _closeToTray,
       'paused': paused,
+      'hideCaller': hideCaller,
     });
     return _writing = _writing
         .then((_) async {
@@ -115,6 +118,12 @@ class PushEndpoint extends ChangeNotifier {
 
   void setResident(bool enabled) {
     _closeToTray = enabled;
+    unawaited(save());
+    _notify();
+  }
+
+  void setHideCaller(bool enabled) {
+    hideCaller = enabled;
     unawaited(save());
     _notify();
   }

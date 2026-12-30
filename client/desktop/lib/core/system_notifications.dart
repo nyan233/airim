@@ -7,13 +7,18 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 
 import '../generated/client/runtime.pb.dart';
+import '../generated/call/api.pb.dart' as rtc;
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'chat_model.dart';
+import 'calls.dart';
+import 'media_transfers.dart' show newMessageId;
 import 'notification_content.dart';
 import 'notification_platform.dart';
 import 'push_endpoint.dart';
+
+part 'call_notifications.dart';
 
 typedef OpenNotice =
     void Function(NoticeKind kind, ConversationState? conversation);
@@ -25,6 +30,7 @@ class SystemNotifications {
     Directory support, {
     required this.strings,
     required this.restore,
+    this.requiresCallConfirmation,
     required this.banner,
     this.dismissBanner,
     required this.avatar,
@@ -37,6 +43,8 @@ class SystemNotifications {
   late final PushEndpoint endpoint;
   final AppLocalizations Function() strings;
   final Future<void> Function() restore;
+  final bool Function()? requiresCallConfirmation;
+  late final _calls = _CallNotifications(this);
   final void Function(Notice n, VoidCallback tap) banner;
   final VoidCallback? dismissBanner;
   final Future<Uint8List?> Function(String url) avatar;
@@ -87,6 +95,7 @@ class SystemNotifications {
     } else if (_shown.isNotEmpty) {
       _enqueue(m, () => _reconcile(m));
     }
+    _calls.bind(m);
   }
 
   void connect(OpenNotice open) {
@@ -134,6 +143,7 @@ class SystemNotifications {
         permission: platform.allowed,
         locale: strings().localeName,
       );
+      _calls.update();
       _enqueue(m, () => _reconcile(m, discover: true));
     } catch (_) {
       endpoint.reportFailure();
@@ -144,6 +154,7 @@ class SystemNotifications {
 
   void pause(bool paused) {
     endpoint.update(pause: paused);
+    _calls.update();
     if (paused) {
       dismissBanner?.call();
       _shown.clear();
@@ -152,6 +163,20 @@ class SystemNotifications {
   }
 
   void stayResident(bool enabled) => endpoint.setResident(enabled);
+
+  void hideCaller(bool enabled) {
+    endpoint.setHideCaller(enabled);
+    _calls.update();
+  }
+
+  void callVisibilityChanged(ChatModel m) {
+    if (_current(m)) _calls.update();
+  }
+
+  Future<void> detachCalls(ChatModel m) => _calls.detach(m);
+
+  @visibleForTesting
+  Future<void> get callsDelivered => _calls.delivery;
 
   Future<void> previewAlert(ChatModel m) async {
     if (!_current(m) || endpoint.paused) return;
@@ -194,6 +219,14 @@ class SystemNotifications {
       _enqueue(m, () async {
         var chat = _find(m, key);
         if (chat == null) return;
+        final entry = chat.messages
+            .where((e) => e.msgId == event.messageId)
+            .firstOrNull;
+        if (entry != null &&
+            entry.content.hasCall() &&
+            _calls.handled(entry.content.call.callId)) {
+          return;
+        }
         if (!m.preferences.containsKey(key)) await m.loadPreferences(chat);
         if (!_current(m)) return;
         if (chat.groupId.isNotEmpty) {
@@ -414,6 +447,10 @@ class SystemNotifications {
 
   void _open(String? target) {
     if (target == null || _disposed) return;
+    if (target.startsWith('call/')) {
+      _calls.activate(target);
+      return;
+    }
     final m = _model;
     if (m == null || _navigate == null) {
       _pending = target;
@@ -425,7 +462,7 @@ class SystemNotifications {
       return;
     }
     final kind = NoticeKind.values.where((k) => k.name == parts[1]).firstOrNull;
-    if (kind == null) return;
+    if (kind == null || kind == NoticeKind.call) return;
     _enqueue(m, () async {
       await restore();
       if (kind == NoticeKind.test || !_current(m)) return;
@@ -450,11 +487,13 @@ class SystemNotifications {
   Future<void> signOut() async {
     dismissBanner?.call();
     _stoppingSession = _model?.timelineSession;
+    final detach = _calls.detach(_model);
     _model = null;
     _pending = null;
     _seen.clear();
     _shown.clear();
     await Future.wait([
+      detach,
       endpoint.unbind(),
       platform.clearAll().catchError((Object _) {}),
     ]);
@@ -462,6 +501,7 @@ class SystemNotifications {
 
   void dispose() {
     _disposed = true;
+    unawaited(_calls.detach(_model));
     endpoint.dispose();
   }
 }

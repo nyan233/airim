@@ -507,7 +507,11 @@ void main() {
       final calls = recordAndroidCalls();
       final android = _Android(directory)..allowed = true;
       Future<void> sendAll() async {
-        for (final kind in NoticeKind.values) {
+        for (final kind in [
+          NoticeKind.chat,
+          NoticeKind.contact,
+          NoticeKind.test,
+        ]) {
           await android.show(
             Notice(kind, kind.name, 'title', 'body'),
             'open/${kind.name}',
@@ -537,6 +541,40 @@ void main() {
         ..add('airim_chat');
       await sendAll();
       expect(calls, isEmpty);
+    },
+  );
+
+  test(
+    'call notifications share the channel but use scoped user actions',
+    () async {
+      final calls = recordAndroidCalls();
+      final android = _Android(directory)
+        ..ready = true
+        ..allowed = true;
+      const alert = CallAlert(
+        ref: 'call-opaque',
+        title: 'Caller',
+        body: 'Video call',
+        video: true,
+        anonymousTitle: 'AirIM',
+        hideCaller: true,
+        stage: CallStage.incoming,
+        actions: {CallAction.reject: 'Decline', CallAction.answer: 'Answer'},
+      );
+      await android.show(alert, alert.target(CallAction.open));
+      final args = calls.single.arguments;
+      expect(calls.single.method, 'showCall');
+      expect(args['channel'], Notice.androidChannel);
+      expect(args['hideCaller'], isTrue);
+      expect(args['video'], isTrue);
+      expect(args['actions']['reject'].last, alert.target(CallAction.reject));
+      expect(args['actions']['answer'].last, alert.target(CallAction.answer));
+      await android.clear(alert);
+      expect(calls.last.method, 'clearCall');
+      expect(calls.last.arguments, alert.id);
+      android.disabledChannels.add(Notice.androidChannel);
+      await android.show(alert, alert.target(CallAction.open));
+      expect(calls, hasLength(2));
     },
   );
 

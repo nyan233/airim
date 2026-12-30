@@ -14,6 +14,7 @@ class NotificationPlatform {
   final Directory support;
   NotificationPlatform(this.support);
   bool get isAndroid => Platform.isAndroid;
+  bool get supportsCalls => isAndroid || Platform.isWindows;
   bool ready = false;
   bool allowed = false;
   bool? batteryExempt;
@@ -64,7 +65,11 @@ class NotificationPlatform {
         macOS: apple,
         windows: windows,
       ),
-      onDidReceiveNotificationResponse: (response) => open(response.payload),
+      onDidReceiveNotificationResponse: (response) => open(
+        response.actionId?.startsWith('call/') == true
+            ? response.actionId
+            : response.payload,
+      ),
     );
     if (initialized != true) return;
     if (isAndroid) {
@@ -172,8 +177,11 @@ class NotificationPlatform {
   Future<List<ActiveNotification>> active() async =>
       ready ? _plugin.getActiveNotifications() : const [];
 
-  bool matches(ActiveNotification a, Notice n) =>
-      Platform.isAndroid ? a.tag == n.ref : a.id == n.id || a.groupKey == n.ref;
+  bool matches(ActiveNotification a, Notice n) => n is CallAlert
+      ? a.id == n.id
+      : isAndroid
+      ? a.tag == n.ref
+      : a.id == n.id || a.groupKey == n.ref;
 
   Future<void> _clearRemote(Notice n) async {
     if ((Platform.isMacOS || Platform.isIOS) && n.kind == NoticeKind.chat) {
@@ -183,6 +191,10 @@ class NotificationPlatform {
 
   Future<void> clear(Notice n) async {
     if (!ready) return;
+    if (isAndroid && n is CallAlert) {
+      await _channel.invokeMethod<void>('clearCall', n.id);
+      return;
+    }
     await _plugin.cancel(id: Platform.isAndroid ? 0 : n.id, tag: n.ref);
     await _clearRemote(n);
     if (!Platform.isAndroid) {
@@ -212,8 +224,31 @@ class NotificationPlatform {
     bool silent = false,
     Uint8List? avatar,
   }) async {
-    if (!canShow(n)) return;
+    if (!canShow(n) && !(isAndroid && n is CallAlert && n.mediaReady)) return;
     if (isAndroid) {
+      if (n is CallAlert) {
+        await _channel.invokeMethod<void>('showCall', {
+          'id': n.id,
+          'channel': Notice.androidChannel,
+          'stage': n.stage.name,
+          'title': n.title,
+          'body': n.body,
+          'video': n.video,
+          'target': target,
+          'avatar': avatar,
+          'silent': silent,
+          'connectedAt': n.connectedAt,
+          'expiresAt': n.expiresAt,
+          'mediaReady': n.mediaReady,
+          'hideCaller': n.hideCaller,
+          'anonymousTitle': n.anonymousTitle,
+          'actions': {
+            for (final item in n.actions.entries)
+              item.key.name: [item.value, n.target(item.key)],
+          },
+        });
+        return;
+      }
       await _channel.invokeMethod<void>('show', {
         'target': target,
         'tag': n.ref,
@@ -227,7 +262,7 @@ class NotificationPlatform {
     }
     await _clearRemote(n);
     final bindings = {'heading': n.title, 'preview': n.body};
-    if (silent && Platform.isWindows) {
+    if (silent && Platform.isWindows && n is! CallAlert) {
       // Updating bound text does not resurrect dismissed toasts.
       await _plugin
           .resolvePlatformSpecificImplementation<
@@ -277,8 +312,47 @@ class NotificationPlatform {
       notificationDetails: NotificationDetails(
         iOS: apple,
         macOS: apple,
-        windows: WindowsNotificationDetails(bindings: bindings, images: images),
+        windows: n is CallAlert
+            ? windowsCallDetails(n, bindings, images, silent: silent)
+            : WindowsNotificationDetails(bindings: bindings, images: images),
       ),
     );
   }
+
+  Future<void> updateCallDuration(CallAlert n) async {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          FlutterLocalNotificationsWindows
+        >()
+        ?.updateBindings(
+          id: n.id,
+          bindings: {'heading': n.title, 'preview': n.body},
+        );
+  }
 }
+
+WindowsNotificationDetails windowsCallDetails(
+  CallAlert call,
+  Map<String, String> bindings,
+  List<WindowsImage> images, {
+  required bool silent,
+}) => WindowsNotificationDetails(
+  bindings: bindings,
+  images: images,
+  scenario: !silent && call.stage == CallStage.incoming
+      ? WindowsNotificationScenario.incomingCall
+      : null,
+  audio: silent ? WindowsNotificationAudio.silent() : null,
+  actions: [
+    for (final entry in call.actions.entries)
+      WindowsAction(
+        content: entry.value,
+        arguments: call.target(entry.key),
+        buttonStyle: switch (entry.key) {
+          CallAction.answer => WindowsButtonStyle.success,
+          CallAction.open => null,
+          _ => WindowsButtonStyle.critical,
+        },
+      ),
+  ],
+);

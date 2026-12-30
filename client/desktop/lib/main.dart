@@ -172,6 +172,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
           support,
           strings: () => navigatorKey.currentContext?.l10n ?? defaultStrings,
           restore: restoreWindow,
+          requiresCallConfirmation: () => proxy?.value.enabled == true,
           dismissBanner: banner.clear,
           banner: (notice, tap) =>
               banner.show(navigatorKey.currentState?.overlay, notice, tap),

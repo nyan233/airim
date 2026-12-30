@@ -132,7 +132,42 @@ String? _preview(
   return null;
 }
 
-enum NoticeKind { chat, contact, test }
+enum NoticeKind { chat, contact, test, call }
+
+enum CallStage { incoming, outgoing, answering, connecting, ongoing, finished }
+
+enum CallAction { open, answer, reject, cancel, hangup }
+
+// Only the opaque per-call reference and the action leave the process.
+// In particular the OS does not receive the session token or the call ID.
+class CallAlert extends Notice {
+  const CallAlert({
+    required String ref,
+    required String title,
+    required String body,
+    required this.stage,
+    required this.actions,
+    required this.video,
+    required this.anonymousTitle,
+    this.hideCaller = false,
+    this.mediaReady = false,
+    this.connectedAt = 0,
+    this.expiresAt = 0,
+    super.avatarUrl,
+  }) : super(NoticeKind.call, ref, title, body);
+
+  final CallStage stage;
+  final Map<CallAction, String> actions;
+  final bool video, hideCaller, mediaReady;
+  final String anonymousTitle;
+  final int connectedAt, expiresAt;
+
+  String target(CallAction action) => 'call/$ref/${action.name}';
+
+  // Android foreground services require a non-zero, untagged ID.
+  @override
+  int get id => super.id == 0 ? 1 : super.id;
+}
 
 @immutable
 class Notice {
@@ -159,7 +194,7 @@ class Notice {
   static const androidChannel = 'airim_chat';
 }
 
-String _displayName(ChatModel model, Int64 id) {
+String notificationDisplayName(ChatModel model, Int64 id) {
   for (final c in model.contacts) {
     if (c.peerId == id && c.remark.trim().isNotEmpty) return c.remark;
   }
@@ -184,7 +219,7 @@ Notice? chatNotice(
     if (group == null) return null;
     name = group.name;
   } else {
-    name = _displayName(m, c.peerId);
+    name = notificationDisplayName(m, c.peerId);
     if (name.trim().isEmpty) name = m.greeting(c)?.name ?? '';
     avatar = m.profiles['${c.peerId}']?.avatarUrl;
   }
@@ -205,7 +240,10 @@ Notice? chatNotice(
   }
   if (!eligible || latest == null || text == null) return null;
   if (c.groupId.isNotEmpty) {
-    final sender = notificationLine(_displayName(m, latest.senderId), 80);
+    final sender = notificationLine(
+      notificationDisplayName(m, latest.senderId),
+      80,
+    );
     if (sender.isNotEmpty) text = l.notifySender(text, sender);
   }
   final suffixLength = seen.length > 1
