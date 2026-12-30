@@ -1,6 +1,6 @@
 # AirIM 来电与通话通知
 
-**交互评审稿，尚未接入客户端。** 建议先覆盖 Android 和 Windows 上仍在线的一对一语音、视频通话。来电时直接在通知里接听或拒接，接通后同一条通知提供挂断。**主叫取消时，被叫立即停响并移除接听按钮**，短暂显示「对方已取消」后收起。
+**Android 和 Windows 客户端已接入。** 登录后允许系统通知，保持客户端在线。在后台或托盘收到一对一语音、视频来电时，可以直接接听、拒接。接通后同一条通知提供挂断。**主叫取消时，被叫停响并移除接听按钮**，原通知仍可见时短暂显示「对方已取消」后收起。无需更新服务端。
 
 ## 先试原型
 
@@ -38,11 +38,11 @@
 
 **前后台只响一次。** 前台使用现有通话浮层，后台或托盘使用系统通知。来回切换交接提醒，同一时刻只保留一个响铃来源。暂停通知、系统未授权或提醒类别被关闭时不发后台提醒，不用应用音效绕过静音。来电仍可在前台处理。用户主动通话后，平台要求保留的通话指示按系统规则展示。
 
-**锁屏和授权。** 隐藏身份时替换姓名和头像，结束提示沿用同一规则。接听可从通知直接发起，系统需要解锁、授权或展示桌面代理直连风险时，先进入应用完成必要步骤，回来后复核原通话。普通情况下无需再点一次接听。语音仅请求麦克风。视频接听需明确提示会使用摄像头。权限被拒时释放已取得的资源，已接听的设备主动结束连接并给出可操作的权限提示。
+**锁屏和授权。** Android 在「通知设置 → 锁屏隐藏通话联系人」开启后隐藏姓名和头像，结束提示沿用同一规则。锁屏提醒还受设备的通知隐私设置限制。接听会进入可见的通话界面，解锁后复核原通话。语音只申请麦克风，视频来电会标明类型并申请摄像头。Windows 启用聊天代理时，通知接听先打开带直连风险提示的通话页，需再次确认接听。权限被拒时释放已取得的资源并提示检查权限。
 
 ## 接入现有客户端
 
-当前 [Go 核心](../client/core/call.go)独立分发通话事件。[ChatModel](../client/desktop/lib/core/chat_model.dart) 把 `call.*` 直接交给 [CallController](../client/desktop/lib/core/calls.dart)，[通话浮层](../client/desktop/lib/ui/call_overlay.dart)已经使用它接听和结束通话。[系统通知](../client/desktop/lib/core/system_notifications.dart)当前处理聊天、好友申请和测试通知，尚无通话动作。在线首版可复用[现有 PB](../pb/call/api.proto)和[通话服务](../service/call/calls.go)，无需新增取消接口。
+[Go 核心](../client/core/call.go)独立分发通话事件。[ChatModel](../client/desktop/lib/core/chat_model.dart) 把 `call.*` 交给 [CallController](../client/desktop/lib/core/calls.dart)，[通话浮层](../client/desktop/lib/ui/call_overlay.dart)和[通话通知](../client/desktop/lib/core/call_notifications.dart)共用它接听和结束通话。通知通过[系统通知桥](../client/desktop/lib/core/system_notifications.dart)绑定当前账号，独立于聊天摘要的处理队列，复用[现有 PB](../pb/call/api.proto)和[通话服务](../service/call/calls.go)。
 
 | 用户动作或事件 | 复用的信令 | 客户端必须核对的结果 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@
 
 ### 实现中最容易出错的地方
 
-1. **通知跟随通话状态。** 在账号绑定时监听同一个控制器，切换账号、退出或销毁时解绑。沿用 Go 核心和单一 MQTT 连接。保留结束前的通话 ID、方向、原因和接通时间供通知收尾。当前 `_clear()` 会清空 `current`，`_result()` 会把取消归为普通结束，仅看 `CallNotice.ended` 无法正确展示「对方已取消」。
+1. **通知跟随通话状态。** 在账号绑定时监听同一个控制器，切换账号、退出或销毁时解绑。沿用单一 MQTT 连接。通知保留上一份通话状态和主被叫方向，控制器单独标明主叫取消、其他设备接听和被叫未接。通话中使用原始接通时间，换网重连不会重新计时。
 2. **按钮只能操作原来那通电话。** 通知按服务器、账号、设备及 `call_id` 隔离，使用独立于聊天的通知标识。按钮携带不透明引用和明确的动作，校验登录会话、通话 ID、角色、有效期与当前阶段后再执行。旧的「拒接」不能在接通后误变成 `end()` 产生的挂断。进程重启、状态不明或解锁返回时，用原 ID 调 `Sync`。旧登录、找不到通话、已在他处接听或已结束时清除旧通知，不自动打开音视频设备。
 3. **事件可能乱序。** 同一通话的旧版本不能覆盖新状态，终态先到也要拦住迟到的邀请。收到 [多端接听通知](../service/call/delivery.go)后先撤销其他设备上的操作。若接听与取消竞争，检查回包中的 `ENDED`，遇到来源为 `call` 的 `CALL_CONFLICT` 先同步。重复点击只提交一次。仅允许以同一通话重试，结果未知时先查状态。
 4. **清除和显示要按通话隔离。** 取消到达时停止声音、振动、计时和待显示任务。异步显示完成后再次检查归属，旧通知的延迟清除不能删掉下一通来电。断线、`call.resync`、重连或回到前台后核对 `Sync`。到截止时间先撤销失效的按钮，不能因重复邀请重新获得 30 秒。无法静默替换时直接撤掉旧通知。
@@ -62,13 +62,15 @@
 
 ### 平台边界
 
-| 平台 | 首版建议 | 需要真机验证 |
+| 平台 | 处理方式 | 需要真机验证 |
 | --- | --- | --- |
-| Android | 扩展 [AirIMNotifications.kt](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/AirIMNotifications.kt)。Android 12 起优先用 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 的来电和通话中模板，按钮文案和图标以系统为准。每个动作使用独立的 PendingIntent。接听进入可见的通话界面，按[后台启动和媒体权限限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)处理采集 | 锁屏解锁、通知权限、厂商限制、返回后台后的通话持续性。原型展示接听后再次查看通知的效果，不假定后台能直接启动采集 |
+| Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallNotifications.kt)复用「消息与提醒」类别。来电使用[折叠和展开布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)，每个动作有独立的 PendingIntent。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
 | Windows | 在 [NotificationPlatform](../client/desktop/lib/core/notification_platform.dart) 增加[通知按钮](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-content)及动作分发，复用已运行的实例。按钮集合变化时按同一标识替换整条通知，单改文字不能消除旧操作。保留现有 `groupName` 并验证[逐条撤销](https://pub.dev/packages/flutter_local_notifications/versions/23.2.0#windows-limitations) | 托盘驻留、从通知中心点击、重复激活、完全退出后的过期操作。通知中心不能可靠替换按钮时优先撤掉旧卡，回应用继续 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
 
-**范围限于进程仍可接收实时信令的设备。** 现有[系统推送](SYSTEM_NOTIFICATIONS.md)的聊天和好友申请兜底不承担来电唤醒。应用被系统冻结、被杀或设备离线时，不保证来电及时送达。要覆盖该场景，需要另行设计限时唤醒、撤销与过期校验，避免迟到的推送让已结束的通话重新响铃。
+Android 对[通话专用模板有额外发布条件](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/notification/NotificationManagerService.java)。响铃阶段不申请全屏权限，不启动采集或保活服务。系统决定是否横幅弹出、是否发声，以及通话中挂断按钮的语言。
+
+**范围限于进程仍可接收实时信令的设备。** [系统推送](SYSTEM_NOTIFICATIONS.md)的聊天和好友申请兜底不承担来电唤醒。应用被系统冻结、被杀或设备离线时，不保证来电及时送达。进程重启后旧的操作引用失效，重新同步有效来电，不自动打开麦克风或摄像头。
 
 ## 验收重点
 
@@ -81,4 +83,11 @@
 | 关闭通知、禁用权限、拒绝媒体授权 | 单机收起不影响他端。无权限时仍可回到应用，媒体失败后无残留采集或计时 |
 | 语音、视频分别从通知接听并挂断 | 双向媒体可用，挂断后释放麦克风和摄像头，两端各看到同一条通话记录 |
 
-浏览器原型可验证按钮、状态切换和布局。系统通知实际展示、解锁、后台存活、双向音视频及硬件释放需要安装客户端后分别验收。
+在 `client/desktop` 下运行以下检查。第二条用于已允许通知的专用测试设备，替换设备编号。测试只发送本机示例通知，不拨号或采集音视频。
+
+```sh
+flutter test test/call_notifications_test.dart test/system_notifications_test.dart test/calls_test.dart
+flutter test -d emulator-5618 --dart-define=AIRIM_TEST_CALL_NOTIFICATIONS=true integration_test/call_notifications_test.dart
+```
+
+加上 `--dart-define=AIRIM_TEST_CALL_ACTIONS=true` 后，按顺序在系统通知中点接听、挂断和拒接。Android 测试设备已授予麦克风权限时，可再加 `--dart-define=AIRIM_TEST_CALL_SERVICE=true` 检查前台服务。锁屏、系统休眠、双向音视频及硬件释放仍需真实设备联合验收。
