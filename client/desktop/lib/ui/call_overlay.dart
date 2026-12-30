@@ -115,7 +115,7 @@ class _CallViewState extends State<_CallView> {
   void initState() {
     super.initState();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && widget.call.phase == Phase.CONNECTED) setState(() {});
+      if (mounted && widget.call.connectedAtMs.toInt() > 0) setState(() {});
     });
   }
 
@@ -132,18 +132,24 @@ class _CallViewState extends State<_CallView> {
     final peer = ctl.peer;
     final name = model.title(ConversationState(peerId: peer), l);
     final local = ctl.media?.local, remote = ctl.media?.remote;
-    final showRemote = remote?.srcObject != null;
+    final showRemote =
+        remote?.srcObject != null && !ctl.videoStalled && !ctl.reconnecting;
     final statsMedia = c.video && ctl.mediaReady ? ctl.media : null;
     final ringing = c.phase == Phase.RINGING;
     final mobile =
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.android;
+    final elapsed = callDuration(
+      DateTime.now().millisecondsSinceEpoch - c.connectedAtMs.toInt(),
+    );
     final status = ringing
         ? (ctl.incoming ? l.callIncoming : l.callWaiting)
+        : ctl.reconnecting
+        ? '${l.callReconnecting} · $elapsed'
+        : ctl.videoStalled
+        ? '${l.callVideoRecovering} · $elapsed'
         : c.phase == Phase.CONNECTED
-        ? callDuration(
-            DateTime.now().millisecondsSinceEpoch - c.connectedAtMs.toInt(),
-          )
+        ? elapsed
         : l.callConnecting;
     return LayoutBuilder(
       builder: (context, box) {
@@ -151,12 +157,12 @@ class _CallViewState extends State<_CallView> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (showRemote)
+            if (remote?.srcObject != null)
               RTCVideoView(
                 remote!,
                 objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
-              )
-            else
+              ),
+            if (!showRemote)
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

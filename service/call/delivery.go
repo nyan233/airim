@@ -41,7 +41,7 @@ func notifications(v *pb.Stored, kind string, sig *pb.Signal, from int64) []user
 			callee.Notification = packet(true)
 		}
 	}
-	if sig != nil {
+	if sig != nil || kind == "call.video_stalled" {
 		if from == c.CallerId {
 			return []user.Hint{callee}
 		}
@@ -67,6 +67,9 @@ func (s *Server) notify(ctx context.Context, v *pb.Stored, kind string, sig *pb.
 // Deadlines cover just pending invitations, active calls and uncommitted
 // summaries. A worker crash leaves the sorted set available to other replicas.
 func (s *Server) Run(ctx context.Context) {
+	if s.relay != nil {
+		go s.sampleMetrics(ctx)
+	}
 	timer := time.NewTicker(500 * time.Millisecond)
 	defer timer.Stop()
 	for {

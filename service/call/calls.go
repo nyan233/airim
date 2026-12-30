@@ -28,7 +28,8 @@ func (s *Server) Invite(ctx context.Context, req *pb.InviteRequest) (*pb.CallRes
 	id := fmt.Sprintf("%x", digest[:16])
 	now := s.now().UnixMilli()
 	start := &pb.Stored{Origin: a.device, RetryAt: now + 2000, Call: &pb.Call{
-		CallId: id, CallerId: a.uid, CalleeId: req.PeerId, Video: req.Video, Phase: pb.Phase_RINGING,
+		RecoverySupported: req.RecoverySupported,
+		CallId:            id, CallerId: a.uid, CalleeId: req.PeerId, Video: req.Video, Phase: pb.Phase_RINGING,
 		CreatedAtMs: now, ExpiresAtMs: now + ringMs, Version: 1, Generation: 1,
 	}}
 	v, changed, err := s.mutate(ctx, id, start, nil)
@@ -38,7 +39,7 @@ func (s *Server) Invite(ctx context.Context, req *pb.InviteRequest) (*pb.CallRes
 	if changed && v.Call.Phase == pb.Phase_RINGING {
 		s.notify(ctx, v, "call.invite", nil, 0)
 	}
-	return s.response(a, v, nil)
+	return s.response(ctx, a, v, nil)
 }
 
 func isOrigin(a actor, v *pb.Stored) bool { return a.uid == v.Call.CallerId && a.device == v.Origin }
@@ -83,6 +84,7 @@ func (s *Server) action(ctx context.Context, req *pb.ActionRequest, op string) (
 				return false, conflict()
 			}
 			v.Winner = a.device
+			c.RecoverySupported = c.RecoverySupported && req.RecoverySupported
 			v.RetryAt = 0
 			c.Phase = pb.Phase_CONNECTING
 			c.ExpiresAtMs = now + setupMs
@@ -115,10 +117,10 @@ func (s *Server) action(ctx context.Context, req *pb.ActionRequest, op string) (
 	if changed && v.Call.Phase == pb.Phase_CONNECTING {
 		s.notify(ctx, v, "call.accepted", nil, 0)
 	}
-	return s.response(a, v, nil)
+	return s.response(ctx, a, v, nil)
 }
 
-func (s *Server) response(a actor, v *pb.Stored, sync *pb.SyncRequest) (*pb.CallResponse, error) {
+func (s *Server) response(ctx context.Context, a actor, v *pb.Stored, sync *pb.SyncRequest) (*pb.CallResponse, error) {
 	c := v.Call
 	if !isOrigin(a, v) && a.uid != c.CalleeId {
 		return nil, forbidden()
@@ -129,8 +131,10 @@ func (s *Server) response(a actor, v *pb.Stored, sync *pb.SyncRequest) (*pb.Call
 		return out, nil
 	}
 	if sync != nil {
+		update.PeerTracks = v.CallerTracks
 		signals := v.Outbound
 		if isOrigin(a, v) {
+			update.PeerTracks = v.CalleeTracks
 			signals = v.Inbound
 		}
 		for _, sig := range signals {
@@ -140,7 +144,7 @@ func (s *Server) response(a actor, v *pb.Stored, sync *pb.SyncRequest) (*pb.Call
 		}
 	}
 	if sync != nil || c.Phase == pb.Phase_CONNECTING {
-		out.IceServers = s.ice(a, c)
+		out.IceServers = s.ice(ctx, a, c)
 	}
 	return out, nil
 }
@@ -162,16 +166,42 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 	} else if !callID.MatchString(id) {
 		return nil, invalid()
 	}
-	becameConnected := false
+	becameConnected, recoveryChanged, videoStalled := false, false, false
 	v, changed, err := s.mutate(ctx, id, nil, func(v *pb.Stored, now int64) (bool, error) {
-		becameConnected = false
+		becameConnected, recoveryChanged, videoStalled = false, false, false
 		c := v.Call
 		if c.Phase == pb.Phase_RINGING && a.uid == c.CalleeId && req.GetRinging() && req.CallId == id && v.RetryAt != 0 {
 			v.RetryAt = 0
 			return true, nil
 		}
-		if !active(c) || !req.GetConnected() || req.CallId != id || req.Generation != c.Generation {
+		if !active(c) || req.GetCallId() != id || req.GetGeneration() != c.Generation {
 			return false, nil
+		}
+		if !isOrigin(a, v) && !isWinner(a, v) {
+			if req.Connected || req.RequestRecovery != "" || req.ReadyFor != "" || req.CancelRecovery != "" {
+				return false, forbidden()
+			}
+			return false, nil
+		}
+		var recoveryErr error
+		recoveryChanged, recoveryErr = applyRecovery(v, req, isOrigin(a, v), now)
+		if recoveryErr != nil {
+			return false, recoveryErr
+		}
+		trackChange := false
+		if req.Tracks != nil {
+			dest := &v.CalleeTracks
+			if isOrigin(a, v) {
+				dest = &v.CallerTracks
+			}
+			if !proto.Equal(*dest, req.Tracks) {
+				videoStalled = c.Video && c.RecoverySupported && req.Tracks.VideoStalled && !(*dest).GetVideoStalled()
+				*dest = req.Tracks
+				trackChange = true
+			}
+		}
+		if !req.Connected {
+			return trackChange || recoveryChanged, nil
 		}
 		if len(v.Outbound) == 0 || len(v.Inbound) == 0 {
 			return false, conflict()
@@ -190,6 +220,9 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 				c.Version++
 				if c.ConnectedAtMs == 0 {
 					c.ConnectedAtMs = now
+				} else {
+					v.RecoveredAt = now
+					v.RecoveryStarted = 0
 				}
 			}
 			// One surviving client cannot keep a dead peer's slot alive.
@@ -205,11 +238,18 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 	}
 	if changed && becameConnected && v.Call.Phase == pb.Phase_CONNECTED {
 		s.notify(ctx, v, "call.connected", nil, 0)
+	} else if changed && recoveryChanged && v.Call.Phase == pb.Phase_CONNECTED {
+		s.notify(ctx, v, "call.recovery", nil, 0)
+	} else if changed && videoStalled && v.Call.Phase == pb.Phase_CONNECTED {
+		s.notify(ctx, v, "call.video_stalled", nil, a.uid)
 	}
-	return s.response(a, v, req)
+	return s.response(ctx, a, v, req)
 }
 
 func validSignal(sig *pb.Signal) bool {
+	if sig.GetRebuild() && sig.GetKind() != pb.SignalKind_OFFER {
+		return false
+	}
 	if sig.GetGeneration() == 0 || sig.Seq == 0 || sig.Seq > 64 || proto.Size(sig) > 48<<10 {
 		return false
 	}
@@ -251,11 +291,25 @@ func (s *Server) Signal(ctx context.Context, req *pb.SignalRequest) (*pb.CallRes
 		if sig.Kind == pb.SignalKind_OFFER && !fromCaller || sig.Kind == pb.SignalKind_ANSWER && (fromCaller || len(v.Outbound) == 0) {
 			return false, invalid()
 		}
-		if sig.Kind == pb.SignalKind_OFFER && sig.Generation == c.Generation+1 && c.Phase == pb.Phase_CONNECTED {
+		if sig.Rebuild && (!c.RecoverySupported || c.ConnectedAtMs == 0) {
+			return false, invalid()
+		}
+		if sig.Kind == pb.SignalKind_OFFER && sig.Generation == c.Generation+1 {
+			if c.Phase == pb.Phase_CONNECTED {
+				if c.RecoverySupported && (!c.RecoveryReady || c.RecoveryId == "") {
+					return false, conflict()
+				}
+				v.RecoveryStarted = now
+				c.ExpiresAtMs = now + setupMs
+			} else if !sig.Rebuild || c.Rebuilt || v.RecoveryStarted == 0 || now-v.RecoveryStarted < 8000 {
+				return false, conflict()
+			}
+			clearRecovery(v)
+			c.Rebuilt = sig.Rebuild
 			c.Generation++
 			c.Version++
 			c.Phase = pb.Phase_CONNECTING
-			c.ExpiresAtMs = now + setupMs
+			v.CallerTracks, v.CalleeTracks = nil, nil
 			v.Outbound = nil
 			v.Inbound = nil
 			v.CallerSeen = 0
@@ -290,5 +344,5 @@ func (s *Server) Signal(ctx context.Context, req *pb.SignalRequest) (*pb.CallRes
 	if changed && active(v.Call) {
 		s.notify(ctx, v, "call.signal", sig, a.uid)
 	}
-	return s.response(a, v, nil)
+	return s.response(ctx, a, v, nil)
 }

@@ -11,12 +11,17 @@ import "infra/mq/api.proto";
 import "infra/mqtt/api.proto";
 import "infra/gateway/api.proto";
 import "infra/cronjob/api.proto";
+import "call/api.proto";
 
 option go_package = "github.com/nyan233/airim/service/admin/client/pb;pb";
 
 service admin {
   option (airim.service_kind) = SERVICE_KIND_BIZ;
   option (airim.map_status_errors) = true;
+  rpc ManageCallRelay(CallRelayRequest) returns (CallRelayResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "call_relay.go";
+  }
   rpc ManageStorage(StorageRequest) returns (StorageResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "storage.go";
@@ -527,4 +532,16 @@ message PushTest {
   // Only present with log access and an exact match to a syspush event.
   optional uint32 fcm_requests = 17;
   string fcm_result = 18;
+}
+
+message CallRelayRequest {
+  string session_token = 1;
+  optional uint64 expected_version = 2;
+  string reason = 3;
+  airim.call.RelayPolicy policy = 4;
+}
+message CallRelayResponse {
+  airim.common.Status status = 1;
+  airim.call.RelayState state = 2;
+  bool can_write = 3;
 }

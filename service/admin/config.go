@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Server) configPath(service, name string) (string, error) {
+	if service == "call" && name == "relay_policy" {
+		return "", reject(pb.ErrorCode_ADMIN_FORBIDDEN, "use the dedicated call relay page")
+	}
 	if service == "storage" && name == "object_storage" {
 		return "", reject(pb.ErrorCode_ADMIN_FORBIDDEN, "use the dedicated storage page")
 	}

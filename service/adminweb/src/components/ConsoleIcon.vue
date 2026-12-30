@@ -9,6 +9,7 @@
 import { defineComponent } from "vue";
 // Page icons use route IDs so navigation, recent pages and shortcuts stay in sync.
 const paths: Record<string, string> = {
+  "call-relay": "M12 12v9M8 21h8M9 7a4.5 4.5 0 0 0 0 7m6-7a4.5 4.5 0 0 1 0 7M6 4a9 9 0 0 0 0 13M18 4a9 9 0 0 1 0 13M11 10h2v2h-2z",
   overview: "M3 4h7v8H3zM14 4h7v5h-7zM3 16h7v5H3zM14 13h7v8h-7z",
   users: "M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3.4 3.4 0 0 1 0 6.5M18 15a4 4 0 0 1 3 4v2",
   invitations: "M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1ZM14 5v2m0 4v2m0 4v2",

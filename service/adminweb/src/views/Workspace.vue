@@ -15,6 +15,7 @@
         <password-form @done="$router.push('/overview')" />
       </el-card>
       <rate-limits v-else-if="meta.id === 'rate-limits'" />
+      <call-relay v-else-if="meta.id === 'call-relay'" />
       <sys-push v-else-if="meta.id === 'syspush'" />
       <sql-console v-else-if="meta.id === 'sql'" />
       <monitoring v-else-if="meta.id === 'metrics'" />
@@ -38,6 +39,7 @@ export default defineComponent({
     Operations: defineAsyncComponent(() => import("./Operations.vue")),
     PasswordForm,
     RateLimits: defineAsyncComponent(() => import("./RateLimits.vue")),
+    CallRelay: defineAsyncComponent(() => import("./CallRelay.vue")),
     SysPush: defineAsyncComponent(() => import("./SysPush.vue")),
     CronJobs: defineAsyncComponent(() => import("./CronJobs.vue")),
     Storage: defineAsyncComponent(() => import("./Storage.vue")),

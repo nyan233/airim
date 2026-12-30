@@ -1,0 +1,10 @@
+version: "3.8"
+services:
+  call:
+    environment:
+      AIRIM_RELAY_AGENT_KEY_FILE: /run/secrets/relay_agent
+    secrets:
+      - relay_agent
+secrets:
+  relay_agent:
+    external: true

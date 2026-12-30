@@ -2,11 +2,7 @@ package call
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha1"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -31,6 +27,8 @@ type Server struct {
 	record     func(context.Context, *mp.RecordCallRequest) (*mp.MessageResponse, error)
 	stun, turn []string
 	secret     string
+	relay      *relayControl
+	stats      callMetrics
 }
 
 func NewFromEnv(ctx context.Context) (*Server, error) {
@@ -56,7 +54,13 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 			if len(s.secret) < 32 {
 				return nil, errors.New("configure a shared AIRIM_TURN_SECRET of at least 32 bytes")
 			}
-			s.turn = append(s.turn, u)
+			// Only advertise TURN over UDP. Do not silently downgrade a TLS URL.
+			if strings.HasPrefix(u, "turn:") && (!strings.Contains(u, "?") || strings.HasSuffix(u, "?transport=udp")) {
+				if !strings.Contains(u, "?") {
+					u += "?transport=udp"
+				}
+				s.turn = append(s.turn, u)
+			}
 		default:
 			return nil, errors.New("invalid AIRIM_ICE_URLS")
 		}
@@ -96,6 +100,12 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		}
 		return nil
 	}
+	s.relay, err = openRelayControl(ctx)
+	if err != nil {
+		kv.Close()
+		return nil, err
+	}
+	s.registerMetrics(ctx)
 	return s, nil
 }
 func (s *Server) Close() { s.kv.Close() }
@@ -106,9 +116,14 @@ func failure(code pb.ErrorCode, msg string) error {
 func forbidden() error { return failure(pb.ErrorCode_CALL_FORBIDDEN, "call unavailable") }
 func invalid() error   { return failure(pb.ErrorCode_CALL_INVALID_ARGUMENT, "invalid call request") }
 func conflict() error  { return failure(pb.ErrorCode_CALL_CONFLICT, "call state changed") }
-func rpcResult(ctx context.Context, r *pb.CallResponse, err error) (*pb.CallResponse, error) {
+func rpcResult[T any, P interface {
+	*T
+	SetStatus(*pb.Status)
+}](ctx context.Context, r P, err error) (P, error) {
 	if err != nil {
-		return &pb.CallResponse{Status: rpc.PublicError(ctx, ServiceName, err).Status()}, nil
+		r = new(T)
+		r.SetStatus(rpc.PublicError(ctx, ServiceName, err).Status())
+		return r, nil
 	}
 	return r, nil
 }
@@ -125,20 +140,4 @@ func identity(ctx context.Context) (actor, error) {
 		return actor{}, forbidden()
 	}
 	return actor{u, id.DeviceID}, nil
-}
-
-// Coturn's REST authentication scheme uses a timestamped username and HMAC-SHA1.
-// The shared secret never crosses the RPC boundary.
-func (s *Server) ice(a actor, c *pb.Call) []*pb.IceServer {
-	var out []*pb.IceServer
-	if len(s.stun) > 0 {
-		out = append(out, &pb.IceServer{Urls: s.stun})
-	}
-	if len(s.turn) > 0 {
-		name := fmt.Sprintf("%d:%d:%s", s.now().Add(2*time.Hour).Unix(), a.uid, c.CallId)
-		h := hmac.New(sha1.New, []byte(s.secret))
-		h.Write([]byte(name))
-		out = append(out, &pb.IceServer{Urls: s.turn, Username: name, Credential: base64.StdEncoding.EncodeToString(h.Sum(nil))})
-	}
-	return out
 }

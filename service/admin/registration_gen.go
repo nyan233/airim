@@ -39,6 +39,7 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 		Service: "admin",
 		Kind:    options.ServiceKind_SERVICE_KIND_BIZ,
 		Methods: []*options.MethodMetadata{
+			{Name: "ManageCallRelay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ManageStorage", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "ListBotDeliveries", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "RetryBotDelivery", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
@@ -90,6 +91,11 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "ManageCronJobs", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 		},
 	}
+}
+
+func (m *rpcHandlers) ManageCallRelay(ctx *lrpcctx.Context, req *pb.CallRelayRequest) (*pb.CallRelayResponse, error) {
+	response, err := m.server.ManageCallRelay(ctx, req)
+	return rpcResult(ctx, response, err)
 }
 
 func (m *rpcHandlers) ManageStorage(ctx *lrpcctx.Context, req *pb.StorageRequest) (*pb.StorageResponse, error) {

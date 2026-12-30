@@ -31,6 +31,10 @@
 | SQL 控制台 | `ExecuteSQL` | root |
 | 网关接口和限流查询 | `ListGatewayRoutes`、`GetGatewayRateLimit` | `admin.gateway.read` |
 | 修改或恢复限流 | `UpdateGatewayRateLimit`、`ResetGatewayRateLimit` | `admin.gateway.write` |
+| 查看通话中继配置与版本 | `ManageCallRelay` 读取 | `admin.call.read` |
+| 修改中继配额、带宽与签发策略 | `ManageCallRelay` 提交策略、版本和原因 | `admin.call.write` |
+
+「服务管理 → 通话中继」只读写配置，策略由 call 管理。给运维人员同时授予读写权限才能从管理页面查看并调整策略。通用 JSON 配置入口排除 `call/relay_policy`。节点管理程序安装与生效条件见[换网恢复与中继管理](../../docs/CALL_RELAY.md)。通话路径、用量和节点状态见 [Prometheus 指标](../../infra/metrics/README.md#通话中继指标)。
 
 除登录外，HTTP 请求通过 `ADMIN_SESSION_ID` 传递会话。网关验证后传递管理员身份，admin 按摘要核对数据库会话的归属、有效期和账号版本，并检查账号状态。root 在改密后拥有全部管理权限，root 账号和角色绑定受保护。其他管理员的身份映射为 `admin:<id>`，由 permission 检查精确权限。
 

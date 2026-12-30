@@ -43,6 +43,7 @@ RUN set -eux; \
     fi; \
     if [ "${SERVICE}" = mq ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/mqctl ./cmd/mqctl; fi; \
     if [ "${SERVICE}" = mqtt ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/mqttcheck ./cmd/mqttcheck; fi; \
+    if [ "${SERVICE}" = call ]; then CGO_ENABLED=0 go -C service/call build -trimpath -o /out/relay-agent ./cmd/relay-agent; fi; \
     if [ "${SERVICE}" = permission ]; then CGO_ENABLED=0 go -C infra build -trimpath -o /out/permissioncheck ./cmd/permissioncheck; fi
 
 FROM alpine:3.22

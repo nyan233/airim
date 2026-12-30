@@ -14,4 +14,11 @@ message Stored {
   int64 callee_seen = 7;
   int64 retry_at = 8;
   uint32 attempts = 9;
+  bool caller_ready = 10;
+  bool callee_ready = 11;
+  int64 recovery_started = 12;
+  int64 recovered_at = 13;
+  TrackState caller_tracks = 14;
+  TrackState callee_tracks = 15;
+  string last_recovery_id = 16;
 }

@@ -1,0 +1,7 @@
+# Optional override for the AirIM Compose stack. Swarm uses stack.relay-key.yaml.
+services:
+  call:
+    environment:
+      AIRIM_RELAY_AGENT_KEY_FILE: /run/secrets/relay_agent
+    volumes:
+      - "${AIRIM_RELAY_AGENT_KEY_FILE:?agent key file}:/run/secrets/relay_agent:ro"

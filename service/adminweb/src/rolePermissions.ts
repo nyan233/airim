@@ -51,6 +51,14 @@ const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
+    name: "通话中继",
+    icon: "call-relay",
+    items: [
+      ["admin.call.read", "查看通话中继配置"],
+      ["admin.call.write", "调整中继配额和带宽"],
+    ],
+  },
+  {
     name: "对象存储",
     icon: "storage",
     items: [

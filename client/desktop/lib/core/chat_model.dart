@@ -219,7 +219,7 @@ class ChatModel extends ChangeNotifier {
         online = true;
         _connectionError = null;
         _retrySyncOnConnect = _syncError != null;
-        calls.sync();
+        calls.networkChanged();
         if (notifications?.endpoint.failed == true) {
           notifications!.endpoint.refresh();
         }
@@ -1369,7 +1369,7 @@ class ChatModel extends ChangeNotifier {
     );
     if (disposed || _mode != mode) return;
     if (active && loggedIn) {
-      calls.sync();
+      calls.networkChanged();
       unawaited(sync());
     }
   }

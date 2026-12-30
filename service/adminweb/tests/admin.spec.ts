@@ -506,6 +506,56 @@ async function openMenuPage(page: Page, group: string, title: string) {
   await nav.getByRole("link", { name: title, exact: true }).click();
 }
 
+test("call relay only edits configuration and preserves units and versions", async ({ page }) => {
+  let revision = 3;
+  const requests = await mock(page, {
+    override(method, body, fallback) {
+      if (method !== "ManageCallRelay") return fallback;
+      if (body.policy) revision++;
+      return { can_write: true, state: {
+        version: revision, configured: true,
+        policy: body.policy || {enabled: true, grants_per_minute: 12, credential_seconds: 600,
+          user_quota: 6, total_quota: 32, session_kbps: 4000, capacity_kbps: 50000},
+      }};
+    },
+  });
+  await login(page);
+  await openMenuPage(page, "服务管理", "通话中继");
+  await expect(page.getByText("版本 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("4 Mbps", { exact: true })).toBeVisible();
+  await expect(page.getByText(/通话与中继用量|节点生效状态|活跃通话/)).toHaveCount(0);
+  await page.getByRole("button", {name:"调整策略"}).click();
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByRole("spinbutton", {name: /单会话带宽/});
+  await field.fill("2.5");
+  await field.blur();
+  await dialog.getByRole("button",{name:"保存策略"}).click();
+  await expect(dialog.getByText("请填写变更原因")).toBeVisible();
+  await dialog.getByPlaceholder("说明调整原因").fill("调整中继带宽");
+  await dialog.getByRole("button",{name:"保存策略"}).click();
+  await expect(page.getByText("中继策略已保存")).toBeVisible();
+  await expect(page.getByText("版本 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("2.5 Mbps", { exact: true })).toBeVisible();
+  expect(requests.find(r => r.method==="ManageCallRelay" && r.body.policy)?.body)
+    .toMatchObject({expected_version:3, reason:"调整中继带宽",policy:{session_kbps:2500}});
+});
+
+test("call relay read-only view reloads only on request", async ({page}) => {
+  await page.clock.install();
+  const requests = await mock(page, {override(method, _body, fallback) {
+    return method==="ManageCallRelay" ? {state:{version:4,policy:{enabled:true}}} : fallback;
+  }});
+  await login(page);
+  await openMenuPage(page, "服务管理", "通话中继");
+  await expect(page.getByText("只读", { exact: true })).toBeVisible();
+  const reads = () => requests.filter(r => r.method === "ManageCallRelay").length;
+  await page.clock.fastForward(31000);
+  expect(reads()).toBe(1);
+  await page.getByRole("button", {name:"刷新配置"}).click();
+  await expect.poll(reads).toBe(2);
+  await expect(page.getByRole("button",{name:"调整策略"})).toHaveCount(0);
+});
+
 test("sidebar groups toggle by keyboard and follow shortcuts, reloads and history", async ({ page }) => {
   await mock(page);
   await login(page);
@@ -1954,7 +2004,10 @@ test("role permission menu selects groups and searches across groups without sub
   await expect(dialog.getByText("已选 0 项")).toBeVisible();
   const search = dialog.getByLabel("搜索权限");
   await search.fill("ADMIN.");
-  await expect(dialog.getByRole("checkbox")).toHaveCount(24);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(26);
+  await search.fill("admin.call.");
+  await expect(dialog.getByRole("checkbox", { name: "查看通话中继配置" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "调整中继配额和带宽" })).toBeVisible();
   await search.fill("admin.syspush.");
   await expect(dialog.getByRole("checkbox", { name: "查看测试设备和推送结果" })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "发送单设备测试通知" })).toBeVisible();

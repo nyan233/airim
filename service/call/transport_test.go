@@ -1,6 +1,7 @@
 package call
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -11,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nyan233/airim/infra/metrics"
 	"github.com/nyan233/airim/infra/rpc"
+	callclient "github.com/nyan233/airim/service/call/client"
 	"github.com/nyan233/airim/service/call/client/pb"
 	jjs "github.com/nyan233/jjs-go"
 )
@@ -20,6 +23,7 @@ import (
 // identity as gateway, without advertising a test node to any real gateway.
 func TestGatewayWire(t *testing.T) {
 	s, _ := fixture(t)
+	s.relay = &relayControl{store: &testRelayStore{}}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -38,8 +42,10 @@ func TestGatewayWire(t *testing.T) {
 	t.Setenv("AIRIM_RPC_IDENTITY_KEY", hex.EncodeToString(secret))
 	t.Setenv("AIRIM_SERVICES_FILE", path)
 	t.Setenv("AIRIM_BIND_HOST", "127.0.0.1")
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(metrics.WithRegistry(t.Context()), 10*time.Second)
 	defer cancel()
+	s.registerMetrics(ctx)
+	s.stats.latest.Store(s.readSnapshot(ctx))
 	ready := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
@@ -101,5 +107,18 @@ func TestGatewayWire(t *testing.T) {
 	}
 	if err = invoke("2", "Hangup", action).RPCError(); err != nil {
 		t.Fatal(err)
+	}
+	admin, err := rpc.StartRootCall(ctx, "admin", "admin-relay-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin = rpc.WithIdentity(admin, rpc.Identity{Type: "admin", Key: "1", RBACKey: "admin:1"})
+	relay, err := callclient.NewClient(addr).ManageRelay(admin, &pb.RelayRequest{})
+	if err != nil || relay.GetState().GetPolicy().GetTotalQuota() != 32 {
+		t.Fatalf("admin identity or policy missing: %v", err)
+	}
+	text, err := rpc.FetchMetrics(ctx, addr)
+	if err != nil || !bytes.Contains(text, []byte("airim_call_active_calls 0\n")) {
+		t.Fatalf("call usage unavailable over metrics RPC: %v", err)
 	}
 }
