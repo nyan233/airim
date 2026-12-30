@@ -258,6 +258,16 @@ func (r *Runtime) refreshContacts(ctx context.Context, expected string, event *m
 				}
 				continue
 			}
+			if r.Paged() {
+				current, err := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_MESSAGE, Chat: &clientpb.StoreChat{PeerId: c.PeerId}})
+				if err != nil {
+					return err
+				}
+				if len(current.Entries) > 0 && current.Entries[0].SentAtMs >= c.AcceptedAtMs {
+					dismiss(state, c.PeerId, c.ApplicationVersion)
+					continue
+				}
+			}
 			pref, err := invoke[*userpb.PreferencesResponse](ctx, r, "user/GetConversationPreferences", &userpb.GetConversationPreferencesRequest{PeerId: c.PeerId, SessionToken: token})
 			if err != nil {
 				return err

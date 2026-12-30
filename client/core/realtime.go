@@ -351,11 +351,10 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 					return err
 				}
 			}
-			i, found := messageIndex(chat, event.MessageId)
-			if !found {
-				return nil
+			entry, err := r.lookup(state, chat, event.MessageId)
+			if err != nil || entry == nil {
+				return err
 			}
-			entry := chat.Messages[i]
 			if event.Kind == clientpb.EventKind_MESSAGE_REVOKED {
 				if err := r.checkRevocations(ctx, state, token, key, []*messagepb.Entry{entry}); err != nil {
 					return err
@@ -373,7 +372,10 @@ func (r *Runtime) handleDecoded(ctx context.Context, token string, notification 
 			}
 			event.Message = entry
 			if event.Kind == clientpb.EventKind_MESSAGE_NEW {
-				notice = noticeFor(state, chat, event, before)
+				notice, err = r.notice(state, chat, event, before)
+				if err != nil {
+					return err
+				}
 			}
 		default:
 			return r.pullRead(ctx, state, token, key)

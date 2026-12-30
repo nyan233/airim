@@ -40,6 +40,7 @@ type Runtime struct {
 	objectOrigin string
 	network      networkRoute
 	onState      func(*clientpb.StateChange) error
+	pages        *pageState
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -99,13 +100,20 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		options = &RuntimeOptions{}
 	}
 	state := &clientpb.RuntimeState{GatewayEndpoint: endpoint}
+	if p := options.Paged; p != nil && (p.Epoch <= 0 || p.Revision < 0 || p.Exchange == nil || options.OnState != nil) {
+		return nil, errors.New("invalid paged storage configuration")
+	}
 	if options.Initial != nil {
 		if options.Initial.GatewayEndpoint != endpoint {
 			return nil, ErrStateGateway
 		}
 		state = proto.CloneOf(options.Initial)
 		for _, chat := range state.Conversations {
-			restoreMessages(chat)
+			if options.Paged == nil {
+				restoreMessages(chat)
+			} else if len(chat.Messages) != 0 || len(chat.Blocks) != 0 {
+				return nil, errors.New("paged bootstrap contains history")
+			}
 		}
 		// Only revalidated data can be shown after resuming a session.
 		state.Greetings = nil
@@ -115,6 +123,9 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runtime{objectOrigin: strings.TrimSuffix(options.ObjectOrigin, "/"), calls: make(chan *clientpb.RuntimeEvent, 64), timelineWake: make(chan struct{}, 1), gateway: gateway, endpoint: endpoint, onState: options.OnState, state: state, events: make(chan *clientpb.RuntimeEvent, 64), wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, active: true}
+	if options.Paged != nil {
+		r.pages = &pageState{PagedStore: *options.Paged}
+	}
 	var err error
 	if state.DeviceInstanceId == "" {
 		state.DeviceInstanceId, err = newID()
@@ -312,7 +323,7 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
 		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
 	})
-	if err := r.accept(state, event); err != nil {
+	if err := r.persist(state, event); err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -344,6 +355,9 @@ func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clien
 func (r *Runtime) withPublishedState(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
 	r.op.Lock()
 	defer r.op.Unlock()
+	if r.Paged() {
+		defer func() { r.pages.revoked = nil }()
+	}
 	if r.ctx.Err() != nil {
 		return ErrClosed
 	}
@@ -590,6 +604,9 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		response, err = r.invokeTransfer(ctx, request, route, state.OwnerId)
 		if err != nil {
 			return err
+		}
+		if r.Paged() && route == "message/History" {
+			return r.saveHistory(state, request.(*messagepb.HistoryRequest), response.(*messagepb.PageResponse))
 		}
 		var profile *userpb.Profile
 		switch route {

@@ -26,6 +26,8 @@ type RuntimeOptions struct {
 	// to the server. Return an error to reject a transition. The callback
 	// owns its copy and must not re-enter operations on this runtime.
 	OnState func(*clientpb.StateChange) error
+	// Paged supplies an independent local message store instead of OnState.
+	Paged *PagedStore
 }
 
 func (r *Runtime) accept(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) error {

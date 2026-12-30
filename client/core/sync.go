@@ -184,8 +184,20 @@ func (r *Runtime) deliver(ctx context.Context, expected string, p *clientpb.Pend
 		if replay && prior < 0 {
 			return nil
 		}
+		if prior >= 0 && r.Paged() {
+			saved, err := r.pending(state, state.PendingSends[prior])
+			if err != nil {
+				return err
+			}
+			if replay {
+				p = saved
+			}
+			if !proto.Equal(saved, p) {
+				return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
+			}
+		}
 		flight = r.sending[key]
-		if prior >= 0 && (!queue || !proto.Equal(state.PendingSends[prior], p)) || flight != nil && (!queue || !proto.Equal(flight.request, p)) {
+		if prior >= 0 && (!queue || !r.Paged() && !proto.Equal(state.PendingSends[prior], p)) || flight != nil && (!queue || !proto.Equal(flight.request, p)) {
 			return serviceError(&rpcerror.RemoteError{Source: "message", Code: int32(messagepb.ErrorCode_MESSAGE_IDEMPOTENCY_CONFLICT), Message: "idempotency key already has different pending content"})
 		}
 		if flight != nil {
@@ -253,6 +265,17 @@ func (r *Runtime) sendPending(ctx context.Context, key sendID, pending *clientpb
 	result := r.operation(context.WithoutCancel(ctx), func(_ context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != key.token {
 			return ErrNoSession
+		}
+		if r.Paged() && (err != nil || key.group != "") {
+			res, readErr := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_ECHO,
+				Chat: &clientpb.StoreChat{PeerId: key.peer, GroupId: key.group, JoinedRevision: key.joined}, ClientMsgId: key.id})
+			if readErr != nil {
+				return readErr
+			}
+			if len(res.Entries) == 1 {
+				entry, err = res.Entries[0], nil
+				return nil
+			}
 		}
 		if key.group != "" {
 			// A sync can remove the queued request on leave or rejoin. The
@@ -543,8 +566,12 @@ func (r *Runtime) reconcile(ctx context.Context, token string, summary *messagep
 	if len(chat.PendingStreamIds) > 0 {
 		if err := update(func(state *clientpb.RuntimeState, c *clientpb.ConversationState) error {
 			for _, id := range slices.Clone(c.PendingStreamIds) {
-				if i, ok := messageIndex(c, id); ok {
-					if err := r.syncBlocks(ctx, state, token, c, c.Messages[i]); err != nil {
+				entry, err := r.lookup(state, c, id)
+				if err != nil {
+					return err
+				}
+				if entry != nil {
+					if err := r.syncBlocks(ctx, state, token, c, entry); err != nil {
 						return err
 					}
 				}

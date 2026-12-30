@@ -39,6 +39,20 @@ func (r *Runtime) syncBlocks(ctx context.Context, state *clientpb.RuntimeState, 
 	}
 	req := &msg.ListBlocksRequest{SessionToken: token, PeerId: chat.PeerId, GroupId: chat.GroupId, MsgId: entry.MsgId, Limit: 50}
 	next := int64(len(cached))
+	if r.Paged() {
+		progress, err := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_BLOCKS, Chat: ref(chat), MessageId: entry.MsgId, AfterId: -1})
+		if err != nil {
+			return err
+		}
+		if progress.Ended {
+			if slices.Contains(chat.PendingStreamIds, entry.MsgId) {
+				finishStream(chat, entry.MsgId)
+				return r.commit(state)
+			}
+			return nil
+		}
+		next = progress.LastBlockId + 1
+	}
 	for {
 		if next > 0 {
 			req.AfterBlockId = proto.Int64(next - 1)
@@ -103,8 +117,12 @@ func (r *Runtime) ReadBlocks(ctx context.Context, peer int64, group string, id i
 		}
 		chat := conversationFor(state, key)
 		entry := &msg.Entry{MsgId: id}
-		if i, found := messageIndex(chat, id); found {
-			entry = chat.Messages[i]
+		stored, err := r.lookup(state, chat, id)
+		if err != nil {
+			return err
+		}
+		if stored != nil {
+			entry = stored
 			if entry.RevokedAtMs > 0 {
 				return errors.New("revoked message")
 			}
@@ -112,7 +130,15 @@ func (r *Runtime) ReadBlocks(ctx context.Context, peer int64, group string, id i
 		if err = r.syncBlocks(ctx, state, token, chat, entry); err != nil {
 			return err
 		}
-		out = MessageBlocks(chat, id)
+		if r.Paged() {
+			records, err := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_BLOCKS, Chat: ref(chat), MessageId: id})
+			if err != nil {
+				return err
+			}
+			out = records.Blocks
+		} else {
+			out = MessageBlocks(chat, id)
+		}
 		return nil
 	})
 	return out, err
