@@ -229,13 +229,19 @@ func (s *Server) List(ctx context.Context, req *pb.ListRequest) (*pb.ListRespons
 			candidates[row.DeviceId] = true
 		}
 	}
-	online, err := s.onlineDevices(ctx, req.UserId, req.AfterDeviceId, candidates)
+	devices, err := s.recipientDevices(ctx, req.UserId, req.AfterDeviceId, candidates, false)
 	if err != nil {
 		return nil, err
 	}
 	for i := range rows {
 		bundle := view(&rows[i])
-		bundle.Online = online[bundle.DeviceId]
+		online, eligible := devices[bundle.DeviceId]
+		// Keep the owner's complete registration history, including revoked
+		// bundles. A peer may see an empty page with a non-empty cursor.
+		if session.UserId != req.UserId && !eligible {
+			continue
+		}
+		bundle.Online = online
 		res.Bundles = append(res.Bundles, bundle)
 	}
 	return res, nil
@@ -270,48 +276,56 @@ func (s *Server) CheckRecipients(ctx context.Context, req *pb.CheckRecipientsReq
 	if err != nil {
 		return nil, err
 	}
-	online, err := s.onlineDevices(ctx, req.PeerId, "", peerDevices)
+	devices, err := s.recipientDevices(ctx, req.PeerId, "", peerDevices, true)
 	if err != nil {
 		return nil, err
 	}
-	if len(online) != len(peerDevices) {
-		return nil, reject(pb.ErrorCode_KEY_RECIPIENT_OFFLINE, "encrypted recipient is offline")
+	if len(devices) != len(peerDevices) {
+		return nil, reject(pb.ErrorCode_KEY_FORBIDDEN, "unavailable recipient bundle")
 	}
 	return &pb.CheckRecipientsResponse{}, nil
 }
 
-func (s *Server) onlineDevices(ctx context.Context, user int64, after string, targets map[string]bool) (map[string]bool, error) {
-	online := make(map[string]bool)
+// Membership means eligible for a new envelope. The value is presence only.
+func (s *Server) recipientDevices(ctx context.Context, user int64, after string, targets map[string]bool, refresh bool) (map[string]bool, error) {
+	eligible := make(map[string]bool)
 	var last string
 	for id := range targets {
 		last = max(last, id)
 	}
 	if last == "" {
-		return online, nil
+		return eligible, nil
 	}
 	for {
-		page, err := s.mqtt.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: user, AfterDeviceId: after, Limit: 100})
+		page, err := s.mqtt.ListDevices(ctx, &mqttpb.ListDevicesRequest{UserId: user, AfterDeviceId: after, Limit: 100, Refresh: refresh})
 		if err != nil {
 			return nil, err
 		}
-		var loggedIn []string
+		var registered []string
+		presence := make(map[string]bool)
 		for _, row := range page.Devices {
-			if row.Online && targets[row.DeviceId] {
-				loggedIn = append(loggedIn, row.DeviceId)
+			if row.Status == mqttpb.DeviceStatus_DEVICE_ACTIVE && targets[row.DeviceId] {
+				registered = append(registered, row.DeviceId)
+				presence[row.DeviceId] = row.Online
 			}
 		}
-		if len(loggedIn) != 0 {
-			active, err := s.users.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: loggedIn})
+		if len(registered) != 0 {
+			active, err := s.users.ListActiveSessionDevices(ctx, &userpb.ActiveSessionDevicesRequest{DeviceIds: registered})
 			if err != nil {
 				return nil, err
 			}
 			for _, id := range active.DeviceIds {
-				online[id] = true
+				if online, found := presence[id]; found {
+					eligible[id] = online
+				}
 			}
 		}
-		after = page.NextAfterDeviceId
-		if after == "" || after >= last {
-			return online, nil
+		if page.NextAfterDeviceId == "" || page.NextAfterDeviceId >= last {
+			return eligible, nil
 		}
+		if page.NextAfterDeviceId <= after {
+			return nil, fmt.Errorf("invalid MQTT device cursor")
+		}
+		after = page.NextAfterDeviceId
 	}
 }

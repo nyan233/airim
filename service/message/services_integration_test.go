@@ -175,7 +175,16 @@ func TestComposeDeviceKeys(t *testing.T) {
 	computer := loginDevice(t, g, "ci_keys_bob", "ci-keys-bob-computer")
 	becomeContacts(t, g, alice, bob)
 	bundle := publishBundle(t, g, bob, 0)
-	subscribe(t, bob)
+	// Bob has never connected to MQTT. Only a published key and a valid
+	// device login are needed, even for the first message.
+	list := func(after string) *keypb.ListResponse {
+		page := &keypb.ListResponse{}
+		issue(t, g, "key/List", &keypb.ListRequest{SessionToken: alice.SessionToken, UserId: bob.Profile.Id, AfterDeviceId: after, Limit: 1}, page)
+		return page
+	}
+	if page := list(""); len(page.Bundles) != 1 || page.Bundles[0].DeviceId != bob.DeviceId || page.Bundles[0].Online {
+		t.Fatal("offline phone missing from device list")
+	}
 
 	opaque := []byte("an opaque envelope for Bob's phone")
 	send := &pb.SendRequest{SessionToken: alice.SessionToken, PeerId: bob.Profile.Id, ClientMsgId: "sealed-message",
@@ -192,7 +201,15 @@ func TestComposeDeviceKeys(t *testing.T) {
 	}
 	for _, device := range []*userpb.AuthResponse{bob, computer} {
 		page := &pb.PageResponse{}
-		issue(t, g, "message/History", &pb.HistoryRequest{SessionToken: device.SessionToken, PeerId: alice.Profile.Id}, page)
+		issue(t, g, "message/Sync", &pb.SyncRequest{SessionToken: device.SessionToken, PeerId: alice.Profile.Id, After: proto.Int64(0)}, page)
+		if page.Cursor != result.Message.MsgId {
+			t.Fatal("wrong offline sync position")
+		}
+		history := &pb.PageResponse{}
+		issue(t, g, "message/History", &pb.HistoryRequest{SessionToken: device.SessionToken, PeerId: alice.Profile.Id}, history)
+		if len(history.Messages) != 1 || len(page.Messages) != 1 || !proto.Equal(history.Messages[0], page.Messages[0]) {
+			t.Fatal("sync and history disagree on the device envelope")
+		}
 		if len(page.Messages) != 1 || page.Messages[0].GetMsgId() != result.Message.MsgId {
 			t.Fatal("encrypted message did not appear in the device history")
 		}
@@ -217,6 +234,34 @@ func TestComposeDeviceKeys(t *testing.T) {
 	stale := proto.Clone(send).(*pb.SendRequest)
 	stale.ClientMsgId = "stale-recipient-version"
 	reject(t, g, "message/Send", stale, &pb.MessageResponse{}, "key", int32(keypb.ErrorCode_KEY_FORBIDDEN))
+
+	other := publishBundle(t, g, computer, 0)
+	first, second := bob, computer
+	if first.DeviceId > second.DeviceId {
+		first, second = second, first
+	}
+	both := proto.Clone(stale).(*pb.SendRequest)
+	both.ClientMsgId = "logged-out-target"
+	body := both.Content.GetEncrypted()
+	body.Envelopes[0].BundleVersion = rotated.Version
+	body.Envelopes = append(body.Envelopes, &pb.DeviceEnvelope{DeviceId: computer.DeviceId, BundleVersion: other.Version, Ciphertext: opaque})
+	issue(t, g, "user/Logout", &userpb.LogoutRequest{SessionToken: first.SessionToken}, &userpb.LogoutResponse{})
+	reject(t, g, "message/Send", both, &pb.MessageResponse{}, "key", int32(keypb.ErrorCode_KEY_FORBIDDEN))
+	if page := list(""); len(page.Bundles) != 0 || page.NextDeviceId != first.DeviceId {
+		t.Fatal("filtered page lost its cursor or returned a logged-out device")
+	}
+	page := list(first.DeviceId)
+	if len(page.Bundles) != 1 || page.Bundles[0].DeviceId != second.DeviceId {
+		t.Fatal("missing active login after filtered page")
+	}
+	issue(t, g, "key/Revoke", &keypb.RevokeRequest{SessionToken: second.SessionToken, ExpectedVersion: page.Bundles[0].Version}, &keypb.BundleResponse{})
+	if len(list("").Bundles) != 0 {
+		t.Fatal("revoked or logged-out bundle still offered")
+	}
+	issue(t, g, "message/Send", send, retry)
+	if retry.Message.GetMsgId() != result.Message.MsgId {
+		t.Fatal("retry after logout/revocation lost the original result")
+	}
 }
 
 func publishBundle(t *testing.T, g *gateway, auth *userpb.AuthResponse, previous int64) *keypb.Bundle {
