@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/nyan233/airim/infra/filetransfer"
 	grouppb "github.com/nyan233/airim/service/group/client/pb"
@@ -170,9 +171,10 @@ func uploadFile(t *testing.T, g *gateway, session string, data []byte) *mediapb.
 
 func TestComposeDeviceKeys(t *testing.T) {
 	g := composeGateway(t)
-	alice := register(t, g, "ci_keys_alice", "ci-keys-alice")
-	bob := register(t, g, "ci_keys_bob", "ci-keys-bob-phone")
-	computer := loginDevice(t, g, "ci_keys_bob", "ci-keys-bob-computer")
+	stamp := fmt.Sprint(time.Now().UnixNano())
+	alice := register(t, g, "ka_"+stamp, "ci-keys-alice")
+	bob := register(t, g, "kb_"+stamp, "ci-keys-bob-phone")
+	computer := loginDevice(t, g, "kb_"+stamp, "ci-keys-bob-computer")
 	becomeContacts(t, g, alice, bob)
 	bundle := publishBundle(t, g, bob, 0)
 	// Bob has never connected to MQTT. Only a published key and a valid
@@ -210,7 +212,7 @@ func TestComposeDeviceKeys(t *testing.T) {
 		if len(history.Messages) != 1 || len(page.Messages) != 1 || !proto.Equal(history.Messages[0], page.Messages[0]) {
 			t.Fatal("sync and history disagree on the device envelope")
 		}
-		if len(page.Messages) != 1 || page.Messages[0].GetMsgId() != result.Message.MsgId {
+		if page.Messages[0].GetMsgId() != result.Message.MsgId {
 			t.Fatal("encrypted message did not appear in the device history")
 		}
 		envelopes := page.Messages[0].GetContent().GetEncrypted().GetEnvelopes()
@@ -241,10 +243,42 @@ func TestComposeDeviceKeys(t *testing.T) {
 		first, second = second, first
 	}
 	both := proto.Clone(stale).(*pb.SendRequest)
-	both.ClientMsgId = "logged-out-target"
+	both.ClientMsgId = "mixed-presence"
 	body := both.Content.GetEncrypted()
 	body.Envelopes[0].BundleVersion = rotated.Version
-	body.Envelopes = append(body.Envelopes, &pb.DeviceEnvelope{DeviceId: computer.DeviceId, BundleVersion: other.Version, Ciphertext: opaque})
+	body.Envelopes = append(body.Envelopes, &pb.DeviceEnvelope{DeviceId: computer.DeviceId, BundleVersion: other.Version, Ciphertext: []byte("for the computer")})
+	subscribe(t, computer)
+	presence := map[string]bool{}
+	for page := list(""); ; page = list(page.NextDeviceId) {
+		for _, b := range page.Bundles {
+			presence[b.DeviceId] = b.Online
+		}
+		if page.NextDeviceId == "" {
+			break
+		}
+	}
+	if len(presence) != 2 || presence[bob.DeviceId] || !presence[computer.DeviceId] {
+		t.Fatal("wrong presence for phone and computer")
+	}
+	mixed := &pb.MessageResponse{}
+	issue(t, g, "message/Send", both, mixed)
+	for i, device := range []*userpb.AuthResponse{bob, computer} {
+		batch := &pb.BatchSyncResponse{}
+		issue(t, g, "message/BatchSync", &pb.BatchSyncRequest{SessionToken: device.SessionToken,
+			Positions: []*pb.SyncPosition{{PeerId: alice.Profile.Id, After: result.Message.MsgId, ConfirmAfter: true}}}, batch)
+		if len(batch.Pages) != 1 || batch.Pages[0].Page == nil {
+			t.Fatal("missing peer page")
+		}
+		page := batch.Pages[0].Page
+		if len(page.Messages) != 1 || page.Messages[0].MsgId != mixed.Message.MsgId {
+			t.Fatal("mixed presence message missing")
+		}
+		env := page.Messages[0].Content.GetEncrypted().GetEnvelopes()
+		if len(env) != 1 || !proto.Equal(env[0], body.Envelopes[i]) {
+			t.Fatal("device received the wrong envelope")
+		}
+	}
+	both.ClientMsgId = "logged-out-target"
 	issue(t, g, "user/Logout", &userpb.LogoutRequest{SessionToken: first.SessionToken}, &userpb.LogoutResponse{})
 	reject(t, g, "message/Send", both, &pb.MessageResponse{}, "key", int32(keypb.ErrorCode_KEY_FORBIDDEN))
 	if page := list(""); len(page.Bundles) != 0 || page.NextDeviceId != first.DeviceId {
@@ -255,6 +289,14 @@ func TestComposeDeviceKeys(t *testing.T) {
 		t.Fatal("missing active login after filtered page")
 	}
 	issue(t, g, "key/Revoke", &keypb.RevokeRequest{SessionToken: second.SessionToken, ExpectedVersion: page.Bundles[0].Version}, &keypb.BundleResponse{})
+	both.ClientMsgId = "revoked-target"
+	for _, env := range body.Envelopes {
+		if env.DeviceId == second.DeviceId {
+			body.Envelopes = []*pb.DeviceEnvelope{env}
+			break
+		}
+	}
+	reject(t, g, "message/Send", both, &pb.MessageResponse{}, "key", int32(keypb.ErrorCode_KEY_FORBIDDEN))
 	if len(list("").Bundles) != 0 {
 		t.Fatal("revoked or logged-out bundle still offered")
 	}
