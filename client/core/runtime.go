@@ -19,6 +19,7 @@ import (
 	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 var (
@@ -217,8 +218,35 @@ func (r *Runtime) Close() error {
 func (r *Runtime) Events() <-chan *clientpb.RuntimeEvent { return r.events }
 
 func (r *Runtime) Snapshot() *clientpb.RuntimeState {
+	return r.snapshot(proto.CloneOf[*clientpb.RuntimeState])
+}
+
+// SnapshotAny encodes the same projection as Snapshot without duplicating
+// every message. Only the serialized bytes may escape to the host.
+func (r *Runtime) SnapshotAny() (*anypb.Any, error) {
+	return anypb.New(r.snapshot(snapshotForEncoding))
+}
+
+// commitEvent publishes a new immutable state. Copy the top-level fields
+// (including unknowns), then detach only what the visibility filters edit.
+// In particular, slices.DeleteFunc writes through the slice backing array.
+func snapshotForEncoding(published *clientpb.RuntimeState) *clientpb.RuntimeState {
+	view := new(clientpb.RuntimeState)
+	src, dst := published.ProtoReflect(), view.ProtoReflect()
+	src.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		dst.Set(field, value)
+		return true
+	})
+	dst.SetUnknown(src.GetUnknown())
+	view.Applications = slices.Clone(published.Applications)
+	view.DismissedGreetings = slices.Clone(published.DismissedGreetings)
+	view.Timeline = proto.CloneOf(published.Timeline)
+	return view
+}
+
+func (r *Runtime) snapshot(copyState func(*clientpb.RuntimeState) *clientpb.RuntimeState) *clientpb.RuntimeState {
 	r.mu.Lock()
-	state := proto.CloneOf(r.state)
+	state := copyState(r.state)
 	r.timelineSnapshotLocked(state)
 	r.mu.Unlock()
 	state.DismissedGreetings = slices.DeleteFunc(state.DismissedGreetings, func(d *clientpb.GreetingDismissal) bool { return d.OwnerId != state.OwnerId || state.Session == nil })
