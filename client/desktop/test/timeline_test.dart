@@ -27,6 +27,7 @@ class _Core extends FakeCore {
   bool timeout = false, revoked = false;
   int settingsReads = 0, settingsWrites = 0;
   final videoChunk = Completer<List<int>>();
+  Uint8List? photo;
   int feedCalls = 0;
   Completer<List<int>>? delayed;
   late final post = pb.Post(
@@ -161,15 +162,18 @@ class _Core extends FakeCore {
             fileId: 'image',
             ready: true,
             mode: media.Mode.MODE_SERVER_ENCRYPTED,
-            fileSize: Int64(4),
-            size: Int64(4),
-            chunkSize: Int64(2),
+            fileSize: Int64(photo?.length ?? 4),
+            size: Int64(photo?.length ?? 4),
+            chunkSize: Int64(photo?.length ?? 2),
           ),
         ).writeToBuffer();
       case 'media/DownloadChunk':
         final r = input as media.DownloadChunkRequest;
         expect(r.resource.postId, post.postId);
         if (post.content.hasVideo()) return videoChunk.future;
+        if (photo != null) {
+          return media.ChunkResponse(data: photo).writeToBuffer();
+        }
         if (!r.index.isZero) {
           throw const CoreException('timeline', 10001, 'revoked');
         }
@@ -233,6 +237,46 @@ void main() {
       }
     }
   });
+  testWidgets('Timeline releases photo bytes when the viewer and feed close', (
+    t,
+  ) async {
+    final core = _Core()..photo = File('assets/airim.png').readAsBytesSync();
+    core.post.content.imageText.imageIds.add('image');
+    await _start(t, core, const Size(1120, 760));
+    await t.tap(find.byTooltip('朋友圈'));
+    await settle(t);
+    final thumbnail = find.byWidgetPredicate(
+      (w) =>
+          w is Image &&
+          w.image is ResizeImage &&
+          (w.image as ResizeImage).imageProvider is MemoryImage,
+    );
+    final preview = t.widget<Image>(thumbnail).image as ResizeImage;
+    final key = await preview.obtainKey(ImageConfiguration.empty);
+    final source = preview.imageProvider as MemoryImage;
+    Future<void> decoded(Object key) async {
+      for (int i = 0; i < 100 && !imageCache.statusForKey(key).keepAlive; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await t.pump();
+      }
+      expect(imageCache.statusForKey(key).keepAlive, isTrue);
+    }
+
+    await decoded(key);
+    await t.tap(thumbnail);
+    await settle(t);
+    await decoded(source);
+    await t.tap(find.byTooltip('关闭'));
+    await settle(t);
+    expect(imageCache.statusForKey(source).untracked, isTrue);
+    expect(imageCache.statusForKey(key).live, isTrue);
+    await t.tap(find.byTooltip('聊天'));
+    await settle(t);
+    expect(imageCache.statusForKey(key).untracked, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   for (final size in [
     const Size(320, 640),
     const Size(390, 844),

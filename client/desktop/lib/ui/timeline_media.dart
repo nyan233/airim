@@ -155,6 +155,7 @@ class _Photo extends StatefulWidget {
 
 class _PhotoState extends State<_Photo> {
   late Future<Uint8List> data;
+  ResizeImage? preview;
   double? progress;
   @override
   void initState() {
@@ -170,6 +171,14 @@ class _PhotoState extends State<_Photo> {
       () => mounted,
       onProgress: (value) => setState(() => progress = value),
     );
+  }
+
+  @override
+  void dispose() {
+    // The MemoryImage key owns the downloaded bytes. A new visit downloads
+    // a different buffer after checking visibility, so it cannot reuse this key.
+    unawaited(preview?.evict());
+    super.dispose();
   }
 
   @override
@@ -200,10 +209,9 @@ class _PhotoState extends State<_Photo> {
           return InkWell(
             onTap: () =>
                 _view(context, widget.api, widget.postId, photo: s.data!),
-            child: Image.memory(
-              s.data!,
+            child: Image(
+              image: preview ??= ResizeImage(MemoryImage(s.data!), width: 680),
               fit: BoxFit.cover,
-              cacheWidth: 680,
               semanticLabel: context.l10n.originalImage,
               errorBuilder: (_, _, _) =>
                   const Icon(Icons.broken_image_outlined),
@@ -332,6 +340,9 @@ class _ViewerState extends State<_Viewer> {
     api.model.timelineRevision.removeListener(revalidate);
     expiry?.cancel();
     timer?.cancel();
+    if (widget.photo case final bytes?) {
+      imageCache.evict(MemoryImage(bytes), includeLive: false);
+    }
     if (video case final file?) unawaited(_removeVideo(file));
     super.dispose();
   }
