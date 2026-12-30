@@ -15,6 +15,8 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   const actions = bool.fromEnvironment('AIRIM_TEST_CALL_ACTIONS');
   const checkRinging = bool.fromEnvironment('AIRIM_TEST_RINGING');
+  const checkLock = bool.fromEnvironment('AIRIM_TEST_LOCKED_CALL');
+  const checkVideo = bool.fromEnvironment('AIRIM_TEST_LOCKED_VIDEO');
   testWidgets(
     'native incoming, ongoing, finished and removed call',
     (tester) async {
@@ -27,10 +29,12 @@ void main() {
       late final incoming = CallAlert(
         ref: 'call-native-test',
         title: 'AirIM Test',
-        body: l.callVoiceInvitation,
+        body: checkVideo ? l.callVideoInvitation : l.callVoiceInvitation,
         stage: CallStage.incoming,
-        video: false,
+        video: checkVideo,
         anonymousTitle: l.notifyCallTitle,
+        hideCaller: checkLock,
+        unlockHint: checkVideo ? l.callUnlockVideo : l.callUnlockMic,
         actions: {
           CallAction.reject: l.callReject,
           CallAction.answer: l.callPickUp,
@@ -45,6 +49,7 @@ void main() {
         body: l.callVoiceOngoing,
         stage: CallStage.ongoing,
         mediaReady: const bool.fromEnvironment('AIRIM_TEST_CALL_SERVICE'),
+        hideCaller: checkLock,
         video: false,
         anonymousTitle: l.notifyCallTitle,
         connectedAt: DateTime.now().millisecondsSinceEpoch,
@@ -102,6 +107,52 @@ void main() {
         }
         if (!host.allowed) await host.permissions(request: true);
         expect(host.allowed, isTrue);
+        if ((checkLock || checkVideo) && Platform.isAndroid) {
+          expect(host.fullScreenAllowed, isNot(false));
+          debugPrint(
+            'Lock the test device now, then answer the incoming call.',
+          );
+          await Future<void>.delayed(const Duration(seconds: 7));
+          final answer = Completer<String>();
+          host.onLockedVoiceAnswer = (target) {
+            if (!answer.isCompleted) answer.complete(target);
+          };
+          if (checkVideo) {
+            final open = taps.stream.first;
+            await show(incoming);
+            expect(
+              await open.timeout(const Duration(seconds: 55)),
+              incoming.target(CallAction.answer),
+            );
+            expect(answer.isCompleted, isFalse);
+            return;
+          }
+          await show(incoming);
+          expect(
+            await answer.future.timeout(const Duration(seconds: 55)),
+            incoming.target(CallAction.answer),
+          );
+          final hangup = taps.stream.first;
+          await show(ongoing);
+          expect(
+            await hangup.timeout(const Duration(seconds: 40)),
+            ongoing.target(CallAction.hangup),
+          );
+          await host.clear(ongoing);
+          await check(false);
+          debugPrint('Lock again and reject the second invitation.');
+          await Future<void>.delayed(const Duration(seconds: 7));
+          final reject = taps.stream.first;
+          await show(incoming);
+          expect(
+            await reject.timeout(const Duration(seconds: 45)),
+            incoming.target(CallAction.reject),
+          );
+          await show(ended);
+          await host.clear(ended);
+          await check(false);
+          return;
+        }
         if (checkRinging && Platform.isAndroid) {
           // A notification can still be in the shade when the banner has
           // disappeared. Check heads-up separately on the device at both
