@@ -5,6 +5,7 @@ import 'package:protobuf/protobuf.dart';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:airim_desktop/core/native_core.dart';
+import 'package:airim_desktop/storage/private_storage.dart';
 import 'package:airim_desktop/core/client_issue.dart';
 import 'package:airim_desktop/core/privacy.dart';
 import 'package:airim_desktop/core/media_transfers.dart';
@@ -60,7 +61,10 @@ Future<void> runMediaSmoke(
       RuntimeState.fromBuffer,
     );
     final aid = sa.session.profile.id, bid = sb.session.profile.id;
-    await a.invoke('contact/Apply', contact.PeerRequest(peerId: bid));
+    await a.invoke(
+      'contact/Apply',
+      contact.ApplyRequest(contactId: bid, requestId: 'media-$stamp'),
+    );
     final pending = await call(
       b,
       'contact/List',
@@ -340,9 +344,11 @@ Future<void> runMediaSmoke(
   }
 }
 
-class TimedCore implements ClientCore {
-  final ClientCore core;
+class TimedCore implements ClientCore, PrivateStorage {
+  final NativeCore core;
   TimedCore(this.core);
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) => core.privateQuery(query);
   @override
   Stream<RuntimeEvent> get events => core.events;
   @override
