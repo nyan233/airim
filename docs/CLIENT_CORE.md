@@ -29,6 +29,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ## 宿主存储
 
+原生端的下一步方案见[消息存储与增量同步设计](CLIENT_MESSAGE_STORAGE.md)。提案保留 Flutter 对设备库的所有权，让 Go 按批提交消息变化，界面按会话和阅读位置从 SQLite 分页读取。下文描述当前快照模式。
+
 [Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
 
 - `Initial` 是可选的 `RuntimeState`，包含设备标识、会话、消息、游标和待确认请求。核心复制输入并检查网关地址。宿主应按网关和设备隔离状态，并保护会话凭据。设备私钥由宿主另行管理。
