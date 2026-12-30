@@ -78,7 +78,7 @@ Future<void> run(String library, bool paged) async {
   int prefs = 0;
   final attempts = <Map<String, dynamic>>[];
   late NativeCore core;
-  var catchUp = false, pages = 0, confirmed = 0;
+  var catchUp = false, pages = 0, confirmed = 0, reads = 0;
   final scope = StoreChat(peerId: Int64(8));
   Map<String, Object> incoming(int id) => {
     'sender_id': 8,
@@ -120,6 +120,11 @@ Future<void> run(String library, bool paged) async {
             },
           ];
         }
+      case '/api/message/GetReadState':
+        reads++;
+        reply['own'] = {'read_through': 0};
+      case '/api/message/MarkRead':
+        reply['own'] = {'read_through': 500};
       case '/api/message/Sync':
         final after = int.parse(body['after'].toString());
         if (after < 1001) {
@@ -317,6 +322,44 @@ Future<void> run(String library, bool paged) async {
       );
       await core.invoke('runtime/Sync', Empty());
       check(pages == 20, 'reconnect downloaded unchanged history');
+      final count = reads;
+      final metadata = RuntimeState.fromBuffer(
+        await core.invoke('runtime/Metadata', Empty()),
+      );
+      check(
+        core.pages!.incremental &&
+            metadata.conversations.isEmpty &&
+            metadata.ownerId == Int64(7),
+        'unexpected metadata',
+      );
+      final rev = (await core.pages!.summaries(7, -1)).$1;
+      await core.invoke(
+        'message/MarkRead',
+        msg.MarkReadRequest(peerId: scope.peerId, readThrough: Int64(500)),
+      );
+      await core.invoke('runtime/Sync', Empty());
+      final delta = await core.pages!.summaries(7, rev);
+      check(
+        reads == count &&
+            !delta.$2 &&
+            delta.$3.length == 1 &&
+            delta.$3.single[3] == 501,
+        'idle sweep or stale mark',
+      );
+      final updated = ConversationState.fromBuffer(
+        delta.$3.single[2] as List<int>,
+      );
+      check(
+        updated.ownRead.readThrough == Int64(500) && updated.messages.isEmpty,
+        'bad header delta',
+      );
+      check(
+        (await core.pages!.summaries(7, delta.$1)).$3.isEmpty,
+        'unchanged header returned',
+      );
+      stdout.writeln(
+        'PASS incremental header, immediate MarkRead result and no idle read queries',
+      );
       stdout.writeln(
         'PASS 1,000 incoming rows, durable confirmations, history gap and reconnect',
       );

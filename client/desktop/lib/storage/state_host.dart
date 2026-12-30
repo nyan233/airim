@@ -18,7 +18,8 @@ class StateHost {
   final SendPort _port;
   bool _closed = false;
   final bool paged;
-  StateHost._(this._port, this.paged);
+  final bool incremental;
+  StateHost._(this._port, this.paged, this.incremental);
 
   static Future<(StateHost, int, Uint8List)> open(
     String library,
@@ -35,9 +36,9 @@ class StateHost {
       ]);
       final message = await ready.first;
       if (message is String) throw StateError(message);
-      final (port, address, initial, paged) =
-          message as (SendPort, int, Uint8List, bool);
-      return (StateHost._(port, paged), address, initial);
+      final (port, address, initial, paged, incremental) =
+          message as (SendPort, int, Uint8List, bool, bool);
+      return (StateHost._(port, paged, incremental), address, initial);
     } finally {
       ready.close();
     }
@@ -172,6 +173,14 @@ void _serve(List<Object?> args) {
             Int32 Function(Uint64, Pointer<Uint8>, Size),
             int Function(int, Pointer<Uint8>, int)
           >('AirimReplyStore');
+    final incremental =
+        store != null &&
+        lib.providesSymbol('AirimPagedFeatures') &&
+        lib.lookupFunction<Uint32 Function(), int Function()>(
+                  'AirimPagedFeatures',
+                )() &
+                1 !=
+            0;
     final initial = store?.bootstrap().writeToBuffer() ?? db.initialState();
     final callback = NativeCallable<StateCallback>.listener((
       int tag,
@@ -279,6 +288,7 @@ void _serve(List<Object?> args) {
       callback.nativeFunction.address,
       initial,
       store != null,
+      incremental,
     ));
   } catch (e) {
     opened?.close();

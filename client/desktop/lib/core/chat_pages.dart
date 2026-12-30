@@ -26,6 +26,7 @@ class _MessageWindows {
   final bool mobile;
   _MessageWindows(this.model, this.host, this.mobile);
   final summaries = <String, _Summary>{};
+  final _headers = <String, ConversationState>{};
   final _previews = <String, msg.Entry?>{};
   final _requested = <String, ConversationState>{};
   final _positions = <String, int>{};
@@ -43,6 +44,7 @@ class _MessageWindows {
   void reset() {
     session++;
     revision = -1;
+    _headers.clear();
     summaries.clear();
     _previews.clear();
     _requested.clear();
@@ -84,18 +86,21 @@ class _MessageWindows {
 
   int? position(ConversationState c) => _positions[model.draftKey(_keyOf(c))];
 
-  ConversationState? header(String key) =>
-      model.state.conversations.where((c) => _keyOf(c) == key).firstOrNull;
+  ConversationState? header(String key) => _headers[key];
 
-  Future<void> refresh() async {
-    if (!model.loggedIn) {
+  Future<void> prepare(RuntimeState next) async {
+    if (next.session.sessionToken.isEmpty) {
       reset();
       return;
     }
     final current = session;
-    final (rev, resetAll, rows) = await host.summaries(owner, revision);
+    final (rev, resetAll, rows) = await host.summaries(
+      next.ownerId.toInt(),
+      revision,
+    );
     if (current != session || model.disposed) return;
     if (resetAll) {
+      _headers.clear();
       summaries.clear();
       _previews.clear();
     }
@@ -103,8 +108,12 @@ class _MessageWindows {
       final key = conversationKey(Int64(row[0] as int), row[1] as String);
       _previews.remove(key);
       if (row[5] == null) {
+        _headers.remove(key);
         summaries.remove(key);
         continue;
+      }
+      if (host.incremental) {
+        _headers[key] = ConversationState.fromBuffer(row[2] as Uint8List);
       }
       summaries[key] = (
         unread: row[3] as int,
@@ -116,8 +125,17 @@ class _MessageWindows {
         firstMention: row[9] as int? ?? 0,
       );
     }
-    final oldRevision = revision;
+    if (host.incremental) {
+      next.conversations.addAll(_headers.values);
+    } else {
+      _headers
+        ..clear()
+        ..addEntries(next.conversations.map((c) => MapEntry(_keyOf(c), c)));
+    }
     revision = rev;
+  }
+
+  Future<void> refresh(int oldRevision) async {
     final active = window;
     if (active == null) return;
     final key = _keyOf(active);
@@ -134,7 +152,10 @@ class _MessageWindows {
           next.joinedRevision.toInt() == summary?.joined) {
         await load(next);
       }
-    } else if (resetAll || summary == null || summary.version > oldRevision) {
+    } else if (oldRevision < 0 ||
+        revision < oldRevision ||
+        summary == null ||
+        summary.version > oldRevision) {
       final last = active.messages.lastOrNull?.msgId.toInt() ?? 0;
       final fixed = (newer || position(active) != null) && last > 0;
       await load(
@@ -361,6 +382,7 @@ class _MessageWindows {
       await model.core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
+          sessionToken: model.state.session.sessionToken,
           peerId: c.peerId,
           groupId: c.groupId,
           ranges: ranges,
@@ -401,7 +423,7 @@ class _MessageWindows {
     }
     await flush();
     if (sent && ticket == session && !model.disposed) {
-      await model.core.invoke('runtime/Sync', Empty());
+      if (!host.incremental) await model.core.invoke('runtime/Sync', Empty());
       await model.refresh();
     }
   }

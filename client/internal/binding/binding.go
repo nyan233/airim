@@ -80,6 +80,12 @@ func (c *Client) Call(data []byte) ([]byte, error) {
 }
 
 func (c *Client) payload(ctx context.Context, request *pb.InvokeRequest) (*anypb.Any, error) {
+	if request.GetRoute() == "runtime/Metadata" {
+		if err := request.GetRequest().UnmarshalTo(&emptypb.Empty{}); err != nil {
+			return nil, err
+		}
+		return c.runtime.MetadataAny()
+	}
 	if request.GetRoute() == "runtime/Snapshot" || request.GetRoute() == "runtime/Header" {
 		if c.runtime.Paged() != (request.GetRoute() == "runtime/Header") {
 			return nil, errors.New("storage protocol mismatch")

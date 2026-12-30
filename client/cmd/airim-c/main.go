@@ -88,6 +88,11 @@ func storageCall(callback C.AirimStateCallback, tag C.uintptr_t, req *clientpb.S
 	}
 }
 
+// Bit 0: runtime/Metadata, read-event reconciliation and durable MarkRead replies.
+//
+//export AirimPagedFeatures
+func AirimPagedFeatures() C.uint32_t { return 1 }
+
 //export AirimOpenPaged
 func AirimOpenPaged(gatewayURL *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
 	if !initOutput(output, outputSize) || handle == nil {

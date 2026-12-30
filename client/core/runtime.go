@@ -240,6 +240,17 @@ func (r *Runtime) SnapshotAny() (*anypb.Any, error) {
 	return anypb.New(r.snapshot(snapshotForEncoding))
 }
 
+// MetadataAny retains the snapshot's session and visibility filters. The
+// native UI obtains only changed conversation headers from its SQLite host.
+func (r *Runtime) MetadataAny() (*anypb.Any, error) {
+	if !r.Paged() {
+		return nil, errors.New("metadata requires paged storage")
+	}
+	view := r.snapshot(snapshotForEncoding)
+	view.Conversations = nil
+	return anypb.New(view)
+}
+
 // commitEvent publishes a new immutable state. Copy the top-level fields
 // (including unknowns), then detach only what the visibility filters edit.
 // In particular, slices.DeleteFunc writes through the slice backing array.

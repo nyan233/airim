@@ -393,7 +393,11 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> _snapshot() async {
     final next = await call(
-      paged ? 'runtime/Header' : 'runtime/Snapshot',
+      _windows?.host.incremental == true
+          ? 'runtime/Metadata'
+          : paged
+          ? 'runtime/Header'
+          : 'runtime/Snapshot',
       Empty(),
       RuntimeState.fromBuffer,
     );
@@ -421,6 +425,9 @@ class ChatModel extends ChangeNotifier {
     }
     final changedSelf =
         changedAccount || state.session.profile != next.session.profile;
+    final previousRevision = _windows?.revision ?? -1;
+    await _windows?.prepare(next);
+    if (disposed) return;
     state = next;
     if (loggedIn) {
       profiles['$myId'] = state.session.profile;
@@ -428,7 +435,7 @@ class ChatModel extends ChangeNotifier {
     }
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
-    await _windows?.refresh();
+    await _windows?.refresh(previousRevision);
     if (!disposed) await outbox.reconcile();
   }
 
@@ -635,7 +642,26 @@ class ChatModel extends ChangeNotifier {
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
     preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
     _notify();
-    if (share != null || inheritShare) unawaited(sync());
+    if (share != null || inheritShare) _refreshReceipts(c.peerId);
+  }
+
+  void _refreshReceipts(Int64 peer) {
+    final pages = _windows;
+    if (pages == null || !pages.host.incremental) {
+      unawaited(sync());
+      return;
+    }
+    if (pages.header(conversationKey(peer, '')) == null) return;
+    final token = state.session.sessionToken;
+    unawaited(
+      run(() async {
+        await core.invoke(
+          'message/GetReadState',
+          msg.ConversationRequest(sessionToken: token, peerId: peer),
+        );
+        if (!disposed && token == state.session.sessionToken) await refresh();
+      }),
+    );
   }
 
   Future<void> authenticate(
@@ -954,6 +980,7 @@ class ChatModel extends ChangeNotifier {
     if (markAsRead) await markRead(c);
   }
 
+  final _reading = <(Object, String, Int64), Future<void>>{};
   Future<void> markRead(
     ConversationState c, {
     Set<Int64>? visible,
@@ -963,7 +990,14 @@ class ChatModel extends ChangeNotifier {
     if (c.groupId.isNotEmpty && visible == null && !all) return;
     if (calls.current != null) return;
     if (paged && visible == null) {
-      await _windows!.mark(c, all: all, visible: stillVisible);
+      final key = (timelineSession, _keyOf(c), c.joinedRevision);
+      await _reading.putIfAbsent(
+        key,
+        () =>
+            _windows!.mark(c, all: all, visible: stillVisible).whenComplete(() {
+              _reading.remove(key);
+            }),
+      );
       return;
     }
     final ranges = <msg.ReadRange>[];
@@ -985,18 +1019,27 @@ class ChatModel extends ChangeNotifier {
       }
     }
     if (ranges.isEmpty) return;
+    final token = state.session.sessionToken;
     for (var offset = 0; offset < ranges.length; offset += 100) {
       if (calls.current != null || !(stillVisible?.call() ?? true)) return;
+      if (paged &&
+          (!inForeground ||
+              token != state.session.sessionToken ||
+              _windows!.header(_keyOf(c))?.joinedRevision != c.joinedRevision))
+        return;
       await core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
+          sessionToken: token,
           peerId: c.peerId,
           groupId: c.groupId,
           ranges: ranges.skip(offset).take(100),
         ),
       );
     }
-    await core.invoke('runtime/Sync', Empty());
+    if (_windows?.host.incremental != true) {
+      await core.invoke('runtime/Sync', Empty());
+    }
     await refresh();
   }
 
@@ -1512,6 +1555,7 @@ class ChatModel extends ChangeNotifier {
       user.PreferencesResponse.fromBuffer,
     );
     preferences[conversationKey(peer, '')] = response.preferences;
+    if (paged) _refreshReceipts(peer);
     _notify();
   }
 

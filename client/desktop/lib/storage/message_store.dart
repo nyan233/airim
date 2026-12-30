@@ -770,7 +770,7 @@ class MessageStore {
     final reset = after < 0 || after > revision || revision - after > 512;
     final rows = <List<Object?>>[];
     final columns =
-        """h.unread,h.mentions,h.version,h.latest,h.activity,h.joined,
+        """h.progress,h.unread,h.mentions,h.version,h.latest,h.activity,h.joined,
       (SELECT min(msg_id) FROM message_row WHERE chat_id=h.id AND unread=1 AND mention=1) AS first_mention""";
     final records = reset
         ? db.select(
@@ -787,7 +787,7 @@ class MessageStore {
       rows.add([
         r['peer'],
         r['room'],
-        null,
+        r['progress'],
         r['unread'],
         r['mentions'],
         r['version'],
