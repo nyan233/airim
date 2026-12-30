@@ -111,6 +111,48 @@ void main() {
     },
   );
 
+  test(
+    'a new foreground view restores a binding after a manual clear',
+    () async {
+      await repo.confirm(profile(url));
+      final old = await source();
+      await repo.load(old, fetch);
+      await repo.clear();
+      expect(await repo.resolve(userId: 42, cacheOnly: true), isNull);
+      final next = (await repo.resolve(
+        userId: 42,
+        knownProfile: profile(url),
+      ))!;
+      await repo.load(next, fetch);
+      expect(hits, 2);
+      await repo.close();
+      repo = open();
+      expect(await repo.load(await source(), fetch, cacheOnly: true), bytes);
+      expect(hits, 2);
+    },
+  );
+
+  test(
+    'a disk miss after proxy change uses the new route immediately',
+    () async {
+      await repo.confirm(profile(url));
+      final old = await source();
+      final started = Completer<void>(), done = Completer<Uint8List>();
+      final late = repo.load(old, (_) {
+        started.complete();
+        return done.future;
+      });
+      await started.future;
+      repo.changeProxy('proxy:1080');
+      final next = await source();
+      expect(identical(next.version, old.version), isFalse);
+      expect(await repo.load(next, fetch), bytes);
+      done.complete(bytes);
+      await expectLater(late, throwsStateError);
+      expect(hits, 1);
+    },
+  );
+
   for (final action in ['clear', 'proxy', 'close', 'change']) {
     test('late bytes cannot be published after $action', () async {
       await repo.confirm(profile(url));

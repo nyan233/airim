@@ -182,8 +182,8 @@ class ImageRepository extends ChangeNotifier {
 
   /// Directory refreshes consume the visible users whose hints disagree.
   Set<int> takeRechecks() {
-    final result = Set.of(_recheck);
-    _recheck.clear();
+    final result = _recheck.take(100).toSet();
+    _recheck.removeAll(result);
     return result;
   }
 
@@ -191,9 +191,22 @@ class ImageRepository extends ChangeNotifier {
     int? userId,
     String? hint,
     bool cacheOnly = false,
+    user.Profile? knownProfile,
   }) async {
     final startEpoch = _epoch;
-    final binding = userId == null ? null : await _binding(userId);
+    var binding = userId == null ? null : await _binding(userId);
+    // A manual clear drops disk bindings too. A newly opened view can
+    // re-establish one from the signed-in model's existing full profile.
+    if (binding == null &&
+        !cacheOnly &&
+        userId != null &&
+        knownProfile != null &&
+        knownProfile.id.toInt() == userId &&
+        !_updates.containsKey(userId) &&
+        startEpoch == _epoch) {
+      await confirm(knownProfile);
+      binding = _bindings[userId];
+    }
     if (_closed || startEpoch != _epoch) return null;
     String? url = hint;
     final uri = _preview(hint ?? '');
@@ -240,15 +253,21 @@ class ImageRepository extends ChangeNotifier {
     if (_proxy == address) return;
     _proxy = address;
     _route++;
-    _downloads.clear();
+    // Do not let a new route attach to an old route's pending image stream.
+    for (final key in {..._downloads.keys, ..._reads.keys}) {
+      _invalidate(key);
+    }
   }
 
   bool current(AvatarSource source) => !_closed && source.version.valid;
 
   Future<Uint8List?> _disk(AvatarSource source) async {
+    if (_touches.containsKey(source.key)) await flush();
+    if (!current(source)) return null;
     final entry = await _optional(store.read(source.key, _clock()));
     if (!current(source) || entry == null) return null;
-    source.version.lastUse = entry.$2;
+    if ((source.version.lastUse ?? 0) < entry.$2)
+      source.version.lastUse = entry.$2;
     return entry.$1;
   }
 
@@ -394,6 +413,10 @@ class ImageRepository extends ChangeNotifier {
 
   void _reset() {
     _epoch++;
+    for (final request in _pending.values) {
+      request.complete(null);
+    }
+    _pending.clear();
     _updates.clear();
     _bindings.clear();
     _urls.clear();

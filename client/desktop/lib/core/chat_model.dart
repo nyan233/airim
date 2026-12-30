@@ -473,6 +473,7 @@ class ChatModel extends ChangeNotifier {
             .map((c) => c.peerId),
       };
       final recheck = images?.takeRechecks() ?? <int>{};
+      ids.addAll(recheck.map(Int64.new));
       for (final id in ids) {
         final current = profiles['$id'];
         if (current == null || recheck.contains(id.toInt())) {
@@ -1325,7 +1326,9 @@ class ChatModel extends ChangeNotifier {
     await refresh(directory: true);
   }
 
+  int _avatarUpload = 0;
   Future<void> uploadAvatar(Uint8List data) async {
+    final revision = ++_avatarUpload;
     final id = myId;
     final session = timelineSession;
     final result = await call(
@@ -1333,16 +1336,27 @@ class ChatModel extends ChangeNotifier {
       UploadAvatarRequest(data: data),
       user.ProfileResponse.fromBuffer,
     );
-    if (disposed || myId != id || timelineSession != session) return;
+    if (disposed ||
+        revision != _avatarUpload ||
+        myId != id ||
+        timelineSession != session) {
+      return;
+    }
     try {
       await refresh();
     } catch (e) {
       // The upload is complete even if reading the refreshed snapshot fails.
       debugPrint('Failed to refresh after saving avatar: $e');
     }
-    if (disposed || myId != id || timelineSession != session) return;
+    if (disposed ||
+        revision != _avatarUpload ||
+        myId != id ||
+        timelineSession != session) {
+      return;
+    }
     rememberProfile(result.profile, notify: false);
     state.session.profile
+      ..updatedAt = result.profile.updatedAt
       ..avatarUrl = result.profile.avatarUrl
       ..avatarFileId = result.profile.avatarFileId;
     _notify();

@@ -149,12 +149,16 @@ class _AvatarPictureState extends State<AvatarPicture> {
 
   void resolve() {
     final ticket = ++request;
+    final model = context.getInheritedWidgetOfExactType<ProxyScope>()?.model;
     route = repo.route;
     source = null;
     repo
         .resolve(
           userId: widget.userId,
           hint: widget.url,
+          knownProfile: widget.userId == null
+              ? null
+              : model?.profiles['${widget.userId}'],
           cacheOnly: widget.cacheOnly,
         )
         .then((next) {
