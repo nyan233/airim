@@ -7,12 +7,13 @@ import 'package:fixnum/fixnum.dart' as fix;
 import '../core/failed_messages.dart';
 import '../generated/client/runtime.pb.dart';
 import 'device_database.dart';
+import 'private_storage.dart';
 
 typedef StateCallback = Void Function(UintPtr, Uint64, Pointer<Uint8>, Size);
 
 /// SQLite runs outside both the UI isolate and the blocking protocol worker.
 /// In particular, the worker can be waiting inside AirimCall for our ack.
-class StateHost {
+class StateHost implements PrivateStorage {
   final SendPort _port;
   bool _closed = false;
   StateHost._(this._port);
@@ -50,6 +51,10 @@ class StateHost {
   Future<void> close() async {
     await _ask('close');
   }
+
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) async =>
+      await _ask('private', [query]) as T;
 
   Future<List<FailedSend>> failedFor(
     RuntimeState state,
@@ -101,15 +106,17 @@ void _serve(List<Object> args) {
       Pointer<Uint8> data,
       int size,
     ) {
-      var accepted = false;
+      var accepted = 0;
       try {
-        db.save(StateChange.fromBuffer(data.asTypedList(size)));
-        accepted = true;
+        final change = StateChange.fromBuffer(data.asTypedList(size));
+        db.save(change);
+        // Ack 2 lets Go discard delivered envelopes. SQLite owns them now.
+        accepted = change.state.session.deviceId.isEmpty ? 1 : 2;
       } catch (_) {
         // A failed transaction must never advance a protocol cursor.
       } finally {
         free(data);
-        ack(ticket, accepted ? 1 : 0);
+        ack(ticket, accepted);
       }
     });
     final commands = ReceivePort();
@@ -118,6 +125,8 @@ void _serve(List<Object> args) {
       final reply = m[0] as SendPort;
       try {
         switch (m[1]) {
+          case 'private':
+            reply.send(db.query(m[2] as PrivateQuery));
           case 'read':
             reply.send(db.failures(m[2] as String, m[3] as int));
           case 'blocked':

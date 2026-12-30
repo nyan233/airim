@@ -13,6 +13,7 @@ import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../storage/state_host.dart';
+import '../storage/private_storage.dart';
 import 'failed_messages.dart';
 
 abstract class ClientCore {
@@ -52,12 +53,15 @@ class CoreException implements Exception {
 }
 
 /// The protocol worker never opens the device database.
-class NativeCore implements ClientCore, FailedMessageSource {
+class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
   final StateHost _host;
   final String _library;
   late final int _handle;
   late final String httpDNSImageOrigin;
   NativeCore._(this._host, this._library);
+
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) => _host.privateQuery(query);
 
   @override
   Future<List<FailedSend>> failedFor(RuntimeState state) =>
