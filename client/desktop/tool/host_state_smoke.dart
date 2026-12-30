@@ -17,7 +17,10 @@ Future<void> main(List<String> args) async {
   final library = File(args.first).absolute.path;
   await run(library, false);
   await run(library, true);
-  if (args.length == 2) await upgrade(library, File(args.last).absolute.path);
+  if (args.length >= 2) await upgrade(library, File(args[1]).absolute.path);
+  if (args.length >= 3) {
+    await run(File(args[2]).absolute.path, true, expectMetadata: false);
+  }
 }
 
 Future<void> upgrade(String library, String previous) async {
@@ -68,7 +71,11 @@ Future<void> upgrade(String library, String previous) async {
   }
 }
 
-Future<void> run(String library, bool paged) async {
+Future<void> run(
+  String library,
+  bool paged, {
+  bool expectMetadata = true,
+}) async {
   final scratch = await Directory.systemTemp.createTemp('airim-host-check-');
   final state = '${scratch.path}/device.pb';
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -186,6 +193,12 @@ Future<void> run(String library, bool paged) async {
   Future<NativeCore> open() async {
     final c = await NativeCore.open(library, url, state, paged: paged);
     check((c.pages != null) == paged, 'storage mode');
+    if (paged) {
+      check(
+        c.pages!.incremental == expectMetadata,
+        'paged feature negotiation',
+      );
+    }
     await c.invoke('runtime/SetActive', RuntimeActive(active: false));
     return c;
   }
@@ -288,7 +301,7 @@ Future<void> run(String library, bool paged) async {
           entries.single.clientMsgId == f.send.clientMsgId,
       'bad final state',
     );
-    if (paged) {
+    if (paged && expectMetadata) {
       catchUp = true;
       await core.invoke('runtime/Sync', Empty());
       check(pages == 20 && confirmed == 1001, 'incomplete reconnect');
