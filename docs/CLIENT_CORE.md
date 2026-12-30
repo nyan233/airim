@@ -136,6 +136,8 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 
 ## 媒体本地接口
 
+关于通讯录头像在私聊、群消息和成员列表中的复用，参见[客户端图片缓存架构提案](CLIENT_IMAGE_CACHE.md)。方案区分个人公开头像、成员可见的群头像和按消息授权的附件，并说明重启、切换账号和清理缓存时的行为。
+
 `runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心通过 `user/ApplyAvatarUpload` 获取 `media` 预留的头像 ID、写入凭证和加密参数，在本地加密后向 `storage` 发起 PUT。成功后调用 `user/SetAvatar` 提交 `avatar_file_id`，更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，文件请求不携带会话令牌，不跟随重定向。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG，GIF 保留全部原始帧。资料中的 `avatar_url` 指向公开的静态 JPEG 缩略图。带 `avatar_user_id` 和 `resource_id` 访问 `media/Get` 可取得当前头像原件的下载及解密参数。
 
 `local/PreviewLink` 接受网页 URL，返回标题、描述和内嵌 PNG 图标；公网地址校验、DNS 固定连接、重定向限制和内容限额均在 Go 核心执行。`local/GenerateMediaKey` 产生文件密钥，`local/TransformMediaChunk` 执行带文件上下文和分片序号认证的 AES-256-GCM。Flutter 和 TUI 通过 `Runtime.Invoke` 调用 `media/PreUpload`，[IM Web](../client/web/src/core/transfer.ts) 直接请求相同的媒体授权，用 Web Crypto 实现相同的分帧格式。Go 核心保管预上传返回的凭证和普通附件的 AES 参数，向宿主返回文件 ID、上传 ID、截止时间与续传帧号。宿主按 `next_chunk` 继续调用 `media/UploadChunk`。核心组合加密帧，按分片签名 URL 上传并保存 ETag，在 `media/CompleteUpload` 一次交还回执。
