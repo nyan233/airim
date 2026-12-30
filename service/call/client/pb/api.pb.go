@@ -1464,11 +1464,7 @@ type RelayState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       uint64                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
 	Policy        *RelayPolicy           `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy,omitempty"`
-	Nodes         []*RelayNode           `protobuf:"bytes,3,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	Configured    bool                   `protobuf:"varint,4,opt,name=configured,proto3" json:"configured,omitempty"`
-	ActiveCalls   uint32                 `protobuf:"varint,5,opt,name=active_calls,json=activeCalls,proto3" json:"active_calls,omitempty"`
-	RelayedCalls  uint32                 `protobuf:"varint,6,opt,name=relayed_calls,json=relayedCalls,proto3" json:"relayed_calls,omitempty"`
-	DirectCalls   uint32                 `protobuf:"varint,7,opt,name=direct_calls,json=directCalls,proto3" json:"direct_calls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1517,39 +1513,11 @@ func (x *RelayState) GetPolicy() *RelayPolicy {
 	return nil
 }
 
-func (x *RelayState) GetNodes() []*RelayNode {
-	if x != nil {
-		return x.Nodes
-	}
-	return nil
-}
-
 func (x *RelayState) GetConfigured() bool {
 	if x != nil {
 		return x.Configured
 	}
 	return false
-}
-
-func (x *RelayState) GetActiveCalls() uint32 {
-	if x != nil {
-		return x.ActiveCalls
-	}
-	return 0
-}
-
-func (x *RelayState) GetRelayedCalls() uint32 {
-	if x != nil {
-		return x.RelayedCalls
-	}
-	return 0
-}
-
-func (x *RelayState) GetDirectCalls() uint32 {
-	if x != nil {
-		return x.DirectCalls
-	}
-	return 0
 }
 
 type RelayResponse struct {
@@ -1732,18 +1700,14 @@ const file_call_api_proto_rawDesc = "" +
 	"\vRelayReport\x12)\n" +
 	"\x04node\x18\x01 \x01(\v2\x15.airim.call.RelayNodeR\x04node\x12\x1c\n" +
 	"\ttimestamp\x18\x02 \x01(\x03R\ttimestamp\x12\x1c\n" +
-	"\tsignature\x18\x03 \x01(\fR\tsignature\"\x8f\x02\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"\xc1\x01\n" +
 	"\n" +
 	"RelayState\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12/\n" +
-	"\x06policy\x18\x02 \x01(\v2\x17.airim.call.RelayPolicyR\x06policy\x12+\n" +
-	"\x05nodes\x18\x03 \x03(\v2\x15.airim.call.RelayNodeR\x05nodes\x12\x1e\n" +
+	"\x06policy\x18\x02 \x01(\v2\x17.airim.call.RelayPolicyR\x06policy\x12\x1e\n" +
 	"\n" +
 	"configured\x18\x04 \x01(\bR\n" +
-	"configured\x12!\n" +
-	"\factive_calls\x18\x05 \x01(\rR\vactiveCalls\x12#\n" +
-	"\rrelayed_calls\x18\x06 \x01(\rR\frelayedCalls\x12!\n" +
-	"\fdirect_calls\x18\a \x01(\rR\vdirectCalls\"k\n" +
+	"configuredJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x05nodesR\factive_callsR\rrelayed_callsR\fdirect_calls\"k\n" +
 	"\rRelayResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12,\n" +
 	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state*\xae\x01\n" +
@@ -1843,30 +1807,29 @@ var file_call_api_proto_depIdxs = []int32{
 	15, // 12: airim.call.RelayRequest.policy:type_name -> airim.call.RelayPolicy
 	17, // 13: airim.call.RelayReport.node:type_name -> airim.call.RelayNode
 	15, // 14: airim.call.RelayState.policy:type_name -> airim.call.RelayPolicy
-	17, // 15: airim.call.RelayState.nodes:type_name -> airim.call.RelayNode
-	21, // 16: airim.call.RelayResponse.status:type_name -> airim.common.Status
-	19, // 17: airim.call.RelayResponse.state:type_name -> airim.call.RelayState
-	5,  // 18: airim.call.call.Invite:input_type -> airim.call.InviteRequest
-	6,  // 19: airim.call.call.Accept:input_type -> airim.call.ActionRequest
-	6,  // 20: airim.call.call.Reject:input_type -> airim.call.ActionRequest
-	6,  // 21: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
-	9,  // 22: airim.call.call.Signal:input_type -> airim.call.SignalRequest
-	10, // 23: airim.call.call.Sync:input_type -> airim.call.SyncRequest
-	16, // 24: airim.call.call.ManageRelay:input_type -> airim.call.RelayRequest
-	18, // 25: airim.call.call.PollRelay:input_type -> airim.call.RelayReport
-	14, // 26: airim.call.call.Invite:output_type -> airim.call.CallResponse
-	14, // 27: airim.call.call.Accept:output_type -> airim.call.CallResponse
-	14, // 28: airim.call.call.Reject:output_type -> airim.call.CallResponse
-	14, // 29: airim.call.call.Hangup:output_type -> airim.call.CallResponse
-	14, // 30: airim.call.call.Signal:output_type -> airim.call.CallResponse
-	14, // 31: airim.call.call.Sync:output_type -> airim.call.CallResponse
-	20, // 32: airim.call.call.ManageRelay:output_type -> airim.call.RelayResponse
-	20, // 33: airim.call.call.PollRelay:output_type -> airim.call.RelayResponse
-	26, // [26:34] is the sub-list for method output_type
-	18, // [18:26] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	21, // 15: airim.call.RelayResponse.status:type_name -> airim.common.Status
+	19, // 16: airim.call.RelayResponse.state:type_name -> airim.call.RelayState
+	5,  // 17: airim.call.call.Invite:input_type -> airim.call.InviteRequest
+	6,  // 18: airim.call.call.Accept:input_type -> airim.call.ActionRequest
+	6,  // 19: airim.call.call.Reject:input_type -> airim.call.ActionRequest
+	6,  // 20: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
+	9,  // 21: airim.call.call.Signal:input_type -> airim.call.SignalRequest
+	10, // 22: airim.call.call.Sync:input_type -> airim.call.SyncRequest
+	16, // 23: airim.call.call.ManageRelay:input_type -> airim.call.RelayRequest
+	18, // 24: airim.call.call.PollRelay:input_type -> airim.call.RelayReport
+	14, // 25: airim.call.call.Invite:output_type -> airim.call.CallResponse
+	14, // 26: airim.call.call.Accept:output_type -> airim.call.CallResponse
+	14, // 27: airim.call.call.Reject:output_type -> airim.call.CallResponse
+	14, // 28: airim.call.call.Hangup:output_type -> airim.call.CallResponse
+	14, // 29: airim.call.call.Signal:output_type -> airim.call.CallResponse
+	14, // 30: airim.call.call.Sync:output_type -> airim.call.CallResponse
+	20, // 31: airim.call.call.ManageRelay:output_type -> airim.call.RelayResponse
+	20, // 32: airim.call.call.PollRelay:output_type -> airim.call.RelayResponse
+	25, // [25:33] is the sub-list for method output_type
+	17, // [17:25] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_call_api_proto_init() }

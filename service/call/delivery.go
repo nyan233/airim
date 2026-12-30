@@ -68,7 +68,7 @@ func (s *Server) notify(ctx context.Context, v *pb.Stored, kind string, sig *pb.
 // summaries. A worker crash leaves the sorted set available to other replicas.
 func (s *Server) Run(ctx context.Context) {
 	if s.relay != nil {
-		go s.reportPolicy(ctx)
+		go s.sampleMetrics(ctx)
 	}
 	timer := time.NewTicker(500 * time.Millisecond)
 	defer timer.Stop()

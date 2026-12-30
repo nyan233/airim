@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"regexp"
 	"time"
 
@@ -37,7 +36,6 @@ type relayControl struct {
 	store    relayStore
 	config   *config.Config[*pb.RelayPolicy]
 	agentKey []byte
-	name     string
 }
 
 func defaults() *pb.RelayPolicy {
@@ -61,8 +59,7 @@ func openRelayControl(ctx context.Context) (*relayControl, error) {
 	if err != nil {
 		return nil, err
 	}
-	name, _ := os.Hostname()
-	return &relayControl{store: metakv.NewClient(""), config: watch, agentKey: key, name: name}, nil
+	return &relayControl{store: metakv.NewClient(""), config: watch, agentKey: key}, nil
 }
 
 func (s *Server) policy() (*pb.RelayPolicy, uint64) {
@@ -116,14 +113,6 @@ func (s *Server) ManageRelay(ctx context.Context, req *pb.RelayRequest) (*pb.Rel
 			}
 		}
 	}
-	// A failure to fetch monitoring data must not mask a committed change.
-	state.Nodes = s.relayNodes(ctx)
-	counts, err := callCounts.Exec(ctx, s.kv, []string{activeKey, directKey, relayedKey}, []string{num(s.now().UnixMilli())}).AsIntSlice()
-	if err == nil && len(counts) == 3 {
-		state.ActiveCalls = uint32(counts[0])
-		state.DirectCalls = uint32(counts[1])
-		state.RelayedCalls = uint32(counts[2])
-	}
 	return &pb.RelayResponse{State: state}, nil
 }
 
@@ -141,29 +130,6 @@ func (s *Server) recordRelayNode(ctx context.Context, n *pb.RelayNode) error {
 	}
 	return recordNode.Exec(ctx, s.kv, []string{nodesKey, nodesKey + ":" + n.Name}, []string{num(n.ObservedAtMs - 120000), num(n.ObservedAtMs), string(data)}).Error()
 }
-func (s *Server) relayNodes(ctx context.Context) []*pb.RelayNode {
-	keys, err := s.kv.Do(ctx, s.kv.B().Zrange().Key(nodesKey).Min("-64").Max("-1").Build()).AsStrSlice()
-	if err != nil || len(keys) == 0 {
-		return nil
-	}
-	values, err := s.kv.Do(ctx, s.kv.B().Mget().Key(keys...).Build()).ToArray()
-	if err != nil {
-		return nil
-	}
-	var out []*pb.RelayNode
-	for _, value := range values {
-		raw, e := value.ToString()
-		n := new(pb.RelayNode)
-		if e != nil || proto.Unmarshal([]byte(raw), n) != nil {
-			continue
-		}
-		if s.now().UnixMilli()-n.ObservedAtMs > 20000 {
-			n.State = "offline"
-		}
-		out = append(out, n)
-	}
-	return out
-}
 
 func (s *Server) PollRelay(ctx context.Context, r *pb.RelayReport) (*pb.RelayResponse, error) {
 	now := s.now().Unix()
@@ -179,27 +145,14 @@ func (s *Server) PollRelay(ctx context.Context, r *pb.RelayReport) (*pb.RelayRes
 	}
 	n := proto.CloneOf(r.Node)
 	n.Name = "turn/" + n.Name
-	if err := s.recordRelayNode(ctx, n); err != nil {
-		return nil, err
+	// Reserve time for returning the policy even if telemetry storage stalls.
+	reportCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := s.recordRelayNode(reportCtx, n); err != nil {
+		s.stats.reportErrors.Add(1)
 	}
 	p, v := s.policy()
 	return &pb.RelayResponse{State: &pb.RelayState{Policy: p, Version: v}}, nil
-}
-
-func (s *Server) reportPolicy(ctx context.Context) {
-	ticker := time.NewTicker(5 * time.Second)
-	defer ticker.Stop()
-	for {
-		_, version := s.policy()
-		job, cancel := context.WithTimeout(ctx, 2*time.Second)
-		_ = s.recordRelayNode(job, &pb.RelayNode{Name: "call/" + s.relay.name, State: "applied", AppliedVersion: version})
-		cancel()
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
 }
 
 // A user has at most one active call. Reuse the same per-leg grant across

@@ -56,10 +56,8 @@ func TestRecoveryFromCallee(t *testing.T) {
 	if !sync(caller, &pb.SyncRequest{Generation: 1}).GetPeerTracks().GetVideoStalled() {
 		t.Fatal("peer video health unavailable")
 	}
-	s.relay = &relayControl{store: &testRelayStore{}}
-	actor := rpc.WithIdentity(t.Context(), rpc.Identity{Type: "admin", Key: "1"})
-	report, err := s.ManageRelay(actor, &pb.RelayRequest{})
-	if err != nil || report.State.ActiveCalls != 1 || report.State.RelayedCalls != 1 {
+	report := s.readSnapshot(t.Context())
+	if report == nil || report.active != 1 || report.relayed != 1 {
 		t.Fatal("call statistics should count the call once")
 	}
 	key := "recovery-request-01"
@@ -113,8 +111,8 @@ func TestRecoveryFromCallee(t *testing.T) {
 	if c := sync(caller, q).Call; c.Phase != pb.Phase_ENDED || c.RecoveryReady {
 		t.Fatal("late signal resumed call")
 	}
-	report, err = s.ManageRelay(actor, &pb.RelayRequest{})
-	if err != nil || report.State.ActiveCalls != 0 {
+	report = s.readSnapshot(t.Context())
+	if report == nil || report.active != 0 {
 		t.Fatal("ended call still counted")
 	}
 }
@@ -163,9 +161,23 @@ func TestRelayManagement(t *testing.T) {
 	if _, err = s.PollRelay(ctx, r); err != nil {
 		t.Fatal(err)
 	}
+	// Even a failed telemetry write must still return the local policy.
+	if err = s.kv.Do(ctx, s.kv.B().Set().Key(nodesKey).Value("wrong-type").Build()).Error(); err != nil {
+		t.Fatal(err)
+	}
+	response, err := s.PollRelay(ctx, r)
+	if err != nil || response.GetState().GetPolicy() == nil || s.stats.reportErrors.Load() != 1 {
+		t.Fatalf("node could not poll policy during telemetry failure: %v", err)
+	}
+	// A read of the saved policy must not query the telemetry store.
+	s.kv = nil
 	out, err := s.ManageRelay(ctx, &pb.RelayRequest{})
-	if err != nil || len(out.State.Nodes) != 1 || !proto.Equal(out.State.Policy, req.Policy) || out.State.Version != 1 {
-		t.Fatalf("policy or telemetry missing: %v", err)
+	if err != nil || !proto.Equal(out.State.Policy, req.Policy) || out.State.Version != 1 {
+		t.Fatalf("policy missing: %v", err)
+	}
+	fields := out.State.ProtoReflect().Descriptor().Fields()
+	if fields.Len() != 3 || fields.ByName("policy") == nil || fields.ByName("version") == nil || fields.ByName("configured") == nil {
+		t.Fatal("relay configuration response includes non-configuration fields")
 	}
 }
 

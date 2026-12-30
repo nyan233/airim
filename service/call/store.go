@@ -62,14 +62,6 @@ end
 return 1
 `)
 
-var callCounts = valkey.NewLuaScript(`
-local counts={}
-for i,k in ipairs(KEYS) do
- redis.call("ZREMRANGEBYSCORE",k,"-inf",ARGV[1])
- counts[i]=redis.call("ZCARD",k)
-end
-return counts`)
-
 func callPath(v *pb.Stored) string {
 	if !active(v.Call) || v.Call.ConnectedAtMs == 0 {
 		return ""

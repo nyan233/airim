@@ -166,11 +166,10 @@ message RelayReport {
 message RelayState {
   uint64 version = 1;
   RelayPolicy policy = 2;
-  repeated RelayNode nodes = 3;
   bool configured = 4;
-  uint32 active_calls = 5;
-  uint32 relayed_calls = 6;
-  uint32 direct_calls = 7;
+  // Usage and node status are collected through prometheus.Metrics.
+  reserved 3, 5, 6, 7;
+  reserved "nodes", "active_calls", "relayed_calls", "direct_calls";
 }
 message RelayResponse {
   airim.common.Status status = 1;

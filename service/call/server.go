@@ -28,6 +28,7 @@ type Server struct {
 	stun, turn []string
 	secret     string
 	relay      *relayControl
+	stats      callMetrics
 }
 
 func NewFromEnv(ctx context.Context) (*Server, error) {
@@ -104,6 +105,7 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		kv.Close()
 		return nil, err
 	}
+	s.registerMetrics(ctx)
 	return s, nil
 }
 func (s *Server) Close() { s.kv.Close() }
