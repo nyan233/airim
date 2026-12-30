@@ -37,6 +37,8 @@ Future<void> main() async {
   LucideIcons.forceCompileTimeTreeShaking();
   WidgetsFlutterBinding.ensureInitialized();
   if (!_isMobile) {
+    // Limit decoded images retained for reuse, independently of the disk cache.
+    imageCache.maximumSizeBytes = 24 << 20;
     MediaKit.ensureInitialized();
     await windowManager.ensureInitialized();
     await windowManager.setPreventClose(true);
