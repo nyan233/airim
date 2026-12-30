@@ -21,7 +21,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 界面与核心库之间的请求、结果和回调事件使用 Protobuf。网关保持现有 HTTP 接口及其 JSON 字段格式，核心库负责转换。服务错误保留源服务、PB 枚举数值和说明，同一个数值在不同服务中可以有不同含义。
 
-外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，可用 `runtime/Sync` 和 `runtime/Snapshot` 重建当前会话视图。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
+外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，用 `runtime/Sync` 补拉，按宿主模式读取 `runtime/Header` 或 `runtime/Snapshot`。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
 
 ## 通话信令
 
@@ -29,7 +29,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ## 宿主存储
 
-原生端的下一步方案见[消息存储与增量同步设计](CLIENT_MESSAGE_STORAGE.md)。提案保留 Flutter 对设备库的所有权，让 Go 按批提交消息变化，界面按会话和阅读位置从 SQLite 分页读取。下文描述当前快照模式。
+Flutter 原生端默认请求[消息分页模式](CLIENT_MESSAGE_STORAGE.md)。[Go 核心](../client/core/paged.go)通过 `RuntimeOptions.Paged` 按批提交变更，等待宿主落盘和回传进度。它与 `OnState` 互斥。Go 持有会话进度和待发标识，`runtime/Header` 返回不带历史正文和分块的状态。聊天页从 [SQLite](../client/desktop/lib/storage/message_store.dart) 读窗口。旧宿主仍可使用下面的完整快照接口。
 
 [Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
 
@@ -39,7 +39,7 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 | 客户端 | 本地策略 |
 | --- | --- |
-| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立的 Dart isolate 中操作 SQLite。`device_state` 和 `failed_messages` 在同一事务中更新。首次打开旧设备时导入原 PB 文件并复用失败记录，保留旧文件。 |
+| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 独立 Dart isolate 串行写入 SQLite。优先迁移旧 SQLite 快照，缺失时导入原 PB 文件。保留旧来源、失败记录、待发请求与进度。新版生效后旧客户端不能直接接管设备库。 |
 | [Go TUI](../client/internal/statefile/file.go) | 使用独立的私有 PB 文件，`-state ""` 可关闭持久化。 |
 | [IM Web](../client/web/src/core/vault.ts) | Web Crypto 加密会话和待发队列，存入 IndexedDB。 |
 | [独立 WASM 绑定](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |

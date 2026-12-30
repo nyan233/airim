@@ -199,7 +199,8 @@ bash tool/build_macos.sh --dart-define-from-file=../../.env/airim-native.json
 | --- | --- | --- |
 | `runtime/Login`、`runtime/Register` | `airim.client.RuntimeCredentials` | `google.protobuf.Empty` |
 | `runtime/Logout`、`runtime/Sync` | `google.protobuf.Empty` | `google.protobuf.Empty` |
-| `runtime/Snapshot` | `google.protobuf.Empty` | `airim.client.RuntimeState` |
+| `runtime/Snapshot`（旧宿主） | `google.protobuf.Empty` | `airim.client.RuntimeState` |
+| `runtime/Header`（原生分页宿主） | `google.protobuf.Empty` | `airim.client.RuntimeState`，会话只含进度，待发只含标识 |
 | `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
 | `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
@@ -227,6 +228,8 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 ```
 
 在宿主程序中包含生成的头文件。内存模式使用 `AirimOpen(gateway_url, NULL, &handle, &out, &size)`。旧接口传入非空路径会返回错误，需改用 `AirimOpenWithState(gateway_url, initial, initial_size, callback, context, &handle, &out, &size)` 并由宿主自行读写。`initial` 是序列化的 `RuntimeState`，新设备传 `NULL, 0`。回调可为空。
+
+Flutter 桌面和移动端会同时探测 `AirimOpenPaged` 和 `AirimReplyStore`。分页宿主用与 `AirimOpenWithState` 相同的参数布局调用 `AirimOpenPaged`，传入 [PagedOpen](../pb/client/storage.proto) 和必需的回调。回调读取 `StoreRequest`，用 `AirimFree` 释放请求缓冲。查询只返回请求的记录，写入完成后用 `AirimReplyStore(ticket, data, size)` 回传序列化的 `StoreReply`。调用返回后宿主可释放自己的应答缓冲。iOS 需要额外保留这两个符号，见 [AirIM.xcconfig](desktop/ios/Flutter/AirIM.xcconfig)。迁移和版本回退见[消息存储设计](../docs/CLIENT_MESSAGE_STORAGE.md)。
 
 `callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，并在 30 秒内调用一次 `AirimAckState(ticket, 1)` 表示接受，或传 `0` 表示拒绝。用独立线程或 isolate 接收异步回调，避免阻塞等待同一调用返回。参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
 
