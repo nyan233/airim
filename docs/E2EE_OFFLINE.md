@@ -1,8 +1,8 @@
-# 私聊 E2EE 离线收发方案
+# 私聊 E2EE 离线收发与验收
 
-**提案，尚未实施。** 即使好友的手机关机，你也能发出私密消息。前提是该手机已发布有效公钥包，设备登记和登录会话仍然有效。发送方按设备加密，`message` 将密文写入会话。接收设备重连后按本机游标增量同步，在本机验签、解密。**服务器确认写入后，发送方就可以关机。** 即使两端从未同时在线，第一条私密消息也能这样发送。
+即使好友的手机关机，你也能发出私密消息。前提是该手机已发布有效公钥包，设备登记和登录会话仍然有效。发送方按设备加密，`message` 将密文写入会话。接收设备重连后按本机游标增量同步，在本机验签、解密。**服务器确认写入后，发送方就可以关机。** 即使两端从未同时在线，第一条私密消息也能这样发送。
 
-**本机历史的存储规则已确定。** Flutter 桌面端和移动端验签、解密成功后，把正文以明文写入 SQLite，同时移除本机的消息密文。下次离线打开会话，直接读本机历史。网络传输和服务端仍使用密文。
+**本机历史保存明文。** Flutter 桌面端和移动端验签、解密成功后，把正文以明文写入 SQLite，同时移除本机的消息密文。下次离线打开会话，直接读本机历史。网络传输和服务端仍使用密文。
 
 首版覆盖私聊文字、链接、图片及其他附件。Web 和 TUI 继续显示占位。沿用 [E2EE v1](CLIENT_E2EE.md)、现有服务端消息表和同步接口，不增加服务端离线队列或密钥托管。
 
@@ -22,7 +22,7 @@
 | 发送 | 本机身份已就绪、缓存有效时，直接本地封装并提交。缓存缺失或过期时才等待 `key/List`。服务端仍通过 `CheckRecipients` 复核接收资格 |
 | 列表变动 | 打开私聊或重连时后台刷新活跃会话，合并并发查询。删除好友、重新添加或切换账号时不复用原关系的发送缓存。已明确拒绝的过期包刷新后再确认接收范围，结果未知的请求保持原样重试 |
 
-当前 [PrivacyController.devices](../client/desktop/lib/core/privacy.dart) 每次都先请求 `key/List`，虽然结果写入了 `peers`，但下一条新消息不会复用它。缓存优化的取舍在于 `CheckRecipients` 只检查已提交的设备，无法发现漏掉的新设备。自动模式以最近一次完整校验的设备列表为准。新设备在下次刷新后参与后续发送，不能解密之前的消息。若要求每条消息覆盖提交瞬间的所有新设备，则需要额外的设备列表版本校验。
+[接收设备缓存](../client/desktop/lib/core/recipient_cache.dart) 在内存中保留最近 64 位联系人，完整列表在 SQLite 中保存 5 分钟的有效期。打开设备设置会主动刷新。启动时优先处理最多 8 位可问候的好友，之后预取新确认的好友。列表查询失败不影响好友关系，空列表在下一次发送时重新查询。`CheckRecipients` 只检查已提交的设备，自动模式以最近一次完整校验的列表为准。新增设备在刷新后参与后续发送，不会获得旧信封。
 
 ## 本机明文历史
 
@@ -45,7 +45,7 @@
 
 小林用手机和电脑登录过 AirIM，两台设备都已发布公钥。手机关机，电脑挂在后台。小周发一条私密消息，默认给两台设备各封装一份，聊天里只有一个气泡。电脑在线就能立即收到，手机开机后也能读。如果小周只勾选了手机，电脑即使在线也只能看到占位。
 
-| 场景 | 建议行为 |
+| 场景 | 客户端行为 |
 | --- | --- |
 | 对方全部设备离线，仍有可用设备 | 正常发送。服务器确认后显示单勾和锁，不等待对方上线 |
 | 自动选择 | 选择最近一次刷新确认的所有可用设备，包含离线设备。首次使用新规则时明确提示接收范围，允许改为手选 |
@@ -56,7 +56,7 @@
 
 ## 现有链路和改动
 
-现在有两处在线限制。[Flutter 的 recipientsFor](../client/desktop/lib/core/privacy.dart) 在自动选择时过滤掉离线设备，手选时也会拒绝离线设备。[设备选择页](../client/desktop/lib/ui/conversation_settings.dart) 还禁用了勾选和确认。[key.CheckRecipients](../service/key/server.go) 在首次提交时再次检查所有目标是否在线，否则返回 `KEY_RECIPIENT_OFFLINE`。
+[Flutter 的 recipientsFor](../client/desktop/lib/core/privacy.dart) 自动选择可用设备，或严格匹配用户在[设备选择页](../client/desktop/lib/ui/conversation_settings.dart)选中的设备。[key.CheckRecipients](../service/key/server.go) 在新消息入库前复核所有对端目标。只有旧服务会因离线返回 `KEY_RECIPIENT_OFFLINE`。
 
 其余关键能力已经具备。[Go 核心](../client/core/sealed.go) 使用接收设备的公钥调用 [SealAnonymous](https://pkg.go.dev/golang.org/x/crypto/nacl/box#SealAnonymous)，再用发送设备的身份密钥签名。接收端可稍后用原私钥打开信封。收发双方都无需执行 `Exchange`。下图展示取消在线限制后的流程。
 
@@ -90,9 +90,9 @@ sequenceDiagram
 
 ### 1. 让设备资格与在线状态分开
 
-首版建议把「可用」定义为**公钥包未撤销、设备登记有效、该设备至少有一个有效登录会话**。`online` 只用于状态展示和实时推送。应用被系统结束、网络断开和关机都允许投递。设备上的最后一个会话退出或过期、设备注销、公钥撤销后，该设备退出新消息的接收范围。
+服务端把「可用」定义为**公钥包未撤销、设备登记有效、该设备至少有一个有效登录会话**。`online` 只用于状态展示和实时推送。应用被系统结束、网络断开和关机都允许投递。设备上的最后一个会话退出或过期、设备注销、公钥撤销后，该设备退出新消息的接收范围。
 
-现有 `onlineDevices` 先筛在线设备，再调用 [user.ListActiveSessionDevices](../service/user/session_device.go)。整段删除会丢失登录检查。建议由 `key` 统一计算资格，供 `List` 和 `CheckRecipients` 复用。
+`key.List` 和 `key.CheckRecipients` 复用 `recipientDevices`。它从 MQTT 获取设备登记信息，再向 [user.ListActiveSessionDevices](../service/user/session_device.go) 核实登录有效期。
 
 1. 按账号分页调用 [mqtt.ListDevices](../pb/infra/mqtt/api.proto)，不设置 `online` 过滤，取 `DEVICE_ACTIVE` 的候选设备。对在线和离线候选一起批量核实有效登录，每批最多 100 台。提交校验用 `refresh=true` 读取登记状态。资格查询失败时返回错误，保留私密发送内容供重试。
 2. `key.List` 查询联系人时只返回可用公钥包，`Bundle.online` 保持原义。按过滤前的公钥包页推进 `next_device_id`，空页有下一页时继续拉取。查本人时保留完整列表及撤销记录，避免把已有设备误判为首次发布。对联系人不返回失效原因和会话到期时间。
@@ -102,7 +102,7 @@ sequenceDiagram
 
 ### 2. 发送时固定设备范围
 
-- Flutter 移除 `recipientsFor` 和设置页的在线门槛，更新中英文提示。保留签名、指纹和手选集合完整性检查。仅给发送本机保留自用副本。自动选择也不要在一次发送过程中加入新设备。
+- Flutter 对缓存命中和新获取的公钥包都执行签名和指纹检查。手选集合必须完整匹配。发送方只给发送本机保留自用副本。
 - 附件上传前固定接收设备，提交前复核版本与身份。文件密钥仍放在加密正文里，媒体服务保存文件密文。链接与文字走同一套接收规则。附件上传成功与消息发送成功分别反馈。
 - [消息校验](../service/message/content.go) 限制整条 `MessageContent` 不超过 12 KiB、最多 32 个信封。含本机副本时最多选 31 台对端设备。三份 4 KiB 正文加上信封开销就已超限。客户端按实际 PB 大小预检，提示缩短内容或手选更少设备，禁止自动裁掉离线设备。
 - [message.Send](../service/message/send.go) 先查幂等记录，新提交才检查好友关系、屏蔽、加密策略、目标设备和附件引用。确认丢失时重送同一 `client_msg_id`、原密文和原设备集合，已提交则返回原 `msg_id`。明确失败后若用户更换设备或内容，另建消息 ID 并重新封装。
@@ -114,7 +114,7 @@ sequenceDiagram
 
 [Go 核心重连](../client/core/realtime.go) 后通过 [ListConversations 和 Sync](../client/core/sync.go) 发现新会话、补齐消息与撤回。收到合并提示时也可走 [BatchSync](../client/core/batch_sync.go)。[服务端读取](../service/message/server.go) 按当前设备返回单个信封，未选中设备只拿到占位。按会话和 `msg_id` 去重，先暂存待解密信封或占位并提交连续游标，再确认同步。密钥暂时不可用时允许稍后本地重试解密，不能卡住后续消息。
 
-**重点修复 Web 提前已读。** [Flutter](../client/desktop/lib/core/chat_model.dart) 已跳过未解密的私密消息。[Web 的 read](../client/web/src/core/session.ts) 目前直接上报 `readThrough: last`，可能把手机尚未收到的私密消息一起标为已读。建议 Web 按 `Kind.ENCRYPTED` 识别无正文的占位，只对实际可见的可读消息上报 `ranges`，每次最多 100 段。用 [MarkRead 返回的 own](../pb/message/api.proto) 更新本地 `ownRead` 和未读数，避免通过 `localRead` 跨过缺口。
+[Flutter](../client/desktop/lib/ui/conversation_pane.dart) 在私密消息解密并进入可视区域后才发送已读回执。[Web](../client/web/src/Conversation.vue) 按 `Kind.ENCRYPTED` 识别没有正文的占位，只对可见且可读的消息上报 `ranges`，每次最多 100 段。[客户端核心](../client/web/src/core/core.ts) 用 [MarkRead 返回的 own](../pb/message/api.proto) 更新本地 `ownRead` 和未读数。
 
 例如第 41 条是手机专收的密文，第 42 条是普通文字。Web 可以确认同步到 42，阅读后只上报 `[42,42]`，保留 41 的未读缺口。手机解密并看到 41 后，服务端用[现有区间合并](../service/message/read.go)补齐进度。双方开启共享回执时才显示双勾。
 
@@ -122,9 +122,9 @@ sequenceDiagram
 
 ### 4. 用 SQLite 事务替换本机信封
 
-当前 [DeviceDatabase.save](../client/desktop/lib/storage/device_database.dart) 会将整个 [RuntimeState](../pb/client/runtime.proto) 写入 `device_state.snapshot`，其中包含私密消息的设备信封。[PrivacyController.decrypt](../client/desktop/lib/core/privacy.dart) 稍后才解密，明文仅在内存中。只新增一张明文表会让 SQLite 同时保留两份正文。
+[DeviceDatabase.save](../client/desktop/lib/storage/device_database.dart) 先从 [RuntimeState](../pb/client/runtime.proto) 分离已确认消息的信封，再写入 `device_state.snapshot`。[PrivacyController.decrypt](../client/desktop/lib/core/privacy.dart) 从 SQLite 批量读取待解密信封和已解密历史。
 
-建议新增本机私聊正文表，按网关、账号、本机设备、对端和 `msg_id` 唯一定位一条记录。用 SQLite `CHECK` 约束保证明文列和信封列互斥。待解密时只有信封，解密后只有明文，未授权和撤回时两列都为空。
+[本机私聊正文表](../client/desktop/lib/storage/private_storage.dart) `private_messages`，按网关、账号、本机设备、对端和 `msg_id` 唯一定位一条记录。用 SQLite `CHECK` 约束保证明文列和信封列互斥。待解密时只有信封，解密后只有明文，未授权和撤回时两列都为空。
 
 1. **接收。** 由 [StateHost](../client/desktop/lib/storage/state_host.dart) 写快照时把已分配 `msg_id` 的私密消息信封移到正文表，快照仅保留消息头、`KIND_ENCRYPTED`、协议和资源引用。待解密信封与快照游标在同一事务提交，失败不确认同步。存储回调不等待 Go 核心解密。
 2. **替换。** 在存储回调之外完成验签、解密和内容校验。提交时重新核对账号、设备、原信封及撤回状态。仅对仍匹配的待解密记录，在一个事务内写明文、保存受保护的附件密钥并清空信封。任一步失败都回滚，重启能继续处理。提交成功后释放内存中的原信封。
@@ -135,11 +135,11 @@ sequenceDiagram
 
 先更新 `key` 全部副本和 Web 已读处理，再发布 Flutter。旧发送端仍只选在线设备，原本支持 v1 的接收端沿用同一解密流程。新发送端遇到旧服务返回 `key/10004` 时提示兼容限制并保留私密内容。服务回退保留服务端密文和同步游标，禁止改投或降级。
 
-Flutter 升级时分批处理存量信封，跳过已撤回和未获授权的记录。中断后从未完成记录继续。核对安全存储中旧版的 `sends` 和 `sendInputs`，已确认的清除，仍需重试的在 SQLite 提交后再清除。不能仅凭旧缓存自动重发。旧版客户端只认识带信封的快照，客户端回退版本要保留新表读取能力，避免把已解密历史显示成未授权占位。
+Flutter 首次读取旧快照时先分离信封，再按每批最多 100 条读取正文。中断后已完成记录直接读明文。旧系统安全存储里的指纹和待发记录由 [PrivateVault](../client/desktop/lib/core/private_vault.dart) 迁入 SQLite，已确认的重试副本跳过。单有旧封装缓存不会触发发送。尚未登录的旧快照在下次登录时迁移。保留的旧 PB 文件和备份不受本次迁移影响。旧版客户端无法直接识别已分离的明文历史，降级前需要确保读取新表的能力。
 
 ### 本机存储验收
 
-用合成账号、消息和附件。检查 SQLite 业务表时同时解码 `device_state.snapshot`，核对失败队列及安全存储。以下为待实现的验收标准。
+使用合成账号、消息和附件。检查 SQLite 业务表时同时解码 `device_state.snapshot`，核对失败队列及安全存储。
 
 | 场景 | 通过条件 |
 | --- | --- |
@@ -163,4 +163,22 @@ Flutter 升级时分批处理存量信封，跳过已撤回和未获授权的记
 | 没有公钥、超过大小、仅剩无效设备、分页首屏全被过滤 | 失败保留私密内容，无普通消息发出。后续页仍有可用设备时能发现 |
 | 接收前撤回、密钥暂不可读、换机 | 撤回占位优先。暂不可读时同步继续且不报已读。新设备不能解密未给它封装的历史 |
 
-测试优先扩展 [DeviceDatabase 用例](../client/desktop/test/device_database_test.dart)，覆盖明文替换、回滚和快照重写。扩展 [TestComposeDeviceKeys](../service/message/services_integration_test.go)，让接收端发布公钥后不订阅 MQTT，验证 Send、Sync、重复提交和设备隔离。将 [native_smoke.dart](../client/desktop/tool/native_smoke.dart) 中「离线必须失败」改为两端先后关闭、重开原设备并解密，配套更新 [Flutter 用例](../client/desktop/test/mobile_chat_test.dart) 和 Web 已读区间测试。
+## 复现与验证范围
+
+- [网关联调](../service/message/services_integration_test.go) 的 `TestComposeDeviceKeys` 使用两个好友和三台设备，覆盖未连接过 MQTT 的接收端、混合在线状态、按设备投影、撤销、退出登录、换钥和幂等重试。可在[独立测试栈](../infra/deploy/test-compose.sh)运行。
+- 在 `client/desktop` 下运行 `flutter test test/private_storage_test.dart test/private_history_test.dart test/recipient_cache_test.dart test/mobile_chat_test.dart`，覆盖事务中断、旧数据、身份变化、并发预取、发送范围及已读缺口。
+- [原生离线联调](../client/desktop/test/offline_private_integration_test.dart) 需要本机编译的 Go 动态库绝对路径 `AIRIM_TEST_NATIVE_LIBRARY`、隔离网关 `AIRIM_TEST_GATEWAY_URL`、两枚未使用的 `AIRIM_TEST_INVITATION_CODES` 以及已配置的测试对象存储。在 `client/desktop` 运行 `flutter test test/offline_private_integration_test.dart`。两个账号轮流打开运行时，覆盖 10 条私密文字、链接、跨分片附件、接收前撤回、关闭重开和数据库检查。它用内存模拟系统安全存储，SQLite、Go 核心和服务端使用真实实现。
+- [Web 验收](../client/web/tests/chat-privacy.spec.ts) 检查 41 和 42 的已读缺口。`live.spec.ts` 和 `push.spec.ts` 使用各自的两枚新邀请码分别运行，覆盖双账号互发及断线恢复。
+
+### 本轮验收记录
+
+在 Windows 主机用 Go 动态库、Flutter 测试宿主和独立 Compose 服务验证。测试通过后的状态如下。
+
+| 检查 | 结果 |
+| --- | --- |
+| 设备轮流上线 | 两端未同时运行，收发双方各发文字和链接。离线首发的 10 条文字共调用 10 次 `runtime/Send`，未额外调用 `key/List` 或 `local/Exchange` |
+| 文件和历史 | 220001 字节文件经跨分片上传，原设备重开后下载，内容逐字节一致。两端各有 14 条已解密历史和 1 条撤回占位。已解密记录无原信封，快照和发送队列无遗留密文，已撤回行无正文和密钥 |
+| 多设备权限 | 网关验证在线电脑、离线手机各自取回指定信封，未选设备只见占位。退出、换钥和撤销后新请求被拒，重复提交已入库的原请求仍返回原消息 ID |
+| 失败恢复和已读 | 本地测试覆盖写入失败、身份变化、跨账号隔离和撤回竞态。Flutter 跳过不可见或未解密的私密消息。浏览器模拟 41、42 两条消息时只上报第 42 条已读 |
+
+多设备投递和 Web 已读测试分开执行。未在实体手机上测试系统安全存储、后台唤醒或断电。

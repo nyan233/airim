@@ -33,11 +33,12 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 - `Initial` 是可选的 `RuntimeState`，包含设备标识、会话、消息、游标和待确认请求。核心复制输入并检查网关地址。宿主应按网关和设备隔离状态，并保护会话凭据。设备私钥由宿主另行管理。
 - `OnState` 按顺序收到独立的 `StateChange` 副本，包含完整的协议状态及本次变更的 `RuntimeEvent`。首次分配设备标识时也可能触发。宿主可自行存储 PB、拆表或只提取需要的字段。回调期间请勿重新调用同一运行时的操作。
+- `StoreState` 供单独管理密文信封的宿主使用，优先于 `OnState`。宿主确认已接管时返回 `true, nil`。核心保留私密标记、协议和资源引用，释放已确认消息的信封，保留待重试请求。失败返回错误，不推进游标。
 - 宿主接受后，核心才发布新状态并确认对应的同步页。需要可靠恢复的客户端应在写入成功后再接受。写入失败可返回错误，避免推进同步游标。`Events()` 面向界面刷新，队列满时会丢弃旧事件，持久化应使用 `OnState`。
 
 | 客户端 | 本地策略 |
 | --- | --- |
-| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立的 Dart isolate 中操作 SQLite。`device_state` 和 `failed_messages` 在同一事务中更新。首次打开旧设备时导入原 PB 文件并复用失败记录，保留旧文件。 |
+| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立 isolate 中将 `device_state`、`failed_messages` 和本机信封一起提交。解密后 [private_messages](E2EE_OFFLINE.md#本机明文历史) 只留明文正文，附件密钥单独保护。导入原 PB 文件后保留旧文件。 |
 | [Go TUI](../client/internal/statefile/file.go) | 使用独立的私有 PB 文件，`-state ""` 可关闭持久化。 |
 | [IM Web](../client/web/src/core/vault.ts) | Web Crypto 加密会话和待发队列，存入 IndexedDB。 |
 | [独立 WASM 绑定](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |

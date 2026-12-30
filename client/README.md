@@ -226,7 +226,7 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 
 在宿主程序中包含生成的头文件。内存模式使用 `AirimOpen(gateway_url, NULL, &handle, &out, &size)`。旧接口传入非空路径会返回错误，需改用 `AirimOpenWithState(gateway_url, initial, initial_size, callback, context, &handle, &out, &size)` 并由宿主自行读写。`initial` 是序列化的 `RuntimeState`，新设备传 `NULL, 0`。回调可为空。
 
-`callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，并在 30 秒内调用一次 `AirimAckState(ticket, 1)` 表示接受，或传 `0` 表示拒绝。用独立线程或 isolate 接收异步回调，避免阻塞等待同一调用返回。参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
+`callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，在 30 秒内调用一次 `AirimAckState(ticket, result)`。`0` 拒绝变更，`1` 接受完整快照。`2` 还表示宿主已持久化已确认消息的信封，允许核心从内存快照移除它们。待发送的原始请求不受影响。用独立线程或 isolate 接收异步回调，参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
 
 桌面宿主可在打开时调用 `AirimOpenWithProxy(gateway_url, proxy_address, initial, initial_size, callback, context, &handle, &out, &size)`。它在恢复实时连接前应用 SOCKS5 地址。地址格式为 `host:port`，IPv6 地址加方括号。运行期间用 `runtime/SetProxy` 修改，传空地址恢复默认行为。`runtime/TestProxy` 仅探测经代理连接到网关端口的能力。`runtime/ProxyAvatar` 仅在已启用代理时下载公开头像，不带会话头，也不跟随重定向。详见[桌面代理设置](desktop/README.md#桌面-socks5-代理)。
 

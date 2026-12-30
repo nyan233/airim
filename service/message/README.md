@@ -161,7 +161,7 @@ message ContactCardContent {
 
 补拉使用带 `device_instance_id` 登录的令牌。消息 meta 和 PB 正文在同一数据库事务中提交。设备按会话和消息 ID 合并 MQTT 正文与同步页，游标只能跨过连续收到的消息或服务端确认的分页范围。推送调度在 Message 进程内运行。[定向推送](../user/client/notify.go)用 `mqtt.BatchListDevices` 和 `user.ListActiveSessionDevices` 分别向数据所属服务查询在线设备与有效登录。同批次的通知按节点合并，定向调用 `mqtt.BatchPublish`。遇到连接代次变更时，仅刷新并重投失败的设备和事件。跨实例重连验证见 [MQTT 进程测试](../../infra/service/mqtt/README.md#验证)。
 
-密文消息保持与普通消息相同的排序和游标。信封使用设备 ID 和对应密钥包版本，初次提交时选中的对端设备均须在线。推送和拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，由客户端实现加解密与指纹核验。
+密文消息与普通消息共用排序和游标。信封按设备 ID 和公钥包版本封装，首次提交由 [key](../key/README.md) 复核每台对端设备的登记、登录及密钥状态。离线设备通过同步补齐。推送和拉取时只返回当前设备的信封，未选中的设备读取占位。消息服务持久化密文，客户端负责加解密与指纹核验。
 
 当 `user.GetChatPolicy` 返回发送方的 `require_e2ee` 时，普通私聊消息会在入库前被拒绝，错误码为 `MESSAGE_E2EE_REQUIRED`。检查在幂等命中之后执行。接收方的加密偏好不限制发送方。群聊、机器人和通话记录保持原有行为。
 
