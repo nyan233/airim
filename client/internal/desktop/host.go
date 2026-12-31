@@ -52,6 +52,7 @@ type device struct {
 	calls         *calls
 	alerts        *alerts
 	media         media
+	names         directory
 	// Last location is memory-only, keyed to this device. No message bodies.
 	location       *pb.StoreChat
 	locationOwner  int64
@@ -358,8 +359,11 @@ func (h *host) authorize(p *connection, w *pb.DesktopHello, proof []byte) bool {
 	return true
 }
 func (h *host) background() {
-	h.foreground.Store(0)
+	was := h.foreground.Swap(0)
 	if d := h.current.Load(); d != nil {
+		if was != 0 {
+			go d.calls.focus()
+		}
 		d.client.Runtime().SetRealtimeMode(pb.RealtimeMode_BACKGROUND)
 	}
 }
@@ -379,6 +383,9 @@ func (h *host) callEvent(m method, v proto.Message) {
 }
 func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error) {
 	if p.role == pb.DesktopHello_CALL_CONTROL {
+		if d := h.current.Load(); d != nil {
+			return d.calls.window(p, w)
+		}
 		return nil, errScope
 	}
 	h.mu.Lock()
@@ -405,8 +412,11 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 		}
 	case pb.DesktopWindow_VISIBLE:
 		if w.Active {
-			h.foreground.Store(time.Now().Add(8 * time.Second).UnixMilli())
+			was := h.foreground.Swap(time.Now().Add(8 * time.Second).UnixMilli())
 			if d := h.current.Load(); d != nil {
+				if was == 0 {
+					go d.calls.focus()
+				}
 				d.client.Runtime().SetRealtimeMode(pb.RealtimeMode_FOREGROUND)
 			}
 		} else {
@@ -476,7 +486,15 @@ func (h *host) action(action int, ref string) {
 	case 6:
 		h.show(&pb.DesktopWindow{Action: pb.DesktopWindow_SETTINGS})
 	case 7:
-		h.callEvent(pb.DesktopMethod_WINDOW, &pb.DesktopWindow{})
+		if ref != "" && d != nil {
+			d.calls.action(ref, false)
+		} else {
+			h.callEvent(pb.DesktopMethod_WINDOW, &pb.DesktopWindow{})
+		}
+	case 10:
+		if d != nil {
+			d.calls.action(ref, true)
+		}
 	case 8:
 		if d != nil {
 			d.calls.wake()

@@ -46,6 +46,14 @@ func (s *platform) hold(v bool) {
 	}
 	systray.SetTooltip(title)
 }
+func (s *platform) ring(ref string, n callCard) bool {
+	return s.native.ring(ref, n.title+" · "+n.body)
+}
+func (s *platform) duration(string, string)          {}
+func (s *platform) updateCard(string, callCard) bool { return false }
+func (s *platform) message(ref string, n presentation) bool {
+	return s.native.notify(ref, n.title+" · "+n.body)
+}
 func (s *platform) run(action func(int, string)) {
 	systray.Run(func() {
 		exe, _ := os.Executable()

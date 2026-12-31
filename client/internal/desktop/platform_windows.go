@@ -83,6 +83,10 @@ func (s *platform) run(action func(int, string)) {
 	s.up.Store(false)
 }
 func (s *platform) post(kind uintptr, ref, title string) bool {
+	return s.display(kind, ref, presentation{title: "AirIM", body: title}, 0, 0)
+}
+func (s *platform) message(ref string, n presentation) bool { return s.display(1, ref, n, 0, 0) }
+func (s *platform) display(kind uintptr, ref string, notice presentation, flags uintptr, expires int64) bool {
 	s.postMu.Lock()
 	defer s.postMu.Unlock()
 	if s.quitting {
@@ -98,18 +102,48 @@ func (s *platform) post(kind uintptr, ref, title string) bool {
 	if err != nil {
 		return false
 	}
-	b, err := windows.UTF16PtrFromString(title)
+	b, err := windows.UTF16PtrFromString(notice.body)
 	if err != nil {
 		return false
 	}
-	ok, _, _ := s.send.Call(kind, uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(b)))
+	heading, err := windows.UTF16PtrFromString(notice.title)
+	if err != nil {
+		return false
+	}
+	photo, err := windows.UTF16PtrFromString(notice.photo)
+	if err != nil {
+		return false
+	}
+	if notice.english {
+		flags |= 1
+	}
+	ok, _, _ := s.send.Call(kind, uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(b)), uintptr(unsafe.Pointer(heading)), uintptr(unsafe.Pointer(photo)), flags, uintptr(expires))
 	return ok != 0
 }
-func (s *platform) quit()                         { <-s.started(); s.post(0, "", "") }
-func (s *platform) notify(ref, title string) bool { return s.post(1, ref, title) }
-func (s *platform) remove(ref string)             { s.post(2, ref, "") }
-func (s *platform) ring(ref, title string) bool   { return s.post(3, ref, title) }
-func (s *platform) silence(ref string)            { s.post(4, ref, "") }
+func (s *platform) quit()                            { <-s.started(); s.post(0, "", "") }
+func (s *platform) notify(ref, title string) bool    { return s.post(1, ref, title) }
+func (s *platform) remove(ref string)                { s.post(2, ref, "") }
+func (s *platform) ring(ref string, n callCard) bool { return s.updateCard(ref, n) }
+func (s *platform) duration(ref, body string)        { s.post(9, ref, body) }
+func (s *platform) updateCard(ref string, n callCard) bool {
+	flags := uintptr(n.stage) << 8
+	if n.video {
+		flags |= 2
+	}
+	dark := n.theme == "dark"
+	if n.theme != "dark" && n.theme != "light" {
+		if key, err := registry.OpenKey(registry.CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", registry.QUERY_VALUE); err == nil {
+			v, _, err := key.GetIntegerValue("AppsUseLightTheme")
+			dark = err == nil && v == 0
+			key.Close()
+		}
+	}
+	if dark {
+		flags |= 4
+	}
+	return s.display(3, ref, n.presentation, flags, n.expires)
+}
+func (s *platform) silence(ref string) { s.post(4, ref, "") }
 func (s *platform) hold(v bool) {
 	if v {
 		s.post(5, "", "AirIM · 保留未完成的操作")

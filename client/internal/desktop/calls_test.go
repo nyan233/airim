@@ -22,7 +22,7 @@ func TestCallConsentAndTerminal(t *testing.T) {
 	c := newCalls(h, d)
 	v := ringing()
 	present, ack, quiet, accept := 0, 0, 0, 0
-	c.ring = func(id, title string) bool { present++; return present > 1 }
+	c.ring = func(id string, title callCard) bool { present++; return present > 1 }
 	c.silence = func(id string) { quiet++ }
 	c.rpc = func(_ context.Context, method string, request proto.Message) (*call.CallResponse, error) {
 		if method == "Sync" && request.(*call.SyncRequest).Ringing {
@@ -59,7 +59,7 @@ func TestDeviceAlerts(t *testing.T) {
 	a := newAlerts(h, d)
 	shown, cleared := 0, 0
 	a.prefs = func(_ *pb.StoreChat) bool { return true }
-	a.notify = func(ref, text string) bool { shown++; return true }
+	a.notify = func(ref string, text presentation) bool { shown++; return true }
 	a.remove = func(string) { cleared++ }
 	commitNotice(t, d)
 	e := &pb.RuntimeEvent{Kind: pb.EventKind_REALTIME_NOTICE, PeerId: 8, MessageId: 1}

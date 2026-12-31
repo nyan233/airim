@@ -32,12 +32,13 @@ type alerts struct {
 	queue  chan *pb.RuntimeEvent
 	seen   map[string]int64
 	prefs  func(*pb.StoreChat) bool
-	notify func(string, string) bool
+	notify func(string, presentation) bool
+	opened chan struct{}
 	remove func(string)
 }
 
 func newAlerts(h *host, d *device) *alerts {
-	a := &alerts{d: d, h: h, queue: make(chan *pb.RuntimeEvent, 64), shown: map[string]notification{}, seen: map[string]int64{}, notify: h.shell.notify, remove: h.shell.remove}
+	a := &alerts{d: d, h: h, queue: make(chan *pb.RuntimeEvent, 64), shown: map[string]notification{}, seen: map[string]int64{}, notify: h.shell.message, opened: make(chan struct{}, 1), remove: h.shell.remove}
 	a.prefs = func(k *pb.StoreChat) bool {
 		ctx, cancel := context.WithTimeout(d.ctx, 3*time.Second)
 		defer cancel()
@@ -129,7 +130,7 @@ func (a *alerts) system(e *pb.RuntimeEvent) {
 	if e.Notification.EventType == "syspush.test" {
 		code := string(e.Notification.Payload)
 		if testCode.MatchString(code) {
-			a.notify(hash("test-" + code)[:32], a.d.text("测试通知 · ", "Test notification · ")+code)
+			a.notify(hash("test-" + code)[:32], presentation{title: "AirIM", body: a.d.text("测试通知 · ", "Test notification · ") + code})
 		}
 		return
 	}
@@ -148,7 +149,7 @@ func (a *alerts) system(e *pb.RuntimeEvent) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.notify(ref, a.d.text("收到新的好友申请", "New contact request")) {
+	if a.notify(ref, presentation{title: "AirIM", body: a.d.text("收到新的好友申请", "New contact request")}) {
 		a.seen[ref] = 1
 		a.shown[ref] = n
 	}
@@ -173,12 +174,38 @@ func (a *alerts) present(e *pb.RuntimeEvent) {
 	ref := hash(fmt.Sprintf("airim:1:%d:%s:%s", owner, auth.DeviceId, key))[:32]
 	n := notification{owner: owner, chat: k, mid: e.MessageId, device: auth.DeviceId, ref: ref}
 	dedup := fmt.Sprintf("%s/%s/%d", scope, ref, k.JoinedRevision)
-	if a.seen[dedup] >= n.mid || !a.prefs(k) || !a.valid(n) || a.h.foreground.Load() > time.Now().UnixMilli() {
+	if a.seen[dedup] >= n.mid || !a.prefs(k) {
+		return
+	}
+	content, valid, pending := a.content(n)
+	if pending {
+		a.h.mu.Lock()
+		attached := a.h.ui != nil && a.h.ui.ready && !a.h.ui.detaching
+		a.h.mu.Unlock()
+		if attached {
+			// A hidden renderer may already be opening this entry. Never
+			// start a process or access private keys to generate a preview.
+			timeout := time.NewTimer(650 * time.Millisecond)
+			defer timeout.Stop()
+			for pending {
+				select {
+				case <-a.d.ctx.Done():
+					return
+				case <-a.opened:
+					content, valid, pending = a.content(n)
+				case <-timeout.C:
+					content, valid, _ = a.content(n)
+					pending = false
+				}
+			}
+		}
+	}
+	if !valid || a.d.paused() || a.h.foreground.Load() > time.Now().UnixMilli() || !a.valid(n) {
 		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.notify(ref, a.d.text("收到新消息", "New message")) {
+	if a.notify(ref, content) {
 		a.seen[dedup] = n.mid
 		a.shown[ref] = n
 	}

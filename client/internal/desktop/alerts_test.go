@@ -8,7 +8,7 @@ import (
 
 func commitNotice(t *testing.T, d *device) {
 	t.Helper()
-	q := &pb.StoreRequest{Operation: pb.StoreOperation_STORE_COMMIT, Epoch: d.store.epoch, OwnerId: 7, TxId: 1, Changes: []*pb.ConversationState{{PeerId: 8, Cursor: 1, Messages: []*m.Entry{{MsgId: 1, SenderId: 8, Kind: m.Kind_KIND_TEXT}}}}}
+	q := &pb.StoreRequest{Operation: pb.StoreOperation_STORE_COMMIT, Epoch: d.store.epoch, OwnerId: 7, TxId: 1, Changes: []*pb.ConversationState{{PeerId: 8, Cursor: 1, Messages: []*m.Entry{{MsgId: 1, SenderId: 8, Kind: m.Kind_KIND_TEXT, Content: &m.MessageContent{Body: &m.MessageContent_Text{Text: &m.TextContent{Text: "本机测试 <AirIM> & 你好"}}}}}}}}
 	if r, err := d.store.exchange(q); err != nil || r.Conflict {
 		t.Fatal("fixture commit", err)
 	}

@@ -1,6 +1,12 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <shlwapi.h>
+#include <memory>
+#include <chrono>
+#include <vector>
+#include <algorithm>
+#include "call_popup.h"
 #include <NotificationActivationCallback.h>
 #include <shobjidl.h>
 #include <wtsapi32.h>
@@ -16,13 +22,38 @@ using namespace winrt::Windows::UI::Notifications;
 using Callback = uintptr_t(WINAPI*)(uintptr_t, const wchar_t*);
 Callback callback;
 std::atomic<HWND> sink{};
-HWND card{};
+std::unique_ptr<CallPopup> popup;
+std::wstring fallback;
+std::atomic<bool> locked{false};
+constexpr int kCallId = 1; // Only one authorized call on the current device.
+enum class Stage : unsigned { Incoming, Answering, Outgoing, Connecting, Ongoing, Finished };
+struct Request {
+  std::wstring ref, text, title, photo;
+  uintptr_t flags;
+  int64_t expires;
+  HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  LRESULT result{};
+  ~Request() { if (done) CloseHandle(done); }
+  bool english() const { return (flags & 1) != 0; }
+  bool video() const { return (flags & 2) != 0; }
+  Stage stage() const { return static_cast<Stage>(flags >> 8); }
+};
+std::atomic<Request*> activeRequest{};
 NOTIFYICONDATAW tray{};
 std::wstring ringing;
 UINT explorer;
 constexpr UINT kTray = WM_APP + 8, kAction = WM_APP + 9;
 constexpr auto kClass = L"AirIM.Core.Tray";
-constexpr auto kCard = L"AirIM.Core.Ring";
+void activate(const std::wstring& ref) {
+  if (ref.size() == 34 && ref[1] == L'/') {
+    if (locked) return;
+    const int action = ref[0] == L'a' ? 3 : ref[0] == L'r' ? 4 :
+                       ref[0] == L'e' ? 10 : ref[0] == L'o' ? 7 : 0;
+    if (action) callback(action, ref.c_str() + 2);
+    return;
+  }
+  callback(5, ref.size() == 32 ? ref.c_str() : L"");
+}
 const wchar_t* app_id = L"io.airim.desktop";
 DWORD registration;
 struct ToastActivation : winrt::implements<ToastActivation, INotificationActivationCallback> {
@@ -30,7 +61,8 @@ struct ToastActivation : winrt::implements<ToastActivation, INotificationActivat
       const NOTIFICATION_USER_INPUT_DATA*, ULONG) noexcept override {
     if (!app || wcscmp(app, app_id) != 0) return E_INVALIDARG;
     // Legacy targets can only open the safe conversation list.
-    callback(5, args && wcsnlen_s(args, 33) == 32 ? args : L"");
+    try { activate(args && wcsnlen_s(args, 35) < 35 ? args : L""); }
+    catch (...) { return winrt::to_hresult(); }
     return S_OK;
   }
 };
@@ -43,7 +75,6 @@ struct ToastFactory : winrt::implements<ToastFactory, IClassFactory> {
   }
   HRESULT __stdcall LockServer(BOOL) noexcept override { return S_OK; }
 };
-bool locked = false;
 bool installed = false;
 
 bool install() {
@@ -61,83 +92,161 @@ bool allowed() {
   }
 }
 
-// The launch value is an opaque reference. The host checks the current
-// account, membership and unread row again before performing navigation.
-bool notify(const std::wstring& ref, const std::wstring& text) {
-  if (!allowed()) return false;
-  winrt::Windows::Data::Xml::Dom::XmlDocument xml;
-  xml.LoadXml(L"<toast><visual><binding template='ToastGeneric'><text>AirIM</text>"
-              L"<text/></binding></visual></toast>");
-  xml.DocumentElement().SetAttribute(L"launch", ref);
-  xml.GetElementsByTagName(L"text").Item(1).InnerText(locked ? L"收到新消息" : text);
-  ToastNotification toast(xml);
-  toast.Tag(ref.substr(0, 16));
-  toast.Group(L"AirIM");
-  if (!registration) toast.Activated([ref](auto&&, auto&&) { callback(5, ref.c_str()); });
-  ToastNotificationManager::CreateToastNotifier(app_id).Show(toast);
-  return true;
+// Match main's native card selection. Windows handles focus assist,
+// high-contrast themes and screen readers through the system template.
+bool allowPopup() {
+  QUERY_USER_NOTIFICATION_STATE state{};
+  if (FAILED(SHQueryUserNotificationState(&state)) || state != QUNS_ACCEPTS_NOTIFICATIONS)
+    return false;
+  HIGHCONTRASTW contrast{sizeof(contrast)};
+  BOOL reader = FALSE;
+  SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
+  SystemParametersInfoW(SPI_GETSCREENREADER, 0, &reader, 0);
+  if (reader || (contrast.dwFlags & HCF_HIGHCONTRASTON)) return false;
+  const auto mode = ToastNotificationManager::GetDefault().try_as<IToastNotificationManagerForUser3>();
+  return !mode || mode.NotificationMode() == ToastNotificationMode::Unrestricted;
+}
+
+void removeToast(const std::wstring& ref) {
+  ToastNotificationManager::History().Remove(ref.substr(0, 16), L"AirIM", app_id);
 }
 
 void silence() {
-  if (card) DestroyWindow(card);
-  card = nullptr;
+  if (popup) popup->Clear(kCallId);
+  if (!fallback.empty()) {
+    try { removeToast(fallback); } catch (...) {}
+    fallback.clear();
+  }
   ringing.clear();
 }
 
-LRESULT CALLBACK incoming(HWND w, UINT m, WPARAM a, LPARAM b) {
-  switch (m) {
-    case WM_COMMAND:
-      if (!locked && (LOWORD(a) == IDYES || LOWORD(a) == IDNO)) {
-        callback(LOWORD(a) == IDYES ? 3 : 4, ringing.c_str());
-      }
-      return 0;
-    case WM_CLOSE:
-      // Dismissing this device does not reject on the other devices.
-      silence();
-      return 0;
-    case WM_TIMER:
-      if (!locked) MessageBeep(MB_ICONEXCLAMATION);
-      return 0;
+std::vector<uint8_t> portrait(const std::wstring& path) {
+  if (path.empty()) return {};
+  HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                            nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return {};
+  BY_HANDLE_FILE_INFORMATION info{};
+  std::vector<uint8_t> bytes;
+  if (GetFileInformationByHandle(file, &info) && !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+      !info.nFileSizeHigh && info.nFileSizeLow && info.nFileSizeLow <= 1024 * 1024) {
+    bytes.resize(info.nFileSizeLow);
+    DWORD read{};
+    if (!ReadFile(file, bytes.data(), info.nFileSizeLow, &read, nullptr) || read != bytes.size())
+      bytes.clear();
   }
-  return DefWindowProcW(w, m, a, b);
+  CloseHandle(file);
+  return bytes;
 }
 
-bool ring(const std::wstring& ref, const std::wstring& title) {
-  if (locked || !allowed()) return false;
-  if (card && ringing == ref) return true;
-  silence();
-  RECT r{};
-  SystemParametersInfoW(SPI_GETWORKAREA, 0, &r, 0);
-  card = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kCard, L"AirIM",
-      WS_POPUP | WS_CAPTION | WS_SYSMENU, r.right - 360, r.bottom - 178,
-      340, 158, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-  if (!card) return false;
-  ringing = ref;
-  auto add = [](const wchar_t* cls, const wchar_t* name, int x, int y, int width, int id) {
-    HWND child = CreateWindowW(cls, name, WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-          x, y, width, 36, card, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-          GetModuleHandleW(nullptr), nullptr);
-    SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
-    return child;
-  };
-  if (!add(L"STATIC", title.c_str(), 22, 18, 294, 0) ||
-      !add(L"BUTTON", L"拒绝", 22, 63, 132, IDNO) ||
-      !add(L"BUTTON", L"接听", 178, 63, 132, IDYES)) {
-    silence();
+void showToast(const Request& q, const CallCard* call = nullptr) {
+  using namespace winrt::Windows::Data::Xml::Dom;
+  XmlDocument xml;
+  xml.LoadXml(L"<toast><visual><binding template='ToastGeneric'><text/><text/></binding></visual></toast>");
+  const auto root = xml.DocumentElement();
+  root.SetAttribute(L"launch", call ? L"o/" + q.ref : q.ref);
+  std::wstring title = locked ? L"AirIM" : q.title;
+  std::wstring body = locked ? (q.english() ? L"New message" : L"收到新消息") : q.text;
+  xml.GetElementsByTagName(L"text").Item(0).InnerText(title);
+  xml.GetElementsByTagName(L"text").Item(1).InnerText(body);
+  if (!locked && !q.photo.empty()) {
+    wchar_t url[4096]{};
+    DWORD size = ARRAYSIZE(url);
+    if (SUCCEEDED(UrlCreateFromPathW(q.photo.c_str(), url, &size, 0))) {
+      auto image = xml.CreateElement(L"image");
+      image.SetAttribute(L"src", url);
+      image.SetAttribute(L"placement", L"appLogoOverride");
+      image.SetAttribute(L"hint-crop", L"circle");
+      xml.GetElementsByTagName(L"binding").Item(0).AppendChild(image);
+    }
+  }
+  if (call) {
+    if (call->ring) root.SetAttribute(L"scenario", L"incomingCall");
+    else {
+      auto audio = xml.CreateElement(L"audio");
+      audio.SetAttribute(L"silent", L"true");
+      root.AppendChild(audio);
+    }
+    if (!call->actions.empty()) {
+      auto actions = xml.CreateElement(L"actions");
+      for (const auto& a : call->actions) {
+        auto button = xml.CreateElement(L"action");
+        button.SetAttribute(L"content", a.label);
+        button.SetAttribute(L"arguments", winrt::to_hstring(a.target));
+        actions.AppendChild(button);
+      }
+      root.AppendChild(actions);
+    }
+  }
+  ToastNotification toast(xml);
+  toast.Tag(q.ref.substr(0, 16));
+  toast.Group(L"AirIM");
+  if (call && call->expires > 0) {
+    auto expiry = std::chrono::system_clock::time_point(std::chrono::milliseconds(call->expires));
+    toast.ExpirationTime(winrt::box_value(winrt::clock::from_sys(expiry))
+      .as<winrt::Windows::Foundation::IReference<winrt::Windows::Foundation::DateTime>>());
+  }
+  if (!registration) {
+    toast.Activated([](auto&&, auto&& args) {
+      if (auto event = args.template try_as<ToastActivatedEventArgs>()) activate(event.Arguments().c_str());
+    });
+  }
+  ToastNotificationManager::CreateToastNotifier(app_id).Show(toast);
+}
+
+bool showCard(const Request& q) {
+  if (locked || !allowed() || !popup) return false;
+  const bool same = q.ref == ringing;
+  const bool finished = q.stage() == Stage::Finished;
+  // Never resurrect a card that the user already dismissed.
+  if (finished && (!same || !popup->Visible(kCallId))) {
+    if (same) silence();
     return false;
   }
-  ShowWindow(card, SW_SHOWNOACTIVATE);
-  MessageBeep(MB_ICONEXCLAMATION);
-  SetTimer(card, 1, 3000, nullptr);
+  if (!same) silence();
+  CallCard card;
+  card.id = kCallId;
+  card.name = q.title;
+  card.detail = q.text;
+  card.video = q.video();
+  card.expires = q.expires;
+  card.finished = finished;
+  card.ring = q.stage() == Stage::Incoming;
+  const auto ref = winrt::to_string(winrt::hstring(q.ref));
+  card.open = "o/" + ref;
+  const bool en = q.english();
+  switch (q.stage()) {
+    case Stage::Incoming:
+      card.actions = {{en ? L"Decline" : L"拒接", "r/" + ref, "reject"},
+                      {en ? L"Answer" : L"接听", "a/" + ref, "answer"}};
+      break;
+    case Stage::Outgoing:
+      card.actions = {{en ? L"Cancel call" : L"取消呼叫", "e/" + ref, "cancel"}};
+      break;
+    case Stage::Connecting:
+    case Stage::Ongoing:
+      card.actions = {{en ? L"Return to call" : L"返回通话", card.open, "open"},
+                      {en ? L"Hang up" : L"挂断", "e/" + ref, "hangup"}};
+      break;
+    default: break;
+  }
+  if ((same && popup->Visible(kCallId)) || (fallback.empty() && allowPopup())) {
+    CallColors colors;
+    if (!(q.flags & 4)) {
+      colors = {0xffffffff, 0xff1a2426, 0xff59656a, 0xffe8edec,
+                0xfff3f5f6, 0xffeef2f2, 0xff07865f, 0xffba1a1a};
+    }
+    popup->SetColors(colors);
+    card.photo = portrait(q.photo);
+    if (popup->Show(card) && popup->Visible(kCallId)) {
+      ringing = q.ref;
+      return true;
+    }
+  }
+  if (finished) return false;
+  showToast(q, &card);
+  ringing = fallback = q.ref;
   return true;
 }
-
-struct Request {
-  std::wstring ref, text;
-  HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-  LRESULT result{};
-  ~Request() { if (done) CloseHandle(done); }
-};
 
 LRESULT CALLBACK dispatch(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (explorer && m == explorer) {
@@ -146,18 +255,26 @@ LRESULT CALLBACK dispatch(HWND w, UINT m, WPARAM a, LPARAM b) {
   }
   switch (m) {
     case kAction: {
-      auto& q = *reinterpret_cast<Request*>(b);
+      auto request = reinterpret_cast<Request*>(b);
+      if (!request || !activeRequest.compare_exchange_strong(request, nullptr)) return 0;
+      auto& q = *request;
       // WinRT activation can require a COM call out of this STA. A
       // cross-thread SendMessage would keep the STA in a synchronous send.
       q.result = [&]() -> LRESULT {
       try {
         switch (a) {
           case 0: PostQuitMessage(0); return TRUE;
-          case 1: return notify(q.ref, q.text);
+          case 1:
+            if (!allowed()) return FALSE;
+            showToast(q);
+            return TRUE;
           case 2:
             ToastNotificationManager::History().Remove(q.ref.substr(0, 16), L"AirIM", app_id);
             return TRUE;
-          case 3: return ring(q.ref, q.text);
+          case 3: return showCard(q);
+          case 9:
+            if (q.ref == ringing && popup) popup->Update(kCallId, q.text);
+            return TRUE;
           case 4: if (q.ref == ringing) silence(); return TRUE;
           case 5:
             tray.uFlags = NIF_TIP;
@@ -172,7 +289,12 @@ LRESULT CALLBACK dispatch(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
           case 7:
             for (const auto& item : ToastNotificationManager::History().GetHistory(app_id)) {
-              if (item.Group() == L"AirIM" && item.Tag() == q.ref.substr(0, 16)) return TRUE;
+              if (item.Group() == L"AirIM" && item.Tag() == q.ref.substr(0, 16)) {
+                if (q.text.empty()) return TRUE;
+                const auto fields = item.Content().GetElementsByTagName(L"text");
+                return fields.Length() >= 2 && fields.Item(0).InnerText() == q.title &&
+                       fields.Item(1).InnerText() == q.text;
+              }
             }
             return FALSE;
         }
@@ -219,17 +341,24 @@ LRESULT CALLBACK dispatch(HWND w, UINT m, WPARAM a, LPARAM b) {
 }  // namespace
 
 extern "C" __declspec(dllexport) int AirimPost(uintptr_t kind, const wchar_t* ref,
-                                              const wchar_t* text) {
-  Request q{ref, text};
+                                              const wchar_t* text, const wchar_t* title,
+                                              const wchar_t* photo, uintptr_t flags, int64_t expires) {
+  Request q{ref, text, title, photo, flags, expires};
   HWND window = sink.load();
   if (!window) return 0;
-  if (!q.done || !PostMessageW(window, kAction, kind, reinterpret_cast<LPARAM>(&q))) return 0;
+  if (!q.done) return 0;
+  activeRequest.store(&q);
+  if (!PostMessageW(window, kAction, kind, reinterpret_cast<LPARAM>(&q))) {
+    activeRequest.store(nullptr);
+    return 0;
+  }
   WaitForSingleObject(q.done, INFINITE);
   return static_cast<int>(q.result);
 }
 
 extern "C" __declspec(dllexport) void AirimLoop(Callback cb, uintptr_t enableCom) {
   callback = cb;
+  SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   winrt::init_apartment(winrt::apartment_type::single_threaded);
   SetCurrentProcessExplicitAppUserModelID(app_id);
   auto instance = GetModuleHandleW(nullptr);
@@ -238,15 +367,13 @@ extern "C" __declspec(dllexport) void AirimLoop(Callback cb, uintptr_t enableCom
   cls.lpszClassName = kClass;
   cls.lpfnWndProc = dispatch;
   RegisterClassW(&cls);
-  cls.lpszClassName = kCard;
-  cls.hCursor = LoadCursor(nullptr, IDC_ARROW);
-  cls.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-  cls.lpfnWndProc = incoming;
-  RegisterClassW(&cls);
   explorer = RegisterWindowMessageW(L"TaskbarCreated");
   HWND w = CreateWindowW(kClass, L"AirIM Core", WS_OVERLAPPED, 0, 0, 0, 0,
                           nullptr, nullptr, instance, nullptr);
   if (!w) { callback(0, nullptr); return; }
+  popup = std::make_unique<CallPopup>(w, [](const std::string& target) {
+    activate(std::wstring(target.begin(), target.end()));
+  });
   sink.store(w);
   if (enableCom) {
     CLSID id{};
@@ -272,6 +399,7 @@ extern "C" __declspec(dllexport) void AirimLoop(Callback cb, uintptr_t enableCom
   }
   sink.store(nullptr);
   silence();
+  popup.reset();
   Shell_NotifyIconW(NIM_DELETE, &tray);
   if (registration) CoRevokeClassObject(registration);
   WTSUnRegisterSessionNotification(w);

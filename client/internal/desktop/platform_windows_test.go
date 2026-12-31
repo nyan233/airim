@@ -5,14 +5,17 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 	"unsafe"
 
 	"github.com/nyan233/airim/client/pb"
 	call "github.com/nyan233/airim/client/pb/call"
+	user "github.com/nyan233/airim/client/pb/user"
 	"golang.org/x/sys/windows"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 // Run an isolated test binary beside airim_shell.dll. Only the RPC boundary
@@ -45,6 +48,11 @@ func TestWindowsBackgroundWake(t *testing.T) {
 	c := newCalls(h, d)
 	d.calls = c
 	d.alerts = newAlerts(h, d)
+	profile, err := anypb.New(&user.ProfileResponse{Profile: &user.Profile{Id: 8, Name: "测试联系人"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.names.observe(7, "test", profile)
 	go func() {
 		for {
 			conn, e := listener.Accept()
@@ -55,7 +63,11 @@ func TestWindowsBackgroundWake(t *testing.T) {
 		}
 	}()
 	done := make(chan struct{})
-	go func() { h.shell.run(h.action); close(done) }()
+	actions := make(chan int, 8)
+	go func() {
+		h.shell.run(func(which int, ref string) { actions <- which; h.action(which, ref) })
+		close(done)
+	}()
 	<-h.shell.started()
 	if !h.shell.available() {
 		t.Fatal("tray not installed")
@@ -65,15 +77,16 @@ func TestWindowsBackgroundWake(t *testing.T) {
 		commitNotice(t, d)
 		a := d.alerts
 		a.prefs = func(*pb.StoreChat) bool { return true }
-		a.notify = func(ref, _ string) bool { return h.shell.notify(ref, "本机测试 · 收到新消息") }
+		a.notify = h.shell.message
 		a.present(&pb.RuntimeEvent{Kind: pb.EventKind_REALTIME_NOTICE, PeerId: 8, MessageId: 1})
 		defer a.clear()
 		if len(a.shown) != 1 {
-			status, _, _ := h.shell.send.Call(8, uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(""))), uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(""))))
-			t.Fatalf("toast not submitted, permitted=%v, status=%x", h.shell.permitted(), uint32(status))
+			t.Fatalf("toast not submitted, permitted=%v", h.shell.permitted())
 		}
 		for ref := range a.shown {
-			waitUntil(t, func() bool { return h.shell.post(7, ref, "") })
+			waitUntil(t, func() bool {
+				return h.shell.display(7, ref, presentation{title: "测试联系人", body: "本机测试 <AirIM> & 你好"}, 0, 0)
+			})
 			if _, err := d.store.db.Exec("UPDATE message_row SET unread=0"); err != nil {
 				t.Fatal(err)
 			}
@@ -83,16 +96,17 @@ func TestWindowsBackgroundWake(t *testing.T) {
 	})
 	ui := windows.NewLazySystemDLL("user32.dll")
 	find := ui.NewProc("FindWindowW")
-	post := ui.NewProc("PostMessageW")
+	send := ui.NewProc("SendMessageW")
 	card := func() uintptr {
-		cls, _ := windows.UTF16PtrFromString("AirIM.Core.Ring")
+		cls, _ := windows.UTF16PtrFromString("AirIM.CallPopup")
 		hwnd, _, _ := find.Call(uintptr(unsafe.Pointer(cls)), 0)
 		if hwnd == 0 {
 			return 0
 		}
 		var pid uint32
 		ui.NewProc("GetWindowThreadProcessId").Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-		if pid != uint32(os.Getpid()) {
+		visible, _, _ := ui.NewProc("IsWindowVisible").Call(hwnd)
+		if pid != uint32(os.Getpid()) || visible == 0 {
 			return 0
 		}
 		return hwnd
@@ -137,30 +151,63 @@ func TestWindowsBackgroundWake(t *testing.T) {
 		t.Fatal("ack before alert")
 	}
 	t.Logf("invitation to native card and ringing ack %v", time.Since(start))
+	saveTestCard(t, card(), "incoming")
 	v.Phase = call.Phase_ENDED
+	v.Reason = call.Reason_CANCELLED
 	c.mu.Lock()
 	c.event(invite(v))
 	c.mu.Unlock()
-	if card() != 0 || h.ui != nil || h.call != nil {
+	saveTestCard(t, card(), "cancelled")
+	waitUntil(t, func() bool { return card() == 0 })
+	if h.ui != nil || h.call != nil {
 		t.Fatal("cancellation leaked a window")
 	}
 	v = ringing()
 	v.CallId = "abcdef0123456789abcdef0123456789"
+	v.Video = true
+	if err := os.WriteFile(filepath.Join(dir, "theme.txt"), []byte("dark"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	c.mu.Lock()
 	c.event(invite(v))
 	c.mu.Unlock()
 	if card() == 0 || !<-ack {
 		t.Fatal("second alert missing")
 	}
+	saveTestCard(t, card(), "video")
+	dpi, _, _ := ui.NewProc("GetDpiForWindow").Call(card())
+	xy := (138*dpi/96)<<16 | 270*dpi/96
+	runtime.LockOSThread()
+	dpiContext := ui.NewProc("SetThreadDpiAwarenessContext")
+	before, _, _ := dpiContext.Call(^uintptr(3))
+	w := card()
+	send.Call(w, 0x200, 0, xy)
+	saveTestCard(t, w, "hover")
 	start = time.Now()
-	post.Call(card(), 0x111, 6, 0) // IDYES on our own test window
+	send.Call(w, 0x201, 1, xy)
+	send.Call(w, 0x202, 0, xy)
+	dpiContext.Call(before)
+	runtime.UnlockOSThread()
+	select {
+	case action := <-actions:
+		if action != 3 {
+			t.Fatalf("wrong action %d", action)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("no answer click, DPI=%d", dpi)
+	}
 	select {
 	case <-accepted:
 		t.Logf("answer to CallReady and revalidation %v", time.Since(start))
 	case <-time.After(12 * time.Second):
-		t.Fatal("no authorized call renderer")
+		h.mu.Lock()
+		started := h.call != nil
+		ready := started && h.call.control != nil
+		h.mu.Unlock()
+		t.Fatalf("no authorized call renderer: running=%v handshake=%v", started, ready)
 	}
 	waitUntil(t, func() bool { h.mu.Lock(); defer h.mu.Unlock(); return h.call == nil })
+	waitUntil(t, func() bool { return card() == 0 })
 	c.mu.Lock()
 	if c.granted || h.ui != nil || card() != 0 {
 		c.mu.Unlock()

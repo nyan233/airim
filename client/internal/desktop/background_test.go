@@ -195,8 +195,8 @@ func TestBackgroundDelivery(t *testing.T) {
 	h.current.Store(d)
 	d.calls = newCalls(h, d)
 	d.alerts = newAlerts(h, d)
-	d.alerts.notify = func(ref, title string) bool { alert <- ref; return true }
-	d.calls.ring = func(ref, title string) bool { ring <- ref; return true }
+	d.alerts.notify = func(ref string, title presentation) bool { alert <- ref; return true }
+	d.calls.ring = func(ref string, title callCard) bool { ring <- ref; return true }
 	d.calls.silence = func(ref string) { quiet <- ref }
 	go d.pump(h)
 	go d.calls.run()

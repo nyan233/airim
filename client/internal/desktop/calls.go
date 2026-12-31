@@ -16,20 +16,23 @@ import (
 )
 
 type calls struct {
-	mu        sync.Mutex
-	d         *device
-	h         *host
-	refresh   chan struct{}
-	rpc       func(context.Context, string, proto.Message) (*call.CallResponse, error)
-	ring      func(string, string) bool
-	silence   func(string)
-	current   *call.Call
-	alarm     string
-	lastEnded string
-	deadline  time.Time
-	consent   *pb.DesktopCall
-	peer      uint64
-	granted   bool
+	mu                  sync.Mutex
+	d                   *device
+	h                   *host
+	refresh             chan struct{}
+	rpc                 func(context.Context, string, proto.Message) (*call.CallResponse, error)
+	ring                func(string, callCard) bool
+	hidden              bool
+	stage               callStage
+	presented, appAlert bool
+	silence             func(string)
+	current             *call.Call
+	alarm               string
+	lastEnded           string
+	deadline            time.Time
+	consent             *pb.DesktopCall
+	peer                uint64
+	granted             bool
 }
 
 func newCalls(h *host, d *device) *calls {
@@ -105,6 +108,7 @@ func (c *calls) event(e *pb.RuntimeEvent) {
 	}
 	if u.AnsweredElsewhere || v.Phase == call.Phase_ENDED {
 		if c.current != nil {
+			c.endCard(v, u.AnsweredElsewhere)
 			c.finish()
 		} else {
 			c.lastEnded = v.CallId
@@ -114,6 +118,7 @@ func (c *calls) event(e *pb.RuntimeEvent) {
 	if c.granted {
 		if v.Version >= c.current.Version {
 			c.current = v
+			c.refreshCard()
 		}
 		if proto.Size(e) > controlLimit-128 {
 			c.resync()
@@ -137,6 +142,7 @@ func (c *calls) sync(id string) {
 	v := r.GetUpdate().GetCall()
 	if v == nil || v.CallId == "" || v.CallId == c.lastEnded || id != "" && id != v.CallId || v.CalleeId != owner || v.Phase != call.Phase_RINGING || r.Update.AnsweredElsewhere || v.ExpiresAtMs <= time.Now().UnixMilli() {
 		if c.current != nil {
+			c.endCard(v, r.GetUpdate().GetAnsweredElsewhere())
 			c.finish()
 		}
 		return
@@ -154,22 +160,45 @@ func (c *calls) sync(id string) {
 			}
 		})
 	}
+	fresh := c.current == nil
 	c.current = v
-	if c.alarm != "" || c.d.paused() {
+	if fresh {
+		c.summary()
+		if c.h.foreground.Load() > time.Now().UnixMilli() {
+			// Give the foreground overlay one frame to claim presentation.
+			time.AfterFunc(500*time.Millisecond, func() {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				if c.current.GetCallId() == v.CallId && !c.appAlert {
+					c.presentIncoming()
+				}
+			})
+			return
+		}
+	}
+	c.presentIncoming()
+}
+
+func (c *calls) presentIncoming() {
+	if c.current == nil || c.granted || c.consent != nil || c.expired() || c.alarm != "" || c.appAlert || c.d.paused() {
 		return
 	}
-	title := fmt.Sprintf("语音来电 · %d", v.CallerId)
-	if v.Video {
-		title = fmt.Sprintf("视频来电 · %d", v.CallerId)
-	}
 	ref := fmt.Sprintf("%x", randomKey()[:16])
-	if !c.ring(ref, title) {
+	if !c.ring(ref, c.card(incoming, "")) {
 		return
 	}
 	c.alarm = ref
-	c.summary()
+	c.acknowledge()
+}
+
+func (c *calls) acknowledge() {
+	v := c.current
+	if v == nil || c.presented {
+		return
+	}
 	// ringing=true acknowledges an actual presentation, never an MQTT receipt.
 	reply, err := c.rpc(c.d.ctx, "Sync", &call.SyncRequest{CallId: v.CallId, Ringing: true})
+	c.presented = err == nil
 	if err == nil && (reply.GetUpdate().GetAnsweredElsewhere() || reply.GetUpdate().GetCall().GetPhase() != call.Phase_RINGING) {
 		c.finish()
 	}
@@ -203,6 +232,8 @@ func (c *calls) finish() {
 		c.h.callEvent(pb.DesktopMethod_CALL, &pb.DesktopCall{Action: pb.DesktopCall_END})
 	}
 	c.deadline = time.Time{}
+	c.hidden = false
+	c.presented, c.appAlert = false, false
 	c.current = nil
 	c.peer = 0
 	c.consent = nil
@@ -231,6 +262,10 @@ func (c *calls) departed(peer uint64) {
 	} else {
 		c.consent = nil
 		c.peer = 0
+		c.summary()
+		if c.current != nil && !c.expired() && c.alarm != "" && !c.d.paused() {
+			c.h.shell.updateCard(c.alarm, c.card(incoming, ""))
+		}
 	}
 }
 func (c *calls) answer(ref string) {
@@ -240,12 +275,14 @@ func (c *calls) answer(ref string) {
 		return
 	}
 	v := c.current
-	c.launch(&pb.DesktopCall{Action: pb.DesktopCall_ANSWER, Owner: v.CalleeId, Peer: v.CallerId, CallId: v.CallId, Video: v.Video})
+	if !c.d.paused() && c.launch(&pb.DesktopCall{Action: pb.DesktopCall_ANSWER, Owner: v.CalleeId, Peer: v.CallerId, CallId: v.CallId, Video: v.Video}) == nil {
+		c.h.shell.updateCard(c.alarm, c.card(answering, ""))
+	}
 }
 func (c *calls) reject(ref string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.expired() || ref == "" || ref != c.alarm || c.current == nil || c.granted {
+	if c.expired() || ref == "" || ref != c.alarm || c.current == nil || c.granted || c.consent != nil || c.d.paused() {
 		return
 	}
 	if _, err := c.rpc(c.d.ctx, "Reject", &call.ActionRequest{CallId: c.current.CallId}); err == nil {
@@ -287,8 +324,32 @@ func (c *calls) command(ctx context.Context, p *connection, v *pb.DesktopCall) (
 	if p.role == pb.DesktopHello_CONTROL {
 		switch v.Action {
 		case pb.DesktopCall_STATUS:
+			if v.CallId != "" {
+				if !c.eligible(v.CallId, owner) {
+					return nil, errScope
+				}
+				c.quiet()
+				c.appAlert = true
+				c.acknowledge()
+				if c.current != nil && !c.d.paused() {
+					return &pb.DesktopCall{State: "ring"}, nil
+				}
+				return nil, nil
+			}
 			c.summary()
 			return nil, nil
+		case pb.DesktopCall_ANSWER, pb.DesktopCall_REJECT:
+			if !c.eligible(v.CallId, owner) {
+				return nil, errScope
+			}
+			if v.Action == pb.DesktopCall_ANSWER {
+				return nil, c.launch(&pb.DesktopCall{Action: v.Action, Owner: owner, Peer: c.current.CallerId, Video: c.current.Video, CallId: c.current.CallId, State: "in-app"})
+			}
+			_, err := c.rpc(ctx, "Reject", &call.ActionRequest{CallId: v.CallId})
+			if err == nil {
+				c.finish()
+			}
+			return nil, err
 		case pb.DesktopCall_RETURN:
 			c.h.callEvent(pb.DesktopMethod_WINDOW, &pb.DesktopWindow{})
 			return nil, nil
@@ -305,6 +366,22 @@ func (c *calls) command(ctx context.Context, p *connection, v *pb.DesktopCall) (
 	return c.ready(ctx)
 }
 
+func (c *calls) eligible(id string, owner int64) bool {
+	return c.h.foreground.Load() > time.Now().UnixMilli() && !c.granted && c.consent == nil && !c.expired() && c.current != nil && c.current.CalleeId == owner && c.current.CallId == id && c.current.Phase == call.Phase_RINGING
+}
+func (c *calls) focus() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current == nil || c.granted || c.consent != nil {
+		return
+	}
+	if c.h.foreground.Load() > time.Now().UnixMilli() {
+		c.summary()
+		return
+	}
+	c.appAlert = false
+	c.presentIncoming()
+}
 func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 	g := c.consent
 	var r *call.CallResponse
@@ -319,7 +396,7 @@ func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 			c.finish()
 			return nil, errScope
 		}
-		if c.consent != g || c.current == nil || c.expired() || ctx.Err() != nil {
+		if c.consent != g || c.current == nil || c.expired() || ctx.Err() != nil || g.State != "in-app" && c.d.paused() {
 			return nil, errScope
 		}
 		r, err = c.rpc(ctx, "Accept", &call.ActionRequest{CallId: g.CallId, RecoverySupported: true})
@@ -349,6 +426,7 @@ func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 		return nil, errScope
 	}
 	c.granted = true
+	c.appAlert = false
 	c.current = v
 	c.quiet()
 	if ctx.Err() != nil || c.d.ctx.Err() != nil {
@@ -359,7 +437,8 @@ func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 	c.summary()
 	g.CallId = v.CallId
 	g.Snapshot = encode(r)
-	g.Name = fmt.Sprint(g.Peer)
+	g.Name = c.name(g.Peer)
+	c.refreshCard()
 	if b, err := os.ReadFile(filepath.Join(c.d.support, "video_call.json")); err == nil && len(b) < 4096 {
 		g.Settings = b
 	}
@@ -410,9 +489,11 @@ func (c *calls) invoke(ctx context.Context, p *connection, q *pb.InvokeRequest) 
 			return nil, errors.New("call no longer current")
 		}
 		if v.Phase == call.Phase_ENDED || r.Update.AnsweredElsewhere {
+			c.endCard(v, r.Update.AnsweredElsewhere)
 			c.finish()
 		} else if v.Version >= c.current.Version {
 			c.current = v
+			c.refreshCard()
 		}
 	}
 	a, err := anypb.New(r)

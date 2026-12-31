@@ -143,7 +143,14 @@ func (h *host) handle(ctx context.Context, p *connection, f *frame) (proto.Messa
 		if err := proto.Unmarshal(f.Payload, v); err != nil {
 			return nil, err
 		}
-		return d.store.private(v)
+		r, err := d.store.private(v)
+		if err == nil && r.Updated {
+			select {
+			case d.alerts.opened <- struct{}{}:
+			default:
+			}
+		}
+		return r, err
 	case pb.DesktopMethod_CACHE:
 		v := new(pb.DesktopMedia)
 		if err := proto.Unmarshal(f.Payload, v); err != nil {
@@ -208,7 +215,7 @@ func (d *device) invoke(ctx context.Context, h *host, q *pb.InvokeRequest) (prot
 		d.alerts.clear()
 		d.media.close()
 	}
-	_, auth, _ := d.store.identity()
+	owner, auth, _ := d.store.identity()
 	token := auth.GetSessionToken()
 	input, err := q.Request.UnmarshalNew()
 	if err != nil {
@@ -225,6 +232,7 @@ func (d *device) invoke(ctx context.Context, h *host, q *pb.InvokeRequest) (prot
 	if err != nil {
 		return nil, err
 	}
+	d.names.observe(owner, auth.GetDeviceId(), resp)
 	switch q.Route {
 	case "user/SetConversationPreferences":
 		go d.alerts.reconcile(true)
