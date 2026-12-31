@@ -115,6 +115,32 @@ class DesktopCore implements PagedCore, MessagePages {
     );
   }
 
+  Future<StoreChat?> ready() async {
+    final r = DesktopWindow.fromBuffer(
+      await control.request(
+        DesktopMethod.WINDOW,
+        DesktopWindow(action: DesktopWindow_Action.READY),
+      ),
+    );
+    return r.hasChat() ? r.chat : null;
+  }
+
+  Future<void> hide(ConversationState? c) async {
+    await control.request(
+      DesktopMethod.WINDOW,
+      DesktopWindow(
+        action: DesktopWindow_Action.HIDDEN,
+        chat: c == null
+            ? null
+            : StoreChat(
+                peerId: c.peerId,
+                groupId: c.groupId,
+                joinedRevision: c.joinedRevision,
+              ),
+      ),
+    );
+  }
+
   Future<DesktopCall> call(DesktopCall q) async =>
       DesktopCall.fromBuffer(await control.request(DesktopMethod.CALL, q));
   Future<DesktopMedia> media(DesktopMedia q) async => DesktopMedia.fromBuffer(

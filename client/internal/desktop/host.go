@@ -52,6 +52,10 @@ type device struct {
 	calls         *calls
 	alerts        *alerts
 	media         media
+	// Last location is memory-only, keyed to this device. No message bodies.
+	location       *pb.StoreChat
+	locationOwner  int64
+	locationDevice string
 }
 
 func (d *device) close() {
@@ -387,6 +391,10 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 	case pb.DesktopWindow_READY:
 		u.ready = true
 		if d := h.current.Load(); d != nil {
+			owner, auth, _ := d.store.identity()
+			if d.locationOwner == owner && d.locationDevice == auth.GetDeviceId() && auth.GetSessionToken() != "" && u.pending.GetChat() == nil && u.pending.GetReference() == "" && u.pending.GetAction() == pb.DesktopWindow_SHOW {
+				w.Chat = d.location
+			}
 			// Cover a commit or call arriving between the initial read and subscription.
 			p.event(pb.DesktopMethod_RUNTIME_EVENT, &pb.RuntimeEvent{Kind: pb.EventKind_STATE})
 			go func() { d.calls.mu.Lock(); defer d.calls.mu.Unlock(); d.calls.summary() }()
@@ -408,6 +416,10 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 		if !h.shell.available() {
 			return nil, errors.New("tray unavailable")
 		}
+		if d := h.current.Load(); d != nil {
+			owner, auth, _ := d.store.identity()
+			d.location, d.locationOwner, d.locationDevice = w.Chat, owner, auth.GetDeviceId()
+		}
 		h.background()
 	case pb.DesktopWindow_RESUME:
 		u.reopen = true
@@ -417,7 +429,7 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 		u.detaching = true
 		h.background()
 	case pb.DesktopWindow_EXIT:
-		go time.AfterFunc(100*time.Millisecond, h.cancel)
+		time.AfterFunc(100*time.Millisecond, h.cancel)
 	case pb.DesktopWindow_SETTINGS:
 		d := h.current.Load()
 		if d == nil {

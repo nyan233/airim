@@ -382,7 +382,20 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       next.addListener(rememberAccount);
       tray?.bind(next);
       if (_desktop case final d?) {
-        await d.lifecycle(DesktopWindow_Action.READY);
+        final last = await d.ready();
+        if (last != null && next.loggedIn) {
+          final chat = next.state.conversations
+              .where(
+                (c) =>
+                    c.peerId == last.peerId &&
+                    c.groupId == last.groupId &&
+                    c.joinedRevision == last.joinedRevision,
+              )
+              .firstOrNull;
+          if (chat != null && next.selected == null) {
+            await next.select(chat, markAsRead: false);
+          }
+        }
         if (next.loggedIn) unawaited(next.refreshInBackground(directory: true));
       }
       rememberAccount();
@@ -515,7 +528,7 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
     if (_desktop case final d?) {
       handlingClose = true;
       try {
-        await d.lifecycle(DesktopWindow_Action.HIDDEN);
+        await d.hide(model?.active);
         hidden = true;
         setActive(false);
         model?.hideMessages();

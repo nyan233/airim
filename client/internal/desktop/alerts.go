@@ -3,8 +3,6 @@ package desktop
 import (
 	"context"
 	"fmt"
-	contact "github.com/nyan233/airim/client/pb/contact"
-	"google.golang.org/protobuf/proto"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,8 +11,10 @@ import (
 	"time"
 
 	"github.com/nyan233/airim/client/pb"
+	contact "github.com/nyan233/airim/client/pb/contact"
 	user "github.com/nyan233/airim/client/pb/user"
 	jjs "github.com/nyan233/jjs-go"
+	"google.golang.org/protobuf/proto"
 )
 
 type notification struct {
