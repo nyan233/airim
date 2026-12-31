@@ -530,7 +530,7 @@ sequenceDiagram
 - [Go 宿主](../client/cmd/airim-desktop/main.go)用独占实例锁、每次启动随机的文件系统套接字和一次性引导材料启动子进程。重复启动只请求激活。CONTROL 和 DATA 属于同一聊天窗口，CALL_CONTROL 单独授权。引导走子进程的继承管道，业务走 UDS。Go 校验方法和本地会话引用，为请求补入网关凭据。
 - [Flutter 入口](../client/desktop/lib/main.dart)首启提供应用支持目录、代理、构建时解析配置和账号槽。已存在的 v2 库直接交给 [Go](../client/internal/desktop/store.go)。需要建库或升级时先释放写锁，调用原有离线迁移器，成功后 Go 重新加锁、检查版本及网关，再启动 Runtime。UI 退出不停止订阅。普通关窗默认隐藏 5 分钟，`AIRIM_TRAY_MODE=memory` 改为 15 秒，`instant` 一直保留。未交付的发件箱任务、草稿、资料编辑和弹窗等会延后退出。重新激活时仅恢复当前设备相同入群代次的会话。
 - [媒体管理](../client/internal/desktop/media.go)沿用账号作用域和旧资源名称。旧头像 BLOB 按需校验后发布为独立文件，事务提交才移除对应 BLOB。过期以最后展示时间为准。普通附件按请求分块下载，Core 校验、写入和发布，UI 直接并发读文件。UI 仍负责协调在途发送、传输进度和私密内容，未交接的任务会保留窗口进程。首版没有实现所有传输脱离 UI 后按任务 ID 续传。单进程回退能打开 v2 消息库，已转成文件的头像可能需要重新获取。
-- [后台提醒](../client/internal/desktop/alerts.go)在持久化后检查未读、静音、屏蔽和暂停设置。Windows 由 [Win32 适配器](../client/desktop/windows/runner/desktop_shell.cpp)管理系统托盘、Toast 和来电卡片。后台消息使用通用文案。提醒目标只在本代宿主内有效。测试使用独立数据根，不修改已安装应用的 COM 注册。
+- [后台提醒](../client/internal/desktop/alerts.go)在持久化后检查未读、静音、屏蔽和暂停设置。Windows 由 [Win32 适配器](../client/desktop/windows/runner/desktop_shell.cpp)管理系统托盘、Toast 和来电卡片。[消息预览](../client/internal/desktop/notification_content.go)读取已提交的未读行、群名、发送人和未读数，Windows 锁屏时退回通用文案。私密预览仅使用已经验证的本地正文，不读取设备私钥。Windows 复用主线的 [CallPopup](../client/desktop/windows/runner/call_popup.cpp)，前台接听界面和后台卡片按焦点交接。提醒目标只在本代宿主内有效。测试使用独立数据根，不修改已安装应用的 COM 注册。
 - [来电控制](../client/internal/desktop/calls.go)独立消费 MQTT 通话事件，核对状态、响铃、处理取消和抢接。只有已就绪的[通话窗口](../client/desktop/lib/ui/call_process.dart)可以收到本次授权。WebRTC、轨道和协商留在通话进程。已接管通话的同步节拍仍由媒体控制器报告，宿主校验当前呼叫、代次及操作后执行。没有 UI 时不会代报媒体存活。
 - 平台打包入口见[桌面说明](../client/desktop/README.md)。移动端继续使用 FFI 和 Dart SQLite 宿主。完整退出后设置 `AIRIM_SINGLE_PROCESS=1` 可串行回退。宿主异常退出会断开两种子进程，用户下次启动重新恢复，不自动重拨或接听。
 
