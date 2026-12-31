@@ -54,7 +54,7 @@ void activate(const std::wstring& ref) {
   }
   callback(5, ref.size() == 32 ? ref.c_str() : L"");
 }
-const wchar_t* app_id = L"io.airim.desktop";
+const wchar_t* app_id = L"io.github.nyan233.airim";
 DWORD registration;
 struct ToastActivation : winrt::implements<ToastActivation, INotificationActivationCallback> {
   HRESULT __stdcall Activate(LPCWSTR app, LPCWSTR args,

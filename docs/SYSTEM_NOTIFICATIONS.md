@@ -243,7 +243,7 @@ User 在 `user_push_endpoints` 保存安装实例、账号、设备、应用配�
 
 在原型中点击本机通知，恢复已有的[三栏聊天窗口](syspush.prototype.html?platform=win&view=chat)并定位会话。看到消息后只清除该会话的通知和未读数。当前会话可见时静默，前台收到其他会话消息时显示应用内提示。点击远程聊天通知时先同步并打开会话列表。可在「通知设置」和驻留菜单调整同一个「关闭窗口后继续接收」选项，关闭该选项后，关窗即退出。原型中的横幅保留到手动收起。
 
-- macOS 使用 [UserNotifications](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app)，统一处理本地和远程点击。Windows 使用[现有 Win32 应用的通知插件](../client/desktop/lib/core/notification_platform.dart)，应用标识为 `io.airim.desktop`，通过 COM 处理激活。已运行时把点击转交原进程，避免同时打开同一份数据库。
+- macOS 使用 [UserNotifications](https://developer.apple.com/documentation/usernotifications/scheduling-a-notification-locally-from-your-app)，统一处理本地和远程点击。Windows 使用[现有 Win32 应用的通知插件](../client/desktop/lib/core/notification_platform.dart)，应用标识为 `io.github.nyan233.airim`，通过 COM 处理激活。已运行时把点击转交原进程，避免同时打开同一份数据库。
 - [FlutterFire Messaging 支持的平台](https://pub.dev/packages/firebase_messaging)不含 Windows。Windows 客户端只提供本机通知和驻留，不显示不可用的远程开关。独立 Web 会话有自己的设备身份，不借用它给原生程序代发。
 
 ### 5.5 iOS

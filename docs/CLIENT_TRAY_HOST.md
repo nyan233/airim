@@ -396,7 +396,7 @@ sequenceDiagram
 4. **选择唯一出口。** 当前聊天实际可见时抑制系统提醒。其他会话在前台由 UI 显示横幅，后台由宿主显示 Toast。UI 横幅请求需在显示前核验目标代次；超时后失效，再由宿主重新判定是否允许系统提醒。来电由下一节单独裁决。
 5. **更新与撤销。** 兼容现有 `notificationOwner`、`notificationRef` 及每会话一条的规则。已读、撤回、退群、静音、注销时静默更新或清除。用户已划掉的提醒不得因重连或补拉重新出现。点击使用不含正文的短期引用，核验账号、设备、入群代次和消息权限后才定位。失效时打开安全的列表页。
 
-Windows 由宿主持有 [WinRT Toast 和激活入口](../client/desktop/lib/core/notification_platform.dart)，沿用 `io.airim.desktop` 和已有激活 GUID。升级时切换 COM 注册、快捷方式及启动目标，只有 Core 注册激活入口。验证普通安装、免安装、Explorer 重启和升级后的旧点击。停留在托盘时，聊天通知不会自动拉起 UI。用户主动点旧通知启动应用时，先恢复并校验登录，绝不自动切换到另一个账号。
+Windows 由宿主持有 [WinRT Toast 和激活入口](../client/desktop/lib/core/notification_platform.dart)，AUMID 使用 `io.github.nyan233.airim` 并保留已有激活 GUID。升级时切换 COM 注册、快捷方式及启动目标，只有 Core 注册激活入口。验证普通安装、免安装、Explorer 重启和升级后的旧点击。停留在托盘时，聊天通知不会自动拉起 UI。用户主动点旧通知启动应用时，先恢复并校验登录，绝不自动切换到另一个账号。
 
 ## 7. 来电从响铃到接通
 

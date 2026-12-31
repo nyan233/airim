@@ -19,6 +19,6 @@ String nativeLibraryPath({String? desktopOverride}) {
 /// Excludes the iOS runtime state directory from iCloud and Finder backups.
 Future<void> excludeMobileStateFromBackup(Directory directory) async {
   if (!Platform.isIOS) return;
-  const channel = MethodChannel('io.airim/state');
+  const channel = MethodChannel('io.github.nyan233.airim/state');
   await channel.invokeMethod<void>('excludeFromBackup', directory.path);
 }

@@ -123,7 +123,7 @@ void RegisterNotificationSettings(flutter::BinaryMessenger* messenger, HWND wind
         return result->Success(Value(popup->Show(std::move(card))));
       }
       if (method != "permission") return result->NotImplemented();
-      const auto notifier = ToastNotificationManager::CreateToastNotifier(L"io.airim.desktop");
+      const auto notifier = ToastNotificationManager::CreateToastNotifier(L"io.github.nyan233.airim");
       result->Success(Value(CanShowToast(notifier)));
     } catch (const winrt::hresult_error&) {
       result->Error("unavailable");

@@ -63,7 +63,7 @@ class NotificationPlatform {
     );
     final windows = WindowsInitializationSettings(
       appName: 'AirIM',
-      appUserModelId: 'io.airim.desktop',
+      appUserModelId: 'io.github.nyan233.airim',
       guid: '9db33c52-eeed-4668-bbc9-8713c9297e27',
       groupName: 'AirIM',
       iconPath: p.join(

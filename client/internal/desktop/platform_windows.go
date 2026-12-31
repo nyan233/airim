@@ -166,7 +166,7 @@ func registerWindowsToasts(exe string) error {
 	if err = server.SetStringValue("", "\""+exe+"\" -Embedding"); err != nil {
 		return err
 	}
-	app, _, err := registry.CreateKey(registry.CURRENT_USER, classes+"AppUserModelId\\io.airim.desktop", registry.SET_VALUE)
+	app, _, err := registry.CreateKey(registry.CURRENT_USER, classes+"AppUserModelId\\io.github.nyan233.airim", registry.SET_VALUE)
 	if err != nil {
 		return err
 	}

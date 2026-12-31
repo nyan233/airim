@@ -17,7 +17,7 @@ import UserNotifications
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AirIMState") else {
       return
     }
-    let stateChannel = FlutterMethodChannel(name: "io.airim/state", binaryMessenger: registrar.messenger())
+    let stateChannel = FlutterMethodChannel(name: "io.github.nyan233.airim/state", binaryMessenger: registrar.messenger())
     let notifications = FlutterMethodChannel(name: "airim/notifications", binaryMessenger: registrar.messenger())
     notifications.setMethodCallHandler { call, result in
       guard call.method == "clearRemote", let ref = call.arguments as? String,

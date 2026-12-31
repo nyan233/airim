@@ -53,12 +53,13 @@
 ### 变更
 
 - 客户端应用标识统一为 `io.github.nyan233.airim`（Android `applicationId` / `namespace`，iOS 与 macOS bundle id，Linux `APPLICATION_ID`）。
-- Windows 可执行文件更名为 `airim.exe`，文件属性与安装器快捷方式同步更新。
+- Windows 可执行文件更名为 `airim.exe`，窗口与安装器显示名统一为 `AirIM`，应用数据目录改为 `%APPDATA%\io.github.nyan233\airim`；文件属性与安装器快捷方式同步更新。
+- 原生通道与 Windows 通知 AUMID 同步改为新标识 `io.github.nyan233.airim`。
 - 版本号从 `0.1.0` 开始，并启用本更新日志；客户端界面与登录页展示版本号。
 
 ### 升级须知
 
-- 应用标识、Windows 可执行文件名与本地数据目录随本次更名变化。曾安装早期测试包的用户需先卸载旧包，再安装 `0.1.0`；旧包的本地状态不会自动迁移。
+- 应用标识、Windows 可执行文件名与本地数据目录随本次更名变化。Windows 旧目录 `%APPDATA%\io.airim\airim_desktop` 中的记录可在完全退出客户端后复制到 `%APPDATA%\io.github.nyan233\airim`；Android 与 Apple 平台的旧包数据不会自动迁移，需要卸载旧包后重新安装。
 
 [未发布]: https://github.com/nyan233/airim/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/nyan233/airim/releases/tag/v0.1.0

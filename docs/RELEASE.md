@@ -43,12 +43,12 @@ AirIM 使用[语义化版本](https://semver.org/lang/zh-CN/) `MAJOR.MINOR.PATCH
 以下标识一旦发布不再更改，避免破坏覆盖安装、商店记录或本地数据：
 
 - 客户端应用 ID：`io.github.nyan233.airim`（Android `applicationId`/`namespace`、iOS 与 macOS bundle id、Linux GTK `APPLICATION_ID`，测试 target 使用 `.RunnerTests` 后缀）。
-- Windows 安装器 UpgradeCode：`55A33F53-26F8-4D97-85C7-8567E43376BA`；可执行文件名为 `airim.exe`，显示名与产品名为 `AirIM`。
+- Windows 安装器 UpgradeCode：`55A33F53-26F8-4D97-85C7-8567E43376BA`；可执行文件名为 `airim.exe`，安装器显示名为 `AirIM`，资源中的 `CompanyName`/`ProductName` 为 `io.github.nyan233`/`airim`，应用数据目录为 `%APPDATA%\io.github.nyan233\airim`。
 - Flutter Dart 包名：`airim_app`（目录仍为 `client/desktop`，同时包含移动端工程）。
-- 原生与 Dart 之间的内部 MethodChannel 名（`airim/notifications`、`io.airim/state`）及 Windows 通知 AUMID `io.airim.desktop` 不属于应用标识，保持稳定以兼容现有通知注册与已安装环境。
+- 原生与 Dart 之间的 MethodChannel 名（`airim/notifications`、`io.github.nyan233.airim/state`）及 Windows 通知 AUMID `io.github.nyan233.airim` 使用新标识，不再兼容旧值。
 
 ### 从早期测试包升级
 
-Windows 的可执行文件已改名为 `airim.exe`。保留资源中的 `CompanyName` 和 `ProductName`，让 Flutter 继续读取 `%APPDATA%\io.airim\airim_desktop` 中的本机设备和聊天记录。
+早期测试包使用 `io.airim` 应用标识、`airim_desktop.exe` 可执行文件和 `%APPDATA%\io.airim\airim_desktop` 数据目录。新版本改用 `io.github.nyan233.airim`、`airim.exe` 与 `%APPDATA%\io.github.nyan233\airim`，不再读取旧目录；需要保留本机数据时，先完全退出客户端，再把旧目录内容复制到新目录。
 
-Android 旧包 `io.airim.airimDesktop` 与新包 `io.github.nyan233.airim` 属于不同应用。旧包的本地记录和密钥不会自动迁移。确认新设备登录和历史记录可用前请保留旧包。Apple 平台更换 bundle ID 时也需分别确认签名、数据容器和钥匙串访问。
+Android 旧包 `io.airim.airimDesktop` 与新包 `io.github.nyan233.airim` 属于不同应用。Apple 平台更换 bundle ID 时签名、数据容器和钥匙串访问也需要重新确认。
