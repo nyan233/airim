@@ -26,11 +26,18 @@ final _input = find.byKey(const ValueKey('message-input'));
 final _send = find.byKey(const ValueKey('send-message'));
 
 class _MobileCore extends FakeCore {
+  final reads = <msg.MarkReadRequest>[];
   bool recipientOnline = true;
+  bool hasDevices = true;
   int fingerprint = 1;
 
   @override
   Future<List<int>> invoke(String route, GeneratedMessage input) async {
+    if (route == 'message/MarkRead') {
+      final request = input as msg.MarkReadRequest;
+      reads.add(request);
+      snapshot.conversations.single.ownRead.extra.addAll(request.ranges);
+    }
     if (route == 'local/SealText') {
       final request = input as SealTextRequest;
       return SealedText(
@@ -39,6 +46,7 @@ class _MobileCore extends FakeCore {
     }
     if (route == 'key/List' &&
         (input as keys.ListRequest).userId == Int64(42)) {
+      if (!hasDevices) return keys.ListResponse().writeToBuffer();
       return keys.ListResponse(
         bundles: [
           keys.Bundle(
@@ -167,6 +175,43 @@ Future<void> _prepare(WidgetTester tester) => tester.runAsync(() async {
 });
 
 void main() {
+  testWidgets(
+    'a decrypted private row must be visible before sending a receipt',
+    (tester) async {
+      final fixture = _ChatFixture();
+      final chat = fixture.chat;
+      for (var i = 4; i < 45; i++) {
+        final e = msg.Entry(
+          msgId: Int64(i),
+          senderId: chat.peerId,
+          kind: msg.Kind.KIND_ENCRYPTED,
+          content: msg.MessageContent(
+            encrypted: msg.EncryptedContent(protocol: 'airim-sealed-text-v1'),
+          ),
+        );
+        chat.messages.add(e);
+        if (i != 43) {
+          fixture.model.privacy.cleartext[fixture.model.privacy.cacheKey(
+                chat,
+                e,
+              )] =
+              'private $i';
+        }
+      }
+      await fixture.model.markRead(chat);
+      expect(fixture.core.reads, isEmpty);
+      await fixture.mount(tester, width: 390);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final read = fixture.core.reads.expand((r) => r.ranges).toList();
+      bool seen(int id) =>
+          read.any((r) => r.first <= Int64(id) && r.last >= Int64(id));
+      expect(seen(44), isTrue);
+      expect(seen(43), isFalse);
+      expect(seen(4), isFalse);
+    },
+  );
+
   testWidgets(
     'grouping keeps each message and splits read, time and recall boundaries',
     (tester) async {
@@ -442,7 +487,7 @@ void main() {
   );
 
   testWidgets(
-    'inherited E2EE sends only to online devices and keeps failed drafts',
+    'inherited E2EE includes offline devices and keeps unsealable drafts',
     (tester) async {
       final fixture = _ChatFixture();
       fixture.core.defaultE2ee = true;
@@ -452,7 +497,7 @@ void main() {
         fixture.core.routes,
         isNot(contains('user/SetConversationPreferences')),
       );
-      await tester.enterText(_input, '仅在线设备');
+      await tester.enterText(_input, '离线也接收');
       await tester.pumpAndSettle();
       await tester.tap(_send);
       await tester.pumpAndSettle();
@@ -461,16 +506,18 @@ void main() {
       expect(sent.content.encrypted.envelopes.map((v) => v.deviceId), [
         '',
         'peer-phone',
+        'offline',
       ]);
-      fixture.core.recipientOnline = false;
+      fixture.core.hasDevices = false;
+      await fixture.model.privacy.forgetDevices(Int64(42));
       await tester.enterText(_input, '保持加密');
       await tester.pumpAndSettle();
       await tester.tap(_send);
       await tester.pumpAndSettle();
       expect(fixture.core.sends, hasLength(1));
-      expect(fixture.model.error, ClientIssue.privateOffline);
+      expect(fixture.model.error, ClientIssue.noRecipients);
       expect(fixture.draft.text, '保持加密');
-      fixture.core.recipientOnline = true;
+      fixture.core.hasDevices = true;
       fixture.core.fingerprint++;
       await tester.tap(_send);
       await tester.pumpAndSettle();
@@ -502,7 +549,7 @@ void main() {
   });
 
   testWidgets(
-    'private drafts stay private when the selected device goes offline',
+    'selecting only an offline device survives leaving and reopening the chat',
     (tester) async {
       final fixture = _ChatFixture();
       await fixture.mount(tester, width: 390);
@@ -510,7 +557,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('会话与隐私'));
       await tester.pumpAndSettle();
-      final device = find.text('peer-phone');
+      final device = find.text('offline');
       await tester.ensureVisible(device);
       await tester.tap(device);
       await tester.pumpAndSettle();
@@ -527,9 +574,13 @@ void main() {
       fixture.core.recipientOnline = false;
       await tester.tap(_send);
       await tester.pumpAndSettle();
-      expect(fixture.core.sends, isEmpty);
-      expect(fixture.model.error, ClientIssue.privateOffline);
-      expect(fixture.draft.text, '这是一条私密消息');
+      final sent = fixture.core.sends.single;
+      expect(sent.kind, msg.Kind.KIND_ENCRYPTED);
+      expect(sent.content.encrypted.envelopes.map((e) => e.deviceId), [
+        '',
+        'offline',
+      ]);
+      expect(fixture.draft.text, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );

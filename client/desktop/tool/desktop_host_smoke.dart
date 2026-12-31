@@ -7,6 +7,8 @@ import 'package:airim_desktop/generated/client/runtime.pb.dart';
 import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
 import 'package:airim_desktop/storage/avatar_store.dart';
 import 'package:airim_desktop/storage/device_database.dart';
+import 'package:airim_desktop/storage/private_storage.dart';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:path/path.dart' as p;
@@ -70,6 +72,20 @@ Future<void> main(List<String> args) async {
           state.session.sessionToken != 'fixture' &&
           state.session.deviceKey.isEmpty,
       'credential projection',
+    );
+    final scopeKey = privateScope(state);
+    await host.privateQuery(
+      WritePrivateRecord(scopeKey, 'test/local', Uint8List.fromList([1, 2, 3])),
+    );
+    final box = await host.privateQuery(
+      ReadPrivateRecord(scopeKey, 'test/local'),
+    );
+    check(box?.length == 3 && box?[1] == 2, 'offline vault IPC');
+    await host.privateQuery(WritePrivateRecord(scopeKey, 'test/local', null));
+    check(
+      await host.privateQuery(ReadPrivateRecord(scopeKey, 'test/local')) ==
+          null,
+      'vault record removal',
     );
     final result = await host.summaries(7, -1);
     final header = ConversationState.fromBuffer(

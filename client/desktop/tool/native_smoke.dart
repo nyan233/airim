@@ -342,7 +342,10 @@ Future<void> main(List<String> args) async {
       privacyB.cleartext.values.contains('这条消息只有两台设备能解密 🔐'),
       'private recipient decrypts',
     );
-    privacyA.record['seen'][privacyA.deviceKey(chosen)] = 'changed-identity';
+    await privacyA.trust(
+      chosen.deepCopy()..fingerprint = List.filled(32, 0),
+      true,
+    );
     try {
       await privacyA.seal(sa, bid, 'changed-$stamp', 'blocked', {
         chosen.deviceId,
@@ -354,32 +357,49 @@ Future<void> main(List<String> args) async {
         'changed identity blocks private send',
       );
     }
-    privacyA.record['seen'][privacyA.deviceKey(chosen)] = privacyA.fingerprint(
-      chosen,
-    );
-    await privacyA.save();
+    await privacyA.trust(chosen, true);
     await subscription.cancel();
     subscription = null;
     await b.close();
     b = null;
+    var offline = false;
     for (var retry = 0; retry < 20; retry++) {
       final current = await privacyA.devices(sa, bid);
-      if (current.every((device) => !device.online)) break;
+      if (current.any(
+        (device) => device.deviceId == chosen.deviceId && !device.online,
+      )) {
+        offline = true;
+        break;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    try {
-      await privacyA.seal(sa, bid, 'offline-$stamp', 'must not downgrade', {
-        chosen.deviceId,
-      });
-      throw StateError('offline encryption accepted');
-    } on ClientIssue catch (e) {
-      check(e == ClientIssue.privateOffline, 'offline recipient fails closed');
-    }
+    check(offline, 'phone must be registered and disconnected');
+    final offlineRequest = await privacyA.seal(
+      sa,
+      bid,
+      'offline-$stamp',
+      '离线密信',
+      {chosen.deviceId},
+    );
+    final receipt = await call(
+      a,
+      'runtime/Send',
+      offlineRequest,
+      msg.MessageResponse.fromBuffer,
+    );
+    final again = await call(
+      a,
+      'runtime/Send',
+      offlineRequest,
+      msg.MessageResponse.fromBuffer,
+    );
+    check(again.message.msgId == receipt.message.msgId, 'offline idempotency');
 
     await a.invoke(
       'runtime/SendText',
       RuntimeSendText(peerId: bid, text: '离线恢复测试'),
     );
+    await a.close();
     b = await NativeCore.open(args[0], url, '${directory.path}/b.pb');
     await b.invoke('runtime/Sync', Empty());
     snapshot = await call(
@@ -400,12 +420,16 @@ Future<void> main(List<String> args) async {
     );
     check(
       restoredPrivacy.cleartext.values.contains('这条消息只有两台设备能解密 🔐'),
-      'private keys restore and decrypt history',
+      'already opened plaintext history survives a restart',
+    );
+    check(
+      restoredPrivacy.cleartext.values.contains('离线密信'),
+      'receiver decrypted offline delivery after sender closed',
     );
 
     final direct = snapshot.conversations.singleWhere((c) => c.peerId == aid);
     check(
-      direct.messages.length == 3 &&
+      direct.messages.length == 4 &&
           direct.messages.last.content.text.text == '离线恢复测试',
       'offline recovery without duplicates',
     );
