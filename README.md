@@ -90,7 +90,7 @@ go -C client run ./cmd/airim-tui -gateway https://im.example.com -state bob.pb
 
 ## 消息如何送达
 
-假设 Bob 的电脑刚同步到会话中的第 41 条消息。Alice 连发两条，Bob 的电脑只收到一次通知，为什么仍能看到两条消息？
+以通知只携带序号、需要补拉正文的情况为例。假设 Bob 的电脑刚同步到会话中的第 41 条消息。Alice 连发两条，Bob 的电脑只收到一次通知，为什么仍能看到两条消息？
 
 ```mermaid
 sequenceDiagram
@@ -106,7 +106,7 @@ sequenceDiagram
     M-->>B: 返回消息 42 和 43
 ```
 
-每条消息都有会话内递增的 `msg_id`。[消息服务](service/message/send.go)把正文和序号一起提交到 PostgreSQL，再向 [MQ](infra/service/mq/README.md) 发布引用。两次更新进入同一个消费批次时，服务端可以[合并通知](service/message/push.go)，通过 [MQTT](infra/service/mqtt/README.md) 告诉 Bob 最新序号是 43。
+每条消息都有会话内递增的 `msg_id`。[消息服务](service/message/send.go)把正文和序号一起提交到 PostgreSQL，再向 [MQ](infra/service/mq/README.md) 发布消息事件。两次更新进入同一个消费批次时，服务端可以[合并通知](service/message/push.go)，通过 [MQTT](infra/service/mqtt/README.md) 告诉 Bob 最新序号是 43。
 
 在线通知也可以携带已提交的消息。客户端直接应用连续的消息，遇到缺口时按设备游标补拉。 Bob 的电脑从 41 继续，手机离线后重连也从自己的位置继续。两台设备分别记录[同步进度](client/core/sync.go)，共享账号的[已读状态](service/message/read.go)。
 
@@ -128,6 +128,8 @@ sequenceDiagram
 
 > [!NOTE]
 > 五千人群这一档，20 个群合计发送 60 条消息，每条对应 4,999 份通知。提高到每秒 2 条时出现了掉线。这些短测结果仅适用于报告中的环境和负载。
+
+消息投递的后续对照实验包括 [MQTT 正文直推](docs/IM_CONTENT_PUSH_35.md)、[MQ 携带正文](docs/IM_MQ_BODY_35.md)、[峰值与积压](docs/IM_MQ_PEAK_35.md)、[随机发送者](docs/IM_MQ_RANDOM_35.md)和 [ext4 队列写入](docs/IM_MQ_EXT4_35.md)。
 
 ## 开发与测试
 
