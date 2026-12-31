@@ -28,6 +28,7 @@ type calls struct {
 	silence             func(string)
 	current             *call.Call
 	voice               *call.GroupVoiceRequest
+	voicePeople         voiceDirectory
 	voiceRPC            func(context.Context, string, *call.GroupVoiceRequest) (*call.GroupVoiceResponse, error)
 	alarm               string
 	lastEnded           string
@@ -268,6 +269,7 @@ func (c *calls) finish() {
 	c.presented, c.appAlert = false, false
 	c.current = nil
 	c.voice = nil
+	c.voicePeople = voiceDirectory{}
 	c.peer = 0
 	c.consent = nil
 	c.granted = false
@@ -391,7 +393,11 @@ func (c *calls) command(ctx context.Context, p *connection, v *pb.DesktopCall) (
 			}
 			return nil, err
 		case pb.DesktopCall_RETURN:
-			c.h.callEvent(pb.DesktopMethod_WINDOW, &pb.DesktopWindow{})
+			w := &pb.DesktopWindow{}
+			if v.State == "voice-invite" && c.voice != nil && v.GroupId == c.voice.GroupId && v.CallId == c.voice.CallId && c.voicePeople.canRemind {
+				w.Reference = v.State
+			}
+			c.h.callEvent(pb.DesktopMethod_WINDOW, w)
 			return nil, nil
 		case pb.DesktopCall_GROUP_VOICE:
 			if c.current != nil || c.consent != nil || len(v.GroupId) != 34 || (v.CallId != "" && len(v.CallId) != 32) {
@@ -494,8 +500,12 @@ func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 }
 
 // Only the granted renderer can submit signals and report actual track health.
-// It cannot invite, accept or address a different call.
+// It cannot start, accept or address a different call.
 func (c *calls) invoke(ctx context.Context, p *connection, q *pb.InvokeRequest) (proto.Message, error) {
+	switch q.Route {
+	case "local/GroupVoiceMembers", "local/GroupVoiceFriends", "local/GroupVoiceAvatar":
+		return c.voiceDetails(ctx, p, q)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.voice != nil {

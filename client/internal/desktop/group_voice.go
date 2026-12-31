@@ -27,6 +27,7 @@ func (c *calls) readyVoice(ctx context.Context, g *pb.DesktopCall) (proto.Messag
 	}
 	req.CallId = r.Room.CallId
 	c.voice = req
+	c.voicePeople.update(r)
 	c.granted = true
 	if ctx.Err() != nil || c.d.ctx.Err() != nil {
 		c.hangup()
@@ -37,37 +38,43 @@ func (c *calls) readyVoice(ctx context.Context, g *pb.DesktopCall) (proto.Messag
 	return &pb.DesktopCall{Action: pb.DesktopCall_GROUP_VOICE, Owner: g.Owner, GroupId: g.GroupId, CallId: req.CallId, Snapshot: encode(r)}, nil
 }
 
-func (c *calls) authorizeReminder(req *call.GroupVoiceRequest) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.voice == nil || req.GroupId != c.voice.GroupId || req.CallId != c.voice.CallId {
-		return false
+func (c *calls) voiceRequest(p *connection, q *pb.InvokeRequest) (*call.GroupVoiceRequest, error) {
+	req := new(call.GroupVoiceRequest)
+	if c.voice == nil || !c.granted || p.peer != c.peer || q.Request == nil ||
+		q.Request.UnmarshalTo(req) != nil || req.GroupId != c.voice.GroupId || req.CallId != c.voice.CallId || req.SessionToken != "" {
+		return nil, errScope
 	}
 	req.RequestId = c.voice.RequestId
-	return true
+	return req, nil
 }
 
 func (c *calls) invokeVoice(ctx context.Context, p *connection, q *pb.InvokeRequest) (proto.Message, error) {
-	if !c.granted || p.peer != c.peer || q.Request == nil {
-		return nil, errScope
+	req, err := c.voiceRequest(p, q)
+	if err != nil {
+		return nil, err
 	}
 	switch q.Route {
+	case "call/RemindGroupVoice":
+		if _, ok := c.voicePeople.friends[req.TargetId]; !ok || !c.voicePeople.canRemind {
+			return nil, errScope
+		}
 	case "call/SyncGroupVoice", "call/SetGroupVoiceMic", "call/EndGroupVoice", "call/LeaveGroupVoice":
 	default:
 		return nil, errScope
 	}
-	req := new(call.GroupVoiceRequest)
-	if q.Request.UnmarshalTo(req) != nil || req.GroupId != c.voice.GroupId || req.CallId != c.voice.CallId || req.SessionToken != "" {
-		return nil, errScope
-	}
-	req.RequestId = c.voice.RequestId
 	r, err := c.voiceRPC(ctx, q.Route[5:], req)
 	if err != nil {
 		return nil, err
 	}
 	if q.Route == "call/LeaveGroupVoice" || q.Route == "call/EndGroupVoice" {
 		c.finish()
+	} else {
+		c.voicePeople.update(r)
 	}
+	return voiceResponse(r)
+}
+
+func voiceResponse(r proto.Message) (proto.Message, error) {
 	a, err := anypb.New(r)
 	return &pb.InvokeResponse{Result: &pb.InvokeResponse_Response{Response: a}}, err
 }
