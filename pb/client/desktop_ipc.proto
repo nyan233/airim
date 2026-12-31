@@ -178,6 +178,7 @@ message DesktopCall {
     END = 4;
     ANSWER = 5;
     REJECT = 6;
+    GROUP_VOICE = 7;
   }
   Action action = 1;
   int64 owner = 2;
@@ -188,6 +189,7 @@ message DesktopCall {
   string state = 7;
   bytes settings = 8;
   bytes snapshot = 9;
+  string group_id = 10;
 }
 
 message DesktopMedia {

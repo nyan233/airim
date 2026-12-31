@@ -29,6 +29,10 @@ class ErrorCode extends $pb.ProtobufEnum {
       ErrorCode._(10004, _omitEnumNames ? '' : 'CALL_CONFLICT');
   static const ErrorCode CALL_SIGNAL_ORDER =
       ErrorCode._(10005, _omitEnumNames ? '' : 'CALL_SIGNAL_ORDER');
+  static const ErrorCode CALL_ROOM_FULL =
+      ErrorCode._(10006, _omitEnumNames ? '' : 'CALL_ROOM_FULL');
+  static const ErrorCode CALL_VOICE_DISABLED =
+      ErrorCode._(10007, _omitEnumNames ? '' : 'CALL_VOICE_DISABLED');
 
   static const $core.List<ErrorCode> values = <ErrorCode>[
     CALL_ERROR_CODE_UNSPECIFIED,
@@ -38,6 +42,8 @@ class ErrorCode extends $pb.ProtobufEnum {
     CALL_NOT_FOUND,
     CALL_CONFLICT,
     CALL_SIGNAL_ORDER,
+    CALL_ROOM_FULL,
+    CALL_VOICE_DISABLED,
   ];
 
   static final $core.Map<$core.int, ErrorCode> _byValue =

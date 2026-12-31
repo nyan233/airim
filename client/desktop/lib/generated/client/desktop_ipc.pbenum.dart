@@ -249,6 +249,8 @@ class DesktopCall_Action extends $pb.ProtobufEnum {
       DesktopCall_Action._(5, _omitEnumNames ? '' : 'ANSWER');
   static const DesktopCall_Action REJECT =
       DesktopCall_Action._(6, _omitEnumNames ? '' : 'REJECT');
+  static const DesktopCall_Action GROUP_VOICE =
+      DesktopCall_Action._(7, _omitEnumNames ? '' : 'GROUP_VOICE');
 
   static const $core.List<DesktopCall_Action> values = <DesktopCall_Action>[
     STATUS,
@@ -258,10 +260,11 @@ class DesktopCall_Action extends $pb.ProtobufEnum {
     END,
     ANSWER,
     REJECT,
+    GROUP_VOICE,
   ];
 
   static final $core.List<DesktopCall_Action?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static DesktopCall_Action? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

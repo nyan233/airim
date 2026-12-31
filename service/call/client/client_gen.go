@@ -79,6 +79,78 @@ func (c *Client) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 	return response, nil
 }
 
+func (c *Client) StartGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "StartGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) JoinGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "JoinGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) GetGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "GetGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SyncGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "SyncGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) SetGroupVoiceMic(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "SetGroupVoiceMic", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) LeaveGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "LeaveGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) EndGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "EndGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) RemindGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "RemindGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (c *Client) DismissGroupVoice(ctx context.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response := new(pb.GroupVoiceResponse)
+	if err := rpc.CallWithCodec(ctx, c.addr, "call", "DismissGroupVoice", req, response, c.codec); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 func (c *Client) ManageRelay(ctx context.Context, req *pb.RelayRequest) (*pb.RelayResponse, error) {
 	response := new(pb.RelayResponse)
 	if err := rpc.CallWithCodec(ctx, c.addr, "call", "ManageRelay", req, response, c.codec); err != nil {

@@ -22,3 +22,17 @@ message Stored {
   TrackState callee_tracks = 15;
   string last_recovery_id = 16;
 }
+
+message VoiceSeat {
+  string device = 1;
+  string request_id = 2;
+  int64 joined_revision = 3;
+  int64 expires_at_ms = 4;
+}
+message VoiceState {
+  GroupVoice room = 1;
+  map<int64, VoiceSeat> seats = 2;
+  map<int64, int64> reminders = 3;
+  int64 alone_since_ms = 4;
+  repeated string evicted = 5;
+}

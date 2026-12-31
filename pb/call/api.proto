@@ -32,6 +32,51 @@ service call {
     option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
     option (airim.impl_file) = "calls.go";
   }
+  rpc StartGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 2;
+  }
+  rpc JoinGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc GetGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc SyncGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc SetGroupVoiceMic(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc LeaveGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc EndGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc RemindGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
+  rpc DismissGroupVoice(GroupVoiceRequest) returns (GroupVoiceResponse) {
+    option (airim.visibility) = METHOD_VISIBILITY_EXTERNAL;
+    option (airim.impl_file) = "group_voice.go";
+    option (airim.rate_per_second) = 5;
+  }
   rpc ManageRelay(RelayRequest) returns (RelayResponse) {
     option (airim.visibility) = METHOD_VISIBILITY_INTERNAL;
     option (airim.impl_file) = "relay.go";
@@ -50,6 +95,8 @@ enum ErrorCode {
   CALL_NOT_FOUND = 10003;
   CALL_CONFLICT = 10004;
   CALL_SIGNAL_ORDER = 10005;
+  CALL_ROOM_FULL = 10006;
+  CALL_VOICE_DISABLED = 10007;
 }
 enum Phase { PHASE_UNSPECIFIED = 0; RINGING = 1; CONNECTING = 2; CONNECTED = 3; ENDED = 4; }
 enum Reason {
@@ -171,6 +218,47 @@ message RelayState {
   reserved 3, 5, 6, 7;
   reserved "nodes", "active_calls", "relayed_calls", "direct_calls";
 }
+message GroupVoiceRequest {
+  string session_token = 1;
+  string group_id = 2;
+  string call_id = 3;
+  // Unique for one join attempt, reused for retries and subsequent seat actions.
+  string request_id = 4;
+  bool mic = 5;
+  int64 target_id = 6;
+}
+message VoiceMember {
+  int64 user_id = 1;
+  string identity = 2;
+  string name = 3;
+  bool connected = 4;
+  bool mic = 5;
+}
+message GroupVoice {
+  string group_id = 1;
+  string call_id = 2;
+  int64 initiator_id = 3;
+  int64 started_at_ms = 4;
+  int64 connected_at_ms = 5;
+  repeated VoiceMember members = 6;
+  int64 version = 7;
+  string group_name = 8;
+  int64 ended_at_ms = 9;
+}
+message GroupVoiceResponse {
+  airim.common.Status status = 1;
+  GroupVoice room = 2;
+  bool can_speak = 3;
+  bool can_end = 4;
+  bool joined_elsewhere = 5;
+  string url = 6;
+  string access_token = 7;
+  int64 reminder_until_ms = 8;
+  bool can_remind = 9;
+  uint32 capacity = 10;
+  GroupVoice last_call = 11;
+}
+
 message RelayResponse {
   airim.common.Status status = 1;
   RelayState state = 2;

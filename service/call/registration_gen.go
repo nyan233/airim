@@ -44,6 +44,15 @@ func (m *rpcMethods) GatewayMetadata() *options.ServiceMetadata {
 			{Name: "Hangup", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Signal", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "Sync", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 100, Burst: 100},
+			{Name: "StartGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 2, Burst: 2},
+			{Name: "JoinGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "GetGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "SyncGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "SetGroupVoiceMic", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "LeaveGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "EndGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "RemindGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
+			{Name: "DismissGroupVoice", Visibility: options.MethodVisibility_METHOD_VISIBILITY_EXTERNAL, RatePerSecond: 5, Burst: 5},
 			{Name: "ManageRelay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 			{Name: "PollRelay", Visibility: options.MethodVisibility_METHOD_VISIBILITY_INTERNAL, RatePerSecond: 100, Burst: 100},
 		},
@@ -77,6 +86,51 @@ func (m *rpcHandlers) Signal(ctx *lrpcctx.Context, req *pb.SignalRequest) (*pb.C
 
 func (m *rpcHandlers) Sync(ctx *lrpcctx.Context, req *pb.SyncRequest) (*pb.CallResponse, error) {
 	response, err := m.server.Sync(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) StartGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.StartGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) JoinGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.JoinGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) GetGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.GetGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SyncGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.SyncGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) SetGroupVoiceMic(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.SetGroupVoiceMic(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) LeaveGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.LeaveGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) EndGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.EndGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) RemindGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.RemindGroupVoice(ctx, req)
+	return rpcResult(ctx, response, err)
+}
+
+func (m *rpcHandlers) DismissGroupVoice(ctx *lrpcctx.Context, req *pb.GroupVoiceRequest) (*pb.GroupVoiceResponse, error) {
+	response, err := m.server.DismissGroupVoice(ctx, req)
 	return rpcResult(ctx, response, err)
 }
 

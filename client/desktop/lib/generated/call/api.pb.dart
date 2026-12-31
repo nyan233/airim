@@ -1275,6 +1275,561 @@ class CallResponse extends $pb.GeneratedMessage {
   $pb.PbList<IceServer> get iceServers => $_getList(2);
 }
 
+class GroupVoiceRequest extends $pb.GeneratedMessage {
+  factory GroupVoiceRequest({
+    $core.String? sessionToken,
+    $core.String? groupId,
+    $core.String? callId,
+    $core.String? requestId,
+    $core.bool? mic,
+    $fixnum.Int64? targetId,
+  }) {
+    final result = GroupVoiceRequest._();
+    if (sessionToken != null) result.sessionToken = sessionToken;
+    if (groupId != null) result.groupId = groupId;
+    if (callId != null) result.callId = callId;
+    if (requestId != null) result.requestId = requestId;
+    if (mic != null) result.mic = mic;
+    if (targetId != null) result.targetId = targetId;
+    return result;
+  }
+
+  GroupVoiceRequest._();
+
+  factory GroupVoiceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoiceRequest()..mergeFromBuffer(data, registry);
+  factory GroupVoiceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoiceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupVoiceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.call'),
+      createEmptyInstance: GroupVoiceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionToken')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'callId')
+    ..aOS(4, _omitFieldNames ? '' : 'requestId')
+    ..aOB(5, _omitFieldNames ? '' : 'mic')
+    ..aInt64(6, _omitFieldNames ? '' : 'targetId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoiceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoiceRequest copyWith(void Function(GroupVoiceRequest) updates) =>
+      super.copyWith((message) => updates(message as GroupVoiceRequest))
+          as GroupVoiceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupVoiceRequest() / GroupVoiceRequest.new instead')
+  static GroupVoiceRequest create() => GroupVoiceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GroupVoiceRequest._();
+  @$core.override
+  GroupVoiceRequest createEmptyInstance() => GroupVoiceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GroupVoiceRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupVoiceRequest>(
+          GroupVoiceRequest.$_createMessage);
+  static GroupVoiceRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionToken => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionToken($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionToken() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionToken() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get callId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set callId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCallId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCallId() => $_clearField(3);
+
+  /// Unique for one join attempt, reused for retries and subsequent seat actions.
+  @$pb.TagNumber(4)
+  $core.String get requestId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set requestId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRequestId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRequestId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get mic => $_getBF(4);
+  @$pb.TagNumber(5)
+  set mic($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMic() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMic() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get targetId => $_getI64(5);
+  @$pb.TagNumber(6)
+  set targetId($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTargetId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTargetId() => $_clearField(6);
+}
+
+class VoiceMember extends $pb.GeneratedMessage {
+  factory VoiceMember({
+    $fixnum.Int64? userId,
+    $core.String? identity,
+    $core.String? name,
+    $core.bool? connected,
+    $core.bool? mic,
+  }) {
+    final result = VoiceMember._();
+    if (userId != null) result.userId = userId;
+    if (identity != null) result.identity = identity;
+    if (name != null) result.name = name;
+    if (connected != null) result.connected = connected;
+    if (mic != null) result.mic = mic;
+    return result;
+  }
+
+  VoiceMember._();
+
+  factory VoiceMember.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoiceMember()..mergeFromBuffer(data, registry);
+  factory VoiceMember.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoiceMember()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'VoiceMember',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.call'),
+      createEmptyInstance: VoiceMember.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'userId')
+    ..aOS(2, _omitFieldNames ? '' : 'identity')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..aOB(4, _omitFieldNames ? '' : 'connected')
+    ..aOB(5, _omitFieldNames ? '' : 'mic')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoiceMember clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoiceMember copyWith(void Function(VoiceMember) updates) =>
+      super.copyWith((message) => updates(message as VoiceMember))
+          as VoiceMember;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoiceMember() / VoiceMember.new instead')
+  static VoiceMember create() => VoiceMember._();
+  static $pb.GeneratedMessage $_createMessage() => VoiceMember._();
+  @$core.override
+  VoiceMember createEmptyInstance() => VoiceMember._();
+  @$core.pragma('dart2js:noInline')
+  static VoiceMember getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<VoiceMember>(
+          VoiceMember.$_createMessage);
+  static VoiceMember? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get userId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set userId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get identity => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set identity($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIdentity() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIdentity() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get connected => $_getBF(3);
+  @$pb.TagNumber(4)
+  set connected($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasConnected() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearConnected() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get mic => $_getBF(4);
+  @$pb.TagNumber(5)
+  set mic($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMic() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMic() => $_clearField(5);
+}
+
+class GroupVoice extends $pb.GeneratedMessage {
+  factory GroupVoice({
+    $core.String? groupId,
+    $core.String? callId,
+    $fixnum.Int64? initiatorId,
+    $fixnum.Int64? startedAtMs,
+    $fixnum.Int64? connectedAtMs,
+    $core.Iterable<VoiceMember>? members,
+    $fixnum.Int64? version,
+    $core.String? groupName,
+    $fixnum.Int64? endedAtMs,
+  }) {
+    final result = GroupVoice._();
+    if (groupId != null) result.groupId = groupId;
+    if (callId != null) result.callId = callId;
+    if (initiatorId != null) result.initiatorId = initiatorId;
+    if (startedAtMs != null) result.startedAtMs = startedAtMs;
+    if (connectedAtMs != null) result.connectedAtMs = connectedAtMs;
+    if (members != null) result.members.addAll(members);
+    if (version != null) result.version = version;
+    if (groupName != null) result.groupName = groupName;
+    if (endedAtMs != null) result.endedAtMs = endedAtMs;
+    return result;
+  }
+
+  GroupVoice._();
+
+  factory GroupVoice.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoice()..mergeFromBuffer(data, registry);
+  factory GroupVoice.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoice()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupVoice',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.call'),
+      createEmptyInstance: GroupVoice.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..aOS(2, _omitFieldNames ? '' : 'callId')
+    ..aInt64(3, _omitFieldNames ? '' : 'initiatorId')
+    ..aInt64(4, _omitFieldNames ? '' : 'startedAtMs')
+    ..aInt64(5, _omitFieldNames ? '' : 'connectedAtMs')
+    ..pPM<VoiceMember>(6, _omitFieldNames ? '' : 'members',
+        subBuilder: VoiceMember.$_createMessage)
+    ..aInt64(7, _omitFieldNames ? '' : 'version')
+    ..aOS(8, _omitFieldNames ? '' : 'groupName')
+    ..aInt64(9, _omitFieldNames ? '' : 'endedAtMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoice clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoice copyWith(void Function(GroupVoice) updates) =>
+      super.copyWith((message) => updates(message as GroupVoice)) as GroupVoice;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupVoice() / GroupVoice.new instead')
+  static GroupVoice create() => GroupVoice._();
+  static $pb.GeneratedMessage $_createMessage() => GroupVoice._();
+  @$core.override
+  GroupVoice createEmptyInstance() => GroupVoice._();
+  @$core.pragma('dart2js:noInline')
+  static GroupVoice getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GroupVoice>(GroupVoice.$_createMessage);
+  static GroupVoice? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get callId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set callId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCallId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCallId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get initiatorId => $_getI64(2);
+  @$pb.TagNumber(3)
+  set initiatorId($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasInitiatorId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearInitiatorId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get startedAtMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set startedAtMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasStartedAtMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearStartedAtMs() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get connectedAtMs => $_getI64(4);
+  @$pb.TagNumber(5)
+  set connectedAtMs($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasConnectedAtMs() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearConnectedAtMs() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<VoiceMember> get members => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get version => $_getI64(6);
+  @$pb.TagNumber(7)
+  set version($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasVersion() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearVersion() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get groupName => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set groupName($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasGroupName() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearGroupName() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get endedAtMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set endedAtMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEndedAtMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEndedAtMs() => $_clearField(9);
+}
+
+class GroupVoiceResponse extends $pb.GeneratedMessage {
+  factory GroupVoiceResponse({
+    $0.Status? status,
+    GroupVoice? room,
+    $core.bool? canSpeak,
+    $core.bool? canEnd,
+    $core.bool? joinedElsewhere,
+    $core.String? url,
+    $core.String? accessToken,
+    $fixnum.Int64? reminderUntilMs,
+    $core.bool? canRemind,
+    $core.int? capacity,
+    GroupVoice? lastCall,
+  }) {
+    final result = GroupVoiceResponse._();
+    if (status != null) result.status = status;
+    if (room != null) result.room = room;
+    if (canSpeak != null) result.canSpeak = canSpeak;
+    if (canEnd != null) result.canEnd = canEnd;
+    if (joinedElsewhere != null) result.joinedElsewhere = joinedElsewhere;
+    if (url != null) result.url = url;
+    if (accessToken != null) result.accessToken = accessToken;
+    if (reminderUntilMs != null) result.reminderUntilMs = reminderUntilMs;
+    if (canRemind != null) result.canRemind = canRemind;
+    if (capacity != null) result.capacity = capacity;
+    if (lastCall != null) result.lastCall = lastCall;
+    return result;
+  }
+
+  GroupVoiceResponse._();
+
+  factory GroupVoiceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoiceResponse()..mergeFromBuffer(data, registry);
+  factory GroupVoiceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupVoiceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupVoiceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.call'),
+      createEmptyInstance: GroupVoiceResponse.$_createMessage)
+    ..aOM<$0.Status>(1, _omitFieldNames ? '' : 'status',
+        subBuilder: $0.Status.$_createMessage)
+    ..aOM<GroupVoice>(2, _omitFieldNames ? '' : 'room',
+        subBuilder: GroupVoice.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'canSpeak')
+    ..aOB(4, _omitFieldNames ? '' : 'canEnd')
+    ..aOB(5, _omitFieldNames ? '' : 'joinedElsewhere')
+    ..aOS(6, _omitFieldNames ? '' : 'url')
+    ..aOS(7, _omitFieldNames ? '' : 'accessToken')
+    ..aInt64(8, _omitFieldNames ? '' : 'reminderUntilMs')
+    ..aOB(9, _omitFieldNames ? '' : 'canRemind')
+    ..aI(10, _omitFieldNames ? '' : 'capacity', fieldType: $pb.PbFieldType.OU3)
+    ..aOM<GroupVoice>(11, _omitFieldNames ? '' : 'lastCall',
+        subBuilder: GroupVoice.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoiceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupVoiceResponse copyWith(void Function(GroupVoiceResponse) updates) =>
+      super.copyWith((message) => updates(message as GroupVoiceResponse))
+          as GroupVoiceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupVoiceResponse() / GroupVoiceResponse.new instead')
+  static GroupVoiceResponse create() => GroupVoiceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GroupVoiceResponse._();
+  @$core.override
+  GroupVoiceResponse createEmptyInstance() => GroupVoiceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GroupVoiceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GroupVoiceResponse>(
+          GroupVoiceResponse.$_createMessage);
+  static GroupVoiceResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Status get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status($0.Status value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Status ensureStatus() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  GroupVoice get room => $_getN(1);
+  @$pb.TagNumber(2)
+  set room(GroupVoice value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRoom() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRoom() => $_clearField(2);
+  @$pb.TagNumber(2)
+  GroupVoice ensureRoom() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.bool get canSpeak => $_getBF(2);
+  @$pb.TagNumber(3)
+  set canSpeak($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCanSpeak() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCanSpeak() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get canEnd => $_getBF(3);
+  @$pb.TagNumber(4)
+  set canEnd($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCanEnd() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCanEnd() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get joinedElsewhere => $_getBF(4);
+  @$pb.TagNumber(5)
+  set joinedElsewhere($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasJoinedElsewhere() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearJoinedElsewhere() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get url => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set url($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUrl() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUrl() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get accessToken => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set accessToken($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccessToken() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAccessToken() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get reminderUntilMs => $_getI64(7);
+  @$pb.TagNumber(8)
+  set reminderUntilMs($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasReminderUntilMs() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearReminderUntilMs() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get canRemind => $_getBF(8);
+  @$pb.TagNumber(9)
+  set canRemind($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCanRemind() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCanRemind() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.int get capacity => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set capacity($core.int value) => $_setUnsignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCapacity() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCapacity() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  GroupVoice get lastCall => $_getN(10);
+  @$pb.TagNumber(11)
+  set lastCall(GroupVoice value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLastCall() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLastCall() => $_clearField(11);
+  @$pb.TagNumber(11)
+  GroupVoice ensureLastCall() => $_ensure(10);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

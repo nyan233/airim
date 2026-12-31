@@ -33,6 +33,8 @@ const (
 	ErrorCode_CALL_NOT_FOUND              ErrorCode = 10003
 	ErrorCode_CALL_CONFLICT               ErrorCode = 10004
 	ErrorCode_CALL_SIGNAL_ORDER           ErrorCode = 10005
+	ErrorCode_CALL_ROOM_FULL              ErrorCode = 10006
+	ErrorCode_CALL_VOICE_DISABLED         ErrorCode = 10007
 )
 
 // Enum value maps for ErrorCode.
@@ -45,6 +47,8 @@ var (
 		10003: "CALL_NOT_FOUND",
 		10004: "CALL_CONFLICT",
 		10005: "CALL_SIGNAL_ORDER",
+		10006: "CALL_ROOM_FULL",
+		10007: "CALL_VOICE_DISABLED",
 	}
 	ErrorCode_value = map[string]int32{
 		"CALL_ERROR_CODE_UNSPECIFIED": 0,
@@ -54,6 +58,8 @@ var (
 		"CALL_NOT_FOUND":              10003,
 		"CALL_CONFLICT":               10004,
 		"CALL_SIGNAL_ORDER":           10005,
+		"CALL_ROOM_FULL":              10006,
+		"CALL_VOICE_DISABLED":         10007,
 	}
 )
 
@@ -1520,6 +1526,399 @@ func (x *RelayState) GetConfigured() bool {
 	return false
 }
 
+type GroupVoiceRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	GroupId      string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	CallId       string                 `protobuf:"bytes,3,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	// Unique for one join attempt, reused for retries and subsequent seat actions.
+	RequestId     string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Mic           bool   `protobuf:"varint,5,opt,name=mic,proto3" json:"mic,omitempty"`
+	TargetId      int64  `protobuf:"varint,6,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupVoiceRequest) Reset() {
+	*x = GroupVoiceRequest{}
+	mi := &file_call_api_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupVoiceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupVoiceRequest) ProtoMessage() {}
+
+func (x *GroupVoiceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupVoiceRequest.ProtoReflect.Descriptor instead.
+func (*GroupVoiceRequest) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GroupVoiceRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *GroupVoiceRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *GroupVoiceRequest) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *GroupVoiceRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *GroupVoiceRequest) GetMic() bool {
+	if x != nil {
+		return x.Mic
+	}
+	return false
+}
+
+func (x *GroupVoiceRequest) GetTargetId() int64 {
+	if x != nil {
+		return x.TargetId
+	}
+	return 0
+}
+
+type VoiceMember struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Identity      string                 `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Connected     bool                   `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
+	Mic           bool                   `protobuf:"varint,5,opt,name=mic,proto3" json:"mic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceMember) Reset() {
+	*x = VoiceMember{}
+	mi := &file_call_api_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceMember) ProtoMessage() {}
+
+func (x *VoiceMember) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceMember.ProtoReflect.Descriptor instead.
+func (*VoiceMember) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *VoiceMember) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *VoiceMember) GetIdentity() string {
+	if x != nil {
+		return x.Identity
+	}
+	return ""
+}
+
+func (x *VoiceMember) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *VoiceMember) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *VoiceMember) GetMic() bool {
+	if x != nil {
+		return x.Mic
+	}
+	return false
+}
+
+type GroupVoice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	CallId        string                 `protobuf:"bytes,2,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	InitiatorId   int64                  `protobuf:"varint,3,opt,name=initiator_id,json=initiatorId,proto3" json:"initiator_id,omitempty"`
+	StartedAtMs   int64                  `protobuf:"varint,4,opt,name=started_at_ms,json=startedAtMs,proto3" json:"started_at_ms,omitempty"`
+	ConnectedAtMs int64                  `protobuf:"varint,5,opt,name=connected_at_ms,json=connectedAtMs,proto3" json:"connected_at_ms,omitempty"`
+	Members       []*VoiceMember         `protobuf:"bytes,6,rep,name=members,proto3" json:"members,omitempty"`
+	Version       int64                  `protobuf:"varint,7,opt,name=version,proto3" json:"version,omitempty"`
+	GroupName     string                 `protobuf:"bytes,8,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
+	EndedAtMs     int64                  `protobuf:"varint,9,opt,name=ended_at_ms,json=endedAtMs,proto3" json:"ended_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupVoice) Reset() {
+	*x = GroupVoice{}
+	mi := &file_call_api_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupVoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupVoice) ProtoMessage() {}
+
+func (x *GroupVoice) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupVoice.ProtoReflect.Descriptor instead.
+func (*GroupVoice) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GroupVoice) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *GroupVoice) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *GroupVoice) GetInitiatorId() int64 {
+	if x != nil {
+		return x.InitiatorId
+	}
+	return 0
+}
+
+func (x *GroupVoice) GetStartedAtMs() int64 {
+	if x != nil {
+		return x.StartedAtMs
+	}
+	return 0
+}
+
+func (x *GroupVoice) GetConnectedAtMs() int64 {
+	if x != nil {
+		return x.ConnectedAtMs
+	}
+	return 0
+}
+
+func (x *GroupVoice) GetMembers() []*VoiceMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *GroupVoice) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *GroupVoice) GetGroupName() string {
+	if x != nil {
+		return x.GroupName
+	}
+	return ""
+}
+
+func (x *GroupVoice) GetEndedAtMs() int64 {
+	if x != nil {
+		return x.EndedAtMs
+	}
+	return 0
+}
+
+type GroupVoiceResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Status          *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Room            *GroupVoice            `protobuf:"bytes,2,opt,name=room,proto3" json:"room,omitempty"`
+	CanSpeak        bool                   `protobuf:"varint,3,opt,name=can_speak,json=canSpeak,proto3" json:"can_speak,omitempty"`
+	CanEnd          bool                   `protobuf:"varint,4,opt,name=can_end,json=canEnd,proto3" json:"can_end,omitempty"`
+	JoinedElsewhere bool                   `protobuf:"varint,5,opt,name=joined_elsewhere,json=joinedElsewhere,proto3" json:"joined_elsewhere,omitempty"`
+	Url             string                 `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	AccessToken     string                 `protobuf:"bytes,7,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	ReminderUntilMs int64                  `protobuf:"varint,8,opt,name=reminder_until_ms,json=reminderUntilMs,proto3" json:"reminder_until_ms,omitempty"`
+	CanRemind       bool                   `protobuf:"varint,9,opt,name=can_remind,json=canRemind,proto3" json:"can_remind,omitempty"`
+	Capacity        uint32                 `protobuf:"varint,10,opt,name=capacity,proto3" json:"capacity,omitempty"`
+	LastCall        *GroupVoice            `protobuf:"bytes,11,opt,name=last_call,json=lastCall,proto3" json:"last_call,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GroupVoiceResponse) Reset() {
+	*x = GroupVoiceResponse{}
+	mi := &file_call_api_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupVoiceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupVoiceResponse) ProtoMessage() {}
+
+func (x *GroupVoiceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_call_api_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupVoiceResponse.ProtoReflect.Descriptor instead.
+func (*GroupVoiceResponse) Descriptor() ([]byte, []int) {
+	return file_call_api_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GroupVoiceResponse) GetStatus() *rpcerror.Status {
+	if x != nil {
+		return x.Status
+	}
+	return nil
+}
+
+func (x *GroupVoiceResponse) GetRoom() *GroupVoice {
+	if x != nil {
+		return x.Room
+	}
+	return nil
+}
+
+func (x *GroupVoiceResponse) GetCanSpeak() bool {
+	if x != nil {
+		return x.CanSpeak
+	}
+	return false
+}
+
+func (x *GroupVoiceResponse) GetCanEnd() bool {
+	if x != nil {
+		return x.CanEnd
+	}
+	return false
+}
+
+func (x *GroupVoiceResponse) GetJoinedElsewhere() bool {
+	if x != nil {
+		return x.JoinedElsewhere
+	}
+	return false
+}
+
+func (x *GroupVoiceResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *GroupVoiceResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *GroupVoiceResponse) GetReminderUntilMs() int64 {
+	if x != nil {
+		return x.ReminderUntilMs
+	}
+	return 0
+}
+
+func (x *GroupVoiceResponse) GetCanRemind() bool {
+	if x != nil {
+		return x.CanRemind
+	}
+	return false
+}
+
+func (x *GroupVoiceResponse) GetCapacity() uint32 {
+	if x != nil {
+		return x.Capacity
+	}
+	return 0
+}
+
+func (x *GroupVoiceResponse) GetLastCall() *GroupVoice {
+	if x != nil {
+		return x.LastCall
+	}
+	return nil
+}
+
 type RelayResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        *rpcerror.Status       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -1530,7 +1929,7 @@ type RelayResponse struct {
 
 func (x *RelayResponse) Reset() {
 	*x = RelayResponse{}
-	mi := &file_call_api_proto_msgTypes[16]
+	mi := &file_call_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +1941,7 @@ func (x *RelayResponse) String() string {
 func (*RelayResponse) ProtoMessage() {}
 
 func (x *RelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_call_api_proto_msgTypes[16]
+	mi := &file_call_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +1954,7 @@ func (x *RelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayResponse.ProtoReflect.Descriptor instead.
 func (*RelayResponse) Descriptor() ([]byte, []int) {
-	return file_call_api_proto_rawDescGZIP(), []int{16}
+	return file_call_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RelayResponse) GetStatus() *rpcerror.Status {
@@ -1707,10 +2106,50 @@ const file_call_api_proto_rawDesc = "" +
 	"\x06policy\x18\x02 \x01(\v2\x17.airim.call.RelayPolicyR\x06policy\x12\x1e\n" +
 	"\n" +
 	"configured\x18\x04 \x01(\bR\n" +
-	"configuredJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x05nodesR\factive_callsR\rrelayed_callsR\fdirect_calls\"k\n" +
+	"configuredJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x05nodesR\factive_callsR\rrelayed_callsR\fdirect_calls\"\xba\x01\n" +
+	"\x11GroupVoiceRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x17\n" +
+	"\acall_id\x18\x03 \x01(\tR\x06callId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\x12\x10\n" +
+	"\x03mic\x18\x05 \x01(\bR\x03mic\x12\x1b\n" +
+	"\ttarget_id\x18\x06 \x01(\x03R\btargetId\"\x86\x01\n" +
+	"\vVoiceMember\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x1a\n" +
+	"\bidentity\x18\x02 \x01(\tR\bidentity\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1c\n" +
+	"\tconnected\x18\x04 \x01(\bR\tconnected\x12\x10\n" +
+	"\x03mic\x18\x05 \x01(\bR\x03mic\"\xbb\x02\n" +
+	"\n" +
+	"GroupVoice\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
+	"\acall_id\x18\x02 \x01(\tR\x06callId\x12!\n" +
+	"\finitiator_id\x18\x03 \x01(\x03R\vinitiatorId\x12\"\n" +
+	"\rstarted_at_ms\x18\x04 \x01(\x03R\vstartedAtMs\x12&\n" +
+	"\x0fconnected_at_ms\x18\x05 \x01(\x03R\rconnectedAtMs\x121\n" +
+	"\amembers\x18\x06 \x03(\v2\x17.airim.call.VoiceMemberR\amembers\x12\x18\n" +
+	"\aversion\x18\a \x01(\x03R\aversion\x12\x1d\n" +
+	"\n" +
+	"group_name\x18\b \x01(\tR\tgroupName\x12\x1e\n" +
+	"\vended_at_ms\x18\t \x01(\x03R\tendedAtMs\"\xa0\x03\n" +
+	"\x12GroupVoiceResponse\x12,\n" +
+	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12*\n" +
+	"\x04room\x18\x02 \x01(\v2\x16.airim.call.GroupVoiceR\x04room\x12\x1b\n" +
+	"\tcan_speak\x18\x03 \x01(\bR\bcanSpeak\x12\x17\n" +
+	"\acan_end\x18\x04 \x01(\bR\x06canEnd\x12)\n" +
+	"\x10joined_elsewhere\x18\x05 \x01(\bR\x0fjoinedElsewhere\x12\x10\n" +
+	"\x03url\x18\x06 \x01(\tR\x03url\x12!\n" +
+	"\faccess_token\x18\a \x01(\tR\vaccessToken\x12*\n" +
+	"\x11reminder_until_ms\x18\b \x01(\x03R\x0freminderUntilMs\x12\x1d\n" +
+	"\n" +
+	"can_remind\x18\t \x01(\bR\tcanRemind\x12\x1a\n" +
+	"\bcapacity\x18\n" +
+	" \x01(\rR\bcapacity\x123\n" +
+	"\tlast_call\x18\v \x01(\v2\x16.airim.call.GroupVoiceR\blastCall\"k\n" +
 	"\rRelayResponse\x12,\n" +
 	"\x06status\x18\x01 \x01(\v2\x14.airim.common.StatusR\x06status\x12,\n" +
-	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state*\xae\x01\n" +
+	"\x05state\x18\x02 \x01(\v2\x16.airim.call.RelayStateR\x05state*\xdd\x01\n" +
 	"\tErrorCode\x12\x1f\n" +
 	"\x1bCALL_ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x15CALL_INVALID_ARGUMENT\x10\x90N\x12\x13\n" +
@@ -1718,7 +2157,9 @@ const file_call_api_proto_rawDesc = "" +
 	"\tCALL_BUSY\x10\x92N\x12\x13\n" +
 	"\x0eCALL_NOT_FOUND\x10\x93N\x12\x12\n" +
 	"\rCALL_CONFLICT\x10\x94N\x12\x16\n" +
-	"\x11CALL_SIGNAL_ORDER\x10\x95N*U\n" +
+	"\x11CALL_SIGNAL_ORDER\x10\x95N\x12\x13\n" +
+	"\x0eCALL_ROOM_FULL\x10\x96N\x12\x18\n" +
+	"\x13CALL_VOICE_DISABLED\x10\x97N*U\n" +
 	"\x05Phase\x12\x15\n" +
 	"\x11PHASE_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aRINGING\x10\x01\x12\x0e\n" +
@@ -1742,14 +2183,23 @@ const file_call_api_proto_rawDesc = "" +
 	"\x05OFFER\x10\x01\x12\n" +
 	"\n" +
 	"\x06ANSWER\x10\x02\x12\a\n" +
-	"\x03ICE\x10\x032\x9f\x05\n" +
+	"\x03ICE\x10\x032\xfb\f\n" +
 	"\x04call\x12S\n" +
 	"\x06Invite\x12\x19.airim.call.InviteRequest\x1a\x18.airim.call.CallResponse\"\x14\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\xd8\xf3\x18\x02\x12O\n" +
 	"\x06Accept\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Reject\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Hangup\x12\x19.airim.call.ActionRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12O\n" +
 	"\x06Signal\x12\x19.airim.call.SignalRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12K\n" +
-	"\x04Sync\x12\x17.airim.call.SyncRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12T\n" +
+	"\x04Sync\x12\x17.airim.call.SyncRequest\x1a\x18.airim.call.CallResponse\"\x10\xca\xf3\x18\bcalls.go\xd0\xf3\x18\x02\x12l\n" +
+	"\x0fStartGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x02\x12k\n" +
+	"\x0eJoinGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12j\n" +
+	"\rGetGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12k\n" +
+	"\x0eSyncGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12m\n" +
+	"\x10SetGroupVoiceMic\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12l\n" +
+	"\x0fLeaveGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12j\n" +
+	"\rEndGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12m\n" +
+	"\x10RemindGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12n\n" +
+	"\x11DismissGroupVoice\x12\x1d.airim.call.GroupVoiceRequest\x1a\x1e.airim.call.GroupVoiceResponse\"\x1a\xca\xf3\x18\x0egroup_voice.go\xd0\xf3\x18\x02\xd8\xf3\x18\x05\x12T\n" +
 	"\vManageRelay\x12\x18.airim.call.RelayRequest\x1a\x19.airim.call.RelayResponse\"\x10\xca\xf3\x18\brelay.go\xd0\xf3\x18\x01\x12Q\n" +
 	"\tPollRelay\x12\x17.airim.call.RelayReport\x1a\x19.airim.call.RelayResponse\"\x10\xca\xf3\x18\brelay.go\xd0\xf3\x18\x01\x1a\b\xe0\xf3\x18\x01\xe8\xf3\x18\x02B4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
 
@@ -1766,30 +2216,34 @@ func file_call_api_proto_rawDescGZIP() []byte {
 }
 
 var file_call_api_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_call_api_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_call_api_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_call_api_proto_goTypes = []any{
-	(ErrorCode)(0),          // 0: airim.call.ErrorCode
-	(Phase)(0),              // 1: airim.call.Phase
-	(Reason)(0),             // 2: airim.call.Reason
-	(SignalKind)(0),         // 3: airim.call.SignalKind
-	(*Call)(nil),            // 4: airim.call.Call
-	(*InviteRequest)(nil),   // 5: airim.call.InviteRequest
-	(*ActionRequest)(nil),   // 6: airim.call.ActionRequest
-	(*Candidate)(nil),       // 7: airim.call.Candidate
-	(*Signal)(nil),          // 8: airim.call.Signal
-	(*SignalRequest)(nil),   // 9: airim.call.SignalRequest
-	(*SyncRequest)(nil),     // 10: airim.call.SyncRequest
-	(*TrackState)(nil),      // 11: airim.call.TrackState
-	(*Update)(nil),          // 12: airim.call.Update
-	(*IceServer)(nil),       // 13: airim.call.IceServer
-	(*CallResponse)(nil),    // 14: airim.call.CallResponse
-	(*RelayPolicy)(nil),     // 15: airim.call.RelayPolicy
-	(*RelayRequest)(nil),    // 16: airim.call.RelayRequest
-	(*RelayNode)(nil),       // 17: airim.call.RelayNode
-	(*RelayReport)(nil),     // 18: airim.call.RelayReport
-	(*RelayState)(nil),      // 19: airim.call.RelayState
-	(*RelayResponse)(nil),   // 20: airim.call.RelayResponse
-	(*rpcerror.Status)(nil), // 21: airim.common.Status
+	(ErrorCode)(0),             // 0: airim.call.ErrorCode
+	(Phase)(0),                 // 1: airim.call.Phase
+	(Reason)(0),                // 2: airim.call.Reason
+	(SignalKind)(0),            // 3: airim.call.SignalKind
+	(*Call)(nil),               // 4: airim.call.Call
+	(*InviteRequest)(nil),      // 5: airim.call.InviteRequest
+	(*ActionRequest)(nil),      // 6: airim.call.ActionRequest
+	(*Candidate)(nil),          // 7: airim.call.Candidate
+	(*Signal)(nil),             // 8: airim.call.Signal
+	(*SignalRequest)(nil),      // 9: airim.call.SignalRequest
+	(*SyncRequest)(nil),        // 10: airim.call.SyncRequest
+	(*TrackState)(nil),         // 11: airim.call.TrackState
+	(*Update)(nil),             // 12: airim.call.Update
+	(*IceServer)(nil),          // 13: airim.call.IceServer
+	(*CallResponse)(nil),       // 14: airim.call.CallResponse
+	(*RelayPolicy)(nil),        // 15: airim.call.RelayPolicy
+	(*RelayRequest)(nil),       // 16: airim.call.RelayRequest
+	(*RelayNode)(nil),          // 17: airim.call.RelayNode
+	(*RelayReport)(nil),        // 18: airim.call.RelayReport
+	(*RelayState)(nil),         // 19: airim.call.RelayState
+	(*GroupVoiceRequest)(nil),  // 20: airim.call.GroupVoiceRequest
+	(*VoiceMember)(nil),        // 21: airim.call.VoiceMember
+	(*GroupVoice)(nil),         // 22: airim.call.GroupVoice
+	(*GroupVoiceResponse)(nil), // 23: airim.call.GroupVoiceResponse
+	(*RelayResponse)(nil),      // 24: airim.call.RelayResponse
+	(*rpcerror.Status)(nil),    // 25: airim.common.Status
 }
 var file_call_api_proto_depIdxs = []int32{
 	1,  // 0: airim.call.Call.phase:type_name -> airim.call.Phase
@@ -1801,35 +2255,57 @@ var file_call_api_proto_depIdxs = []int32{
 	4,  // 6: airim.call.Update.call:type_name -> airim.call.Call
 	8,  // 7: airim.call.Update.signals:type_name -> airim.call.Signal
 	11, // 8: airim.call.Update.peer_tracks:type_name -> airim.call.TrackState
-	21, // 9: airim.call.CallResponse.status:type_name -> airim.common.Status
+	25, // 9: airim.call.CallResponse.status:type_name -> airim.common.Status
 	12, // 10: airim.call.CallResponse.update:type_name -> airim.call.Update
 	13, // 11: airim.call.CallResponse.ice_servers:type_name -> airim.call.IceServer
 	15, // 12: airim.call.RelayRequest.policy:type_name -> airim.call.RelayPolicy
 	17, // 13: airim.call.RelayReport.node:type_name -> airim.call.RelayNode
 	15, // 14: airim.call.RelayState.policy:type_name -> airim.call.RelayPolicy
-	21, // 15: airim.call.RelayResponse.status:type_name -> airim.common.Status
-	19, // 16: airim.call.RelayResponse.state:type_name -> airim.call.RelayState
-	5,  // 17: airim.call.call.Invite:input_type -> airim.call.InviteRequest
-	6,  // 18: airim.call.call.Accept:input_type -> airim.call.ActionRequest
-	6,  // 19: airim.call.call.Reject:input_type -> airim.call.ActionRequest
-	6,  // 20: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
-	9,  // 21: airim.call.call.Signal:input_type -> airim.call.SignalRequest
-	10, // 22: airim.call.call.Sync:input_type -> airim.call.SyncRequest
-	16, // 23: airim.call.call.ManageRelay:input_type -> airim.call.RelayRequest
-	18, // 24: airim.call.call.PollRelay:input_type -> airim.call.RelayReport
-	14, // 25: airim.call.call.Invite:output_type -> airim.call.CallResponse
-	14, // 26: airim.call.call.Accept:output_type -> airim.call.CallResponse
-	14, // 27: airim.call.call.Reject:output_type -> airim.call.CallResponse
-	14, // 28: airim.call.call.Hangup:output_type -> airim.call.CallResponse
-	14, // 29: airim.call.call.Signal:output_type -> airim.call.CallResponse
-	14, // 30: airim.call.call.Sync:output_type -> airim.call.CallResponse
-	20, // 31: airim.call.call.ManageRelay:output_type -> airim.call.RelayResponse
-	20, // 32: airim.call.call.PollRelay:output_type -> airim.call.RelayResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	21, // 15: airim.call.GroupVoice.members:type_name -> airim.call.VoiceMember
+	25, // 16: airim.call.GroupVoiceResponse.status:type_name -> airim.common.Status
+	22, // 17: airim.call.GroupVoiceResponse.room:type_name -> airim.call.GroupVoice
+	22, // 18: airim.call.GroupVoiceResponse.last_call:type_name -> airim.call.GroupVoice
+	25, // 19: airim.call.RelayResponse.status:type_name -> airim.common.Status
+	19, // 20: airim.call.RelayResponse.state:type_name -> airim.call.RelayState
+	5,  // 21: airim.call.call.Invite:input_type -> airim.call.InviteRequest
+	6,  // 22: airim.call.call.Accept:input_type -> airim.call.ActionRequest
+	6,  // 23: airim.call.call.Reject:input_type -> airim.call.ActionRequest
+	6,  // 24: airim.call.call.Hangup:input_type -> airim.call.ActionRequest
+	9,  // 25: airim.call.call.Signal:input_type -> airim.call.SignalRequest
+	10, // 26: airim.call.call.Sync:input_type -> airim.call.SyncRequest
+	20, // 27: airim.call.call.StartGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 28: airim.call.call.JoinGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 29: airim.call.call.GetGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 30: airim.call.call.SyncGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 31: airim.call.call.SetGroupVoiceMic:input_type -> airim.call.GroupVoiceRequest
+	20, // 32: airim.call.call.LeaveGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 33: airim.call.call.EndGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 34: airim.call.call.RemindGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	20, // 35: airim.call.call.DismissGroupVoice:input_type -> airim.call.GroupVoiceRequest
+	16, // 36: airim.call.call.ManageRelay:input_type -> airim.call.RelayRequest
+	18, // 37: airim.call.call.PollRelay:input_type -> airim.call.RelayReport
+	14, // 38: airim.call.call.Invite:output_type -> airim.call.CallResponse
+	14, // 39: airim.call.call.Accept:output_type -> airim.call.CallResponse
+	14, // 40: airim.call.call.Reject:output_type -> airim.call.CallResponse
+	14, // 41: airim.call.call.Hangup:output_type -> airim.call.CallResponse
+	14, // 42: airim.call.call.Signal:output_type -> airim.call.CallResponse
+	14, // 43: airim.call.call.Sync:output_type -> airim.call.CallResponse
+	23, // 44: airim.call.call.StartGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 45: airim.call.call.JoinGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 46: airim.call.call.GetGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 47: airim.call.call.SyncGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 48: airim.call.call.SetGroupVoiceMic:output_type -> airim.call.GroupVoiceResponse
+	23, // 49: airim.call.call.LeaveGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 50: airim.call.call.EndGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 51: airim.call.call.RemindGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	23, // 52: airim.call.call.DismissGroupVoice:output_type -> airim.call.GroupVoiceResponse
+	24, // 53: airim.call.call.ManageRelay:output_type -> airim.call.RelayResponse
+	24, // 54: airim.call.call.PollRelay:output_type -> airim.call.RelayResponse
+	38, // [38:55] is the sub-list for method output_type
+	21, // [21:38] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_call_api_proto_init() }
@@ -1845,7 +2321,7 @@ func file_call_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_call_api_proto_rawDesc), len(file_call_api_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   17,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

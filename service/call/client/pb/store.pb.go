@@ -186,6 +186,150 @@ func (x *Stored) GetLastRecoveryId() string {
 	return ""
 }
 
+type VoiceSeat struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Device         string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	RequestId      string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	JoinedRevision int64                  `protobuf:"varint,3,opt,name=joined_revision,json=joinedRevision,proto3" json:"joined_revision,omitempty"`
+	ExpiresAtMs    int64                  `protobuf:"varint,4,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *VoiceSeat) Reset() {
+	*x = VoiceSeat{}
+	mi := &file_call_store_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceSeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceSeat) ProtoMessage() {}
+
+func (x *VoiceSeat) ProtoReflect() protoreflect.Message {
+	mi := &file_call_store_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceSeat.ProtoReflect.Descriptor instead.
+func (*VoiceSeat) Descriptor() ([]byte, []int) {
+	return file_call_store_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *VoiceSeat) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *VoiceSeat) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *VoiceSeat) GetJoinedRevision() int64 {
+	if x != nil {
+		return x.JoinedRevision
+	}
+	return 0
+}
+
+func (x *VoiceSeat) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+type VoiceState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Room          *GroupVoice            `protobuf:"bytes,1,opt,name=room,proto3" json:"room,omitempty"`
+	Seats         map[int64]*VoiceSeat   `protobuf:"bytes,2,rep,name=seats,proto3" json:"seats,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Reminders     map[int64]int64        `protobuf:"bytes,3,rep,name=reminders,proto3" json:"reminders,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	AloneSinceMs  int64                  `protobuf:"varint,4,opt,name=alone_since_ms,json=aloneSinceMs,proto3" json:"alone_since_ms,omitempty"`
+	Evicted       []string               `protobuf:"bytes,5,rep,name=evicted,proto3" json:"evicted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceState) Reset() {
+	*x = VoiceState{}
+	mi := &file_call_store_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceState) ProtoMessage() {}
+
+func (x *VoiceState) ProtoReflect() protoreflect.Message {
+	mi := &file_call_store_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceState.ProtoReflect.Descriptor instead.
+func (*VoiceState) Descriptor() ([]byte, []int) {
+	return file_call_store_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *VoiceState) GetRoom() *GroupVoice {
+	if x != nil {
+		return x.Room
+	}
+	return nil
+}
+
+func (x *VoiceState) GetSeats() map[int64]*VoiceSeat {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+func (x *VoiceState) GetReminders() map[int64]int64 {
+	if x != nil {
+		return x.Reminders
+	}
+	return nil
+}
+
+func (x *VoiceState) GetAloneSinceMs() int64 {
+	if x != nil {
+		return x.AloneSinceMs
+	}
+	return 0
+}
+
+func (x *VoiceState) GetEvicted() []string {
+	if x != nil {
+		return x.Evicted
+	}
+	return nil
+}
+
 var File_call_store_proto protoreflect.FileDescriptor
 
 const file_call_store_proto_rawDesc = "" +
@@ -211,7 +355,27 @@ const file_call_store_proto_rawDesc = "" +
 	"\frecovered_at\x18\r \x01(\x03R\vrecoveredAt\x12;\n" +
 	"\rcaller_tracks\x18\x0e \x01(\v2\x16.airim.call.TrackStateR\fcallerTracks\x12;\n" +
 	"\rcallee_tracks\x18\x0f \x01(\v2\x16.airim.call.TrackStateR\fcalleeTracks\x12(\n" +
-	"\x10last_recovery_id\x18\x10 \x01(\tR\x0elastRecoveryIdB4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
+	"\x10last_recovery_id\x18\x10 \x01(\tR\x0elastRecoveryId\"\x8f\x01\n" +
+	"\tVoiceSeat\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12'\n" +
+	"\x0fjoined_revision\x18\x03 \x01(\x03R\x0ejoinedRevision\x12\"\n" +
+	"\rexpires_at_ms\x18\x04 \x01(\x03R\vexpiresAtMs\"\x85\x03\n" +
+	"\n" +
+	"VoiceState\x12*\n" +
+	"\x04room\x18\x01 \x01(\v2\x16.airim.call.GroupVoiceR\x04room\x127\n" +
+	"\x05seats\x18\x02 \x03(\v2!.airim.call.VoiceState.SeatsEntryR\x05seats\x12C\n" +
+	"\treminders\x18\x03 \x03(\v2%.airim.call.VoiceState.RemindersEntryR\treminders\x12$\n" +
+	"\x0ealone_since_ms\x18\x04 \x01(\x03R\faloneSinceMs\x12\x18\n" +
+	"\aevicted\x18\x05 \x03(\tR\aevicted\x1aO\n" +
+	"\n" +
+	"SeatsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x12+\n" +
+	"\x05value\x18\x02 \x01(\v2\x15.airim.call.VoiceSeatR\x05value:\x028\x01\x1a<\n" +
+	"\x0eRemindersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x03R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B4Z2github.com/nyan233/airim/service/call/client/pb;pbb\x06proto3"
 
 var (
 	file_call_store_proto_rawDescOnce sync.Once
@@ -225,24 +389,33 @@ func file_call_store_proto_rawDescGZIP() []byte {
 	return file_call_store_proto_rawDescData
 }
 
-var file_call_store_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_call_store_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_call_store_proto_goTypes = []any{
 	(*Stored)(nil),     // 0: airim.call.Stored
-	(*Call)(nil),       // 1: airim.call.Call
-	(*Signal)(nil),     // 2: airim.call.Signal
-	(*TrackState)(nil), // 3: airim.call.TrackState
+	(*VoiceSeat)(nil),  // 1: airim.call.VoiceSeat
+	(*VoiceState)(nil), // 2: airim.call.VoiceState
+	nil,                // 3: airim.call.VoiceState.SeatsEntry
+	nil,                // 4: airim.call.VoiceState.RemindersEntry
+	(*Call)(nil),       // 5: airim.call.Call
+	(*Signal)(nil),     // 6: airim.call.Signal
+	(*TrackState)(nil), // 7: airim.call.TrackState
+	(*GroupVoice)(nil), // 8: airim.call.GroupVoice
 }
 var file_call_store_proto_depIdxs = []int32{
-	1, // 0: airim.call.Stored.call:type_name -> airim.call.Call
-	2, // 1: airim.call.Stored.outbound:type_name -> airim.call.Signal
-	2, // 2: airim.call.Stored.inbound:type_name -> airim.call.Signal
-	3, // 3: airim.call.Stored.caller_tracks:type_name -> airim.call.TrackState
-	3, // 4: airim.call.Stored.callee_tracks:type_name -> airim.call.TrackState
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	5, // 0: airim.call.Stored.call:type_name -> airim.call.Call
+	6, // 1: airim.call.Stored.outbound:type_name -> airim.call.Signal
+	6, // 2: airim.call.Stored.inbound:type_name -> airim.call.Signal
+	7, // 3: airim.call.Stored.caller_tracks:type_name -> airim.call.TrackState
+	7, // 4: airim.call.Stored.callee_tracks:type_name -> airim.call.TrackState
+	8, // 5: airim.call.VoiceState.room:type_name -> airim.call.GroupVoice
+	3, // 6: airim.call.VoiceState.seats:type_name -> airim.call.VoiceState.SeatsEntry
+	4, // 7: airim.call.VoiceState.reminders:type_name -> airim.call.VoiceState.RemindersEntry
+	1, // 8: airim.call.VoiceState.SeatsEntry.value:type_name -> airim.call.VoiceSeat
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_call_store_proto_init() }
@@ -257,7 +430,7 @@ func file_call_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_call_store_proto_rawDesc), len(file_call_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
