@@ -27,6 +27,16 @@ type Client struct {
 }
 
 func Open(url string, opts *core.RuntimeOptions) (*Client, error) {
+	return open(url, opts, false)
+}
+
+// OpenResident starts exactly one background runtime. Its desktop host drains
+// the independent chat and call streams directly, without the C polling ABI.
+func OpenResident(url string, opts *core.RuntimeOptions) (*Client, error) {
+	return open(url, opts, true)
+}
+
+func open(url string, opts *core.RuntimeOptions, resident bool) (*Client, error) {
 	gateway, err := core.NewGateway(url)
 	if err != nil {
 		return nil, err
@@ -36,8 +46,26 @@ func Open(url string, opts *core.RuntimeOptions) (*Client, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if resident {
+		runtime.SetRealtimeMode(pb.RealtimeMode_BACKGROUND)
+	}
 	runtime.Start(ctx)
 	return &Client{runtime: runtime, ctx: ctx, cancel: cancel}, nil
+}
+
+func (c *Client) Runtime() *core.Runtime { return c.runtime }
+
+func (c *Client) Invoke(ctx context.Context, req *pb.InvokeRequest) (*anypb.Any, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if err := c.ctx.Err(); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(c.ctx, cancel)
+	defer stop()
+	return c.payload(ctx, req)
 }
 
 func (c *Client) Close() error {
