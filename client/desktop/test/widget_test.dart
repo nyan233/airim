@@ -114,6 +114,9 @@ Future<void> loadFonts() async {
         ? 'C:/Windows/Fonts/segoeui.ttf'
         : '/System/Library/Fonts/Supplemental/Arial.ttf',
     if (Platform.isWindows) ...{
+      'Microsoft YaHei UI':
+          Platform.environment['AIRIM_TEST_UI_FONT'] ??
+          'C:/Windows/Fonts/msyh.ttc',
       'Segoe UI': 'C:/Windows/Fonts/segoeui.ttf',
       for (final family in ['Noto Sans SC', 'Noto Sans CJK SC'])
         family:

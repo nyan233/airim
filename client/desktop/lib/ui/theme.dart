@@ -47,8 +47,11 @@ const _fontFallback = [
   'sans-serif',
 ];
 
+// Keep Latin and Chinese on one family on Windows so mixed runs share the
+// same metrics and weights; Segoe UI has no CJK glyphs and falls back glyph by
+// glyph to YaHei, which makes small regular Chinese text look thin.
 String get _fontFamily => switch (defaultTargetPlatform) {
-  TargetPlatform.windows => 'Segoe UI',
+  TargetPlatform.windows => 'Microsoft YaHei UI',
   TargetPlatform.iOS || TargetPlatform.macOS => 'PingFang SC',
   _ => 'Noto Sans CJK SC',
 };
