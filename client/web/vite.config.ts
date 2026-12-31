@@ -74,7 +74,12 @@ const compress: Plugin = {
   },
 }
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string
+}
+
 export default defineConfig(({ mode }) => ({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   publicDir: false,
   server: {
     proxy: {

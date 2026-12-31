@@ -50,6 +50,7 @@
         </el-button>
       </el-form>
       <el-button v-if="account" link type="primary" @click="logout">退出登录</el-button>
+      <p class="auth-intro">airim 管理台 v{{ appVersion }}</p>
     </section>
   </main>
   <div v-else class="app-wrapper" :class="{ collapsed }" @keydown.esc="closeNav">
@@ -117,6 +118,7 @@ export default defineComponent({
     sessionError: "",
     busy: false,
     logo,
+    appVersion: __APP_VERSION__,
   }),
   computed: {
     mobileOpen() {

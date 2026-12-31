@@ -64,5 +64,6 @@ sokv 在 Linux 使用 `io_uring`。测试环境以固定版本的 Moby 默认 se
 - 本地联调和正式部署统一使用 Docker Swarm。镜像发布、日志指标、持久卷配置及扩容边界见 [Swarm 部署说明](infra/deploy/README.md)。
 - [对象存储方案](docs/STORAGE.md#docker-swarm-部署架构)选用 SeaweedFS 作为本地和自建后端，云上可接 COS、OSS 或 Amazon S3。`storage` 经 S3 API 访问私有桶，文件内容不进入 PostgreSQL。部署前请准备[密钥与桶](infra/deploy/README.md#seaweedfs-与-s3-部署)。
 - 管理员通过「系统运维 → 对象存储」设置 IM 和后台资源各自的写入目标。`media` 负责头像、聊天附件和动态，客户端上传前加密。`AIRIM_OBJECTS_HOST` 指定预签名对象域。
+- 客户端版本号、更新日志与发布步骤见 [版本与发布](docs/RELEASE.md) 和 [更新日志](CHANGELOG.md)。
 
 目录约定、RPC 契约、代码生成及服务运维见 [infra 文档](infra/README.md)。各服务的接口和端口见 [user](service/user/README.md)、[contact](service/contact/README.md)、[message](service/message/README.md)、[call](service/call/README.md)、[group](service/group/README.md)、[media](service/media/README.md)、[key](service/key/README.md)、[admin](service/admin/README.md) 和 [services.json](services.json)。

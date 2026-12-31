@@ -84,3 +84,5 @@ main.replace-conversation :is(.details,.account-pages.peer-panel) { flex:1; widt
     @keyframes account-push { from { transform:translateX(100%) } }
   }
 }
+
+.account-version { margin: 18px 0 4px; text-align: center; font-size: 12px; color: var(--muted); }

@@ -15,6 +15,7 @@ import ProfileBanner from './ProfileBanner.vue'
 import MediaProgressRing from './MediaProgressRing.vue'
 
 const props = defineProps<{ route: ProfileRoute; narrow: boolean; active?: string }>()
+const appVersion = __APP_VERSION__
 const emit = defineEmits<{
   visit: [page: ProfilePage, id: string, area: ProfileRoute['area'], replace: boolean]
   back: []
@@ -322,6 +323,7 @@ function respond(accept: boolean) {
           </div>
           <MediaProgressRing v-if="fetching || busy" label="处理中" />
           <p v-if="error" role="alert" class="form-error">{{ error }} <button v-if="!busy" class="link-btn" @click="refresh">刷新</button></p>
+          <p class="account-version">AirIM v{{ appVersion }}</p>
         </div>
       </div>
     </article>

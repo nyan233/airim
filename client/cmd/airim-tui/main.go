@@ -22,6 +22,7 @@ import (
 	botpb "github.com/nyan233/airim/client/pb/bot"
 	grouppb "github.com/nyan233/airim/client/pb/group"
 	messagepb "github.com/nyan233/airim/client/pb/message"
+	"github.com/nyan233/airim/client/version"
 	"golang.org/x/term"
 	"google.golang.org/protobuf/proto"
 )
@@ -91,7 +92,12 @@ func main() {
 	url := flag.String("gateway", "http://127.0.0.1:8080", "gateway base URL")
 	state := flag.String("state", ".airim-tui.pb", "protobuf state file (empty for temporary state)")
 	startupBot := flag.String("bot", "", "open an installed private bot by username after restoring the session")
+	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version.String())
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *url, *state, *startupBot); err != nil {

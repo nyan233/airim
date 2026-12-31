@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_version.dart';
 import '../core/chat_model.dart';
 import '../core/social.dart';
 import '../l10n/strings.dart';
@@ -441,6 +442,12 @@ class SettingsDirectory extends StatelessWidget {
             ),
           ]),
         ],
+        Center(
+          child: Text(
+            appVersionLabel,
+            style: TextStyle(fontSize: 12, color: context.air.muted),
+          ),
+        ),
         const SizedBox(height: 22),
       ],
     );

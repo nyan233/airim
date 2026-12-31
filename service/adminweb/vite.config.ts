@@ -6,6 +6,7 @@ import pkg from "./package.json" with { type: "json" };
 
 export default {
   base: "/static/adminweb/",
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     vue(),
     Components({ dirs: [], dts: false, resolvers: [ElementPlusResolver()] }),
