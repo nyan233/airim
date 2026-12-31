@@ -2,11 +2,11 @@ cmake_minimum_required(VERSION 3.14)
 project(runner LANGUAGES CXX)
 
 # Loaded by the Go process. Keep this adapter free of Flutter dependencies.
-add_library(airim_shell SHARED desktop_shell.cpp)
+add_library(airim_shell SHARED desktop_shell.cpp call_popup.cpp shell_icon.rc)
 target_compile_features(airim_shell PRIVATE cxx_std_20)
 target_compile_options(airim_shell PRIVATE /utf-8 /EHsc)
 target_compile_definitions(airim_shell PRIVATE UNICODE _UNICODE)
-target_link_libraries(airim_shell PRIVATE windowsapp.lib wtsapi32.lib)
+target_link_libraries(airim_shell PRIVATE windowsapp.lib wtsapi32.lib gdiplus.lib shlwapi.lib winmm.lib)
 set_target_properties(airim_shell PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shell")
 
 # Keep Flutter's generated files intact. Move only the expensive registrations
