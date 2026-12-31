@@ -171,13 +171,22 @@ func (s *Server) reconcileVoice(ctx context.Context, gid string) error {
 	}
 	for _, m := range next.Room.Members {
 		p := present[m.Identity]
+		delete(present, m.Identity)
 		if p != nil && p.GetPermission().GetCanPublish() && !m.Mic {
 			if err = s.voice.mic(ctx, r, m.Identity, false); err != nil {
 				return err
 			}
 		}
 	}
+	// A signal request may have passed admission before a concurrent leave
+	// and reached LiveKit after RemoveParticipant returned NotFound. Remove
+	// any such late connection against the latest committed roster. Fresh
+	// seats always have a new identity. An empty identity means DeleteRoom.
 	for _, id := range next.Evicted {
+		present[id] = nil
+	}
+	delete(present, "")
+	for id := range present {
 		if err = s.voice.remove(ctx, r, id); err != nil {
 			return err
 		}

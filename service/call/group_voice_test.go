@@ -248,6 +248,14 @@ func TestVoiceAdmissionAndModeration(t *testing.T) {
 	if err = s.reconcileVoice(caller, testGroup); err != nil || len(f.live) != 1 {
 		t.Fatal("removed member still present", err)
 	}
+	// The old WebSocket handshake completes after both cleanup passes.
+	if err = s.reconcileVoice(caller, testGroup); err != nil {
+		t.Fatal(err)
+	}
+	f.live[g.Identity] = &lk.ParticipantInfo{Identity: g.Identity, State: lk.ParticipantInfo_ACTIVE}
+	if err = s.reconcileVoice(caller, testGroup); err != nil || len(f.live) != 1 || f.live[g.Identity] != nil {
+		t.Fatal("late unauthorized participant survived", err)
+	}
 	if _, err = s.EndGroupVoice(phone, b); err != nil || len(f.live) != 0 {
 		t.Fatal("admin failed", err)
 	}
