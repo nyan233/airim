@@ -10,6 +10,7 @@ import (
 	lk "github.com/livekit/protocol/livekit"
 	"github.com/nyan233/airim/service/call/client/pb"
 	gp "github.com/nyan233/airim/service/group/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 )
@@ -78,7 +79,20 @@ func (s *Server) finalizeVoice(ctx context.Context, st *pb.VoiceState) error {
 		}
 	}
 	k := voiceKey(r.GroupId)
-	return finishVoice.Exec(ctx, s.kv, []string{k, voiceDue, k + ":last"}, []string{raw, r.GroupId, string(summary)}).Error()
+	finished, err := finishVoice.Exec(ctx, s.kv, []string{k, voiceDue, k + ":last"}, []string{raw, r.GroupId, string(summary)}).AsInt64()
+	if err != nil || finished == 0 {
+		return err
+	}
+	var hints []user.Hint
+	for uid, until := range cur.Reminders {
+		if until > s.now().UnixMilli() {
+			hints = append(hints, voiceReminder(cur.Room, uid, "clear"))
+		}
+	}
+	if len(hints) > 0 {
+		s.publish(ctx, hints)
+	}
+	return nil
 }
 func (s *Server) lastVoice(ctx context.Context, gid string, revision int64, out *pb.GroupVoiceResponse) {
 	raw, err := s.get(ctx, voiceKey(gid)+":last")

@@ -11,6 +11,7 @@ const voice = live.voice
 const s = voice.state
 const room = computed(() => s.active?.room)
 const invite = computed(() => s.invitation?.room)
+const inviter = computed(() => invite.value?.members.find((m) => m.userId === invite.value?.initiatorId)?.name)
 const confirming = ref(false)
 const picking = ref(false)
 const loading = ref(false)
@@ -160,7 +161,7 @@ function minimize() {
       <button class="red" aria-label="离开群语音" @click="voice.leave()"><PhoneOff :size="18" /></button>
     </template>
     <template v-else-if="invite">
-      <span class="truncate">{{ invite.groupName }} · 邀请你加入群语音</span>
+      <span class="truncate">{{ invite.groupName }} · {{ inviter }}邀请你加入群语音</span>
       <button @click="voice.dismiss()">忽略</button>
       <button @click="voice.join(invite.groupId, invite.callId)">静音加入</button>
     </template>

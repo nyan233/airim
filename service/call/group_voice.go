@@ -104,10 +104,10 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 		name = num(a.uid)
 	}
 	eligible := op == "remind" && s.mayRemind(ctx, gid, a.uid, q.TargetId)
-	var notify bool
+	var notify, clearInvite bool
 	var removed string
 	st, err := s.changeVoice(ctx, gid, func(st *pb.VoiceState, now int64) (*pb.VoiceState, error) {
-		notify = false
+		notify, clearInvite = false, false
 		removed = ""
 		if st == nil {
 			if op == "leave" || op == "end" || op == "dismiss" {
@@ -131,6 +131,7 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 			if st.Reminders[a.uid] == 0 {
 				return nil, nil
 			}
+			clearInvite = st.Reminders[a.uid] > now
 			st.Reminders[a.uid] = 0
 			return st, nil
 		}
@@ -156,6 +157,7 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 				st.AloneSinceMs = 0
 			}
 			if st.Reminders[a.uid] != 0 {
+				clearInvite = st.Reminders[a.uid] > now
 				st.Reminders[a.uid] = 0
 			}
 			return st, nil
@@ -214,6 +216,9 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 		}
 		return out, nil
 	}
+	if clearInvite {
+		s.publish(ctx, []user.Hint{voiceReminder(st.Room, a.uid, "clear")})
+	}
 	if st == nil || op == "dismiss" {
 		return out, nil
 	}
@@ -244,10 +249,18 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 		}
 	}
 	if notify {
-		hint := &mqtt.Notification{EventId: "gv-" + r.CallId + "-" + num(q.TargetId), EventType: "call.group_voice", SchemaVersion: 1, Payload: []byte(gid)}
-		s.publish(ctx, []user.Hint{{UserID: q.TargetId, Notification: hint}})
+		s.publish(ctx, []user.Hint{voiceReminder(r, q.TargetId, "invite")})
 	}
 	return out, err
+}
+
+// Both events prompt devices to read the current invitation. No other
+// participant is told which device ignored it or why it disappeared.
+func voiceReminder(room *pb.GroupVoice, uid int64, action string) user.Hint {
+	return user.Hint{UserID: uid, Notification: &mqtt.Notification{
+		EventId:   "gv-" + action + "-" + room.CallId + "-" + num(uid),
+		EventType: "call.group_voice", SchemaVersion: 1, Payload: []byte(room.GroupId),
+	}}
 }
 
 // A reminder is a private, best effort hint. A failed eligibility check never

@@ -66,6 +66,38 @@ test('满员时禁止加入，群聊输入仍然可用', async ({ page }) => {
   await expect(page.getByLabel('输入消息', { exact: true })).toBeVisible()
 })
 
+test('其他设备忽略后收起提醒，旧请求不会恢复它', async ({ page }) => {
+  await page.goto('/')
+  const status = await page.evaluate(async (groupId) => {
+    const path = '/src/core/groupVoice.ts'
+    const { GroupVoiceClient } = (await import(path)) as typeof import('../src/core/groupVoice')
+    let until = Date.now() + 30000
+    const core = {
+      rpc: async () => ({ room: { groupId, members: [] }, reminderUntilMs: BigInt(until) }),
+    } as unknown as import('../src/core/core').Core
+    let resolve!: (ids: string[]) => void
+    const pending = new Promise<string[]>((done) => (resolve = done))
+    let delay = false
+    const voice = new GroupVoiceClient(core, () => true, () => (delay ? pending : Promise.resolve([])))
+    const refresh = async () => {
+      core.onGroupVoice!(groupId)
+      await new Promise((done) => setTimeout(done, 0))
+    }
+    await refresh()
+    const shown = !!voice.state.invitation
+    delay = true
+    await refresh()
+    until = 0
+    await refresh()
+    resolve([])
+    await new Promise((done) => setTimeout(done, 0))
+    const cleared = !voice.state.invitation
+    await voice.close()
+    return { shown, cleared }
+  }, group_id)
+  expect(status).toEqual({ shown: true, cleared: true })
+})
+
 test.use({
   ignoreHTTPSErrors: true,
   launchOptions: {

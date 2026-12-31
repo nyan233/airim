@@ -18,6 +18,7 @@ import (
 	lk "github.com/livekit/protocol/livekit"
 	"github.com/nyan233/airim/service/call/client/pb"
 	gp "github.com/nyan233/airim/service/group/client/pb"
+	user "github.com/nyan233/airim/service/user/client"
 )
 
 func TestVoiceConfigIsOptIn(t *testing.T) {
@@ -269,6 +270,48 @@ func TestVoiceAdmissionAndModeration(t *testing.T) {
 		t.Fatal("revealed earlier call")
 	}
 
+}
+
+func TestVoiceReminderClearsOnOtherDevices(t *testing.T) {
+	for _, action := range []string{"dismiss", "join", "ended"} {
+		t.Run(action, func(t *testing.T) {
+			s, _, _ := voiceFixture(t)
+			var events []string
+			s.publish = func(_ context.Context, hints []user.Hint) []error {
+				for _, h := range hints {
+					n := h.Notification
+					if h.UserID != 2 || h.OnlyDevice != "" || n.EventType != "call.group_voice" || string(n.Payload) != testGroup {
+						t.Fatal("incorrect reminder scope")
+					}
+					events = append(events, n.EventId)
+				}
+				return nil
+			}
+			_, q := beginVoice(t, s)
+			q.TargetId = 2
+			if _, err := s.RemindGroupVoice(caller, q); err != nil {
+				t.Fatal(err)
+			}
+			if view, err := s.GetGroupVoice(pc, q); err != nil || view.ReminderUntilMs == 0 {
+				t.Fatal("missing on laptop", err)
+			}
+			var err error
+			switch action {
+			case "dismiss":
+				_, err = s.DismissGroupVoice(phone, q)
+			case "join":
+				_, err = s.JoinGroupVoice(phone, seat(q.CallId))
+			case "ended":
+				_, err = s.LeaveGroupVoice(caller, q)
+			}
+			if err != nil || len(events) != 2 || events[0] == events[1] {
+				t.Fatal("missing distinct refresh", err)
+			}
+			if view, err := s.GetGroupVoice(pc, q); err != nil || view.ReminderUntilMs != 0 {
+				t.Fatal("stale reminder", err)
+			}
+		})
+	}
 }
 
 func TestVoiceExpiryAndReminders(t *testing.T) {

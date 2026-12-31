@@ -65,7 +65,7 @@ class GroupVoiceController extends ChangeNotifier {
       speaker = false,
       leaving = false;
   bool _closed = false, _syncing = false;
-  int _epoch = 0;
+  int _epoch = 0, _inviteVersion = 0;
   String _token = '', _request = '';
   Int64 me = Int64.ZERO;
   lk.Room? _media;
@@ -127,15 +127,26 @@ class GroupVoiceController extends ChangeNotifier {
     if (busy || _closed || bytes.length != 34) return;
     try {
       final id = utf8.decode(bytes);
+      if (invitation?.room.groupId == id) {
+        invitation = null;
+        _inviteTimer?.cancel();
+        _notify();
+      }
+      final version = ++_inviteVersion;
       if (!allow(id)) return;
       final r = await preview(id);
-      if (!r.hasRoom() || r.reminderUntilMs == Int64.ZERO) return;
+      if (version != _inviteVersion ||
+          !r.hasRoom() ||
+          r.reminderUntilMs == Int64.ZERO) {
+        return;
+      }
       final blocked = (await blocks()).toSet();
       if (r.room.members.any((m) => blocked.contains(m.userId))) return;
       final left =
           r.reminderUntilMs.toInt() - DateTime.now().millisecondsSinceEpoch;
       if (_closed ||
           owner != me ||
+          version != _inviteVersion ||
           busy ||
           !allow(id) ||
           !r.hasRoom() ||
@@ -154,6 +165,7 @@ class GroupVoiceController extends ChangeNotifier {
 
   Future<void> dismiss() async {
     final v = invitation;
+    ++_inviteVersion;
     invitation = null;
     _notify();
     if (v == null) return;
@@ -187,6 +199,7 @@ class GroupVoiceController extends ChangeNotifier {
 
   Future<void> join(String gid, String id) async {
     if (busy || _closed) return;
+    ++_inviteVersion;
     invitation = null;
     issue = null;
     pending = true;

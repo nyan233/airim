@@ -284,6 +284,10 @@ class GroupVoiceOverlay extends StatelessWidget {
       builder: (context, child) {
         final l = context.l10n;
         final invite = v.invitation;
+        final inviter = invite?.room.members
+            .where((m) => m.userId == invite.room.initiatorId)
+            .firstOrNull
+            ?.name;
         final visible = v.busy || invite != null || v.issue != null;
         final full = v.active != null && !v.mini;
         return Stack(
@@ -326,7 +330,7 @@ class GroupVoiceOverlay extends StatelessWidget {
                                       if (invite != null) ...[
                                         Flexible(
                                           child: Text(
-                                            '${invite.room.groupName} · ${l.gvInvited}',
+                                            '${invite.room.groupName} · ${inviter == null ? '' : '$inviter '}${l.gvInvited}',
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                           ),

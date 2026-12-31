@@ -59,6 +59,31 @@ class _Core implements ClientCore {
 
 void main() {
   testWidgets(
+    'other devices clear a pending reminder and stale replies cannot restore it',
+    (tester) async {
+      final core = _Core();
+      final model = ChatModel(core);
+      final v = model.voice;
+      core.response = view(
+        2,
+      )..reminderUntilMs = Int64(DateTime.now().millisecondsSinceEpoch + 30000);
+      Future<void> refresh() =>
+          v.hint(group.codeUnits, (_) => true, () async => []);
+      await refresh();
+      expect(v.invitation, isNotNull);
+      final delayed = Completer<List<Int64>>();
+      final stale = v.hint(group.codeUnits, (_) => true, () => delayed.future);
+      await tester.pump();
+      core.response.clearReminderUntilMs();
+      await refresh();
+      delayed.complete([]);
+      await stale;
+      expect(v.invitation, isNull);
+      expect(core.routes, everyElement('call/GetGroupVoice'));
+      model.dispose();
+    },
+  );
+  testWidgets(
     'group call admission handles a full room and a race for the last seat',
     (tester) async {
       final core = _Core();

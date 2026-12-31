@@ -43,6 +43,7 @@ export class GroupVoiceClient {
   private readonly audio = new Map<RemoteTrack, HTMLMediaElement>()
   private requestId = ''
   private epoch = 0
+  private inviteVersion = 0
   private stopped = false
   private syncing = false
   private lastSync = 0
@@ -65,13 +66,19 @@ export class GroupVoiceClient {
     return this.core.rpc(call.method.getGroupVoice, { groupId })
   }
   private async hint(id: string) {
-    if (this.stopped || this.state.active || !this.allowReminder(id)) return
+    const version = ++this.inviteVersion
+    if (this.state.invitation?.room?.groupId === id) {
+      clearTimeout(this.expiry)
+      this.state.invitation = undefined
+    }
+    if (this.stopped || this.state.active || this.state.joining || !this.allowReminder(id)) return
     const r = await this.preview(id).catch(() => undefined)
     if (!r?.room || this.stopped || this.state.active || !this.allowReminder(id)) return
-    if (!r.reminderUntilMs) return
+    if (version !== this.inviteVersion || !r.reminderUntilMs) return
     const blocked = await this.blocked().catch(() => undefined)
     if (
       this.stopped ||
+      version !== this.inviteVersion ||
       !blocked ||
       r.room.members.some((m) => blocked.includes(String(m.userId))) ||
       this.state.active ||
@@ -90,6 +97,7 @@ export class GroupVoiceClient {
     )
   }
   dismiss() {
+    ++this.inviteVersion
     const room = this.state.invitation?.room
     this.state.invitation = undefined
     if (room)
@@ -137,6 +145,7 @@ export class GroupVoiceClient {
     }
     const epoch = ++this.epoch
     s.joining = true
+    ++this.inviteVersion
     s.invitation = undefined
     s.issue = ''
     s.mini = false
