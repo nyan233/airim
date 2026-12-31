@@ -20,6 +20,7 @@ import '../storage/state_host.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/group/api.pb.dart' as group;
+import '../generated/key/api.pb.dart' as keys;
 import '../generated/message/api.pb.dart' as msg;
 import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
@@ -43,6 +44,12 @@ part 'chat_directory.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
+
+bool recipientRejected(Object error) =>
+    error is CoreException &&
+    error.source == 'key' &&
+    error.code == keys.ErrorCode.KEY_FORBIDDEN.value;
+
 String callDuration(int milliseconds) {
   final seconds = (milliseconds ~/ 1000).clamp(0, 0x7fffffff);
   return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -197,6 +204,8 @@ class ChatModel extends ChangeNotifier {
   bool _directoryDirty = false;
   bool _retrySyncOnConnect = false;
   late final StreamSubscription<RuntimeEvent> _events;
+  Map<Int64, Int64>? _friendVersions;
+  bool _refreshRecipientKeys = false;
   final _pendingNotices = <RuntimeEvent>[];
   Future<void>? _refreshing;
   ChatModel(
@@ -252,6 +261,7 @@ class ChatModel extends ChangeNotifier {
       }
       if (event.kind == EventKind.CONNECTED) {
         online = true;
+        _refreshRecipientKeys = true;
         _connectionError = null;
         _retrySyncOnConnect = _syncError != null;
         calls.networkChanged();
@@ -467,12 +477,20 @@ class ChatModel extends ChangeNotifier {
     if (previousOwner != myId || !loggedIn) {
       chatDefaults = null;
       preferences.clear();
+      _friendVersions = null;
     }
     if (before != state.session.sessionToken) {
       profileDraft = null;
       _connectionError = _syncError = null;
       timelineSession = Object();
       invalidateTimeline();
+    }
+    // Reopen verified history before network calls can delay startup.
+    if (directory && loggedIn) {
+      for (final c in paged ? [?_windows?.window] : state.conversations) {
+        await privacy.decrypt(state, c, messages(c));
+      }
+      _notify();
     }
     if (directory && loggedIn) {
       final token = state.session.sessionToken;
@@ -548,6 +566,9 @@ class ChatModel extends ChangeNotifier {
       try {
         await privacy.initialize(state);
         privacyProblem = null;
+        if (directory || _friendVersions == null || _refreshRecipientKeys) {
+          _warmRecipients();
+        }
       } catch (e) {
         privacyProblem = e;
       }
@@ -569,6 +590,52 @@ class ChatModel extends ChangeNotifier {
       }
     }
     _notify();
+  }
+
+  void _warmRecipients() {
+    final previous = _friendVersions;
+    final current = <Int64, Int64>{
+      for (final c in state.contacts)
+        if (c.state == contact.State.STATE_ACCEPTED)
+          c.peerId: c.applicationVersion,
+    };
+    _friendVersions = current;
+    if (previous != null) {
+      for (final peer in previous.keys) {
+        if (!current.containsKey(peer)) {
+          unawaited(privacy.forgetDevices(peer).catchError((Object _) {}));
+        }
+      }
+    }
+    final active = current.keys
+        .where((id) => conversationKey(id, '') == selected)
+        .firstOrNull;
+    if (_refreshRecipientKeys && active != null) {
+      unawaited(privacy.warm(state, active, refresh: true));
+    }
+    _refreshRecipientKeys = false;
+    // Do not issue a key lookup for an entire imported address book.
+    final peers = state.contacts
+        .where(
+          (c) =>
+              current.containsKey(c.peerId) &&
+              (previous == null
+                  ? c.canGreet
+                  : previous[c.peerId] != c.applicationVersion),
+        )
+        .map((c) => c.peerId)
+        .take(previous == null ? 8 : current.length)
+        .toList();
+    if (peers.isEmpty) return;
+    final token = state.session.sessionToken;
+    unawaited(() async {
+      for (final peer in peers) {
+        if (disposed || state.session.sessionToken != token) return;
+        if (_friendVersions?[peer] == current[peer]) {
+          await privacy.warm(state, peer);
+        }
+      }
+    }());
   }
 
   void _checkSession(String token) {
@@ -982,6 +1049,11 @@ class ChatModel extends ChangeNotifier {
       c = pages.window!;
     }
     selected = conversationKey(c.peerId, c.groupId);
+    if (c.groupId.isEmpty &&
+        privacy.ready &&
+        _friendVersions?.containsKey(c.peerId) == true) {
+      unawaited(privacy.warm(state, c.peerId, refresh: true));
+    }
     _notify();
     if (greeting(c) != null) {
       await core.invoke(
@@ -1022,7 +1094,8 @@ class ChatModel extends ChangeNotifier {
       }
       if (e.kind == msg.Kind.KIND_ENCRYPTED &&
           e.revokedAtMs == Int64.ZERO &&
-          !privacy.cleartext.containsKey(privacy.cacheKey(c, e))) {
+          (visible == null ||
+              !privacy.cleartext.containsKey(privacy.cacheKey(c, e)))) {
         continue;
       }
       if (ranges.isNotEmpty && ranges.last.last + Int64.ONE == e.msgId) {
@@ -1119,6 +1192,12 @@ class ChatModel extends ChangeNotifier {
           request,
         );
       } on CoreException catch (error) {
+        if (request.kind == msg.Kind.KIND_ENCRYPTED &&
+            recipientRejected(error) &&
+            token == state.session.sessionToken) {
+          await privacy.forgetDevices(request.peerId);
+          rethrow;
+        }
         if (error.source == 'message' &&
             error.code == msg.ErrorCode.MESSAGE_E2EE_REQUIRED.value &&
             token == state.session.sessionToken) {
@@ -1148,7 +1227,7 @@ class ChatModel extends ChangeNotifier {
       if (token != state.session.sessionToken) return;
       if (request.kind == msg.Kind.KIND_ENCRYPTED) {
         try {
-          await privacy.acknowledged(id);
+          await privacy.forgetSeal(request.peerId, id);
         } catch (e) {
           privacyProblem = e;
         }
@@ -1190,8 +1269,9 @@ class ChatModel extends ChangeNotifier {
     ConversationState c,
     Attachment attachment,
     String id,
-    Set<String>? devices,
-  ) async {
+    Set<String>? devices, {
+    Map<String, Int64>? expectedVersions,
+  }) async {
     final token = state.session.sessionToken;
     final request = devices == null
         ? msg.SendRequest(
@@ -1211,6 +1291,7 @@ class ChatModel extends ChangeNotifier {
             devices,
             resourceIds: [attachment.resourceId],
             mediaPayload: true,
+            expectedVersions: expectedVersions,
           );
     _checkSession(token);
     await submit(request..sessionToken = token);
@@ -1313,7 +1394,8 @@ class ChatModel extends ChangeNotifier {
     _checkSession(token);
     if (joined != room(c.groupId)?.self.joinedRevision) return;
     _history[key] = [...page.messages, ...?_history[key]];
-    await privacy.decrypt(state, c, messages(c));
+    await privacy.decrypt(state, c, page.messages, history: true);
+    _checkSession(token);
     historyMore[key] = page.hasMore;
     _notify();
   }
@@ -1609,6 +1691,7 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> shutdown() async {
     outbox.reset();
+    privacy.clear();
     disposed = true;
     _autoTimer?.cancel();
     _refreshTimer?.cancel();
@@ -1622,6 +1705,7 @@ class ChatModel extends ChangeNotifier {
   @override
   void dispose() {
     outbox.reset();
+    privacy.clear();
     disposed = true;
     _autoTimer?.cancel();
     _refreshTimer?.cancel();

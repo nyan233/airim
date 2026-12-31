@@ -9,6 +9,7 @@ import '../core/failed_messages.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/client/storage.pb.dart';
 import 'device_database.dart';
+import 'private_storage.dart';
 
 typedef StateCallback = Void Function(UintPtr, Uint64, Pointer<Uint8>, Size);
 
@@ -35,7 +36,7 @@ abstract interface class MessagePages {
   Future<StoreReply> read(int owner, StoreRequest request);
 }
 
-class StateHost implements MessagePages {
+class StateHost implements MessagePages, PrivateStorage {
   final SendPort _port;
   bool _closed = false;
   final bool paged;
@@ -142,6 +143,10 @@ class StateHost implements MessagePages {
     return StoreReply.fromBuffer(bytes);
   }
 
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) async =>
+      await _ask('private', [query]) as T;
+
   Future<List<FailedSend>> failedFor(
     RuntimeState state,
     Future<bool> Function(fix.Int64) isBlocked,
@@ -238,15 +243,17 @@ void _serve(List<Object?> args) {
         }
         return;
       }
-      var accepted = false;
+      var accepted = 0;
       try {
-        db.save(StateChange.fromBuffer(data.asTypedList(size)));
-        accepted = true;
+        final change = StateChange.fromBuffer(data.asTypedList(size));
+        db.save(change);
+        // Ack 2 lets Go discard delivered envelopes. SQLite owns them now.
+        accepted = change.state.session.deviceId.isEmpty ? 1 : 2;
       } catch (_) {
         // A failed transaction must never advance a protocol cursor.
       } finally {
         free(data);
-        ack(ticket, accepted ? 1 : 0);
+        ack(ticket, accepted);
       }
     });
     final commands = ReceivePort();
@@ -290,6 +297,8 @@ void _serve(List<Object?> args) {
                   )
                   .writeToBuffer(),
             );
+          case 'private':
+            reply.send(db.query(m[2] as PrivateQuery));
           case 'read':
             reply.send(db.failures(m[2] as String, m[3] as int));
           case 'blocked':
@@ -307,7 +316,8 @@ void _serve(List<Object?> args) {
             reply.send(null);
         }
       } catch (e) {
-        reply.send(e.toString());
+        // SQL errors can contain parameters, including local chat bodies.
+        reply.send(m[1] == 'private' ? 'private storage failed' : e.toString());
       }
     });
     ready.send((

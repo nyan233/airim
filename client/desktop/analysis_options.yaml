@@ -7,3 +7,4 @@ analyzer:
     - macos/**
     - android/**
     - ios/**
+    - linux/**

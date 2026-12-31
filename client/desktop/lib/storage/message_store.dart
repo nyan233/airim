@@ -270,6 +270,18 @@ class MessageStore {
       e.clearContent();
       _revoke(id, c, mid, e.revokedAtMs.toInt(), replace: false);
     }
+    if (c.peerId > Int64.ZERO &&
+        _meta.session.deviceId.isNotEmpty &&
+        e.kind == msg.Kind.KIND_ENCRYPTED &&
+        e.content.encrypted.envelopes.isNotEmpty) {
+      stagePrivateEntry(
+        db,
+        privateScope(_meta),
+        c.peerId.toInt(),
+        privateEntry(e),
+      );
+      e.content.encrypted.envelopes.clear();
+    }
     final mine = e.senderId.toInt() == owner;
     final unread =
         received && !mine && e.revokedAtMs == Int64.ZERO && !_seen(c, e.msgId);
@@ -321,6 +333,12 @@ class MessageStore {
     bool replace = true,
   }) {
     if (at <= 0 || mid < max(1, c.firstVisibleMsgId.toInt())) return;
+    if (c.peerId > Int64.ZERO && _meta.session.deviceId.isNotEmpty) {
+      db.execute(
+        'UPDATE private_messages SET revoked=?,envelope=NULL,plaintext=NULL,media_key=NULL WHERE scope=? AND peer=? AND id=? AND revoked=0',
+        [at, privateScope(_meta), c.peerId.toInt(), mid],
+      );
+    }
     db.execute('INSERT OR IGNORE INTO revoked_message VALUES(?,?,?)', [
       id,
       mid,

@@ -14,6 +14,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/client/storage.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../storage/state_host.dart';
+import '../storage/private_storage.dart';
 import 'failed_messages.dart';
 
 abstract class ClientCore {
@@ -58,7 +59,7 @@ abstract interface class PagedCore implements ClientCore, FailedMessageSource {
   String get httpDNSImageOrigin;
 }
 
-class NativeCore implements PagedCore {
+class NativeCore implements PagedCore, PrivateStorage {
   final StateHost _host;
   @override
   StateHost? get pages => _host.paged ? _host : null;
@@ -67,6 +68,9 @@ class NativeCore implements PagedCore {
   @override
   late final String httpDNSImageOrigin;
   NativeCore._(this._host, this._library);
+
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) => _host.privateQuery(query);
 
   @override
   Future<List<FailedSend>> failedFor(RuntimeState state) =>

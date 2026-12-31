@@ -527,6 +527,7 @@ class _MobileConversationState extends State<_MobileConversation> {
               Expanded(
                 child: ConversationPane(
                   model: model,
+                  readEnabled: visible,
                   conversation: current,
                   mobile: true,
                   draftController: widget.draft,

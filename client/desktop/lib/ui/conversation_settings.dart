@@ -65,7 +65,11 @@ class _ConversationSettingsState extends State<ConversationSettings> {
       } else {
         await m.loadPreferences(c);
         ready = true;
-        if (mounted) devices = await m.privacy.devices(m.state, c.peerId);
+        if (mounted) {
+          devices = await m.privacy.devices(m.state, c.peerId);
+          // The draft keeps its original selection until the user confirms.
+          selected.retainAll(devices.map((d) => d.deviceId));
+        }
       }
     } catch (e) {
       if (mounted) error = context.l10n.errorText(e);
@@ -266,8 +270,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                             onChanged:
                                 busy ||
                                     (!selected.contains(device.deviceId) &&
-                                        (!device.online ||
-                                            m.privacy.changed(device)))
+                                        m.privacy.changed(device))
                                 ? null
                                 : (v) => setState(() {
                                     if (v == true) {
@@ -326,10 +329,7 @@ class _ConversationSettingsState extends State<ConversationSettings> {
                       selected.isEmpty ||
                       !selected.every(
                         (id) => devices.any(
-                          (d) =>
-                              d.deviceId == id &&
-                              d.online &&
-                              !m.privacy.changed(d),
+                          (d) => d.deviceId == id && !m.privacy.changed(d),
                         ),
                       )
                   ? null

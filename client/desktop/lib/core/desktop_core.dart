@@ -14,13 +14,14 @@ import '../generated/client/storage.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../storage/device_database.dart';
 import '../storage/state_host.dart';
+import '../storage/private_storage.dart';
 import 'desktop_wire.dart';
 import 'failed_messages.dart';
 import 'native_core.dart';
 
 /// One authenticated role per renderer, assigned by the parent through
 /// inherited stdin. No socket location or secret is accepted from argv.
-class DesktopCore implements PagedCore, MessagePages {
+class DesktopCore implements PagedCore, MessagePages, PrivateStorage {
   DesktopCore._(this.control, this._data, this.isCall) {
     unawaited(
       control.done.then((_) {
@@ -139,6 +140,85 @@ class DesktopCore implements PagedCore, MessagePages {
               ),
       ),
     );
+  }
+
+  @override
+  Future<T> privateQuery<T>(PrivateQuery<T> query) async {
+    final request = switch (query) {
+      ReadPrivateBodies q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.READ_BODIES,
+        scope: q.scope,
+        peer: Int64(q.peer),
+        rows: q.entries.map((e) => DesktopPrivateRow(id: Int64(e.id))),
+      ),
+      OpenPrivateBody q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.OPEN_BODY,
+        scope: q.scope,
+        peer: Int64(q.peer),
+        rows: [
+          DesktopPrivateRow(
+            id: Int64(q.id),
+            sender: Int64(q.sender),
+            envelope: q.original,
+            plaintext: q.text,
+            protectedMediaKey: q.mediaKey,
+          ),
+        ],
+      ),
+      ReadPrivateRecord q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.READ_RECORD,
+        scope: q.scope,
+        name: q.name,
+      ),
+      WritePrivateRecord q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.WRITE_RECORD,
+        scope: q.scope,
+        name: q.name,
+        value: q.value,
+      ),
+      FindSeal q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.FIND_SEAL,
+        scope: q.scope,
+        peer: Int64(q.peer),
+        name: q.id,
+        inputHash: q.insert?.input,
+        value: q.insert?.request,
+      ),
+      ForgetSeal q => DesktopPrivate(
+        operation: DesktopPrivate_Operation.FORGET_SEAL,
+        scope: q.scope,
+        peer: Int64(q.peer),
+        name: q.id,
+      ),
+    };
+    final reply = DesktopPrivate.fromBuffer(
+      await _data.request(DesktopMethod.PRIVATE_STORAGE, request),
+    );
+    final Object? result = switch (query) {
+      ReadPrivateBodies _ => <int, PrivateBody>{
+        for (final row in reply.rows)
+          row.id.toInt(): (
+            sender: row.sender.toInt(),
+            revoked: row.revoked.toInt(),
+            envelope: row.envelope.isEmpty
+                ? null
+                : Uint8List.fromList(row.envelope),
+            text: row.hasPlaintext() ? row.plaintext : null,
+            mediaKey: row.protectedMediaKey.isEmpty
+                ? null
+                : Uint8List.fromList(row.protectedMediaKey),
+          ),
+      },
+      OpenPrivateBody _ => reply.updated,
+      ReadPrivateRecord _ =>
+        reply.hasValue() ? Uint8List.fromList(reply.value) : null,
+      FindSeal _ =>
+        reply.hasValue()
+            ? (input: reply.inputHash, request: Uint8List.fromList(reply.value))
+            : null,
+      WritePrivateRecord _ || ForgetSeal _ => null,
+    };
+    return result as T;
   }
 
   Future<DesktopCall> call(DesktopCall q) async =>

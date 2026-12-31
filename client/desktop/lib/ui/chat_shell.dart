@@ -447,6 +447,7 @@ class _ChatShellState extends State<_DesktopChatShell>
                                       ? ConversationPane(
                                           key: ValueKey(m.selected),
                                           model: m,
+                                          readEnabled: !showingProfile,
                                           conversation: active,
                                           openChat: openChat,
                                           draftController: drafts.putIfAbsent(

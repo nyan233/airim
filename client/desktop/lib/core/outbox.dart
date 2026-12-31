@@ -156,6 +156,7 @@ class ChatOutbox {
     Set<String>? devices,
   }) {
     Set<String>? recipients = devices == null ? null : {...devices};
+    Map<String, Int64>? versions;
     final revision = _model.media.cache.version(CacheKind.image);
     enqueue(
       chat,
@@ -177,6 +178,9 @@ class ChatOutbox {
             selection,
           );
           recipients = {for (final device in list) device.deviceId};
+          versions ??= {
+            for (final device in list) device.deviceId: device.version,
+          };
         } else if (job.target.groupId.isEmpty) {
           await _model.ensureRegularUpload(job.target);
         }
@@ -228,7 +232,13 @@ class ChatOutbox {
         job.image ??= await media.retainImage(job.upload!, revision);
         stage(job, SendStage.sending);
         _releaseUpload(job);
-        await _model.sendAttachment(job.target, attachment, job.id, recipients);
+        await _model.sendAttachment(
+          job.target,
+          attachment,
+          job.id,
+          recipients,
+          expectedVersions: versions,
+        );
       },
       file: file,
       cover: cover,
@@ -276,6 +286,7 @@ class ChatOutbox {
           return;
         }
         if (restore?.call(e) ?? false) {
+          if (recipientRejected(e)) _dropPrivateRequest(job);
           _remove(job);
           _model.reportError(e);
           return;
@@ -337,8 +348,16 @@ class ChatOutbox {
 
   void discard(Outgoing job) {
     if (job.stage != SendStage.failed || job.running) return;
+    _dropPrivateRequest(job);
     _remove(job);
     _model._notify();
+  }
+
+  void _dropPrivateRequest(Outgoing job) {
+    if (!job.private || !_current(job)) return;
+    unawaited(
+      _model.run(() => _model.privacy.forgetSeal(job.target.peerId, job.id)),
+    );
   }
 
   void _remove(Outgoing job) {

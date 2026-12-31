@@ -418,13 +418,8 @@ class _MessageWindows {
           continue;
         }
         if (kind == msg.Kind.KIND_ENCRYPTED.value) {
-          final encrypted = c.messages.where((m) => m.msgId == mid).firstOrNull;
-          if (encrypted == null ||
-              !model.privacy.cleartext.containsKey(
-                model.privacy.cacheKey(c, encrypted),
-              )) {
-            continue;
-          }
+          // The renderer submits private receipts only for visible, opened rows.
+          continue;
         }
         if (ranges.isNotEmpty && ranges.last.last + Int64.ONE == mid) {
           ranges.last.last = mid;

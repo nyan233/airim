@@ -11,6 +11,7 @@ import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/client/storage.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
+import 'private_storage.dart';
 
 part 'message_store.dart';
 part 'message_migration.dart';
@@ -47,6 +48,7 @@ class DeviceDatabase {
   DeviceDatabase._(this._db, this._legacyPath) {
     try {
       _db.execute('PRAGMA busy_timeout=4000');
+      createPrivateTables(_db);
       _db.execute('''CREATE TABLE IF NOT EXISTS device_state(
           id INTEGER PRIMARY KEY CHECK (id=1), snapshot BLOB NOT NULL)''');
       _db.execute('''CREATE TABLE IF NOT EXISTS failed_messages (
@@ -99,12 +101,28 @@ class DeviceDatabase {
     }
   }
 
+  T query<T>(PrivateQuery<T> request) => request.run(_db);
+
   Uint8List initialState() {
     if (paged) throw StateError('Device requires paged storage');
     final row = _db
         .select('SELECT snapshot FROM device_state WHERE id=1')
         .firstOrNull;
-    if (row != null) return row['snapshot'] as Uint8List;
+    if (row != null) {
+      final bytes = row['snapshot'] as Uint8List;
+      final state = RuntimeState.fromBuffer(bytes);
+      // Upgrade old snapshots before handing them back to the runtime.
+      // A logged-out snapshot is migrated on its next authenticated save.
+      if (state.session.deviceId.isNotEmpty &&
+          state.conversations.any(
+            (c) =>
+                c.messages.any((e) => e.content.encrypted.envelopes.isNotEmpty),
+          )) {
+        save(StateChange(state: state));
+        return state.writeToBuffer();
+      }
+      return bytes;
+    }
     if (_legacyPath.isEmpty || !File(_legacyPath).existsSync()) {
       return Uint8List(0);
     }
@@ -130,6 +148,7 @@ class DeviceDatabase {
         _reject(state, change.event);
       }
       _reconcile(state);
+      separateEnvelopes(_db, state);
       _db.execute(
         'INSERT OR REPLACE INTO device_state(id,snapshot) VALUES(1,?)',
         [state.writeToBuffer()],
