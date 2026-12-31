@@ -46,3 +46,9 @@ AirIM 使用[语义化版本](https://semver.org/lang/zh-CN/) `MAJOR.MINOR.PATCH
 - Windows 安装器 UpgradeCode：`55A33F53-26F8-4D97-85C7-8567E43376BA`；可执行文件名为 `airim.exe`，显示名与产品名为 `AirIM`。
 - Flutter Dart 包名：`airim_app`（目录仍为 `client/desktop`，同时包含移动端工程）。
 - 原生与 Dart 之间的内部 MethodChannel 名（`airim/notifications`、`io.airim/state`）及 Windows 通知 AUMID `io.airim.desktop` 不属于应用标识，保持稳定以兼容现有通知注册与已安装环境。
+
+### 从早期测试包升级
+
+Windows 的可执行文件已改名为 `airim.exe`。保留资源中的 `CompanyName` 和 `ProductName`，让 Flutter 继续读取 `%APPDATA%\io.airim\airim_desktop` 中的本机设备和聊天记录。
+
+Android 旧包 `io.airim.airimDesktop` 与新包 `io.github.nyan233.airim` 属于不同应用。旧包的本地记录和密钥不会自动迁移。确认新设备登录和历史记录可用前请保留旧包。Apple 平台更换 bundle ID 时也需分别确认签名、数据容器和钥匙串访问。

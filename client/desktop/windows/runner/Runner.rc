@@ -89,13 +89,14 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "AirIM" "\0"
+            // path_provider_windows uses these CompanyName and ProductName values for existing profiles.
+            VALUE "CompanyName", "io.airim" "\0"
             VALUE "FileDescription", "AirIM" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "airim" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 AirIM. All rights reserved." "\0"
             VALUE "OriginalFilename", "airim.exe" "\0"
-            VALUE "ProductName", "AirIM" "\0"
+            VALUE "ProductName", "airim_desktop" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
