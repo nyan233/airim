@@ -16,10 +16,12 @@ onMounted(() => modal.value?.showModal())
     @click.self="!locked && emit('close')"
   >
     <div class="modal-inner">
-      <header>
-        <h2 class="truncate">{{ title }}</h2>
-        <button class="icon-btn" aria-label="关闭" :disabled="locked" @click="emit('close')"><X :size="20" /></button>
-      </header>
+      <slot name="header">
+        <header>
+          <h2 class="truncate">{{ title }}</h2>
+          <button class="icon-btn" aria-label="关闭" :disabled="locked" @click="emit('close')"><X :size="20" /></button>
+        </header>
+      </slot>
       <slot />
     </div>
   </dialog>
