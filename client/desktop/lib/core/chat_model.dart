@@ -200,7 +200,7 @@ class ChatModel extends ChangeNotifier {
     this.notifications,
   }) {
     final native = core;
-    final pages = native is NativeCore ? native.pages : null;
+    final pages = native is PagedCore ? native.pages : null;
     _windows = pages == null
         ? null
         : _MessageWindows(

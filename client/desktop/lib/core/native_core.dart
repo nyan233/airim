@@ -53,11 +53,18 @@ class CoreException implements Exception {
 }
 
 /// The protocol worker never opens the device database.
-class NativeCore implements ClientCore, FailedMessageSource {
+abstract interface class PagedCore implements ClientCore, FailedMessageSource {
+  MessagePages? get pages;
+  String get httpDNSImageOrigin;
+}
+
+class NativeCore implements PagedCore {
   final StateHost _host;
+  @override
   StateHost? get pages => _host.paged ? _host : null;
   final String _library;
   late final int _handle;
+  @override
   late final String httpDNSImageOrigin;
   NativeCore._(this._host, this._library);
 

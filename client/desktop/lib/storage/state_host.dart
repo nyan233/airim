@@ -14,10 +14,32 @@ typedef StateCallback = Void Function(UintPtr, Uint64, Pointer<Uint8>, Size);
 
 /// SQLite runs outside both the UI isolate and the blocking protocol worker.
 /// In particular, the worker can be waiting inside AirimCall for our ack.
-class StateHost {
+abstract interface class MessagePages {
+  bool get incremental;
+  Future<(int, bool, List<List<Object?>>)> summaries(int owner, int after);
+  Future<(int, bool, bool, ConversationState)> window(
+    int owner,
+    ConversationState c, {
+    int anchor = 0,
+    int direction = -1,
+    int count = 50,
+    int budget = 512 * 1024,
+  });
+  Future<List<Uint8List?>> previews(int owner, List<(int, String, int)> keys);
+  Future<List<(int, int)>> candidates(
+    int owner,
+    StoreChat target,
+    int after,
+    int through,
+  );
+  Future<StoreReply> read(int owner, StoreRequest request);
+}
+
+class StateHost implements MessagePages {
   final SendPort _port;
   bool _closed = false;
   final bool paged;
+  @override
   final bool incremental;
   StateHost._(this._port, this.paged, this.incremental);
 
@@ -62,6 +84,7 @@ class StateHost {
     await _ask('close');
   }
 
+  @override
   Future<(int, bool, List<List<Object?>>)> summaries(
     int owner,
     int after,
@@ -69,6 +92,7 @@ class StateHost {
       await _ask('summaries', [owner, after])
           as (int, bool, List<List<Object?>>);
 
+  @override
   Future<(int, bool, bool, ConversationState)> window(
     int owner,
     ConversationState c, {
@@ -95,11 +119,13 @@ class StateHost {
     return (rev, more, newer, ConversationState.fromBuffer(bytes));
   }
 
+  @override
   Future<List<Uint8List?>> previews(
     int owner,
     List<(int, String, int)> keys,
   ) async => await _ask('previews', [owner, keys]) as List<Uint8List?>;
 
+  @override
   Future<List<(int, int)>> candidates(
     int owner,
     StoreChat target,
@@ -109,6 +135,7 @@ class StateHost {
       await _ask('candidates', [owner, target.writeToBuffer(), after, through])
           as List<(int, int)>;
 
+  @override
   Future<StoreReply> read(int owner, StoreRequest request) async {
     final bytes =
         await _ask('query', [owner, request.writeToBuffer()]) as Uint8List;

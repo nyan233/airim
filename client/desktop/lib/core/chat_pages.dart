@@ -22,7 +22,7 @@ typedef _Query = ({String key, Int64 joined, int anchor, int direction});
 /// RuntimeState carries protocol headers and stays independent of the view.
 class _MessageWindows {
   final ChatModel model;
-  final StateHost host;
+  final MessagePages host;
   final bool mobile;
   _MessageWindows(this.model, this.host, this.mobile);
   final summaries = <String, _Summary>{};

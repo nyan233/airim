@@ -86,7 +86,7 @@ class ProxyScope extends InheritedNotifier<DesktopProxy> {
     if (address.isNotEmpty) {
       return core == null ? null : ProxyAvatarImage(core, address, url);
     }
-    if (core is NativeCore &&
+    if (core is PagedCore &&
         core.httpDNSImageOrigin.isNotEmpty &&
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&

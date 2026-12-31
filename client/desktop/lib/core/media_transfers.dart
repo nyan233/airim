@@ -401,8 +401,8 @@ class MediaTransfers {
             owner.$1.isNotEmpty && owner.$2 > Int64.ZERO && owner.$3.isNotEmpty
             ? owner.$1
             : null,
-        objectOrigin: core is NativeCore
-            ? (core as NativeCore).httpDNSImageOrigin
+        objectOrigin: core is PagedCore
+            ? (core as PagedCore).httpDNSImageOrigin
             : '',
       );
       _cache = handle;
@@ -724,7 +724,7 @@ class MediaTransfers {
       throw ClientIssue.chatClosed;
     }
     final native = core;
-    final pages = native is NativeCore ? native.pages : null;
+    final pages = native is PagedCore ? native.pages : null;
     if (pages != null) {
       final target = _targets[req];
       final owner = _owner;
