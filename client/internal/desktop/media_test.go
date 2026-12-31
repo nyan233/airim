@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,7 +24,11 @@ func TestLegacyAvatarFileAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().Add(-14 * 24 * time.Hour).UnixMilli()
-	b := []byte("jpeg")
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 16, 16)), nil); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
 	key := hash("first")
 	for i, k := range []string{key, hash("corrupt"), hash("expired")} {
 		last := now

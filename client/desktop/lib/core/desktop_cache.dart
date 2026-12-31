@@ -236,6 +236,12 @@ class DesktopAvatars implements AvatarStore {
     }
   }
 
+  Future<Uint8List> download(String key, String url) async {
+    final r = await _ask(DesktopMedia_Action.READ, _item(key)..fileId = url);
+    if (r.data.isNotEmpty) return Uint8List.fromList(r.data);
+    return cache.read(r.files.single);
+  }
+
   @override
   Future<void> put(String key, Uint8List bytes, int now) async {
     await _ask(DesktopMedia_Action.PUT, _item(key), bytes);

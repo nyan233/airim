@@ -1,10 +1,12 @@
 package desktop
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -84,7 +86,51 @@ CREATE INDEX IF NOT EXISTS file_expiry ON avatar_file(last_used_at);`)
 	m.leases = map[string]*pb.MediaFile{}
 	m.versions = map[string]int64{}
 	m.parts = map[string]*partial{}
+	// Remove only files owned by this cache and missing an index entry.
+	// Never follow links or sweep originals, exports or unfamiliar files.
+	go m.sweep(root)
 	return nil
+}
+
+func (m *media) sweep(root string) {
+	dir, err := os.Open(root)
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	for {
+		batch, err := dir.ReadDir(64)
+		if len(batch) == 0 {
+			return
+		}
+		for _, item := range batch {
+			name := item.Name()
+			if !item.Type().IsRegular() || !avatarPattern.MatchString(name) {
+				continue
+			}
+			m.mu.Lock()
+			if m.root != root || m.db == nil {
+				m.mu.Unlock()
+				return
+			}
+			var present int
+			if m.db.QueryRow("SELECT 1 FROM avatar_file WHERE name=?", name).Scan(&present) == sql.ErrNoRows {
+				os.Remove(filepath.Join(root, name))
+			}
+			m.mu.Unlock()
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func validPreview(b []byte) bool {
+	if len(b) == 0 || len(b) > 1<<20 {
+		return false
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(b))
+	return err == nil && cfg.Width > 0 && cfg.Height > 0 && cfg.Width <= 1024 && cfg.Height <= 1024
 }
 
 func (m *media) request(d *device, p *connection, q *pb.DesktopMedia) (out *pb.DesktopMedia, err error) {
@@ -154,10 +200,31 @@ WHERE excluded.profile_updated_at>=profile_updated_at`, f.UserId, f.Key, f.FileI
 		case pb.DesktopMedia_PUT:
 			m.avatarPut(f.Key, q.Data, now)
 		case pb.DesktopMedia_READ:
+			if f.FileId != "" {
+				require(len(q.Files) == 1 && hash(f.FileId) == f.Key)
+				root, version := m.root, m.versions["avatar"]
+				var body []byte
+				func() {
+					m.mu.Unlock()
+					defer m.mu.Lock()
+					body, err = d.client.Runtime().DesktopPreview(p.ctx, f.FileId)
+				}()
+				if err != nil {
+					return nil, err
+				}
+				require(root == m.root && m.versions["avatar"] == version && p.ctx.Err() == nil && d.ctx.Err() == nil)
+				if !validPreview(body) {
+					// Old full-size or animated originals are render-only.
+					out.Data = body
+					return out, nil
+				}
+				m.avatarPut(f.Key, body, now)
+			}
 			if v := m.avatar(f.Key, cutoff); v != nil {
 				out.Files = append(out.Files, v)
 			}
 		case pb.DesktopMedia_REMOVE:
+			m.versions["avatar"]++
 			m.avatarRemove(f.Key)
 		case pb.DesktopMedia_TOUCH:
 			for _, table := range []string{"avatar_image", "avatar_file"} {
@@ -176,6 +243,7 @@ WHERE excluded.profile_updated_at>=profile_updated_at`, f.UserId, f.Key, f.FileI
 		case pb.DesktopMedia_CLEAR, pb.DesktopMedia_PRUNE:
 			all := q.Action == pb.DesktopMedia_CLEAR
 			if all {
+				m.versions["avatar"]++
 				_, err = m.db.Exec("DELETE FROM avatar_binding")
 				must(err)
 			}
@@ -238,7 +306,7 @@ func (m *media) unlinkAvatar(name string) {
 }
 
 func (m *media) avatarPut(key string, data []byte, last int64) {
-	require(len(data) > 0 && len(data) <= 1<<20 && digestPattern.MatchString(key))
+	require(validPreview(data) && digestPattern.MatchString(key))
 	var old string
 	found(m.db.QueryRow("SELECT name FROM avatar_file WHERE preview_key=?", key).Scan(&old))
 	name := fmt.Sprintf("av-%x.img", randomKey()[:16])
@@ -280,7 +348,7 @@ func (m *media) avatar(key string, cutoff int64) *pb.MediaFile {
 		if !found(m.db.QueryRow("SELECT encoded_bytes,byte_length,content_sha256,last_used_at FROM avatar_image WHERE preview_key=? AND last_used_at>? AND length(encoded_bytes) BETWEEN 1 AND 1048576", key, cutoff).Scan(&b, &f.Size, &f.Digest, &f.LastUsed)) {
 			return nil
 		}
-		if int64(len(b)) != f.Size || fmt.Sprintf("%x", sha256.Sum256(b)) != f.Digest {
+		if !validPreview(b) || int64(len(b)) != f.Size || fmt.Sprintf("%x", sha256.Sum256(b)) != f.Digest {
 			m.avatarRemove(key)
 			return nil
 		}

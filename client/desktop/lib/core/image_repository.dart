@@ -10,6 +10,7 @@ import 'package:flutter/painting.dart' show imageCache;
 
 import '../generated/user/api.pb.dart' as user;
 import '../storage/avatar_store.dart';
+import 'desktop_cache.dart';
 
 typedef AvatarFetch = Future<Uint8List> Function(String url);
 typedef AvatarSource = ({
@@ -345,6 +346,14 @@ class ImageRepository extends ChangeNotifier {
     try {
       check();
       stats.downloads++;
+      final remote = store;
+      if (source.persist && remote is DesktopAvatars) {
+        final bytes = await remote.download(source.key, source.url!);
+        check();
+        stats.bytesReceived += bytes.length;
+        source.version.lastUse = _clock();
+        return bytes;
+      }
       final bytes = await fetch(source.url!);
       stats.bytesReceived += bytes.length;
       check();
