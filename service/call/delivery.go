@@ -67,6 +67,9 @@ func (s *Server) notify(ctx context.Context, v *pb.Stored, kind string, sig *pb.
 // Deadlines cover just pending invitations, active calls and uncommitted
 // summaries. A worker crash leaves the sorted set available to other replicas.
 func (s *Server) Run(ctx context.Context) {
+	if s.voice != nil {
+		go s.runVoice(ctx)
+	}
 	if s.relay != nil {
 		go s.sampleMetrics(ctx)
 	}

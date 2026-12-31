@@ -206,6 +206,16 @@ func (r *Runtime) ProxyAvatar(ctx context.Context, rawURL string) ([]byte, error
 	return downloadPublicImage(ctx, transport, u)
 }
 
+// VoiceAvatar downloads a group profile image selected by the resident host.
+// The call renderer supplies a user ID, never a URL or a proxy configuration.
+func (r *Runtime) VoiceAvatar(ctx context.Context, rawURL string) ([]byte, error) {
+	u, err := avatarStorageURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	return downloadPublicImage(ctx, &r.network, u)
+}
+
 // HTTPDNSImageOrigin tells the native host which public images to route through Go.
 func (r *Runtime) HTTPDNSImageOrigin() string {
 	if d := r.network.dns; d != nil && d.objects != "" {

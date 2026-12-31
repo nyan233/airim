@@ -24,6 +24,7 @@
     "@firebase/app": "0.16.8",
     "@firebase/messaging": "0.13.4",
     "@lucide/vue": "^1.94.0",
+    "livekit-client": "2.26.3",
     "lossless-json": "4.3.4",
     "mqtt": "5.18.1",
     "qrcode-generator": "2.0.4",

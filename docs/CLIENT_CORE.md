@@ -27,6 +27,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 [一对一语音与视频通话](../service/call/README.md) 通过 `call/*` 网关接口上行，设备原有的 MQTT 订阅接收下行。Go 宿主从 `Runtime.CallEvents()` 读取独立的通话事件，原生和浏览器绑定通过 `NextEvent` 优先返回这些事件。通话事件不进入持久化状态。出现 `call.resync` 或重连时调用 `call/Sync` 补齐信令。宿主负责 WebRTC 媒体和本机采集权限，Go 核心不处理音视频帧。
 
+[群语音](GROUP_VOICE.md)复用网关登录身份，移动端与 Web 会话各自持有媒体连接。桌面端由 Go 主进程管理席位，通话子进程完成 READY 后才接收本场 LiveKit 凭据。聊天窗口仅接收通话摘要。
+
 ## 宿主存储
 
 [轻量托盘进程设计](CLIENT_TRAY_HOST.md)将 Windows、macOS 和 Linux 的首版桌面架构划分为三种角色，通过 UDS + Protobuf 通信。常驻 Go 宿主负责同步、设备库、媒体缓存、文件存储、通知和通话控制。聊天 UI 向 Core 请求[只读文件引用](CLIENT_IMAGE_CACHE.md#92-批量解析与文件引用)，并发读取、解码和显示图片。[独立通话进程](CLIENT_TRAY_HOST.md#22-独立通话进程)按需持有 WebRTC 和采集权限。桌面构建的 [Go 设备库](../client/internal/desktop/store.go) 与 [Flutter 适配器](../client/desktop/lib/core/desktop_core.dart) 使用[本地协议](../pb/client/desktop_ipc.proto)。移动端及单进程回退使用下述 Dart 存储和 FFI。

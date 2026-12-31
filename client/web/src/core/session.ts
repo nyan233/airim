@@ -18,6 +18,7 @@ import { group } from '../generated/group/api_pb'
 import * as msg from '../generated/message/api_pb'
 import { Core } from './core'
 import { draftParts, richParts } from './mentions'
+import { GroupVoiceClient } from './groupVoice'
 import { GroupActions, applyGroup, releaseAvatar } from './groups'
 import { RpcError, explain } from './client'
 import { attachMedia, body, reconcile } from './messages'
@@ -62,6 +63,7 @@ export class LiveSession {
     owner: 0n,
     temporary: false,
   })
+  readonly voice: GroupVoiceClient
   readonly groupActions: GroupActions
   private readonly core: Core
   readonly notifications: Notifications
@@ -100,6 +102,8 @@ export class LiveSession {
     saved?: Resume,
   ) {
     this.core = new Core(this.id, saved)
+    this.voice = new GroupVoiceClient(this.core, (groupId) =>
+      !this.stopped && !document.hidden && this.state.chats.find(c => c.groupId === groupId)?.muted === false, () => this.blocked())
     this.groupActions = new GroupActions(this.core, async () => {
       await this.groups()
       await this.core.sync()
@@ -188,6 +192,7 @@ export class LiveSession {
   async logout() {
     if (this.stopped) return
     this.stopped = true
+    await this.voice.close()
     await this.notifications.signOut().catch(() => {})
     this.media.close()
     let warning = ''
@@ -201,6 +206,7 @@ export class LiveSession {
   private async expire(message: string) {
     const active = !this.stopped
     this.stopped = true
+    await this.voice.close()
     if (active) await this.notifications.signOut().catch(() => {})
     this.media.close()
     try {
@@ -224,7 +230,7 @@ export class LiveSession {
     clearTimeout(this.expiry)
     window.removeEventListener('online', this.sync)
     document.removeEventListener('visibilitychange', this.visible)
-    void this.core.close().finally(this.releaseDevice)
+    void this.voice.close().then(() => this.core.close()).finally(this.releaseDevice)
   }
   private end(reason: string) {
     this.close()

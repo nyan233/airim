@@ -405,13 +405,14 @@ func (DesktopWindow_Action) EnumDescriptor() ([]byte, []int) {
 type DesktopCall_Action int32
 
 const (
-	DesktopCall_STATUS DesktopCall_Action = 0
-	DesktopCall_DIAL   DesktopCall_Action = 1
-	DesktopCall_READY  DesktopCall_Action = 2
-	DesktopCall_RETURN DesktopCall_Action = 3
-	DesktopCall_END    DesktopCall_Action = 4
-	DesktopCall_ANSWER DesktopCall_Action = 5
-	DesktopCall_REJECT DesktopCall_Action = 6
+	DesktopCall_STATUS      DesktopCall_Action = 0
+	DesktopCall_DIAL        DesktopCall_Action = 1
+	DesktopCall_READY       DesktopCall_Action = 2
+	DesktopCall_RETURN      DesktopCall_Action = 3
+	DesktopCall_END         DesktopCall_Action = 4
+	DesktopCall_ANSWER      DesktopCall_Action = 5
+	DesktopCall_REJECT      DesktopCall_Action = 6
+	DesktopCall_GROUP_VOICE DesktopCall_Action = 7
 )
 
 // Enum value maps for DesktopCall_Action.
@@ -424,15 +425,17 @@ var (
 		4: "END",
 		5: "ANSWER",
 		6: "REJECT",
+		7: "GROUP_VOICE",
 	}
 	DesktopCall_Action_value = map[string]int32{
-		"STATUS": 0,
-		"DIAL":   1,
-		"READY":  2,
-		"RETURN": 3,
-		"END":    4,
-		"ANSWER": 5,
-		"REJECT": 6,
+		"STATUS":      0,
+		"DIAL":        1,
+		"READY":       2,
+		"RETURN":      3,
+		"END":         4,
+		"ANSWER":      5,
+		"REJECT":      6,
+		"GROUP_VOICE": 7,
 	}
 )
 
@@ -1460,6 +1463,7 @@ type DesktopCall struct {
 	State         string                 `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
 	Settings      []byte                 `protobuf:"bytes,8,opt,name=settings,proto3" json:"settings,omitempty"`
 	Snapshot      []byte                 `protobuf:"bytes,9,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	GroupId       string                 `protobuf:"bytes,10,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1555,6 +1559,13 @@ func (x *DesktopCall) GetSnapshot() []byte {
 		return x.Snapshot
 	}
 	return nil
+}
+
+func (x *DesktopCall) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
 }
 
 type DesktopMedia struct {
@@ -1954,7 +1965,7 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\bSETTINGS\x10\x06\x12\t\n" +
 	"\x05READY\x10\a\x12\n" +
 	"\n" +
-	"\x06RESUME\x10\b\"\xda\x02\n" +
+	"\x06RESUME\x10\b\"\x86\x03\n" +
 	"\vDesktopCall\x128\n" +
 	"\x06action\x18\x01 \x01(\x0e2 .airim.client.DesktopCall.ActionR\x06action\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\x03R\x05owner\x12\x12\n" +
@@ -1964,7 +1975,9 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\x04name\x18\x06 \x01(\tR\x04name\x12\x14\n" +
 	"\x05state\x18\a \x01(\tR\x05state\x12\x1a\n" +
 	"\bsettings\x18\b \x01(\fR\bsettings\x12\x1a\n" +
-	"\bsnapshot\x18\t \x01(\fR\bsnapshot\"V\n" +
+	"\bsnapshot\x18\t \x01(\fR\bsnapshot\x12\x19\n" +
+	"\bgroup_id\x18\n" +
+	" \x01(\tR\agroupId\"g\n" +
 	"\x06Action\x12\n" +
 	"\n" +
 	"\x06STATUS\x10\x00\x12\b\n" +
@@ -1976,7 +1989,8 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\n" +
 	"\x06ANSWER\x10\x05\x12\n" +
 	"\n" +
-	"\x06REJECT\x10\x06\"\xce\x03\n" +
+	"\x06REJECT\x10\x06\x12\x0f\n" +
+	"\vGROUP_VOICE\x10\a\"\xce\x03\n" +
 	"\fDesktopMedia\x129\n" +
 	"\x06action\x18\x01 \x01(\x0e2!.airim.client.DesktopMedia.ActionR\x06action\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12-\n" +

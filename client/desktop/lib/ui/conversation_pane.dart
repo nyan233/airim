@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/chat_model.dart';
+import 'group_voice.dart';
 import '../core/failed_messages.dart';
 import '../core/media_transfers.dart' show newMessageId;
 import '../core/social.dart';
@@ -1056,6 +1057,12 @@ class _ConversationPaneState extends State<ConversationPane> {
                 ],
               ),
             ),
+            if (c.groupId.isNotEmpty)
+              GroupVoiceBar(
+                key: ValueKey((m, m.myId, c.groupId)),
+                model: m,
+                groupId: c.groupId,
+              ),
             Expanded(
               child: messages.isEmpty
                   ? Center(

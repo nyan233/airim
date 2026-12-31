@@ -26,6 +26,7 @@ import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
 import 'call_settings.dart';
 import 'calls.dart';
+import 'group_voice.dart';
 import 'desktop_core.dart';
 import 'client_issue.dart';
 import 'failed_messages.dart';
@@ -101,6 +102,7 @@ class ChatModel extends ChangeNotifier {
   ImageRepository? get images =>
       loggedIn && !disposed ? media.cache.images : null;
   late final CallController calls;
+  late final GroupVoiceController voice;
   late final PrivacyController privacy;
   Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
@@ -227,12 +229,16 @@ class ChatModel extends ChangeNotifier {
             mobile ?? (Platform.isAndroid || Platform.isIOS),
           );
     calls = callController ?? CallController(core, settings: callSettings);
+    voice = GroupVoiceController(core, calls.settings, friends: groupFriends);
     var covered = false;
-    calls.addListener(() {
+    void coverageChanged() {
       final wasCovered = covered;
-      covered = calls.current != null;
+      covered = calls.current != null || voice.coveringChat;
       if (wasCovered && !covered && loggedIn) _notify();
-    });
+    }
+
+    calls.addListener(coverageChanged);
+    voice.addListener(coverageChanged);
     media = MediaTransfers(
       core,
       () => state,
@@ -253,6 +259,19 @@ class ChatModel extends ChangeNotifier {
       }
       if (event.hasNotification() &&
           event.notification.eventType.startsWith('call.')) {
+        if (event.notification.eventType == 'call.group_voice') {
+          unawaited(
+            voice.hint(
+              event.notification.payload,
+              (id) =>
+                  inForeground &&
+                  calls.current == null &&
+                  preferences['g:$id']?.muted == false,
+              blockedUserIds,
+            ),
+          );
+          return;
+        }
         calls.event(event.notification.eventType, event.notification.payload);
         return;
       }
@@ -465,6 +484,7 @@ class ChatModel extends ChangeNotifier {
       profiles['$myId'] = state.session.profile;
       if (changedSelf) unawaited(images?.confirm(state.session.profile));
     }
+    voice.bind(myId, state.session.sessionToken);
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
     await _windows?.refresh(previousRevision);
@@ -786,6 +806,7 @@ class ChatModel extends ChangeNotifier {
     outbox.reset();
     _windows?.reset();
     await notifications?.signOut();
+    await voice.leave();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
     await media.closeCache(logout: true);
@@ -1074,7 +1095,7 @@ class ChatModel extends ChangeNotifier {
     bool Function()? stillVisible,
   }) async {
     if (c.groupId.isNotEmpty && visible == null && !all) return;
-    if (calls.current != null) return;
+    if (calls.current != null || voice.coveringChat) return;
     if (paged && visible == null) {
       final key = (timelineSession, _keyOf(c), c.joinedRevision);
       await _reading.putIfAbsent(
@@ -1108,7 +1129,11 @@ class ChatModel extends ChangeNotifier {
     if (ranges.isEmpty) return;
     final token = state.session.sessionToken;
     for (var offset = 0; offset < ranges.length; offset += 100) {
-      if (calls.current != null || !(stillVisible?.call() ?? true)) return;
+      if (calls.current != null ||
+          voice.coveringChat ||
+          !(stillVisible?.call() ?? true)) {
+        return;
+      }
       if (paged &&
           (!inForeground ||
               token != state.session.sessionToken ||
@@ -1475,15 +1500,17 @@ class ChatModel extends ChangeNotifier {
         .toList();
   }
 
-  Future<Set<Int64>> groupMemberIds(String groupId) async {
+  Future<List<group.Member>> groupFriends(String groupId) {
     final friends = contacts
         .where(
           (c) => c.state == contact.State.STATE_ACCEPTED && c.peerId != myId,
         )
         .map((c) => c.peerId);
-    final members = await lookupMembers(groupId, friends);
-    return members.map((m) => m.userId).toSet();
+    return lookupMembers(groupId, friends);
   }
+
+  Future<Set<Int64>> groupMemberIds(String groupId) async =>
+      (await groupFriends(groupId)).map((m) => m.userId).toSet();
 
   Future<void> invite(
     ConversationState c,
@@ -1620,7 +1647,7 @@ class ChatModel extends ChangeNotifier {
     _notify();
   }
 
-  Future<List<Int64>> blockedUsers() async {
+  Future<List<Int64>> blockedUserIds() async {
     final token = state.session.sessionToken;
     final ids = <Int64>[];
     var after = Int64.ZERO;
@@ -1634,6 +1661,13 @@ class ChatModel extends ChangeNotifier {
       ids.addAll(page.userIds);
       after = page.nextPeerId;
     } while (after != Int64.ZERO);
+    return ids;
+  }
+
+  Future<List<Int64>> blockedUsers() async {
+    final token = state.session.sessionToken;
+    final ids = await blockedUserIds();
+    _checkSession(token);
     for (final id in ids) {
       final result = await call(
         'user/GetProfile',
@@ -1701,7 +1735,11 @@ class ChatModel extends ChangeNotifier {
     _refreshTimer?.cancel();
     await media.closeCache();
     await _events.cancel();
-    if (core is! DesktopCore) await calls.leave();
+    if (core is! DesktopCore) {
+      await voice.leave();
+      await calls.leave();
+    }
+    voice.dispose();
     calls.dispose();
     await core.close();
   }
@@ -1716,6 +1754,7 @@ class ChatModel extends ChangeNotifier {
     _refreshTimer?.cancel();
     unawaited(media.closeCache());
     unawaited(_events.cancel());
+    voice.dispose();
     calls.dispose();
     timelineRevision.dispose();
     super.dispose();

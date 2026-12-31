@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/nyan233/airim/service/call/client/pb"
 	"google.golang.org/protobuf/proto"
@@ -160,7 +161,7 @@ func (s *Server) Sync(ctx context.Context, req *pb.SyncRequest) (*pb.CallRespons
 		if err != nil {
 			return nil, err
 		}
-		if id == "" {
+		if id == "" || strings.HasPrefix(id, "gv:") {
 			return &pb.CallResponse{}, nil
 		}
 	} else if !callID.MatchString(id) {

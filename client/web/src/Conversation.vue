@@ -20,6 +20,7 @@ import {
   ZoomIn,
 } from '@lucide/vue'
 import Composer from './Composer.vue'
+import GroupVoiceBar from './GroupVoiceBar.vue'
 import AttachmentView from './AttachmentView.vue'
 import Details from './Details.vue'
 import { clockTime, content, fileSize, message, release, type Attachment, type Chat, type Message } from './chat'
@@ -411,6 +412,7 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
+    <GroupVoiceBar v-if="live && chat.groupId" :key="chat.groupId" :group-id="chat.groupId" />
 
     <div ref="feed" class="feed" role="log" aria-label="聊天消息" @scroll="keepPosition">
       <div class="history">

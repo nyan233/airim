@@ -10,6 +10,7 @@ import { Check, Download, Heart, Search, ZoomIn, ZoomOut } from '@lucide/vue'
 
 import ChatList from './ChatList.vue'
 import Conversation from './Conversation.vue'
+import GroupVoiceOverlay from './GroupVoiceOverlay.vue'
 import AccountPages from './AccountPages.vue'
 import { useProfileNavigation, type TextDraft } from './profileNavigation'
 import Modal from './Modal.vue'
@@ -302,7 +303,7 @@ onUnmounted(() => {
       @back="back"
       @sent="latest"
       :panel="detail"
-      :covered="!!route"
+      :covered="!!route || (!!live?.voice.state.active && !live.voice.state.mini)"
       @panel="p => p ? pages.visit(p, active!.id, 'peer') : pages.back()"
       @profile="peerProfile"
       @preview="preview"
@@ -427,5 +428,6 @@ onUnmounted(() => {
     <button v-if="live?.state.issue" class="toast sync-issue" role="alert" @click="live.state.issue = ''">
       {{ live.state.issue }}　×
     </button>
+    <GroupVoiceOverlay v-if="live" />
   </main>
 </template>

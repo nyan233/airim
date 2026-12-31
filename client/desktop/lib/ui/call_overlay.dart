@@ -11,6 +11,7 @@ import '../generated/call/api.pb.dart';
 import '../generated/client/runtime.pb.dart';
 import '../l10n/strings.dart';
 import 'call_stats_panel.dart';
+import 'group_voice.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
@@ -77,7 +78,9 @@ class _CallOverlayState extends State<CallOverlay> {
     final picture = model?.notifications?.platform.inCallPicture;
     return ListenableBuilder(
       listenable: Listenable.merge([calls, picture]),
-      child: widget.child,
+      child: model == null
+          ? widget.child
+          : GroupVoiceOverlay(model: model, child: widget.child),
       builder: (context, child) {
         final c = calls.current;
         final notice = calls.notice;

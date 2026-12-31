@@ -11,7 +11,7 @@ export const root = fileURLToPath(new URL('../../../', import.meta.url))
 // explicit: adding a public RPC on the server does not opt any client into it.
 const routes = {
   bot: 'ListMarket GetBot PreviewInvitation InstallBot UpdatePermissions RemoveBot ListInstallations GetInteractions InvokeCommand InvokeCallback',
-  call: 'Invite Accept Reject Hangup Signal Sync',
+  call: 'Invite Accept Reject Hangup Signal Sync StartGroupVoice JoinGroupVoice GetGroupVoice SyncGroupVoice SetGroupVoiceMic LeaveGroupVoice EndGroupVoice RemindGroupVoice DismissGroupVoice',
   contact: 'Get Apply Respond Remove Update List',
   group: 'SearchMembers LookupMembers SetMyCard Create Get Update AddMember RemoveMember SetMember ListMembers ListMyGroups BindSubscriptions',
   key: 'Publish Revoke List',
@@ -23,6 +23,7 @@ const routes = {
 
 // The browser calls these methods directly using protobuf-es descriptors.
 const browser = {
+  call: 'StartGroupVoice JoinGroupVoice GetGroupVoice SyncGroupVoice SetGroupVoiceMic LeaveGroupVoice EndGroupVoice RemindGroupVoice DismissGroupVoice',
   contact: 'Apply Get List Respond Update',
   group: 'SearchMembers LookupMembers SetMyCard Get Update SetMember RemoveMember AddMember BindSubscriptions Create ListMyGroups',
   media: 'CompleteUpload Get PreUpload',
@@ -84,7 +85,7 @@ export function project(source, target) {
       throw new Error('Not a business service: ' + name)
     }
     const available = new Set(routes[name]?.split(' '))
-    if (!web || ['user', 'message', 'media', 'group'].includes(name)) use('airim.' + name + '.ErrorCode')
+    if (!web || ['user', 'message', 'media', 'group', 'call'].includes(name)) use('airim.' + name + '.ErrorCode')
     for (const rpc of list.split(' ')) {
       const method = service.methods.find(m => m.name === rpc)
       if (!available.delete(rpc) || method?.methodKind !== 'unary' ||

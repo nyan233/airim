@@ -85,6 +85,7 @@ export class Core {
   private dirty = new Map<string, Push>()
   private flush?: ReturnType<typeof setTimeout>
   onChange?: () => void
+  onGroupVoice?: (groupId: string) => void
   onNotice?: (event: NoticeEvent) => void
   onTemporary?: () => void
   onConnection?: (online: boolean) => void
@@ -179,6 +180,11 @@ export class Core {
       },
       ({ eventType, schemaVersion, payload, eventId }) => {
         if (schemaVersion !== 1) return
+        if (eventType === 'call.group_voice') {
+          const groupId = new TextDecoder().decode(payload)
+          if (/^g_[a-f0-9]{32}$/.test(groupId)) this.onGroupVoice?.(groupId)
+          return
+        }
         if (eventType === 'syspush.test') {
           const code = new TextDecoder().decode(payload)
           if (payload.length === 6 && /^[A-F0-9]{6}$/.test(code))

@@ -169,6 +169,7 @@ var uiRoutes = func() map[string]bool {
 	for _, name := range strings.Fields(`
 runtime/Metadata runtime/ApplyContact runtime/ContactProfile runtime/ContactQR runtime/ControlUpload runtime/Login runtime/Logout runtime/OpenPrivateChat runtime/ProxyAvatar runtime/PublicImage runtime/ReadBlocks runtime/RefreshContacts runtime/Register runtime/ScanContactFrame runtime/ScanContactQR runtime/Send runtime/SendOnce runtime/SetProxy runtime/Sync runtime/TestProxy runtime/UploadAvatar
 bot/GetBot bot/GetInteractions bot/InstallBot bot/InvokeCallback bot/InvokeCommand bot/ListInstallations bot/ListMarket bot/PreviewInvitation bot/RemoveBot bot/UpdatePermissions
+call/GetGroupVoice call/DismissGroupVoice
 contact/Respond contact/Update group/AddMember group/Create group/Get group/ListMembers group/ListMyGroups group/LookupMembers group/RemoveMember group/SearchMembers group/SetMember group/SetMyCard group/Update
 key/List key/Publish local/BuildPublishRequest local/GenerateDeviceKeys local/GenerateMediaKey local/OpenText local/PreviewLink local/SealText local/TransformMediaChunk local/VerifyBundle
 media/CompleteUpload media/DownloadChunk media/Get media/PreUpload media/UploadChunk

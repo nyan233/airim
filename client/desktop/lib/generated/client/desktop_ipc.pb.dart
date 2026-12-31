@@ -1322,6 +1322,7 @@ class DesktopCall extends $pb.GeneratedMessage {
     $core.String? state,
     $core.List<$core.int>? settings,
     $core.List<$core.int>? snapshot,
+    $core.String? groupId,
   }) {
     final result = DesktopCall._();
     if (action != null) result.action = action;
@@ -1333,6 +1334,7 @@ class DesktopCall extends $pb.GeneratedMessage {
     if (state != null) result.state = state;
     if (settings != null) result.settings = settings;
     if (snapshot != null) result.snapshot = snapshot;
+    if (groupId != null) result.groupId = groupId;
     return result;
   }
 
@@ -1361,6 +1363,7 @@ class DesktopCall extends $pb.GeneratedMessage {
         8, _omitFieldNames ? '' : 'settings', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         9, _omitFieldNames ? '' : 'snapshot', $pb.PbFieldType.OY)
+    ..aOS(10, _omitFieldNames ? '' : 'groupId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1465,6 +1468,15 @@ class DesktopCall extends $pb.GeneratedMessage {
   $core.bool hasSnapshot() => $_has(8);
   @$pb.TagNumber(9)
   void clearSnapshot() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get groupId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set groupId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasGroupId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearGroupId() => $_clearField(10);
 }
 
 class DesktopMedia extends $pb.GeneratedMessage {
