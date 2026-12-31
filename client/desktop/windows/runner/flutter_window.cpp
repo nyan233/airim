@@ -9,6 +9,7 @@
 #include "flutter/generated_plugin_registrant.h"
 
 // Generated alongside RegisterPlugins by the runner CMake target.
+void LoadLiveKitPlugin(flutter::PluginRegistry* registry);
 void LoadFlutterWebRTCPlugin(flutter::PluginRegistry* registry);
 void LoadMediaKitLibsWindowsVideoPluginCApi(flutter::PluginRegistry* registry);
 void LoadMediaKitVideoPluginCApi(flutter::PluginRegistry* registry);
@@ -26,6 +27,7 @@ void RegisterOptionalPlugins(flutter::FlutterEngine* engine) {
         if (call.method_name() == "rtc") {
           if (!loaded->rtc) {
             LoadFlutterWebRTCPlugin(engine);
+            LoadLiveKitPlugin(engine);
             loaded->rtc = true;
           }
         } else if (call.method_name() == "playback") {

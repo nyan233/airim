@@ -58,8 +58,12 @@ add_subdirectory("runner")
 include(flutter/generated_plugins.cmake)
 
 # The WebRTC sources include UTF-8 text even on a non-UTF-8 Windows locale.
-if(MSVC AND TARGET flutter_webrtc_plugin)
-  target_compile_options(flutter_webrtc_plugin PRIVATE /utf-8)
+if(MSVC)
+  foreach(plugin flutter_webrtc_plugin livekit_client_plugin connectivity_plus_plugin)
+    if(TARGET ${plugin})
+      target_compile_options(${plugin} PRIVATE /utf-8)
+    endif()
+  endforeach()
 endif()
 
 

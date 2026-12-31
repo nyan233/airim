@@ -15,7 +15,7 @@ set_target_properties(airim_shell PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_C
 set(registrant "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${registrant}")
 file(READ "${registrant}" startup_plugins)
-foreach(plugin FlutterWebRTCPlugin MediaKitLibsWindowsVideoPluginCApi MediaKitVideoPluginCApi)
+foreach(plugin FlutterWebRTCPlugin LiveKitPlugin MediaKitLibsWindowsVideoPluginCApi MediaKitVideoPluginCApi)
   string(REGEX MATCH "${plugin}RegisterWithRegistrar[(][^;]+;" call "${startup_plugins}")
   if(NOT call)
     message(FATAL_ERROR "Missing Flutter registration for ${plugin}")
@@ -74,6 +74,7 @@ if(MSVC)
   target_link_libraries(${BINARY_NAME} PRIVATE delayimp)
   target_link_options(${BINARY_NAME} PRIVATE
     /DELAYLOAD:flutter_webrtc_plugin.dll
+    /DELAYLOAD:livekit_client_plugin.dll
     /DELAYLOAD:media_kit_libs_windows_video_plugin.dll
     /DELAYLOAD:media_kit_video_plugin.dll)
 endif()
