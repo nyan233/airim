@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	callpb "github.com/nyan233/airim/client/pb/call"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/nyan233/airim/client/internal/binding"
 	"github.com/nyan233/airim/client/pb"
+	callpb "github.com/nyan233/airim/client/pb/call"
 	user "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
