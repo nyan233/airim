@@ -19,6 +19,24 @@
 | 增加对接外部系统的 HTTP 回调 | PB、生成物、业务服务和 gateway 路径绑定，按需配置 Traefik | 不改变现有 JSON API 和 WSS |
 | 修改域名、路由、入口配置或证书 | 逐台滚动更新 Traefik | 退出的入口实例会断开尚未结束的连接，客户端重连补拉 |
 
+## 域名与局域网 IP 并存
+
+当同一台 gateway 同时服务两个入口时，可用环境变量 `AIRIM_GATEWAY_PUBLIC_ENDPOINTS` 为公网请求指定一组地址。默认关闭。示例配置如下。
+
+```json
+{
+  "hosts": ["im.example.org", "api.example.org"],
+  "lan_mqtt": "wss://192.0.2.1/mqtt",
+  "public_mqtt": "wss://mqtt.example.org/mqtt",
+  "lan_objects": "https://192.0.2.1:9443",
+  "public_objects": "https://objects.example.org"
+}
+```
+
+Traefik 必须向 gateway 保留原始 Host。只有 `hosts` 中的域名会触发转换。登录响应的 `mqtt_url` 与已知的上传、下载、缩略图和头像字段使用公网地址，消息正文、普通链接和原始 HTTP 适配保持原样。LAN 请求沿用 user 和 storage 生成的地址。
+
+对象域代理转发到 S3 时，要把 Host 恢复为签名用的 `lan_objects` 主机和端口，保留方法、原始路径和查询参数。浏览器还需要对应的 CSP 和 CORS。部署后分别检查两个入口的登录、WSS、分片签名、ETag、Range 和跨入口读取。
+
 ## 请求链路
 
 `im` 和 `admin` 两个域名各自有页面和 API 入口。管理域额外提供 Grafana，三个入口都限制来源。对象域和实时消息域各用一条路由。

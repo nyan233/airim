@@ -44,6 +44,8 @@ type gateway struct {
 	limiter        requestLimiter
 	getSession     func(context.Context, string) (*session.Session, error)
 	trustedProxies []netip.Prefix
+
+	publicEndpoints *publicEndpoints
 }
 
 func newGateway(methods string, catalog *catalog, limiter requestLimiter, discover func(context.Context, string) ([]rpc.Node, error), call func(context.Context, string, string, string, []byte) ([]byte, error)) (*gateway, error) {
@@ -256,7 +258,7 @@ func (g *gateway) route(responder *gatewayResponse, r *http.Request, body []byte
 	if g.monitor != nil && service == "admin" && responder.errorCode == 0 {
 		g.monitor.onResponse(responder.header, r, method, response, time.Now())
 	}
-	responder.body = response
+	responder.body = g.publicEndpoints.forHost(r.Host, response)
 }
 
 func (g *gateway) discoverAddress(ctx context.Context, snapshot *catalogSnapshot, service string) (string, error) {

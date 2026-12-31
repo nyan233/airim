@@ -65,6 +65,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	proxy.publicEndpoints, err = parsePublicEndpoints(os.Getenv("AIRIM_GATEWAY_PUBLIC_ENDPOINTS"))
+	if err != nil {
+		return err
+	}
 	if err := proxy.configureHTTP(); err != nil {
 		return err
 	}
