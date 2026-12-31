@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,19 @@ jobs:
           printf 'CC=%s\n' "$(cygpath -w "$gcc_path")" >> "$GITHUB_ENV"
       - run: flutter pub get
         working-directory: client/desktop
+      - name: UDS, SQLite upgrade and background delivery
+        shell: pwsh
+        run: |
+          $bin = Split-Path -Parent (Get-Command flutter).Source
+          $dart = if ($IsWindows) { 'dart.exe' } else { 'dart' }
+          $env:AIRIM_DART = (Resolve-Path "$bin/cache/dart-sdk/bin/$dart").Path
+          & $env:AIRIM_DART --version
+          go -C client test -count=1 -v ./internal/desktop ./internal/binding
+      - name: Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libayatana-appindicator3-dev libmpv-dev
       - run: flutter analyze
         working-directory: client/desktop
       - run: flutter test
@@ -51,6 +64,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./client/desktop/tool/build_windows.ps1
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: bash client/desktop/tool/build_linux.sh
       - name: macOS native ABI
         if: runner.os == 'macOS'
         working-directory: client/desktop
@@ -73,4 +89,5 @@ jobs:
           path: |
             client/desktop/build/macos/Build/Products/Release/*.app
             client/desktop/build/windows/x64/runner/Release/
+            client/desktop/build/linux/x64/release/bundle/
           if-no-files-found: error
