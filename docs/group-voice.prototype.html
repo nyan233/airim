@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirIM · 群语音的三个视角</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172b29;--muted:#607370;--accent:#007554;--hair:#dfebe6;--mint:#d9f6e9;--chat:#f4f7f6;--red:#b73439}
+body{margin:0;color:var(--ink);background:#eef3f1;font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
+main{max-width:1180px;margin:auto;padding:26px 28px 22px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,2vw,30px);letter-spacing:-.03em}h2{font-size:16px}
+button,input{color:inherit;font:inherit}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:none;padding:0 12px;border-radius:11px;cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.94);background-color:#203a3610}button:focus-visible,input:focus-visible{outline:3px solid #099c77;outline-offset:2px}
+.icon{width:21px;height:21px;flex:none;display:inline-block;vertical-align:middle}
+.row,header,.identity,.person,.bar,.composer,.tagline,.head,.scene,.notice,.status{display:flex;align-items:center;gap:10px}
+header,.identity,.head,.bar,.notice,.status,.tagline{justify-content:space-between}
+header{margin-bottom:19px;font-size:13px;color:var(--muted)}
+.logo{color:#076449;font-size:18px;letter-spacing:-.6px}.logo i,.wave{display:grid;place-items:center;border-radius:10px;background:#00815e;color:white;width:32px;height:32px}
+.logo span{border-left:1px solid #ccd9d4;margin-left:4px;padding-left:14px;font-size:14px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.scene{padding:4px;background:#e1eae6;gap:2px;border-radius:14px}
+.scene button{font-size:13px;min-height:38px;color:#455b57;padding:0 15px;white-space:nowrap}
+.scene button[aria-pressed=true],.switch button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 1px 5px #1848391c}
+.reset{padding:0 10px;font-size:13px;color:#476762}.reset .icon{width:16px}
+.switch{display:none}
+.screens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:22px 0 17px}
+.identity{padding:0 4px;margin-bottom:10px;gap:4px}
+.identity small{font-size:12px;color:var(--muted);font-weight:400;margin-left:7px}
+.badge{color:var(--accent);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
+.badge .icon{width:15px;height:15px}.badge.ring{color:#a24d18}
+.device{height:clamp(510px,65vh,622px);position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--chat);border-radius:24px;border:1px solid #d4e1db;box-shadow:0 6px 19px #143d3010}
+.bar{min-height:63px;background:white;padding:0 16px;border-bottom:1px solid var(--hair)}
+.bar .icon{width:19px}.bar span{font-size:12px;font-weight:500;color:var(--muted);margin-left:4px}
+.chat{flex:1;min-height:0;overflow:auto;padding:10px 15px 16px;scrollbar-width:thin}
+.date,.record{display:block;text-align:center;font-size:12px;color:#758481;margin:5px auto 15px}
+.msg{display:flex;margin-bottom:16px;align-items:flex-start;gap:10px}
+.msg.me{flex-direction:row-reverse}.msg .from{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.bubble{background:#fff;padding:9px 12px;border-radius:3px 14px 14px;box-shadow:0 1px 3px #132d2410;max-width:100%;overflow-wrap:anywhere}
+.me .bubble{background:#ccf4e0;border-radius:14px 3px 14px 14px}
+.quote{display:block;font-size:12px;border-left:2px solid #498976;color:#426b60;padding-left:6px;margin-bottom:6px}
+.discuss{background:#fff;color:var(--accent);display:flex;margin:5px 0 0 auto;font-size:13px}
+.av{flex:none;display:inline-grid;place-items:center;border-radius:50%;font-weight:650;width:35px;height:35px;font-size:15px;font-style:normal}
+.a0{background:#c4eddf;color:#115844}.a1{background:#ffe1be;color:#8f5120}.a2{background:#dbddfa;color:#48498a}
+.route{display:block;border-radius:12px;width:206px;max-width:100%;margin-top:6px}
+.composer{padding:11px 16px;color:#778681;min-height:59px;background:white;border-top:1px solid var(--hair)}
+.composer span{background:#f2f5f4;border-radius:10px;flex:1;height:36px;line-height:36px;padding:0 12px;color:#80938c;font-size:13px}
+.composer .action{flex:1;background:#e5f6ee;color:var(--accent)}
+.ongoing{padding:4px 10px;background:#e1f6ed;color:#006448;border-bottom:1px solid #c6ecdd;flex:none}
+.ongoing button{font-size:13px;padding:0 7px}
+.ongoing .row{gap:8px;text-align:left;justify-content:start;flex:1}
+.ongoing small{display:block;font-size:11px;font-weight:400;line-height:1.45}
+.ongoing .join{padding:0 13px;background:white;color:var(--accent);border:1px solid #cce8da}
+.ongoing .leave{color:var(--red)}
+.list{background:white;padding:10px 17px;display:flex;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hair)}
+.list .row{gap:5px;font-size:12px}.list .av{width:26px;height:26px;font-size:12px}
+.shade{position:absolute;inset:0;display:flex;align-items:end;background:#10292250}
+.sheet{border-radius:24px 24px 0 0;padding:20px 20px 23px;background:white;width:100%;text-align:center;box-shadow:0 -4px 24px #17363012}
+.sheet h2{font-size:19px;margin:8px 0 4px}.sheet p{font-size:13px;color:var(--muted)}
+.sheet .topic{font-size:14px;color:var(--ink);padding:11px 8px;background:#f3f7f5;border-radius:10px;margin:15px 0}
+.sheet .av{width:54px;height:54px;font-size:22px}
+.sheet .primary{background:var(--accent);color:white}.sheet .secondary{background:#eef2f0;color:#344d46}
+.actions{display:flex;gap:10px;margin-top:18px}.actions button{flex:1;padding:0 4px}
+.person{font-size:13px;text-align:left;cursor:pointer;margin:16px 0}
+.person .av{width:36px;height:36px;font-size:14px}.person input{width:20px;height:20px;margin-left:auto;accent-color:var(--accent)}
+.person small{display:block;font-size:12px;color:var(--muted)}
+.oncall{position:absolute;inset:0;background:radial-gradient(100% 75% at 50% 34%,#25574e,#112d29);color:#f6fffa;display:flex;flex-direction:column;text-align:center}
+.topline{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;min-height:60px;font-size:15px;padding:0 5px}
+.topline button{padding:0;font-size:12px;color:#c2ddd3}
+.oncall .topic{color:#d4e7df;font-size:13px}
+.oncall .duration{font-size:12px;color:#b7d2c9;font-variant-numeric:tabular-nums;margin-top:7px}
+.people{flex:1;display:flex;align-items:center;justify-content:space-evenly;padding:20px 5px;gap:4px}
+.who .av{width:62px;height:62px;font-size:25px;position:relative;border:2px solid #ffffff45}
+.who b{display:block;margin-top:15px;font-size:14px}
+.who small{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;color:#bdd7ce;margin-top:4px}
+.who small .icon{width:14px;height:14px}
+.people.solo .av{width:94px;height:94px;font-size:36px;box-shadow:0 0 0 16px #98eec411,0 0 0 34px #98eec409}
+.people.solo .who b{margin-top:44px}
+.who.active .av{border-color:#64eabd;box-shadow:0 0 0 5px #73edba28,0 0 0 10px #6fdfb416}
+.who.active small{color:#93f8d0}
+.oncall .hint{font-size:12px;color:#c2ded4;min-height:24px;padding:0 10px}
+.hint button{background:#ffffff17;border:1px solid #ffffff38;color:white}
+.tools{display:flex;justify-content:space-evenly;margin:23px 5px 25px;gap:4px}
+.tools button{flex-direction:column;font-size:12px;gap:8px;padding:0 7px;color:white;font-weight:500}
+.tools i{width:50px;height:50px;background:#ffffff22;border-radius:50%;display:grid;place-items:center}
+.tools .lit i{background:#e3f7ed;color:#094736}.tools .hang i{background:#e45955}
+.tools .icon{width:24px;height:24px}
+.tools button:disabled{opacity:.65;cursor:default}
+.notice{align-items:center;justify-content:flex-start;font-size:13px;color:#3d6056;gap:10px;padding:0 3px}
+.notice .icon{color:#007957;width:18px}
+.record{color:var(--muted);padding-top:8px}.record .icon{width:15px;margin-right:4px}
+.confirm,.confirm p{color:var(--ink)}.confirm .primary{background:var(--red)}.confirm p{margin-top:10px}
+@media(max-width:1030px){
+ main{padding:18px 15px}.screens{gap:13px}.sheet{padding:18px 12px}.chat{padding:8px 11px}.bar{padding:0 12px}.msg{gap:7px}
+}
+@media(max-width:900px){
+ main{max-width:442px;padding:12px 14px 24px}
+ header{margin-bottom:13px}.logo span{font-size:13px}.quiet{display:none}
+ .head{display:block}.head>.row{justify-content:space-between;gap:0;margin-top:14px}
+ .scene{gap:1px;justify-content:space-between;flex:1}.scene button{font-size:12px;min-height:41px;padding:0 10px}
+ .switch{display:flex;margin:14px 0 0;gap:6px}.switch button{flex:1;gap:1px;flex-direction:column;color:#455e55;min-height:50px;border:1px solid #d5e0dc}
+ .switch small{font-size:11px;font-weight:400}.identity{display:none}.screens{display:block;margin:12px 0}
+ .screens article:not(.selected){display:none}.device{height:clamp(489px,64dvh,580px)}.notice{font-size:12px;align-items:start}
+ .reset{font-size:12px;padding:0 7px}.reset .icon{display:none}
+}
+@media(max-width:368px){.scene button{font-size:12px;padding:0 5px}.who .av{width:51px;height:51px}.ongoing button{padding:0 4px}.sheet h2{font-size:17px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="row logo"><i id="brand"></i><strong>AirIM</strong><span>群语音设计</span></div>
+ <span><span class="quiet">交互示例 · </span>不发来电，不采集声音</span>
+</header>
+<div class="head">
+ <div><h1>谁会响铃，谁能加入？</h1><p class="sub">周末骑行群 · 68 位成员，三个视角同步演示</p></div>
+ <div class="row">
+ <nav class="scene" aria-label="载入示例场景">
+  <button data-scene="start">从头发起</button>
+  <button data-scene="invite">定向邀请</button>
+  <button data-scene="dnd">免打扰</button>
+  <button data-scene="live">三人通话</button>
+ </nav>
+ <button class="reset" data-action="reset">重置</button>
+ </div>
+</div>
+<nav class="switch" aria-label="选择查看谁的屏幕"></nav>
+<div class="screens"></div>
+<div class="notice" role="status"></div>
+</main>
+<template id="route">
+<svg class="route" viewBox="0 0 224 110" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="从东门经江边或湖边的两条骑行路线示意图">
+ <rect width="224" height="110" fill="#e0ebdf"/>
+ <path d="M-8 83Q39 81 78 101T236 82V115H-8" fill="#a3d7e2"/>
+ <path d="M-2 22L82-3 97 57 15 70ZM160 87L168 57 218 38 231 74Z" fill="#c3e2bf"/>
+ <path d="M8 -8L32 110M53 -4L73 106M-10 47L115 20 142 -2M-5 70L97 51 156 82 235 49M115 112L161 26 224 9M187 -1L207 106M-4 27L73 12" fill="none" stroke="#fff" stroke-width="4"/>
+ <path d="M116 55C91 40 102 16 122 19S145 1 158 23 142 62 116 55Z" fill="#9dd7e8"/>
+ <g fill="none" stroke-width="3.5" stroke-linecap="round">
+  <path d="M34 64L73 56Q76 96 141 85L179 73 191 46" stroke="#008566"/>
+  <path d="M34 64L47 36 91 26Q139 -8 168 15L191 46" stroke="#df8640" stroke-dasharray="5 5"/>
+ </g>
+ <circle cx="34" cy="64" r="5" fill="#007c5e" stroke="white" stroke-width="2"/>
+ <circle cx="191" cy="46" r="5" fill="#293d46" stroke="white" stroke-width="2"/>
+ <g font-size="10" font-weight="600" text-anchor="middle" fill="#3b5959"><text x="33" y="54">东门</text><text x="113" y="76">江边</text><text x="129" y="41">西湖</text></g>
+</svg>
+</template>
+<script>
+const icons = {
+ wave:'M3 10v4M7.5 6v12M12 2v20M16.5 8v8M21 10v4',
+ back:'M15 5l-7 7 7 7', down:'M5 8l7 7 7-7', dots:'M4 12h.2m7.7 0h.2m7.7 0h.2',
+ reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+ info:'M12 11v5m0-9v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+ mic:'M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 10v1a7 7 0 1 0 14 0v-1M12 18v4',
+ muted:'M3 3l18 18M9.3 3.7A3 3 0 0 1 15 5v5M9 9v2a3 3 0 0 0 4.7 2.5M5 10v1a7 7 0 0 0 11.9 5M19 10v1l-.2 1.8M12 18v4',
+ speaker:'M11 4L5 9H2v6h3l6 5ZM15 9q3 3 0 6m3-9q6 6 0 12',
+ ear:'M5 10a7 7 0 1 1 12 5q-2 2-3 5a4 4 0 0 1-7-2M9 10a3 3 0 0 1 6 0M9 11c0 3 4 2 2 5',
+ end:'M2 14q10-9 20 0l-2 4-5-2 .3-3q-3-1-6.6 0L9 16l-5 2Z',
+ bell:'M4 17h16q-2-3-2-7a6 6 0 1 0-12 0q0 4-2 7m6 3q2 3 4 0M2 8l1-3m19 3-1-3',
+ plus:'M12 6v12m-6-6h12M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+ smile:'M8 10v.1M16 10v.1M8 14q4 5 8 0M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+ listen:'M3 16v-4a9 9 0 0 1 18 0v4M3 14h4v7H5q-2 0-2-2ZM21 14h-4v7h2q2 0 2-2Z'
+}
+const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(name==='dots'?3:1.9)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
+const names = ['林夏','周屿','小满']
+const roles = ['发起人 · 群主','领队 · 联系人','其他群成员']
+const topic = '周六走江边还是绕湖？'
+const route = document.getElementById('route').innerHTML
+const av = i => '<i class="av a'+i+'">'+names[i][1]+'</i>'
+const main = document.querySelector('main')
+const screens = document.querySelector('.screens')
+const tabs = document.querySelector('.switch')
+const notice = document.querySelector('.notice')
+document.getElementById('brand').innerHTML = icon('wave')
+document.querySelector('.reset').innerHTML=icon('reset')+'重置'
+let scene, view, joined, mic, speaker, mini, preview, invite, prompted, leaderLeft, draft, confirmEnd, ended, started, total, note, sent
+const clock = seconds => [Math.floor(seconds/60), seconds%60].map(x=>String(x).padStart(2,'0')).join(':')
+const elapsed = () => started ? Math.max(1,Math.floor((Date.now()-started)/1000)) : 0
+function seed(next){
+ scene=next
+ const all = next==='live'
+ view=next==='invite'||next==='dnd'?1:0
+ draft=next==='start'
+ joined=new Set(all?[0,1,2]:draft?[]:[0])
+ mic=new Set(all?[0]:[])
+ speaker=new Set()
+ mini=new Set()
+ preview=new Set()
+ invite=next==='invite'
+ prompted=!draft
+ confirmEnd=ended=sent=leaderLeft=false
+ started=all?Date.now()-92000:0
+ total=0
+ note=({
+  start:'先看「安静发起」，再勾选周屿。勾选只改变提醒对象，群内可见范围相同。',
+  invite:'试试让周屿选「暂不加入」，小满选「先听听」。周屿仍可从群里加入。',
+  dnd:'周屿开启了群免打扰。即使林夏选择提醒他，他也只会看到群内的语音条。',
+  live:'试试让林夏先离开。其余两人可以继续聊，最后一个人离开才会自动结束。'
+ })[next]
+ render()
+}
+function button(action,label,css=''){
+ return '<button type="button" class="'+css+'" data-action="'+action+'">'+label+'</button>'
+}
+function status(i){
+ if(ended) return total?'通话已结束':'等待已结束'
+ if(joined.has(i))return joined.size===1?'等待群友':mic.has(i)?'已开麦':'只听中'
+ if(!i && draft)return '准备发起'
+ if(i===1 && invite)return '来电邀请'
+ if(i===1 && scene==='dnd')return '免打扰'
+ if(i===1 && prompted && joined.size)return '可稍后加入'
+ return joined.size?'群内可见':'群聊中'
+}
+function msg(i,from,text){
+ const discuss=i===0 && text===topic && !draft && !joined.size && !ended
+ const extra=discuss?button('discuss',icon('wave')+'一起语音聊','discuss'):from===2?route:''
+ return '<div class="msg '+(from===i?'me':'')+'">'+av(from)+'<div>'+(from===i?'':'<span class="from">'+names[from]+'</span>')+'<div class="bubble">'+text+'</div>'+extra+'</div></div>'
+}
+function banner(i){
+ if(!joined.size) return ''
+ const inside=joined.has(i)
+ const line=inside?'返回群语音':joined.size>1?joined.size+' 人正在语音':names[[...joined][0]]+'在等群友'
+ const details=inside?(mic.has(i)?'麦克风已开':'麦克风已关'):(preview.has(i)?'收起名单':'查看成员 · 关麦加入')
+ const title=button(inside?'expand':'preview',icon('wave')+'<span>'+line+'<small>'+details+'</small></span>','row')
+ const buttons=inside?button('mic',mic.has(i)?'静音':'开麦')+button('leave','离开','leave'):button('join','先听听','join')
+ return '<div class="ongoing status">'+title+buttons+'</div>'+(!inside && preview.has(i)?'<div class="list">'+[...joined].map(j=>'<span class="row">'+av(j)+names[j]+'</span>').join('')+'</div>':'')
+}
+function chat(i){
+ const summary=ended && total?'<div class="record">'+icon('wave')+'群语音已结束 · '+clock(total)+'</div>':''
+ const showReply=summary && !i && !sent
+ return '<div class="bar">'+icon('back')+'<b>周末骑行群<span>(68)</span></b>'+icon('dots')+'</div>'+
+ banner(i)+'<div class="chat"><div class="date">今天 18:36</div>'+msg(i,0,topic)+msg(i,1,'江边可能有逆风。')+msg(i,2,'我标了两条路线。')+summary+(sent?msg(i,0,'<span class="quote">林夏 · '+topic+'</span>周六 7:30，东门集合，走江边。'):'')+'</div>'+
+ '<div class="composer">'+(showReply?button('reply','回复原消息 · 发送示例结论','action'):ended&&i===0?button('again','重新发起群语音','action'):icon('smile')+'<span>发送消息</span>'+icon('plus'))+'</div>'
+}
+function sheet(content,css=''){
+ return '<div class="shade"><section class="sheet '+css+'">'+content+'</section></div>'
+}
+function setup(){
+ return sheet('<h2>发起群语音</h2><p>本群成员都能加入，仅提醒选中的人。</p>'+
+ '<div class="topic">'+topic+'</div><label class="person">'+av(1)+'<span>提醒周屿<small>群内联系人 · 免打扰时不响铃</small></span><input type="checkbox" id="choose" '+(prompted?'checked':'')+'></label>'+
+ '<p>默认关闭麦克风，加入后可开麦。</p><div class="actions">'+button('back','取消','secondary')+button('start',prompted?'提醒周屿并发起':'安静发起','primary')+'</div>')
+}
+function incoming(){
+ return sheet(av(0)+'<h2>林夏邀请你加入群语音</h2><p>周末骑行群 · 本群成员都能加入</p><div class="topic">'+topic+'</div><p>在场 · '+[...joined].map(j=>names[j]).join('、')+'</p><p>加入后大家能看到你，麦克风默认关闭。</p><div class="actions">'+button('later','暂不加入','secondary')+button('join',icon('listen')+'先听听','primary')+'</div>')
+}
+function tool(action,symbol,label,css=''){
+ return button(action,'<i>'+icon(symbol)+'</i>'+label,css)
+}
+function call(i){
+ const grid=[...joined].map(j=>'<div class="who '+(mic.has(j)?'active':'')+'">'+av(j)+'<b>'+names[j]+(i===j?'（我）':'')+'</b><small>'+icon(mic.has(j)?'mic':'muted')+(mic.has(j)?'已开麦':'麦克风关')+'</small></div>').join('')
+ const head='<div class="topline">'+button('minimize',icon('down')+'<span>收起</span>')+'<b>周末骑行群</b>'+(i===0?button('end','结束…'):'')+'</div>'
+ const meta='<div class="topic">'+topic+'</div><div class="duration">'+joined.size+' / 50 人 · '+(started?'<span data-time>'+clock(elapsed())+'</span>':'等待群友加入')+'</div>'
+ let hint=joined.size===1?'本群成员可从群聊上方加入':'本群成员都可以加入'
+ if(joined.size>1 && !mic.size)hint='大家都关着麦克风，点「开麦」说话'
+ if(i===0 && !joined.has(1) && !leaderLeft){
+  if(prompted)hint='已邀请周屿，其他群友可自行加入'
+  else hint=button('notify',icon('bell')+'提醒周屿加入')
+ }
+ const tools=tool('mic',mic.has(i)?'mic':'muted',mic.has(i)?'静音':'开麦',mic.has(i)?'lit':'')+tool('output',speaker.has(i)?'speaker':'ear',speaker.has(i)?'扬声器':'听筒',speaker.has(i)?'lit':'')+tool('leave','end','离开','hang')
+ return '<div class="oncall">'+head+meta+'<div class="people '+(joined.size===1?'solo':'')+'">'+grid+'</div><div class="hint">'+hint+'</div><div class="tools">'+tools+'</div></div>'
+}
+function screen(i){
+ const on=joined.has(i) && !mini.has(i)
+ let overlay=''
+ if(i===0 && draft)overlay=setup()
+ if(i===1 && invite)overlay=incoming()
+ if(i===0 && confirmEnd)overlay=sheet('<h2>结束所有人的群语音？</h2><p>如果你只是想自己退出，请取消后点「离开」。</p><div class="actions">'+button('cancel','取消','secondary')+button('finish','全部结束','primary')+'</div>','confirm')
+ const who='<div class="identity"><h2>'+names[i]+'<small>'+roles[i]+'</small></h2><span class="badge '+(i===1&&invite?'ring':'')+'">'+(i===1&&invite?icon('bell'):'')+status(i)+'</span></div>'
+ return '<article aria-label="'+names[i]+'的屏幕" data-index="'+i+'" class="'+(view===i?'selected':'')+'">'+who+'<div class="device"><div style="display:contents" '+(overlay?'inert':'')+'>'+(on?call(i):chat(i))+'</div>'+overlay+'</div></article>'
+}
+function render(){
+ const prev=document.activeElement
+ const previous=prev?.closest('article')
+ const focus=previous && (prev.id==='choose'?'#choose':prev.dataset.action?'[data-action="'+prev.dataset.action+'"]':'')
+ tabs.innerHTML=names.map((name,i)=>'<button data-view="'+i+'" aria-pressed="'+(view===i)+'">'+name+'<small>'+status(i)+'</small></button>').join('')
+ screens.innerHTML=names.map((_,i)=>screen(i)).join('')
+ notice.innerHTML=icon('info')+'<span>'+note+'</span>'
+ main.querySelectorAll('[data-scene]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.scene===scene))
+ if(ended) screens.querySelectorAll('.chat').forEach(el=>el.scrollTop=el.scrollHeight)
+ if(focus){
+  const target=screens.children[previous.dataset.index]
+  const fallback=target.querySelector('.sheet button, .ongoing button, .tools button, .composer button')
+  const preferred=target.querySelector(focus)
+  const next=preferred && !preferred.closest('[inert]')?preferred:fallback
+  next?.focus({preventScroll:true})
+ }else if(prev?.dataset.view)tabs.children[view].focus({preventScroll:true})
+}
+function finish(){
+ total=elapsed()
+ started=0
+ joined.clear()
+ mic.clear()
+ invite=confirmEnd=false
+ ended=true
+ note=total?'整场群语音只留一条时长记录。林夏可以回复原消息，把路线结论发回群里。':'无人加入，不在群里生成未接来电或通话记录。'
+}
+main.addEventListener('change',e=>{
+ if(e.target.id!=='choose')return
+ prompted=e.target.checked
+ note=prompted?'只有周屿会收到一次邀请。小满可以自己加入，开麦前请留意在场名单。':'安静发起不会通知群友。大家打开群聊就能看到语音条。'
+ render()
+})
+main.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const i=Number(b.closest('article')?.dataset.index)
+ if(b.dataset.scene)return seed(b.dataset.scene)
+ if(b.dataset.view!==undefined){view=Number(b.dataset.view);render();return}
+ switch(b.dataset.action){
+  case 'reset':return seed('invite')
+  case 'again':return seed('start')
+  case 'back':
+   draft=prompted=false
+   note='发起已取消。林夏可以从路线问题下的「一起语音聊」再次发起。'
+   break
+  case 'discuss':return seed('start')
+  case 'notify':
+   invite=prompted=true
+   note='语音已在进行中，单独提醒周屿加入。小满没有收到来电。'
+   break
+  case 'start':
+   draft=false
+   joined.add(0)
+   invite=prompted
+   note=invite?'周屿收到了邀请，小满只看见群内语音条。切换视角试试。':'没有人收到来电。周屿和小满都能从群聊里加入。'
+   break
+  case 'later':
+   invite=false
+   note='周屿收起了邀请，群里没有拒接提示。他可以随时从语音条加入。'
+   break
+  case 'join':
+   joined.add(i)
+   preview.delete(i)
+   if(i===1)invite=false
+   if(!started && joined.size>1)started=Date.now()
+   note=names[i]+'已加入。其他人能看到新成员，麦克风仍然关闭。'
+   break
+  case 'preview':
+   if(preview.has(i))preview.delete(i);else preview.add(i)
+   note='查看名单不会接通音频。加入之后才听得到声音。'
+   break
+  case 'mic':
+   if(mic.has(i))mic.delete(i);else mic.add(i)
+   note=names[i]+(mic.has(i)?'已主动开麦。首次开麦时才需要申请麦克风权限。':'已静音，仍可听其他人说话。')
+   break
+  case 'output':
+   if(speaker.has(i))speaker.delete(i);else speaker.add(i)
+   note=names[i]+'切换到'+(speaker.has(i)?'扬声器':'听筒')+'。只影响自己的设备。'
+   break
+  case 'minimize':mini.add(i);note='收起后通话继续。可以在群里看路线，也能随时静音或离开。';break
+  case 'expand':mini.delete(i);note='回到同一通语音，麦克风和音频输出保持原来的选择。';break
+  case 'end':confirmEnd=true;note='林夏是群主，可以结束整场。普通成员只能自己离开。';break
+  case 'cancel':confirmEnd=false;note='通话继续，点「离开」只退出自己。';break
+  case 'finish':finish();break
+  case 'leave':
+   joined.delete(i)
+   mic.delete(i)
+   mini.delete(i)
+   if(i===0)invite=false
+   if(i===1)leaderLeft=true
+   if(joined.size===0)finish()
+   else note=names[i]+'已离开，通话仍在继续。只要有空位，就能再次加入。'
+   break
+  case 'reply':sent=true;note='林夏手动发送了路线结论，群内成员都能在聊天记录中找到它。';break
+ }
+ render()
+})
+setInterval(()=>document.querySelectorAll('[data-time]').forEach(el=>el.textContent=clock(elapsed())),1000)
+seed('invite')
+</script>
+</body>
+</html>
