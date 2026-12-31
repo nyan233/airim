@@ -168,9 +168,9 @@ timeline/GetSettings timeline/SetSettings timeline/GetPeerPermission timeline/Se
 }()
 
 func (s *Store) identity() (int64, *user.AuthResponse, string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.header.OwnerId, s.header.Session, s.header.GatewayEndpoint
+	// Calls must remain available while the SQLite writer is stalled.
+	h := s.published.Load()
+	return h.OwnerId, h.Session, h.GatewayEndpoint
 }
 func localToken(token string) string {
 	if token == "" {

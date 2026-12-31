@@ -210,7 +210,10 @@ func (h *host) show(w *pb.DesktopWindow) error {
 	if u.detaching {
 		u.reopen = true
 	}
-	if !u.ready || u.detaching {
+	if !u.ready || u.detaching || u.control == nil || u.control.ctx.Err() != nil {
+		if u.ready {
+			u.reopen = true
+		}
 		u.pending = w
 		return nil
 	}
@@ -359,7 +362,7 @@ func (h *host) background() {
 func (h *host) uiEvent(m method, v proto.Message) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.ui != nil && h.ui.ready {
+	if h.ui != nil && h.ui.ready && !h.ui.detaching {
 		h.ui.control.event(m, v)
 	}
 }
@@ -383,6 +386,11 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 	switch w.Action {
 	case pb.DesktopWindow_READY:
 		u.ready = true
+		if d := h.current.Load(); d != nil {
+			// Cover a commit or call arriving between the initial read and subscription.
+			p.event(pb.DesktopMethod_RUNTIME_EVENT, &pb.RuntimeEvent{Kind: pb.EventKind_STATE})
+			go func() { d.calls.mu.Lock(); defer d.calls.mu.Unlock(); d.calls.summary() }()
+		}
 		if u.pending != nil && (u.pending.Chat != nil || u.pending.Action != pb.DesktopWindow_SHOW) {
 			p.event(pb.DesktopMethod_WINDOW, u.pending)
 			u.pending = nil
@@ -403,6 +411,7 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 		h.background()
 	case pb.DesktopWindow_RESUME:
 		u.reopen = true
+		h.session = uint64(nonce())
 		fallthrough
 	case pb.DesktopWindow_DETACH:
 		u.detaching = true

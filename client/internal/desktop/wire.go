@@ -84,15 +84,16 @@ type connection struct {
 	role pb.DesktopHello_Role
 	net.Conn
 	// Writes have their own deadline and never run on the runtime event pump.
-	writes sync.Mutex
-	events chan *frame
-	ctx    context.Context
-	stop   context.CancelFunc
+	writes  sync.Mutex
+	events  chan *frame
+	refresh chan struct{}
+	ctx     context.Context
+	stop    context.CancelFunc
 }
 
 func newConnection(ctx context.Context, c net.Conn, s scope, role pb.DesktopHello_Role) *connection {
 	ctx, stop := context.WithCancel(ctx)
-	p := &connection{scope: s, role: role, Conn: c, events: make(chan *frame, 4), ctx: ctx, stop: stop}
+	p := &connection{scope: s, role: role, Conn: c, events: make(chan *frame, 4), refresh: make(chan struct{}, 1), ctx: ctx, stop: stop}
 	context.AfterFunc(ctx, func() { c.Close() })
 	return p
 }
@@ -131,6 +132,14 @@ func (p *connection) event(m method, v proto.Message) {
 	if p == nil || p.ctx.Err() != nil {
 		return
 	}
+	if m == pb.DesktopMethod_RUNTIME_EVENT && len(p.events) >= 2 {
+		// The UI can reconstruct chat changes from its last SQLite revision.
+		select {
+		case p.refresh <- struct{}{}:
+		default:
+		}
+		return
+	}
 	data, err := proto.Marshal(v)
 	if err != nil || len(data) > controlLimit-128 {
 		p.stop()
@@ -152,6 +161,12 @@ func (p *connection) serve(handle handler) {
 			select {
 			case <-p.ctx.Done():
 				return
+			case <-p.refresh:
+				e := p.frame(pb.DesktopFrame_EVENT, 0, pb.DesktopMethod_RUNTIME_EVENT, encode(&pb.RuntimeEvent{Kind: pb.EventKind_STATE}))
+				if p.send(e) != nil {
+					p.stop()
+					return
+				}
 			case e := <-p.events:
 				if p.send(e) != nil {
 					p.stop()

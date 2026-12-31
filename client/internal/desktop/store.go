@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/nyan233/airim/client/core"
@@ -66,6 +67,7 @@ type Store struct {
 	writer     *os.File
 	db         *sql.DB
 	header     *pb.RuntimeState
+	published  atomic.Pointer[pb.RuntimeState]
 	epoch, rev int64
 }
 
@@ -113,6 +115,7 @@ func OpenStore(path, gateway string) (store *Store, err error) {
 	if _, err = s.db.Exec("PRAGMA journal_mode=WAL"); err != nil {
 		return nil, err
 	}
+	s.published.Store(s.header)
 	return s, nil
 }
 
@@ -286,6 +289,7 @@ func (s *Store) exchange(q *pb.StoreRequest) (out *pb.StoreReply, err error) {
 	if !out.Conflict && q.Operation == pb.StoreOperation_STORE_COMMIT {
 		s.rev = out.Revision
 		s.header = header
+		s.published.Store(header)
 	}
 	return out, nil
 }

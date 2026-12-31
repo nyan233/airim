@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"golang.org/x/sys/windows/registry"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,6 +10,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 func privateRoot() (string, error) { return os.UserCacheDir() }
