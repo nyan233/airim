@@ -16,6 +16,8 @@ import '../generated/media/api.pb.dart' as media;
 import '../generated/message/api.pb.dart' as msg;
 import 'client_issue.dart';
 import 'media_cache.dart';
+import 'desktop_cache.dart';
+import 'desktop_core.dart';
 import 'native_core.dart';
 import '../generated/client/storage.pb.dart';
 
@@ -308,6 +310,7 @@ class MediaTransfers {
   final Future<Directory> Function() directory;
   final Map<(_Owner, Int64, String, Int64, String), Future<File>> _downloads =
       {};
+  bool get downloading => _downloads.isNotEmpty;
   final bool Function()? active;
   MediaTransfers(this.core, this.state, this.directory, {this.active});
   static const chunkSize = 192 * 1024;
@@ -341,6 +344,27 @@ class MediaTransfers {
         );
       }
       final target = await _cacheFile(a, task._owner);
+      if (storage.desktop case final d?) {
+        final original = await d.publish(
+          target,
+          'image',
+          size,
+          digest,
+          source.openRead(),
+          () {
+            if (!storage.canWrite(CacheKind.image, revision)) {
+              throw ClientIssue.downloadIncomplete;
+            }
+          },
+        );
+        await a.remember(storage, CacheKind.image, revision, digest: digest);
+        return (
+          attachment: a,
+          original: original,
+          bytes: null,
+          revision: revision,
+        );
+      }
       await target.parent.create(recursive: true);
       final part = File('${target.path}.${newMessageId()}.part');
       try {
@@ -397,6 +421,9 @@ class MediaTransfers {
             identical(_cache, handle) &&
             owner == _owner &&
             (active?.call() ?? true),
+        desktop: core is DesktopCore
+            ? DesktopCache(core as DesktopCore, scope)
+            : null,
         avatarGateway:
             owner.$1.isNotEmpty && owner.$2 > Int64.ZERO && owner.$3.isNotEmpty
             ? owner.$1
@@ -1129,6 +1156,34 @@ class MediaTransfers {
         await a.remember(storage, category, revision, digest: asset.fileSha256);
         checkOwner();
         return file;
+      }
+      if (storage.desktop case final d?) {
+        final chat = _targets[req];
+        if (chat == null) throw ClientIssue.chatClosed;
+        final saved = await d.publish(
+          file,
+          category.name,
+          a.size,
+          asset.fileSha256,
+          Stream.fromIterable(
+            Iterable.generate(
+              chunks,
+              (i) => media.DownloadChunkRequest(
+                sessionToken: req.sessionToken,
+                resource: req,
+                index: Int64(i),
+              ).writeToBuffer(),
+            ),
+          ),
+          checkOwner,
+          chat: chat,
+          message: req.msgId,
+          progress: progress,
+        );
+        checkOwner();
+        await _checkMessage(req, entry);
+        await a.remember(storage, category, revision, digest: asset.fileSha256);
+        return saved;
       }
       await file.parent.create(recursive: true);
     } else {

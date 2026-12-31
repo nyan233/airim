@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 
 import '../storage/avatar_store.dart';
 import 'client_issue.dart';
+import 'desktop_cache.dart';
+import '../generated/client/desktop_ipc.pb.dart';
 import 'image_repository.dart';
 
 enum CacheKind { image, thumbnail, audio, video, file, avatar }
@@ -19,12 +21,14 @@ class MediaCache extends ChangeNotifier {
   final Future<Directory> Function() _support;
   final bool Function() _current;
   final String scope;
+  final DesktopCache? desktop;
   late final ImageRepository? images;
   int avatarDiskBytes = 0;
   MediaCache(
     this._support,
     this.scope,
     this._current, {
+    this.desktop,
     String? avatarGateway,
     String objectOrigin = '',
   }) {
@@ -34,7 +38,9 @@ class MediaCache extends ChangeNotifier {
     images = avatarGateway == null
         ? null
         : ImageRepository(
-            AvatarStore(_directory),
+            desktop == null
+                ? AvatarStore(_directory)
+                : DesktopAvatars(desktop!),
             avatarGateway,
             objectOrigin: objectOrigin,
           );
@@ -74,13 +80,17 @@ class MediaCache extends ChangeNotifier {
   }
 
   Future<File> original(String id, String ext, CacheKind kind) async {
-    final dir = await _directory();
     if (!RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(ext) ||
         !RegExp(r'^a_[a-f0-9]{32}$').hasMatch(id) ||
         kind == CacheKind.thumbnail ||
         kind == CacheKind.avatar) {
       throw ClientIssue.invalidMetadata;
     }
+    if (desktop case final d?) {
+      _check();
+      return (await d.probe('$id.${kind.name}$ext', kind.name))!;
+    }
+    final dir = await _directory();
     // Existing downloads have no kind suffix. Reuse them without a copy.
     final legacy = File(p.join(dir.path, '$id$ext'));
     if (await FileSystemEntity.type(legacy.path, followLinks: false) ==
@@ -141,6 +151,22 @@ class MediaCache extends ChangeNotifier {
       result[CacheKind.avatar] = await repo.usage();
       avatarDiskBytes = await repo.store.diskBytes();
     }
+    if (desktop case final d?) {
+      final r = await d.ask(
+        DesktopMedia_Action.USAGE,
+        CacheKind.values
+            .where((k) => k != CacheKind.avatar)
+            .map((k) => MediaFile(kind: k.name)),
+      );
+      for (final f in r.files) {
+        result[CacheKind.values.byName(f.kind)] = (
+          count: f.count.toInt(),
+          bytes: f.size.toInt(),
+        );
+      }
+      _check();
+      return result;
+    }
     await for (final (file, kind) in _entries()) {
       final stat = await file.stat();
       if (stat.type != FileSystemEntityType.file) continue;
@@ -175,6 +201,15 @@ class MediaCache extends ChangeNotifier {
         }
         _check();
         if (cleared.length == 1) return failed;
+      }
+      if (desktop case final d?) {
+        final r = await d.ask(
+          DesktopMedia_Action.CLEAR,
+          cleared
+              .where((k) => k != CacheKind.avatar)
+              .map((k) => MediaFile(kind: k.name)),
+        );
+        return failed + r.files.fold<int>(0, (n, f) => n + f.count.toInt());
       }
       // A rename already submitted to the OS can finish after invalidation.
       // Wait for just those operations, never for network transfers.
@@ -240,6 +275,7 @@ class MediaCache extends ChangeNotifier {
   }
 
   Future<File?> legacy(String id) async {
+    if (desktop case final d?) return d.probe(id, "file");
     final files = await (_legacy ??= _indexLegacy());
     _check();
     final file = files[id];
@@ -254,6 +290,7 @@ class MediaCache extends ChangeNotifier {
   Future<File> _infoFile(String id, CacheKind kind) async {
     final name = 'info-$id.${kind.name}.pb';
     if (!_info.hasMatch(name)) throw ClientIssue.invalidMetadata;
+    if (desktop case final d?) return (await d.probe(name, kind.name))!;
     return File(p.join((await _directory()).path, name));
   }
 
@@ -278,8 +315,12 @@ class MediaCache extends ChangeNotifier {
     await _save(file, bytes, kind, revision);
   }
 
-  Future<File> _thumbnail(String url) async =>
-      File(p.join((await _directory()).path, thumbnailName(url)));
+  Future<File> _thumbnail(String url) async {
+    if (desktop case final d?) {
+      return (await d.probe(thumbnailName(url), "thumbnail"))!;
+    }
+    return File(p.join((await _directory()).path, thumbnailName(url)));
+  }
 
   Future<Uint8List?> readThumbnail(String url) async {
     final file = await _thumbnail(url);
@@ -307,6 +348,14 @@ class MediaCache extends ChangeNotifier {
     CacheKind kind,
     int revision,
   ) async {
+    if (desktop case final d?) {
+      if (canWrite(kind, revision)) {
+        await d.ask(DesktopMedia_Action.PUT, [
+          MediaFile(kind: kind.name, key: p.basename(file.path)),
+        ], data: data);
+      }
+      return;
+    }
     await file.parent.create(recursive: true);
     final part = File(
       '${file.path}.${DateTime.now().microsecondsSinceEpoch}.part',

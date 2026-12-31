@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/image_repository.dart';
+import '../core/desktop_cache.dart';
 import 'proxy_scope.dart';
 
 typedef AvatarKey = ({Object version, int edge, bool only});
@@ -60,6 +61,29 @@ class AvatarImage extends ImageProvider<AvatarKey> {
     if (bytes == null || !repository.current(source)) {
       throw StateError('No avatar available');
     }
+    if (repository.store is! DesktopAvatars) return _decode(decode, bytes);
+    final slot = _next++ % 2;
+    final before = _decoding[slot];
+    final done = Completer<void>();
+    _decoding[slot] = done.future;
+    try {
+      await before;
+      if (!repository.current(source)) throw StateError('Expired avatar');
+      final codec = await _decode(decode, bytes);
+      if (!repository.current(source)) {
+        codec.dispose();
+        throw StateError('Expired avatar');
+      }
+      return codec;
+    } finally {
+      done.complete();
+    }
+  }
+
+  static final _decoding = List.filled(2, Future<void>.value());
+  static int _next = 0;
+
+  Future<ui.Codec> _decode(ImageDecoderCallback decode, Uint8List bytes) async {
     final edge = key.edge;
     repository.stats.decodes++;
     return decode(
