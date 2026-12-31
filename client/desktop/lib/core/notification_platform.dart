@@ -14,6 +14,10 @@ class NotificationPlatform {
   final Directory support;
   NotificationPlatform(this.support);
   bool get isAndroid => Platform.isAndroid;
+  bool get hosted =>
+      !isAndroid &&
+      !Platform.isIOS &&
+      Platform.environment['AIRIM_CHILD'] == '1';
   bool ready = false;
   bool allowed = false;
   bool? batteryExempt;
@@ -37,6 +41,11 @@ class NotificationPlatform {
     AppLocalizations l,
     void Function(String? payload) open,
   ) async {
+    if (hosted) {
+      ready = true;
+      await permissions();
+      return;
+    }
     const apple = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestSoundPermission: false,
@@ -99,6 +108,10 @@ class NotificationPlatform {
 
   Future<void> permissions({bool request = false}) async {
     if (!ready) return;
+    if (hosted && !Platform.isWindows) {
+      allowed = true;
+      return;
+    }
     if (isAndroid) {
       if (request) await _android?.requestNotificationsPermission();
       allowed = await _android?.areNotificationsEnabled() == true;
@@ -170,7 +183,7 @@ class NotificationPlatform {
   bool canShow(Notice n) => canShowKind(n.kind);
 
   Future<List<ActiveNotification>> active() async =>
-      ready ? _plugin.getActiveNotifications() : const [];
+      ready && !hosted ? _plugin.getActiveNotifications() : const [];
 
   bool matches(ActiveNotification a, Notice n) =>
       Platform.isAndroid ? a.tag == n.ref : a.id == n.id || a.groupKey == n.ref;
@@ -183,6 +196,7 @@ class NotificationPlatform {
 
   Future<void> clear(Notice n) async {
     if (!ready) return;
+    if (hosted) return;
     await _plugin.cancel(id: Platform.isAndroid ? 0 : n.id, tag: n.ref);
     await _clearRemote(n);
     if (!Platform.isAndroid) {
@@ -192,6 +206,7 @@ class NotificationPlatform {
   }
 
   Future<void> clearAll() async {
+    if (hosted) return;
     if (ready) await _plugin.cancelAll();
     if (!Platform.isAndroid && await _icons.exists()) {
       await for (final file in _icons.list(followLinks: false)) {
@@ -212,7 +227,7 @@ class NotificationPlatform {
     bool silent = false,
     Uint8List? avatar,
   }) async {
-    if (!canShow(n)) return;
+    if (!canShow(n) || hosted) return;
     if (isAndroid) {
       await _channel.invokeMethod<void>('show', {
         'target': target,

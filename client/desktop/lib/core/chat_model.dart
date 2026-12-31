@@ -25,6 +25,7 @@ import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
 import 'call_settings.dart';
 import 'calls.dart';
+import 'desktop_core.dart';
 import 'client_issue.dart';
 import 'failed_messages.dart';
 import 'image_repository.dart';
@@ -97,7 +98,14 @@ class ChatModel extends ChangeNotifier {
   Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
   user.ChatDefaults? chatDefaults;
-  late final Timer _autoTimer;
+  Timer? _autoTimer;
+  bool Function()? hasDraft;
+  bool get holdWindow =>
+      busy ||
+      profileDraft != null ||
+      hasDraft?.call() == true ||
+      outbox.items.isNotEmpty ||
+      media.downloading;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
   // Keep only edited text for the lifetime of this login. It never goes
@@ -222,9 +230,11 @@ class ChatModel extends ChangeNotifier {
       active: () => !disposed,
     );
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
-    _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (loggedIn && inForeground) unawaited(sync());
-    });
+    if (core is! DesktopCore) {
+      _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (loggedIn && inForeground) unawaited(sync());
+      });
+    }
     _events = core.events.listen((event) {
       if (event.kind == EventKind.SEND_FAILED &&
           event.hasSend() &&
@@ -1579,13 +1589,17 @@ class ChatModel extends ChangeNotifier {
     }
     if (!active) unawaited(images?.flush());
     invalidateTimeline();
+    final viewGeneration = _windows?.generation;
     await core.invoke(
       'runtime/SetRealtimeMode',
       RuntimeRealtimeMode(mode: mode),
     );
     if (disposed || _mode != mode) return;
     if (active && loggedIn) {
-      if (paged && _windows!.window == null && this.active != null) {
+      if (paged &&
+          _windows!.window == null &&
+          this.active != null &&
+          (core is! DesktopCore || _windows.generation == viewGeneration)) {
         await select(this.active!, markAsRead: false);
       }
       calls.networkChanged();
@@ -1596,11 +1610,11 @@ class ChatModel extends ChangeNotifier {
   Future<void> shutdown() async {
     outbox.reset();
     disposed = true;
-    _autoTimer.cancel();
+    _autoTimer?.cancel();
     _refreshTimer?.cancel();
     await media.closeCache();
     await _events.cancel();
-    await calls.leave();
+    if (core is! DesktopCore) await calls.leave();
     calls.dispose();
     await core.close();
   }
@@ -1609,7 +1623,7 @@ class ChatModel extends ChangeNotifier {
   void dispose() {
     outbox.reset();
     disposed = true;
-    _autoTimer.cancel();
+    _autoTimer?.cancel();
     _refreshTimer?.cancel();
     unawaited(media.closeCache());
     unawaited(_events.cancel());

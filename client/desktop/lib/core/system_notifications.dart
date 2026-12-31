@@ -88,6 +88,8 @@ class SystemNotifications {
     }
   }
 
+  void openFromHost(ConversationState chat) =>
+      _navigate?.call(NoticeKind.chat, chat);
   void connect(OpenNotice open) {
     _navigate = open;
     _whenReady();

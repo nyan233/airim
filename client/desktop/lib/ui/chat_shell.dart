@@ -76,6 +76,7 @@ class _ChatShellState extends State<_DesktopChatShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    m.hasDraft = () => drafts.values.any((v) => v.text.isNotEmpty);
     m.addListener(markVisible);
     m.notifications?.connect(openNotice);
     m.notifications?.visible = noticeVisible;
@@ -149,6 +150,7 @@ class _ChatShellState extends State<_DesktopChatShell>
     for (final draft in drafts.values) {
       draft.dispose();
     }
+    m.hasDraft = null;
     m.removeListener(markVisible);
     m.notifications?.disconnect(openNotice);
     if (m.notifications?.visible == noticeVisible) {
