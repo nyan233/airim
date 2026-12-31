@@ -12,6 +12,7 @@ String nativeLibraryPath({String? desktopOverride}) {
   if (Platform.isMacOS) {
     return p.join(executable.parent.path, 'Frameworks', 'libairim.dylib');
   }
+  if (Platform.isLinux) return p.join(executable.path, 'lib', 'libairim.so');
   return p.join(executable.path, 'airim.dll');
 }
 
