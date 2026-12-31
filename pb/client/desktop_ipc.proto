@@ -42,6 +42,38 @@ enum DesktopMethod {
   CALL = 7;
   CACHE = 8;
   CALL_EVENT = 9;
+  PRIVATE_STORAGE = 10; // DesktopPrivate, only on authenticated chat DATA
+}
+
+// Same local tables as the pre-paging desktop host. A request never supplies
+// a database name, SQL, a device secret or a decrypted attachment key.
+message DesktopPrivate {
+  enum Operation {
+    UNKNOWN = 0;
+    READ_BODIES = 1;
+    OPEN_BODY = 2;
+    READ_RECORD = 3;
+    WRITE_RECORD = 4;
+    FIND_SEAL = 5;
+    FORGET_SEAL = 6;
+  }
+  Operation operation = 1;
+  string scope = 2;
+  int64 peer = 3;
+  repeated DesktopPrivateRow rows = 4;
+  string name = 5;
+  optional bytes value = 6;
+  string input_hash = 7;
+  bool updated = 8;
+}
+
+message DesktopPrivateRow {
+  int64 id = 1;
+  int64 sender = 2;
+  int64 revoked = 3;
+  bytes envelope = 4;
+  optional string plaintext = 5;
+  bytes protected_media_key = 6;
 }
 
 message DesktopHello {
