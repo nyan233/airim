@@ -138,6 +138,12 @@ func (h *host) handle(ctx context.Context, p *connection, f *frame) (proto.Messa
 			return nil, err
 		}
 		return d.calls.command(ctx, p, v)
+	case pb.DesktopMethod_PRIVATE_STORAGE:
+		v := new(pb.DesktopPrivate)
+		if err := proto.Unmarshal(f.Payload, v); err != nil {
+			return nil, err
+		}
+		return d.store.private(v)
 	case pb.DesktopMethod_CACHE:
 		v := new(pb.DesktopMedia)
 		if err := proto.Unmarshal(f.Payload, v); err != nil {

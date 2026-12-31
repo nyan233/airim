@@ -75,6 +75,7 @@ func (t transaction) revoke(id int64, c *pb.ConversationState, mid, at int64, re
 	if at <= 0 || mid < max(1, c.FirstVisibleMsgId) {
 		return
 	}
+	t.revokePrivate(c.PeerId, mid, at)
 	t.exec("INSERT OR IGNORE INTO revoked_message VALUES(?,?,?)", id, mid, at)
 	t.exec("DELETE FROM message_block WHERE chat_id=? AND msg_id=?", id, mid)
 	for i, v := range c.PendingStreamIds {
@@ -116,6 +117,7 @@ func (t transaction) put(id int64, c *pb.ConversationState, e *m.Entry, received
 		e.Content = nil
 		t.revoke(id, c, mid, e.RevokedAtMs, false)
 	}
+	t.stagePrivate(c.PeerId, e)
 	mine := e.SenderId == t.owner
 	unread := received && !mine && e.RevokedAtMs == 0 && mid > c.OwnRead.GetReadThrough()
 	for _, span := range c.OwnRead.GetExtra() {

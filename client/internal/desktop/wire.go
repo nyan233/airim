@@ -243,7 +243,7 @@ func allowed(r pb.DesktopHello_Role, m method) bool {
 	case pb.DesktopHello_CONTROL:
 		return m == pb.DesktopMethod_ATTACH || m == pb.DesktopMethod_WINDOW || m == pb.DesktopMethod_CALL
 	case pb.DesktopHello_DATA:
-		return m == pb.DesktopMethod_PAGE || m == pb.DesktopMethod_INVOKE || m == pb.DesktopMethod_CACHE
+		return m == pb.DesktopMethod_PAGE || m == pb.DesktopMethod_INVOKE || m == pb.DesktopMethod_CACHE || m == pb.DesktopMethod_PRIVATE_STORAGE
 	case pb.DesktopHello_CALL_CONTROL:
 		return m == pb.DesktopMethod_CALL || m == pb.DesktopMethod_INVOKE || m == pb.DesktopMethod_WINDOW
 	}

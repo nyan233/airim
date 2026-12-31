@@ -115,6 +115,9 @@ func OpenStore(path, gateway string) (store *Store, err error) {
 	if _, err = s.db.Exec("PRAGMA journal_mode=WAL"); err != nil {
 		return nil, err
 	}
+	if _, err = s.db.Exec(privateSchema); err != nil {
+		return nil, err
+	}
 	s.published.Store(s.header)
 	return s, nil
 }
@@ -153,8 +156,8 @@ func decode[T proto.Message](b []byte, m T) T { must(proto.Unmarshal(b, m)); ret
 
 type transaction struct {
 	*sql.Tx
-	owner, rev int64
-	gateway    string
+	owner, rev     int64
+	gateway, vault string
 }
 
 func (t transaction) exec(query string, args ...any) sql.Result {
@@ -193,7 +196,7 @@ func (s *Store) transact(fn func(transaction)) (err error) {
 			}
 		}
 	}()
-	fn(transaction{tx, s.header.OwnerId, s.rev, s.header.GatewayEndpoint})
+	fn(transaction{tx, s.header.OwnerId, s.rev, s.header.GatewayEndpoint, vaultScope(s.header)})
 	return tx.Commit()
 }
 
@@ -279,6 +282,7 @@ func (s *Store) exchange(q *pb.StoreRequest) (out *pb.StoreReply, err error) {
 			}
 			t.exec("UPDATE local_device SET header=? WHERE id=1", encode(h))
 		}
+		t.vault = vaultScope(header)
 		t.apply(q, out)
 		t.exec("DELETE FROM local_change WHERE rev<=?", t.rev-512)
 		t.exec("UPDATE local_device SET rev=?,epoch=?,tx=?,digest=?,reply=? WHERE id=1", t.rev, s.epoch, q.TxId, hash, encode(out))
