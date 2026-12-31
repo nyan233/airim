@@ -1,6 +1,6 @@
 # AirIM 轻量托盘进程设计
 
-**已确定的首版设计**　桌面端采用常驻 Go 宿主（Core）、聊天界面进程（UI）和按需启动的独立通话进程（Call Process）。Windows、macOS 和 Linux 统一使用 UDS + Protobuf。媒体缓存和文件存储统一归 Core，UI 并发只读、按需解码和展示，不引入独立的 Media Worker。本文以 `codex/desktop-memory` 的 `3242f58` 和后续隔离实验为依据，尚未接入正式客户端。Windows x64 先落地，不改服务端或移动端。
+**已确定的首版设计**　桌面端采用常驻 Go 宿主（Core）、聊天界面进程（UI）和按需启动的独立通话进程（Call Process）。Windows、macOS 和 Linux 统一使用 UDS + Protobuf。媒体缓存和文件存储统一归 Core，UI 并发只读、按需解码和展示，不引入独立的 Media Worker。设计依据为 `codex/desktop-memory` 的 `3242f58` 和后续隔离实验。已接入桌面打包流程，[第 10 节](#10-实现与验证记录)列出当前实现、Windows 实测范围和剩余差异。服务端及移动端继续沿用原流程。
 
 **三种角色，只有 Core 常驻。** 以下“UI”专指聊天进程。通话有自己的窗口、控制连接、权限和 WebRTC 实例。接听不必打开聊天页，通话期间聊天 UI 可以释放，挂断后 Call Process 退出。无聊天窗口且无通话时，进程树只剩 Core。
 
@@ -17,7 +17,7 @@
 | 挂断、通话终止 | 收敛终态，通知仍在线的 UI | 无需为收尾启动 | 释放设备、轨道与渲染器并退出 |
 | 选择退出 AirIM、注销或切账号 | 完成旧身份的通话和传输收尾，撤销授权，按退出方式关闭或清理旧账号存储 | 取消读取、关闭文件并清空对应解码缓存 | 停止采集并退出 |
 
-**100 MB 目标只适用于深度休眠。** UI 与 Call Process 均退出后，按整组常驻进程工作集小于 100,000,000 字节（约 95.37 MiB）验收。通话期间及关窗宽限期另报全进程开销。目标尚未实测。
+**100 MB 目标只适用于深度休眠。** UI 与 Call Process 均退出后，按整组常驻进程工作集小于 100,000,000 字节（约 95.37 MiB）验收。通话期间及关窗宽限期另报全进程开销。第 10 节给出了本机短时测量，长时间联网验收仍待完成。
 
 ## 1. 为什么要单独起进程
 
@@ -295,7 +295,7 @@ Go 使用 `net.Listen("unix", path)`。Dart 使用 `Socket.connect(InternetAddre
 
 ### 5.3 帧格式与流控
 
-每帧由 **4 字节无符号大端长度 N + N 字节 DesktopFrame** 组成。N 不包含前缀。逐段读满前缀和帧体，一次读取中可能含多帧。单连接只有一个串行写入者，保证短写补齐且不同请求的帧不交错。下面是拟放入 `pb/client/desktop_ipc.proto` 的本地消息草案，尚未加入生成流程。
+每帧由 **4 字节无符号大端长度 N + N 字节 DesktopFrame** 组成。N 不包含前缀。逐段读满前缀和帧体，一次读取中可能含多帧。单连接只有一个串行写入者，保证短写补齐且不同请求的帧不交错。下面保留设计草案。实际 [desktop_ipc.proto](../pb/client/desktop_ipc.proto) 使用枚举方法号，增加了大对象续帧字段 `more`，由现有 Go 与 Dart 脚本生成。
 
 ```proto
 message DesktopFrame {
@@ -507,7 +507,7 @@ sequenceDiagram
 
 在本机 Windows x64 上，用 Go 1.27.4 和 Dart 3.14.3 从第 5.3 节的同一份草案生成临时绑定，Go 监听、Dart AOT 客户端连续建立三次独立连接。每次发送两个请求，服务端逆序回包。核对大于 2⁵³ 的请求号、中文负载、512 KiB 数据、拆开的长度前缀和连续帧。另用三个连接验证 Go 端拒绝零长度、超过 1 MiB 的声明和截断帧。
 
-这次只验证了流式分帧与 PB 互通。尚未实现正式 UI 握手、跨账号隔离、系统激活或完整业务传输，也未验证 macOS 和 Linux。实现时将上述用例固化为三平台测试，不能把一次本机验证当作跨平台验收。
+这次早期实验只验证了流式分帧与 PB 互通。后续正式宿主验证见第 10 节。
 
 ## 9. 落地顺序与回退
 
@@ -521,4 +521,61 @@ sequenceDiagram
 
 **回退必须串行。** 用本机开关选择三角色方案或原有单进程宿主。启动失败时，确认旧宿主、子进程、网络和写锁均已释放后，才能进入兼容 v2 的单进程模式。升级时停止新激活，先处理进行中的通话和文件任务，再成套替换宿主、聊天与通话入口，恢复通知注册。回退不恢复过期的 `legacy_device_state`，不自动降级到仅支持快照的版本。宿主崩溃时只有聊天 UI 可尝试一次受控重启，通话进程应先停采集并退出。没有 UI 和外部启动者时，下次用户启动恢复，不承诺崩溃期间继续在线。
 
-**平台范围。** Windows、macOS、Linux 统一使用 UDS + Protobuf，Windows 先验证整条用户路径。macOS 另验菜单栏、应用激活、通知权限、钥匙串和签名。Linux 现有关闭行为为退出，需先确认桌面托盘和通知能力。Android、iOS 继续沿用[现有移动端生命周期](SYSTEM_NOTIFICATIONS.md#51-界面与连接)，本设计不增加移动后台常驻服务。Web 和 TUI 保持不变。
+**平台范围。** Windows、macOS、Linux 统一使用 UDS + Protobuf，Windows 先验证整条用户路径。macOS 另验菜单栏、应用激活、通知权限、钥匙串和签名。Linux 会先确认托盘能力，缺少 StatusNotifierWatcher 时关窗退出。Android、iOS 继续沿用[现有移动端生命周期](SYSTEM_NOTIFICATIONS.md#51-界面与连接)，本设计不增加移动后台常驻服务。Web 和 TUI 保持不变。
+
+## 10. 实现与验证记录
+
+### 10.1 当前交付边界
+
+- [Go 宿主](../client/cmd/airim-desktop/main.go)用独占实例锁、每次启动随机的文件系统套接字和一次性引导材料启动子进程。重复启动只请求激活。CONTROL 和 DATA 属于同一聊天窗口，CALL_CONTROL 单独授权。引导走子进程的继承管道，业务走 UDS。Go 校验方法和本地会话引用，为请求补入网关凭据。
+- [Flutter 入口](../client/desktop/lib/main.dart)首启提供应用支持目录、代理、构建时解析配置和账号槽。已存在的 v2 库直接交给 [Go](../client/internal/desktop/store.go)。需要建库或升级时先释放写锁，调用原有离线迁移器，成功后 Go 重新加锁、检查版本及网关，再启动 Runtime。UI 退出不停止订阅。普通关窗默认隐藏 5 分钟，`AIRIM_TRAY_MODE=memory` 改为 15 秒，`instant` 一直保留。未交付的发件箱任务、草稿、资料编辑和弹窗等会延后退出。重新激活时仅恢复当前设备相同入群代次的会话。
+- [媒体管理](../client/internal/desktop/media.go)沿用账号作用域和旧资源名称。旧头像 BLOB 按需校验后发布为独立文件，事务提交才移除对应 BLOB。过期以最后展示时间为准。普通附件按请求分块下载，Core 校验、写入和发布，UI 直接并发读文件。UI 仍负责协调在途发送、传输进度和私密内容，未交接的任务会保留窗口进程。首版没有实现所有传输脱离 UI 后按任务 ID 续传。单进程回退能打开 v2 消息库，已转成文件的头像可能需要重新获取。
+- [后台提醒](../client/internal/desktop/alerts.go)在持久化后检查未读、静音、屏蔽和暂停设置。Windows 由 [Win32 适配器](../client/desktop/windows/runner/desktop_shell.cpp)管理系统托盘、Toast 和来电卡片。后台消息使用通用文案。提醒目标只在本代宿主内有效。测试使用独立数据根，不修改已安装应用的 COM 注册。
+- [来电控制](../client/internal/desktop/calls.go)独立消费 MQTT 通话事件，核对状态、响铃、处理取消和抢接。只有已就绪的[通话窗口](../client/desktop/lib/ui/call_process.dart)可以收到本次授权。WebRTC、轨道和协商留在通话进程。已接管通话的同步节拍仍由媒体控制器报告，宿主校验当前呼叫、代次及操作后执行。没有 UI 时不会代报媒体存活。
+- 平台打包入口见[桌面说明](../client/desktop/README.md)。移动端继续使用 FFI 和 Dart SQLite 宿主。完整退出后设置 `AIRIM_SINGLE_PROCESS=1` 可串行回退。宿主异常退出会断开两种子进程，用户下次启动重新恢复，不自动重拨或接听。
+
+### 10.2 Windows x64 本机实测
+
+Windows Release，Dart 3.14.3、Go 1.27.4。使用[专用入口](../client/desktop/tool/desktop_tray_benchmark.dart)加载真实聊天页和 UDS 适配器。三个独立临时目录，分别核对 SQLite v2 中的行数、会话数和每会话条数。网关指向本机未使用端口，合成会话没有有效联网凭据。后台工作集按进程合计，1 MB = 1,000,000 字节。三次测量的时间段部分重叠，属于本机短测。
+
+| 数据来源 | 切到深度后台后采样 | 工作集 P50 / P95 / 峰值 | 私有提交 P95 |
+| --- | ---: | ---: | ---: |
+| v2，20 × 5,000，先热恢复 100 次 | 120 秒 | 35.40 / 35.43 / 35.43 MB | 62.20 MB |
+| v2，1,000 × 100 | 190 秒 | 30.81 / 31.91 / 31.96 MB | 59.79 MB |
+| 旧 SQLite 快照，20 × 5,000，首启升级 | 140 秒 | 29.97 / 30.58 / 30.58 MB | 58.60 MB |
+
+三轮均采用 15 秒宽限期，关窗至聊天进程退出中位数 15.21 秒。先确认没有剩余子进程，30 秒后开始每秒采样，450 个样本全部低于 100 MB。未裁剪工作集。热恢复循环中，窗口可见时整组工作集中位数 255.1 MB，隐藏约 220 毫秒时为 252.0 MB。保留 Flutter 引擎的这段时间仍有显著开销。
+
+另以默认 5 分钟策略启动 20 × 5,000 组，关窗后前 291 个每秒样本的整组工作集中位数为 242.04 MB。聊天进程在 300.21 秒时退出，再等 30 秒后记录 30 个单宿主样本，期末为 30.56 MB。该轮冷恢复耗时 1,101 ms，未混入下表。
+
+| 测量项 | 样本数 | P50 | P95 |
+| --- | ---: | ---: | ---: |
+| 热恢复至聊天帧渲染完成 | 100 | 30.5 ms | 44.8 ms |
+| 热恢复后主动切换会话至渲染完成 | 100 | 25.4 ms | 29.4 ms |
+| 冷恢复至聊天帧渲染完成 | 15 | 1,072 ms | 1,419 ms |
+
+[采样脚本](../client/desktop/tool/measure_desktop_tray.ps1)向本次宿主托盘窗口投递点击回调，结束时间取有正文的聊天页对应 Flutter 帧的 `rasterFinishWallTime`。切换通过模型选择下一会话。未包含物理鼠标、键盘输入法、屏幕呈现和真实网络延迟。P95 按向上取整的秩计算，冷恢复只有 15 次，P95 等于这批样本的最大值。预跑中曾出现恢复和测试换页竞争，修正后重新测量，表中仅使用修正后同一构建的完整轮次。
+
+### 10.3 验证和复现
+
+- [跨语言测试](../client/internal/desktop/interop_test.go)覆盖旧 PB、Dart 离线升级、Go 写锁与 Dart 竞争、会话凭据投影、头像第 14 天迁移和清理、Go 写入后旧 Dart 重新打开。设置 `AIRIM_DART` 为 SDK 中实际 Dart 可执行文件的绝对路径，再运行 `go -C client test -count=1 -v ./internal/desktop`。
+- [无 UI 收信测试](../client/internal/desktop/background_test.go)使用环回 HTTP 网关和 MQTT WebSocket 测试服务，启动真实 Runtime。补拉 1,000 条消息，每次确认前查询 SQLite，断线重连后重复投递第 1,001 条，断言只提醒一次、保持全部未读、无后台标读。另投递来电和取消，检查唯一响铃和撤销。
+- [Windows 原生测试](../client/internal/desktop/platform_windows_test.go)实际创建托盘，在系统 Toast 历史中查询新通知并确认标读后撤销。模拟信令，收到邀请至原生卡片和响铃确认约 4.7 ms，触发接听至独立进程就绪并再次核对约 807 ms。测试覆盖主叫取消、他端先接听、独立拨号和结束回收。单次时间包含本机模拟响应。未打开真实摄像头或麦克风。
+- Windows 默认入口重复启动只产生一个常驻宿主和一个聊天窗口，退出后两者均结束。已构建 MSI 并检查包含启动器、宿主和原生适配器。未覆盖安装升级和系统重启后的 COM 激活。Linux 已在 amd64 容器内构建带 SQLite 的 Go 宿主并执行测试。Linux 图形会话、macOS 打包签名和实机行为仍待验证。
+- 在 Linux 的竞态检查中首次并发编译不同 JSON 类型触发了底层 amd64 共享指令表初始化竞争。宿主现于启动阶段预编译 MQTT 凭据布局。修正后 Windows 与 Linux 的竞态测试均通过，Windows 再次通过原生通知、来电与独立拨号验证。对修正后的宿主单独复测 20 × 5,000 消息，深度后台 35 个每秒样本均为 32.59 MB，12 次热恢复 P50 / P95 为 25.6 / 39.5 ms，2 次冷恢复为 1,117 / 1,141 ms。该组未混入上表。
+- 上述结果不覆盖第 8 节的 30 分钟联网验收、8 小时长跑、两人三设备通话和真实音视频压力测试。深度后台数字不能外推到通话中或保留窗口的工作集。
+
+复现 Windows 压测时在 `client/desktop` 运行以下命令。先用原有生成器在新目录生成旧库。再次运行相同生成器可将其迁为 v2。改成 `wide` 可生成 1,000 个会话。每次测量只操作合成库的副本。
+
+```powershell
+$env:PROBE = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+$env:AIRIM_BENCH_MODE = 'many'
+$env:AIRIM_SINGLE_PROCESS = '1'
+./tool/build_windows.ps1 -t tool/message_storage_benchmark.dart
+Start-Process ./build/windows/x64/runner/Release/airim_desktop.exe -WindowStyle Hidden -Wait
+$env:AIRIM_SINGLE_PROCESS = $null
+./tool/build_windows.ps1 --dart-define=AIRIM_GATEWAY=http://127.0.0.1:1 -t tool/desktop_tray_benchmark.dart
+./tool/measure_desktop_tray.ps1 -Fixture "$env:PROBE/airim-bench-many-v2/synthetic.pb.sqlite" -Warm 100 -Cold 5 -IdleSeconds 1800
+```
+
+复现原生来电验证前重新构建普通 Release。测试程序需要与 `airim_shell.dll` 同目录，工作目录设为 `client/internal/desktop`。将 `AIRIM_TEST_RENDERER` 指向 Release 中的 `airim_desktop.exe`，仅在交互式 Windows 会话中运行 `TestWindowsBackgroundWake`。该用例会产生本机测试通知、来电卡片和系统提示音。
