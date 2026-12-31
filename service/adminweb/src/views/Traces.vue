@@ -395,7 +395,7 @@ dd { margin-top: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-num
 .waterfall { overflow: auto; max-height: 65vh; scrollbar-width: thin; }
 .waterfall:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .span-grid { display: grid; grid-template-columns: minmax(235px, 32%) minmax(0, 1fr) 88px; gap: 16px; align-items: center; padding: 0 24px; }
-.axis { position: sticky; top: 0; z-index: 2; background: var(--canvas); color: var(--secondary); padding-block: 12px; font-size: 12px; border-block: 1px solid var(--line); }
+.axis { position: sticky; top: 0; z-index: 2; background: var(--surface); color: var(--secondary); padding-block: 12px; font-size: 12px; font-weight: 600; border-block: 1px solid var(--line); }
 .axis > :last-child, .elapsed { text-align: right; }
 .ticks { display: flex; justify-content: space-between; font: 11px var(--mono); }
 .span-row { border-bottom: 1px solid var(--line); }

@@ -141,7 +141,7 @@
   display: grid;
   place-items: center;
   padding: 32px 16px;
-  background: radial-gradient(ellipse at top, var(--accent-selected), transparent 72%), var(--surface);
+  background: var(--surface);
 }
 .auth-box {
   width: min(416px, 100%);
@@ -150,7 +150,7 @@
   padding: 36px;
   border-radius: 18px;
   border: 1px solid var(--line);
-  box-shadow: 0 14px 48px #10543c12;
+  box-shadow: 0 8px 32px #0000000a;
   --control: 44px;
 }
 .auth-box .brand { width: fit-content; margin-bottom: 32px; }

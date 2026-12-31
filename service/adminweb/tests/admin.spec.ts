@@ -686,6 +686,8 @@ test("login, navigation, cursor pagination and user mutation", async ({
   const requests = await mock(page);
   await login(page);
   await expect(page.locator(".metric-number").nth(1)).toHaveText("42");
+  await expect(page.locator(".sidebar-container")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator(".service-summary th").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
   await openMenuPage(page, "账号与权限", "IM 用户");
   await expect(page.getByText("Alice", { exact: true })).toBeVisible();
@@ -827,6 +829,8 @@ test("mobile navigation, restricted routes and expired sessions", async ({
   expired = true;
   await page.goto("/static/adminweb/#/users");
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
+  await expect(page.locator(".auth-page")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator(".auth-page")).toHaveCSS("background-image", "none");
   await page.screenshot({
     path: "test-results/mobile-login.png",
     fullPage: true,
@@ -953,13 +957,13 @@ test("generate, copy, filter, paginate and disable invitation codes", async ({
   await expect(dialog.getByText(availableCode, { exact: false })).toBeVisible();
   await dialog.locator("textarea").fill("邀请已撤回");
   await dialog.getByRole("button", { name: "确认禁用" }).click();
+  await expect(table.getByText("已禁用", { exact: true })).toBeVisible();
   expect(
     requests.find(({ method }) => method === "DisableInvitationCode")!.body
   ).toMatchObject({
     code: availableCode,
     reason: "邀请已撤回",
   });
-  await expect(table.getByText("已禁用", { exact: true })).toBeVisible();
   await expect(
     table.getByRole("button", { name: "禁用", exact: true })
   ).toHaveCount(0);

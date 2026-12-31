@@ -210,7 +210,7 @@ form, .filters, .filters label { display: grid; gap: 16px; }
   align-items: center; gap: 12px; padding: 12px 20px; font-size: 13px;
   border-bottom: 1px solid var(--line); line-height: 1.5;
 }
-.record-head { color: var(--secondary); background: var(--canvas); font-weight: 500; }
+.record-head { color: var(--secondary); background: var(--surface); font-weight: 600; }
 .record-head span:first-child { padding-left: 20px; }
 .record-grid > * { min-width: 0; }
 article:hover, .opened { background: var(--canvas); }

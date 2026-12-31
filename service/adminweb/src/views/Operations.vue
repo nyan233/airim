@@ -367,7 +367,7 @@ export default defineComponent({
 .partition-card .el-alert { margin: 12px; width: auto; }
 .partition-card .list-empty { min-height: 100px; }
 .partitions { border-spacing: 0; width: 100%; table-layout: fixed; text-align: center; font-size: 13px; }
-.partitions th { font-weight: 500; color: var(--secondary); background: var(--canvas); }
+.partitions th { font-weight: 600; color: var(--secondary); background: var(--surface); }
 .partitions :is(th, td) { height: 42px; overflow-wrap: anywhere; }
 .partitions td { border-top: 1px solid var(--fine); }
 .node-panel .card-heading { min-height: var(--control); margin-bottom: 18px; }

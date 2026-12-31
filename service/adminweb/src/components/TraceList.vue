@@ -110,7 +110,7 @@ export default defineComponent({
 .results { max-height: clamp(280px, calc(100vh - 425px), 860px); overflow: auto; scrollbar-width: thin; }
 .results:focus-visible, .trace-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .grid { display: grid; grid-template-columns: 158px minmax(0, 1fr) minmax(90px, 13%) 62px 84px 14px; gap: 18px; align-items: center; padding: 11px var(--panel-pad); font-variant-numeric: tabular-nums; }
-.columns { position: sticky; top: 0; background: var(--canvas); font-size: 12px; color: var(--secondary); z-index: 1; }
+.columns { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--secondary); z-index: 1; }
 .trace-row { font-size: 13px; border-bottom: 1px solid var(--line); }
 .trace-row:hover, .trace-row:focus-visible, .visited { background: var(--accent-soft); }
 .visited { box-shadow: inset 3px 0 var(--accent); }

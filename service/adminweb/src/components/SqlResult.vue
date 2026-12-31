@@ -100,7 +100,7 @@ th, td {
   border-right: 1px solid var(--line);
 }
 th:last-child, td:last-child { border-right: 0; }
-thead th { position: sticky; top: 0; background: var(--canvas); white-space: nowrap; color: var(--secondary); font-weight: 500; }
+thead th { position: sticky; top: 0; background: var(--surface); white-space: nowrap; color: var(--secondary); font-weight: 600; }
 tr > th:first-child { width: 44px; font-weight: 400; text-align: right; color: var(--muted); }
 tbody tr:hover { background: var(--canvas); }
 td div {

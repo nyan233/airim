@@ -10,13 +10,13 @@
   --accent-border: #a2dec2;
   --accent-selected: #ccf2e0;
   --accent-soft: #e2f8ee;
-  --ink: #192d25;
-  --secondary: #425b50;
-  --muted: #5c7167;
-  --line: #dce9e2;
-  --fine: #e8f0ec;
-  --canvas: #f5faf7;
-  --soft: #edf4f0;
+  --ink: #191919;
+  --secondary: #464646;
+  --muted: #686868;
+  --line: #e5e5e5;
+  --fine: #efefef;
+  --canvas: #fafafa;
+  --soft: #f4f4f4;
   --surface: #fff;
   --danger: #b63949;
   --success: #087650;
@@ -44,12 +44,12 @@
   --el-fill-color-light: var(--canvas);
   --el-fill-color-lighter: var(--canvas);
   --el-border-radius-base: 8px;
-  --el-border-color: #cbded4;
-  --el-border-color-hover: #82b39d;
+  --el-border-color: #d6d6d6;
+  --el-border-color-hover: #a3a3a3;
   --el-border-color-light: var(--line);
   --el-border-color-lighter: var(--fine);
   --el-component-size: var(--control);
-  --el-overlay-color-lighter: #102d2366;
+  --el-overlay-color-lighter: #00000059;
   --panel-pad: 20px;
   --mono: "Cascadia Mono", Consolas, ui-monospace, Menlo, monospace;
   font: 14px/1.5 "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
@@ -179,7 +179,7 @@ button:focus-visible, a:focus-visible, .el-button:focus-visible, .el-dropdown:fo
 .el-dropdown-menu__item:hover, .el-tabs__item.is-active, .el-tabs__item:hover { color: var(--accent-text); }
 .el-tabs__active-bar { background: var(--accent); }
 .el-tabs__nav-wrap::after { height: 1px; background: var(--line); }
-.el-popper { border-color: var(--line); border-radius: 10px; box-shadow: 0 8px 30px #102d2316; }
+.el-popper { border-color: var(--line); border-radius: 10px; box-shadow: 0 8px 30px #00000014; }
 
 .el-overlay-dialog .el-dialog {
   --el-dialog-padding-primary: 0;
@@ -187,7 +187,7 @@ button:focus-visible, a:focus-visible, .el-button:focus-visible, .el-dropdown:fo
   max-width: calc(100% - 32px);
   color: var(--ink);
   border-radius: 15px;
-  box-shadow: 0 22px 80px #102d2330;
+  box-shadow: 0 22px 80px #00000026;
 }
 .el-dialog__header { padding: 22px 50px 17px 24px; overflow-wrap: anywhere; }
 .el-dialog__title { color: var(--ink); font-weight: 600; font-size: 18px; }
