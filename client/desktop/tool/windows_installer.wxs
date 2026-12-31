@@ -1,8 +1,13 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="AirIM" Manufacturer="AirIM" Version="$(AppVersion)"
            UpgradeCode="55A33F53-26F8-4D97-85C7-8567E43376BA"
-           Scope="perMachine" Language="1033">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of AirIM is already installed." />
+           Scope="perMachine" Language="2052" Codepage="936">
+    <!-- Rebuilds share a three-part version. Earlier packages used language 1033. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" IgnoreLanguage="yes"
+                  Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="已安装更新版本的 AirIM。" />
+    <!-- Replace binaries whose file version is unchanged, including the Flutter runner. -->
+    <Property Id="REINSTALLMODE" Value="emus" />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
@@ -24,5 +29,69 @@
       <RegistryValue Root="HKCU" Key="Software\AirIM" Name="Installed"
                      Type="integer" Value="1" KeyPath="yes" />
     </Component>
+
+    <Property Id="DefaultUIFont" Value="AirIMFont" />
+    <UI>
+      <TextStyle Id="AirIMFont" FaceName="Microsoft YaHei UI" Size="9" />
+      <TextStyle Id="AirIMHeading" FaceName="Microsoft YaHei UI" Size="13" Bold="yes"
+                 Red="0" Green="99" Blue="91" />
+
+      <Dialog Id="AirIMProgress" Width="340" Height="115" Title="AirIM 安装程序"
+              Modeless="yes" NoMinimize="yes">
+        <Control Id="Heading" Type="Text" X="18" Y="15" Width="304" Height="24"
+                 Transparent="yes" TabSkip="no" Text="{\AirIMHeading}正在安装 AirIM [ProductVersion]" />
+        <Control Id="Info" Type="Text" X="18" Y="46" Width="304" Height="20"
+                 Text="正在配置 Windows 客户端，请稍候。" />
+        <Control Id="Progress" Type="ProgressBar" X="18" Y="73" Width="304" Height="12" ProgressBlocks="no">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Action" Type="Text" X="18" Y="91" Width="304" Height="16" NoPrefix="yes">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="AirIMDone" Width="340" Height="157" Title="AirIM 安装程序" NoMinimize="yes">
+        <Control Id="Heading" Type="Text" X="18" Y="15" Width="304" Height="24"
+                 Text="{\AirIMHeading}AirIM 已安装完成" />
+        <Control Id="Info" Type="Text" X="18" Y="50" Width="304" Height="24"
+                 Text="在开始菜单中搜索 AirIM 即可打开客户端。" />
+        <Control Id="Dest" Type="Text" X="18" Y="78" Width="304" Height="22"
+                 NoPrefix="yes" Text="安装位置  [INSTALLFOLDER]" />
+        <Control Id="Rule" Type="Line" X="0" Y="108" Width="340" Height="1" />
+        <Control Id="Finish" Type="PushButton" X="244" Y="120" Width="78" Height="22"
+                 Default="yes" Cancel="yes" Text="完成">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="AirIMFailed" Width="340" Height="145" Title="AirIM 安装程序" NoMinimize="yes">
+        <Control Id="Heading" Type="Text" X="18" Y="16" Width="304" Height="24"
+                 Text="{\AirIMHeading}安装未完成" />
+        <Control Id="Info" Type="Text" X="18" Y="52" Width="304" Height="42"
+                 Text="请检查 Windows 提示并关闭正在运行的 AirIM。详细信息可在事件查看器的应用程序日志中查看，来源为 MsiInstaller。" />
+        <Control Id="Close" Type="PushButton" X="244" Y="108" Width="78" Height="22"
+                 Default="yes" Cancel="yes" Text="关闭">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="AirIMCancelled" Width="340" Height="115" Title="AirIM 安装程序" NoMinimize="yes">
+        <Control Id="Heading" Type="Text" X="18" Y="18" Width="304" Height="24"
+                 Text="{\AirIMHeading}安装已取消" />
+        <Control Id="Info" Type="Text" X="18" Y="48" Width="304" Height="18"
+                 Text="需要安装时，请重新运行此安装包。" />
+        <Control Id="Close" Type="PushButton" X="244" Y="78" Width="78" Height="22"
+                 Default="yes" Cancel="yes" Text="关闭">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <Show Dialog="AirIMProgress" Before="ExecuteAction" Condition='NOT (REMOVE~="ALL")' />
+        <Show Dialog="AirIMDone" OnExit="success" Condition='NOT (REMOVE~="ALL")' />
+        <Show Dialog="AirIMFailed" OnExit="error" Condition='NOT (REMOVE~="ALL")' />
+        <Show Dialog="AirIMCancelled" OnExit="cancel" Condition='NOT (REMOVE~="ALL")' />
+      </InstallUISequence>
+    </UI>
   </Package>
 </Wix>
