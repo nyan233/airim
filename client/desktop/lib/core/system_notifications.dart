@@ -10,6 +10,8 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../l10n/strings.dart';
 import 'chat_model.dart';
+import 'desktop_core.dart';
+import '../generated/client/desktop_ipc.pb.dart';
 import 'notification_content.dart';
 import 'notification_platform.dart';
 import 'push_endpoint.dart';
@@ -88,6 +90,7 @@ class SystemNotifications {
     }
   }
 
+  void contactFromHost() => _navigate?.call(NoticeKind.contact, null);
   void openFromHost(ConversationState chat) =>
       _navigate?.call(NoticeKind.chat, chat);
   void connect(OpenNotice open) {
@@ -146,6 +149,20 @@ class SystemNotifications {
   void pause(bool paused) {
     endpoint.update(pause: paused);
     if (paused) {
+      if (_model?.core case final DesktopCore d) {
+        unawaited(
+          d.control
+              .request(
+                DesktopMethod.WINDOW,
+                DesktopWindow(
+                  action: DesktopWindow_Action.SETTINGS,
+                  reference: 'pause',
+                ),
+              )
+              .then<void>((_) {})
+              .catchError((Object _) {}),
+        );
+      }
       dismissBanner?.call();
       _shown.clear();
       unawaited(platform.clearAll().catchError((Object _) {}));
@@ -156,6 +173,16 @@ class SystemNotifications {
 
   Future<void> previewAlert(ChatModel m) async {
     if (!_current(m) || endpoint.paused) return;
+    if (m.core case final DesktopCore d) {
+      await d.control.request(
+        DesktopMethod.WINDOW,
+        DesktopWindow(
+          action: DesktopWindow_Action.SETTINGS,
+          reference: 'preview',
+        ),
+      );
+      return;
+    }
     final l = strings();
     await _present(
       m,

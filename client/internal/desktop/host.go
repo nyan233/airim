@@ -391,7 +391,7 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 			p.event(pb.DesktopMethod_RUNTIME_EVENT, &pb.RuntimeEvent{Kind: pb.EventKind_STATE})
 			go func() { d.calls.mu.Lock(); defer d.calls.mu.Unlock(); d.calls.summary() }()
 		}
-		if u.pending != nil && (u.pending.Chat != nil || u.pending.Action != pb.DesktopWindow_SHOW) {
+		if u.pending != nil && (u.pending.Chat != nil || u.pending.Reference != "" || u.pending.Action != pb.DesktopWindow_SHOW) {
 			p.event(pb.DesktopMethod_WINDOW, u.pending)
 			u.pending = nil
 		}
@@ -418,6 +418,21 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 		h.background()
 	case pb.DesktopWindow_EXIT:
 		go time.AfterFunc(100*time.Millisecond, h.cancel)
+	case pb.DesktopWindow_SETTINGS:
+		d := h.current.Load()
+		if d == nil {
+			return nil, errScope
+		}
+		switch w.Reference {
+		case "preview":
+			if !d.paused() {
+				go h.shell.notify(hash("local-preview")[:32], d.text("AirIM 测试通知", "AirIM test notification"))
+			}
+		case "pause":
+			go d.alerts.clear()
+		default:
+			return nil, errScope
+		}
 	case pb.DesktopWindow_HOLD:
 		h.shell.hold(w.Active)
 	default:

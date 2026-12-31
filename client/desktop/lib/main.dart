@@ -118,6 +118,8 @@ class _DesktopBootstrapState extends State<DesktopBootstrap>
       if (nav != null && nav.mounted && m.loggedIn) {
         await showNotificationSettings(nav, m);
       }
+    } else if (w.reference == 'contact') {
+      notifications?.contactFromHost();
     } else if (w.hasChat()) {
       final c = m.state.conversations
           .where(

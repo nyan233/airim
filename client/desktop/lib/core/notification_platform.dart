@@ -108,7 +108,12 @@ class NotificationPlatform {
 
   Future<void> permissions({bool request = false}) async {
     if (!ready) return;
-    if (hosted && !Platform.isWindows) {
+    if (hosted && Platform.isMacOS) {
+      allowed =
+          await _channel.invokeMethod<bool>('permission', request) == true;
+      return;
+    }
+    if (hosted && Platform.isLinux) {
       allowed = true;
       return;
     }

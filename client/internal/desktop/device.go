@@ -220,6 +220,8 @@ func (d *device) invoke(ctx context.Context, h *host, q *pb.InvokeRequest) (prot
 		return nil, err
 	}
 	switch q.Route {
+	case "user/SetConversationPreferences":
+		go d.alerts.reconcile(true)
 	case "runtime/Metadata":
 		state := new(pb.RuntimeState)
 		if err = resp.UnmarshalTo(state); err != nil {
