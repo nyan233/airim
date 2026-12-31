@@ -30,7 +30,8 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
     super.initState();
     windowManager.addListener(this);
     widget.host.onDisconnect = finish;
-    widget.host.windows.listen((_) async {
+    widget.host.windows.listen((window) async {
+      if (window.reference == 'voice-invite') voice.showPicker(true);
       if (await windowManager.isMinimized()) await windowManager.restore();
       await windowManager.show();
       await windowManager.focus();
@@ -58,6 +59,7 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
       if (closing) return;
       if (grant.action == DesktopCall_Action.GROUP_VOICE) {
         setState(() => group = true);
+        unawaited(sizeVoiceWindow());
         await voice.grant(grant);
         if (closing) return;
         voice.addListener(checkVoice);
@@ -73,6 +75,16 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
       await voice.leave();
       if (mounted && !closing) setState(() => failed = voiceIssue(e));
       Future<void>.delayed(const Duration(seconds: 4), finish);
+    }
+  }
+
+  Future<void> sizeVoiceWindow() async {
+    try {
+      await windowManager.setMinimumSize(const Size(340, 460));
+      await windowManager.setSize(const Size(424, 720));
+      await windowManager.center();
+    } catch (_) {
+      // A compositor may manage window size and placement itself.
     }
   }
 
@@ -142,8 +154,10 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'AirIM',
+    onGenerateTitle: (ctx) =>
+        group ? 'AirIM · ${AppLocalizations.of(ctx).gvTitle}' : 'AirIM',
     theme: airimTheme(),
+    darkTheme: airimTheme(brightness: Brightness.dark),
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: failed != null

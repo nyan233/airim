@@ -5,6 +5,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import '../generated/call/api.pb.dart';
+import '../generated/group/api.pb.dart' as group;
 import '../generated/client/desktop_ipc.pb.dart';
 import 'call_settings.dart';
 import 'desktop_core.dart';
@@ -38,7 +39,7 @@ VoiceIssue voiceIssue(Object e) {
 /// One owner per account, independent of which conversation is visible.
 /// Desktop chat consumes only a summary. Media lives in the call renderer.
 class GroupVoiceController extends ChangeNotifier {
-  GroupVoiceController(this.core, this.settings) {
+  GroupVoiceController(this.core, this.settings, {this.friends}) {
     if (remote) {
       _host = (core as DesktopCore).calls.listen((v) {
         if (_closed) return;
@@ -53,6 +54,53 @@ class GroupVoiceController extends ChangeNotifier {
   }
   final ClientCore core;
   final CallSettings settings;
+  final Future<List<group.Member>> Function(String)? friends;
+  bool get callWindow => core is DesktopCore && (core as DesktopCore).isCall;
+
+  // Presentation preferences and sent requests live for one call, including
+  // while the panel is collapsed or the user is reading another conversation.
+  bool? listMode;
+  bool picking = false;
+  final reminded = <Int64>{};
+  Object? _bar;
+  String inlineGroup = '';
+  void showBar(Object bar, String? id) {
+    if (id == null && !identical(_bar, bar)) return;
+    _bar = id == null ? null : bar;
+    if (inlineGroup == (id ?? '')) return;
+    inlineGroup = id ?? '';
+    if (busy) _notify();
+  }
+
+  void setListMode(bool list) {
+    listMode = list;
+    _notify();
+  }
+
+  void showPicker(bool open) {
+    picking = open && active?.canRemind == true;
+    _notify();
+  }
+
+  Future<List<group.Member>> candidates() async {
+    if (active?.canRemind != true) return [];
+    if (!callWindow) return friends!(groupId);
+    final bytes = await core.invoke('local/GroupVoiceFriends', _action());
+    return group.MembersResponse.fromBuffer(bytes).members;
+  }
+
+  Future<Map<Int64, String>> photos(String gid, List<Int64> ids) async {
+    if (ids.isEmpty) return {};
+    final bytes = callWindow
+        ? await core.invoke('local/GroupVoiceMembers', _action())
+        : await core.invoke(
+            'group/LookupMembers',
+            group.LookupRequest(groupId: gid, userIds: ids),
+          );
+    final members = group.MembersResponse.fromBuffer(bytes).members;
+    return {for (final m in members) m.userId: m.avatarUrl};
+  }
+
   StreamSubscription<DesktopCall>? _host;
   bool get remote => core is DesktopCore && !(core as DesktopCore).isCall;
   String remoteGroup = '', remoteId = '';
@@ -113,7 +161,8 @@ class GroupVoiceController extends ChangeNotifier {
   Future<void> remind(Int64 target) async {
     final result = await _rpc('RemindGroupVoice', _action(target: target));
     if (active != null && result.room.callId == callId) {
-      active = result;
+      reminded.add(target);
+      if (result.room.version >= active!.room.version) active = result;
       _notify();
     }
   }
@@ -187,10 +236,15 @@ class GroupVoiceController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> restore() async {
+  Future<void> restore({bool invite = false}) async {
     if (remote) {
       await (core as DesktopCore).call(
-        DesktopCall(action: DesktopCall_Action.RETURN),
+        DesktopCall(
+          action: DesktopCall_Action.RETURN,
+          state: invite ? 'voice-invite' : '',
+          groupId: groupId,
+          callId: callId,
+        ),
       );
     } else {
       collapse(false);
@@ -455,6 +509,9 @@ class GroupVoiceController extends ChangeNotifier {
     _tick?.cancel();
     _launch?.cancel();
     active = null;
+    listMode = null;
+    picking = false;
+    reminded.clear();
     connected = false;
     mic = false;
     pending = false;

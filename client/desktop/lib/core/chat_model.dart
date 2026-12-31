@@ -229,7 +229,7 @@ class ChatModel extends ChangeNotifier {
             mobile ?? (Platform.isAndroid || Platform.isIOS),
           );
     calls = callController ?? CallController(core, settings: callSettings);
-    voice = GroupVoiceController(core, calls.settings);
+    voice = GroupVoiceController(core, calls.settings, friends: groupFriends);
     var covered = false;
     void coverageChanged() {
       final wasCovered = covered;
@@ -1500,15 +1500,17 @@ class ChatModel extends ChangeNotifier {
         .toList();
   }
 
-  Future<Set<Int64>> groupMemberIds(String groupId) async {
+  Future<List<group.Member>> groupFriends(String groupId) {
     final friends = contacts
         .where(
           (c) => c.state == contact.State.STATE_ACCEPTED && c.peerId != myId,
         )
         .map((c) => c.peerId);
-    final members = await lookupMembers(groupId, friends);
-    return members.map((m) => m.userId).toSet();
+    return lookupMembers(groupId, friends);
   }
+
+  Future<Set<Int64>> groupMemberIds(String groupId) async =>
+      (await groupFriends(groupId)).map((m) => m.userId).toSet();
 
   Future<void> invite(
     ConversationState c,
