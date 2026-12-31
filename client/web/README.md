@@ -2,6 +2,8 @@
 
 Vue 3 + TypeScript 网页客户端。正式入口使用已有 AirIM 账号登录。[Web 通信核心](src/core/core.ts) 负责会话、消息队列、同步和通讯录。[网关客户端](src/core/client.ts) 使用生成的 Protobuf 类型和同源 Fetch，保留 64 位 ID、错误来源和状态码。登录后按需加载 [MQTT 连接](src/core/network.ts)，每次重连使用新的设备签名。演示入口使用独立的本地数据。
 
+[群语音](../../docs/GROUP_VOICE.md)需要启用 LiveKit 的 AirIM 服务器和支持 WebRTC 的 HTTPS 安全上下文。加入时按需加载媒体 SDK，默认关麦。浏览器拦截自动播放时，在通话面板中手动启用声音。
+
 ## 运行
 
 准备 Node.js 22.12+ 或 24 和带标准 Protobuf 头文件的 `protoc`。在 `client/web/` 中执行。

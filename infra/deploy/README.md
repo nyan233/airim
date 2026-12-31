@@ -96,6 +96,8 @@ docker stack deploy --with-registry-auth \
 
 `call` 通过现有 gateway 接收请求，经 MQTT 设备订阅下发事件。通话状态使用独立的 `call-valkey`，默认仅尝试直连。跨网络使用时按[通话服务部署说明](../../service/call/README.md#部署)添加 STUN、TURN 和临时凭据配置。
 
+[群语音](../../docs/GROUP_VOICE.md)使用单独的 LiveKit 节点、密钥和媒体端口。按文档准备好节点、网络及密钥后，在已有栈配置上叠加 [stack.voice.yaml](stack.voice.yaml)。
+
 ## 网关目录与共享限流
 
 PB 元数据决定 HTTP 路由，不再维护默认业务方法白名单。只有 biz 服务的 external RPC 可转发，admin 的外部 API 同样可经业务网关访问，其管理员会话与 IM 会话独立。`AIRIM_GATEWAY_METHODS` 可选且只能进一步缩小开放范围。
