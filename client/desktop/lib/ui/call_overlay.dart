@@ -17,12 +17,25 @@ import 'theme.dart';
 /// Lives above the navigator so incoming calls work on mobile conversation
 /// routes and leave drafts and scroll positions in place.
 class CallOverlay extends StatelessWidget {
-  const CallOverlay({super.key, required this.model, required this.child});
-  final ChatModel model;
+  const CallOverlay({
+    super.key,
+    required ChatModel this.model,
+    required this.child,
+  }) : controller = null,
+       peerName = null;
+  const CallOverlay.standalone({
+    super.key,
+    required this.controller,
+    required this.peerName,
+    required this.child,
+  }) : model = null;
+  final ChatModel? model;
+  final CallController? controller;
+  final String? peerName;
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final calls = model.calls;
+    final calls = controller ?? model!.calls;
     return ListenableBuilder(
       listenable: calls,
       child: child,
@@ -30,6 +43,23 @@ class CallOverlay extends StatelessWidget {
         final c = calls.current;
         final notice = calls.notice;
         final l = context.l10n;
+        if (calls.remote && c != null) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              child!,
+              Positioned(
+                top: 8,
+                right: 12,
+                child: FilledButton.icon(
+                  onPressed: calls.returnToCall,
+                  icon: const Icon(Icons.call),
+                  label: Text(c.video ? l.callVideo : l.callAudio),
+                ),
+              ),
+            ],
+          );
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -53,6 +83,8 @@ class CallOverlay extends StatelessWidget {
                         child: _CallView(
                           key: ValueKey(c.callId),
                           model: model,
+                          controller: calls,
+                          peerName: peerName,
                           call: c,
                         ),
                       ),
@@ -101,8 +133,16 @@ class CallOverlay extends StatelessWidget {
 }
 
 class _CallView extends StatefulWidget {
-  const _CallView({super.key, required this.model, required this.call});
-  final ChatModel model;
+  const _CallView({
+    super.key,
+    required this.model,
+    required this.call,
+    required this.controller,
+    this.peerName,
+  });
+  final ChatModel? model;
+  final CallController controller;
+  final String? peerName;
   final Call call;
   @override
   State<_CallView> createState() => _CallViewState();
@@ -128,9 +168,10 @@ class _CallViewState extends State<_CallView> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model, c = widget.call;
-    final ctl = model.calls, l = context.l10n;
+    final ctl = widget.controller, l = context.l10n;
     final peer = ctl.peer;
-    final name = model.title(ConversationState(peerId: peer), l);
+    final name =
+        widget.peerName ?? model!.title(ConversationState(peerId: peer), l);
     final local = ctl.media?.local, remote = ctl.media?.remote;
     final showRemote =
         remote?.srcObject != null && !ctl.videoStalled && !ctl.reconnecting;
@@ -244,8 +285,8 @@ class _CallViewState extends State<_CallView> {
                                 if (!showRemote && !compact) ...[
                                   Avatar(
                                     name,
-                                    userId: peer,
-                                    url: model.profiles['$peer']?.avatarUrl,
+                                    userId: model == null ? null : peer,
+                                    url: model?.profiles['$peer']?.avatarUrl,
                                     size: 84,
                                   ),
                                   const SizedBox(height: 18),
