@@ -275,8 +275,12 @@ func (d *device) pump(h *host) {
 			if !ok || h.current.Load() != d {
 				return
 			}
-			if e.Kind == pb.EventKind_CONNECTED {
+			switch e.GetKind() {
+			case pb.EventKind_CONNECTED:
+				d.online.Store(true)
 				d.calls.wake()
+			case pb.EventKind_DISCONNECTED:
+				d.online.Store(false)
 			}
 			d.alerts.enqueue(e)
 			if proto.Size(e) > controlLimit-128 {

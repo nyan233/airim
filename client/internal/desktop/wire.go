@@ -132,7 +132,14 @@ func (p *connection) event(m method, v proto.Message) {
 	if p == nil || p.ctx.Err() != nil {
 		return
 	}
-	if m == pb.DesktopMethod_RUNTIME_EVENT && len(p.events) >= 2 {
+	keep := false
+	if e, ok := v.(*pb.RuntimeEvent); ok && m == pb.DesktopMethod_RUNTIME_EVENT {
+		switch e.GetKind() {
+		case pb.EventKind_CONNECTED, pb.EventKind_DISCONNECTED, pb.EventKind_ERROR:
+			keep = true
+		}
+	}
+	if m == pb.DesktopMethod_RUNTIME_EVENT && !keep && len(p.events) >= 2 {
 		// The UI can reconstruct chat changes from its last SQLite revision.
 		select {
 		case p.refresh <- struct{}{}:
@@ -145,11 +152,26 @@ func (p *connection) event(m method, v proto.Message) {
 		p.stop()
 		return
 	}
+	f := p.frame(pb.DesktopFrame_EVENT, 0, m, data)
 	select {
-	case p.events <- p.frame(pb.DesktopFrame_EVENT, 0, m, data):
+	case p.events <- f:
+		return
 	default:
-		p.stop()
 	}
+	if keep {
+		// Connection status and errors cannot be reconstructed from a snapshot.
+		// Make room by discarding the oldest queued frame; the latest status wins.
+		select {
+		case <-p.events:
+		default:
+		}
+		select {
+		case p.events <- f:
+			return
+		default:
+		}
+	}
+	p.stop()
 }
 
 type handler func(context.Context, *connection, *frame) (proto.Message, error)

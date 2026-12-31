@@ -49,10 +49,12 @@ type device struct {
 	client        *binding.Client
 	store         *Store
 	path, support string
-	calls         *calls
-	alerts        *alerts
-	media         media
-	names         directory
+	// Latest MQTT lifecycle state, replayed when a renderer attaches after it.
+	online atomic.Bool
+	calls  *calls
+	alerts *alerts
+	media  media
+	names  directory
 	// Last location is memory-only, keyed to this device. No message bodies.
 	location       *pb.StoreChat
 	locationOwner  int64
@@ -401,6 +403,11 @@ func (h *host) window(p *connection, w *pb.DesktopWindow) (proto.Message, error)
 			owner, auth, _ := d.store.identity()
 			if d.locationOwner == owner && d.locationDevice == auth.GetDeviceId() && auth.GetSessionToken() != "" && u.pending.GetChat() == nil && u.pending.GetReference() == "" && u.pending.GetAction() == pb.DesktopWindow_SHOW {
 				w.Chat = d.location
+			}
+			// The runtime may already be connected before the renderer attaches.
+			// Replay the current status; the UI only learns it from lifecycle events.
+			if d.online.Load() {
+				p.event(pb.DesktopMethod_RUNTIME_EVENT, &pb.RuntimeEvent{Kind: pb.EventKind_CONNECTED})
 			}
 			// Cover a commit or call arriving between the initial read and subscription.
 			p.event(pb.DesktopMethod_RUNTIME_EVENT, &pb.RuntimeEvent{Kind: pb.EventKind_STATE})
