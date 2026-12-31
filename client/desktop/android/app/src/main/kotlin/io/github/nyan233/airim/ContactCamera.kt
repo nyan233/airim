@@ -1,4 +1,4 @@
-package io.airim.airimDesktop
+package io.github.nyan233.airim
 
 import android.graphics.Bitmap
 import android.graphics.Matrix

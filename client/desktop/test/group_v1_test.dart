@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/group/api.pb.dart' as group;
-import 'package:airim_desktop/generated/media/api.pb.dart' as media;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/ui/group_details.dart';
-import 'package:airim_desktop/ui/mention_draft.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/group/api.pb.dart' as group;
+import 'package:airim_app/generated/media/api.pb.dart' as media;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/ui/group_details.dart';
+import 'package:airim_app/ui/mention_draft.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';

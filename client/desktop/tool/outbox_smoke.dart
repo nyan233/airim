@@ -4,13 +4,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
-import 'package:airim_desktop/generated/media/api.pb.dart' as media;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/google/protobuf/empty.pb.dart';
+import 'package:airim_app/generated/media/api.pb.dart' as media;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
 import 'package:fixnum/fixnum.dart';
 
 Future<void> main(List<String> args) async {

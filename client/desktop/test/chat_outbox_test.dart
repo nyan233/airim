@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/media_transfers.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/ui/conversation_pane.dart';
-import 'package:airim_desktop/ui/progress_ring.dart';
-import 'package:airim_desktop/ui/theme.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/media_transfers.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/ui/conversation_pane.dart';
+import 'package:airim_app/ui/progress_ring.dart';
+import 'package:airim_app/ui/theme.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

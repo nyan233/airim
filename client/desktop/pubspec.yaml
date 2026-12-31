@@ -1,5 +1,5 @@
-name: airim_desktop
-description: AirIM Android, iOS, Windows and macOS client using the shared Go runtime.
+name: airim_app
+description: AirIM desktop and mobile client using the shared Go runtime.
 publish_to: none
 version: 0.1.0+1
 environment:

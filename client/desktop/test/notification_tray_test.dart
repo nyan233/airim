@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/notification_platform.dart';
-import 'package:airim_desktop/core/push_endpoint.dart';
-import 'package:airim_desktop/core/system_notifications.dart';
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/notification_tray.dart';
+import 'package:airim_app/core/notification_platform.dart';
+import 'package:airim_app/core/push_endpoint.dart';
+import 'package:airim_app/core/system_notifications.dart';
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/notification_tray.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

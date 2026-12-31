@@ -1,15 +1,15 @@
 // Run with a matching shared library. No production account or server needed.
 import 'dart:io';
 import 'dart:convert';
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/core/secret_store.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/storage/device_database.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/core/secret_store.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/google/protobuf/empty.pb.dart';
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/storage/device_database.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 

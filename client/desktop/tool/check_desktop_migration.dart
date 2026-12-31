@@ -3,10 +3,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/storage/device_database.dart';
-import 'package:airim_desktop/storage/private_storage.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/storage/device_database.dart';
+import 'package:airim_app/storage/private_storage.dart';
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 

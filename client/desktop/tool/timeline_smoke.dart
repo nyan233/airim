@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/timeline/api.pb.dart' as pb;
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/timeline/api.pb.dart' as pb;
 
 /// Exercise the packaged Go library and JSON wire format without a real account.
 Future<void> verifyTimeline(

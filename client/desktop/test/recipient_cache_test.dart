@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/client_issue.dart';
-import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
-import 'package:airim_desktop/generated/key/api.pb.dart' as k;
-import 'package:airim_desktop/generated/message/api.pb.dart' as m;
-import 'package:airim_desktop/storage/private_storage.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/client_issue.dart';
+import 'package:airim_app/generated/contact/api.pb.dart' as contact;
+import 'package:airim_app/generated/key/api.pb.dart' as k;
+import 'package:airim_app/generated/message/api.pb.dart' as m;
+import 'package:airim_app/storage/private_storage.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/protobuf.dart';

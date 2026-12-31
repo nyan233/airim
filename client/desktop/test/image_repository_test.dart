@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:airim_desktop/core/image_repository.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/storage/avatar_store.dart';
+import 'package:airim_app/core/image_repository.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/storage/avatar_store.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 

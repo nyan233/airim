@@ -1,15 +1,15 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/client_issue.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/key/api.pb.dart' as keys;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/ui/conversation_pane.dart';
-import 'package:airim_desktop/ui/theme.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/client_issue.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/key/api.pb.dart' as keys;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/ui/conversation_pane.dart';
+import 'package:airim_app/ui/theme.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;

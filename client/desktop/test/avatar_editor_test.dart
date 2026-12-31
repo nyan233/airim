@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:airim_desktop/ui/avatar_crop.dart';
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/avatar_editor.dart';
-import 'package:airim_desktop/ui/notification_banner.dart';
-import 'package:airim_desktop/ui/theme.dart';
+import 'package:airim_app/ui/avatar_crop.dart';
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/avatar_editor.dart';
+import 'package:airim_app/ui/notification_banner.dart';
+import 'package:airim_app/ui/theme.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';

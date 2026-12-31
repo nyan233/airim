@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:airim_desktop/core/client_issue.dart';
-import 'package:airim_desktop/core/media_cache.dart';
-import 'package:airim_desktop/core/media_transfers.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/ui/media_cache_dialog.dart';
+import 'package:airim_app/core/client_issue.dart';
+import 'package:airim_app/core/media_cache.dart';
+import 'package:airim_app/core/media_transfers.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/ui/media_cache_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

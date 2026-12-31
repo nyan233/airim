@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/core/timeline_api.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
-import 'package:airim_desktop/generated/media/api.pb.dart' as media;
-import 'package:airim_desktop/generated/timeline/api.pb.dart' as pb;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/core/timeline_api.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/contact/api.pb.dart' as contact;
+import 'package:airim_app/generated/media/api.pb.dart' as media;
+import 'package:airim_app/generated/timeline/api.pb.dart' as pb;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/ui/app.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

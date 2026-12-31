@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -387,7 +387,7 @@ extern "C" __declspec(dllexport) void AirimLoop(Callback cb, uintptr_t enableCom
   tray.hWnd = w;
   tray.uID = 1;
   tray.uCallbackMessage = kTray;
-  tray.hIcon = ExtractIconW(instance, L"airim_desktop.exe", 0);
+  tray.hIcon = ExtractIconW(instance, L"airim.exe", 0);
   if (!tray.hIcon) tray.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
   wcscpy_s(tray.szTip, L"AirIM");
   SetTimer(w, 1, 10000, nullptr);

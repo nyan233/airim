@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:airim_desktop/core/notification_content.dart';
-import 'package:airim_desktop/core/notification_platform.dart';
-import 'package:airim_desktop/l10n/strings.dart';
+import 'package:airim_app/core/notification_content.dart';
+import 'package:airim_app/core/notification_platform.dart';
+import 'package:airim_app/l10n/strings.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';

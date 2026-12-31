@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:airim_desktop/core/account_catalog.dart';
+import 'package:airim_app/core/account_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

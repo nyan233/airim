@@ -1,4 +1,4 @@
-package io.airim.airimDesktop
+package io.github.nyan233.airim
 
 import android.Manifest
 import android.app.Activity
@@ -211,10 +211,10 @@ class IncomingCallActivity : Activity() {
 
     companion object {
         private const val REF = "callRef"
-        private const val ANSWER = "io.airim.ANSWER_LOCKED_CALL"
+        private const val ANSWER = "io.github.nyan233.airim.ANSWER_LOCKED_CALL"
         fun pending(app: android.content.Context, ref: String, answer: Boolean = false): PendingIntent {
             val intent = Intent(app, IncomingCallActivity::class.java).apply {
-                action = if (answer) ANSWER else "io.airim.SHOW_LOCKED_CALL"
+                action = if (answer) ANSWER else "io.github.nyan233.airim.SHOW_LOCKED_CALL"
                 data = Uri.fromParts("airim-ring", ref, null)
                 putExtra(REF, ref)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or

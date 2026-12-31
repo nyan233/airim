@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/platform_state.dart';
-import 'package:airim_desktop/core/social.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
-import 'package:airim_desktop/ui/app.dart';
-import 'package:airim_desktop/ui/contact_camera.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/platform_state.dart';
+import 'package:airim_app/core/social.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/google/protobuf/empty.pb.dart';
+import 'package:airim_app/ui/app.dart';
+import 'package:airim_app/ui/contact_camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

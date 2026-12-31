@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/theme.dart';
-import 'package:airim_desktop/ui/user_settings.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/theme.dart';
+import 'package:airim_app/ui/user_settings.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';

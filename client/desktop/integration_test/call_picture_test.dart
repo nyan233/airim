@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/system_notifications.dart';
-import 'package:airim_desktop/generated/call/api.pb.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/call_overlay.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/system_notifications.dart';
+import 'package:airim_app/generated/call/api.pb.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/call_overlay.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

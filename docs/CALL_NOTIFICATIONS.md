@@ -48,7 +48,7 @@
 
 **Android 回主屏。** 在支持并允许[画中画](https://developer.android.com/develop/ui/views/picture-in-picture)的 Android 8 及以上设备，发起呼叫或确认接听后回主屏，可拖动通话小窗。语音显示联系人、静音状态和计时，视频优先展示对方画面。点小窗可展开或挂断，通知栏仍保留原操作。仅收到邀请或普通聊天时不会自动打开小窗。系统未允许画中画时可在系统设置的应用特殊权限里为 AirIM 开启。
 
-**Android 锁屏和息屏。** 当进程仍在线且系统允许全屏来电时，系统可以唤醒屏幕并显示[独立来电页](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/IncomingCallActivity.kt)。来电页使用独立任务，不显示聊天、不出现在最近任务列表中，也不会自动解锁。打开「通知设置 → 锁屏隐藏通话联系人」后，来电页和通知均隐藏姓名和头像。
+**Android 锁屏和息屏。** 当进程仍在线且系统允许全屏来电时，系统可以唤醒屏幕并显示[独立来电页](../client/desktop/android/app/src/main/kotlin/io/github/nyan233/airim/IncomingCallActivity.kt)。来电页使用独立任务，不显示聊天、不出现在最近任务列表中，也不会自动解锁。打开「通知设置 → 锁屏隐藏通话联系人」后，来电页和通知均隐藏姓名和头像。
 
 | 操作 | 结果 |
 | --- | --- |
@@ -85,8 +85,8 @@
 
 | 平台 | 处理方式 | 需要真机验证 |
 | --- | --- | --- |
-| Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallNotifications.kt)复用「消息与提醒」类别。系统模板与[自定义布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)共用相同的操作和权限。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
-| Android 画中画 | [Activity 适配](../client/desktop/android/app/src/main/kotlin/io/airim/airimDesktop/CallPicture.kt)在用户离开前设置动作，Android 12 起启用自动进入，旧版由 Home 回调进入。[Flutter 浮层](../client/desktop/lib/ui/call_overlay.dart)复用原通话和视频渲染器，退出小窗时保留聊天页 | 从主屏拖动、展开、挂断、对方挂断、系统禁用画中画及通话结束后再离开应用 |
+| Android | [原生通知](../client/desktop/android/app/src/main/kotlin/io/github/nyan233/airim/CallNotifications.kt)复用「消息与提醒」类别。系统模板与[自定义布局](../client/desktop/android/app/src/main/res/layout/incoming_call.xml)共用相同的操作和权限。拒接、取消和挂断发给非导出的接收器。媒体就绪后启动[麦克风和摄像头前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)，语音只声明麦克风类型。通话中使用系统 [CallStyle](https://developer.android.com/develop/ui/compose/notifications/call-style) 和计时器，挂断即停止服务 | 锁屏解锁、通知权限、厂商限制、后台持续通话。系统限制后台启动服务时仍保留挂断入口，音视频可用性受系统影响 |
+| Android 画中画 | [Activity 适配](../client/desktop/android/app/src/main/kotlin/io/github/nyan233/airim/CallPicture.kt)在用户离开前设置动作，Android 12 起启用自动进入，旧版由 Home 回调进入。[Flutter 浮层](../client/desktop/lib/ui/call_overlay.dart)复用原通话和视频渲染器，退出小窗时保留聊天页 | 从主屏拖动、展开、挂断、对方挂断、系统禁用画中画及通话结束后再离开应用 |
 | Windows | [原生卡片](../client/desktop/windows/runner/call_popup.cpp)按窗口 DPI 和显示器工作区放置。通过[通知通道](../client/desktop/windows/runner/notification_settings.cpp)把每个操作交给现有实例。依据[系统通知状态](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate)和[专注模式](https://learn.microsoft.com/en-us/uwp/api/windows.ui.notifications.toastnotificationmanagerforuser.notificationmode)选择卡片或系统模板 | 托盘驻留、不同缩放和多显示器、系统通知回退、关闭和重复激活 |
 | 其他客户端 | iOS、macOS、Linux 后续各自验证系统通话入口。浏览器和 TUI 暂无完整通话界面，首版不展示接听按钮 | 能力不足时保留已有应用内处理路径，不展示不可用动作 |
 

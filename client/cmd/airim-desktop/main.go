@@ -14,7 +14,7 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	name := "airim_desktop"
+	name := "airim"
 	switch runtime.GOOS {
 	case "windows":
 		name += ".exe"

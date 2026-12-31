@@ -1,4 +1,4 @@
-import 'package:airim_desktop/core/call_stats.dart';
+import 'package:airim_app/core/call_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show StatsReport;
 

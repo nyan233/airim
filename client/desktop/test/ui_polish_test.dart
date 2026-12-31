@@ -1,15 +1,15 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
-import 'package:airim_desktop/generated/group/api.pb.dart' as group;
-import 'package:airim_desktop/generated/key/api.pb.dart' as keys;
-import 'package:airim_desktop/generated/media/api.pb.dart' as media;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/contact/api.pb.dart' as contact;
+import 'package:airim_app/generated/group/api.pb.dart' as group;
+import 'package:airim_app/generated/key/api.pb.dart' as keys;
+import 'package:airim_app/generated/media/api.pb.dart' as media;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/ui/app.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';

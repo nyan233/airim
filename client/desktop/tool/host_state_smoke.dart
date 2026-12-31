@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/client/storage.pb.dart';
-import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/client/storage.pb.dart';
+import 'package:airim_app/generated/google/protobuf/empty.pb.dart';
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
 import 'package:fixnum/fixnum.dart';
 
 void check(bool condition, String reason) {

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/platform_media.dart';
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/platform_media.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';

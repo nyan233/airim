@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:airim_desktop/ui/app.dart';
-import 'package:airim_desktop/ui/appearance.dart';
-import 'package:airim_desktop/core/chat_model.dart';
+import 'package:airim_app/ui/app.dart';
+import 'package:airim_app/ui/appearance.dart';
+import 'package:airim_app/core/chat_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

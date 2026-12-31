@@ -3,15 +3,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:airim_desktop/core/client_issue.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/core/privacy.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
-import 'package:airim_desktop/generated/group/api.pb.dart' as group;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_app/core/client_issue.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/core/privacy.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/contact/api.pb.dart' as contact;
+import 'package:airim_app/generated/group/api.pb.dart' as group;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
 import 'package:protobuf/protobuf.dart';
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 

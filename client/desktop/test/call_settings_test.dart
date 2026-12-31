@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/call_media.dart';
-import 'package:airim_desktop/core/call_settings.dart';
-import 'package:airim_desktop/l10n/strings.dart';
-import 'package:airim_desktop/ui/call_settings_dialog.dart';
+import 'package:airim_app/core/call_media.dart';
+import 'package:airim_app/core/call_settings.dart';
+import 'package:airim_app/l10n/strings.dart';
+import 'package:airim_app/ui/call_settings_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show WebRTC;

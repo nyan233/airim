@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/google/protobuf/empty.pb.dart';
-import 'package:airim_desktop/main.dart' as app;
-import 'package:airim_desktop/ui/app.dart';
-import 'package:airim_desktop/ui/proxy_scope.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/google/protobuf/empty.pb.dart';
+import 'package:airim_app/main.dart' as app;
+import 'package:airim_app/ui/app.dart';
+import 'package:airim_app/ui/proxy_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';

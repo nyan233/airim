@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:airim_desktop/core/failed_messages.dart';
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/l10n/strings.dart';
+import 'package:airim_app/core/failed_messages.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/l10n/strings.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter_test/flutter_test.dart';

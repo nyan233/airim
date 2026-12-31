@@ -38,7 +38,7 @@ abstract class BuildAirimNative : Exec() {
 
 android {
     buildFeatures { resValues = true }
-    namespace = "io.airim.airimDesktop"
+    namespace = "io.github.nyan233.airim"
     compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
@@ -52,7 +52,7 @@ android {
         if (firebaseOptions.size == firebaseResources.size) {
             firebaseOptions.forEach { (key, value) -> resValue("string", key, value) }
         }
-        applicationId = "io.airim.airimDesktop"
+        applicationId = "io.github.nyan233.airim"
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         require(nativeAbis.isNotEmpty()) { "AirIM requires android-arm64 or android-x64" }

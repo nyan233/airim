@@ -148,7 +148,7 @@ flutter run -d macos
 ```powershell
 flutter pub get
 ./tool/build_windows.ps1
-./build/windows/x64/runner/Release/airim_desktop.exe
+./build/windows/x64/runner/Release/airim.exe
 ```
 
 发布时分发整个 Release 目录，包含 `airim-host.exe`、`airim_shell.dll`、回退用的 `airim.dll`、Flutter 引擎、插件和 data。桌面构建要求 Dart ≥ 3.11，Windows 需要 AF_UNIX 支持。开发时先生成 native/airim.dll，再 `flutter run -d windows`。

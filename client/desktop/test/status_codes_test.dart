@@ -1,7 +1,7 @@
-import 'package:airim_desktop/generated/common/error.pb.dart' as common;
-import 'package:airim_desktop/generated/infra/gateway/api.pb.dart' as gateway;
-import 'package:airim_desktop/generated/message/api.pb.dart' as message;
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_app/generated/common/error.pb.dart' as common;
+import 'package:airim_app/generated/infra/gateway/api.pb.dart' as gateway;
+import 'package:airim_app/generated/message/api.pb.dart' as message;
+import 'package:airim_app/generated/user/api.pb.dart' as user;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

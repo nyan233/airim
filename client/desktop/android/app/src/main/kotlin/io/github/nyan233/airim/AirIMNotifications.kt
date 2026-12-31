@@ -1,4 +1,4 @@
-package io.airim.airimDesktop
+package io.github.nyan233.airim
 
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -146,6 +146,6 @@ class AirIMNotifications(private val app: Context, messenger: BinaryMessenger) {
     }
 
     companion object {
-        const val OPEN = "io.airim.OPEN_NOTIFICATION"
+        const val OPEN = "io.github.nyan233.airim.OPEN_NOTIFICATION"
     }
 }

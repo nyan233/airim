@@ -84,7 +84,7 @@ flowchart TB
   RTC <-->|"实时音视频"| Peer["对端或 TURN"]
 ```
 
-Windows 首版保留 [MSI 快捷方式](../client/desktop/tool/windows_installer.wxs) 的 `airim_desktop.exe` 入口。Go 直接引用 [client/core](../client/core/)，不安装系统服务。建议 UI 和 Call Process 复用同一份 Flutter 发布资源，用独立进程和不同启动入口区分角色，避免重复打包引擎。进程角色由宿主握手授权。通话入口跳过聊天初始化，不创建 `ChatModel`、托盘、图片库、聊天播放器或另一个 Go Runtime。聊天入口不初始化 WebRTC。
+Windows 首版保留 [MSI 快捷方式](../client/desktop/tool/windows_installer.wxs) 的 `airim.exe` 入口。Go 直接引用 [client/core](../client/core/)，不安装系统服务。建议 UI 和 Call Process 复用同一份 Flutter 发布资源，用独立进程和不同启动入口区分角色，避免重复打包引擎。进程角色由宿主握手授权。通话入口跳过聊天初始化，不创建 `ChatModel`、托盘、图片库、聊天播放器或另一个 Go Runtime。聊天入口不初始化 WebRTC。
 
 1. **单一设备所有者。** 同一系统登录会话、产品通道和数据根下只运行一个 Core。仅活动账号槽在线。其他进程没有网关登录令牌，不建立第二条 MQTT 订阅。
 2. **唯一存储管理方。** Core 独占设备库、头像索引和媒体文件的写入、发布、迁移与清理。聊天 UI 仅按授权路径并发读取已发布的媒体文件，不直接打开任何缓存数据库。Call Process 不访问聊天库和缓存目录。
@@ -572,10 +572,10 @@ $env:PROBE = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N
 $env:AIRIM_BENCH_MODE = 'many'
 $env:AIRIM_SINGLE_PROCESS = '1'
 ./tool/build_windows.ps1 -t tool/message_storage_benchmark.dart
-Start-Process ./build/windows/x64/runner/Release/airim_desktop.exe -WindowStyle Hidden -Wait
+Start-Process ./build/windows/x64/runner/Release/airim.exe -WindowStyle Hidden -Wait
 $env:AIRIM_SINGLE_PROCESS = $null
 ./tool/build_windows.ps1 --dart-define=AIRIM_GATEWAY=http://127.0.0.1:1 -t tool/desktop_tray_benchmark.dart
 ./tool/measure_desktop_tray.ps1 -Fixture "$env:PROBE/airim-bench-many-v2/synthetic.pb.sqlite" -Warm 100 -Cold 5 -IdleSeconds 1800
 ```
 
-复现原生来电验证前重新构建普通 Release。测试程序需要与 `airim_shell.dll` 同目录，工作目录设为 `client/internal/desktop`。将 `AIRIM_TEST_RENDERER` 指向 Release 中的 `airim_desktop.exe`，仅在交互式 Windows 会话中运行 `TestWindowsBackgroundWake`。该用例会产生本机测试通知、来电卡片和系统提示音。
+复现原生来电验证前重新构建普通 Release。测试程序需要与 `airim_shell.dll` 同目录，工作目录设为 `client/internal/desktop`。将 `AIRIM_TEST_RENDERER` 指向 Release 中的 `airim.exe`，仅在交互式 Windows 会话中运行 `TestWindowsBackgroundWake`。该用例会产生本机测试通知、来电卡片和系统提示音。

@@ -1,7 +1,7 @@
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/contact/api.pb.dart' as contact;
-import 'package:airim_desktop/ui/group_invite_dialog.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/contact/api.pb.dart' as contact;
+import 'package:airim_app/ui/group_invite_dialog.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

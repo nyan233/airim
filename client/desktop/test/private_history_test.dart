@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/core/privacy.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/key/api.pb.dart' as k;
-import 'package:airim_desktop/generated/message/api.pb.dart' as msg;
-import 'package:airim_desktop/storage/device_database.dart';
-import 'package:airim_desktop/storage/private_storage.dart';
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/core/privacy.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/key/api.pb.dart' as k;
+import 'package:airim_app/generated/message/api.pb.dart' as msg;
+import 'package:airim_app/storage/device_database.dart';
+import 'package:airim_app/storage/private_storage.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/protobuf.dart';

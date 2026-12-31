@@ -3,12 +3,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming;
-import 'package:airim_desktop/main.dart' as app;
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/desktop_core.dart';
-import 'package:airim_desktop/generated/client/desktop_ipc.pb.dart';
-import 'package:airim_desktop/generated/group/api.pb.dart' as room;
-import 'package:airim_desktop/ui/app.dart';
+import 'package:airim_app/main.dart' as app;
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/desktop_core.dart';
+import 'package:airim_app/generated/client/desktop_ipc.pb.dart';
+import 'package:airim_app/generated/group/api.pb.dart' as room;
+import 'package:airim_app/ui/app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 

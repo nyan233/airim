@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:airim_desktop/core/chat_model.dart';
-import 'package:airim_desktop/core/image_repository.dart';
-import 'package:airim_desktop/storage/avatar_store.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
-import 'package:airim_desktop/ui/avatar_image.dart';
-import 'package:airim_desktop/ui/notification_banner.dart';
-import 'package:airim_desktop/ui/proxy_scope.dart';
-import 'package:airim_desktop/ui/theme.dart';
+import 'package:airim_app/core/chat_model.dart';
+import 'package:airim_app/core/image_repository.dart';
+import 'package:airim_app/storage/avatar_store.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
+import 'package:airim_app/ui/avatar_image.dart';
+import 'package:airim_app/ui/notification_banner.dart';
+import 'package:airim_app/ui/proxy_scope.dart';
+import 'package:airim_app/ui/theme.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

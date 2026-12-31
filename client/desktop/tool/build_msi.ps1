@@ -6,7 +6,7 @@ $VersionLine = Select-String -Path (Join-Path $AppRoot 'pubspec.yaml') -Pattern 
 if (-not $VersionLine) { throw 'Version not found in pubspec.yaml.' }
 $Version = $VersionLine.Matches[0].Groups[1].Value
 
-if (-not (Test-Path (Join-Path $ReleaseDir 'airim_desktop.exe'))) {
+if (-not (Test-Path (Join-Path $ReleaseDir 'airim.exe'))) {
   throw 'Windows Release build not found. Run tool/build_windows.ps1 first.'
 }
 

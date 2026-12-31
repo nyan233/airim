@@ -2,12 +2,12 @@
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:airim_desktop/generated/media/api.pb.dart' as media;
-import 'package:airim_desktop/core/native_core.dart';
-import 'package:airim_desktop/generated/client/bindings.pb.dart';
-import 'package:airim_desktop/generated/client/protocol.pb.dart';
-import 'package:airim_desktop/generated/client/runtime.pb.dart';
-import 'package:airim_desktop/generated/user/api.pb.dart' as user;
+import 'package:airim_app/generated/media/api.pb.dart' as media;
+import 'package:airim_app/core/native_core.dart';
+import 'package:airim_app/generated/client/bindings.pb.dart';
+import 'package:airim_app/generated/client/protocol.pb.dart';
+import 'package:airim_app/generated/client/runtime.pb.dart';
+import 'package:airim_app/generated/user/api.pb.dart' as user;
 import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 import 'native_smoke.dart' show call, check, testInvitationCodes;
 
