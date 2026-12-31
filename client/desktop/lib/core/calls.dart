@@ -72,6 +72,55 @@ class CallController extends ChangeNotifier {
   bool get remote => core is DesktopCore && !(core as DesktopCore).isCall;
   Future<void> released = Future.value();
   StreamSubscription<DesktopCall>? _summary;
+  String? _renderedIncoming;
+  void releaseAlert() {
+    if (!remote) return;
+    _ring?.cancel();
+    _renderedIncoming = null;
+  }
+
+  Future<void> presented(String id) async {
+    if (!remote ||
+        waiting ||
+        !incoming ||
+        current?.callId != id ||
+        _renderedIncoming == id) {
+      return;
+    }
+    _renderedIncoming = id;
+    try {
+      final result = await (core as DesktopCore).call(
+        DesktopCall(action: DesktopCall_Action.STATUS, callId: id),
+      );
+      if (!_alive ||
+          _renderedIncoming != id ||
+          !incoming ||
+          waiting ||
+          result.state != 'ring') {
+        return;
+      }
+      _ringOnce();
+      _ring = Timer.periodic(const Duration(seconds: 3), (_) => _ringOnce());
+    } catch (_) {
+      if (_renderedIncoming == id) _renderedIncoming = null;
+    }
+  }
+
+  Future<void> _respond(DesktopCall_Action action) async {
+    if (waiting || !incoming) return;
+    final id = current!.callId;
+    releaseAlert();
+    waiting = true;
+    _refresh();
+    try {
+      await (core as DesktopCore).call(DesktopCall(action: action, callId: id));
+    } catch (_) {
+      if (_alive && current?.callId == id) {
+        waiting = false;
+        _refresh();
+      }
+    }
+  }
 
   Future<void> returnToCall() async {
     await (core as DesktopCore).call(
@@ -125,7 +174,9 @@ class CallController extends ChangeNotifier {
       final host = core as DesktopCore;
       _summary ??= host.calls.listen((v) {
         if (!_alive || _token.isEmpty) return;
+        final previous = current?.callId;
         current = v.snapshot.isEmpty ? null : Call.fromBuffer(v.snapshot);
+        if (previous != current?.callId || !incoming) releaseAlert();
         waiting = false;
         _refresh();
       });
@@ -250,6 +301,7 @@ class CallController extends ChangeNotifier {
   }
 
   Future<void> accept() {
+    if (remote) return _respond(DesktopCall_Action.ANSWER);
     if (!incoming || waiting) return Future.value();
     waiting = true;
     _consent = current!.callId;
@@ -288,6 +340,7 @@ class CallController extends ChangeNotifier {
   }
 
   Future<void> end() {
+    if (remote) return _respond(DesktopCall_Action.REJECT);
     final id = current?.callId;
     final reject = incoming && _consent != id;
     final token = _token;
@@ -655,6 +708,7 @@ class CallController extends ChangeNotifier {
     _pending = Future.value();
     _syncQueued = false;
     _consent = null;
+    _renderedIncoming = null;
     _ring?.cancel();
     _poll?.cancel();
     _dismiss?.cancel();

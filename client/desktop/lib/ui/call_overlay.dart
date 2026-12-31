@@ -43,7 +43,17 @@ class CallOverlay extends StatelessWidget {
         final c = calls.current;
         final notice = calls.notice;
         final l = context.l10n;
-        if (calls.remote && c != null) {
+        if (calls.remote &&
+            calls.incoming &&
+            c != null &&
+            model?.inForeground == true) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (model?.inForeground == true) {
+              unawaited(calls.presented(c.callId));
+            }
+          });
+        }
+        if (calls.remote && c != null && !calls.incoming) {
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -378,7 +388,7 @@ class _CallViewState extends State<_CallView> {
                             ? l.callReject
                             : l.callHangup,
                         Icons.call_end,
-                        ctl.end,
+                        ctl.remote && ctl.waiting ? null : ctl.end,
                         color: const Color(0xffd63e4c),
                       ),
                       if (ctl.incoming)

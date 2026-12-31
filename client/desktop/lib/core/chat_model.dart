@@ -1665,6 +1665,7 @@ class ChatModel extends ChangeNotifier {
     // Desktop window and lifecycle callbacks can report the same transition.
     if (_mode == mode) return;
     _mode = mode;
+    if (!active) calls.releaseAlert();
     if (suspend && paged) {
       _windows!.release();
       _notify();

@@ -27,6 +27,7 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
     windowManager.addListener(this);
     widget.host.onDisconnect = finish;
     widget.host.windows.listen((_) async {
+      if (await windowManager.isMinimized()) await windowManager.restore();
       await windowManager.show();
       await windowManager.focus();
     });
@@ -78,7 +79,32 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
   }
 
   @override
-  void onWindowClose() => unawaited(windowManager.hide());
+  void onWindowClose() => unawaited(_hide());
+
+  Future<void> _hide() async {
+    if (closing) return;
+    await windowManager.hide();
+    _report(false);
+  }
+
+  void _report(bool visible) {
+    if (closing) return;
+    unawaited(
+      widget.host
+          .lifecycle(
+            visible
+                ? DesktopWindow_Action.VISIBLE
+                : DesktopWindow_Action.HIDDEN,
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  @override
+  void onWindowMinimize() => _report(false);
+
+  @override
+  void onWindowFocus() => _report(true);
 
   @override
   void dispose() {
