@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:livekit_client/livekit_client.dart' as lk;
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
@@ -90,6 +91,25 @@ class WebRtcMedia implements CallMedia {
   RTCPeerConnection? _pc;
   MediaStream? _stream;
   bool _closed = false;
+  bool _audioSession = false;
+
+  Future<void> _releaseAudio() async {
+    if (!_audioSession) return;
+    _audioSession = false;
+    final audio = lk.AudioManager.instance;
+    try {
+      // LiveKit 2.16 controls the native WebRTC session even for P2P.
+      // ignore: experimental_member_use
+      await audio.deactivateAudioSession();
+    } finally {
+      // ignore: experimental_member_use
+      await audio.setAudioSessionManagementMode(
+        // ignore: experimental_member_use
+        lk.AudioSessionManagementMode.automatic,
+      );
+    }
+  }
+
   final _candidates = <Candidate>[];
   Timer? _batch;
   bool _first = true;
@@ -130,6 +150,20 @@ class WebRtcMedia implements CallMedia {
   ) async {
     await settings.initializeWebRtc();
     if (_closed) return;
+    // LiveKit owns native session management after plugin registration.
+    // Private P2P calls have no Room, so activate communication mode here.
+    if (Platform.isAndroid || Platform.isIOS) {
+      // ignore: experimental_member_use
+      await lk.AudioManager.instance.setAudioSessionOptions(
+        // ignore: experimental_member_use
+        const lk.AudioSessionOptions.communication(),
+      );
+      _audioSession = true;
+      if (_closed) {
+        await _releaseAudio();
+        return;
+      }
+    }
     final stream = await navigator.mediaDevices.getUserMedia({
       'audio': true,
       'video': video ? settings.preset.constraints : false,
@@ -440,6 +474,6 @@ class WebRtcMedia implements CallMedia {
       if (_pc != null) _pc!.dispose(),
       if (local != null) local!.dispose(),
       if (remote != null) remote!.dispose(),
-    ]);
+    ]).whenComplete(_releaseAudio);
   }
 }

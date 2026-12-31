@@ -58,7 +58,8 @@ func newCalls(h *host, d *device) *calls {
 func (c *calls) busy() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.current != nil || c.consent != nil
+	// Group voice has a separate window. The foreground chat stays readable.
+	return c.current != nil || (c.consent != nil && c.consent.Action != pb.DesktopCall_GROUP_VOICE)
 }
 func (c *calls) wake() {
 	select {

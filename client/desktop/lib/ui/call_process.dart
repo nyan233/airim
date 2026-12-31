@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 import '../core/calls.dart';
+import '../core/group_voice.dart';
+import 'group_voice.dart';
 import '../core/desktop_core.dart';
 import '../core/native_plugins.dart';
 import '../generated/client/desktop_ipc.pb.dart';
@@ -19,7 +21,9 @@ class CallProcess extends StatefulWidget {
 
 class _CallProcessState extends State<CallProcess> with WindowListener {
   late final controller = CallController(widget.host);
-  bool closing = false;
+  late final voice = GroupVoiceController(widget.host, controller.settings);
+  bool closing = false, group = false;
+  VoiceIssue? failed;
   String peer = '';
   @override
   void initState() {
@@ -52,13 +56,28 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
         DesktopCall(action: DesktopCall_Action.READY),
       );
       if (closing) return;
+      if (grant.action == DesktopCall_Action.GROUP_VOICE) {
+        setState(() => group = true);
+        await voice.grant(grant);
+        if (closing) return;
+        voice.addListener(checkVoice);
+        checkVoice();
+        return;
+      }
       setState(() => peer = grant.name);
       controller.addListener(checkEnded);
       await controller.grant(grant);
       checkEnded();
-    } catch (_) {
-      await finish();
+    } catch (e) {
+      if (closing) return;
+      await voice.leave();
+      if (mounted && !closing) setState(() => failed = voiceIssue(e));
+      Future<void>.delayed(const Duration(seconds: 4), finish);
     }
+  }
+
+  void checkVoice() {
+    if (!voice.busy) unawaited(finish());
   }
 
   void checkEnded() {
@@ -68,6 +87,8 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
   Future<void> finish() async {
     if (closing) return;
     closing = true;
+    voice.removeListener(checkVoice);
+    await voice.leave();
     controller.removeListener(checkEnded);
     controller.dispose();
     await controller.released.timeout(
@@ -83,6 +104,10 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
 
   Future<void> _hide() async {
     if (closing) return;
+    if (group) {
+      await windowManager.minimize();
+      return;
+    }
     await windowManager.hide();
     _report(false);
   }
@@ -108,6 +133,7 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
 
   @override
   void dispose() {
+    voice.dispose();
     windowManager.removeListener(this);
     controller.dispose();
     super.dispose();
@@ -120,10 +146,22 @@ class _CallProcessState extends State<CallProcess> with WindowListener {
     theme: airimTheme(),
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
-    home: CallOverlay.standalone(
-      controller: controller,
-      peerName: peer,
-      child: const Scaffold(body: Center(child: CircularProgressIndicator())),
-    ),
+    home: failed != null
+        ? Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => Text(voiceText(context, failed!)),
+              ),
+            ),
+          )
+        : group
+        ? Scaffold(body: GroupVoicePanel(controller: voice))
+        : CallOverlay.standalone(
+            controller: controller,
+            peerName: peer,
+            child: const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            ),
+          ),
   );
 }
