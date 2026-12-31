@@ -35,4 +35,5 @@ message VoiceState {
   map<int64, int64> reminders = 3;
   int64 alone_since_ms = 4;
   repeated string evicted = 5;
+  int64 group_revision = 6;
 }

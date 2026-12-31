@@ -20,6 +20,7 @@ import (
 )
 
 type Server struct {
+	voice      *voiceService
 	kv         valkey.Client
 	now        func() time.Time
 	allowed    func(context.Context, int64, int64) error
@@ -105,10 +106,19 @@ func NewFromEnv(ctx context.Context) (*Server, error) {
 		kv.Close()
 		return nil, err
 	}
+	if err = s.openVoice(); err != nil {
+		kv.Close()
+		return nil, err
+	}
 	s.registerMetrics(ctx)
 	return s, nil
 }
-func (s *Server) Close() { s.kv.Close() }
+func (s *Server) Close() {
+	if s.voice != nil && s.voice.listener != nil {
+		_ = s.voice.listener.Close()
+	}
+	s.kv.Close()
+}
 
 func failure(code pb.ErrorCode, msg string) error {
 	return &rpc.RemoteError{Source: ServiceName, Code: int32(code), Message: msg}

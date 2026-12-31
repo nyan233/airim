@@ -261,6 +261,7 @@ type VoiceState struct {
 	Reminders     map[int64]int64        `protobuf:"bytes,3,rep,name=reminders,proto3" json:"reminders,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	AloneSinceMs  int64                  `protobuf:"varint,4,opt,name=alone_since_ms,json=aloneSinceMs,proto3" json:"alone_since_ms,omitempty"`
 	Evicted       []string               `protobuf:"bytes,5,rep,name=evicted,proto3" json:"evicted,omitempty"`
+	GroupRevision int64                  `protobuf:"varint,6,opt,name=group_revision,json=groupRevision,proto3" json:"group_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -330,6 +331,13 @@ func (x *VoiceState) GetEvicted() []string {
 	return nil
 }
 
+func (x *VoiceState) GetGroupRevision() int64 {
+	if x != nil {
+		return x.GroupRevision
+	}
+	return 0
+}
+
 var File_call_store_proto protoreflect.FileDescriptor
 
 const file_call_store_proto_rawDesc = "" +
@@ -361,14 +369,15 @@ const file_call_store_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12'\n" +
 	"\x0fjoined_revision\x18\x03 \x01(\x03R\x0ejoinedRevision\x12\"\n" +
-	"\rexpires_at_ms\x18\x04 \x01(\x03R\vexpiresAtMs\"\x85\x03\n" +
+	"\rexpires_at_ms\x18\x04 \x01(\x03R\vexpiresAtMs\"\xac\x03\n" +
 	"\n" +
 	"VoiceState\x12*\n" +
 	"\x04room\x18\x01 \x01(\v2\x16.airim.call.GroupVoiceR\x04room\x127\n" +
 	"\x05seats\x18\x02 \x03(\v2!.airim.call.VoiceState.SeatsEntryR\x05seats\x12C\n" +
 	"\treminders\x18\x03 \x03(\v2%.airim.call.VoiceState.RemindersEntryR\treminders\x12$\n" +
 	"\x0ealone_since_ms\x18\x04 \x01(\x03R\faloneSinceMs\x12\x18\n" +
-	"\aevicted\x18\x05 \x03(\tR\aevicted\x1aO\n" +
+	"\aevicted\x18\x05 \x03(\tR\aevicted\x12%\n" +
+	"\x0egroup_revision\x18\x06 \x01(\x03R\rgroupRevision\x1aO\n" +
 	"\n" +
 	"SeatsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x03R\x03key\x12+\n" +
