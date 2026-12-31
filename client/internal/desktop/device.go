@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	callpb "github.com/nyan233/airim/client/pb/call"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -169,6 +170,7 @@ var uiRoutes = func() map[string]bool {
 	for _, name := range strings.Fields(`
 runtime/Metadata runtime/ApplyContact runtime/ContactProfile runtime/ContactQR runtime/ControlUpload runtime/Login runtime/Logout runtime/OpenPrivateChat runtime/ProxyAvatar runtime/PublicImage runtime/ReadBlocks runtime/RefreshContacts runtime/Register runtime/ScanContactFrame runtime/ScanContactQR runtime/Send runtime/SendOnce runtime/SetProxy runtime/Sync runtime/TestProxy runtime/UploadAvatar
 bot/GetBot bot/GetInteractions bot/InstallBot bot/InvokeCallback bot/InvokeCommand bot/ListInstallations bot/ListMarket bot/PreviewInvitation bot/RemoveBot bot/UpdatePermissions
+call/GetGroupVoice call/DismissGroupVoice call/RemindGroupVoice
 contact/Respond contact/Update group/AddMember group/Create group/Get group/ListMembers group/ListMyGroups group/LookupMembers group/RemoveMember group/SearchMembers group/SetMember group/SetMyCard group/Update
 key/List key/Publish local/BuildPublishRequest local/GenerateDeviceKeys local/GenerateMediaKey local/OpenText local/PreviewLink local/SealText local/TransformMediaChunk local/VerifyBundle
 media/CompleteUpload media/DownloadChunk media/Get media/PreUpload media/UploadChunk
@@ -220,6 +222,12 @@ func (d *device) invoke(ctx context.Context, h *host, q *pb.InvokeRequest) (prot
 	input, err := q.Request.UnmarshalNew()
 	if err != nil {
 		return nil, err
+	}
+	if q.Route == "call/RemindGroupVoice" {
+		req, ok := input.(*callpb.GroupVoiceRequest)
+		if !ok || !d.calls.authorizeReminder(req) {
+			return nil, errScope
+		}
 	}
 	if err = credential(input.ProtoReflect(), localToken(token), token); err != nil {
 		return nil, err

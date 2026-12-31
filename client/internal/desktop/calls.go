@@ -27,6 +27,8 @@ type calls struct {
 	presented, appAlert bool
 	silence             func(string)
 	current             *call.Call
+	voice               *call.GroupVoiceRequest
+	voiceRPC            func(context.Context, string, *call.GroupVoiceRequest) (*call.GroupVoiceResponse, error)
 	alarm               string
 	lastEnded           string
 	deadline            time.Time
@@ -37,6 +39,13 @@ type calls struct {
 
 func newCalls(h *host, d *device) *calls {
 	c := &calls{d: d, h: h, refresh: make(chan struct{}, 1), ring: h.shell.ring, silence: h.shell.silence}
+	c.voiceRPC = func(ctx context.Context, route string, q *call.GroupVoiceRequest) (*call.GroupVoiceResponse, error) {
+		v, err := d.client.Runtime().Invoke(ctx, q, "call/"+route)
+		if err != nil {
+			return nil, err
+		}
+		return v.(*call.GroupVoiceResponse), nil
+	}
 	c.rpc = func(ctx context.Context, route string, q proto.Message) (*call.CallResponse, error) {
 		v, err := d.client.Runtime().Invoke(ctx, q, "call/"+route)
 		if err != nil {
@@ -90,10 +99,22 @@ func (c *calls) run() {
 	}
 }
 func (c *calls) resync() {
+	if c.voice != nil {
+		return
+	}
 	c.h.callEvent(pb.DesktopMethod_CALL_EVENT, &pb.RuntimeEvent{Detail: "call.resync"})
 }
 func (c *calls) event(e *pb.RuntimeEvent) {
 	n := e.Notification
+	if n.GetEventType() == "call.group_voice" {
+		if !c.d.paused() && len(n.Payload) == 34 {
+			c.h.uiEvent(pb.DesktopMethod_RUNTIME_EVENT, e)
+		}
+		return
+	}
+	if c.voice != nil || c.consent.GetAction() == pb.DesktopCall_GROUP_VOICE {
+		return
+	}
 	if n.GetEventType() == "call.resync" {
 		c.wake()
 		return
@@ -212,6 +233,11 @@ func (c *calls) expired() bool {
 }
 func (c *calls) summary() {
 	s := &pb.DesktopCall{}
+	if c.voice != nil {
+		s.Action = pb.DesktopCall_GROUP_VOICE
+		s.GroupId = c.voice.GroupId
+		s.CallId = c.voice.CallId
+	}
 	if v := c.current; v != nil {
 		// The shared foreground controller checks expiry before ringing or
 		// accepting. Never forward SDP, recovery tokens or ICE configuration.
@@ -240,6 +266,7 @@ func (c *calls) finish() {
 	c.hidden = false
 	c.presented, c.appAlert = false, false
 	c.current = nil
+	c.voice = nil
 	c.peer = 0
 	c.consent = nil
 	c.granted = false
@@ -247,6 +274,13 @@ func (c *calls) finish() {
 }
 func (c *calls) close() { c.mu.Lock(); defer c.mu.Unlock(); c.hangup(); c.finish() }
 func (c *calls) hangup() {
+	if c.voice != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_, _ = c.voiceRPC(ctx, "LeaveGroupVoice", c.voice)
+		c.granted = false
+		return
+	}
 	if !c.granted || c.current == nil {
 		return
 	}
@@ -358,6 +392,11 @@ func (c *calls) command(ctx context.Context, p *connection, v *pb.DesktopCall) (
 		case pb.DesktopCall_RETURN:
 			c.h.callEvent(pb.DesktopMethod_WINDOW, &pb.DesktopWindow{})
 			return nil, nil
+		case pb.DesktopCall_GROUP_VOICE:
+			if c.current != nil || c.consent != nil || len(v.GroupId) != 34 || (v.CallId != "" && len(v.CallId) != 32) {
+				return nil, errScope
+			}
+			return nil, c.launch(&pb.DesktopCall{Action: v.Action, Owner: owner, GroupId: v.GroupId, CallId: v.CallId})
 		case pb.DesktopCall_DIAL:
 			if c.current != nil || c.consent != nil || v.Peer <= 0 || v.Peer == owner {
 				return nil, errScope
@@ -389,6 +428,9 @@ func (c *calls) focus() {
 }
 func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 	g := c.consent
+	if g.Action == pb.DesktopCall_GROUP_VOICE {
+		return c.readyVoice(ctx, g)
+	}
 	var r *call.CallResponse
 	var err error
 	if g.Action == pb.DesktopCall_ANSWER {
@@ -455,6 +497,9 @@ func (c *calls) ready(ctx context.Context) (proto.Message, error) {
 func (c *calls) invoke(ctx context.Context, p *connection, q *pb.InvokeRequest) (proto.Message, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.voice != nil {
+		return c.invokeVoice(ctx, p, q)
+	}
 	if p.peer != c.peer || !c.granted || c.current == nil || q.Request == nil {
 		return nil, errScope
 	}
