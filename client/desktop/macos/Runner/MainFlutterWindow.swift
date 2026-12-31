@@ -17,6 +17,20 @@ class MainFlutterWindow: NSWindow {
     let notifications = FlutterMethodChannel(
       name: "airim/notifications", binaryMessenger: flutterViewController.engine.binaryMessenger)
     notifications.setMethodCallHandler { call, result in
+      if call.method == "permission" {
+        let center = UNUserNotificationCenter.current()
+        let check = {
+          center.getNotificationSettings { settings in
+            DispatchQueue.main.async {
+              result(settings.authorizationStatus == .authorized && settings.alertSetting == .enabled)
+            }
+          }
+        }
+        if call.arguments as? Bool == true {
+          center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in check() }
+        } else { check() }
+        return
+      }
       guard call.method == "clearRemote", let ref = call.arguments as? String,
             ref.hasPrefix("chat-") else { return result(FlutterMethodNotImplemented) }
       // APNs identifiers are strings managed by the OS. The local plugin

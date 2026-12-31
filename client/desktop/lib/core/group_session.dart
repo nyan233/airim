@@ -29,7 +29,9 @@ extension GroupSession on ChatModel {
         if (disposed || state.session.sessionToken != token) return;
         if (res.hasPreferences() &&
             room(g.groupId)?.self.joinedRevision == g.self.joinedRevision) {
-          preferences.putIfAbsent(key, () => res.preferences);
+          if (!preferences.containsKey(key)) {
+            _setPreferences(key, res.preferences);
+          }
           if (res.preferences.pinned || res.preferences.muted) _notify();
         }
       } catch (_) {
@@ -63,9 +65,6 @@ extension GroupSession on ChatModel {
     if (previous != null &&
         previous.self.joinedRevision != g.self.joinedRevision) {
       _forgetRoom(g.groupId);
-    }
-    if (previous?.avatarFileId != g.avatarFileId) {
-      _groupPhotos.remove(previous?.avatarFileId);
     }
     groups = [
       for (final item in groups)
@@ -151,13 +150,16 @@ extension GroupSession on ChatModel {
   }
 
   void _forgetRoom(String id) {
+    _cachedDirectory = null;
     outbox.forgetGroup(id);
     final key = 'g:$id';
+    if (_windows?.window?.groupId == id) _windows?.release();
+    _windows?._positions.remove(draftKey(key));
+    _windows?._previews.remove(key);
     _history.remove(key);
     historyMore.remove(key);
     _inviteIds.removeWhere((target, _) => target.$1 == id);
     preferences.remove(key);
-    _groupPhotos.remove(room(id)?.avatarFileId);
     failedSends = failedSends.where((f) => f.send.groupId != id).toList();
   }
 
@@ -177,7 +179,7 @@ extension GroupSession on ChatModel {
       user.PreferencesResponse.fromBuffer,
     );
     _checkSession(token);
-    preferences['g:${c.groupId}'] = response.preferences;
+    _setPreferences('g:${c.groupId}', response.preferences);
     _notify();
   }
 
@@ -200,17 +202,7 @@ extension GroupSession on ChatModel {
         .toList();
   }
 
-  Future<Uint8List> roomPhoto(String id, String file) {
-    return _groupPhotos.putIfAbsent(
-      file,
-      () => _downloadRoomPhoto(id, file).catchError((Object e) {
-        _groupPhotos.remove(file);
-        throw e;
-      }),
-    );
-  }
-
-  Future<Uint8List> _downloadRoomPhoto(String id, String file) async {
+  Future<Uint8List> roomPhoto(String id, String file) async {
     final session = state.session.sessionToken;
     final req = media.DownloadRequest(
       sessionToken: session,

@@ -1,0 +1,235 @@
+syntax = "proto3";
+package airim.client;
+option go_package = "github.com/nyan233/airim/client/pb;pb";
+
+import "client/storage.proto";
+import "client/runtime.proto";
+import "client/protocol.proto";
+
+// Only on a local stream socket. Prefix each frame by its uint32 big endian size.
+message DesktopFrame {
+  enum Kind {
+    UNSPECIFIED = 0;
+    HELLO = 1;
+    WELCOME = 2;
+    REQUEST = 3;
+    RESPONSE = 4;
+    EVENT = 5;
+    CANCEL = 6;
+    ERROR = 7;
+  }
+  uint32 major = 1;
+  Kind kind = 2;
+  uint64 request_id = 3;
+  uint64 host_epoch = 4;
+  uint64 session_epoch = 5;
+  uint64 peer_epoch = 6;
+  DesktopMethod method_id = 7;
+  uint32 timeout_ms = 8;
+  bytes payload = 9;
+  // Multiple frames with one request_id, up to the existing binding limit.
+  bool more = 10;
+}
+
+enum DesktopMethod {
+  DESKTOP_UNSPECIFIED = 0;
+  ACTIVATE = 1;
+  ATTACH = 2;
+  INVOKE = 3; // InvokeRequest / InvokeResponse
+  PAGE = 4; // DesktopQuery / DesktopPage
+  RUNTIME_EVENT = 5; // RuntimeEvent
+  WINDOW = 6;
+  CALL = 7;
+  CACHE = 8;
+  CALL_EVENT = 9;
+  PRIVATE_STORAGE = 10; // DesktopPrivate, only on authenticated chat DATA
+}
+
+// Same local tables as the pre-paging desktop host. A request never supplies
+// a database name, SQL, a device secret or a decrypted attachment key.
+message DesktopPrivate {
+  enum Operation {
+    UNKNOWN = 0;
+    READ_BODIES = 1;
+    OPEN_BODY = 2;
+    READ_RECORD = 3;
+    WRITE_RECORD = 4;
+    FIND_SEAL = 5;
+    FORGET_SEAL = 6;
+  }
+  Operation operation = 1;
+  string scope = 2;
+  int64 peer = 3;
+  repeated DesktopPrivateRow rows = 4;
+  string name = 5;
+  optional bytes value = 6;
+  string input_hash = 7;
+  bool updated = 8;
+}
+
+message DesktopPrivateRow {
+  int64 id = 1;
+  int64 sender = 2;
+  int64 revoked = 3;
+  bytes envelope = 4;
+  optional string plaintext = 5;
+  bytes protected_media_key = 6;
+}
+
+message DesktopHello {
+  enum Role {
+    LAUNCHER = 0;
+    CONTROL = 1;
+    DATA = 2;
+    CALL_CONTROL = 3;
+  }
+  Role role = 1;
+  bytes proof = 2;
+  string endpoint = 3;
+  bool tray = 4;
+}
+
+message DesktopAttach {
+  string gateway = 1;
+  string support = 2;
+  string slot = 3;
+  string proxy = 4;
+  string doh = 5;
+  string httpdns = 6;
+  bool migrate = 7;
+  string image_origin = 8;
+  string media_root = 9;
+}
+
+message DesktopQuery {
+  enum Kind {
+    UNKNOWN = 0;
+    SUMMARIES = 1;
+    WINDOW = 2;
+    PREVIEWS = 3;
+    CANDIDATES = 4;
+    READ = 5;
+    FAILED = 6;
+    BLOCKED = 7;
+  }
+  Kind kind = 1;
+  int64 owner = 2;
+  int64 after = 3;
+  int64 through = 4;
+  repeated StoreChat chats = 5;
+  int32 direction = 6;
+  int32 count = 7;
+  int32 budget = 8;
+  StoreRequest read = 9;
+  bool blocked = 10;
+}
+
+message DesktopRow {
+  StoreChat chat = 1;
+  bytes progress = 2;
+  int64 unread = 3;
+  int64 mentions = 4;
+  int64 version = 5;
+  int64 latest = 6;
+  int64 activity = 7;
+  int64 first_mention = 8;
+  PendingSend failed = 9;
+  ServiceError error = 10;
+  int32 blocked = 11;
+}
+
+message DesktopPage {
+  int64 revision = 1;
+  bool reset = 2;
+  bool earlier = 3;
+  bool later = 4;
+  repeated DesktopRow rows = 5;
+  ConversationState window = 6;
+  StoreReply result = 7;
+  repeated bytes previews = 8;
+  repeated int64 candidates = 9; // ordered (message id, kind) pairs
+}
+
+message DesktopWindow {
+  enum Action {
+    SHOW = 0;
+    HIDDEN = 1;
+    EXIT = 2;
+    VISIBLE = 3;
+    DETACH = 4;
+    HOLD = 5;
+    SETTINGS = 6;
+    READY = 7;
+    RESUME = 8;
+  }
+  Action action = 1;
+  string reference = 2;
+  StoreChat chat = 3;
+  int64 message_id = 4;
+  bool active = 5;
+}
+
+message DesktopCall {
+  enum Action {
+    STATUS = 0;
+    DIAL = 1;
+    READY = 2;
+    RETURN = 3;
+    END = 4;
+    ANSWER = 5;
+    REJECT = 6;
+  }
+  Action action = 1;
+  int64 owner = 2;
+  int64 peer = 3;
+  bool video = 4;
+  string call_id = 5;
+  string name = 6;
+  string state = 7;
+  bytes settings = 8;
+  bytes snapshot = 9;
+}
+
+message DesktopMedia {
+  enum Action {
+    RESOLVE = 0;
+    BIND = 1;
+    READ = 2;
+    PUT = 3;
+    REMOVE = 4;
+    TOUCH = 5;
+    USAGE = 6;
+    CLEAR = 7;
+    RELEASE = 8;
+    PRUNE = 9;
+    PUBLISH = 10;
+    APPEND = 11;
+    ABORT = 12;
+    PROBE = 13;
+  }
+  Action action = 1;
+  string scope = 2;
+  repeated MediaFile files = 3;
+  bytes data = 4;
+  int64 disk_bytes = 5;
+  int64 offset = 6;
+  StoreChat chat = 7;
+  int64 message_id = 8;
+}
+
+message MediaFile {
+  int64 user_id = 1;
+  string key = 2;
+  string file_id = 3;
+  int64 updated = 4;
+  int64 confirmed = 5;
+  int64 last_used = 6;
+  string relative_path = 7;
+  int64 size = 8;
+  string digest = 9;
+  string kind = 10;
+  int64 count = 11;
+  string lease = 12;
+  int64 expires = 13;
+  int64 version = 14;
+}

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
+import 'desktop_core.dart';
+import '../generated/client/desktop_ipc.pb.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -70,12 +73,127 @@ class CallController extends ChangeNotifier {
   Int64 get peer =>
       (origin ? current?.calleeId : current?.callerId) ?? Int64.ZERO;
 
+  bool get remote => core is DesktopCore && !(core as DesktopCore).isCall;
+  Future<void> released = Future.value();
+  StreamSubscription<DesktopCall>? _summary;
+  String? _renderedIncoming;
+  void releaseAlert() {
+    if (!remote) return;
+    _ring?.cancel();
+    _renderedIncoming = null;
+  }
+
+  Future<void> presented(String id) async {
+    if (!remote ||
+        waiting ||
+        !incoming ||
+        current?.callId != id ||
+        _renderedIncoming == id) {
+      return;
+    }
+    _renderedIncoming = id;
+    try {
+      final result = await (core as DesktopCore).call(
+        DesktopCall(action: DesktopCall_Action.STATUS, callId: id),
+      );
+      if (!_alive ||
+          _renderedIncoming != id ||
+          !incoming ||
+          waiting ||
+          result.state != 'ring') {
+        return;
+      }
+      _ringOnce();
+      _ring = Timer.periodic(const Duration(seconds: 3), (_) => _ringOnce());
+    } catch (_) {
+      if (_renderedIncoming == id) _renderedIncoming = null;
+    }
+  }
+
+  Future<void> _respond(DesktopCall_Action action) async {
+    if (waiting || !incoming) return;
+    final id = current!.callId;
+    releaseAlert();
+    waiting = true;
+    _refresh();
+    try {
+      await (core as DesktopCore).call(DesktopCall(action: action, callId: id));
+    } catch (_) {
+      if (_alive && current?.callId == id) {
+        waiting = false;
+        _refresh();
+      }
+    }
+  }
+
+  Future<void> returnToCall() async {
+    await (core as DesktopCore).call(
+      DesktopCall(action: DesktopCall_Action.RETURN),
+    );
+  }
+
+  // Only the dedicated renderer receives an already authorized call.
+  Future<void> grant(DesktopCall g) async {
+    if (core is! DesktopCore ||
+        !(core as DesktopCore).isCall ||
+        g.callId.isEmpty) {
+      throw StateError('Missing call grant');
+    }
+    final r = CallResponse.fromBuffer(g.snapshot);
+    if (!r.hasUpdate() ||
+        r.update.answeredElsewhere ||
+        r.update.call.callId != g.callId) {
+      throw StateError('Stale call grant');
+    }
+    if (g.settings.isNotEmpty) {
+      try {
+        final options = jsonDecode(utf8.decode(g.settings));
+        if (options is Map) {
+          await settings.save(
+            zeroPlayoutDelay: options['zeroPlayoutDelay'] != false,
+            preset:
+                VideoPreset.values
+                    .where((p) => p.name == options['preset'])
+                    .firstOrNull ??
+                VideoPreset.hd,
+          );
+        }
+      } on FormatException {
+        /* use device defaults */
+      }
+    }
+    _me = g.owner;
+    _token = 'call';
+    _consent = g.callId;
+    await _apply(_epoch, r.update, servers: r.iceServers, fromSync: true);
+  }
+
   void bind(Int64 user, String token) {
     if (!_alive || (_me == user && _token == token)) return;
     _clear();
     _ended.clear();
     _me = user;
     _token = token;
+    if (remote) {
+      final host = core as DesktopCore;
+      _summary ??= host.calls.listen((v) {
+        if (!_alive || _token.isEmpty) return;
+        final previous = current?.callId;
+        current = v.snapshot.isEmpty ? null : Call.fromBuffer(v.snapshot);
+        if (previous != current?.callId || !incoming) releaseAlert();
+        waiting = false;
+        _refresh();
+      });
+      if (token.isNotEmpty) {
+        unawaited(
+          host
+              .call(DesktopCall(action: DesktopCall_Action.STATUS))
+              .then<void>((_) {})
+              .catchError((Object _) {}),
+        );
+      }
+      return;
+    }
     if (token.isNotEmpty) sync();
   }
 
@@ -134,6 +252,17 @@ class CallController extends ChangeNotifier {
     if (waiting || current != null || target == _me || _token.isEmpty) {
       return Future.value();
     }
+    if (remote) {
+      return _run((_) async {
+        await (core as DesktopCore).call(
+          DesktopCall(
+            action: DesktopCall_Action.DIAL,
+            peer: target,
+            video: video,
+          ),
+        );
+      });
+    }
     waiting = true;
     notice = null;
     _refresh();
@@ -182,6 +311,7 @@ class CallController extends ChangeNotifier {
 
   Future<void> accept({bool Function()? notificationValid}) {
     if (!canAnswer) return Future.value();
+    if (remote) return _respond(DesktopCall_Action.ANSWER);
     waiting = true;
     _refresh();
     final req = ActionRequest(
@@ -253,6 +383,7 @@ class CallController extends ChangeNotifier {
 
   // Leaving this device should not decline a call on every other device.
   Future<void> leave() {
+    if (remote) return Future.value();
     if (incoming && _consent == null) {
       _clear();
       return Future.value();
@@ -261,6 +392,7 @@ class CallController extends ChangeNotifier {
   }
 
   Future<void> end() {
+    if (remote) return _respond(DesktopCall_Action.REJECT);
     final id = current?.callId;
     final reject = incoming && _consent != id;
     final token = _token;
@@ -325,6 +457,7 @@ class CallController extends ChangeNotifier {
   }
 
   void sync() {
+    if (remote) return;
     if (_syncQueued || !_alive || _token.isEmpty) return;
     _syncQueued = true;
     unawaited(
@@ -640,6 +773,7 @@ class CallController extends ChangeNotifier {
     _pending = Future.value();
     _syncQueued = false;
     _consent = null;
+    _renderedIncoming = null;
     _ring?.cancel();
     _poll?.cancel();
     _dismiss?.cancel();
@@ -658,7 +792,7 @@ class CallController extends ChangeNotifier {
     cameraOff = false;
     waiting = false;
     notice = reason;
-    if (old != null) unawaited(old.close().catchError((_) {}));
+    if (old != null) released = old.close().catchError((_) {});
     if (reason != null) {
       _dismiss = Timer(const Duration(seconds: 3), () {
         notice = null;
@@ -672,6 +806,7 @@ class CallController extends ChangeNotifier {
   void dispose() {
     if (!_alive) return;
     _alive = false;
+    unawaited(_summary?.cancel());
     _clear();
     super.dispose();
   }

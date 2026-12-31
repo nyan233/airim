@@ -180,6 +180,7 @@ class Notice {
     this.body, {
     this.key,
     this.avatarUrl,
+    this.avatarUserId,
   });
   final NoticeKind kind;
   final String ref;
@@ -187,6 +188,7 @@ class Notice {
   final String body;
   final String? key;
   final String? avatarUrl;
+  final Int64? avatarUserId;
 
   int get id =>
       int.parse(notificationHash(ref).substring(0, 8), radix: 16) & 0x7fffffff;
@@ -248,12 +250,13 @@ Notice? chatNotice(
     );
     if (sender.isNotEmpty) text = l.notifySender(text, sender);
   }
-  final suffixLength = seen.length > 1
-      ? l.notifyUnread(seen.length, '').characters.length
+  final count = m.paged ? m.unread(c) : seen.length;
+  final suffixLength = count > 1
+      ? l.notifyUnread(count, '').characters.length
       : 0;
   name = notificationLine(name, 80 - suffixLength);
   if (name.isEmpty) name = 'AirIM';
-  final title = seen.length > 1 ? l.notifyUnread(seen.length, name) : name;
+  final title = count > 1 ? l.notifyUnread(count, name) : name;
   return Notice(
     NoticeKind.chat,
     notificationRef(m, key),
@@ -261,6 +264,7 @@ Notice? chatNotice(
     notificationLine(text, 180),
     key: key,
     avatarUrl: avatar,
+    avatarUserId: c.groupId.isEmpty ? c.peerId : null,
   );
 }
 

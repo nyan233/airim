@@ -59,6 +59,7 @@ void main() {
         CacheKind.audio: (count: 1, bytes: 21),
         CacheKind.video: (count: 1, bytes: 30),
         CacheKind.file: (count: 1, bytes: 12),
+        CacheKind.avatar: (count: 0, bytes: 0),
       });
       expect(await cache.clear({CacheKind.image, CacheKind.audio}), 0);
       expect(await image.exists(), false);
@@ -77,6 +78,29 @@ void main() {
       expect(await stateFile.exists(), true);
     },
   );
+
+  test('avatar usage and clear are separate from chat previews', () async {
+    final scoped = MediaCache(
+      () async => support,
+      'a' * 64,
+      () => true,
+      avatarGateway: 'https://im.example.test',
+    );
+    final repo = scoped.images!;
+    addTearDown(repo.close);
+    const url = 'https://objects.example.test/photo.jpg';
+    final ref = (await repo.resolve(hint: url))!;
+    final data = File('../web/src/demo/bai.jpg').readAsBytesSync();
+    await repo.load(ref, (_) async => data);
+    await scoped.saveThumbnail(url, data, 0);
+    final report = await scoped.usage();
+    expect(report[CacheKind.avatar], (count: 1, bytes: data.length));
+    expect(scoped.avatarDiskBytes, greaterThan(data.length));
+    expect(await scoped.clear({CacheKind.avatar}), 0);
+    expect((await scoped.usage())[CacheKind.avatar]!.count, 0);
+    expect(await scoped.readThumbnail(url), data);
+    expect(repo.current(ref), isFalse);
+  });
 
   test('stale account confirmation cannot clear either device', () async {
     final file = await save(CacheKind.file, '.pdf', 3);

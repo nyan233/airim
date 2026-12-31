@@ -535,7 +535,7 @@ class _ShareCardState extends State<_ShareCard> {
                         context.l10n,
                       );
                       return ListTile(
-                        leading: Avatar(title, url: p?.avatarUrl),
+                        leading: Avatar(title, userId: peer, url: p?.avatarUrl),
                         title: Text(
                           title,
                           maxLines: 1,

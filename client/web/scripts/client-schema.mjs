@@ -35,7 +35,7 @@ export function describe(tmp) {
   const includes = process.env.PROTOC_INCLUDE ? ['-I', process.env.PROTOC_INCLUDE] : []
   execFileSync('protoc', [
     '-I', '.', ...includes, '--include_imports', '--include_source_info', '--descriptor_set_out=' + out,
-    'client/protocol.proto', 'client/runtime.proto', 'client/bindings.proto', 'google/protobuf/empty.proto',
+    'client/protocol.proto', 'client/runtime.proto', 'client/bindings.proto', 'client/storage.proto', 'client/desktop_ipc.proto', 'google/protobuf/empty.proto',
     'infra/gateway/api.proto', ...Object.keys(routes).map(name => name + '/api.proto'),
   ], { cwd: join(root, 'pb') })
   return fromBinary(FileDescriptorSetSchema, readFileSync(out))

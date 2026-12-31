@@ -17,8 +17,21 @@ import 'theme.dart';
 /// Lives above the navigator so incoming calls work on mobile conversation
 /// routes and leave drafts and scroll positions in place.
 class CallOverlay extends StatefulWidget {
-  const CallOverlay({super.key, required this.model, required this.child});
-  final ChatModel model;
+  const CallOverlay({
+    super.key,
+    required ChatModel this.model,
+    required this.child,
+  }) : controller = null,
+       peerName = null;
+  const CallOverlay.standalone({
+    super.key,
+    required this.controller,
+    required this.peerName,
+    required this.child,
+  }) : model = null;
+  final ChatModel? model;
+  final CallController? controller;
+  final String? peerName;
   final Widget child;
   @override
   State<CallOverlay> createState() => _CallOverlayState();
@@ -34,13 +47,13 @@ class _CallOverlayState extends State<CallOverlay> {
   @override
   void didUpdateWidget(CallOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.model.notifications != widget.model.notifications) {
+    if (oldWidget.model?.notifications != widget.model?.notifications) {
       _syncCardColors();
     }
   }
 
   void _syncCardColors() {
-    final host = widget.model.notifications?.platform;
+    final host = widget.model?.notifications?.platform;
     if (host == null || !host.supportsCalls) return;
     final colors = context.air;
     unawaited(
@@ -60,8 +73,8 @@ class _CallOverlayState extends State<CallOverlay> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    final calls = model.calls;
-    final picture = model.notifications?.platform.inCallPicture;
+    final calls = widget.controller ?? model!.calls;
+    final picture = model?.notifications?.platform.inCallPicture;
     return ListenableBuilder(
       listenable: Listenable.merge([calls, picture]),
       child: widget.child,
@@ -70,6 +83,33 @@ class _CallOverlayState extends State<CallOverlay> {
         final notice = calls.notice;
         final l = context.l10n;
         final mini = picture?.value == true;
+        if (calls.remote &&
+            calls.incoming &&
+            c != null &&
+            model?.inForeground == true) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (model?.inForeground == true) {
+              unawaited(calls.presented(c.callId));
+            }
+          });
+        }
+        if (calls.remote && c != null && !calls.incoming) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              child!,
+              Positioned(
+                top: 8,
+                right: 12,
+                child: FilledButton.icon(
+                  onPressed: calls.returnToCall,
+                  icon: const Icon(Icons.call),
+                  label: Text(c.video ? l.callVideo : l.callAudio),
+                ),
+              ),
+            ],
+          );
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -93,7 +133,12 @@ class _CallOverlayState extends State<CallOverlay> {
                 color: context.air.surface,
                 child: c == null
                     ? const SizedBox.expand()
-                    : _CallView(model: model, call: c, picture: true),
+                    : _CallView(
+                        model: model,
+                        controller: calls,
+                        call: c,
+                        picture: true,
+                      ),
               )
             else if (c != null) ...[
               const ModalBarrier(dismissible: false, color: Color(0x990a201d)),
@@ -114,6 +159,8 @@ class _CallOverlayState extends State<CallOverlay> {
                         child: _CallView(
                           key: ValueKey(c.callId),
                           model: model,
+                          controller: calls,
+                          peerName: widget.peerName,
                           call: c,
                         ),
                       ),
@@ -169,8 +216,12 @@ class _CallView extends StatefulWidget {
     required this.model,
     required this.call,
     this.picture = false,
+    required this.controller,
+    this.peerName,
   });
-  final ChatModel model;
+  final ChatModel? model;
+  final CallController controller;
+  final String? peerName;
   final Call call;
   final bool picture;
   @override
@@ -197,9 +248,10 @@ class _CallViewState extends State<_CallView> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model, c = widget.call;
-    final ctl = model.calls, l = context.l10n;
+    final ctl = widget.controller, l = context.l10n;
     final peer = ctl.peer;
-    final name = model.title(ConversationState(peerId: peer), l);
+    final name =
+        widget.peerName ?? model!.title(ConversationState(peerId: peer), l);
     final local = ctl.media?.local, remote = ctl.media?.remote;
     final showRemote =
         remote?.srcObject != null && !ctl.videoStalled && !ctl.reconnecting;
@@ -227,7 +279,7 @@ class _CallViewState extends State<_CallView> {
     if (widget.picture) {
       return _CallPicture(
         name: name,
-        avatar: model.profiles['$peer']?.avatarUrl,
+        avatar: model?.profiles['$peer']?.avatarUrl,
         status: status,
         muted: ctl.muted,
         showVideo: showRemote,
@@ -328,7 +380,8 @@ class _CallViewState extends State<_CallView> {
                                 if (!showRemote && !compact) ...[
                                   Avatar(
                                     name,
-                                    url: model.profiles['$peer']?.avatarUrl,
+                                    userId: model == null ? null : peer,
+                                    url: model?.profiles['$peer']?.avatarUrl,
                                     size: 84,
                                   ),
                                   const SizedBox(height: 18),
@@ -422,7 +475,7 @@ class _CallViewState extends State<_CallView> {
                             ? l.callCancel
                             : l.callHangup,
                         Icons.call_end,
-                        ctl.end,
+                        ctl.remote && ctl.waiting ? null : ctl.end,
                         color: const Color(0xffd63e4c),
                       ),
                       if (ctl.incoming)

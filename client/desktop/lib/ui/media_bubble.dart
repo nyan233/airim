@@ -24,6 +24,7 @@ import 'group_details.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'platform_playback.dart';
+import '../core/native_plugins.dart';
 import 'proxy_scope.dart';
 import 'theme.dart';
 
@@ -65,30 +66,34 @@ class OutgoingAttachment extends StatelessWidget {
           )
         : null;
     if (photo || video) {
+      final source = preview == null ? null : FileImage(File(preview.path));
       return ClipRRect(
         borderRadius: BorderRadius.circular(9),
         child: Stack(
           alignment: Alignment.center,
           children: [
             GestureDetector(
-              onTap: preview == null
+              onTap: source == null
                   ? null
-                  : () => showDialog<void>(
-                      context: context,
-                      builder: (ctx) => GestureDetector(
-                        onTap: () => Navigator.pop(ctx),
-                        child: InteractiveViewer(
-                          child: Image.file(
-                            File(preview.path),
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.broken_image_outlined,
-                              color: Colors.white,
+                  : () async {
+                      await showDialog<void>(
+                        context: context,
+                        builder: (ctx) => GestureDetector(
+                          onTap: () => Navigator.pop(ctx),
+                          child: InteractiveViewer(
+                            child: Image(
+                              image: source,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.broken_image_outlined,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                      imageCache.evict(source, includeLive: false);
+                    },
               child: Container(
                 constraints: const BoxConstraints(
                   minWidth: 96,
@@ -97,10 +102,9 @@ class OutgoingAttachment extends StatelessWidget {
                   maxHeight: 220,
                 ),
                 color: context.air.soft,
-                child: preview != null
-                    ? Image.file(
-                        File(preview.path),
-                        cacheWidth: 600,
+                child: source != null
+                    ? Image(
+                        image: chatPhoto(source),
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) =>
                             const Icon(Icons.broken_image_outlined),
@@ -574,6 +578,10 @@ class _AttachmentBubbleState extends State<AttachmentBubble> {
   @override
   void dispose() {
     storage.removeListener(cacheCleared);
+    // A private preview's cache key holds its decrypted buffer.
+    if (image case final bytes?) {
+      unawaited(chatPhoto(MemoryImage(bytes)).evict());
+    }
     final route = viewer;
     if (route != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1145,12 +1153,14 @@ class PlaybackDialog extends StatefulWidget {
 
 class _PlaybackDialogState extends State<PlaybackDialog> {
   late final Player player;
+  bool playerReady = false;
   VideoController? video;
   StreamSubscription<String>? errors;
   bool playbackFailed = false;
   Future<void>? disposal;
   bool closing = false;
-  Future<void> release() => disposal ??= player.dispose();
+  Future<void> release() =>
+      disposal ??= playerReady ? player.dispose() : Future<void>.value();
   Future<void> close() async {
     if (closing) return;
     setState(() => closing = true);
@@ -1162,15 +1172,18 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   @override
   void initState() {
     super.initState();
-    player = Player();
-    errors = player.stream.error.listen((_) {
-      if (mounted) setState(() => playbackFailed = true);
-    });
     unawaited(initializePlayback());
   }
 
   Future<void> initializePlayback() async {
     try {
+      await ensureDesktopPlayback();
+      if (!mounted || closing) return;
+      player = Player();
+      setState(() => playerReady = true);
+      errors = player.stream.error.listen((_) {
+        if (mounted) setState(() => playbackFailed = true);
+      });
       if (widget.attachment.kind == msg.Kind.KIND_VIDEO) {
         setState(() => video = VideoController(player));
       }
@@ -1232,44 +1245,48 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
                   context.l10n.playbackFailed,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              StreamBuilder<Duration>(
-                stream: player.stream.duration,
-                initialData: Duration.zero,
-                builder: (_, duration) => StreamBuilder<Duration>(
-                  stream: player.stream.position,
+              if (playerReady)
+                StreamBuilder<Duration>(
+                  stream: player.stream.duration,
                   initialData: Duration.zero,
-                  builder: (_, position) {
-                    final total = duration.data!.inMilliseconds;
-                    return Column(
-                      children: [
-                        Slider(
-                          value: position.data!.inMilliseconds
-                              .clamp(0, total)
-                              .toDouble(),
-                          max: total > 0 ? total.toDouble() : 1,
-                          onChanged: total > 0
-                              ? (v) => player.seek(
-                                  Duration(milliseconds: v.round()),
-                                )
-                              : null,
-                        ),
-                        Text(
-                          '${time(position.data!)} / ${time(duration.data!)}',
-                        ),
-                      ],
-                    );
-                  },
+                  builder: (_, duration) => StreamBuilder<Duration>(
+                    stream: player.stream.position,
+                    initialData: Duration.zero,
+                    builder: (_, position) {
+                      final total = duration.data!.inMilliseconds;
+                      return Column(
+                        children: [
+                          Slider(
+                            value: position.data!.inMilliseconds
+                                .clamp(0, total)
+                                .toDouble(),
+                            max: total > 0 ? total.toDouble() : 1,
+                            onChanged: total > 0
+                                ? (v) => player.seek(
+                                    Duration(milliseconds: v.round()),
+                                  )
+                                : null,
+                          ),
+                          Text(
+                            '${time(position.data!)} / ${time(duration.data!)}',
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-              StreamBuilder<bool>(
-                stream: player.stream.playing,
-                initialData: false,
-                builder: (_, state) => IconButton(
-                  onPressed: () => player.playOrPause(),
-                  tooltip: state.data! ? context.l10n.pause : context.l10n.play,
-                  icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
+              if (playerReady)
+                StreamBuilder<bool>(
+                  stream: player.stream.playing,
+                  initialData: false,
+                  builder: (_, state) => IconButton(
+                    onPressed: () => player.playOrPause(),
+                    tooltip: state.data!
+                        ? context.l10n.pause
+                        : context.l10n.play,
+                    icon: Icon(state.data! ? Icons.pause : Icons.play_arrow),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1284,8 +1301,7 @@ class _PlaybackDialogState extends State<PlaybackDialog> {
   );
 }
 
-/// The Go core stores contiguous blocks and fetches gaps on MQTT notifications.
-/// Historical headers outside its sync window need an explicit ReadBlocks.
+/// Each bubble holds at most one extra page while browsing a long reply.
 class _StreamBubble extends StatefulWidget {
   final ChatModel model;
   final ConversationState chat;
@@ -1305,12 +1321,54 @@ class _StreamBubble extends StatefulWidget {
 class _StreamBubbleState extends State<_StreamBubble> {
   late final api = SocialSession(widget.model);
   List<msg.Block> loaded = [];
+  Int64 firstBlock = Int64.ZERO;
+  bool earlier = false, later = false;
+  int request = 0;
   bool loading = false, stopping = false;
   String? error;
   @override
   void initState() {
     super.initState();
-    if (!widget.chat.blocks.any((b) => b.msgId == widget.entry.msgId)) read();
+    if (widget.model.paged) {
+      unawaited(page(Int64.ZERO));
+    } else if (!widget.chat.blocks.any((b) => b.msgId == widget.entry.msgId)) {
+      read();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_StreamBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.model.paged && !identical(oldWidget.chat, widget.chat)) {
+      unawaited(page(firstBlock));
+    }
+  }
+
+  Future<void> page(Int64 from, {bool fetch = true}) async {
+    final ticket = ++request;
+    try {
+      final data = await widget.model.streamPage(
+        widget.chat,
+        widget.entry.msgId,
+        from,
+      );
+      if (!mounted || ticket != request || data == null) return;
+      if (data.blocks.isEmpty && fetch && from == Int64.ZERO) {
+        await read();
+        return;
+      }
+      setState(() {
+        loaded = data.blocks;
+        firstBlock = from;
+        earlier = from > Int64.ZERO;
+        later = loaded.isNotEmpty && loaded.last.blockId < data.lastBlockId;
+        error = null;
+      });
+    } catch (e) {
+      if (mounted && ticket == request) {
+        setState(() => error = context.l10n.errorText(e));
+      }
+    }
   }
 
   Future<void> read({bool cancel = false}) async {
@@ -1324,7 +1382,13 @@ class _StreamBubbleState extends State<_StreamBubble> {
     try {
       if (cancel) await api.cancel(widget.chat, id);
       if (!mounted) return;
-      loaded = await api.blocks(widget.chat, id);
+      final data = await api.blocks(widget.chat, id);
+      if (!mounted) return;
+      if (widget.model.paged) {
+        await page(firstBlock, fetch: false);
+      } else {
+        loaded = data;
+      }
       if (mounted) await widget.model.refresh();
     } catch (e) {
       if (mounted) error = context.l10n.errorText(e);
@@ -1344,7 +1408,11 @@ class _StreamBubbleState extends State<_StreamBubble> {
     final current = widget.chat.blocks
         .where((b) => b.msgId == e.msgId)
         .toList();
-    final blocks = current.length >= loaded.length ? current : loaded;
+    final blocks =
+        (widget.model.paged && loaded.isNotEmpty) ||
+            current.length < loaded.length
+        ? loaded
+        : current;
     final children = <Widget>[];
     final text = StringBuffer();
     void flush() {
@@ -1391,7 +1459,30 @@ class _StreamBubbleState extends State<_StreamBubble> {
       );
     }
     flush();
-    if (!finished) {
+    if (earlier || later) {
+      final labels = MaterialLocalizations.of(context);
+      children.add(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: labels.previousPageTooltip,
+              onPressed: earlier ? () => page(firstBlock - Int64(50)) : null,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Text('${firstBlock.toInt() ~/ 50 + 1}'),
+            IconButton(
+              tooltip: labels.nextPageTooltip,
+              onPressed: later
+                  ? () => page(blocks.last.blockId + Int64.ONE)
+                  : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!finished && !later) {
       children.add(
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,

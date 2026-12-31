@@ -17,6 +17,13 @@ func applyRevocation(chat *clientpb.ConversationState, status *msg.EntryStatus) 
 	forgetBlocks(chat, status.MsgId)
 }
 
+func (r *Runtime) revokeStored(chat *clientpb.ConversationState, status *msg.EntryStatus) {
+	if r.Paged() {
+		r.pages.revoked = append(r.pages.revoked, &clientpb.StoreRevocation{Chat: ref(chat), MessageId: status.MsgId, RevokedAtMs: status.RevokedAtMs})
+	}
+	applyRevocation(chat, status)
+}
+
 // Validate the whole response before changing any entries. A failed batch
 // can then be retried without discarding earlier, successful batches.
 func (r *Runtime) checkCachedBatch(ctx context.Context, token string, chat *clientpb.ConversationState, batch []*msg.Entry) (bool, error) {
@@ -46,7 +53,7 @@ func (r *Runtime) checkCachedBatch(ctx context.Context, token string, chat *clie
 	changed := false
 	for _, status := range page.Messages {
 		if status.RevokedAtMs > 0 {
-			applyRevocation(chat, status)
+			r.revokeStored(chat, status)
 			changed = true
 		}
 	}
@@ -57,6 +64,44 @@ func (r *Runtime) checkCachedBatch(ctx context.Context, token string, chat *clie
 // original log position across timeouts. Old servers have no position and
 // require a fresh ID check on every sync.
 func (r *Runtime) baselineRevocations(ctx context.Context, state *clientpb.RuntimeState, token string, chat *clientpb.ConversationState, head *int64) error {
+	if r.Paged() {
+		reset := head == nil && (chat.RevocationSeq != nil || chat.RevocationCheckNextId != 0)
+		next := int64(1)
+		if head != nil && chat.RevocationSeq != nil && *head >= chat.GetRevocationSeq() && chat.RevocationCheckNextId > 0 {
+			next = chat.RevocationCheckNextId
+		} else {
+			chat.RevocationSeq = head
+		}
+		for {
+			rows, err := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_BASELINE, Chat: ref(chat), AfterId: next})
+			if err != nil {
+				return err
+			}
+			changed, err := r.checkCachedBatch(ctx, token, chat, rows.Entries)
+			if err != nil {
+				return err
+			}
+			last := len(rows.Entries) < 100
+			chat.RevocationCheckNextId = 0
+			if !last {
+				next = rows.Entries[len(rows.Entries)-1].MsgId + 1
+				if next <= 0 {
+					last = true
+				} else if head != nil {
+					chat.RevocationCheckNextId = next
+				}
+			}
+			if changed || head != nil || reset {
+				if err = r.commit(state); err != nil {
+					return err
+				}
+				reset = false
+			}
+			if last {
+				return nil
+			}
+		}
+	}
 	previous := chat.RevocationSeq
 	start := 0
 	if head != nil && previous != nil && *head >= *previous && chat.RevocationCheckNextId > 0 {
@@ -121,7 +166,7 @@ func (r *Runtime) syncRevocations(ctx context.Context, state *clientpb.RuntimeSt
 			after = end
 		}
 		for _, change := range page.Messages {
-			applyRevocation(chat, change)
+			r.revokeStored(chat, change)
 		}
 		// Save the page and its exact position together. A rejected snapshot
 		// or a lost response will retry from the last accepted page.

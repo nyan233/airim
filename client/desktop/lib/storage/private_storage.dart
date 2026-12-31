@@ -60,7 +60,7 @@ PrivateEntry privateEntry(msg.Entry e) => (
 
 // INSERT OR IGNORE preserves both already-opened rows and tombstones when an
 // old history page, snapshot, or MQTT delivery is processed a second time.
-void _stage(Database db, String scope, int peer, PrivateEntry e) {
+void stagePrivateEntry(Database db, String scope, int peer, PrivateEntry e) {
   if (e.revoked > 0) {
     db.execute(
       '''INSERT INTO private_messages(scope,peer,id,sender,revoked)
@@ -101,7 +101,7 @@ void separateEnvelopes(Database db, RuntimeState state) {
       if (e.revokedAtMs.toInt() > 0 ||
           (e.kind == msg.Kind.KIND_ENCRYPTED &&
               e.content.encrypted.envelopes.isNotEmpty)) {
-        _stage(db, scope, peer, privateEntry(e));
+        stagePrivateEntry(db, scope, peer, privateEntry(e));
         if (e.content.hasEncrypted()) e.content.encrypted.envelopes.clear();
       }
       if (outstanding.isNotEmpty &&
@@ -131,7 +131,7 @@ final class ReadPrivateBodies extends PrivateQuery<Map<int, PrivateBody>> {
   Map<int, PrivateBody> run(Database db) {
     if (entries.isEmpty) return {};
     for (final e in entries) {
-      _stage(db, scope, peer, e);
+      stagePrivateEntry(db, scope, peer, e);
     }
     final marks = List.filled(entries.length, '?').join(',');
     final rows = db.select(

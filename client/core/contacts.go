@@ -88,7 +88,7 @@ func (r *Runtime) ResolveContactQR(ctx context.Context, data []byte) (*userpb.Pr
 func (r *Runtime) ContactProfile(ctx context.Context, owner, peer int64) (*userpb.Profile, *contactpb.Contact, error) {
 	var profile *userpb.Profile
 	var contact *contactpb.Contact
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil || owner != state.OwnerId {
 			return ErrNoSession
@@ -257,6 +257,16 @@ func (r *Runtime) refreshContacts(ctx context.Context, expected string, event *m
 					}
 				}
 				continue
+			}
+			if r.Paged() {
+				current, err := r.pages.read(state.OwnerId, &clientpb.StoreRequest{Operation: clientpb.StoreOperation_STORE_MESSAGE, Chat: &clientpb.StoreChat{PeerId: c.PeerId}})
+				if err != nil {
+					return err
+				}
+				if len(current.Entries) > 0 && current.Entries[0].SentAtMs >= c.AcceptedAtMs {
+					dismiss(state, c.PeerId, c.ApplicationVersion)
+					continue
+				}
 			}
 			pref, err := invoke[*userpb.PreferencesResponse](ctx, r, "user/GetConversationPreferences", &userpb.GetConversationPreferencesRequest{PeerId: c.PeerId, SessionToken: token})
 			if err != nil {

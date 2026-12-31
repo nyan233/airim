@@ -229,7 +229,11 @@ void CallPopup::Paint(HDC dc) {
     g.Clear(bg);
     const float height = static_cast<float>(card_.actions.empty() ? kShort : kHeight);
     Rounded(g, RectF(.5f, .5f, kWidth - 1.f, height - 1.f), 10, bg, Color(colors_.edge));
-    auto icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
+    // This source is linked into both the runner and the resident shell.
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, kClass, &module);
+    auto icon = LoadIconW(module, MAKEINTRESOURCEW(IDI_APP_ICON));
     if (icon) {
       Bitmap logo(icon);
       g.DrawImage(&logo, Rect(15, 15, 18, 18));

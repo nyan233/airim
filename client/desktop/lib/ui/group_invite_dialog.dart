@@ -217,6 +217,7 @@ class _GroupInviteDialogState extends State<GroupInviteDialog> {
                             ),
                             secondary: Avatar(
                               name(f),
+                              userId: f.peerId,
                               size: 44,
                               url: m.profiles['${f.peerId}']?.avatarUrl,
                             ),

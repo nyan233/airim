@@ -17,7 +17,7 @@ func (r *Runtime) RevokeMessage(ctx context.Context, request *messagepb.MessageR
 		return nil, errors.New("revocation requires a destination and message ID")
 	}
 	var entry *messagepb.Entry
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.chatOperation(ctx, key, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		token, err := sessionToken(state)
 		if err != nil {
 			return err

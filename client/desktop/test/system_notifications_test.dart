@@ -218,6 +218,32 @@ void main() {
   );
 
   test(
+    'a group notification does not fetch a missing sender profile',
+    () async {
+      model.groups.add(group.Group(groupId: 'work', name: 'Team'));
+      model.preferences['g:work'] = user.ConversationPreferences();
+      core.snapshot.conversations.add(
+        ConversationState(
+          groupId: 'work',
+          messages: [_text(9, 'hello', sender: 37)],
+        ),
+      );
+      service.realtime(
+        model,
+        RuntimeEvent(
+          kind: EventKind.REALTIME_NOTICE,
+          groupId: 'work',
+          messageId: Int64(9),
+        ),
+      );
+      await service.delivered;
+      expect(core.routes, isNot(contains('user/GetProfile')));
+      expect(banners.single.body, 'hello');
+      expect(banners.single.avatarUserId, isNull);
+    },
+  );
+
+  test(
     'group rollup, media labels and plain text do not reveal paths or URLs',
     () {
       model.groups.add(group.Group(groupId: 'work', name: '项目组'));

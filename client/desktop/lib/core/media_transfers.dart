@@ -16,7 +16,10 @@ import '../generated/media/api.pb.dart' as media;
 import '../generated/message/api.pb.dart' as msg;
 import 'client_issue.dart';
 import 'media_cache.dart';
+import 'desktop_cache.dart';
+import 'desktop_core.dart';
 import 'native_core.dart';
+import '../generated/client/storage.pb.dart';
 
 String newMessageId() => List.generate(
   16,
@@ -307,6 +310,7 @@ class MediaTransfers {
   final Future<Directory> Function() directory;
   final Map<(_Owner, Int64, String, Int64, String), Future<File>> _downloads =
       {};
+  bool get downloading => _downloads.isNotEmpty;
   final bool Function()? active;
   MediaTransfers(this.core, this.state, this.directory, {this.active});
   static const chunkSize = 192 * 1024;
@@ -340,6 +344,27 @@ class MediaTransfers {
         );
       }
       final target = await _cacheFile(a, task._owner);
+      if (storage.desktop case final d?) {
+        final original = await d.publish(
+          target,
+          'image',
+          size,
+          digest,
+          source.openRead(),
+          () {
+            if (!storage.canWrite(CacheKind.image, revision)) {
+              throw ClientIssue.downloadIncomplete;
+            }
+          },
+        );
+        await a.remember(storage, CacheKind.image, revision, digest: digest);
+        return (
+          attachment: a,
+          original: original,
+          bytes: null,
+          revision: revision,
+        );
+      }
       await target.parent.create(recursive: true);
       final part = File('${target.path}.${newMessageId()}.part');
       try {
@@ -373,9 +398,17 @@ class MediaTransfers {
 
   _Owner? _cacheOwner;
   MediaCache? _cache;
+  Future<void> closeCache({bool logout = false}) async {
+    final old = _cache;
+    _cacheOwner = null;
+    _cache = null;
+    await old?.images?.close(logout: logout);
+  }
+
   MediaCache get cache {
     final owner = _owner;
     if (_cacheOwner != owner) {
+      unawaited(closeCache());
       _cacheOwner = owner;
       final scope = sha256
           .convert(utf8.encode('${owner.$1}/${owner.$2}/${owner.$3}'))
@@ -388,6 +421,16 @@ class MediaTransfers {
             identical(_cache, handle) &&
             owner == _owner &&
             (active?.call() ?? true),
+        desktop: core is DesktopCore
+            ? DesktopCache(core as DesktopCore, scope)
+            : null,
+        avatarGateway:
+            owner.$1.isNotEmpty && owner.$2 > Int64.ZERO && owner.$3.isNotEmpty
+            ? owner.$1
+            : null,
+        objectOrigin: core is PagedCore
+            ? (core as PagedCore).httpDNSImageOrigin
+            : '',
       );
       _cache = handle;
     }
@@ -679,22 +722,98 @@ class MediaTransfers {
     );
   }
 
+  final _targets = Expando<StoreChat>();
   media.DownloadRequest request(
     ConversationState conversation,
     msg.Entry entry,
     String resource,
-  ) => media.DownloadRequest(
-    sessionToken: state().session.sessionToken,
-    resourceId: resource,
-    peerId: conversation.peerId,
-    groupId: conversation.groupId,
-    msgId: entry.msgId,
-  );
-  void _checkMessage(media.DownloadRequest req, msg.Entry entry) {
+  ) {
+    final req = media.DownloadRequest(
+      sessionToken: state().session.sessionToken,
+      resourceId: resource,
+      peerId: conversation.peerId,
+      groupId: conversation.groupId,
+      msgId: entry.msgId,
+    );
+    _targets[req] = StoreChat(
+      peerId: conversation.peerId,
+      groupId: conversation.groupId,
+      joinedRevision: conversation.joinedRevision,
+    );
+    return req;
+  }
+
+  Future<void> _checkMessage(media.DownloadRequest req, msg.Entry entry) async {
     if (entry.revokedAtMs != Int64.ZERO ||
         entry.msgId <= Int64.ZERO ||
         (entry.content.hasMedia() &&
             entry.content.media.resourceId != req.resourceId)) {
+      throw ClientIssue.chatClosed;
+    }
+    final native = core;
+    final pages = native is PagedCore ? native.pages : null;
+    if (pages != null) {
+      final target = _targets[req];
+      final owner = _owner;
+      bool current() =>
+          target != null &&
+          owner == _owner &&
+          req.sessionToken == state().session.sessionToken &&
+          state().conversations.any(
+            (c) =>
+                c.peerId == target.peerId &&
+                c.groupId == target.groupId &&
+                c.joinedRevision == target.joinedRevision,
+          );
+      if (!current()) throw ClientIssue.chatClosed;
+      final reply = await pages.read(
+        owner.$2.toInt(),
+        StoreRequest(
+          operation: StoreOperation.STORE_MESSAGE,
+          chat: target,
+          messageId: req.msgId,
+        ),
+      );
+      final row = reply.entries.firstOrNull;
+      if (!current() ||
+          row == null ||
+          row.revokedAtMs != Int64.ZERO ||
+          row.senderId != entry.senderId) {
+        throw ClientIssue.chatClosed;
+      }
+      if (row.kind == msg.Kind.KIND_MULTI_BLOCK) {
+        var from = Int64.ZERO;
+        while (current()) {
+          final chunk = await pages.read(
+            owner.$2.toInt(),
+            StoreRequest(
+              operation: StoreOperation.STORE_BLOCKS,
+              chat: target,
+              messageId: req.msgId,
+              afterId: from,
+            ),
+          );
+          if (!current() || chunk.blocks.isEmpty) break;
+          if (chunk.blocks.any(
+            (b) =>
+                b.content.hasMedia() &&
+                b.content.media.resourceId == req.resourceId,
+          )) {
+            return;
+          }
+          from = chunk.blocks.last.blockId + Int64.ONE;
+          if (from > chunk.lastBlockId) break;
+        }
+        throw ClientIssue.chatClosed;
+      }
+      if (row.content.hasMedia() &&
+          row.content.media.resourceId == req.resourceId) {
+        return;
+      }
+      if (row.content.hasEncrypted() &&
+          row.content.encrypted.resourceIds.contains(req.resourceId)) {
+        return;
+      }
       throw ClientIssue.chatClosed;
     }
     // An open viewer can still hold the entry from a previous snapshot.
@@ -719,12 +838,12 @@ class MediaTransfers {
     msg.Entry entry,
   ) async {
     final req = request(conversation, entry, entry.content.media.resourceId);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     final local = await _local(req, entry.kind);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     if (local != null) return local.attachment;
     final result = await _describe(req, entry.kind);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     return result.attachment;
   }
 
@@ -878,12 +997,12 @@ class MediaTransfers {
     final storage = cache;
     final revision = storage.version(CacheKind.image);
     final req = request(conversation, entry, entry.content.media.resourceId);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     final local = await _local(req, entry.kind);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     if (local != null && (local.original != null || !retry)) return local;
     final (attachment: a, :asset) = await _describe(req, entry.kind);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     File? original;
     if (a.kind == msg.Kind.KIND_IMAGE) {
       final File file;
@@ -919,7 +1038,7 @@ class MediaTransfers {
       }
       if (owner != _owner) throw ClientIssue.accountSwitched;
     }
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     return (attachment: a, original: original);
   }
 
@@ -961,7 +1080,7 @@ class MediaTransfers {
     void Function(double)? progress,
   }) async {
     final req = request(conversation, entry, attachment.resourceId);
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     // Private plaintext is temporary and never reused between views.
     if (attachment.key != null) {
       return _download(req, entry, attachment, progress);
@@ -970,7 +1089,7 @@ class MediaTransfers {
       req,
       () => _download(req, entry, attachment, progress),
     );
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     return result;
   }
 
@@ -1008,7 +1127,7 @@ class MediaTransfers {
     if (prepared == null && a.key == null) {
       final local = await _local(req, a.kind, expected: a);
       checkOwner();
-      _checkMessage(req, entry);
+      await _checkMessage(req, entry);
       if (local?.original != null) return local!.original!;
     }
     final asset =
@@ -1020,7 +1139,7 @@ class MediaTransfers {
     final chunks = (a.size + plainChunk - 1) ~/ plainChunk;
     final expected = a.size + (a.key != null ? chunks * 16 : 0);
     checkOwner();
-    _checkMessage(req, entry);
+    await _checkMessage(req, entry);
     if (!asset.ready ||
         !RegExp(r'^a_[a-f0-9]{32}$').hasMatch(a.resourceId) ||
         asset.fileId != a.resourceId ||
@@ -1037,6 +1156,34 @@ class MediaTransfers {
         await a.remember(storage, category, revision, digest: asset.fileSha256);
         checkOwner();
         return file;
+      }
+      if (storage.desktop case final d?) {
+        final chat = _targets[req];
+        if (chat == null) throw ClientIssue.chatClosed;
+        final saved = await d.publish(
+          file,
+          category.name,
+          a.size,
+          asset.fileSha256,
+          Stream.fromIterable(
+            Iterable.generate(
+              chunks,
+              (i) => media.DownloadChunkRequest(
+                sessionToken: req.sessionToken,
+                resource: req,
+                index: Int64(i),
+              ).writeToBuffer(),
+            ),
+          ),
+          checkOwner,
+          chat: chat,
+          message: req.msgId,
+          progress: progress,
+        );
+        checkOwner();
+        await _checkMessage(req, entry);
+        await a.remember(storage, category, revision, digest: asset.fileSha256);
+        return saved;
       }
       await file.parent.create(recursive: true);
     } else {
@@ -1097,7 +1244,7 @@ class MediaTransfers {
         await handle.close();
       }
       checkOwner();
-      _checkMessage(req, entry);
+      await _checkMessage(req, entry);
       if (a.key != null) return await pending.rename(file.path);
       final saved = await storage.publish(pending, file, category, revision);
       await a.remember(storage, category, revision, digest: asset.fileSha256);

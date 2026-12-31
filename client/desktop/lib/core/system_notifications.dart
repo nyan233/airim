@@ -9,11 +9,12 @@ import 'package:flutter/widgets.dart';
 import '../generated/client/runtime.pb.dart';
 import '../generated/call/api.pb.dart' as rtc;
 import '../generated/contact/api.pb.dart' as contact;
-import '../generated/user/api.pb.dart' as user;
 import '../l10n/strings.dart';
 import 'chat_model.dart';
 import 'calls.dart';
 import 'media_transfers.dart' show newMessageId;
+import 'desktop_core.dart';
+import '../generated/client/desktop_ipc.pb.dart';
 import 'notification_content.dart';
 import 'notification_platform.dart';
 import 'push_endpoint.dart';
@@ -49,7 +50,7 @@ class SystemNotifications {
   late final _calls = _CallNotifications(this);
   final void Function(Notice n, VoidCallback tap) banner;
   final VoidCallback? dismissBanner;
-  final Future<Uint8List?> Function(String url) avatar;
+  final Future<Uint8List?> Function(Notice notice) avatar;
   bool trayReady = false;
   bool Function(String key)? visible;
   OpenNotice? _navigate;
@@ -100,6 +101,9 @@ class SystemNotifications {
     _calls.bind(m);
   }
 
+  void contactFromHost() => _navigate?.call(NoticeKind.contact, null);
+  void openFromHost(ConversationState chat) =>
+      _navigate?.call(NoticeKind.chat, chat);
   void connect(OpenNotice open) {
     _navigate = open;
     _whenReady();
@@ -158,6 +162,20 @@ class SystemNotifications {
     endpoint.update(pause: paused);
     _calls.update();
     if (paused) {
+      if (_model?.core case final DesktopCore d) {
+        unawaited(
+          d.control
+              .request(
+                DesktopMethod.WINDOW,
+                DesktopWindow(
+                  action: DesktopWindow_Action.SETTINGS,
+                  reference: 'pause',
+                ),
+              )
+              .then<void>((_) {})
+              .catchError((Object _) {}),
+        );
+      }
       dismissBanner?.call();
       _shown.clear();
       unawaited(platform.clearAll().catchError((Object _) {}));
@@ -182,6 +200,16 @@ class SystemNotifications {
 
   Future<void> previewAlert(ChatModel m) async {
     if (!_current(m) || endpoint.paused) return;
+    if (m.core case final DesktopCore d) {
+      await d.control.request(
+        DesktopMethod.WINDOW,
+        DesktopWindow(
+          action: DesktopWindow_Action.SETTINGS,
+          reference: 'preview',
+        ),
+      );
+      return;
+    }
     final l = strings();
     await _present(
       m,
@@ -209,9 +237,7 @@ class SystemNotifications {
     return true;
   }
 
-  ConversationState? _find(ChatModel m, String key) => m.state.conversations
-      .where((c) => conversationKey(c.peerId, c.groupId) == key)
-      .firstOrNull;
+  ConversationState? _find(ChatModel m, String key) => m.headerFor(key);
 
   void realtime(ChatModel m, RuntimeEvent event) {
     if (!_current(m) || endpoint.paused || !platform.allowed) return;
@@ -221,40 +247,25 @@ class SystemNotifications {
       _enqueue(m, () async {
         var chat = _find(m, key);
         if (chat == null) return;
-        final entry = chat.messages
-            .where((e) => e.msgId == event.messageId)
-            .firstOrNull;
-        if (entry != null &&
-            entry.content.hasCall() &&
-            _calls.handled(entry.content.call.callId)) {
-          return;
-        }
         if (!m.preferences.containsKey(key)) await m.loadPreferences(chat);
-        if (!_current(m)) return;
-        if (chat.groupId.isNotEmpty) {
-          final sender = chat.messages
-              .where((e) => e.msgId == event.messageId)
-              .firstOrNull
-              ?.senderId;
-          if (sender != null && !m.profiles.containsKey('$sender')) {
-            try {
-              final reply = await m.call(
-                'user/GetProfile',
-                user.GetProfileRequest(userId: sender),
-                user.ProfileResponse.fromBuffer,
-              );
-              if (_current(m) && reply.profile.id == sender) {
-                m.profiles.putIfAbsent('$sender', () => reply.profile);
-              }
-            } catch (_) {
-              // Group preview may omit an unavailable display name.
-            }
-          }
-        }
+        // A notification may reuse names and photos already available to
+        // chat. Only its delivery preferences require a network lookup.
         chat = _find(m, key);
         if (!_current(m) || chat == null) return;
-        final notice = chatNotice(m, chat, strings(), newId: event.messageId);
-        if (notice != null) await _present(m, notice);
+        final notice = await m.withNotice(chat, event.messageId, (c) {
+          // Paged headers have no bodies. Check the hydrated candidate
+          // before notifying again about an already presented call.
+          final entry = c.messages
+              .where((e) => e.msgId == event.messageId)
+              .firstOrNull;
+          if (entry != null &&
+              entry.content.hasCall() &&
+              _calls.handled(entry.content.call.callId)) {
+            return null;
+          }
+          return chatNotice(m, c, strings(), newId: event.messageId);
+        });
+        if (_current(m) && notice != null) await _present(m, notice);
       });
     } else if (event.kind == EventKind.NOTIFICATION) {
       final hint = event.notification;
@@ -311,11 +322,10 @@ class SystemNotifications {
       return;
     }
     Uint8List? image;
-    if (!silent && n.avatarUrl?.isNotEmpty == true) {
+    if (!silent &&
+        (n.avatarUserId != null || n.avatarUrl?.isNotEmpty == true)) {
       try {
-        image = await avatar(
-          n.avatarUrl!,
-        ).timeout(const Duration(milliseconds: 250));
+        image = await avatar(n).timeout(const Duration(milliseconds: 250));
       } catch (_) {
         // No cached avatar. The app icon is always available.
       }
@@ -368,7 +378,12 @@ class SystemNotifications {
         if (c != null && m.unread(c) != 0) {
           if (!m.preferences.containsKey(n.key)) await m.loadPreferences(c);
           if (!_current(m)) return;
-          next = chatNotice(m, c, strings());
+          next = await m.withNotice(
+            c,
+            null,
+            (chat) => chatNotice(m, chat, strings()),
+          );
+          if (!_current(m)) return;
         }
       } else if (m.state.applications.any(
         (a) =>
@@ -432,7 +447,13 @@ class SystemNotifications {
         if (!m.preferences.containsKey(key)) await m.loadPreferences(chat);
         if (!_current(m) ||
             !m.inForeground ||
-            chatNotice(m, chat, strings()) == null) {
+            await m.withNotice(
+                  chat,
+                  null,
+                  (c) => chatNotice(m, c, strings()),
+                ) ==
+                null ||
+            !_current(m)) {
           return;
         }
       } else if (kind == NoticeKind.contact && m.pendingApplications == 0) {

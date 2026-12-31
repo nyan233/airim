@@ -39,6 +39,15 @@ void main() {
       (tester) async {
         final methods = <MethodCall>[];
         final channel = tester.binding.defaultBinaryMessenger;
+        var registrations = 0;
+        channel.setMockMethodCallHandler(const MethodChannel('airim/plugins'), (
+          m,
+        ) async {
+          expect(m.method, 'rtc');
+          expect(methods, isEmpty);
+          registrations++;
+          return null;
+        });
         channel.setMockMethodCallHandler(
           const MethodChannel('FlutterWebRTC.Event'),
           (_) async => null,
@@ -76,6 +85,7 @@ void main() {
           preset: VideoPreset.smooth,
         );
         await open(true);
+        expect(registrations, Platform.isWindows ? 1 : 0);
         expect(methods.map((m) => m.method), [
           'initialize',
           'getUserMedia',
@@ -103,6 +113,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final settings = CallSettings();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('airim/plugins'),
+        (_) async => null,
+      );
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('FlutterWebRTC.Method'),
         (_) async => null,

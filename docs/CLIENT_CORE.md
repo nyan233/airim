@@ -21,13 +21,17 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 界面与核心库之间的请求、结果和回调事件使用 Protobuf。网关保持现有 HTTP 接口及其 JSON 字段格式，核心库负责转换。服务错误保留源服务、PB 枚举数值和说明，同一个数值在不同服务中可以有不同含义。
 
-外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，可用 `runtime/Sync` 和 `runtime/Snapshot` 重建当前会话视图。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
+外部宿主以 `InvokeRequest` 提交方法和对应的 PB 请求，从 `InvokeResponse` 读取 PB 结果或错误。消息类型复用服务端的 `MessageContent`。`RuntimeEvent` 可以携带 MQTT 原始通知、消息记录和错误。事件队列有容量限制，界面恢复前台或消费落后时，用 `runtime/Sync` 补拉，按宿主模式读取 `runtime/Header` 或 `runtime/Snapshot`。[调用契约](../pb/client/protocol.proto) · [事件与状态](../pb/client/runtime.proto)
 
 ## 通话信令
 
 [一对一语音与视频通话](../service/call/README.md) 通过 `call/*` 网关接口上行，设备原有的 MQTT 订阅接收下行。Go 宿主从 `Runtime.CallEvents()` 读取独立的通话事件，原生和浏览器绑定通过 `NextEvent` 优先返回这些事件。通话事件不进入持久化状态。出现 `call.resync` 或重连时调用 `call/Sync` 补齐信令。宿主负责 WebRTC 媒体和本机采集权限，Go 核心不处理音视频帧。
 
 ## 宿主存储
+
+[轻量托盘进程设计](CLIENT_TRAY_HOST.md)将 Windows、macOS 和 Linux 的首版桌面架构划分为三种角色，通过 UDS + Protobuf 通信。常驻 Go 宿主负责同步、设备库、媒体缓存、文件存储、通知和通话控制。聊天 UI 向 Core 请求[只读文件引用](CLIENT_IMAGE_CACHE.md#92-批量解析与文件引用)，并发读取、解码和显示图片。[独立通话进程](CLIENT_TRAY_HOST.md#22-独立通话进程)按需持有 WebRTC 和采集权限。桌面构建的 [Go 设备库](../client/internal/desktop/store.go) 与 [Flutter 适配器](../client/desktop/lib/core/desktop_core.dart) 使用[本地协议](../pb/client/desktop_ipc.proto)。移动端及单进程回退使用下述 Dart 存储和 FFI。
+
+Flutter 原生端默认请求[消息分页模式](CLIENT_MESSAGE_STORAGE.md)。[Go 核心](../client/core/paged.go)通过 `RuntimeOptions.Paged` 按批提交变更，等待宿主落盘和回传进度。它与 `OnState` 互斥。Go 持有会话进度和待发标识，`runtime/Header` 返回不带历史正文和分块的状态。聊天页从 [SQLite](../client/desktop/lib/storage/message_store.dart) 读窗口。旧宿主仍可使用下面的完整快照接口。
 
 [Go 接口](../client/core/store.go) 支持 `core.NewRuntime(gateway, nil)` 直接运行。需要跨进程恢复时，由宿主提供 `RuntimeOptions`。核心库不读写本地文件、不打开数据库，也不要求宿主实现特定存储接口。
 
@@ -38,7 +42,8 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 | 客户端 | 本地策略 |
 | --- | --- |
-| [Flutter 桌面与移动端](../client/desktop/lib/storage/device_database.dart) | 在独立 isolate 中将 `device_state`、`failed_messages` 和本机信封一起提交。解密后 [private_messages](E2EE_OFFLINE.md#本机明文历史) 只留明文正文，附件密钥单独保护。导入原 PB 文件后保留旧文件。 |
+| [Flutter 移动端与桌面 FFI 回退](../client/desktop/lib/storage/device_database.dart) | 独立 Dart isolate 串行写入 SQLite，升级旧快照或 PB 时保留来源、进度、待发和失败记录。[私密正文和附件密钥](E2EE_OFFLINE.md#本机明文历史)按设备隔离。 |
+| [桌面 Go 宿主](../client/internal/desktop/store.go) | 与 Dart 迁移器串行交接同一份 SQLite v2 设备库，按增量提交，提供分页与私密历史查询。 |
 | [Go TUI](../client/internal/statefile/file.go) | 使用独立的私有 PB 文件，`-state ""` 可关闭持久化。 |
 | [IM Web](../client/web/src/core/vault.ts) | Web Crypto 加密会话和待发队列，存入 IndexedDB。 |
 | [独立 WASM 绑定](../client/cmd/airim-wasm/main.go) | 默认内存。可提供 `localStorage` 键，或交给 JavaScript 回调写入 IndexedDB 等存储。 |
@@ -81,7 +86,14 @@ Android / iOS 与桌面共用 `client/desktop/` 的 Flutter 项目。Android 打
 
 ### 增量检查和离线撤回
 
-重连和每分钟同步时，两端从会话列表分别判断新消息和撤回是否需要补拉。消息已经追平的会话如有待确认进度，只调用 `ConfirmSync` 确认该进度。群聊复用列表里的本人已读状态，私聊继续通过 `GetReadState` 核对对方已读进度及双方的共享设置。Go 核心额外跟踪未结束的流式消息，收到结束块或撤回后停止轮询该流。
+重连和周期同步时，客户端从会话列表分别判断新消息和撤回是否需要补拉。消息已经追平的会话如有待确认进度，只调用 `ConfirmSync` 确认该进度。Go 核心额外跟踪未结束的流式消息，收到结束块或撤回后停止轮询该流。
+
+### 原生分页客户端的已读同步
+
+- [实时处理](../client/core/realtime.go)收到 `message.read` 或 `message.peer_read` 时，用通知中的私聊或群标识只查询该会话的 `GetReadState`。群聊只维护本人读状态。两种通知都不携带权威读区间。返回值与本地相同时跳过写入，服务端不再返回对方回执时清除本地旧值。
+- 本机调用 `MarkRead` 后直接提交回包内的 `own` 和 `peer`，包括非连续区间。桌面和手机复用同一逻辑。同一私聊并发标读合并，保留可见性和私密消息解密检查。切换会话回执权限或屏蔽关系时定向核对，改变账号级回执默认值时令下次全量校准立即到期。
+- 首次同步、新私聊、MQTT 恢复订阅、订阅绑定重试成功和队列溢出都会校准已读。其余时间两端共享 [Go 的 10 分钟兜底间隔](../client/core/sync.go)，同一运行时内 Flutter 前台 30 秒同步与 Go 每分钟补拉不再各自轮询所有私聊。若校准失败，下一轮可重试。群聊仍复用列表里的本人读状态。断网、对方变更回执权限但未推送提示时，显示可能延迟到下一次成功校准。
+- [增量刷新](../client/desktop/lib/core/chat_pages.dart)通过 `runtime/Metadata` 获取账号等信息，按提交版本向 SQLite 请求变更的会话头和摘要。首次启动、账号切换或超出变更日志覆盖范围时重建。原生能力协商和旧宿主回退见[客户端接口说明](../client/README.md)。Web 和 TUI 保留原路径。
 
 每个会话单独保存 `revocation_seq`。设备先按撤回序号更新已有缓存，再拉新消息。Go 核心将每页撤回占位、内容块清理和进度一起提交给宿主。页内缺号或保存失败时，下次从最后保存的位置重试。Web 只在当前页面维护历史和游标，刷新后从消息页重建，已撤回消息只会返回占位。
 
@@ -136,6 +148,8 @@ Flutter 的 [SocialSession](../client/desktop/lib/core/social.dart) 使用当前
 - Windows、macOS 和 Linux 分别构建和测试客户端。原生宿主和浏览器使用相同的业务 PB，验证请求、事件和关闭句柄的行为。服务端继续在 Linux Docker 环境验证。
 
 ## 媒体本地接口
+
+Flutter 通过[客户端图片缓存](CLIENT_IMAGE_CACHE.md)在通讯录、私聊、群消息和成员列表之间复用个人头像。个人公开头像按账号和设备保存，连续 15 天未使用后过期。群自身头像和聊天附件保留各自的访问规则。
 
 `runtime/UploadAvatar` 接受 `UploadAvatarRequest.data`（有效 PNG 或 GIF，最多 5 MiB、每边最多 1024 像素），返回 `user.ProfileResponse`。GIF 另外限制最多 500 帧、画布宽×高×帧数不超过 32×1024×1024 像素；核心在完整解码校验前扫描 GIF 块结构限制解码内存，随后验证所有帧，按真实格式申请 `image/png` 或 `image/gif` 通道。核心通过 `user/ApplyAvatarUpload` 获取 `media` 预留的头像 ID、写入凭证和加密参数，在本地加密后向 `storage` 发起 PUT。成功后调用 `user/SetAvatar` 提交 `avatar_file_id`，更新 `RuntimeState.session.profile` 并发出状态事件。整个过程与账号操作互斥，文件请求不携带会话令牌，不跟随重定向。Flutter 将 JPG/PNG/WebP 居中裁切为 512×512 PNG，GIF 保留全部原始帧。资料中的 `avatar_url` 指向公开的静态 JPEG 缩略图。带 `avatar_user_id` 和 `resource_id` 访问 `media/Get` 可取得当前头像原件的下载及解密参数。
 

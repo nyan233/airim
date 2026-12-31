@@ -12,6 +12,7 @@ import '../generated/client/runtime.pb.dart';
 import '../generated/message/api.pb.dart' as msg;
 import '../l10n/strings.dart';
 import 'adaptive_dialog.dart';
+import 'chat_thumbnail.dart';
 import 'progress_ring.dart';
 import 'platform_media.dart';
 import 'theme.dart';
@@ -251,12 +252,11 @@ class _AttachmentComposerState extends State<AttachmentComposer> {
                   padding: const EdgeInsets.only(bottom: 16),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.file(
-                      File(widget.path),
+                    child: Image(
+                      image: chatPhoto(FileImage(File(widget.path))),
                       height: 156,
                       width: double.infinity,
                       fit: BoxFit.contain,
-                      cacheWidth: 600,
                       errorBuilder: (_, _, _) => Text(context.l10n.noPreview),
                     ),
                   ),

@@ -238,7 +238,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 onPressed: loading || saving || editingAvatar
                     ? null
                     : editAvatar,
-                icon: Avatar(widget.model.myName, url: avatarUrl, size: 80),
+                icon: Avatar(
+                  widget.model.myName,
+                  userId: widget.model.myId,
+                  url: avatarUrl,
+                  size: 80,
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -491,6 +496,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
                               return ListTile(
                                 leading: Avatar(
                                   name(peer),
+                                  userId: peer,
                                   url: m.profiles['$peer']?.avatarUrl,
                                 ),
                                 title: Text(name(peer)),
@@ -571,6 +577,7 @@ class _BlacklistEditorState extends State<BlacklistEditor> {
                   return ListTile(
                     leading: Avatar(
                       name(id),
+                      userId: id,
                       url: m.profiles['$id']?.avatarUrl,
                     ),
                     title: Text(name(id)),

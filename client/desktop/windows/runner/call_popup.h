@@ -14,7 +14,7 @@ struct CallColors {
   uint32_t brand = 0xff5addad, danger = 0xffffb4ab;
 };
 
-// Owned by the existing Windows runner. No second engine or account session.
+// Owned by the shell or the single-process runner, never both at once.
 struct CallCard {
   struct Action {
     std::wstring label;

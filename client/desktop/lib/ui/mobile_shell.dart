@@ -55,14 +55,20 @@ class _MobileChatShellState extends State<MobileChatShell>
     openingConversation = true;
     FocusManager.instance.primaryFocus?.unfocus();
     final key = conversationKey(conversation.peerId, conversation.groupId);
+    final previous = model.selected;
+    final target = ConversationState(
+      peerId: conversation.peerId,
+      groupId: conversation.groupId,
+      joinedRevision: conversation.joinedRevision,
+    );
     try {
-      await model.select(conversation, markAsRead: false);
+      await model.select(target, markAsRead: false);
       if (!mounted || !nav.mounted || !model.loggedIn) return;
       final opened = nav.push<void>(
         MaterialPageRoute(
           builder: (_) => _MobileConversation(
             model: model,
-            conversation: conversation,
+            conversation: target,
             openChat: openConversation,
             draft: drafts.putIfAbsent(
               model.draftKey(key),
@@ -73,6 +79,18 @@ class _MobileChatShellState extends State<MobileChatShell>
       );
       openingConversation = false;
       await opened;
+      if (mounted && model.paged && model.loggedIn && model.selected == key) {
+        model.releaseConversation(key);
+        if (previous != null && nav.canPop()) {
+          final restore = model.conversations
+              .where(
+                (item) =>
+                    conversationKey(item.peerId, item.groupId) == previous,
+              )
+              .firstOrNull;
+          if (restore != null) await model.select(restore, markAsRead: false);
+        }
+      }
     } finally {
       openingConversation = false;
     }
@@ -385,13 +403,10 @@ class _MobileConversationState extends State<_MobileConversation> {
 
   ConversationState get conversation {
     final initial = widget.conversation;
-    for (final current in model.conversations) {
-      if (current.peerId == initial.peerId &&
-          current.groupId == initial.groupId) {
-        return current;
-      }
-    }
-    return ConversationState(peerId: initial.peerId, groupId: initial.groupId);
+    return model.findConversation(
+          conversationKey(initial.peerId, initial.groupId),
+        ) ??
+        ConversationState(peerId: initial.peerId, groupId: initial.groupId);
   }
 
   @override
@@ -455,7 +470,13 @@ class _MobileConversationState extends State<_MobileConversation> {
       final messageIds = {for (final entry in current.messages) entry.msgId};
 
       reading = true;
-      final marked = await model.run(() => model.markRead(current));
+      final marked = await model.run(
+        () => model.markRead(
+          current,
+          stillVisible: () =>
+              noticeVisible(conversationKey(current.peerId, current.groupId)),
+        ),
+      );
       reading = false;
       // A later unread message can arrive while the previous request is running.
       if (mounted &&

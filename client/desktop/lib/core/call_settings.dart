@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart' show WebRTC;
 import 'package:path/path.dart' as p;
+import 'native_plugins.dart';
 
 enum VideoPreset {
   hd(1280, 720, 30),
@@ -77,6 +78,7 @@ class CallSettings {
   Future<void> _initialize() async {
     final zero = _zero;
     try {
+      await ensureWindowsPlugin('rtc');
       await WebRTC.initialize(options: {'zeroPlayoutDelay': zero});
       _activeZero = zero;
     } catch (_) {

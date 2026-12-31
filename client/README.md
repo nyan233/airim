@@ -10,6 +10,8 @@
 
 AirIM 不按缓存总量自动淘汰附件。实际容量取决于设备剩余空间或浏览器存储配额。重新进入聊天后，图片和缩略图可能按原有加载规则再次缓存。**远端文件失效后，清掉本地副本可能无法再下载。** 需要长期保留的附件请提前另存。
 
+Flutter 桌面端和手机端会单独列出「个人头像」。通讯录、私聊、群成员和朋友圈作者复用同一份公开头像预览。头像磁盘缓存不限总容量，连续 15 天未使用后过期。换账号时各自保留，主动退出登录时清理当前账号的头像缓存。清理头像不会删除聊天附件。详见[图片缓存架构](../docs/CLIENT_IMAGE_CACHE.md)。
+
 - Flutter 把普通聊天附件和公开缩略图存放在应用支持目录的 `media-cache/` 下，按网关、账号和设备隔离。旧版文件没有附带原始文件名和摘要，首次复用时用资源 ID 和扩展名代替原名，按现有内容建立本地摘要。端到端加密附件的临时解密内容不进入持久缓存。
 - [网页端](web/README.md#图片和文件)使用当前登录的 IndexedDB 空间。退出、切换登录或登录失效时会清除该登录的缓存。只有密文的旧版附件需成功联网授权一次才能升级。
 - 对于已加载且未撤回的消息，普通附件优先使用本地副本。打开原件时校验大小和摘要，命中后不请求 `media/Get` 或对象存储。只有缩略图时可以继续查看预览，查看原图仍需下载。客户端收到撤回后停止展示并拒绝从该消息打开附件。离线期间尚未同步的撤回会在同步后生效。
@@ -197,7 +199,9 @@ bash tool/build_macos.sh --dart-define-from-file=../../.env/airim-native.json
 | --- | --- | --- |
 | `runtime/Login`、`runtime/Register` | `airim.client.RuntimeCredentials` | `google.protobuf.Empty` |
 | `runtime/Logout`、`runtime/Sync` | `google.protobuf.Empty` | `google.protobuf.Empty` |
-| `runtime/Snapshot` | `google.protobuf.Empty` | `airim.client.RuntimeState` |
+| `runtime/Snapshot`（旧宿主） | `google.protobuf.Empty` | `airim.client.RuntimeState` |
+| `runtime/Header`（原生分页宿主） | `google.protobuf.Empty` | `airim.client.RuntimeState`，会话只含进度，待发只含标识 |
+| `runtime/Metadata`（支持增量会话头的宿主） | `google.protobuf.Empty` | `airim.client.RuntimeState`，省略会话数组，变化的会话进度由 SQLite 提供 |
 | `runtime/SendText` | `airim.client.RuntimeSendText` | `google.protobuf.Empty` |
 | `runtime/Send`、`message/Send`、`runtime/SendOnce` | `airim.message.SendRequest` | `airim.message.MessageResponse` |
 | `runtime/SetActive` | `airim.client.RuntimeActive` | `google.protobuf.Empty` |
@@ -225,6 +229,10 @@ go build -buildmode=c-shared -o airim.dll ./cmd/airim-c
 ```
 
 在宿主程序中包含生成的头文件。内存模式使用 `AirimOpen(gateway_url, NULL, &handle, &out, &size)`。旧接口传入非空路径会返回错误，需改用 `AirimOpenWithState(gateway_url, initial, initial_size, callback, context, &handle, &out, &size)` 并由宿主自行读写。`initial` 是序列化的 `RuntimeState`，新设备传 `NULL, 0`。回调可为空。
+
+移动端和桌面 FFI 回退入口会同时探测 `AirimOpenPaged` 和 `AirimReplyStore`。分页宿主用与 `AirimOpenWithState` 相同的参数布局调用 `AirimOpenPaged`，传入 [PagedOpen](../pb/client/storage.proto) 和必需的回调。回调读取 `StoreRequest`，用 `AirimFree` 释放请求缓冲。查询只返回请求的记录，写入完成后用 `AirimReplyStore(ticket, data, size)` 回传序列化的 `StoreReply`。调用返回后宿主可释放自己的应答缓冲。iOS 需要额外保留这两个符号，见 [AirIM.xcconfig](desktop/ios/Flutter/AirIM.xcconfig)。迁移和版本回退见[消息存储设计](../docs/CLIENT_MESSAGE_STORAGE.md)。
+
+分页连接可选探测 `uint32_t AirimPagedFeatures(void)`。最低位为 1 时可用 `runtime/Metadata`，原生核心会持久化 `MarkRead` 回包，并在收到已读事件时按会话核对。缺少该符号或未置位时继续用 `runtime/Header` 和旧版标读流程。iOS 静态链接已保留该符号。此能力与本地库版本分开协商，沿用 v2 表结构。
 
 `callback(context, ticket, data, size)` 可能在打开阶段或任意后台线程触发，需保持有效直到关闭完成。宿主读取 `StateChange` 后用 `AirimFree(data)` 释放缓冲区，在 30 秒内调用一次 `AirimAckState(ticket, result)`。`0` 拒绝变更，`1` 接受完整快照。`2` 还表示宿主已持久化已确认消息的信封，允许核心从内存快照移除它们。待发送的原始请求不受影响。用独立线程或 isolate 接收异步回调，参考 [Flutter 接入](desktop/lib/storage/state_host.dart)。
 

@@ -47,8 +47,20 @@ class _ChatImageViewerState extends State<ChatImageViewer> {
       if (mounted) setState(() => progress = value);
     });
     if (!mounted) throw ClientIssue.chatClosed;
-    setState(() => original = FileImage(file));
+    // Saving an already open private photo must not decode it again from disk.
+    if (original == null) setState(() => original = FileImage(file));
     return file;
+  }
+
+  @override
+  void dispose() {
+    // FileImage and MemoryImage use themselves as keys. Leave the bubble's
+    // resized copy, the local file and any other live listeners alone.
+    final source = original;
+    if (source is FileImage || source is MemoryImage) {
+      imageCache.evict(source!, includeLive: false);
+    }
+    super.dispose();
   }
 
   Future<void> load({BuildContext? saveAnchor}) async {

@@ -23,10 +23,15 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 	}
 	var events, notices []*clientpb.RuntimeEvent
 	before := make(map[int64]int64)
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if state.GetSession().GetSessionToken() != token {
 			return context.Canceled
 		}
+		keys := make([]conversationKey, 0, len(updates))
+		for _, u := range updates {
+			keys = append(keys, conversationKey{peer: u.PeerId})
+		}
+		state = r.editChats(state, keys...)
 		var pending, changed []*msg.ConversationUpdate
 		needsCommit := false
 		for _, u := range updates {
@@ -62,8 +67,11 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 				id = fmt.Sprintf("%s-%d", id, u.ConversationId)
 			}
 			notification := &clientpb.RuntimeEvent{Kind: event.Kind, EventId: id, Notification: event.Notification, PeerId: u.PeerId, MessageId: u.LastMsgId}
-			if i, found := messageIndex(chat, u.LastMsgId); found {
-				entry := chat.Messages[i]
+			entry, err := r.lookup(state, chat, u.LastMsgId)
+			if err != nil {
+				return err
+			}
+			if entry != nil {
 				if entry.Kind == msg.Kind_KIND_MULTI_BLOCK && entry.RevokedAtMs == 0 {
 					if err := r.syncBlocks(ctx, state, token, chat, entry); err != nil {
 						return err
@@ -72,7 +80,11 @@ func (r *Runtime) handleConversationUpdates(ctx context.Context, token string, e
 				}
 				notification.Message = entry
 			}
-			if n := noticeFor(state, chat, notification, before[u.PeerId]); n != nil {
+			n, err := r.notice(state, chat, notification, before[u.PeerId])
+			if err != nil {
+				return err
+			}
+			if n != nil {
 				notices = append(notices, n)
 			}
 			events = append(events, notification)
@@ -137,6 +149,10 @@ func (r *Runtime) syncPeers(ctx context.Context, state *clientpb.RuntimeState, t
 		// the next read. A failed local save never acknowledges these entries.
 		if err := r.commit(state); err != nil {
 			return err
+		}
+		// The host may have joined an already received out-of-order suffix.
+		for _, pos := range next {
+			pos.After = conversationFor(state, conversationKey{peer: pos.PeerId}).Cursor
 		}
 		positions = next
 	}

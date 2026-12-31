@@ -14,6 +14,7 @@ import 'package:protobuf/protobuf.dart';
 import 'private_history_test.dart' show Fixture;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Fixture f;
   final peer = Int64(8);
   k.Bundle device(String id, {int fp = 1, bool online = false}) => k.Bundle(

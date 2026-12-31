@@ -338,7 +338,7 @@ class _CallNotifications {
           if (next.avatarUrl?.isNotEmpty == true) {
             try {
               image = await bridge
-                  .avatar(next.avatarUrl!)
+                  .avatar(next)
                   .timeout(const Duration(milliseconds: 200));
             } catch (_) {
               // Uncached and corrupt photos use the system's app icon.

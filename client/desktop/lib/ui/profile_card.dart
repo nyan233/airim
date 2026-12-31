@@ -26,7 +26,12 @@ class ProfileCard extends StatelessWidget {
     final bg = profile.background;
     final showImage = profile.avatarUrl.isEmpty
         ? null
-        : () => viewProfileImage(context, l.viewAvatar, profile.avatarUrl);
+        : () => viewProfileImage(
+            context,
+            l.viewAvatar,
+            profile.avatarUrl,
+            userId: profile.id.toInt(),
+          );
     return Material(
       color: colors.surface,
       child: Column(
@@ -121,6 +126,7 @@ class ProfileCard extends StatelessWidget {
                           onTap: open ?? showImage,
                           child: Avatar(
                             profile.name,
+                            userId: profile.id,
                             url: profile.avatarUrl,
                             size: 83,
                           ),

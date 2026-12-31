@@ -15,8 +15,12 @@ class NotificationPlatform {
   final Directory support;
   NotificationPlatform(this.support);
   bool get isAndroid => Platform.isAndroid;
+  bool get hosted =>
+      !isAndroid &&
+      !Platform.isIOS &&
+      Platform.environment['AIRIM_CHILD'] == '1';
   bool get isWindows => !isAndroid && Platform.isWindows;
-  bool get supportsCalls => isAndroid || Platform.isWindows;
+  bool get supportsCalls => !hosted && (isAndroid || Platform.isWindows);
   int? _popupId, _toastId;
   final inCallPicture = ValueNotifier(false);
   Map<String, int>? _callColors;
@@ -46,6 +50,11 @@ class NotificationPlatform {
     AppLocalizations l,
     void Function(String? payload) open,
   ) async {
+    if (hosted) {
+      ready = true;
+      await permissions();
+      return;
+    }
     listenForActions(open);
     const apple = DarwinInitializationSettings(
       requestAlertPermission: false,
@@ -125,6 +134,15 @@ class NotificationPlatform {
 
   Future<void> permissions({bool request = false}) async {
     if (!ready) return;
+    if (hosted && Platform.isMacOS) {
+      allowed =
+          await _channel.invokeMethod<bool>('permission', request) == true;
+      return;
+    }
+    if (hosted && Platform.isLinux) {
+      allowed = true;
+      return;
+    }
     if (isAndroid) {
       if (request) await _android?.requestNotificationsPermission();
       allowed = await _android?.areNotificationsEnabled() == true;
@@ -237,7 +255,7 @@ class NotificationPlatform {
   bool canShow(Notice n) => canShowKind(n.kind);
 
   Future<List<ActiveNotification>> active() async =>
-      ready ? _plugin.getActiveNotifications() : const [];
+      ready && !hosted ? _plugin.getActiveNotifications() : const [];
 
   bool matches(ActiveNotification a, Notice n) => n is CallAlert
       ? a.id == n.id
@@ -253,6 +271,7 @@ class NotificationPlatform {
 
   Future<void> clear(Notice n) async {
     if (!ready) return;
+    if (hosted) return;
     if (isWindows && n is CallAlert && n.id != _popupId && n.id != _toastId) {
       return;
     }
@@ -271,6 +290,7 @@ class NotificationPlatform {
   }
 
   Future<void> clearAll() async {
+    if (hosted) return;
     if (_popupId != null) {
       final id = _popupId;
       _popupId = null;
@@ -297,6 +317,7 @@ class NotificationPlatform {
     bool silent = false,
     Uint8List? avatar,
   }) async {
+    if (hosted) return;
     if (!canShow(n) && !(isAndroid && n is CallAlert && n.mediaReady)) return;
     if (n is CallAlert && (isAndroid || isWindows && _toastId != n.id)) {
       final fields = <String, Object?>{

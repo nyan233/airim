@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'avatar_image.dart';
 import 'proxy_scope.dart';
 
 // Semantic colours mirror the two palettes in client/web/src/style.css.
@@ -243,16 +244,38 @@ class Brand extends StatelessWidget {
 
 class Avatar extends StatelessWidget {
   final String name;
+  final Int64? userId;
+  final bool cacheOnly;
   final String? url;
   final bool group;
   final double size;
   const Avatar(
     this.name, {
     super.key,
+    this.userId,
+    this.cacheOnly = false,
     this.group = false,
     this.size = 48,
     this.url,
   });
+
+  // Share decodes across chat rows, profiles and cached notifications.
+  static const cacheEdges = [128, 256, 512];
+
+  static int edgeFor(num pixels) => cacheEdges.firstWhere(
+    (edge) => edge >= pixels,
+    orElse: () => cacheEdges.last,
+  );
+  static ResizeImage thumbnail(ImageProvider source, num pixels) {
+    final edge = edgeFor(pixels);
+    return ResizeImage(
+      source,
+      width: edge,
+      height: edge,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(size * .2);
@@ -277,25 +300,38 @@ class Avatar extends StatelessWidget {
         ),
       ),
     );
+    if (group || (userId == null && (url?.isEmpty ?? true))) return fallback;
+    final images = ProxyScope.images(context);
+    final pixels = size * MediaQuery.devicePixelRatioOf(context);
+    if (images != null) {
+      return ClipRRect(
+        borderRadius: radius,
+        child: SizedBox.square(
+          dimension: size,
+          child: AvatarPicture(
+            repository: images,
+            userId: userId?.toInt(),
+            url: url,
+            edge: edgeFor(pixels),
+            fallback: cacheOnly
+                ? Image.asset('assets/airim.png', width: size, height: size)
+                : fallback,
+            cacheOnly: cacheOnly,
+          ),
+        ),
+      );
+    }
+    if (cacheOnly) return fallback;
     final uri = Uri.tryParse(url ?? '');
     if (!group &&
         uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https')) {
       final provider = ProxyScope.publicImage(context, url!, uri);
       if (provider == null) return fallback;
-      // Share decoded thumbnails between rows instead of caching 4 MiB per
-      // 1024px avatar. Keep extra pixels for high-density profile views.
-      final pixels = size * MediaQuery.devicePixelRatioOf(context);
-      final cacheEdge = pixels <= 256 ? 256 : 512;
       return ClipRRect(
         borderRadius: radius,
         child: Image(
-          image: ResizeImage(
-            provider,
-            width: cacheEdge,
-            height: cacheEdge,
-            policy: ResizeImagePolicy.fit,
-          ),
+          image: thumbnail(provider, pixels),
           width: size,
           height: size,
           fit: BoxFit.cover,

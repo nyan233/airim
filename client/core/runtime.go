@@ -19,6 +19,7 @@ import (
 	userpb "github.com/nyan233/airim/client/pb/user"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/anypb"
 )
 
 var (
@@ -39,6 +40,7 @@ type Runtime struct {
 	objectOrigin string
 	network      networkRoute
 	onState      func(*clientpb.StateChange) (bool, error)
+	pages        *pageState
 
 	timelineRefresh    sync.Mutex
 	timelineFeed       *timelinepb.FeedResponse
@@ -49,6 +51,7 @@ type Runtime struct {
 	sending            map[sendID]*sendFlight // guarded by op
 	mu                 sync.Mutex
 	state              *clientpb.RuntimeState
+	readCheck          time.Time // guarded by mu, shared by host and MQTT timers
 	calls              chan *clientpb.RuntimeEvent
 	events             chan *clientpb.RuntimeEvent
 	wake               chan struct{}
@@ -98,13 +101,20 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 		options = &RuntimeOptions{}
 	}
 	state := &clientpb.RuntimeState{GatewayEndpoint: endpoint}
+	if p := options.Paged; p != nil && (p.Epoch <= 0 || p.Revision < 0 || p.Exchange == nil || options.OnState != nil || options.StoreState != nil) {
+		return nil, errors.New("invalid paged storage configuration")
+	}
 	if options.Initial != nil {
 		if options.Initial.GatewayEndpoint != endpoint {
 			return nil, ErrStateGateway
 		}
 		state = proto.CloneOf(options.Initial)
 		for _, chat := range state.Conversations {
-			restoreMessages(chat)
+			if options.Paged == nil {
+				restoreMessages(chat)
+			} else if len(chat.Messages) != 0 || len(chat.Blocks) != 0 {
+				return nil, errors.New("paged bootstrap contains history")
+			}
 		}
 		// Only revalidated data can be shown after resuming a session.
 		state.Greetings = nil
@@ -117,6 +127,10 @@ func newRuntime(gateway rpcInvoker, options *RuntimeOptions, endpoint string) (*
 	r.onState = options.StoreState
 	if callback := options.OnState; r.onState == nil && callback != nil {
 		r.onState = func(c *clientpb.StateChange) (bool, error) { return false, callback(c) }
+	}
+	if options.Paged != nil {
+		r.pages = &pageState{PagedStore: *options.Paged}
+		r.pages.indexChats(state)
 	}
 	var err error
 	if state.DeviceInstanceId == "" {
@@ -221,8 +235,52 @@ func (r *Runtime) Close() error {
 func (r *Runtime) Events() <-chan *clientpb.RuntimeEvent { return r.events }
 
 func (r *Runtime) Snapshot() *clientpb.RuntimeState {
+	return r.snapshot(proto.CloneOf[*clientpb.RuntimeState])
+}
+
+// SnapshotAny encodes the same projection as Snapshot without duplicating
+// every message. Only the serialized bytes may escape to the host.
+func (r *Runtime) SnapshotAny() (*anypb.Any, error) {
+	return anypb.New(r.snapshot(snapshotForEncoding))
+}
+
+// MetadataAny retains the snapshot's session and visibility filters. The
+// native UI obtains only changed conversation headers from its SQLite host.
+func (r *Runtime) MetadataAny() (*anypb.Any, error) {
+	if !r.Paged() {
+		return nil, errors.New("metadata requires paged storage")
+	}
+	view := r.snapshot(snapshotForEncoding)
+	view.Conversations = nil
+	return anypb.New(view)
+}
+
+// commitEvent publishes a new immutable state. Copy the top-level fields
+// (including unknowns), then detach only what the visibility filters edit.
+// In particular, slices.DeleteFunc writes through the slice backing array.
+func snapshotForEncoding(published *clientpb.RuntimeState) *clientpb.RuntimeState {
+	view := shallowState(published)
+	view.Applications = slices.Clone(published.Applications)
+	view.DismissedGreetings = slices.Clone(published.DismissedGreetings)
+	view.Timeline = proto.CloneOf(published.Timeline)
+	return view
+}
+
+// Never copy a generated protobuf's internal synchronization fields.
+func shallowState(published *clientpb.RuntimeState) *clientpb.RuntimeState {
+	view := new(clientpb.RuntimeState)
+	src, dst := published.ProtoReflect(), view.ProtoReflect()
+	src.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		dst.Set(field, value)
+		return true
+	})
+	dst.SetUnknown(src.GetUnknown())
+	return view
+}
+
+func (r *Runtime) snapshot(copyState func(*clientpb.RuntimeState) *clientpb.RuntimeState) *clientpb.RuntimeState {
 	r.mu.Lock()
-	state := proto.CloneOf(r.state)
+	state := copyState(r.state)
 	r.timelineSnapshotLocked(state)
 	r.mu.Unlock()
 	state.DismissedGreetings = slices.DeleteFunc(state.DismissedGreetings, func(d *clientpb.GreetingDismissal) bool { return d.OwnerId != state.OwnerId || state.Session == nil })
@@ -288,13 +346,14 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 	state.Greetings = slices.DeleteFunc(state.Greetings, func(g *clientpb.Greeting) bool {
 		return greetingDone(state, g.PeerId, g.ApplicationVersion, g.AcceptedAtMs)
 	})
-	taken, err := r.accept(state, event)
+	taken, err := r.persist(state, event)
 	if err != nil {
 		return err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.state.GetSession().GetSessionToken() != state.GetSession().GetSessionToken() {
+		r.readCheck = time.Time{}
 		for _, task := range r.transfers.uploads {
 			task.cancel()
 		}
@@ -305,7 +364,7 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 		r.timelineFeed = nil
 		r.signalLocked()
 	}
-	r.state = proto.Clone(state).(*clientpb.RuntimeState)
+	r.publishLocked(state)
 	if taken {
 		// Keep metadata for receipts/revocation. Never strip pending requests,
 		// RPC responses or events, which can share the original entry.
@@ -322,8 +381,19 @@ func (r *Runtime) commitEvent(state *clientpb.RuntimeState, event *clientpb.Runt
 }
 
 func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
+	return r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+		return fn(ctx, proto.CloneOf(state))
+	})
+}
+
+// withPublishedState keeps the operation lock, session checks and cancellation
+// of operation. The published state is immutable. Clone before making changes.
+func (r *Runtime) withPublishedState(ctx context.Context, fn func(context.Context, *clientpb.RuntimeState) error) error {
 	r.op.Lock()
 	defer r.op.Unlock()
+	if r.Paged() {
+		defer func() { r.pages.revoked = nil; r.pages.edit = nil }()
+	}
 	if r.ctx.Err() != nil {
 		return ErrClosed
 	}
@@ -334,7 +404,10 @@ func (r *Runtime) operation(ctx context.Context, fn func(context.Context, *clien
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return fn(ctx, r.cloneState())
+	r.mu.Lock()
+	state := r.state
+	r.mu.Unlock()
+	return fn(ctx, state)
 }
 
 func invoke[T proto.Message](ctx context.Context, r *Runtime, route string, request proto.Message) (T, error) {
@@ -542,12 +615,12 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		}
 	}
 	var response proto.Message
-	err := r.operation(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
+	err := r.withPublishedState(ctx, func(ctx context.Context, state *clientpb.RuntimeState) error {
 		if request != nil && request.ProtoReflect().IsValid() {
 			fields := request.ProtoReflect().Descriptor().Fields()
 			tokenField := fields.ByName("session_token")
 			// A queued request from an old account must not override the runtime session.
-			scoped := strings.HasPrefix(route, "media/") || strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream"
+			scoped := strings.HasPrefix(route, "media/") || strings.HasPrefix(route, "timeline/") || strings.HasPrefix(route, "bot/") || route == "message/ListBlocks" || route == "message/CancelStream" || route == "message/History" || route == "message/MarkRead" || route == "message/GetReadState"
 			if scoped && tokenField != nil {
 				supplied := request.ProtoReflect().Get(tokenField).String()
 				if supplied != "" && supplied != state.GetSession().GetSessionToken() {
@@ -567,6 +640,26 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 		response, err = r.invokeTransfer(ctx, request, route, state.OwnerId)
 		if err != nil {
 			return err
+		}
+		if r.Paged() && route == "message/History" {
+			return r.saveHistory(state, request.(*messagepb.HistoryRequest), response.(*messagepb.PageResponse))
+		}
+		if r.Paged() {
+			switch route {
+			case "message/MarkRead", "message/GetReadState":
+				target := request.(interface {
+					GetPeerId() int64
+					GetGroupId() string
+				})
+				key := conversationKey{target.GetPeerId(), target.GetGroupId()}
+				return r.applyRead(r.editChats(state, key), key, response.(*messagepb.ReadResponse))
+			case "user/SetChatDefaults":
+				if request.(*userpb.SetChatDefaultsRequest).ShareReadReceipts != nil {
+					r.mu.Lock()
+					r.readCheck = time.Time{}
+					r.mu.Unlock()
+				}
+			}
 		}
 		var profile *userpb.Profile
 		switch route {
@@ -588,8 +681,9 @@ func (r *Runtime) Invoke(ctx context.Context, request proto.Message, route strin
 			}
 		}
 		if profile != nil && state.Session != nil && profile.Id == state.OwnerId {
-			state.Session.Profile = proto.Clone(profile).(*userpb.Profile)
-			return r.commit(state)
+			next := proto.CloneOf(state)
+			next.Session.Profile = proto.CloneOf(profile)
+			return r.commit(next)
 		}
 		return nil
 	})

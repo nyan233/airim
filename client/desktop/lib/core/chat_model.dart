@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show Directory, Platform;
 import 'dart:math';
 import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart' show sha256;
@@ -13,6 +15,8 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/client/bindings.pb.dart';
 import '../generated/client/protocol.pb.dart' show UploadAvatarRequest;
 import '../generated/client/runtime.pb.dart';
+import '../generated/client/storage.pb.dart';
+import '../storage/state_host.dart';
 import '../generated/contact/api.pb.dart' as contact;
 import '../generated/google/protobuf/empty.pb.dart';
 import '../generated/group/api.pb.dart' as group;
@@ -22,8 +26,10 @@ import '../generated/user/api.pb.dart' as user;
 import '../l10n/generated/app_localizations.dart';
 import 'call_settings.dart';
 import 'calls.dart';
+import 'desktop_core.dart';
 import 'client_issue.dart';
 import 'failed_messages.dart';
+import 'image_repository.dart';
 import 'media_cache.dart';
 import 'media_transfers.dart';
 import 'native_core.dart';
@@ -33,6 +39,8 @@ import 'system_notifications.dart';
 
 part 'group_session.dart';
 part 'outbox.dart';
+part 'chat_pages.dart';
+part 'chat_directory.dart';
 
 String conversationKey(Int64 peer, String group) =>
     group.isEmpty ? 'p:$peer' : 'g:$group';
@@ -86,15 +94,25 @@ String messageText(msg.Entry e, AppLocalizations l10n) {
 
 class ChatModel extends ChangeNotifier {
   final ClientCore core;
+  late final _MessageWindows? _windows;
   late final outbox = ChatOutbox(this);
   final SystemNotifications? notifications;
   late final MediaTransfers media;
+  ImageRepository? get images =>
+      loggedIn && !disposed ? media.cache.images : null;
   late final CallController calls;
   late final PrivacyController privacy;
   Object? privacyProblem;
   final Map<String, user.ConversationPreferences> preferences = {};
   user.ChatDefaults? chatDefaults;
-  late final Timer _autoTimer;
+  Timer? _autoTimer;
+  bool Function()? hasDraft;
+  bool get holdWindow =>
+      busy ||
+      profileDraft != null ||
+      hasDraft?.call() == true ||
+      outbox.items.isNotEmpty ||
+      media.downloading;
   // Invalidate open pages immediately, without waiting for the debounced chat refresh.
   Object timelineSession = Object();
   // Keep only edited text for the lifetime of this login. It never goes
@@ -110,7 +128,12 @@ class ChatModel extends ChangeNotifier {
     if (!disposed) timelineRevision.value++;
   }
 
-  int get totalUnread => conversations.fold(0, (count, c) => count + unread(c));
+  int get totalUnread => paged
+      ? _directory.unread
+      : conversations.fold(0, (total, c) => total + unread(c));
+  int get unreadChatCount => paged
+      ? _directory.unreadChats
+      : conversations.where((c) => unread(c) > 0).length;
   bool activeApplication(contact.Contact c) =>
       c.state == contact.State.STATE_PENDING &&
       (c.expiresAtMs == Int64.ZERO ||
@@ -164,7 +187,6 @@ class ChatModel extends ChangeNotifier {
   List<group.Group> groups = [];
   bool _groupsLoaded = false;
   final _fetchingGroupPreferences = <String>{};
-  final _groupPhotos = <String, Future<Uint8List>>{};
   final _inviteIds = <(String, String, int), String>{};
   final Map<String, user.Profile> profiles = {};
   final Map<String, List<msg.Entry>> _history = {};
@@ -188,11 +210,22 @@ class ChatModel extends ChangeNotifier {
   Future<void>? _refreshing;
   ChatModel(
     this.core, {
+    Future<Directory> Function()? mediaDirectory,
     SecretStore? secretStore,
     CallSettings? callSettings,
     CallController? callController,
+    bool? mobile,
     this.notifications,
   }) {
+    final native = core;
+    final pages = native is PagedCore ? native.pages : null;
+    _windows = pages == null
+        ? null
+        : _MessageWindows(
+            this,
+            pages,
+            mobile ?? (Platform.isAndroid || Platform.isIOS),
+          );
     calls = callController ?? CallController(core, settings: callSettings);
     var covered = false;
     calls.addListener(() {
@@ -203,13 +236,15 @@ class ChatModel extends ChangeNotifier {
     media = MediaTransfers(
       core,
       () => state,
-      getApplicationSupportDirectory,
+      mediaDirectory ?? getApplicationSupportDirectory,
       active: () => !disposed,
     );
     privacy = PrivacyController(core, secretStore ?? PlatformSecretStore());
-    _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (loggedIn && inForeground) unawaited(sync());
-    });
+    if (core is! DesktopCore) {
+      _autoTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (loggedIn && inForeground) unawaited(sync());
+      });
+    }
     _events = core.events.listen((event) {
       if (event.kind == EventKind.SEND_FAILED &&
           event.hasSend() &&
@@ -316,17 +351,25 @@ class ChatModel extends ChangeNotifier {
 
   // Only full profiles belong here. Search results and greetings are partial
   // snapshots and must not replace a profile fetched from the account service.
-  user.Profile rememberProfile(user.Profile profile) {
+  user.Profile rememberProfile(
+    user.Profile profile, {
+    bool notify = true,
+    ({user.Profile? profile})? requestedWith,
+  }) {
     final key = '${profile.id}';
     final previous = profiles[key];
     if (previous != null &&
-        (previous == profile ||
-            previous.updatedAt > profile.updatedAt ||
-            previous.backgroundUpdatedAt > profile.backgroundUpdatedAt)) {
+        (previous.updatedAt > profile.updatedAt ||
+            previous.backgroundUpdatedAt > profile.backgroundUpdatedAt ||
+            (requestedWith != null &&
+                !identical(requestedWith.profile, previous) &&
+                previous.updatedAt == profile.updatedAt))) {
       return previous;
     }
+    unawaited(images?.confirm(profile));
+    if (previous == profile) return previous!;
     profiles[key] = profile;
-    _notify();
+    if (notify) _notify();
     return profile;
   }
 
@@ -377,7 +420,11 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> _snapshot() async {
     final next = await call(
-      'runtime/Snapshot',
+      _windows?.host.incremental == true
+          ? 'runtime/Metadata'
+          : paged
+          ? 'runtime/Header'
+          : 'runtime/Snapshot',
       Empty(),
       RuntimeState.fromBuffer,
     );
@@ -387,11 +434,41 @@ class ChatModel extends ChangeNotifier {
         ? await (host as FailedMessageSource).failedFor(next)
         : const <FailedSend>[];
     if (disposed) return;
+    final changedAccount =
+        state.gatewayEndpoint != next.gatewayEndpoint ||
+        state.session.deviceId != next.session.deviceId ||
+        myId != next.session.profile.id;
+    if (changedAccount ||
+        state.session.sessionToken != next.session.sessionToken) {
+      _windows?.reset();
+      if (changedAccount && paged) {
+        selected = null;
+        historyMore.clear();
+        privacy.clear();
+      }
+      await media.closeCache();
+      if (disposed) return;
+      if (changedAccount || next.session.sessionToken.isEmpty) profiles.clear();
+    }
+    final changedSelf =
+        changedAccount || state.session.profile != next.session.profile;
+    final previousRevision = _windows?.revision ?? -1;
+    await _windows?.prepare(next);
+    if (disposed) return;
+    if (!listEquals(state.greetings, next.greetings) ||
+        failedSends.isNotEmpty ||
+        local.isNotEmpty) {
+      _cachedDirectory = null;
+    }
     state = next;
-    if (loggedIn) profiles['$myId'] = state.session.profile;
+    if (loggedIn) {
+      profiles['$myId'] = state.session.profile;
+      if (changedSelf) unawaited(images?.confirm(state.session.profile));
+    }
     calls.bind(myId, state.session.sessionToken);
     failedSends = local;
-    outbox.reconcile();
+    await _windows?.refresh(previousRevision);
+    if (!disposed) await outbox.reconcile();
   }
 
   Future<void> _load(bool directory) async {
@@ -411,7 +488,7 @@ class ChatModel extends ChangeNotifier {
     }
     // Reopen verified history before network calls can delay startup.
     if (directory && loggedIn) {
-      for (final c in state.conversations) {
+      for (final c in paged ? [?_windows?.window] : state.conversations) {
         await privacy.decrypt(state, c, messages(c));
       }
       _notify();
@@ -444,8 +521,6 @@ class ChatModel extends ChangeNotifier {
         final next = current[g.groupId];
         if (next == null || g.self.joinedRevision != next.self.joinedRevision) {
           _forgetRoom(g.groupId);
-        } else if (g.avatarFileId != next.avatarFileId) {
-          _groupPhotos.remove(g.avatarFileId);
         }
       }
       _groupsLoaded = true;
@@ -466,8 +541,11 @@ class ChatModel extends ChangeNotifier {
             .where((c) => c.groupId.isEmpty)
             .map((c) => c.peerId),
       };
+      final recheck = images?.takeRechecks() ?? <int>{};
+      ids.addAll(recheck.map(Int64.new));
       for (final id in ids) {
-        if (!profiles.containsKey('$id')) {
+        final current = profiles['$id'];
+        if (current == null || recheck.contains(id.toInt())) {
           try {
             final result = await call(
               'user/GetProfile',
@@ -475,8 +553,9 @@ class ChatModel extends ChangeNotifier {
               user.ProfileResponse.fromBuffer,
             );
             if (disposed || state.session.sessionToken != token) return;
-            if (result.profile.id == id) {
-              profiles.putIfAbsent('$id', () => result.profile);
+            if (result.profile.id == id &&
+                identical(current, profiles['$id'])) {
+              rememberProfile(result.profile, notify: false);
             }
           } catch (_) {
             /* Name lookup must not hide a conversation. */
@@ -494,7 +573,7 @@ class ChatModel extends ChangeNotifier {
       } catch (e) {
         privacyProblem = e;
       }
-      for (final c in state.conversations) {
+      for (final c in paged ? [?_windows?.window] : state.conversations) {
         await privacy.decrypt(state, c, messages(c));
       }
       for (final f in failedSends) {
@@ -624,7 +703,7 @@ class ChatModel extends ChangeNotifier {
     );
     _checkSession(token);
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
-    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
+    _setPreferences(_keyOf(c), result.preferences);
     _notify();
   }
 
@@ -650,9 +729,28 @@ class ChatModel extends ChangeNotifier {
     );
     _checkSession(token);
     if (!result.hasPreferences()) throw ClientIssue.invalidMetadata;
-    preferences[conversationKey(c.peerId, c.groupId)] = result.preferences;
+    _setPreferences(_keyOf(c), result.preferences);
     _notify();
-    if (share != null || inheritShare) unawaited(sync());
+    if (share != null || inheritShare) _refreshReceipts(c.peerId);
+  }
+
+  void _refreshReceipts(Int64 peer) {
+    final pages = _windows;
+    if (pages == null || !pages.host.incremental) {
+      unawaited(sync());
+      return;
+    }
+    if (pages.header(conversationKey(peer, '')) == null) return;
+    final token = state.session.sessionToken;
+    unawaited(
+      run(() async {
+        await core.invoke(
+          'message/GetReadState',
+          msg.ConversationRequest(sessionToken: token, peerId: peer),
+        );
+        if (!disposed && token == state.session.sessionToken) await refresh();
+      }),
+    );
   }
 
   Future<void> authenticate(
@@ -686,10 +784,13 @@ class ChatModel extends ChangeNotifier {
 
   Future<void> logout() async {
     outbox.reset();
+    _windows?.reset();
     await notifications?.signOut();
     await calls.leave();
     await core.invoke('runtime/Logout', Empty());
+    await media.closeCache(logout: true);
     calls.bind(Int64.ZERO, '');
+    _cachedDirectory = null;
     state = RuntimeState();
     profileDraft = null;
     _error = _connectionError = _syncError = null;
@@ -699,7 +800,6 @@ class ChatModel extends ChangeNotifier {
     contacts = [];
     _groupsLoaded = false;
     _fetchingGroupPreferences.clear();
-    _groupPhotos.clear();
     _inviteIds.clear();
     groups = [];
     profiles.clear();
@@ -734,7 +834,21 @@ class ChatModel extends ChangeNotifier {
       preferences[conversationKey(c.peerId, c.groupId)]?.pinned ??
       false;
 
-  List<ConversationState> get conversations {
+  _ChatDirectory? _cachedDirectory;
+  _ChatDirectory get _directory {
+    if (!paged) return _buildDirectory();
+    final value = _cachedDirectory;
+    if (value == null ||
+        !identical(value.contacts, contacts) ||
+        !identical(value.groups, groups)) {
+      return _cachedDirectory = _buildDirectory();
+    }
+    return value;
+  }
+
+  List<ConversationState> get conversations => _DirectoryView(_directory);
+
+  _ChatDirectory _buildDirectory() {
     final memberships = {
       for (final g in groups) g.groupId: g.self.joinedRevision,
     };
@@ -764,7 +878,10 @@ class ChatModel extends ChangeNotifier {
     for (final g in groups) {
       values.putIfAbsent(
         'g:${g.groupId}',
-        () => ConversationState(groupId: g.groupId),
+        () => ConversationState(
+          groupId: g.groupId,
+          joinedRevision: g.self.joinedRevision,
+        ),
       );
     }
     final failedTimes = <String, Int64>{};
@@ -792,35 +909,30 @@ class ChatModel extends ChangeNotifier {
         failedTimes[key] = f.createdAtMs;
       }
     }
-    final result = values.values.toList();
-    Int64 time(ConversationState c) {
-      final latest =
-          greeting(c)?.acceptedAtMs ??
-          (c.messages.isEmpty ? Int64.ZERO : c.messages.last.sentAtMs);
-      final failed =
-          failedTimes[conversationKey(c.peerId, c.groupId)] ?? Int64.ZERO;
-      return failed > latest ? failed : latest;
-    }
-
-    result.sort(
-      (a, b) => pinned(a) != pinned(b)
-          ? (pinned(a) ? -1 : 1)
-          : time(b).compareTo(time(a)),
-    );
-    return result;
+    return _ChatDirectory(this, values, failedTimes);
   }
 
-  ConversationState? get active {
-    for (final c in conversations) {
-      if (conversationKey(c.peerId, c.groupId) == selected) return c;
-    }
-    return null;
+  ConversationState? get active =>
+      selected == null ? null : _directory.find(selected);
+
+  ConversationState? findConversation(String key) => _directory.find(key);
+
+  void _setPreferences(String key, user.ConversationPreferences value) {
+    preferences[key] = value;
+    _cachedDirectory?.rerank(this, key);
   }
 
   List<msg.Entry> messages(ConversationState c) {
     final key = conversationKey(c.peerId, c.groupId);
+    final history = _history[key];
+    // Runtime snapshots normally have strictly increasing server IDs. Keep
+    // the merge below for history, duplicates and out-of-order snapshots.
+    if (history == null && _ordered(c.messages)) {
+      return UnmodifiableListView(c.messages);
+    }
     final entries = {
-      for (final e in _history[key] ?? <msg.Entry>[]) e.msgId: e,
+      if (history != null)
+        for (final e in history) e.msgId: e,
     };
     for (final e in c.messages) {
       if ((entries[e.msgId]?.revokedAtMs ?? Int64.ZERO) > Int64.ZERO &&
@@ -831,6 +943,16 @@ class ChatModel extends ChangeNotifier {
     }
     return entries.values.toList()..sort((a, b) => a.msgId.compareTo(b.msgId));
   }
+
+  static bool _ordered(List<msg.Entry> entries) {
+    for (var i = 1; i < entries.length; i++) {
+      if (entries[i - 1].msgId >= entries[i].msgId) return false;
+    }
+    return true;
+  }
+
+  static ChatRow _confirmed(msg.Entry e) =>
+      (entry: e, failure: null, outgoing: null);
 
   List<ChatRow> chatRows(ConversationState c) {
     final rows = <ChatRow>[];
@@ -848,6 +970,12 @@ class ChatModel extends ChangeNotifier {
 
     final failed = failedSends.where((f) => f.belongsTo(c)).iterator;
     var more = failed.moveNext();
+    final entries = messages(c);
+    if (!hasLocal && !more) {
+      // ListView and the conversation preview only need a few rows. Mapping a
+      // List preserves indexed access without allocating a record per message.
+      return UnmodifiableListView(entries.map(_confirmed));
+    }
     void appendFailure() {
       final f = failed.current;
       rows.add((entry: f.forDisplay(myId), failure: f, outgoing: null));
@@ -855,14 +983,14 @@ class ChatModel extends ChangeNotifier {
     }
 
     // Preserve server sequence order, including when timestamps tie.
-    for (final e in messages(c)) {
+    for (final e in entries) {
       while (hasLocal && local.current.anchor < e.msgId) {
         appendLocal();
       }
       while (more && failed.current.createdAtMs < e.sentAtMs) {
         appendFailure();
       }
-      rows.add((entry: e, failure: null, outgoing: null));
+      rows.add(_confirmed(e));
     }
     while (more) {
       appendFailure();
@@ -879,12 +1007,48 @@ class ChatModel extends ChangeNotifier {
       e.msgId > c.ownRead.readThrough &&
       !c.ownRead.extra.any((r) => e.msgId >= r.first && e.msgId <= r.last);
 
-  int unread(ConversationState c) => c.messages
-      .where((e) => isUnread(c, e))
-      .map((e) => e.msgId)
-      .toSet()
-      .length;
+  int unread(ConversationState c) {
+    if (paged) {
+      final summary = _windows!.summaries[_keyOf(c)];
+      return summary?.joined == c.joinedRevision.toInt() ? summary!.unread : 0;
+    }
+    var count = 0;
+    var previous = Int64.ZERO;
+    for (final e in c.messages) {
+      if (!isUnread(c, e)) continue;
+      if (e.msgId <= previous) {
+        return {
+          for (final item in c.messages)
+            if (isUnread(c, item)) item.msgId,
+        }.length;
+      }
+      previous = e.msgId;
+      count++;
+    }
+    return count;
+  }
+
   Future<void> select(ConversationState c, {bool markAsRead = true}) async {
+    final pages = _windows;
+    if (pages != null) {
+      final target = pages.header(_keyOf(c)) ?? c;
+      final anchor = pages.position(target);
+      final loading = pages.load(
+        target,
+        anchor: anchor ?? 0,
+        direction: anchor == null ? -1 : 0,
+      );
+      final ticket = pages.generation;
+      await loading;
+      if (disposed || ticket != pages.generation) return;
+      if (anchor != null &&
+          (pages.window == null || _keyOf(pages.window!) != _keyOf(c))) {
+        pages.remember(target, null);
+        await pages.load(target);
+      }
+      if (pages.window == null || _keyOf(pages.window!) != _keyOf(c)) return;
+      c = pages.window!;
+    }
     selected = conversationKey(c.peerId, c.groupId);
     if (c.groupId.isEmpty &&
         privacy.ready &&
@@ -902,13 +1066,26 @@ class ChatModel extends ChangeNotifier {
     if (markAsRead) await markRead(c);
   }
 
+  final _reading = <(Object, String, Int64), Future<void>>{};
   Future<void> markRead(
     ConversationState c, {
     Set<Int64>? visible,
     bool all = false,
+    bool Function()? stillVisible,
   }) async {
     if (c.groupId.isNotEmpty && visible == null && !all) return;
     if (calls.current != null) return;
+    if (paged && visible == null) {
+      final key = (timelineSession, _keyOf(c), c.joinedRevision);
+      await _reading.putIfAbsent(
+        key,
+        () =>
+            _windows!.mark(c, all: all, visible: stillVisible).whenComplete(() {
+              _reading.remove(key);
+            }),
+      );
+      return;
+    }
     final ranges = <msg.ReadRange>[];
     for (final e in c.messages) {
       if (visible != null && !visible.contains(e.msgId)) continue;
@@ -929,18 +1106,29 @@ class ChatModel extends ChangeNotifier {
       }
     }
     if (ranges.isEmpty) return;
+    final token = state.session.sessionToken;
     for (var offset = 0; offset < ranges.length; offset += 100) {
-      if (calls.current != null) return;
+      if (calls.current != null || !(stillVisible?.call() ?? true)) return;
+      if (paged &&
+          (!inForeground ||
+              token != state.session.sessionToken ||
+              _windows!.header(_keyOf(c))?.joinedRevision !=
+                  c.joinedRevision)) {
+        return;
+      }
       await core.invoke(
         'message/MarkRead',
         msg.MarkReadRequest(
+          sessionToken: token,
           peerId: c.peerId,
           groupId: c.groupId,
           ranges: ranges.skip(offset).take(100),
         ),
       );
     }
-    await core.invoke('runtime/Sync', Empty());
+    if (_windows?.host.incremental != true) {
+      await core.invoke('runtime/Sync', Empty());
+    }
     await refresh();
   }
 
@@ -1182,6 +1370,14 @@ class ChatModel extends ChangeNotifier {
   }
 
   Future<void> history(ConversationState c) async {
+    if (paged) {
+      await _windows!.load(
+        c,
+        anchor: c.messages.firstOrNull?.msgId.toInt() ?? 0,
+        remote: true,
+      );
+      return;
+    }
     final token = state.session.sessionToken;
     final joined = room(c.groupId)?.self.joinedRevision;
     final current = messages(c);
@@ -1216,10 +1412,12 @@ class ChatModel extends ChangeNotifier {
     final key = conversationKey(c.peerId, c.groupId);
     _checkSession(token);
     if (joined != room(c.groupId)?.self.joinedRevision) return;
-    _history[key] = [
-      ...?_history[key]?.where((m) => m.msgId != e.msgId),
-      result.message,
-    ];
+    if (!paged) {
+      _history[key] = [
+        ...?_history[key]?.where((m) => m.msgId != e.msgId),
+        result.message,
+      ];
+    }
     await refresh();
   }
 
@@ -1253,8 +1451,14 @@ class ChatModel extends ChangeNotifier {
     );
     await refresh(directory: true);
     _groupRequests.remove(name);
-    selected = 'g:${result.group.groupId}';
-    _notify();
+    final key = 'g:${result.group.groupId}';
+    final created = conversations.where((c) => _keyOf(c) == key).firstOrNull;
+    if (paged && created != null) {
+      await select(created, markAsRead: false);
+    } else {
+      selected = key;
+      _notify();
+    }
   }
 
   Future<List<Int64>> groupMemberPreview(String groupId) async {
@@ -1336,7 +1540,7 @@ class ChatModel extends ChangeNotifier {
       user.ProfileResponse.fromBuffer,
     );
     _checkSession(token);
-    profiles['$myId'] = result.profile;
+    rememberProfile(result.profile, notify: false);
     await refresh();
   }
 
@@ -1380,23 +1584,39 @@ class ChatModel extends ChangeNotifier {
     await refresh(directory: true);
   }
 
+  int _avatarUpload = 0;
   Future<void> uploadAvatar(Uint8List data) async {
+    final revision = ++_avatarUpload;
     final id = myId;
+    final session = timelineSession;
     final result = await call(
       'runtime/UploadAvatar',
       UploadAvatarRequest(data: data),
       user.ProfileResponse.fromBuffer,
     );
-    if (disposed || myId != id) return;
+    if (disposed ||
+        revision != _avatarUpload ||
+        myId != id ||
+        timelineSession != session) {
+      return;
+    }
     try {
       await refresh();
     } catch (e) {
       // The upload is complete even if reading the refreshed snapshot fails.
       debugPrint('Failed to refresh after saving avatar: $e');
     }
-    if (disposed || myId != id) return;
-    profiles['$id'] = result.profile;
-    state.session.profile.avatarUrl = result.profile.avatarUrl;
+    if (disposed ||
+        revision != _avatarUpload ||
+        myId != id ||
+        timelineSession != session) {
+      return;
+    }
+    rememberProfile(result.profile, notify: false);
+    state.session.profile
+      ..updatedAt = result.profile.updatedAt
+      ..avatarUrl = result.profile.avatarUrl
+      ..avatarFileId = result.profile.avatarFileId;
     _notify();
   }
 
@@ -1432,7 +1652,8 @@ class ChatModel extends ChangeNotifier {
       user.SetConversationPreferencesRequest(peerId: peer, blocked: blocked),
       user.PreferencesResponse.fromBuffer,
     );
-    preferences[conversationKey(peer, '')] = response.preferences;
+    _setPreferences(conversationKey(peer, ''), response.preferences);
+    if (paged) _refreshReceipts(peer);
     _notify();
   }
 
@@ -1446,13 +1667,26 @@ class ChatModel extends ChangeNotifier {
     if (_mode == mode) return;
     _mode = mode;
     notifications?.callVisibilityChanged(this);
+    if (!active) calls.releaseAlert();
+    if (suspend && paged) {
+      _windows!.release();
+      _notify();
+    }
+    if (!active) unawaited(images?.flush());
     invalidateTimeline();
+    final viewGeneration = _windows?.generation;
     await core.invoke(
       'runtime/SetRealtimeMode',
       RuntimeRealtimeMode(mode: mode),
     );
     if (disposed || _mode != mode) return;
     if (active && loggedIn) {
+      if (paged &&
+          _windows!.window == null &&
+          this.active != null &&
+          (core is! DesktopCore || _windows.generation == viewGeneration)) {
+        await select(this.active!, markAsRead: false);
+      }
       calls.networkChanged();
       unawaited(sync());
     }
@@ -1463,10 +1697,11 @@ class ChatModel extends ChangeNotifier {
     privacy.clear();
     disposed = true;
     await notifications?.detachCalls(this);
-    _autoTimer.cancel();
+    _autoTimer?.cancel();
     _refreshTimer?.cancel();
+    await media.closeCache();
     await _events.cancel();
-    await calls.leave();
+    if (core is! DesktopCore) await calls.leave();
     calls.dispose();
     await core.close();
   }
@@ -1477,8 +1712,9 @@ class ChatModel extends ChangeNotifier {
     privacy.clear();
     disposed = true;
     unawaited(notifications?.detachCalls(this));
-    _autoTimer.cancel();
+    _autoTimer?.cancel();
     _refreshTimer?.cancel();
+    unawaited(media.closeCache());
     unawaited(_events.cancel());
     calls.dispose();
     timelineRevision.dispose();

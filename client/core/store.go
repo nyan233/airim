@@ -29,6 +29,8 @@ type RuntimeOptions struct {
 	// StoreState replaces OnState for hosts that keep received envelopes
 	// separately. Return true only after taking durable ownership of them.
 	StoreState func(*clientpb.StateChange) (tookEnvelopes bool, err error)
+	// Paged supplies an independent local message store instead of OnState.
+	Paged *PagedStore
 }
 
 func (r *Runtime) accept(state *clientpb.RuntimeState, event *clientpb.RuntimeEvent) (bool, error) {

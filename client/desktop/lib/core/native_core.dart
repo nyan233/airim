@@ -11,6 +11,7 @@ import 'package:protobuf/well_known_types/google/protobuf/any.pb.dart';
 
 import '../generated/client/protocol.pb.dart';
 import '../generated/client/runtime.pb.dart';
+import '../generated/client/storage.pb.dart';
 import '../generated/user/api.pb.dart' as user;
 import '../storage/state_host.dart';
 import '../storage/private_storage.dart';
@@ -53,10 +54,18 @@ class CoreException implements Exception {
 }
 
 /// The protocol worker never opens the device database.
-class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
+abstract interface class PagedCore implements ClientCore, FailedMessageSource {
+  MessagePages? get pages;
+  String get httpDNSImageOrigin;
+}
+
+class NativeCore implements PagedCore, PrivateStorage {
   final StateHost _host;
+  @override
+  StateHost? get pages => _host.paged ? _host : null;
   final String _library;
   late final int _handle;
+  @override
   late final String httpDNSImageOrigin;
   NativeCore._(this._host, this._library);
 
@@ -101,6 +110,7 @@ class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
     String proxyAddress = '',
     String tencentHTTPDNSToken = '',
     String dohUrl = '',
+    bool paged = false,
   }) async {
     if (proxyAddress.contains('\u0000') ||
         tencentHTTPDNSToken.contains('\u0000') ||
@@ -114,7 +124,11 @@ class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
         'Configure only one of DoH and Tencent HTTPDNS',
       );
     }
-    final (host, callback, initial) = await StateHost.open(library, state);
+    final (host, callback, initial) = await StateHost.open(
+      library,
+      state,
+      pagedGateway: paged ? gateway : null,
+    );
     final core = NativeCore._(host, library);
     final ready = Completer<void>();
     core._receive.listen((dynamic message) {
@@ -133,7 +147,12 @@ class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
         if (m[0] == 'error') {
           pending?.completeError(StateError(m[2] as String));
         } else {
-          pending?.complete(m[2]);
+          final value = m[2];
+          pending?.complete(
+            value is TransferableTypedData
+                ? value.materialize().asUint8List()
+                : value,
+          );
         }
       }
     });
@@ -148,6 +167,7 @@ class NativeCore implements ClientCore, FailedMessageSource, PrivateStorage {
         proxyAddress,
         token,
         endpoint,
+        host.paged,
       ]);
       await ready.future;
       // A slow history or upload invocation must not block incoming calls.
@@ -331,7 +351,7 @@ void _callWorker((SendPort, SendPort, String, int) args) {
         ? DynamicLibrary.process()
         : DynamicLibrary.open(library);
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
-    final output = _outputFor(lib);
+    final output = _outputFor(lib, _workerBytes);
     final commands = ReceivePort();
     commands.listen((dynamic message) {
       if (message == null) {
@@ -453,24 +473,33 @@ typedef _CloseD = int Function(int, Pointer<Pointer<Uint8>>, Pointer<Size>);
 
 typedef _NativeOperation = int Function(Pointer<Pointer<Uint8>>, Pointer<Size>);
 
-Uint8List Function(_NativeOperation) _outputFor(DynamicLibrary lib) {
+// The native buffer expires at AirimFree. For large replies copy it straight
+// into transferable storage instead of copying it again on SendPort.send.
+Object _workerBytes(Uint8List bytes) => bytes.length >= 64 * 1024
+    ? TransferableTypedData.fromList([bytes])
+    : Uint8List.fromList(bytes);
+
+T Function(_NativeOperation) _outputFor<T>(
+  DynamicLibrary lib,
+  T Function(Uint8List) copy,
+) {
   final free = lib
       .lookupFunction<
         Void Function(Pointer<Uint8>),
         void Function(Pointer<Uint8>)
       >('AirimFree');
-  Uint8List output(_NativeOperation run) {
+  T output(_NativeOperation run) {
     final out = calloc<Pointer<Uint8>>();
     final size = calloc<Size>();
     try {
       final code = run(out, size);
       final bytes = out.value == nullptr
           ? Uint8List(0)
-          : Uint8List.fromList(out.value.asTypedList(size.value));
+          : out.value.asTypedList(size.value);
       if (code != 0) {
         throw StateError(utf8.decode(bytes, allowMalformed: true));
       }
-      return bytes;
+      return copy(bytes);
     } finally {
       if (out.value != nullptr) free(out.value);
       calloc.free(out);
@@ -481,9 +510,9 @@ Uint8List Function(_NativeOperation) _outputFor(DynamicLibrary lib) {
   return output;
 }
 
-Uint8List _request(
+T _request<T>(
   _CallD call,
-  Uint8List Function(_NativeOperation) output,
+  T Function(_NativeOperation) output,
   int handle,
   Uint8List bytes,
 ) {
@@ -507,7 +536,7 @@ Future<Uint8List> _independentCall(
   try {
     return _request(
       lib.lookupFunction<_CallN, _CallD>('AirimCall'),
-      _outputFor(lib),
+      _outputFor(lib, Uint8List.fromList),
       handle,
       bytes,
     );
@@ -521,7 +550,7 @@ void _pollEvents((SendPort, String, int) args) {
   final lib = library.isEmpty
       ? DynamicLibrary.process()
       : DynamicLibrary.open(library);
-  final output = _outputFor(lib);
+  final output = _outputFor(lib, Uint8List.fromList);
   final next = lib.lookupFunction<_NextN, _NextD>('AirimNextEvent');
   try {
     while (true) {
@@ -545,10 +574,14 @@ void _nativeWorker(List<Object> args) {
     final lib = library.isEmpty
         ? DynamicLibrary.process()
         : DynamicLibrary.open(library);
-    final open = lib.lookupFunction<_OpenN, _OpenD>('AirimOpenWithState');
+    final paged = args[8] as bool;
+    final open = lib.lookupFunction<_OpenN, _OpenD>(
+      paged ? 'AirimOpenPaged' : 'AirimOpenWithState',
+    );
     final call = lib.lookupFunction<_CallN, _CallD>('AirimCall');
     final close = lib.lookupFunction<_CloseN, _CloseD>('AirimClose');
-    final output = _outputFor(lib);
+    final output = _outputFor(lib, Uint8List.fromList);
+    final reply = _outputFor(lib, _workerBytes);
     final proxyAddress = args[5] as String;
     final proxy = proxyAddress.isEmpty
         ? nullptr.cast<Utf8>()
@@ -559,7 +592,15 @@ void _nativeWorker(List<Object> args) {
         ? nullptr.cast<Utf8>()
         : resolver.toNativeUtf8();
     final gateway = (args[2] as String).toNativeUtf8();
-    final initial = args[3] as Uint8List;
+    var initial = args[3] as Uint8List;
+    if (paged) {
+      initial =
+          (PagedOpen.fromBuffer(initial)
+                ..proxyAddress = proxyAddress
+                ..dohUrl = dohUrl
+                ..httpdnsToken = args[6] as String)
+              .writeToBuffer();
+    }
     final state = initial.isEmpty
         ? nullptr.cast<Uint8>()
         : calloc<Uint8>(initial.length);
@@ -574,7 +615,7 @@ void _nativeWorker(List<Object> args) {
     late String imageOrigin;
     try {
       final response = output((out, size) {
-        if (dnsConfig != nullptr) {
+        if (!paged && dnsConfig != nullptr) {
           return lib.lookupFunction<_NetworkOpenN, _NetworkOpenD>(
             dohUrl.isNotEmpty ? 'AirimOpenWithDoH' : 'AirimOpenWithNetwork',
           )(
@@ -590,7 +631,7 @@ void _nativeWorker(List<Object> args) {
             size,
           );
         }
-        return proxy == nullptr
+        return paged || proxy == nullptr
             ? open(
                 gateway,
                 state,
@@ -639,7 +680,7 @@ void _nativeWorker(List<Object> args) {
         parent.send([
           'result',
           m[1],
-          _request(call, output, handle, m[2] as Uint8List),
+          _request(call, reply, handle, m[2] as Uint8List),
         ]);
       } catch (e) {
         parent.send(['error', m[1], e.toString()]);

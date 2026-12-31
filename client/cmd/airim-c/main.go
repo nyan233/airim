@@ -46,7 +46,75 @@ func AirimOpen(gatewayURL, statePath *C.char, handle *C.uint64_t, output **C.uin
 }
 
 var tickets atomic.Uint64
-var pending sync.Map // ticket -> chan int
+var pending sync.Map        // ticket -> chan int
+var storageTickets sync.Map // ticket -> chan []byte
+
+//export AirimReplyStore
+func AirimReplyStore(ticket C.uint64_t, data *C.uint8_t, size C.size_t) C.int {
+	ch, ok := storageTickets.LoadAndDelete(uint64(ticket))
+	if !ok {
+		return -1
+	}
+	var result []byte
+	if data != nil && size > 0 && size <= 1<<30 {
+		result = C.GoBytes(unsafe.Pointer(data), C.int(size))
+	}
+	ch.(chan []byte) <- result
+	return 0
+}
+
+func storageCall(callback C.AirimStateCallback, tag C.uintptr_t, req *clientpb.StoreRequest) (*clientpb.StoreReply, error) {
+	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	id := tickets.Add(1)
+	ch := make(chan []byte, 1)
+	storageTickets.Store(id, ch)
+	defer storageTickets.Delete(id)
+	C.airimNotify(callback, tag, C.uint64_t(id), (*C.uint8_t)(C.CBytes(b)), C.size_t(len(b)))
+	select {
+	case raw := <-ch:
+		if len(raw) == 0 {
+			return nil, errors.New("host storage reply missing")
+		}
+		result := new(clientpb.StoreReply)
+		if err := proto.Unmarshal(raw, result); err != nil {
+			return nil, err
+		}
+		return result, nil
+	case <-time.After(30 * time.Second):
+		return nil, errors.New("host storage reply timed out")
+	}
+}
+
+// Bit 0: runtime/Metadata, read-event reconciliation and durable MarkRead replies.
+//
+//export AirimPagedFeatures
+func AirimPagedFeatures() C.uint32_t { return 1 }
+
+//export AirimOpenPaged
+func AirimOpenPaged(gatewayURL *C.char, initial *C.uint8_t, initialSize C.size_t, callback C.AirimStateCallback, tag C.uintptr_t, handle *C.uint64_t, output **C.uint8_t, outputSize *C.size_t) C.int {
+	if !initOutput(output, outputSize) || handle == nil {
+		return -1
+	}
+	*handle = 0
+	var config clientpb.PagedOpen
+	if callback == nil || initial == nil || initialSize == 0 || initialSize > 1<<30 ||
+		proto.Unmarshal(unsafe.Slice((*byte)(unsafe.Pointer(initial)), int(initialSize)), &config) != nil ||
+		config.Version != 2 || config.Header == nil {
+		return result(nil, errors.New("incompatible paged storage"), output, outputSize)
+	}
+	opts := &core.RuntimeOptions{}
+	opts.ProxyAddress = config.ProxyAddress
+	opts.DoHURL = config.DohUrl
+	opts.TencentHTTPDNSToken = config.HttpdnsToken
+	opts.Initial = config.Header
+	opts.Paged = &core.PagedStore{Epoch: config.Epoch, Revision: config.Revision, Exchange: func(req *clientpb.StoreRequest) (*clientpb.StoreReply, error) {
+		return storageCall(callback, tag, req)
+	}}
+	return openWithOptions(opts, gatewayURL, nil, nil, 0, nil, tag, handle, output, outputSize)
+}
 
 //export AirimAckState
 func AirimAckState(ticket C.uint64_t, accepted C.int) C.int {

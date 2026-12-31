@@ -27,6 +27,16 @@ type Client struct {
 }
 
 func Open(url string, opts *core.RuntimeOptions) (*Client, error) {
+	return open(url, opts, false)
+}
+
+// OpenResident starts exactly one background runtime. Its desktop host drains
+// the independent chat and call streams directly, without the C polling ABI.
+func OpenResident(url string, opts *core.RuntimeOptions) (*Client, error) {
+	return open(url, opts, true)
+}
+
+func open(url string, opts *core.RuntimeOptions, resident bool) (*Client, error) {
 	gateway, err := core.NewGateway(url)
 	if err != nil {
 		return nil, err
@@ -36,8 +46,26 @@ func Open(url string, opts *core.RuntimeOptions) (*Client, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if resident {
+		runtime.SetRealtimeMode(pb.RealtimeMode_BACKGROUND)
+	}
 	runtime.Start(ctx)
 	return &Client{runtime: runtime, ctx: ctx, cancel: cancel}, nil
+}
+
+func (c *Client) Runtime() *core.Runtime { return c.runtime }
+
+func (c *Client) Invoke(ctx context.Context, req *pb.InvokeRequest) (*anypb.Any, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if err := c.ctx.Err(); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(c.ctx, cancel)
+	defer stop()
+	return c.payload(ctx, req)
 }
 
 func (c *Client) Close() error {
@@ -72,15 +100,34 @@ func (c *Client) Call(data []byte) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(c.ctx, timeout)
 	defer cancel()
-	response, err := c.invoke(ctx, request)
+	payload, err := c.payload(ctx, request)
 	if err == nil {
-		var payload *anypb.Any
-		payload, err = anypb.New(response)
-		if err == nil {
-			return proto.Marshal(&pb.InvokeResponse{Result: &pb.InvokeResponse_Response{Response: payload}})
-		}
+		return proto.Marshal(&pb.InvokeResponse{Result: &pb.InvokeResponse_Response{Response: payload}})
 	}
 	return proto.Marshal(&pb.InvokeResponse{Result: &pb.InvokeResponse_Error{Error: core.ErrorStatus(err)}})
+}
+
+func (c *Client) payload(ctx context.Context, request *pb.InvokeRequest) (*anypb.Any, error) {
+	if request.GetRoute() == "runtime/Metadata" {
+		if err := request.GetRequest().UnmarshalTo(&emptypb.Empty{}); err != nil {
+			return nil, err
+		}
+		return c.runtime.MetadataAny()
+	}
+	if request.GetRoute() == "runtime/Snapshot" || request.GetRoute() == "runtime/Header" {
+		if c.runtime.Paged() != (request.GetRoute() == "runtime/Header") {
+			return nil, errors.New("storage protocol mismatch")
+		}
+		if err := request.GetRequest().UnmarshalTo(&emptypb.Empty{}); err != nil {
+			return nil, err
+		}
+		return c.runtime.SnapshotAny()
+	}
+	response, err := c.invoke(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	return anypb.New(response)
 }
 
 func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.Message, error) {
@@ -176,18 +223,14 @@ func (c *Client) invoke(ctx context.Context, request *pb.InvokeRequest) (proto.M
 		}
 		c.runtime.SetActive(input.Active)
 		return &emptypb.Empty{}, nil
-	case "runtime/Logout", "runtime/Sync", "runtime/Snapshot":
+	case "runtime/Logout", "runtime/Sync":
 		if err := request.GetRequest().UnmarshalTo(&emptypb.Empty{}); err != nil {
 			return nil, err
 		}
-		switch route {
-		case "runtime/Logout":
+		if route == "runtime/Logout" {
 			return &emptypb.Empty{}, c.runtime.Logout(ctx)
-		case "runtime/Sync":
-			return &emptypb.Empty{}, c.runtime.Sync(ctx)
-		default:
-			return c.runtime.Snapshot(), nil
 		}
+		return &emptypb.Empty{}, c.runtime.Sync(ctx)
 	default:
 		if strings.HasPrefix(route, "runtime/") {
 			return nil, fmt.Errorf("unknown runtime route %q", route)

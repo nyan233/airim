@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package airim.client;
+option go_package = "github.com/nyan233/airim/client/pb;pb";
+
+import "client/runtime.proto";
+import "message/api.proto";
+
+// Local Flutter host protocol. Never exposed as a network service.
+message PagedOpen {
+  uint32 version = 1;
+  int64 epoch = 2;
+  int64 revision = 3;
+  RuntimeState header = 4;
+  // Supplied by the native worker, never persisted by the database.
+  string proxy_address = 5;
+  string doh_url = 6;
+  string httpdns_token = 7;
+}
+
+enum StoreOperation {
+  STORE_UNSPECIFIED = 0;
+  STORE_COMMIT = 1;
+  STORE_MESSAGE = 2;
+  STORE_BASELINE = 3;
+  STORE_BLOCKS = 4;
+  STORE_ECHO = 5;
+  STORE_NOTICE = 6;
+  STORE_PENDING = 7;
+}
+
+message StoreChat {
+  int64 peer_id = 1;
+  string group_id = 2;
+  int64 joined_revision = 3;
+}
+
+message StoreRequest {
+  StoreOperation operation = 1;
+  int64 epoch = 2;
+  int64 owner_id = 3;
+  int64 base_revision = 4;
+  int64 tx_id = 5;
+  // Non-message metadata only. Omitted if unchanged.
+  RuntimeState metadata = 6;
+  // Each changed conversation contains its next progress and only the
+  // entries/blocks delivered during this operation.
+  repeated ConversationState changes = 7;
+  repeated StoreChat removed = 8;
+  repeated PendingSend queued = 9;
+  repeated PendingSend completed = 10;
+  RuntimeEvent failure = 11;
+  // Exact or range lookup. IDs are scoped to the current membership.
+  StoreChat chat = 12;
+  int64 message_id = 13;
+  int64 after_id = 14;
+  string client_msg_id = 15;
+  // A historical response can fill a window but cannot advance sync.
+  bool history = 16;
+  int64 before_id = 17;
+  bool has_more = 18;
+  repeated StoreRevocation revocations = 19;
+}
+
+message StoreRevocation {
+  StoreChat chat = 1;
+  int64 message_id = 2;
+  int64 revoked_at_ms = 3;
+}
+
+message StoreReply {
+  int64 revision = 1;
+  // A sync page may have joined a previously delivered contiguous range.
+  repeated ConversationState progress = 2;
+  repeated airim.message.Entry entries = 3;
+  repeated airim.message.Block blocks = 4;
+  PendingSend pending = 5;
+  int64 last_block_id = 6;
+  bool ended = 7;
+  bool rejected = 8;
+  bool conflict = 9;
+  bool has_more = 10;
+  // On account changes only. Existing chat positions and pending IDs belong
+  // to the newly authenticated owner. Never includes credentials or bodies.
+  RuntimeState restored = 11;
+}

@@ -1,19 +1,25 @@
+import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/desktop_proxy.dart';
+import '../core/chat_model.dart';
+import '../core/image_repository.dart';
 import '../core/native_core.dart';
 import '../generated/client/bindings.pb.dart';
 
 class ProxyScope extends InheritedNotifier<DesktopProxy> {
   final ClientCore? core;
+  final ChatModel? model;
 
   const ProxyScope({
     super.key,
     required super.notifier,
     required this.core,
+    this.model,
     required super.child,
   });
 
@@ -28,15 +34,59 @@ class ProxyScope extends InheritedNotifier<DesktopProxy> {
     return scope?.notifier == null ? null : scope;
   }
 
+  static ImageRepository? images(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<ProxyScope>();
+    final repo = scope?.model?.images;
+    repo?.changeProxy(_desktop ? scope?.notifier?.value.address ?? '' : '');
+    return repo;
+  }
+
+  static AvatarFetch avatarFetcher(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<ProxyScope>();
+    final address = _desktop ? scope?.notifier?.value.address ?? '' : '';
+    final client = scope?.core;
+    return (url) async {
+      final source = _image(client, address, url, Uri.parse(url));
+      if (source is ProxyAvatarImage) return source.fetch();
+      if (source is! NetworkImage) throw const HttpException('No avatar route');
+      final request = await _http.getUrl(Uri.parse(url));
+      request.followRedirects = false;
+      final response = await request.close().timeout(
+        const Duration(seconds: 12),
+      );
+      final data = BytesBuilder(copy: false);
+      await for (final block in response.timeout(const Duration(seconds: 12))) {
+        if (response.statusCode != HttpStatus.ok ||
+            data.length + block.length > 5 << 20) {
+          throw const HttpException('Invalid avatar response');
+        }
+        data.add(block);
+      }
+      return data.takeBytes();
+    };
+  }
+
+  static final _http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 12);
+
   // The mobile host has a core but no desktop proxy settings.
   static ImageProvider? publicImage(BuildContext context, String url, Uri uri) {
     final scope = context.dependOnInheritedWidgetOfExactType<ProxyScope>();
     final core = scope?.core;
     final address = _desktop ? scope?.notifier?.value.address ?? '' : '';
+    return _image(core, address, url, uri);
+  }
+
+  static ImageProvider? _image(
+    ClientCore? core,
+    String address,
+    String url,
+    Uri uri,
+  ) {
     if (address.isNotEmpty) {
       return core == null ? null : ProxyAvatarImage(core, address, url);
     }
-    if (core is NativeCore &&
+    if (core is PagedCore &&
         core.httpDNSImageOrigin.isNotEmpty &&
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&
@@ -48,7 +98,9 @@ class ProxyScope extends InheritedNotifier<DesktopProxy> {
 
   @override
   bool updateShouldNotify(ProxyScope oldWidget) =>
-      core != oldWidget.core || super.updateShouldNotify(oldWidget);
+      model != oldWidget.model ||
+      core != oldWidget.core ||
+      super.updateShouldNotify(oldWidget);
 }
 
 // Cached public images must not hold on to a closed account or SQLite host.

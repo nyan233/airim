@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:ffi/ffi.dart';
 
 import 'package:fixnum/fixnum.dart' as fix;
 import '../core/failed_messages.dart';
 import '../generated/client/runtime.pb.dart';
+import '../generated/client/storage.pb.dart';
 import 'device_database.dart';
 import 'private_storage.dart';
 
@@ -13,22 +15,53 @@ typedef StateCallback = Void Function(UintPtr, Uint64, Pointer<Uint8>, Size);
 
 /// SQLite runs outside both the UI isolate and the blocking protocol worker.
 /// In particular, the worker can be waiting inside AirimCall for our ack.
-class StateHost implements PrivateStorage {
+abstract interface class MessagePages {
+  bool get incremental;
+  Future<(int, bool, List<List<Object?>>)> summaries(int owner, int after);
+  Future<(int, bool, bool, ConversationState)> window(
+    int owner,
+    ConversationState c, {
+    int anchor = 0,
+    int direction = -1,
+    int count = 50,
+    int budget = 512 * 1024,
+  });
+  Future<List<Uint8List?>> previews(int owner, List<(int, String, int)> keys);
+  Future<List<(int, int)>> candidates(
+    int owner,
+    StoreChat target,
+    int after,
+    int through,
+  );
+  Future<StoreReply> read(int owner, StoreRequest request);
+}
+
+class StateHost implements MessagePages, PrivateStorage {
   final SendPort _port;
   bool _closed = false;
-  StateHost._(this._port);
+  final bool paged;
+  @override
+  final bool incremental;
+  StateHost._(this._port, this.paged, this.incremental);
 
   static Future<(StateHost, int, Uint8List)> open(
     String library,
-    String path,
-  ) async {
+    String path, {
+    String? pagedGateway,
+  }) async {
     final ready = ReceivePort();
     try {
-      await Isolate.spawn(_serve, [ready.sendPort, library, path]);
+      await Isolate.spawn(_serve, [
+        ready.sendPort,
+        library,
+        path,
+        pagedGateway,
+      ]);
       final message = await ready.first;
       if (message is String) throw StateError(message);
-      final (port, address, initial) = message as (SendPort, int, Uint8List);
-      return (StateHost._(port), address, initial);
+      final (port, address, initial, paged, incremental) =
+          message as (SendPort, int, Uint8List, bool, bool);
+      return (StateHost._(port, paged, incremental), address, initial);
     } finally {
       ready.close();
     }
@@ -50,6 +83,64 @@ class StateHost implements PrivateStorage {
 
   Future<void> close() async {
     await _ask('close');
+  }
+
+  @override
+  Future<(int, bool, List<List<Object?>>)> summaries(
+    int owner,
+    int after,
+  ) async =>
+      await _ask('summaries', [owner, after])
+          as (int, bool, List<List<Object?>>);
+
+  @override
+  Future<(int, bool, bool, ConversationState)> window(
+    int owner,
+    ConversationState c, {
+    int anchor = 0,
+    int direction = -1,
+    int count = 50,
+    int budget = 512 * 1024,
+  }) async {
+    final target = StoreChat(
+      peerId: c.peerId,
+      groupId: c.groupId,
+      joinedRevision: c.joinedRevision,
+    );
+    final (rev, more, newer, bytes) =
+        await _ask('window', [
+              owner,
+              target.writeToBuffer(),
+              anchor,
+              direction,
+              count,
+              budget,
+            ])
+            as (int, bool, bool, Uint8List);
+    return (rev, more, newer, ConversationState.fromBuffer(bytes));
+  }
+
+  @override
+  Future<List<Uint8List?>> previews(
+    int owner,
+    List<(int, String, int)> keys,
+  ) async => await _ask('previews', [owner, keys]) as List<Uint8List?>;
+
+  @override
+  Future<List<(int, int)>> candidates(
+    int owner,
+    StoreChat target,
+    int after,
+    int through,
+  ) async =>
+      await _ask('candidates', [owner, target.writeToBuffer(), after, through])
+          as List<(int, int)>;
+
+  @override
+  Future<StoreReply> read(int owner, StoreRequest request) async {
+    final bytes =
+        await _ask('query', [owner, request.writeToBuffer()]) as Uint8List;
+    return StoreReply.fromBuffer(bytes);
   }
 
   @override
@@ -81,7 +172,7 @@ class StateHost implements PrivateStorage {
   }
 }
 
-void _serve(List<Object> args) {
+void _serve(List<Object?> args) {
   final ready = args[0] as SendPort;
   DeviceDatabase? opened;
   try {
@@ -99,13 +190,59 @@ void _serve(List<Object> args) {
           void Function(Pointer<Uint8>)
         >('AirimFree');
     final db = opened = DeviceDatabase.open(args[2] as String);
-    final initial = db.initialState();
+    final gateway = args[3] as String?;
+    final supports =
+        lib.providesSymbol('AirimOpenPaged') &&
+        lib.providesSymbol('AirimReplyStore');
+    final store = gateway != null && supports
+        ? db.openPaged(
+            Uri.parse(gateway).toString().replaceFirst(RegExp(r'/+$'), ''),
+          )
+        : null;
+    final replyStore = store == null
+        ? null
+        : lib.lookupFunction<
+            Int32 Function(Uint64, Pointer<Uint8>, Size),
+            int Function(int, Pointer<Uint8>, int)
+          >('AirimReplyStore');
+    final incremental =
+        store != null &&
+        lib.providesSymbol('AirimPagedFeatures') &&
+        lib.lookupFunction<Uint32 Function(), int Function()>(
+                  'AirimPagedFeatures',
+                )() &
+                1 !=
+            0;
+    final initial = store?.bootstrap().writeToBuffer() ?? db.initialState();
     final callback = NativeCallable<StateCallback>.listener((
       int tag,
       int ticket,
       Pointer<Uint8> data,
       int size,
     ) {
+      if (store != null) {
+        Pointer<Uint8> out = nullptr;
+        int length = 0;
+        try {
+          Uint8List reply;
+          try {
+            final bytes = Uint8List.fromList(data.asTypedList(size));
+            reply = store
+                .handle(StoreRequest.fromBuffer(bytes), bytes)
+                .writeToBuffer();
+          } catch (_) {
+            reply = StoreReply(rejected: true).writeToBuffer();
+          }
+          out = calloc<Uint8>(reply.length);
+          out.asTypedList(reply.length).setAll(0, reply);
+          length = reply.length;
+        } finally {
+          free(data);
+          replyStore!(ticket, out, length);
+          if (out != nullptr) calloc.free(out);
+        }
+        return;
+      }
       var accepted = 0;
       try {
         final change = StateChange.fromBuffer(data.asTypedList(size));
@@ -125,6 +262,41 @@ void _serve(List<Object> args) {
       final reply = m[0] as SendPort;
       try {
         switch (m[1]) {
+          case 'previews':
+            reply.send(
+              store!.previews(m[2] as int, m[3] as List<(int, String, int)>),
+            );
+          case 'candidates':
+            reply.send(
+              store!.candidates(
+                m[2] as int,
+                StoreChat.fromBuffer(m[3] as Uint8List),
+                m[4] as int,
+                m[5] as int,
+              ),
+            );
+          case 'summaries':
+            reply.send(store!.summaries(m[2] as int, m[3] as int));
+          case 'window':
+            reply.send(
+              store!.window(
+                m[2] as int,
+                StoreChat.fromBuffer(m[3] as Uint8List),
+                m[4] as int,
+                m[5] as int,
+                m[6] as int,
+                m[7] as int,
+              ),
+            );
+          case 'query':
+            reply.send(
+              store!
+                  .query(
+                    m[2] as int,
+                    StoreRequest.fromBuffer(m[3] as Uint8List),
+                  )
+                  .writeToBuffer(),
+            );
           case 'private':
             reply.send(db.query(m[2] as PrivateQuery));
           case 'read':
@@ -148,7 +320,13 @@ void _serve(List<Object> args) {
         reply.send(m[1] == 'private' ? 'private storage failed' : e.toString());
       }
     });
-    ready.send((commands.sendPort, callback.nativeFunction.address, initial));
+    ready.send((
+      commands.sendPort,
+      callback.nativeFunction.address,
+      initial,
+      store != null,
+      incremental,
+    ));
   } catch (e) {
     opened?.close();
     ready.send(e.toString());
