@@ -100,13 +100,23 @@ func TestWindowsBackgroundWake(t *testing.T) {
 	v := ringing()
 	ack := make(chan bool, 4)
 	accepted := make(chan bool, 2)
+	invited := make(chan bool, 1)
+	polled := make(chan bool, 1)
 	c.rpc = func(_ context.Context, method string, q proto.Message) (*call.CallResponse, error) {
 		r := &call.CallResponse{Update: &call.Update{Call: proto.CloneOf(v)}}
 		switch method {
 		case "Sync":
 			if q.(*call.SyncRequest).Ringing {
 				ack <- card() != 0
+			} else if v.CallerId == 7 {
+				select {
+				case polled <- !q.(*call.SyncRequest).Connected:
+				default:
+				}
 			}
+		case "Invite":
+			req := q.(*call.InviteRequest)
+			invited <- req.PeerId == 8 && req.RequestId != ""
 		case "Accept":
 			accepted <- true
 			r.Update.AnsweredElsewhere = true
@@ -152,10 +162,40 @@ func TestWindowsBackgroundWake(t *testing.T) {
 	}
 	waitUntil(t, func() bool { h.mu.Lock(); defer h.mu.Unlock(); return h.call == nil })
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.granted || h.ui != nil || card() != 0 {
+		c.mu.Unlock()
 		t.Fatal("other device won, host retained local presentation")
 	}
+	// Exercise the other direction without allowing the simulated peer to
+	// answer. A ringing caller may poll, never claim connected media.
+	v = ringing()
+	v.CallId = "0123456789abcdef0123456789abcdef"
+	v.CallerId, v.CalleeId = 7, 8
+	c.mu.Unlock()
+	if _, err := c.command(ctx, &connection{role: pb.DesktopHello_CONTROL}, &pb.DesktopCall{Action: pb.DesktopCall_DIAL, Peer: 8}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case valid := <-invited:
+		if !valid {
+			t.Fatal("unbound invite")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("caller never ready")
+	}
+	select {
+	case ok := <-polled:
+		if !ok {
+			t.Fatal("premature media heartbeat")
+		}
+	case <-time.After(7 * time.Second):
+		t.Fatal("no scoped call sync")
+	}
+	c.mu.Lock()
+	v.Phase = call.Phase_ENDED
+	c.event(invite(v))
+	c.mu.Unlock()
+	waitUntil(t, func() bool { h.mu.Lock(); defer h.mu.Unlock(); return h.call == nil })
 }
 func waitUntil(t *testing.T, ok func() bool) {
 	t.Helper()
