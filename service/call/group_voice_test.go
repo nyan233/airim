@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +19,38 @@ import (
 	"github.com/nyan233/airim/service/call/client/pb"
 	gp "github.com/nyan233/airim/service/group/client/pb"
 )
+
+func TestVoiceConfigIsOptIn(t *testing.T) {
+	s, _ := fixture(t)
+	t.Setenv("AIRIM_LIVEKIT_URL", "")
+	if err := s.openVoice(); err != nil || s.voice != nil {
+		t.Fatal("unexpected listener", err)
+	}
+	_, err := s.GetGroupVoice(caller, seat(""))
+	assertCode(t, err, pb.ErrorCode_CALL_VOICE_DISABLED)
+	t.Setenv("AIRIM_LIVEKIT_URL", "wss://rtc.example.test")
+	t.Setenv("AIRIM_LIVEKIT_INTERNAL", "http://127.0.0.1:7880")
+	t.Setenv("AIRIM_LIVEKIT_LISTEN", "127.0.0.1:0")
+	file := filepath.Join(t.TempDir(), "keys")
+	t.Setenv("AIRIM_LIVEKIT_KEY_FILE", file)
+	key := voiceID()
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if s.openVoice() == nil {
+		t.Fatal("unconfigured signing key")
+	}
+	if err := os.WriteFile(file, fmt.Appendf(nil, `{"%s":"%s"}`, key, voiceID()+voiceID()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.openVoice(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.voice.listener.Close()
+	if s.voice.key != key || s.voice.public != "wss://rtc.example.test" {
+		t.Fatal("incorrect endpoint or key selected")
+	}
+}
 
 const testGroup = "g_11111111111111111111111111111111"
 
@@ -165,6 +200,19 @@ func TestVoiceAdmissionAndModeration(t *testing.T) {
 	}
 	if check("https://other.example") != 403 || check("https://im.example") != 200 {
 		t.Fatal("origin guard")
+	}
+	native := httptest.NewRequest("GET", "/rtc", nil)
+	native.Header.Set("Authorization", "Bearer "+start.AccessToken)
+	w := httptest.NewRecorder()
+	proxy.ServeHTTP(w, native)
+	if w.Code != 200 {
+		t.Fatal("native bearer was rejected")
+	}
+	native.URL.RawQuery = "access_token=other"
+	w = httptest.NewRecorder()
+	proxy.ServeHTTP(w, native)
+	if w.Code != 401 {
+		t.Fatal("ambiguous credential accepted")
 	}
 	b := seat(q.CallId)
 	room, err := s.JoinGroupVoice(phone, b)

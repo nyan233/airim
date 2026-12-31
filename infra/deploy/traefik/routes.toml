@@ -34,6 +34,16 @@
   rule = 'Host(`{{ or $lan (env "AIRIM_RT_HOST") }}`) && Path(`/mqtt`)'
   service = "mqtt"
 
+{{ if eq (env "AIRIM_GROUP_VOICE") "true" }}
+[http.routers.group-voice]
+  entryPoints = ["websecure"]
+  rule = 'Host(`{{ env "AIRIM_RT_HOST" }}`) && Method(`GET`) && (Path(`/rtc`) || Path(`/rtc/v1`) || Path(`/rtc/validate`) || Path(`/rtc/v1/validate`))'
+  service = "group-voice"
+
+[[http.services.group-voice.loadBalancer.servers]]
+  url = "http://call:7980"
+{{ end }}
+
 [http.routers.objects]
   entryPoints = ["{{ if $lan }}objects{{ else }}websecure{{ end }}"]
   rule = 'Host(`{{ or $lan (env "AIRIM_OBJECTS_HOST") }}`) && (Method(`GET`) || Method(`HEAD`) || Method(`PUT`) || Method(`OPTIONS`))'

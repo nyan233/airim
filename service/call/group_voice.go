@@ -69,6 +69,7 @@ func (s *Server) voiceAction(ctx context.Context, q *pb.GroupVoiceRequest, op st
 		if st != nil && st.Room.EndedAtMs == 0 {
 			out.Room = st.Room
 			out.JoinedElsewhere = st.Seats[a.uid] != nil
+			out.CanRemind = st.Room.InitiatorId == a.uid && st.Seats[a.uid].GetDevice() == a.device && len(st.Reminders) < 3 && ac.CanSend
 			if !out.JoinedElsewhere && st.Reminders[a.uid] > s.now().UnixMilli() {
 				out.ReminderUntilMs = st.Reminders[a.uid]
 			}

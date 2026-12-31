@@ -1,0 +1,64 @@
+# Optional, combined with stack.yaml. Keep the SFU API private.
+version: "3.8"
+services:
+  call:
+    networks: [default, edge-rt, voice]
+    environment:
+      AIRIM_LIVEKIT_URL: wss://${AIRIM_RT_HOST:-rt.example.com}
+      AIRIM_LIVEKIT_WEB_ORIGINS: https://${AIRIM_IM_HOST:-im.example.com}
+      AIRIM_LIVEKIT_INTERNAL: http://voice-sfu:7880
+      AIRIM_LIVEKIT_LISTEN: ":7980"
+      AIRIM_LIVEKIT_KEY_FILE: /run/secrets/airim_livekit_keys
+    secrets:
+      - {source: airim_livekit_keys, uid: "10001", gid: "10001", mode: 0400}
+  traefik:
+    environment:
+      AIRIM_GROUP_VOICE: "true"
+  web:
+    environment:
+      AIRIM_RTC_VALIDATE_ORIGIN: https://${AIRIM_RT_HOST:-rt.example.com}
+  voice-sfu:
+    image: ${AIRIM_LIVEKIT_IMAGE:-livekit/livekit-server:v1.14.1}
+    command: ["--config", "/etc/livekit.yaml"]
+    networks: [voice]
+    configs:
+      - {source: voice_server, target: /etc/livekit.yaml}
+    secrets:
+      - {source: airim_livekit_keys, mode: 0400}
+    ports:
+      - {target: 7881, published: 7881, protocol: tcp, mode: host}
+      - {target: 7882, published: 7882, protocol: udp, mode: host}
+      - {target: 7883, published: 7883, protocol: udp, mode: host}
+      - {target: 7884, published: 7884, protocol: udp, mode: host}
+      - {target: 7885, published: 7885, protocol: udp, mode: host}
+      - {target: 7886, published: 7886, protocol: udp, mode: host}
+      - {target: 7887, published: 7887, protocol: udp, mode: host}
+      - {target: 7888, published: 7888, protocol: udp, mode: host}
+      - {target: 7889, published: 7889, protocol: udp, mode: host}
+      - {target: 7890, published: 7890, protocol: udp, mode: host}
+      - {target: 7891, published: 7891, protocol: udp, mode: host}
+      - {target: 7892, published: 7892, protocol: udp, mode: host}
+      - {target: 7893, published: 7893, protocol: udp, mode: host}
+      - {target: 7894, published: 7894, protocol: udp, mode: host}
+      - {target: 7895, published: 7895, protocol: udp, mode: host}
+      - {target: 7896, published: 7896, protocol: udp, mode: host}
+      - {target: 7897, published: 7897, protocol: udp, mode: host}
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.platform.os == linux", "node.labels.airim.voice == true"]
+      update_config:
+        order: stop-first
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "5"}
+networks:
+  voice:
+    driver: overlay
+configs:
+  voice_server:
+    name: "${AIRIM_STACK_NAME:-airim}_voice_${AIRIM_CONFIG_REVISION:-1}"
+    file: ./livekit.yaml
+secrets:
+  airim_livekit_keys:
+    external: true

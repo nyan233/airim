@@ -16,6 +16,7 @@ import (
 	"github.com/nyan233/airim/service/call/client/pb"
 	group "github.com/nyan233/airim/service/group/client"
 	gp "github.com/nyan233/airim/service/group/client/pb"
+	jsoncodec "github.com/nyan233/jjs-go"
 	"github.com/twitchtv/twirp"
 )
 
@@ -43,12 +44,23 @@ func (s *Server) openVoice() error {
 	if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Host == "" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" {
 		return errors.New("invalid AIRIM_LIVEKIT_INTERNAL")
 	}
-	secret, err := os.ReadFile(os.Getenv("AIRIM_LIVEKIT_SECRET_FILE"))
+	data, err := os.ReadFile(os.Getenv("AIRIM_LIVEKIT_KEY_FILE"))
 	if err != nil {
 		return err
 	}
+	// Share a single JSON key map with LiveKit's YAML key_file reader. Reject
+	// ambiguous rotation rather than relying on Go map iteration order.
+	var keys map[string]string
+	if jsoncodec.Unmarshal(data, &keys) != nil || len(keys) != 1 {
+		return errors.New("expected one LiveKit key pair")
+	}
+	var key string
+	for key = range keys {
+		break
+	}
+	secret := keys[key]
 	groups := group.NewClient(os.Getenv("AIRIM_GROUP_ADDR"))
-	v := &voiceService{public: raw, key: os.Getenv("AIRIM_LIVEKIT_KEY"), secret: strings.TrimSpace(string(secret)),
+	v := &voiceService{public: raw, key: key, secret: secret,
 		api:    lk.NewRoomServiceProtobufClient(origin.String(), &http.Client{Timeout: 3 * time.Second}),
 		access: groups.CheckAccess, group: groups.Get, lookup: groups.LookupMembers}
 	if v.key == "" || len(v.secret) < 32 {
@@ -112,6 +124,8 @@ func (s *Server) voiceHandler(next http.Handler, origins []string) http.Handler 
 		}
 		q.Del("access_token")
 		r.URL.RawQuery = q.Encode()
+		r.Header.Del("Cookie")
+		r.Header.Del("IM_SESSION_ID")
 		r.Header.Set("Authorization", "Bearer "+token)
 		next.ServeHTTP(w, r)
 	})
@@ -216,7 +230,7 @@ func (v *voiceService) remove(ctx context.Context, r *pb.GroupVoice, id string) 
 	if id == "" {
 		_, err = v.api.DeleteRoom(ctx, &lk.DeleteRoomRequest{Room: roomName(r)})
 	} else {
-		_, err = v.api.RemoveParticipant(ctx, &lk.RoomParticipantIdentity{Room: roomName(r), Identity: id, RevokeTokenTs: time.Now().Unix() + 60})
+		_, err = v.api.RemoveParticipant(ctx, &lk.RoomParticipantIdentity{Room: roomName(r), Identity: id, RevokeTokenTs: time.Now().Unix() + 5})
 	}
 	if absent(err) {
 		return nil
