@@ -202,6 +202,265 @@ class DesktopFrame extends $pb.GeneratedMessage {
   void clearMore() => $_clearField(10);
 }
 
+/// Same local tables as the pre-paging desktop host. A request never supplies
+/// a database name, SQL, a device secret or a decrypted attachment key.
+class DesktopPrivate extends $pb.GeneratedMessage {
+  factory DesktopPrivate({
+    DesktopPrivate_Operation? operation,
+    $core.String? scope,
+    $fixnum.Int64? peer,
+    $core.Iterable<DesktopPrivateRow>? rows,
+    $core.String? name,
+    $core.List<$core.int>? value,
+    $core.String? inputHash,
+    $core.bool? updated,
+  }) {
+    final result = DesktopPrivate._();
+    if (operation != null) result.operation = operation;
+    if (scope != null) result.scope = scope;
+    if (peer != null) result.peer = peer;
+    if (rows != null) result.rows.addAll(rows);
+    if (name != null) result.name = name;
+    if (value != null) result.value = value;
+    if (inputHash != null) result.inputHash = inputHash;
+    if (updated != null) result.updated = updated;
+    return result;
+  }
+
+  DesktopPrivate._();
+
+  factory DesktopPrivate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopPrivate()..mergeFromBuffer(data, registry);
+  factory DesktopPrivate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopPrivate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopPrivate',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: DesktopPrivate.$_createMessage)
+    ..aE<DesktopPrivate_Operation>(1, _omitFieldNames ? '' : 'operation',
+        enumValues: DesktopPrivate_Operation.values)
+    ..aOS(2, _omitFieldNames ? '' : 'scope')
+    ..aInt64(3, _omitFieldNames ? '' : 'peer')
+    ..pPM<DesktopPrivateRow>(4, _omitFieldNames ? '' : 'rows',
+        subBuilder: DesktopPrivateRow.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'name')
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'value', $pb.PbFieldType.OY)
+    ..aOS(7, _omitFieldNames ? '' : 'inputHash')
+    ..aOB(8, _omitFieldNames ? '' : 'updated')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopPrivate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopPrivate copyWith(void Function(DesktopPrivate) updates) =>
+      super.copyWith((message) => updates(message as DesktopPrivate))
+          as DesktopPrivate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DesktopPrivate() / DesktopPrivate.new instead')
+  static DesktopPrivate create() => DesktopPrivate._();
+  static $pb.GeneratedMessage $_createMessage() => DesktopPrivate._();
+  @$core.override
+  DesktopPrivate createEmptyInstance() => DesktopPrivate._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopPrivate getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DesktopPrivate>(
+          DesktopPrivate.$_createMessage);
+  static DesktopPrivate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DesktopPrivate_Operation get operation => $_getN(0);
+  @$pb.TagNumber(1)
+  set operation(DesktopPrivate_Operation value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOperation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOperation() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get scope => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set scope($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasScope() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearScope() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get peer => $_getI64(2);
+  @$pb.TagNumber(3)
+  set peer($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPeer() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPeer() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<DesktopPrivateRow> get rows => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $core.String get name => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set name($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearName() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get value => $_getN(5);
+  @$pb.TagNumber(6)
+  set value($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasValue() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearValue() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get inputHash => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set inputHash($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasInputHash() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearInputHash() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get updated => $_getBF(7);
+  @$pb.TagNumber(8)
+  set updated($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasUpdated() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearUpdated() => $_clearField(8);
+}
+
+class DesktopPrivateRow extends $pb.GeneratedMessage {
+  factory DesktopPrivateRow({
+    $fixnum.Int64? id,
+    $fixnum.Int64? sender,
+    $fixnum.Int64? revoked,
+    $core.List<$core.int>? envelope,
+    $core.String? plaintext,
+    $core.List<$core.int>? protectedMediaKey,
+  }) {
+    final result = DesktopPrivateRow._();
+    if (id != null) result.id = id;
+    if (sender != null) result.sender = sender;
+    if (revoked != null) result.revoked = revoked;
+    if (envelope != null) result.envelope = envelope;
+    if (plaintext != null) result.plaintext = plaintext;
+    if (protectedMediaKey != null) result.protectedMediaKey = protectedMediaKey;
+    return result;
+  }
+
+  DesktopPrivateRow._();
+
+  factory DesktopPrivateRow.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopPrivateRow()..mergeFromBuffer(data, registry);
+  factory DesktopPrivateRow.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopPrivateRow()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopPrivateRow',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'airim.client'),
+      createEmptyInstance: DesktopPrivateRow.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'id')
+    ..aInt64(2, _omitFieldNames ? '' : 'sender')
+    ..aInt64(3, _omitFieldNames ? '' : 'revoked')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'envelope', $pb.PbFieldType.OY)
+    ..aOS(5, _omitFieldNames ? '' : 'plaintext')
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'protectedMediaKey', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopPrivateRow clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopPrivateRow copyWith(void Function(DesktopPrivateRow) updates) =>
+      super.copyWith((message) => updates(message as DesktopPrivateRow))
+          as DesktopPrivateRow;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DesktopPrivateRow() / DesktopPrivateRow.new instead')
+  static DesktopPrivateRow create() => DesktopPrivateRow._();
+  static $pb.GeneratedMessage $_createMessage() => DesktopPrivateRow._();
+  @$core.override
+  DesktopPrivateRow createEmptyInstance() => DesktopPrivateRow._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopPrivateRow getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DesktopPrivateRow>(
+          DesktopPrivateRow.$_createMessage);
+  static DesktopPrivateRow? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get id => $_getI64(0);
+  @$pb.TagNumber(1)
+  set id($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get sender => $_getI64(1);
+  @$pb.TagNumber(2)
+  set sender($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSender() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSender() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get revoked => $_getI64(2);
+  @$pb.TagNumber(3)
+  set revoked($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRevoked() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRevoked() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get envelope => $_getN(3);
+  @$pb.TagNumber(4)
+  set envelope($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEnvelope() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEnvelope() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get plaintext => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set plaintext($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPlaintext() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPlaintext() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get protectedMediaKey => $_getN(5);
+  @$pb.TagNumber(6)
+  set protectedMediaKey($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasProtectedMediaKey() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearProtectedMediaKey() => $_clearField(6);
+}
+
 class DesktopHello extends $pb.GeneratedMessage {
   factory DesktopHello({
     DesktopHello_Role? role,

@@ -34,21 +34,23 @@ const (
 	DesktopMethod_CALL                DesktopMethod = 7
 	DesktopMethod_CACHE               DesktopMethod = 8
 	DesktopMethod_CALL_EVENT          DesktopMethod = 9
+	DesktopMethod_PRIVATE_STORAGE     DesktopMethod = 10 // DesktopPrivate, only on authenticated chat DATA
 )
 
 // Enum value maps for DesktopMethod.
 var (
 	DesktopMethod_name = map[int32]string{
-		0: "DESKTOP_UNSPECIFIED",
-		1: "ACTIVATE",
-		2: "ATTACH",
-		3: "INVOKE",
-		4: "PAGE",
-		5: "RUNTIME_EVENT",
-		6: "WINDOW",
-		7: "CALL",
-		8: "CACHE",
-		9: "CALL_EVENT",
+		0:  "DESKTOP_UNSPECIFIED",
+		1:  "ACTIVATE",
+		2:  "ATTACH",
+		3:  "INVOKE",
+		4:  "PAGE",
+		5:  "RUNTIME_EVENT",
+		6:  "WINDOW",
+		7:  "CALL",
+		8:  "CACHE",
+		9:  "CALL_EVENT",
+		10: "PRIVATE_STORAGE",
 	}
 	DesktopMethod_value = map[string]int32{
 		"DESKTOP_UNSPECIFIED": 0,
@@ -61,6 +63,7 @@ var (
 		"CALL":                7,
 		"CACHE":               8,
 		"CALL_EVENT":          9,
+		"PRIVATE_STORAGE":     10,
 	}
 )
 
@@ -155,6 +158,67 @@ func (DesktopFrame_Kind) EnumDescriptor() ([]byte, []int) {
 	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{0, 0}
 }
 
+type DesktopPrivate_Operation int32
+
+const (
+	DesktopPrivate_UNKNOWN      DesktopPrivate_Operation = 0
+	DesktopPrivate_READ_BODIES  DesktopPrivate_Operation = 1
+	DesktopPrivate_OPEN_BODY    DesktopPrivate_Operation = 2
+	DesktopPrivate_READ_RECORD  DesktopPrivate_Operation = 3
+	DesktopPrivate_WRITE_RECORD DesktopPrivate_Operation = 4
+	DesktopPrivate_FIND_SEAL    DesktopPrivate_Operation = 5
+	DesktopPrivate_FORGET_SEAL  DesktopPrivate_Operation = 6
+)
+
+// Enum value maps for DesktopPrivate_Operation.
+var (
+	DesktopPrivate_Operation_name = map[int32]string{
+		0: "UNKNOWN",
+		1: "READ_BODIES",
+		2: "OPEN_BODY",
+		3: "READ_RECORD",
+		4: "WRITE_RECORD",
+		5: "FIND_SEAL",
+		6: "FORGET_SEAL",
+	}
+	DesktopPrivate_Operation_value = map[string]int32{
+		"UNKNOWN":      0,
+		"READ_BODIES":  1,
+		"OPEN_BODY":    2,
+		"READ_RECORD":  3,
+		"WRITE_RECORD": 4,
+		"FIND_SEAL":    5,
+		"FORGET_SEAL":  6,
+	}
+)
+
+func (x DesktopPrivate_Operation) Enum() *DesktopPrivate_Operation {
+	p := new(DesktopPrivate_Operation)
+	*p = x
+	return p
+}
+
+func (x DesktopPrivate_Operation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DesktopPrivate_Operation) Descriptor() protoreflect.EnumDescriptor {
+	return file_client_desktop_ipc_proto_enumTypes[2].Descriptor()
+}
+
+func (DesktopPrivate_Operation) Type() protoreflect.EnumType {
+	return &file_client_desktop_ipc_proto_enumTypes[2]
+}
+
+func (x DesktopPrivate_Operation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DesktopPrivate_Operation.Descriptor instead.
+func (DesktopPrivate_Operation) EnumDescriptor() ([]byte, []int) {
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{1, 0}
+}
+
 type DesktopHello_Role int32
 
 const (
@@ -191,11 +255,11 @@ func (x DesktopHello_Role) String() string {
 }
 
 func (DesktopHello_Role) Descriptor() protoreflect.EnumDescriptor {
-	return file_client_desktop_ipc_proto_enumTypes[2].Descriptor()
+	return file_client_desktop_ipc_proto_enumTypes[3].Descriptor()
 }
 
 func (DesktopHello_Role) Type() protoreflect.EnumType {
-	return &file_client_desktop_ipc_proto_enumTypes[2]
+	return &file_client_desktop_ipc_proto_enumTypes[3]
 }
 
 func (x DesktopHello_Role) Number() protoreflect.EnumNumber {
@@ -204,7 +268,7 @@ func (x DesktopHello_Role) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopHello_Role.Descriptor instead.
 func (DesktopHello_Role) EnumDescriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{1, 0}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{3, 0}
 }
 
 type DesktopQuery_Kind int32
@@ -255,11 +319,11 @@ func (x DesktopQuery_Kind) String() string {
 }
 
 func (DesktopQuery_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_client_desktop_ipc_proto_enumTypes[3].Descriptor()
+	return file_client_desktop_ipc_proto_enumTypes[4].Descriptor()
 }
 
 func (DesktopQuery_Kind) Type() protoreflect.EnumType {
-	return &file_client_desktop_ipc_proto_enumTypes[3]
+	return &file_client_desktop_ipc_proto_enumTypes[4]
 }
 
 func (x DesktopQuery_Kind) Number() protoreflect.EnumNumber {
@@ -268,7 +332,7 @@ func (x DesktopQuery_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopQuery_Kind.Descriptor instead.
 func (DesktopQuery_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{3, 0}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{5, 0}
 }
 
 type DesktopWindow_Action int32
@@ -322,11 +386,11 @@ func (x DesktopWindow_Action) String() string {
 }
 
 func (DesktopWindow_Action) Descriptor() protoreflect.EnumDescriptor {
-	return file_client_desktop_ipc_proto_enumTypes[4].Descriptor()
+	return file_client_desktop_ipc_proto_enumTypes[5].Descriptor()
 }
 
 func (DesktopWindow_Action) Type() protoreflect.EnumType {
-	return &file_client_desktop_ipc_proto_enumTypes[4]
+	return &file_client_desktop_ipc_proto_enumTypes[5]
 }
 
 func (x DesktopWindow_Action) Number() protoreflect.EnumNumber {
@@ -335,7 +399,7 @@ func (x DesktopWindow_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopWindow_Action.Descriptor instead.
 func (DesktopWindow_Action) EnumDescriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{6, 0}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{8, 0}
 }
 
 type DesktopCall_Action int32
@@ -383,11 +447,11 @@ func (x DesktopCall_Action) String() string {
 }
 
 func (DesktopCall_Action) Descriptor() protoreflect.EnumDescriptor {
-	return file_client_desktop_ipc_proto_enumTypes[5].Descriptor()
+	return file_client_desktop_ipc_proto_enumTypes[6].Descriptor()
 }
 
 func (DesktopCall_Action) Type() protoreflect.EnumType {
-	return &file_client_desktop_ipc_proto_enumTypes[5]
+	return &file_client_desktop_ipc_proto_enumTypes[6]
 }
 
 func (x DesktopCall_Action) Number() protoreflect.EnumNumber {
@@ -396,7 +460,7 @@ func (x DesktopCall_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopCall_Action.Descriptor instead.
 func (DesktopCall_Action) EnumDescriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{7, 0}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{9, 0}
 }
 
 type DesktopMedia_Action int32
@@ -465,11 +529,11 @@ func (x DesktopMedia_Action) String() string {
 }
 
 func (DesktopMedia_Action) Descriptor() protoreflect.EnumDescriptor {
-	return file_client_desktop_ipc_proto_enumTypes[6].Descriptor()
+	return file_client_desktop_ipc_proto_enumTypes[7].Descriptor()
 }
 
 func (DesktopMedia_Action) Type() protoreflect.EnumType {
-	return &file_client_desktop_ipc_proto_enumTypes[6]
+	return &file_client_desktop_ipc_proto_enumTypes[7]
 }
 
 func (x DesktopMedia_Action) Number() protoreflect.EnumNumber {
@@ -478,7 +542,7 @@ func (x DesktopMedia_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopMedia_Action.Descriptor instead.
 func (DesktopMedia_Action) EnumDescriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{8, 0}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{10, 0}
 }
 
 // Only on a local stream socket. Prefix each frame by its uint32 big endian size.
@@ -599,6 +663,192 @@ func (x *DesktopFrame) GetMore() bool {
 	return false
 }
 
+// Same local tables as the pre-paging desktop host. A request never supplies
+// a database name, SQL, a device secret or a decrypted attachment key.
+type DesktopPrivate struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Operation     DesktopPrivate_Operation `protobuf:"varint,1,opt,name=operation,proto3,enum=airim.client.DesktopPrivate_Operation" json:"operation,omitempty"`
+	Scope         string                   `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	Peer          int64                    `protobuf:"varint,3,opt,name=peer,proto3" json:"peer,omitempty"`
+	Rows          []*DesktopPrivateRow     `protobuf:"bytes,4,rep,name=rows,proto3" json:"rows,omitempty"`
+	Name          string                   `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
+	Value         []byte                   `protobuf:"bytes,6,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	InputHash     string                   `protobuf:"bytes,7,opt,name=input_hash,json=inputHash,proto3" json:"input_hash,omitempty"`
+	Updated       bool                     `protobuf:"varint,8,opt,name=updated,proto3" json:"updated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopPrivate) Reset() {
+	*x = DesktopPrivate{}
+	mi := &file_client_desktop_ipc_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopPrivate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopPrivate) ProtoMessage() {}
+
+func (x *DesktopPrivate) ProtoReflect() protoreflect.Message {
+	mi := &file_client_desktop_ipc_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopPrivate.ProtoReflect.Descriptor instead.
+func (*DesktopPrivate) Descriptor() ([]byte, []int) {
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DesktopPrivate) GetOperation() DesktopPrivate_Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return DesktopPrivate_UNKNOWN
+}
+
+func (x *DesktopPrivate) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *DesktopPrivate) GetPeer() int64 {
+	if x != nil {
+		return x.Peer
+	}
+	return 0
+}
+
+func (x *DesktopPrivate) GetRows() []*DesktopPrivateRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *DesktopPrivate) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DesktopPrivate) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *DesktopPrivate) GetInputHash() string {
+	if x != nil {
+		return x.InputHash
+	}
+	return ""
+}
+
+func (x *DesktopPrivate) GetUpdated() bool {
+	if x != nil {
+		return x.Updated
+	}
+	return false
+}
+
+type DesktopPrivateRow struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Sender            int64                  `protobuf:"varint,2,opt,name=sender,proto3" json:"sender,omitempty"`
+	Revoked           int64                  `protobuf:"varint,3,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	Envelope          []byte                 `protobuf:"bytes,4,opt,name=envelope,proto3" json:"envelope,omitempty"`
+	Plaintext         *string                `protobuf:"bytes,5,opt,name=plaintext,proto3,oneof" json:"plaintext,omitempty"`
+	ProtectedMediaKey []byte                 `protobuf:"bytes,6,opt,name=protected_media_key,json=protectedMediaKey,proto3" json:"protected_media_key,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DesktopPrivateRow) Reset() {
+	*x = DesktopPrivateRow{}
+	mi := &file_client_desktop_ipc_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopPrivateRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopPrivateRow) ProtoMessage() {}
+
+func (x *DesktopPrivateRow) ProtoReflect() protoreflect.Message {
+	mi := &file_client_desktop_ipc_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopPrivateRow.ProtoReflect.Descriptor instead.
+func (*DesktopPrivateRow) Descriptor() ([]byte, []int) {
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DesktopPrivateRow) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *DesktopPrivateRow) GetSender() int64 {
+	if x != nil {
+		return x.Sender
+	}
+	return 0
+}
+
+func (x *DesktopPrivateRow) GetRevoked() int64 {
+	if x != nil {
+		return x.Revoked
+	}
+	return 0
+}
+
+func (x *DesktopPrivateRow) GetEnvelope() []byte {
+	if x != nil {
+		return x.Envelope
+	}
+	return nil
+}
+
+func (x *DesktopPrivateRow) GetPlaintext() string {
+	if x != nil && x.Plaintext != nil {
+		return *x.Plaintext
+	}
+	return ""
+}
+
+func (x *DesktopPrivateRow) GetProtectedMediaKey() []byte {
+	if x != nil {
+		return x.ProtectedMediaKey
+	}
+	return nil
+}
+
 type DesktopHello struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Role          DesktopHello_Role      `protobuf:"varint,1,opt,name=role,proto3,enum=airim.client.DesktopHello_Role" json:"role,omitempty"`
@@ -611,7 +861,7 @@ type DesktopHello struct {
 
 func (x *DesktopHello) Reset() {
 	*x = DesktopHello{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[1]
+	mi := &file_client_desktop_ipc_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +873,7 @@ func (x *DesktopHello) String() string {
 func (*DesktopHello) ProtoMessage() {}
 
 func (x *DesktopHello) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[1]
+	mi := &file_client_desktop_ipc_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +886,7 @@ func (x *DesktopHello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopHello.ProtoReflect.Descriptor instead.
 func (*DesktopHello) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{1}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *DesktopHello) GetRole() DesktopHello_Role {
@@ -684,7 +934,7 @@ type DesktopAttach struct {
 
 func (x *DesktopAttach) Reset() {
 	*x = DesktopAttach{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[2]
+	mi := &file_client_desktop_ipc_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +946,7 @@ func (x *DesktopAttach) String() string {
 func (*DesktopAttach) ProtoMessage() {}
 
 func (x *DesktopAttach) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[2]
+	mi := &file_client_desktop_ipc_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +959,7 @@ func (x *DesktopAttach) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopAttach.ProtoReflect.Descriptor instead.
 func (*DesktopAttach) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{2}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *DesktopAttach) GetGateway() string {
@@ -793,7 +1043,7 @@ type DesktopQuery struct {
 
 func (x *DesktopQuery) Reset() {
 	*x = DesktopQuery{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[3]
+	mi := &file_client_desktop_ipc_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +1055,7 @@ func (x *DesktopQuery) String() string {
 func (*DesktopQuery) ProtoMessage() {}
 
 func (x *DesktopQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[3]
+	mi := &file_client_desktop_ipc_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,7 +1068,7 @@ func (x *DesktopQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopQuery.ProtoReflect.Descriptor instead.
 func (*DesktopQuery) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{3}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DesktopQuery) GetKind() DesktopQuery_Kind {
@@ -910,7 +1160,7 @@ type DesktopRow struct {
 
 func (x *DesktopRow) Reset() {
 	*x = DesktopRow{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[4]
+	mi := &file_client_desktop_ipc_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +1172,7 @@ func (x *DesktopRow) String() string {
 func (*DesktopRow) ProtoMessage() {}
 
 func (x *DesktopRow) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[4]
+	mi := &file_client_desktop_ipc_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +1185,7 @@ func (x *DesktopRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopRow.ProtoReflect.Descriptor instead.
 func (*DesktopRow) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{4}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DesktopRow) GetChat() *StoreChat {
@@ -1032,7 +1282,7 @@ type DesktopPage struct {
 
 func (x *DesktopPage) Reset() {
 	*x = DesktopPage{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[5]
+	mi := &file_client_desktop_ipc_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1044,7 +1294,7 @@ func (x *DesktopPage) String() string {
 func (*DesktopPage) ProtoMessage() {}
 
 func (x *DesktopPage) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[5]
+	mi := &file_client_desktop_ipc_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1057,7 +1307,7 @@ func (x *DesktopPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopPage.ProtoReflect.Descriptor instead.
 func (*DesktopPage) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{5}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DesktopPage) GetRevision() int64 {
@@ -1136,7 +1386,7 @@ type DesktopWindow struct {
 
 func (x *DesktopWindow) Reset() {
 	*x = DesktopWindow{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[6]
+	mi := &file_client_desktop_ipc_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1398,7 @@ func (x *DesktopWindow) String() string {
 func (*DesktopWindow) ProtoMessage() {}
 
 func (x *DesktopWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[6]
+	mi := &file_client_desktop_ipc_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1411,7 @@ func (x *DesktopWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopWindow.ProtoReflect.Descriptor instead.
 func (*DesktopWindow) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{6}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DesktopWindow) GetAction() DesktopWindow_Action {
@@ -1216,7 +1466,7 @@ type DesktopCall struct {
 
 func (x *DesktopCall) Reset() {
 	*x = DesktopCall{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[7]
+	mi := &file_client_desktop_ipc_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1228,7 +1478,7 @@ func (x *DesktopCall) String() string {
 func (*DesktopCall) ProtoMessage() {}
 
 func (x *DesktopCall) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[7]
+	mi := &file_client_desktop_ipc_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,7 +1491,7 @@ func (x *DesktopCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopCall.ProtoReflect.Descriptor instead.
 func (*DesktopCall) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{7}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DesktopCall) GetAction() DesktopCall_Action {
@@ -1323,7 +1573,7 @@ type DesktopMedia struct {
 
 func (x *DesktopMedia) Reset() {
 	*x = DesktopMedia{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[8]
+	mi := &file_client_desktop_ipc_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1335,7 +1585,7 @@ func (x *DesktopMedia) String() string {
 func (*DesktopMedia) ProtoMessage() {}
 
 func (x *DesktopMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[8]
+	mi := &file_client_desktop_ipc_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1348,7 +1598,7 @@ func (x *DesktopMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopMedia.ProtoReflect.Descriptor instead.
 func (*DesktopMedia) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{8}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DesktopMedia) GetAction() DesktopMedia_Action {
@@ -1429,7 +1679,7 @@ type MediaFile struct {
 
 func (x *MediaFile) Reset() {
 	*x = MediaFile{}
-	mi := &file_client_desktop_ipc_proto_msgTypes[9]
+	mi := &file_client_desktop_ipc_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1691,7 @@ func (x *MediaFile) String() string {
 func (*MediaFile) ProtoMessage() {}
 
 func (x *MediaFile) ProtoReflect() protoreflect.Message {
-	mi := &file_client_desktop_ipc_proto_msgTypes[9]
+	mi := &file_client_desktop_ipc_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +1704,7 @@ func (x *MediaFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaFile.ProtoReflect.Descriptor instead.
 func (*MediaFile) Descriptor() ([]byte, []int) {
-	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{9}
+	return file_client_desktop_ipc_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *MediaFile) GetUserId() int64 {
@@ -1585,7 +1835,35 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\x05EVENT\x10\x05\x12\n" +
 	"\n" +
 	"\x06CANCEL\x10\x06\x12\t\n" +
-	"\x05ERROR\x10\a\"\xc8\x01\n" +
+	"\x05ERROR\x10\a\"\xa4\x03\n" +
+	"\x0eDesktopPrivate\x12D\n" +
+	"\toperation\x18\x01 \x01(\x0e2&.airim.client.DesktopPrivate.OperationR\toperation\x12\x14\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04peer\x18\x03 \x01(\x03R\x04peer\x123\n" +
+	"\x04rows\x18\x04 \x03(\v2\x1f.airim.client.DesktopPrivateRowR\x04rows\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x19\n" +
+	"\x05value\x18\x06 \x01(\fH\x00R\x05value\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"input_hash\x18\a \x01(\tR\tinputHash\x12\x18\n" +
+	"\aupdated\x18\b \x01(\bR\aupdated\"{\n" +
+	"\tOperation\x12\v\n" +
+	"\aUNKNOWN\x10\x00\x12\x0f\n" +
+	"\vREAD_BODIES\x10\x01\x12\r\n" +
+	"\tOPEN_BODY\x10\x02\x12\x0f\n" +
+	"\vREAD_RECORD\x10\x03\x12\x10\n" +
+	"\fWRITE_RECORD\x10\x04\x12\r\n" +
+	"\tFIND_SEAL\x10\x05\x12\x0f\n" +
+	"\vFORGET_SEAL\x10\x06B\b\n" +
+	"\x06_value\"\xd2\x01\n" +
+	"\x11DesktopPrivateRow\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
+	"\x06sender\x18\x02 \x01(\x03R\x06sender\x12\x18\n" +
+	"\arevoked\x18\x03 \x01(\x03R\arevoked\x12\x1a\n" +
+	"\benvelope\x18\x04 \x01(\fR\benvelope\x12!\n" +
+	"\tplaintext\x18\x05 \x01(\tH\x00R\tplaintext\x88\x01\x01\x12.\n" +
+	"\x13protected_media_key\x18\x06 \x01(\fR\x11protectedMediaKeyB\f\n" +
+	"\n" +
+	"_plaintext\"\xc8\x01\n" +
 	"\fDesktopHello\x123\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1f.airim.client.DesktopHello.RoleR\x04role\x12\x14\n" +
 	"\x05proof\x18\x02 \x01(\fR\x05proof\x12\x1a\n" +
@@ -1743,7 +2021,7 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\x05count\x18\v \x01(\x03R\x05count\x12\x14\n" +
 	"\x05lease\x18\f \x01(\tR\x05lease\x12\x18\n" +
 	"\aexpires\x18\r \x01(\x03R\aexpires\x12\x18\n" +
-	"\aversion\x18\x0e \x01(\x03R\aversion*\x9c\x01\n" +
+	"\aversion\x18\x0e \x01(\x03R\aversion*\xb1\x01\n" +
 	"\rDesktopMethod\x12\x17\n" +
 	"\x13DESKTOP_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bACTIVATE\x10\x01\x12\n" +
@@ -1758,7 +2036,9 @@ const file_client_desktop_ipc_proto_rawDesc = "" +
 	"\x04CALL\x10\a\x12\t\n" +
 	"\x05CACHE\x10\b\x12\x0e\n" +
 	"\n" +
-	"CALL_EVENT\x10\tB'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
+	"CALL_EVENT\x10\t\x12\x13\n" +
+	"\x0fPRIVATE_STORAGE\x10\n" +
+	"B'Z%github.com/nyan233/airim/client/pb;pbb\x06proto3"
 
 var (
 	file_client_desktop_ipc_proto_rawDescOnce sync.Once
@@ -1772,57 +2052,62 @@ func file_client_desktop_ipc_proto_rawDescGZIP() []byte {
 	return file_client_desktop_ipc_proto_rawDescData
 }
 
-var file_client_desktop_ipc_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_client_desktop_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_client_desktop_ipc_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_client_desktop_ipc_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_client_desktop_ipc_proto_goTypes = []any{
-	(DesktopMethod)(0),        // 0: airim.client.DesktopMethod
-	(DesktopFrame_Kind)(0),    // 1: airim.client.DesktopFrame.Kind
-	(DesktopHello_Role)(0),    // 2: airim.client.DesktopHello.Role
-	(DesktopQuery_Kind)(0),    // 3: airim.client.DesktopQuery.Kind
-	(DesktopWindow_Action)(0), // 4: airim.client.DesktopWindow.Action
-	(DesktopCall_Action)(0),   // 5: airim.client.DesktopCall.Action
-	(DesktopMedia_Action)(0),  // 6: airim.client.DesktopMedia.Action
-	(*DesktopFrame)(nil),      // 7: airim.client.DesktopFrame
-	(*DesktopHello)(nil),      // 8: airim.client.DesktopHello
-	(*DesktopAttach)(nil),     // 9: airim.client.DesktopAttach
-	(*DesktopQuery)(nil),      // 10: airim.client.DesktopQuery
-	(*DesktopRow)(nil),        // 11: airim.client.DesktopRow
-	(*DesktopPage)(nil),       // 12: airim.client.DesktopPage
-	(*DesktopWindow)(nil),     // 13: airim.client.DesktopWindow
-	(*DesktopCall)(nil),       // 14: airim.client.DesktopCall
-	(*DesktopMedia)(nil),      // 15: airim.client.DesktopMedia
-	(*MediaFile)(nil),         // 16: airim.client.MediaFile
-	(*StoreChat)(nil),         // 17: airim.client.StoreChat
-	(*StoreRequest)(nil),      // 18: airim.client.StoreRequest
-	(*PendingSend)(nil),       // 19: airim.client.PendingSend
-	(*ServiceError)(nil),      // 20: airim.client.ServiceError
-	(*ConversationState)(nil), // 21: airim.client.ConversationState
-	(*StoreReply)(nil),        // 22: airim.client.StoreReply
+	(DesktopMethod)(0),            // 0: airim.client.DesktopMethod
+	(DesktopFrame_Kind)(0),        // 1: airim.client.DesktopFrame.Kind
+	(DesktopPrivate_Operation)(0), // 2: airim.client.DesktopPrivate.Operation
+	(DesktopHello_Role)(0),        // 3: airim.client.DesktopHello.Role
+	(DesktopQuery_Kind)(0),        // 4: airim.client.DesktopQuery.Kind
+	(DesktopWindow_Action)(0),     // 5: airim.client.DesktopWindow.Action
+	(DesktopCall_Action)(0),       // 6: airim.client.DesktopCall.Action
+	(DesktopMedia_Action)(0),      // 7: airim.client.DesktopMedia.Action
+	(*DesktopFrame)(nil),          // 8: airim.client.DesktopFrame
+	(*DesktopPrivate)(nil),        // 9: airim.client.DesktopPrivate
+	(*DesktopPrivateRow)(nil),     // 10: airim.client.DesktopPrivateRow
+	(*DesktopHello)(nil),          // 11: airim.client.DesktopHello
+	(*DesktopAttach)(nil),         // 12: airim.client.DesktopAttach
+	(*DesktopQuery)(nil),          // 13: airim.client.DesktopQuery
+	(*DesktopRow)(nil),            // 14: airim.client.DesktopRow
+	(*DesktopPage)(nil),           // 15: airim.client.DesktopPage
+	(*DesktopWindow)(nil),         // 16: airim.client.DesktopWindow
+	(*DesktopCall)(nil),           // 17: airim.client.DesktopCall
+	(*DesktopMedia)(nil),          // 18: airim.client.DesktopMedia
+	(*MediaFile)(nil),             // 19: airim.client.MediaFile
+	(*StoreChat)(nil),             // 20: airim.client.StoreChat
+	(*StoreRequest)(nil),          // 21: airim.client.StoreRequest
+	(*PendingSend)(nil),           // 22: airim.client.PendingSend
+	(*ServiceError)(nil),          // 23: airim.client.ServiceError
+	(*ConversationState)(nil),     // 24: airim.client.ConversationState
+	(*StoreReply)(nil),            // 25: airim.client.StoreReply
 }
 var file_client_desktop_ipc_proto_depIdxs = []int32{
 	1,  // 0: airim.client.DesktopFrame.kind:type_name -> airim.client.DesktopFrame.Kind
 	0,  // 1: airim.client.DesktopFrame.method_id:type_name -> airim.client.DesktopMethod
-	2,  // 2: airim.client.DesktopHello.role:type_name -> airim.client.DesktopHello.Role
-	3,  // 3: airim.client.DesktopQuery.kind:type_name -> airim.client.DesktopQuery.Kind
-	17, // 4: airim.client.DesktopQuery.chats:type_name -> airim.client.StoreChat
-	18, // 5: airim.client.DesktopQuery.read:type_name -> airim.client.StoreRequest
-	17, // 6: airim.client.DesktopRow.chat:type_name -> airim.client.StoreChat
-	19, // 7: airim.client.DesktopRow.failed:type_name -> airim.client.PendingSend
-	20, // 8: airim.client.DesktopRow.error:type_name -> airim.client.ServiceError
-	11, // 9: airim.client.DesktopPage.rows:type_name -> airim.client.DesktopRow
-	21, // 10: airim.client.DesktopPage.window:type_name -> airim.client.ConversationState
-	22, // 11: airim.client.DesktopPage.result:type_name -> airim.client.StoreReply
-	4,  // 12: airim.client.DesktopWindow.action:type_name -> airim.client.DesktopWindow.Action
-	17, // 13: airim.client.DesktopWindow.chat:type_name -> airim.client.StoreChat
-	5,  // 14: airim.client.DesktopCall.action:type_name -> airim.client.DesktopCall.Action
-	6,  // 15: airim.client.DesktopMedia.action:type_name -> airim.client.DesktopMedia.Action
-	16, // 16: airim.client.DesktopMedia.files:type_name -> airim.client.MediaFile
-	17, // 17: airim.client.DesktopMedia.chat:type_name -> airim.client.StoreChat
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	2,  // 2: airim.client.DesktopPrivate.operation:type_name -> airim.client.DesktopPrivate.Operation
+	10, // 3: airim.client.DesktopPrivate.rows:type_name -> airim.client.DesktopPrivateRow
+	3,  // 4: airim.client.DesktopHello.role:type_name -> airim.client.DesktopHello.Role
+	4,  // 5: airim.client.DesktopQuery.kind:type_name -> airim.client.DesktopQuery.Kind
+	20, // 6: airim.client.DesktopQuery.chats:type_name -> airim.client.StoreChat
+	21, // 7: airim.client.DesktopQuery.read:type_name -> airim.client.StoreRequest
+	20, // 8: airim.client.DesktopRow.chat:type_name -> airim.client.StoreChat
+	22, // 9: airim.client.DesktopRow.failed:type_name -> airim.client.PendingSend
+	23, // 10: airim.client.DesktopRow.error:type_name -> airim.client.ServiceError
+	14, // 11: airim.client.DesktopPage.rows:type_name -> airim.client.DesktopRow
+	24, // 12: airim.client.DesktopPage.window:type_name -> airim.client.ConversationState
+	25, // 13: airim.client.DesktopPage.result:type_name -> airim.client.StoreReply
+	5,  // 14: airim.client.DesktopWindow.action:type_name -> airim.client.DesktopWindow.Action
+	20, // 15: airim.client.DesktopWindow.chat:type_name -> airim.client.StoreChat
+	6,  // 16: airim.client.DesktopCall.action:type_name -> airim.client.DesktopCall.Action
+	7,  // 17: airim.client.DesktopMedia.action:type_name -> airim.client.DesktopMedia.Action
+	19, // 18: airim.client.DesktopMedia.files:type_name -> airim.client.MediaFile
+	20, // 19: airim.client.DesktopMedia.chat:type_name -> airim.client.StoreChat
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_client_desktop_ipc_proto_init() }
@@ -1833,13 +2118,15 @@ func file_client_desktop_ipc_proto_init() {
 	file_client_storage_proto_init()
 	file_client_runtime_proto_init()
 	file_client_protocol_proto_init()
+	file_client_desktop_ipc_proto_msgTypes[1].OneofWrappers = []any{}
+	file_client_desktop_ipc_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_client_desktop_ipc_proto_rawDesc), len(file_client_desktop_ipc_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   10,
+			NumEnums:      8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

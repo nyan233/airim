@@ -35,6 +35,8 @@ class DesktopMethod extends $pb.ProtobufEnum {
       DesktopMethod._(8, _omitEnumNames ? '' : 'CACHE');
   static const DesktopMethod CALL_EVENT =
       DesktopMethod._(9, _omitEnumNames ? '' : 'CALL_EVENT');
+  static const DesktopMethod PRIVATE_STORAGE =
+      DesktopMethod._(10, _omitEnumNames ? '' : 'PRIVATE_STORAGE');
 
   static const $core.List<DesktopMethod> values = <DesktopMethod>[
     DESKTOP_UNSPECIFIED,
@@ -47,10 +49,11 @@ class DesktopMethod extends $pb.ProtobufEnum {
     CALL,
     CACHE,
     CALL_EVENT,
+    PRIVATE_STORAGE,
   ];
 
   static final $core.List<DesktopMethod?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static DesktopMethod? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -92,6 +95,41 @@ class DesktopFrame_Kind extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const DesktopFrame_Kind._(super.value, super.name);
+}
+
+class DesktopPrivate_Operation extends $pb.ProtobufEnum {
+  static const DesktopPrivate_Operation UNKNOWN =
+      DesktopPrivate_Operation._(0, _omitEnumNames ? '' : 'UNKNOWN');
+  static const DesktopPrivate_Operation READ_BODIES =
+      DesktopPrivate_Operation._(1, _omitEnumNames ? '' : 'READ_BODIES');
+  static const DesktopPrivate_Operation OPEN_BODY =
+      DesktopPrivate_Operation._(2, _omitEnumNames ? '' : 'OPEN_BODY');
+  static const DesktopPrivate_Operation READ_RECORD =
+      DesktopPrivate_Operation._(3, _omitEnumNames ? '' : 'READ_RECORD');
+  static const DesktopPrivate_Operation WRITE_RECORD =
+      DesktopPrivate_Operation._(4, _omitEnumNames ? '' : 'WRITE_RECORD');
+  static const DesktopPrivate_Operation FIND_SEAL =
+      DesktopPrivate_Operation._(5, _omitEnumNames ? '' : 'FIND_SEAL');
+  static const DesktopPrivate_Operation FORGET_SEAL =
+      DesktopPrivate_Operation._(6, _omitEnumNames ? '' : 'FORGET_SEAL');
+
+  static const $core.List<DesktopPrivate_Operation> values =
+      <DesktopPrivate_Operation>[
+    UNKNOWN,
+    READ_BODIES,
+    OPEN_BODY,
+    READ_RECORD,
+    WRITE_RECORD,
+    FIND_SEAL,
+    FORGET_SEAL,
+  ];
+
+  static final $core.List<DesktopPrivate_Operation?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static DesktopPrivate_Operation? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DesktopPrivate_Operation._(super.value, super.name);
 }
 
 class DesktopHello_Role extends $pb.ProtobufEnum {
